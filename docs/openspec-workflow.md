@@ -44,6 +44,13 @@ Use the installed OpenSpec skills or integration and the project's configured
 schema to create the required artifacts, such as proposal, design, specs, and
 tasks. Do not create provider-native plan or task files as substitutes.
 
+Write tasks as vertical slices: each task delivers one independently verifiable
+behavior, with its source change and its test in the same task, and is small
+enough to finish in one session. Do not split by layer, such as all sources
+first, then all tests, then all docs. A mechanical change that spans the
+repository, such as a rename, is the exception; sequence it so the required
+checks pass after each task.
+
 Obtain human review of the design before implementation. An
 explicit user instruction to implement an identified Change authorizes
 implementation of its current design; no separate approval phrase, account confirmation, or PR event is required.

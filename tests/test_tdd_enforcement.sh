@@ -35,6 +35,7 @@ expect_present "Read-only analysis, review, or diagnosis" "$PROTO" "read-only ta
 expect_present "Clear, low-risk local behavior changes or bug fixes" "$PROTO" "local fixes have a lightweight route"
 expect_present "record actual results after implementation" "$PROTO" "acceptance results follow implementation"
 expect_present "openspec-workflow.md" "$PROTO" "protocol links the OpenSpec playbook"
+expect_present "Write tasks as vertical slices" "$COMMON/docs/openspec-workflow.md" "playbook requires vertically sliced tasks"
 expect_absent "opsx-branch" "$PROTO" "branch mechanics live outside the protocol"
 expect_absent "regardless of diff size" "$PROTO" "formal planning is no longer mandatory for every fix"
 
