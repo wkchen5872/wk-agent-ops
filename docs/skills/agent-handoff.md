@@ -144,7 +144,7 @@ sources:
 | `review.worktree` | `shared`（預設）：審查者與實作者共用同一個 worktree；`new`：另開獨立 detached worktree 停在該 commit |
 | `finish.worktree` | `shared`（預設）：收尾者沿用實作者 worktree；`new`：實作者 worktree 脫鉤，另開新 worktree 接手分支 |
 | `finish.trigger` | `ask`（預設）：審查通過後發送 Telegram 通知，等待人工下達 `handoff-finish`；`auto`：通過後自動開啟收尾 Session |
-| `finish.delivery` | `local`（預設）：僅執行本地封存、文件更新與 commit；`pr`：包含 push、`github-pr update` 與發布 Closure |
+| `finish.delivery` | `local`（預設）：僅執行本地封存、文件更新與 commit；`pr`：包含 push、`repo-pr update` 與發布 Closure |
 | `<role>.profile` | Codex 專用：指定設定檔名稱。如需執行遠端 PR 交付，請設為 `profile: handoff-net` 啟用網路存取 |
 | `<role>.provider` | Pi 專用、必填：擁有該模型的 Pi provider，例如 `openai-codex` |
 | `<role>.billing` | Pi 專用、必填：`subscription`（OAuth 登入）或 `api`（API key） |

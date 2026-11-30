@@ -6,7 +6,7 @@ description: >
   Change and any PR, fixes the exact version under review, runs the mandatory
   openspec-verify-change plus any suitable installed quality review and the
   project's required tests, and reports the result. With a confirmed PR it
-  appends the review — pass, changes-required, or blocked — through github-pr
+  appends the review — pass, changes-required, or blocked — through repo-pr
   reply and reads it back, leaving the result there; without a PR, when the PR
   lookup is unknown, or when the user asks for local-only, it returns and saves a
   local report with a content fingerprint. Outside a handoff loop it sends the
@@ -28,10 +28,10 @@ One invocation is one review round of one OpenSpec Change. This skill keeps the
 decisions — what to review, which version, which skills to run, what the result
 means, where it goes — and hands the work to the tools that own it: checking to
 `openspec-verify-change`, quality review skills, and the project's tests;
-posting to `github-pr reply`; delivery to the local session tool.
+posting to `repo-pr reply`; delivery to the local session tool.
 
 Reports use the review identity rules in Step 4 and the review reply layout of
-`github-pr`, which also performs the write checks when a report is posted.
+`repo-pr`, which also performs the write checks when a report is posted.
 Whether implementation may start is decided by `docs/openspec-workflow.md`, not
 by this skill.
 Open [the review round](references/review-loop.svg) when you need the whole flow at a glance.
@@ -54,7 +54,7 @@ tool passes these inputs its own way.
 ## What this skill never does
 
 It does not change the reviewed product, stage, commit, push, merge, archive,
-close an Issue or a PR, or switch Draft/Ready. Of the `github-pr` operations it
+close an Issue or a PR, or switch Draft/Ready. Of the `repo-pr` operations it
 uses only reply — never the create／update／close paths, and it keeps no review
 index in the PR description. It does not create an Issue, PR, or Work Item to
 make a review possible, overwrite anyone else's report, upload a transcript or a
@@ -98,7 +98,7 @@ the matching parts of the steps below; without a loop, nothing below changes.
   and it is not a notification exclusion: it never turns a finished review into `status: blocked`.
 
 - **Delegated PR reply.** With a confirmed PR, the reply may be delegated to the
-  `github-pr-agent` within this round. Pass the full repository and PR target, the report
+  `repo-pr-agent` within this round. Pass the full repository and PR target, the report
   path, the Review-ID, the reviewed version, and your own `tool` and `model`; the trailer
   names you, and the agent adds no line of its own. The readback rules of Step 5 apply
   unchanged.
@@ -164,7 +164,7 @@ checked and what changed, and the moved content is not declared passed. A
 check that may have read the content while it changed does not count: re-run it
 on a fixed snapshot, or report the affected part as `blocked`.
 
-**Skill source.** If this skill or the `github-pr` skill it posts through is
+**Skill source.** If this skill or the `repo-pr` skill it posts through is
 uncommitted, record the files with a fingerprint and keep that apart from the
 reviewed content. A dirty skill checkout never vouches for another head.
 
@@ -208,7 +208,7 @@ Whether implementation is authorized is judged by `docs/openspec-workflow.md`: a
 explicit user instruction covering the Change and its design revision — given
 directly or through a traceable handoff, with or without a published event —
 authorizes Apply. A published approval record is read and compared as
-`github-pr`'s `references/approval-records.md` describes. A
+`repo-pr`'s `references/approval-records.md` describes. A
 date-only `approved_at` is an accepted precision, and an unknown human
 identifier is simply omitted. A technical `pass`, repository access, or a
 self-declared recorder never authorizes Apply, and no recorder qualification is
@@ -228,7 +228,7 @@ implementer's per-finding replies.
 
 Style and out-of-scope ideas are non-blocking suggestions.
 
-<!-- review-identity:start — keep identical in github-pr and change-review -->
+<!-- review-identity:start — keep identical in repo-pr and change-review -->
 **Review identity and finding states**
 
 - The verdict (`result`) is `pass`, `changes-required`, or `blocked`. The phase
@@ -264,7 +264,7 @@ or script behavior — gets the necessary tests and a full review of that change
 listing the checks actually rerun. The earlier pass stays bound to its own head
 and never covers the new one.
 
-Write the report as the review reply of `github-pr` (its "Reply layouts") —
+Write the report as the review reply of `repo-pr` (its "Reply layouts") —
 the same layout for a local report and a PR reply: Review with the reviewed
 version (PR head, or local `HEAD` plus included paths and the snapshot),
 purpose, Review-ID, and verdict, then each finding under its stable ID as an
@@ -273,7 +273,7 @@ location or evidence, how to tell it is fixed); Verification with the checks
 actually run, their results, and what was not executed; Next actions saying who
 acts next and on what condition; ending with the reviewer's trailer. There is
 no Handoff, Author, or session identifier, so a saved report can later be posted
-as it is. No findings means no filler items. The trailer follows `github-pr`'s
+as it is. No findings means no filler items. The trailer follows `repo-pr`'s
 "Attribution trailer" for this reviewer session — the tool and model writing
 now, the same inside or outside a handoff loop — and never copies the
 implementer's attribution. A report saved locally also keeps the fields
@@ -304,7 +304,7 @@ posted under Step 5.
   the snapshot from Step 2 so a later reader can check the bytes reviewed.
 - **A confirmed PR with any verdict** — `pass`, `changes-required`, or
   `blocked`: invoking this workflow authorizes posting the report through
-  `github-pr reply`, unless the user asked for **local-only** or another explicit
+  `repo-pr reply`, unless the user asked for **local-only** or another explicit
   restriction excludes it. A posted pass never notifies anyone to "fix". Then
   **回讀** the stored comment: parent PR, repository,
   reviewed head, Review-ID, and full content, and note its URL. Only a match is
@@ -320,10 +320,10 @@ confirmed PR, then compare: recompute the snapshot's fingerprints at the PR
 head for the same paths (`git show <head>:<path>`), and look for anything the
 PR adds beyond them. A matching name or branch proves nothing.
 
-- **Same content** — post through `github-pr reply` and read it back, keeping
+- **Same content** — post through `repo-pr reply` and read it back, keeping
   the original review-id and findings, with `reviewed-head` set to the PR head
   and the original baseline and snapshot digest stated as what was actually
-  reviewed. The trailer is the posting session's (`github-pr`'s shared frame); when a
+  reviewed. The trailer is the posting session's (`repo-pr`'s shared frame); when a
   session other than the original reviewer posts, it names the saved report as its
   source — a link when it was published, otherwise a local-only record — instead of
   naming an original author.

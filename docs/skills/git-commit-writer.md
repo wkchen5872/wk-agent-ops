@@ -123,7 +123,7 @@ Committed-By: git-commit-writer-agent (gpt-5.6-luna)
 - **Committed-By**：只出現在委派提交，位在署名各行之後；模型取提交 agent 自己的 runtime 或定義，絕不取 root session 的 `assisting_model`。不知道模型時只保留 agent 名稱並回報，不阻擋提交。[^commit-skill]
 
 順序固定為 `Refs:`（有確認的引用才寫）、署名各行、`Committed-By`（只有委派時，一行）。commit、Issue、PR 用同一份署名規則，
-`git-commit-writer`、`github-issue`、`github-pr` 三個 Skill 各有一份逐位元相同的「Attribution trailer」區塊。
+`git-commit-writer`、`repo-issue`、`repo-pr` 三個 Skill 各有一份逐位元相同的「Attribution trailer」區塊。
 
 ### 用 `docs/agent-trailers.md` 調整署名
 

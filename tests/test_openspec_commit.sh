@@ -256,7 +256,7 @@ for cmd in 'git remote get-url --push <remote>' 'git push <remote> HEAD:refs/hea
            'git ls-remote <remote> refs/heads/<head-branch>'; do
   require_text "$ORCHESTRATOR" "$cmd" "documents '$cmd'"
 done
-for cap in 'github-pr update' 'github-pr reply' 'change-review'; do
+for cap in 'repo-pr update' 'repo-pr reply' 'change-review'; do
   require_text "$ORCHESTRATOR" "$cap" "delegates to $cap"
 done
 require_text "$ORCHESTRATOR" 'An earlier pass never covers a new head' "old pass does not cover a new head"
@@ -273,7 +273,7 @@ require_text "$EXAMPLES" 'still unclear' "timeout example keeps the unclear stat
 forbid_text "$EXAMPLES" 'no matching comment found on re-read;' "timeout example drops the old not-resent wording"
 
 printf '\nabandoned closure (2.2)\n'
-require_text "$ORCHESTRATOR" 'github-pr close' "abandoned PRs delegate to github-pr close"
+require_text "$ORCHESTRATOR" 'repo-pr close' "abandoned PRs delegate to repo-pr close"
 require_text "$ORCHESTRATOR" 'Successful handoff never uses close' "success never closes"
 require_text "$ORCHESTRATOR" 'no preliminary Closure of its own' "no duplicate Closure before delegated close"
 require_text "$ORCHESTRATOR" 'does not need a passing review' "cancellation needs no pass"
@@ -313,7 +313,7 @@ fi
 
 printf '\nentrypoints stay thin (3.2)\n'
 for f in "$CLAUDE_ENTRYPOINT" "$ANTIGRAVITY_ENTRYPOINT"; do
-  if grep -qE 'git push|github-pr|gh pr' "$f"; then bad "$(basename "$f") adds no delivery logic"; else ok "$(basename "$f") adds no delivery logic"; fi
+  if grep -qE 'git push|repo-pr|gh pr' "$f"; then bad "$(basename "$f") adds no delivery logic"; else ok "$(basename "$f") adds no delivery logic"; fi
 done
 fi
 
@@ -368,11 +368,11 @@ grep -qF 'github_references=' <<<"$step5" && ok "openspec-commit forwards github
 grep -qF 'commit_repository=' <<<"$step5" && ok "openspec-commit forwards commit_repository" || bad "openspec-commit forwards commit_repository"
 grep -qF 'no GitHub lookup' <<<"$step5" && ok "missing references need no GitHub lookup" || bad "missing references need no GitHub lookup"
 grep -qF 'archive_path=<archive_path, when available>' <<<"$step5" && ok "archive context still forwarded" || bad "archive context still forwarded"
-PR_SKILL_FILE="$ROOT/template/common/skills/github-pr/SKILL.md"
+PR_SKILL_FILE="$ROOT/template/common/skills/repo-pr/SKILL.md"
 create4="$(sed -n '/^4\. \*\*Commit, only if/,/^5\. \*\*Push/p' "$PR_SKILL_FILE")"
-grep -qF 'Refs:' <<<"$create4" && ok "github-pr create commit carries Refs" || bad "github-pr create commit carries Refs"
-grep -qF 'the new PR has no number yet' <<<"$create4" && ok "github-pr create never guesses the new PR number" || bad "github-pr create never guesses the new PR number"
-grep -qF 'never amend' <<<"$create4" && ok "github-pr create never amends to backfill" || bad "github-pr create never amends to backfill"
+grep -qF 'Refs:' <<<"$create4" && ok "repo-pr create commit carries Refs" || bad "repo-pr create commit carries Refs"
+grep -qF 'the new PR has no number yet' <<<"$create4" && ok "repo-pr create never guesses the new PR number" || bad "repo-pr create never guesses the new PR number"
+grep -qF 'never amend' <<<"$create4" && ok "repo-pr create never amends to backfill" || bad "repo-pr create never amends to backfill"
 fi
 
 if run_section references-git; then
@@ -471,9 +471,9 @@ for s in define implement review finish; do
 done
 forbid_text "$LOCAL_DOC" 'work-items/WI-' "doc does not depend on Work Item paths"
 require_text "$LOCAL_DOC" '人工發布檢核' "doc keeps manual publication checkpoints"
-require_text "$LOCAL_DOC" 'github-pr close' "doc shows the cancellation branch"
+require_text "$LOCAL_DOC" 'repo-pr close' "doc shows the cancellation branch"
 require_text "$LOCAL_DOC" 'merge' "doc leaves merge to separate authorization"
-require_text "$LOCAL_DOC" 'github-handoff.md' "doc links the shared GitHub contract"
+require_text "$LOCAL_DOC" 'repo-handoff.md' "doc links the shared GitHub contract"
 require_text "$ROOT/docs/workflow/guide.md" 'local-development.md' "workflow guide links the doc"
 require_text "$ROOT/docs/workflow/commit.md" 'local-development.md' "commit playbook links the doc"
 forbid_text "$ROOT/template/common/docs/agent-protocol.md" 'local-development' "personal flow stays out of the managed protocol"
@@ -503,13 +503,13 @@ fi
 # ── separate-github-contract-from-workflow: only reference locations change ───
 printf '\nSCW-5 openspec-commit and git-commit-writer cite no external format document\n'
 for f in "$ORCHESTRATOR" "$EXAMPLES" "$COMMIT_SKILL"; do
-  if grep -qE 'docs/github-handoff\.md|contract section|契約第|共用契約' "$f" 2>/dev/null; then
+  if grep -qE 'docs/repo-handoff\.md|contract section|契約第|共用契約' "$f" 2>/dev/null; then
     bad "${f#"$ROOT"/} cites no external format document"
   else
     ok "${f#"$ROOT"/} cites no external format document"
   fi
 done
-require_text "$ORCHESTRATOR" 'github-pr reply' "Closure goes out through github-pr reply"
+require_text "$ORCHESTRATOR" 'repo-pr reply' "Closure goes out through repo-pr reply"
 
 # ── add-agent-handoff-loop: completion inside a handoff loop ────────────────
 printf '\nhandoff loop\n'
@@ -517,7 +517,7 @@ for pair in 'finish.delivery|loop delivery follows finish.delivery' \
             'delivered head|the final-version review is bound to the delivered head' \
             'MUST NOT stand in|an earlier loop pass never replaces the final-version review' \
             '--role finish|completion ends with a finish record' \
-            'github-pr-agent|PR update and Closure may be delegated to github-pr-agent' \
+            'repo-pr-agent|PR update and Closure may be delegated to repo-pr-agent' \
             'also requests the final-version review|loop PR delivery itself requests the final-version review and the Closure' \
             'Spec sync defaults to sync|a loop answers the archive spec-sync choice with sync without asking'; do
   grep -Fq -- "${pair%%|*}" "$ORCHESTRATOR" && ok "${pair#*|}" || bad "${pair#*|}"
@@ -605,12 +605,12 @@ wc20="$(sed -n '/^### WC-20 /,/^### /p' "$ROOT/tests/acceptance/git-commit-write
 grep -qF 'Committed-By: git-commit-writer (gpt-6-luna)' <<<"$wc20" && ! grep -qF '訊息尾端只有 `Co-Authored-By: Pi`' <<<"$wc20" \
   && ok "WC-20 expects Committed-By with the subagent's model" || bad "WC-20 expects Committed-By with the subagent's model"
 for t in '呼叫端沒給 model'; do
-  grep -E '^### GI-[0-9]+' "$ROOT/tests/acceptance/github-issue.md" | grep -qF -- "$t" && ok "github-issue case for '$t'" || bad "github-issue case for '$t'"
+  grep -E '^### GI-[0-9]+' "$ROOT/tests/acceptance/repo-issue.md" | grep -qF -- "$t" && ok "repo-issue case for '$t'" || bad "repo-issue case for '$t'"
 done
 
 printf '\ndelegated PR writes carry the caller tool and model (simplify-post-format-and-trailers 2.1)\n'
 for f in "$ORCHESTRATOR" "$ROOT/template/common/skills/change-review/SKILL.md"; do
-  dp="$(grep -A4 -F 'github-pr-agent`' "$f")"
+  dp="$(grep -A4 -F 'repo-pr-agent`' "$f")"
   grep -qF 'own `tool` and `model`' <<<"$dp" && ok "$(basename "$(dirname "$f")") passes its own tool and model" \
     || bad "$(basename "$(dirname "$f")") passes its own tool and model"
   grep -qE 'Posted-By|session ID|Author' <<<"$dp" && bad "$(basename "$(dirname "$f")") delegation names no Posted-By, session ID or Author" \

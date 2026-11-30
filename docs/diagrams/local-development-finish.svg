@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1580" viewBox="0 0 1000 1580" role="img" aria-labelledby="title desc">
   <title id="title">04 封存與交付：已確認的本機開發流程</title>
-  <desc id="desc">openspec-commit 先封存、更新文件並 commit，再依交付意圖分流：預設本地停止；成功交付依授權 push、update、確認最終 head 的 pass 後 reply Closure；取消或被取代只委派 github-pr close，不先 push。merge 與 Issue 結案另行處理。</desc>
+  <desc id="desc">openspec-commit 先封存、更新文件並 commit，再依交付意圖分流：預設本地停止；成功交付依授權 push、update、確認最終 head 的 pass 後 reply Closure；取消或被取代只委派 repo-pr close，不先 push。merge 與 Issue 結案另行處理。</desc>
   <defs>
     <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
       <path d="M0 0 L10 5 L0 10 Z" fill="#647a94" />
@@ -46,14 +46,14 @@
     <rect x="365" y="805" width="270" height="320" rx="17" fill="#eaf3ff" stroke="#73a2d5" stroke-width="2" />
     <text x="385" y="846" font-size="24" fill="#243e54" font-weight="650">成功交付（授權）</text>
     <text x="385" y="894" font-size="20" fill="#42556d">push → 回讀 head</text>
-    <text x="385" y="932" font-size="20" fill="#42556d">github-pr update</text>
+    <text x="385" y="932" font-size="20" fill="#42556d">repo-pr update</text>
     <text x="385" y="970" font-size="20" fill="#42556d">最終 head 須有 pass</text>
     <text x="385" y="1008" font-size="20" fill="#42556d">reply Closure</text>
     <text x="385" y="1062" font-size="20" fill="#42556d">等待另行授權 merge</text>
     <rect x="678" y="805" width="270" height="320" rx="17" fill="#fff2db" stroke="#d0ad6a" stroke-width="2" />
     <text x="698" y="846" font-size="24" fill="#243e54" font-weight="650">取消或被取代</text>
     <text x="698" y="894" font-size="20" fill="#42556d">明確授權與理由</text>
-    <text x="698" y="932" font-size="20" fill="#42556d">github-pr close</text>
+    <text x="698" y="932" font-size="20" fill="#42556d">repo-pr close</text>
     <text x="698" y="970" font-size="20" fill="#42556d">先 Closure 再關閉</text>
     <text x="698" y="1008" font-size="20" fill="#42556d">不 push 放棄成果</text>
     <rect x="54" y="1200" width="892" height="300" rx="20" fill="#eaf0f7" />

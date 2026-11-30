@@ -26,6 +26,6 @@ not edit it here. Keep project-specific rules in this file or under `docs/`.
 
 ## GitHub 協作（選用）
 
-使用 GitHub Issue／PR 時，以已安裝的 `github-issue`、`github-pr`、`change-review` Skill
+使用 GitHub Issue／PR 時，以已安裝的 `repo-issue`、`repo-pr`、`change-review` Skill
 操作；貼文格式、寫入前核對與可選的帳號限制都以 Skill 為準。開發流程在哪些時點接上
-GitHub，見 `docs/github-handoff.md`；是否可以開始實作，見 `docs/openspec-workflow.md`。
+GitHub，見 `docs/repo-handoff.md`；是否可以開始實作，見 `docs/openspec-workflow.md`。

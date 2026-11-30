@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1690" viewBox="0 0 1400 1690" role="img" aria-labelledby="title desc">
 <title id="title">實作、Review、收尾：交接流程</title>
-<desc id="desc">三個直欄：左邊是實作者，在 worktree A 的 feature branch 上用 openspec-apply-change 實作，完成後本機 commit 並執行 handoff-write 寫交件單；中間是 Agent 停下時自動執行的 Stop hook，不輪詢、不用模型、不寫 GitHub，讀交件單，透過接收角色的 host（Xirp、herdr 或 Herdr 桌面 app）通知下一個 Agent；右邊是審查者，預設與實作者共用 worktree A，設為 new 時在另開的 worktree B 停在交件單指定的 commit；先確認 HEAD 等於交件單的 head 且乾淨，再用 change-review 審查，有 PR 時由 change-review 發布並回讀回覆，最後執行 handoff-write。結論是 changes-required 時 hook 把報告路徑轉給實作者；pass 時 hook 通知使用者執行 handoff-finish（trigger 設為 auto 時由 hook 直接開），收尾 Session 執行 openspec-commit：封存、文件、commit，選做且需授權的 PR 交付包含 push、github-pr update、最終版 Review 與 Closure，最後寫交件單由 hook 通知使用者。merge、關 Issue、刪 worktree 不在本流程。</desc>
+<desc id="desc">三個直欄：左邊是實作者，在 worktree A 的 feature branch 上用 openspec-apply-change 實作，完成後本機 commit 並執行 handoff-write 寫交件單；中間是 Agent 停下時自動執行的 Stop hook，不輪詢、不用模型、不寫 GitHub，讀交件單，透過接收角色的 host（Xirp、herdr 或 Herdr 桌面 app）通知下一個 Agent；右邊是審查者，預設與實作者共用 worktree A，設為 new 時在另開的 worktree B 停在交件單指定的 commit；先確認 HEAD 等於交件單的 head 且乾淨，再用 change-review 審查，有 PR 時由 change-review 發布並回讀回覆，最後執行 handoff-write。結論是 changes-required 時 hook 把報告路徑轉給實作者；pass 時 hook 通知使用者執行 handoff-finish（trigger 設為 auto 時由 hook 直接開），收尾 Session 執行 openspec-commit：封存、文件、commit，選做且需授權的 PR 交付包含 push、repo-pr update、最終版 Review 與 Closure，最後寫交件單由 hook 通知使用者。merge、關 Issue、刪 worktree 不在本流程。</desc>
 <defs>
 <marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0 0 L14 7 L0 14 Z" fill="#647a94"/></marker>
 <marker id="arrow-red" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0 0 L14 7 L0 14 Z" fill="#b42318"/></marker>
@@ -47,7 +47,7 @@
 <text x="78" y="508" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">執行 handoff-write：status、head</text>
 <rect x="60" y="590" width="380" height="84" rx="14" fill="#fffaf0" stroke="#d2a14a" stroke-width="2" stroke-dasharray="8 5"/>
 <text x="78" y="624" font-size="20" fill="#19344c" font-weight="650" text-anchor="start">選做：push 與 Draft PR</text>
-<text x="78" y="654" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">github-pr create；要遠端協作時才做</text>
+<text x="78" y="654" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">repo-pr create；要遠端協作時才做</text>
 <path d="M 440 488 H 510" fill="none" stroke="#647a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
 <text x="475" y="478" font-size="14" fill="#4a4f66" font-weight="600" text-anchor="middle">停下</text>
 <rect x="520" y="430" width="360" height="140" rx="14" fill="#ffffff" stroke="#9a9db3" stroke-width="2"/>
@@ -66,7 +66,7 @@
 <text x="978" y="768" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">verify（必做）、品質審查、測試、判定</text>
 <path d="M 1150 800 V 822" fill="none" stroke="#647a94" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
 <rect x="960" y="830" width="380" height="84" rx="14" fill="#fffaf0" stroke="#d2a14a" stroke-width="2" stroke-dasharray="8 5"/>
-<text x="978" y="864" font-size="20" fill="#19344c" font-weight="650" text-anchor="start">有 PR：github-pr reply</text>
+<text x="978" y="864" font-size="20" fill="#19344c" font-weight="650" text-anchor="start">有 PR：repo-pr reply</text>
 <text x="978" y="894" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">change-review 第 5 步，發布並回讀</text>
 <path d="M 1150 918 V 936" fill="none" stroke="#647a94" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
 <path d="M 1340 748 H 1352 V 992 H 1346" fill="none" stroke="#647a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
@@ -106,7 +106,7 @@
 <text x="864" y="1222" font-size="21" fill="#19344c" font-weight="650" text-anchor="start">⑨ PR 交付（選做）</text>
 <text x="864" y="1250" font-size="16" fill="#9a3412" font-weight="600" text-anchor="start">需授權；有 PR 才做</text>
 <text x="864" y="1274" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">push 並回讀 head</text>
-<text x="864" y="1298" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">github-pr update</text>
+<text x="864" y="1298" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">repo-pr update</text>
 <text x="864" y="1322" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">最終版 Review（交付 head）</text>
 <text x="864" y="1346" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">Closure：可交付合併</text>
 <rect x="1108" y="1188" width="236" height="172" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
@@ -120,7 +120,7 @@
 <path d="M 1082 1274 H 1098" fill="none" stroke="#647a94" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
 <path d="M 702 1360 V 1378 H 1226 V 1366" fill="none" stroke="#647a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
 <rect x="40" y="1412" width="1320" height="52" rx="14" fill="#f1f2f6" stroke="#9a9db3" stroke-width="2" stroke-dasharray="8 5"/>
-<text x="58" y="1446" font-size="17" fill="#19344c" font-weight="650" text-anchor="start">不在本流程，各自另行授權：merge 回 main、關 Issue（github-issue close）、刪 worktree 與分支</text>
+<text x="58" y="1446" font-size="17" fill="#19344c" font-weight="650" text-anchor="start">不在本流程，各自另行授權：merge 回 main、關 Issue（repo-issue close）、刪 worktree 與分支</text>
 <text x="40" y="1504" font-size="17" fill="#42556d" font-weight="400" text-anchor="start">• worktree 決定看到哪些檔案，Session 決定記得什麼：每輪只換 commit，不換 Agent。</text>
 <text x="40" y="1532" font-size="17" fill="#42556d" font-weight="400" text-anchor="start">• 達 3 輪上限時 hook 停止自動修正並通知你；新 Session 靠交件單與報告路徑接手。</text>
 <text x="40" y="1560" font-size="17" fill="#42556d" font-weight="400" text-anchor="start">• 交件單由 handoff-write 寫入 .agent-handoff/&lt;change&gt;/，每輪一個檔案；hook 在 Agent 自己的工作目錄執行，直接讀得到。</text>

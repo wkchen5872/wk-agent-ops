@@ -1453,7 +1453,7 @@ ho_finish_check() {
 # ho_delivery_text <local|pr>: what the loop's delivery setting asks the finish session to do.
 ho_delivery_text() {
   if [[ "$1" == pr ]]; then
-    printf '交付方式：pr（已授權：push 並回讀、github-pr update、以交付後的 head 做最終版 Review，通過才發 ready-to-merge Closure 並回讀）'
+    printf '交付方式：pr（已授權：push 並回讀、repo-pr update、以交付後的 head 做最終版 Review，通過才發 ready-to-merge Closure 並回讀）'
   else
     printf '交付方式：local（只做本地封存、文件與 commit，不寫 GitHub）'
   fi

@@ -40,7 +40,7 @@ timestamp: 2026-11-14T00:00:00+08:00
              ▼                           ▼
        [本地完成 (預設)]             [授權遠端交付]
        完成 commit 即停止           1. 正常 push 到遠端
-       不推送 remote、不改動 PR     2. 以 github-pr update 更新說明
+       不推送 remote、不改動 PR     2. 以 repo-pr update 更新說明
                                     3. 發布最終 Closure 留言
 ```
 
@@ -90,7 +90,7 @@ timestamp: 2026-11-14T00:00:00+08:00
 
 此時工具會在本地 commit 完成後：
 1. 正常推送到遠端分支。
-2. 呼叫 `github-pr update` 說明最新交付內容。
+2. 呼叫 `repo-pr update` 說明最新交付內容。
 3. 確認最終 HEAD 的審查狀態，並發表 Closure 結案留言。
 
 ---

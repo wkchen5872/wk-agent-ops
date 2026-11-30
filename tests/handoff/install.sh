@@ -117,8 +117,8 @@ SHIM
   out="$(si "$H4" "$up")"; rc=$?
   rendered="$(HOME="$H4" bash -c 'source "$HOME/.config/wk-workflow/handoff/lib/handoff.sh" && ho_render "p {author}" c h 1 r local codex gpt-6.1-sol' 2>/dev/null)"
   agents_ok=1
-  for f in "$up/.claude/agents/github-pr-agent.md" "$up/.claude/agents/github-issue-agent.md" \
-           "$up/.codex/agents/github-pr-agent.toml" "$up/.codex/agents/github-issue-agent.toml"; do
+  for f in "$up/.claude/agents/repo-pr-agent.md" "$up/.claude/agents/repo-issue-agent.md" \
+           "$up/.codex/agents/repo-pr-agent.toml" "$up/.codex/agents/repo-issue-agent.toml"; do
     grep -qF 'tool=<' "$f" 2>/dev/null && grep -qF 'model=<' "$f" && ! grep -q 'author_file' "$f" || agents_ok=0
   done
   [[ "$rc" == 0 ]] && ! grep -qE 'handoff runtime|loop is in progress' <<<"$out" \

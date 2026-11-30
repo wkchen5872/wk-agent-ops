@@ -9,7 +9,7 @@ sources:
     resource: /template/common/skills/openspec-commit/SKILL.md
     title: OpenSpec Commit
   - id: handoff-contract
-    resource: /template/common/skills/github-pr/SKILL.md
+    resource: /template/common/skills/repo-pr/SKILL.md
     title: GitHub PR
   - id: delivery-design
     resource: /openspec/changes/archive/2026-11-14-extend-openspec-commit-delivery/design.md
@@ -58,9 +58,9 @@ archive、文件判斷或 commit 邏輯，只依序呼叫三個能力：
                 ▼                           ▼
           [本地完成 (預設)]             [授權遠端交付]
           停止於 commit                 1. 正常 push 至遠端分支
-          不推送、不改動 PR             2. github-pr update 更新說明
+          不推送、不改動 PR             2. repo-pr update 更新說明
                                         3. 檢查最終 Review 證據
-                                        4. github-pr reply 發布 Closure
+                                        4. repo-pr reply 發布 Closure
 ```
 
 ## 進入方式
@@ -177,8 +177,8 @@ assisting_model=<current root-session model>
 | 路徑 | 何時 | 結果 |
 |---|---|---|
 | 本地完成（預設） | 只要求封存與 commit，或沒有 PR | archive、docs、commit；不 push、不建立 PR、不 merge、不 close |
-| 成功交付 | 授權發布到既有 PR | 正常 push 並讀回 remote head → `github-pr update` → 確認最終 head 的 pass → `github-pr reply` Closure，等待另外授權的 merge |
-| 取消或被取代 | 明確授權關閉 PR 並給理由 | 委派 `github-pr close`（先 Closure 再關閉）；不 push 放棄的成果，Issue 與分支不動 |
+| 成功交付 | 授權發布到既有 PR | 正常 push 並讀回 remote head → `repo-pr update` → 確認最終 head 的 pass → `repo-pr reply` Closure，等待另外授權的 merge |
+| 取消或被取代 | 明確授權關閉 PR 並給理由 | 委派 `repo-pr close`（先 Closure 再關閉）；不 push 放棄的成果，Issue 與分支不動 |
 
 PR 或目標不明、或缺少授權時，本地結果照常完成，遠端步驟回報為 pending 或 blocked。
 最終 head 已有相符的 pass 時可沿用；需要新一輪 Review 時，必須另有審查／驗收授權。
@@ -186,8 +186,8 @@ PR 或目標不明、或缺少授權時，本地結果照常完成，遠端步�
 封存與文件 commit 會產生新 head，先前的 pass 不涵蓋它。推送被拒、head 移動或最終 Review
 未通過時，停在 Closure 之前，不 force、不自動修正或重跑。各段結果（archive、docs、commit、
 push、PR update、最終 Review、Closure、close）分開回報；merge、部署與 Issue 驗收不由本流程
-宣稱完成。PR 留言的格式、Closure 的發布與回讀由 `github-pr` Skill 管理，Issue 的獨立結案由
-`github-issue close` 處理。[^handoff-contract]
+宣稱完成。PR 留言的格式、Closure 的發布與回讀由 `repo-pr` Skill 管理，Issue 的獨立結案由
+`repo-issue close` 處理。[^handoff-contract]
 
 ## Provider 邊界
 
@@ -234,8 +234,8 @@ Installer 對 `.codex/` 的管理只限於 project-owned `.codex/agents/`；不�
 | Commit hook 失敗 | 修正、重新 `git add -A`、檢查 cached diff、重試 |
 | 工作區混有其他工作 | archive 前停止並列出路徑，不 stash、不刪除 |
 | commit 已完成、push 失敗 | 以 `git log -1 --format=%H -- openspec/changes/archive/<archive-dir>/` 找回 commit，只補已授權的 push |
-| push 已確認、PR update 失敗 | 保留 push，只補 `github-pr update` |
-| Closure 已確認、close 失敗 | 由 `github-pr close` 沿用既有摘要，只補 close |
+| push 已確認、PR update 失敗 | 保留 push，只補 `repo-pr update` |
+| Closure 已確認、close 失敗 | 由 `repo-pr close` 沿用既有摘要，只補 close |
 | 任一寫入結果不明 | 先讀現況；查不清就回報 uncertain，不重送 |
 
 這些接續都靠現有證據判斷，不另建狀態檔；同一個 Change 有多個已提交的 archive 時，詢問使用者。
@@ -252,7 +252,7 @@ Installer 對 `.codex/` 的管理只限於 project-owned `.codex/agents/`；不�
 本地與遠端交付行為以目前 Skill 為準；archive 保留設計意圖與驗證範圍。下列既有外部入口參考保留供查閱，未在本輪重新核對版本。
 
 [^commit-skill]: [OpenSpec Commit 來源](../../template/common/skills/openspec-commit/SKILL.md)，本地三步、遠端交付與 commit 後恢復。
-[^handoff-contract]: [GitHub PR 來源](../../template/common/skills/github-pr/SKILL.md)，Reply layouts 的 Closure 與 Operation: close；各階段觸點見 [GitHub 協作整合](../github-handoff.md)。
+[^handoff-contract]: [GitHub PR 來源](../../template/common/skills/repo-pr/SKILL.md)，Reply layouts 的 Closure 與 Operation: close；各階段觸點見 [GitHub 協作整合](../repo-handoff.md)。
 [^delivery-design]: [Commit 交付擴充設計](../../openspec/changes/archive/2026-11-14-extend-openspec-commit-delivery/design.md)。
 
 [1] [OpenSpec supported tools](https://github.com/Fission-AI/OpenSpec/blob/main/docs/supported-tools.md)

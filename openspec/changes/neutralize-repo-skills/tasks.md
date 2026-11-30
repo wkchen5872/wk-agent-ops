@@ -16,7 +16,7 @@
 
 ## 1. 改名
 
-- [ ] 1.1 入口以新名稱安裝。這個切片包含讓兩個入口能以新名稱被找到所需的全部來源，一次完成：
+- [x] 1.1 入口以新名稱安裝。這個切片包含讓兩個入口能以新名稱被找到所需的全部來源，一次完成：
   - `git mv template/common/skills/github-issue template/common/skills/repo-issue`、`git mv template/common/skills/github-pr template/common/skills/repo-pr`；更新 frontmatter 的 `name`、互相引用的名稱，
     以及共用區塊標記（`shared-frame`、`attribution-trailers`、`review-identity`）註解中的 skill 名稱（`git-commit-writer`、`change-review` 的同名標記一併更新）。區塊內容與其他本文不變。
   - `template/common/.claude/agents/github-{issue,pr}-agent.md`、`template/common/.codex/agents/github-{issue,pr}-agent.toml` 以 `git mv` 改為 `repo-{issue,pr}-agent`，更新檔內的 `name`、說明與引用的 skill 名稱。
@@ -32,14 +32,14 @@
   從已安裝的 protocol 出發，規則檔與整合說明中的每個相對連結與入口名稱都指向暫存專案裡實際存在的檔案或 skill（完整讀取鏈）。在改名前執行，Red 為 (a) 失敗（新名稱的入口不存在），其他既有斷言全部通過作為對照。
   Green 後 `bash tests/test_repo_handoff.sh`、`bash tests/test_repo_pr_publication.sh`、`bash tests/test_agents_dir.sh`、`bash tests/test_acceptance_bank.sh`、`bash tests/test_portable_agents_md.sh`、`bash tests/test_documentation_authoring.sh`、`bash tests/test_agent_handoff.sh install` 通過；
   改名前後各題庫檔的案例代號清單相同（以代號清單的 diff 為證）。
-- [ ] 1.2 呼叫端改用新名稱。更新 `template/common/skills/{change-review,openspec-commit,git-commit-writer,agent-handoff}/` 的 `SKILL.md`、references 與 `roles.example.yaml`，
+- [x] 1.2 呼叫端改用新名稱。更新 `template/common/skills/{change-review,openspec-commit,git-commit-writer,agent-handoff}/` 的 `SKILL.md`、references 與 `roles.example.yaml`，
   `scripts/handoff/lib/handoff.sh` 的 `ho_delivery_text`（design D10）與 `scripts/handoff/README.md`；更新 `tests/test_change_review.sh`、`tests/test_openspec_commit.sh` 與 `tests/handoff/` 中對應的預期字樣。完成後執行專案 installer。
   案例（`shared.md`）：`change-review` 發布 Review 時呼叫的入口存在；收尾角色的 PR 交付 prompt 指向存在的入口。
   測試要求：在 `tests/test_repo_handoff.sh` 加入暫存安裝的斷言 (b)：其他 skill、agent 定義、`ho_delivery_text` 的輸出與 `roles.example.yaml` 提到的每個 Issue／PR 入口名稱，都對得上一個已安裝的 skill 或 agent。
   Red 為 (b) 失敗並列出仍指向 `github-pr` 的檔案（1.1 之後這些名稱已不存在）；Green 後 (b) 與 `bash tests/test_change_review.sh`、`bash tests/test_openspec_commit.sh`、`bash tests/test_agent_handoff.sh all` 通過。
-- [ ] 1.3 文件頁改名（非行為變更）。`git mv docs/skills/github-issue.md docs/skills/repo-issue.md`、`git mv docs/skills/github-pr.md docs/skills/repo-pr.md`，更新 `docs/README.md` 等指向它們的連結。內容的改寫在 7.1。
+- [x] 1.3 文件頁改名（非行為變更）。`git mv docs/skills/github-issue.md docs/skills/repo-issue.md`、`git mv docs/skills/github-pr.md docs/skills/repo-pr.md`，更新 `docs/README.md` 等指向它們的連結。內容的改寫在 7.1。
   測試要求：`bash tests/test_documentation_authoring.sh` 通過；`git diff -M --stat` 顯示這兩個檔案為 rename；指向舊檔名的連結數為 0。
-- [ ] 1.4 舊名稱掃描成為測試。在 `tests/test_repo_handoff.sh` 加入 design「TDD 策略」所述的掃描：範圍為 `template/`、`scripts/`、`tests/`、`docs/`、`AGENTS.md`、`README.md`，以明確的允許清單排除；另附反例（暫存副本中放入一處舊名稱，掃描必須報出）。
+- [x] 1.4 舊名稱掃描成為測試。在 `tests/test_repo_handoff.sh` 加入 design「TDD 策略」所述的掃描：範圍為 `template/`、`scripts/`、`tests/`、`docs/`、`AGENTS.md`、`README.md`，以明確的允許清單排除；另附反例（暫存副本中放入一處舊名稱，掃描必須報出）。
   這個 task 同時更新掃描會報出的其餘檔案：`AGENTS.md`、`README.md`、`docs/`（含 `docs/workflow/`、`docs/diagrams/README.md` 與 SVG 中的文字）中的舊名稱。圖稿只改 SVG。
   測試要求：Red 為掃描報出仍含舊名稱的文件清單（記錄清單）；Green 後掃描通過、反例仍被報出；`bash tests/test_documentation_authoring.sh` 通過；跑完整檢查，exit code 為 0。
 

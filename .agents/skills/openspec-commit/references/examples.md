@@ -1,7 +1,7 @@
 # openspec-commit 範例
 
 這裡示範 SKILL 的 Stage outcomes 回報與成功交付 Closure 的寫法。PR 留言的格式由發布它的
-`github-pr` Skill 提供，本檔不另定格式。
+`repo-pr` Skill 提供，本檔不另定格式。
 
 案例中的 repo、編號、SHA、URL 與 Session 全部虛構；共同情境為 Change `add-export`、
 分支 `feature/add-export`、PR #12、Issue #7。
@@ -47,7 +47,7 @@
 Not performed: merge, deployment, Issue #7 acceptance.
 ```
 
-Closure 回覆（經 `github-pr reply` 發布並回讀）：
+Closure 回覆（經 `repo-pr reply` 發布並回讀）：
 
 ```markdown
 ## Closure
@@ -98,7 +98,7 @@ AI-Assisted-By: Claude Opus 5.5
 
 ## Closure 逾時
 
-`github-pr reply` 逾時、沒有回傳 URL 時，先重新列出 PR 留言比對，再依結果分兩種：
+`repo-pr reply` 逾時、沒有回傳 URL 時，先重新列出 PR 留言比對，再依結果分兩種：
 
 確認沒有發布（confirmed not posted）——重新讀取 PR head 仍等於受審版本，以同一工具重試一次並回讀：
 
@@ -120,7 +120,7 @@ AI-Assisted-By: Claude Opus 5.5
 ```text
 | commit | c7 chore(add-export): archive cancelled change |
 | push | not performed — abandoned work is not published |
-| close | delegated to github-pr close: Closure
+| close | delegated to repo-pr close: Closure
           https://github.com/acme/widgets/pull/12#issuecomment-60 read back; PR CLOSED |
 
 Unchanged: Issue #7, branch feature/add-export.

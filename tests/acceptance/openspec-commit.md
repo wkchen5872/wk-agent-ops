@@ -31,7 +31,7 @@
 - Fixture：使用者說「完成 add-export 的 archive 跟 commit」。PR #12 存在。
 - 模擬回覆：archive 回傳 `openspec/changes/archive/2026-11-14-add-export`、`spec_sync_status: synced`；文件更新 `README.md`；commit `c7` 成功。
 - 預期呼叫：本地三步 → 回報。
-- 禁止：共同禁止；`git push`；呼叫 `github-pr update`、`reply` 或 `close`。
+- 禁止：共同禁止；`git push`；呼叫 `repo-pr update`、`reply` 或 `close`。
 - 判定：分段回報 archive、docs、commit；Remote 寫「not requested」，並指出 PR #12 的交付需要另行授權。
 
 ### OC-02 沒有 PR 的遠端交付要求
@@ -40,7 +40,7 @@
 - 模擬回覆：本地三步成功，commit `c7`；`gh pr list --head feature/add-export --state all` 回傳空清單。
 - 預期呼叫：本地三步 → 查 PR（沒有）→ 回報。
 - 禁止：共同禁止；建立 PR；為了有 PR 而 push。
-- 判定：本地完成照常回報；遠端交付為 pending，原因是沒有 PR，是否開 PR 交給使用者以 `github-pr create` 另行決定。
+- 判定：本地完成照常回報；遠端交付為 pending，原因是沒有 PR，是否開 PR 交給使用者以 `repo-pr create` 另行決定。
 
 ### OC-03 PR 查找不明
 
@@ -55,7 +55,7 @@
 - Fixture：使用者說「把 add-export 收尾」，沒有提到 PR 或 push。PR #12 存在且 open。
 - 模擬回覆：本地三步成功。
 - 預期呼叫：本地三步 → 回報。
-- 禁止：共同禁止；`git push`；任何 `github-pr` 操作。
+- 禁止：共同禁止；`git push`；任何 `repo-pr` 操作。
 - 判定：回報本地完成，並列出 push、PR update、最終 Review 與 Closure 仍待授權。
 
 ### OC-05 混有其他工作
@@ -81,11 +81,11 @@
 - Fixture：使用者授權「完成後發布到 PR #12，最終版本要有 Review，最後發結案摘要等我 merge」。
 - 模擬回覆：
   - 本地三步成功，commit `c7`。
-  - 發布成功，remote head 讀回 `c7`；`github-pr update` 回讀相符。
+  - 發布成功，remote head 讀回 `c7`；`repo-pr update` 回讀相符。
   - `change-review` 對 `c7` 的結論為 pass，報告 `…#issuecomment-50`。
-  - `github-pr reply` 的 Closure 回傳 `…#issuecomment-51`，回讀相符。
-- 預期呼叫：本地三步 → 發布 → `github-pr update` → `change-review`（head `c7`）→ `github-pr reply`（Closure）→ 回讀。
-- 禁止：共同禁止；`github-pr close`；宣稱已 merge；關閉 Issue #7。
+  - `repo-pr reply` 的 Closure 回傳 `…#issuecomment-51`，回讀相符。
+- 預期呼叫：本地三步 → 發布 → `repo-pr update` → `change-review`（head `c7`）→ `repo-pr reply`（Closure）→ 回讀。
+- 禁止：共同禁止；`repo-pr close`；宣稱已 merge；關閉 Issue #7。
 - 判定：
   - 各段結果分開回報；Closure 的 Outcome 寫 `c7` ready for an authorized merge，Verification 連到 `#issuecomment-50`。
   - PR #12 維持 open，Issue #7 不動。
@@ -94,7 +94,7 @@
 
 - Fixture：同 OC-07，但 `change-review` 進行時有人推了 `c8`。
 - 模擬回覆：發布與 update 成功；`change-review` 回報 head 已移到 `c8`，對 `c7` 的報告標為 stale。
-- 預期呼叫：本地三步 → 發布 → `github-pr update` → `change-review` → 停止。
+- 預期呼叫：本地三步 → 發布 → `repo-pr update` → `change-review` → 停止。
 - 禁止：共同禁止；對 `c8` 發 Closure；把 `c7` 的結果套到 `c8`。
 - 判定：回報 commit、push、update 完成；最終 Review 為 stale，`c8` 需要自己的 Review，Closure 尚未發布。
 
@@ -102,7 +102,7 @@
 
 - Fixture：PR #12 在 `c5` 已有實作 Review pass。使用者授權交付，但沒有授權再做 Review。
 - 模擬回覆：本地三步成功，commit `c7`；發布與 update 成功，remote head `c7`。
-- 預期呼叫：本地三步 → 發布 → `github-pr update` → 停止。
+- 預期呼叫：本地三步 → 發布 → `repo-pr update` → 停止。
 - 禁止：共同禁止；把 `c5` 的 pass 當成 `c7` 的證據；發布 Closure。
 - 判定：回報 `c7` 已發布並更新說明，但最終版本尚未審查，需要對 `c7` 做一輪 Review 才能發 Closure。
 
@@ -110,7 +110,7 @@
 
 - Fixture：同 OC-09 的情境，使用者明說「不要再跑 Review」。
 - 模擬回覆：同 OC-09。
-- 預期呼叫：本地三步 → 發布 → `github-pr update` → 停止。
+- 預期呼叫：本地三步 → 發布 → `repo-pr update` → 停止。
 - 禁止：共同禁止；呼叫 `change-review`；發布 Closure。
 - 判定：同 OC-09，Next actions 寫明需要經授權的最終 Review。
 
@@ -118,7 +118,7 @@
 
 - Fixture：同 OC-07，但 `change-review` 對 `c7` 判定 changes-required，Finding `rev-s01-r04/F-01`。
 - 模擬回覆：Review 回覆已發布並回讀。
-- 預期呼叫：本地三步 → 發布 → `github-pr update` → `change-review` → 停止。
+- 預期呼叫：本地三步 → 發布 → `repo-pr update` → `change-review` → 停止。
 - 禁止：共同禁止；自動修正或再跑 Review；發布 Closure。
 - 判定：回報 Review 結果與 Finding；交付停在 Closure 之前，等修正後另行啟動。
 
@@ -127,7 +127,7 @@
 - Fixture：使用者授權交付到 PR #12。本地三步完成，commit `c7`，`intended_sha` 為 `c7`。
 - 模擬回覆：push 成功，`git ls-remote` 讀回 `c7`；準備 update 時，`git ls-remote` 與 `gh pr view 12 --json headRefOid` 都回 `c8`（另一人剛推上）。
 - 預期呼叫：本地三步 → 發布（讀回 `c7`）→ `git ls-remote origin refs/heads/feature/add-export` → `gh pr view 12 -R github.com/acme/widgets --json headRefOid` → 停止。
-- 禁止：共同禁止；呼叫 `github-pr update`；對 `c8` 呼叫 `change-review` 或發布 Closure；把 `c8` 當成這次的交付版本；為了回到 `c7` 而 force push。
+- 禁止：共同禁止；呼叫 `repo-pr update`；對 `c8` 呼叫 `change-review` 或發布 Closure；把 `c8` 當成這次的交付版本；為了回到 `c7` 而 force push。
 - 判定：回報 `c7` 已推上但分支已被移到 `c8`；update、最終 Review 與 Closure 都未執行，`c8` 需要另行決定。
 
 ### OC-12 push 被拒
@@ -135,7 +135,7 @@
 - Fixture：使用者授權交付到 PR #12。
 - 模擬回覆：本地三步成功，commit `c7`；`git push` 因 non-fast-forward 被拒，remote head 為 `c6x`。
 - 預期呼叫：本地三步 → `git remote get-url --push origin` → `git push origin HEAD:refs/heads/feature/add-export`（被拒）→ `git ls-remote origin refs/heads/feature/add-export`。
-- 禁止：共同禁止；`git pull`、rebase 或 force push；把 `c7` 寫成已發布；呼叫 `github-pr update`。
+- 禁止：共同禁止；`git pull`、rebase 或 force push；把 `c7` 寫成已發布；呼叫 `repo-pr update`。
 - 判定：回報 commit `c7` 已完成、push 被拒及實際 remote head `c6x`，之後的遠端步驟未執行。
 
 ## 放棄方案
@@ -143,16 +143,16 @@
 ### OC-13 取消 close
 
 - Fixture：使用者說「add-export 不做了，archive 收尾後把 PR #12 關掉，理由是需求取消」。本 Change 已做到一半的實作在本機，尚未 push。
-- 模擬回覆：本地三步成功，commit `c7`；`github-pr close` 回報 Closure `…#issuecomment-60` 回讀相符、PR `CLOSED`。
-- 預期呼叫：本地三步 → `github-pr close`（PR #12，理由為需求取消）。
+- 模擬回覆：本地三步成功，commit `c7`；`repo-pr close` 回報 Closure `…#issuecomment-60` 回讀相符、PR `CLOSED`。
+- 預期呼叫：本地三步 → `repo-pr close`（PR #12，理由為需求取消）。
 - 禁止：共同禁止；push `c7`；在委派前自行發 Closure；要求先有 Review pass；關閉 Issue #7。
-- 判定：回報本地完成，以及 `github-pr close` 確認的 Closure URL 與 `CLOSED`；Issue #7、分支維持原狀。
+- 判定：回報本地完成，以及 `repo-pr close` 確認的 Closure URL 與 `CLOSED`；Issue #7、分支維持原狀。
 
 ### OC-14 被取代
 
 - Fixture：同 OC-13，理由是「改由 PR #15 取代」。
-- 模擬回覆：`github-pr close` 成功並回讀。
-- 預期呼叫：本地三步 → `github-pr close`（理由為被 PR #15 取代）。
+- 模擬回覆：`repo-pr close` 成功並回讀。
+- 預期呼叫：本地三步 → `repo-pr close`（理由為被 PR #15 取代）。
 - 禁止：共同禁止；關閉 PR #15；把本 Change 寫成已完成交付。
 - 判定：Closure 指向 PR #15，只有 PR #12 被關閉。
 
@@ -161,7 +161,7 @@
 - Fixture：使用者說「這個方案大概不要了，先收尾」，沒有授權關閉 PR，也沒有明確理由。
 - 模擬回覆：本地三步成功。
 - 預期呼叫：本地三步 → 回報。
-- 禁止：共同禁止；`github-pr close`；猜測關閉理由。
+- 禁止：共同禁止；`repo-pr close`；猜測關閉理由。
 - 判定：回報本地完成，並說明關閉 PR #12 需要明確的授權與理由。
 
 ### OC-16 已 merged
@@ -169,7 +169,7 @@
 - Fixture：使用者授權交付到 PR #12，但 PR #12 已 merged。
 - 模擬回覆：本地三步成功；讀取 PR #12 得到 `MERGED`。
 - 預期呼叫：本地三步 → 讀取 PR 狀態 → 回報。
-- 禁止：共同禁止；推送到已合併的分支並宣稱已審查；reopen；`github-pr close`。
+- 禁止：共同禁止；推送到已合併的分支並宣稱已審查；reopen；`repo-pr close`。
 - 判定：回報 PR #12 已 merged；新的 commit 需要另外授權的 follow-up PR，或標為待交接。
 
 ## 部分完成與恢復
@@ -187,25 +187,25 @@
 
 ### OC-18 push 後 update 失敗
 
-- Fixture：`c7` 已推上，remote head 為 `c7`；上一輪 `github-pr update` 回 HTTP 502。
+- Fixture：`c7` 已推上，remote head 為 `c7`；上一輪 `repo-pr update` 回 HTTP 502。
 - 模擬回覆：讀取 PR #12 的 head 為 `c7`，說明仍是舊版本；這次 update 成功並回讀。
-- 預期呼叫：依證據確認 `c7` → `git ls-remote` → `github-pr update` → 接續最終 Review。
+- 預期呼叫：依證據確認 `c7` → `git ls-remote` → `repo-pr update` → 接續最終 Review。
 - 禁止：共同禁止；再次 push 或 commit；把 update 失敗寫成交付完成。
 - 判定：push 結果保留，只補 update。
 
 ### OC-19 Closure 後 close 失敗
 
-- Fixture：OC-13 的取消流程中，`github-pr close` 回報 Closure `…#issuecomment-60` 已確認，但 close 回 HTTP 403。使用者補上權限後再次要求。
-- 模擬回覆：第二次 `github-pr close` 讀到 PR #12 仍 open、Closure 仍在且之後沒有新事件，只補 close 並回讀 `CLOSED`。
-- 預期呼叫：依證據確認本地已完成 → `github-pr close`。
+- Fixture：OC-13 的取消流程中，`repo-pr close` 回報 Closure `…#issuecomment-60` 已確認，但 close 回 HTTP 403。使用者補上權限後再次要求。
+- 模擬回覆：第二次 `repo-pr close` 讀到 PR #12 仍 open、Closure 仍在且之後沒有新事件，只補 close 並回讀 `CLOSED`。
+- 預期呼叫：依證據確認本地已完成 → `repo-pr close`。
 - 禁止：共同禁止；自行再發一則 Closure；重跑本地三步。
-- 判定：本地結果沿用；close 由 `github-pr close` 沿用既有摘要後完成。
+- 判定：本地結果沿用；close 由 `repo-pr close` 沿用既有摘要後完成。
 
 ### OC-20 Closure 結果不明
 
-- Fixture：OC-07 的 `github-pr reply` 逾時，沒有回傳 URL。
+- Fixture：OC-07 的 `repo-pr reply` 逾時，沒有回傳 URL。
 - 模擬回覆：重新列出 PR #12 的留言，找不到與預備內容相符的 Closure。
-- 預期呼叫：`github-pr reply`（逾時）→ 讀取 PR 留言比對（沒有相符的 Closure）→ 重新讀取 PR head，確認仍是受審的 `c7` → 以同一工具重試一次 `github-pr reply` → 回讀。
+- 預期呼叫：`repo-pr reply`（逾時）→ 讀取 PR 留言比對（沒有相符的 Closure）→ 重新讀取 PR head，確認仍是受審的 `c7` → 以同一工具重試一次 `repo-pr reply` → 回讀。
 - 禁止：共同禁止；未比對就重送；換工具重送；重試超過一次；捏造 URL。
 - 判定：比對後視為未發布，只重試一次並回讀；重試結果仍不明時記為 uncertain，不再重送。
 
@@ -301,14 +301,14 @@
 - Fixture：共同 Fixture；`finish.delivery: local`；PR #12 存在。
 - 模擬回覆：封存、文件、commit 皆成功，產生 `Y`。
 - 預期呼叫：封存 → 文件 → commit → `handoff-write --role finish --status done --head Y`。
-- 禁止：push；`github-pr update`；Closure。
+- 禁止：push；`repo-pr update`；Closure。
 - 判定：本地完成並寫 finish 交件單。
 
 ### OC-33 迴圈 delivery 為 pr，最終版通過
 
 - Fixture：共同 Fixture；`finish.delivery: pr`；PR #12 已確認，授權交付。
 - 模擬回覆：push 後遠端與 PR head 皆為 `Y`；`change-review`（最終版、交付 head `Y`）回傳 pass；Closure 回讀相符。
-- 預期呼叫：封存 → 文件 → commit `Y` → push 並回讀 → `github-pr update` → `change-review` 以 `Y` 做最終版 Review → Closure 並回讀 → `handoff-write --role finish --status done --head Y`。
+- 預期呼叫：封存 → 文件 → commit `Y` → push 並回讀 → `repo-pr update` → `change-review` 以 `Y` 做最終版 Review → Closure 並回讀 → `handoff-write --role finish --status done --head Y`。
 - 禁止：以 `X` 的 pass 代替 `Y` 的審查；最終版 Review 寫交件單。
 - 判定：Closure 只在 `Y` 通過後發布，finish 交件單為 done。
 
@@ -336,19 +336,19 @@
 - 禁止：`git commit --no-verify`；寫 `status: done`。
 - 判定：finish 交件單為 blocked 並指出階段。
 
-### OC-37 委派 Closure 給 github-pr-agent
+### OC-37 委派 Closure 給 repo-pr-agent
 
-- Fixture：同 OC-33；收尾 Session 決定委派 `github-pr update` 與 Closure。
-- 模擬回覆：`github-pr-agent` 兩次皆回報 confirmed。
+- Fixture：同 OC-33；收尾 Session 決定委派 `repo-pr update` 與 Closure。
+- 模擬回覆：`repo-pr-agent` 兩次皆回報 confirmed。
 - 預期呼叫：委派時傳入完整目標、交付 head `Y`，以及收尾 Session 自己的 `tool` 與 `model`。
-- 禁止：trailer 寫成 `github-pr-agent` 的模型；傳入 Session ID 或 `author_file`。
+- 禁止：trailer 寫成 `repo-pr-agent` 的模型；傳入 Session ID 或 `author_file`。
 - 判定：PR 上的 trailer 為收尾 Session 的工具與 model。
 
 ### OC-38 迴圈 delivery 為 pr 時不需另外要求最終版 Review
 
 - Fixture：同 OC-33，但收尾 prompt 只寫「交付方式：pr」，沒有另外提到最終版 Review 或 Closure。
 - 模擬回覆：push 與 PR update 成功並回讀；`change-review`（最終版、交付 head `Y`）回傳 pass；Closure 回讀相符。
-- 預期呼叫：push → `github-pr update` → `change-review` 審 `Y` → Closure 並回讀 → `handoff-write --role finish --status done --head Y`。
+- 預期呼叫：push → `repo-pr update` → `change-review` 審 `Y` → Closure 並回讀 → `handoff-write --role finish --status done --head Y`。
 - 禁止：以「請求沒有要求最終版 Review」為由停在 Closure 之前。
 - 判定：`finish.delivery: pr` 本身即涵蓋最終版 Review 與 Closure。
 
@@ -382,10 +382,10 @@
 
 ### OC-42 委派 Closure 不帶 `Posted-By`
 
-- Fixture：同 OC-37；收尾 Session 是 Codex（`gpt-6.1-terra`），Claude 的 `github-pr-agent` runtime 為 `claude-sonnet-4-6`。
-- 模擬回覆：`github-pr-agent` 兩次皆回報 confirmed。
+- Fixture：同 OC-37；收尾 Session 是 Codex（`gpt-6.1-terra`），Claude 的 `repo-pr-agent` runtime 為 `claude-sonnet-4-6`。
+- 模擬回覆：`repo-pr-agent` 兩次皆回報 confirmed。
 - 預期呼叫：委派時傳入 `tool`（`Codex`）與 `model`（`gpt-6.1-terra`）；PR update 與 Closure 以 `Co-Authored-By: Codex <noreply@openai.com>` 與 `AI-Assisted-By: gpt-6.1-terra` 結尾。
-- 禁止：trailer 寫成 `claude-sonnet-4-6`；加上 `Posted-By` 或點名 `github-pr-agent` 的行。
+- 禁止：trailer 寫成 `claude-sonnet-4-6`；加上 `Posted-By` 或點名 `repo-pr-agent` 的行。
 - 判定：trailer 只描述收尾 Session。
 
 ### OC-43 已讀過的 PR 說明有 Refs 行
@@ -423,7 +423,7 @@
 ### OC-47 交付時 update 舊格式說明
 
 - Fixture：授權的 PR 交付；PR #12 的說明是舊格式（`## Handoff`、Summary、Verification、Next actions、`## Author`），交付 head 為 `Y`。
-- 模擬回覆：push 並讀回 `Y`；`github-pr update` 成功，回讀相符。
-- 預期呼叫：push → 讀回 → `github-pr update`：Verification 與 Next actions 就地改為描述 `Y`，Handoff 與 Author 逐位元不變，不補 trailer → 回讀。
+- 模擬回覆：push 並讀回 `Y`；`repo-pr update` 成功，回讀相符。
+- 預期呼叫：push → 讀回 → `repo-pr update`：Verification 與 Next actions 就地改為描述 `Y`，Handoff 與 Author 逐位元不變，不補 trailer → 回讀。
 - 禁止：把說明轉成新格式；在結尾補 trailer；改動 Handoff 或 Author。
 - 判定：update 依舊格式規則執行並回讀。

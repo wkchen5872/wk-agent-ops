@@ -7,7 +7,7 @@ through its session host — Xirp, herdr or the Herdr desktop app — or notifie
 
 Scope: one person's machine. Handoff records and the hook exist only locally, so the loop never
 spans people: it commits locally and does not push, open a PR, or post reviews by default. Work
-that another person implements or reviews goes through the GitHub PR instead (`github-pr`,
+that another person implements or reviews goes through the GitHub PR instead (`repo-pr`,
 `change-review`), which is where the team boundary is. See
 [本機開發四階段流程](../../docs/workflow/local-development.md) for how the two fit together.
 

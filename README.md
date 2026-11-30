@@ -129,15 +129,15 @@ opsx-branch <change-id>              以自選工具開啟 Session／Worktree
 | `.claude/rules/work-items.md` | Work Item 規範的 Provider 原生載入入口 |
 | `.agents/rules/work-items.md` | 同一入口的跨 Provider 鏡像 |
 | `.gitignore` 的 `/work-items/WI-*/` | 讓臨時紀錄不被 `git add -A` 暫存 |
-| `docs/github-handoff.md`、`docs/diagrams/github-handoff.svg` | GitHub 協作整合與示例圖：各階段接上 Issue／PR 的時點（managed，重跑 installer 會更新） |
-| `.claude/skills/github-issue/`、`.claude/skills/github-pr/` | Issue／PR 交接入口 skill |
+| `docs/repo-handoff.md`、`docs/diagrams/repo-handoff.svg` | GitHub 協作整合與示例圖：各階段接上 Issue／PR 的時點（managed，重跑 installer 會更新） |
+| `.claude/skills/repo-issue/`、`.claude/skills/repo-pr/` | Issue／PR 交接入口 skill |
 | `.claude/skills/change-review/`、`.agents/skills/change-review/` | PR 審查、修正交接與複審 skill（含報告範例、檢查清單與流程圖） |
-| `.agents/skills/github-issue/`、`.agents/skills/github-pr/` | 同兩個入口的跨 Provider 副本 |
+| `.agents/skills/repo-issue/`、`.agents/skills/repo-pr/` | 同兩個入口的跨 Provider 副本 |
 | `.claude/skills/agent-handoff/`、`.agents/skills/agent-handoff/` | 交接單 Skill 與 `handoff-write` 腳本（交接迴圈用，支援 Xirp、Herdr TUI 與 Herdr 桌面 app） |
-| `.claude/agents/github-pr-agent.md`、`.claude/agents/github-issue-agent.md` | 代呼叫端執行一次 PR／Issue 操作的專用 Agent（Claude Sonnet）；以呼叫端提供的 `tool` 與 `model` 寫 trailer，不加自己的紀錄 |
-| `.codex/agents/github-pr-agent.toml`、`.codex/agents/github-issue-agent.toml` | 同兩個 Agent 的 Codex 版本（`gpt-5.6-terra`、medium） |
+| `.claude/agents/repo-pr-agent.md`、`.claude/agents/repo-issue-agent.md` | 代呼叫端執行一次 PR／Issue 操作的專用 Agent（Claude Sonnet）；以呼叫端提供的 `tool` 與 `model` 寫 trailer，不加自己的紀錄 |
+| `.codex/agents/repo-pr-agent.toml`、`.codex/agents/repo-issue-agent.toml` | 同兩個 Agent 的 Codex 版本（`gpt-5.6-terra`、medium） |
 | `.gitignore` 的 `/.agent-handoff/`、主 worktree 的 `.agent-handoff/roles.yaml` | 交件單不進 Git；角色範本只在缺少時建立，不覆寫 |
-| `.claude/rules/github-handoff.md`、`.agents/rules/github-handoff.md` | 指向 GitHub 入口 Skill 的 Provider 原生載入入口與鏡像 |
+| `.claude/rules/repo-handoff.md`、`.agents/rules/repo-handoff.md` | 指向 GitHub 入口 Skill 的 Provider 原生載入入口與鏡像 |
 
 `scripts/skills/install.sh` 管理 `.claude/`、複數 `.agents/`，以及兩個
 project-owned `.codex/agents/` custom agents。它不接管 `.codex/config.toml`、
@@ -145,7 +145,7 @@ project-owned `.codex/agents/` custom agents。它不接管 `.codex/config.toml`
 仍屬於另一個分發邊界。完整路徑與呼叫規則見
 [OpenSpec Commit 工作流](docs/workflow/commit.md)。`openspec-commit` 預設只做本地的
 archive → docs → commit；交付擴充設計在授權時才接上既有 PR：成功時發 Closure 等待 merge，
-取消時委派 `github-pr close`。本版本已完成這段整合並通過本地驗證，
+取消時委派 `repo-pr close`。本版本已完成這段整合並通過本地驗證，
 真實遠端發布路徑仍待端到端驗收。本 repo 採用的四階段開發流程見
 [本機開發四階段流程](docs/workflow/local-development.md)。
 
@@ -165,24 +165,24 @@ Installer 會把忽略規則合併進專案版控的 `.gitignore`，並以 Git �
 ### GitHub 交接（選用）
 
 要讓另一個 Session 或另一台機器只靠 GitHub Issue／PR 接手某個 OpenSpec Change 時，
-使用 `github-issue`（create／update／close）與 `github-pr`（create／update／reply／close）。
-`github-issue` 可從指定的 Work Item、Change、兩者、目前分支的關聯或目前 Session 整理出
+使用 `repo-issue`（create／update／close）與 `repo-pr`（create／update／reply／close）。
+`repo-issue` 可從指定的 Work Item、Change、兩者、目前分支的關聯或目前 Session 整理出
 精簡的 Issue；之後的進度、回覆與交接摘要以新增留言保存，不改寫正文；close 先發布
-Closure 摘要再以 completed 或 not planned 關閉該 Issue。`github-pr` 用同樣的素材說明這份工作：
+Closure 摘要再以 completed 或 not planned 關閉該 Issue。`repo-pr` 用同樣的素材說明這份工作：
 create 會做開 PR 需要的檢查、只含本次工作的 commit 與正常 push，再開 Draft PR；update 改說明、
 reply 新增審查、修正、進度或 Closure 回覆、close 先發布 Closure 再不 merge 地只關閉該 PR，
-它處理的 Issue 由 `github-issue close` 另行結案。每則內容是依用途撰寫的正文與 Next actions；已確認的
+它處理的 Issue 由 `repo-issue close` 另行結案。每則內容是依用途撰寫的正文與 Next actions；已確認的
 Change 寫成 References 的 `- OpenSpec change: <id>`，PR 直接處理的 Issue 寫 `- Refs #N`，依賴寫在
 Dependencies。Agent 參與時最後一段是兩行署名 trailer（`Co-Authored-By: <工具> <email>`、`AI-Assisted-By: <model>`，
 與 commit 共用同一份規則），不記錄 Session ID；人類直接發文沒有 trailer；Work Item 不寫進貼文。repo 可用自己維護的
 `docs/agent-trailers.md` 調整署名（只能改行序、決定帶不帶 email、加固定文字行）。舊貼文的 Handoff 與 Author
 區塊照原樣保留與讀取，不轉換格式。兩個入口各自持有範本、關聯寫法、署名規則與寫入前核對，執行時不需要另讀
-其他文件；managed 的 [`docs/github-handoff.md`](docs/github-handoff.md) 只說明開發流程在哪些時點接上
+其他文件；managed 的 [`docs/repo-handoff.md`](docs/repo-handoff.md) 只說明開發流程在哪些時點接上
 GitHub，是否可以開始實作見 [`docs/openspec-workflow.md`](docs/openspec-workflow.md)。GitHub 操作使用當下
-可用且已配置的 `gh` 或 GitHub MCP。只有 `github-pr create` 會 commit 與 push，且不 force、
-不略過 hooks、保留無關的工作區內容；`github-issue` 與 github-pr 的其他操作都不寫 Git，SSH／HTTPS
-認證交給 Git 與本機設定。舊的 `github-pr publish` 已移除：對既有 PR 推送新 commit 是另外的
-Git 請求，之後以 `github-pr update` 說明新版本；update 只會替換既有的結尾 trailer，從不新增。
+可用且已配置的 `gh` 或 GitHub MCP。只有 `repo-pr create` 會 commit 與 push，且不 force、
+不略過 hooks、保留無關的工作區內容；`repo-issue` 與 repo-pr 的其他操作都不寫 Git，SSH／HTTPS
+認證交給 Git 與本機設定。舊的 `repo-pr publish` 已移除：對既有 PR 推送新 commit 是另外的
+Git 請求，之後以 `repo-pr update` 說明新版本；update 只會替換既有的結尾 trailer，從不新增。
 
 每次寫入前，入口會核對完整的 host／owner／repo、操作與使用者授權（PR 另核對 base／head
 repository 與分支），寫入後回讀結果。預設不限制帳號；只有使用者或可信專案規範明示
@@ -196,7 +196,7 @@ repository 與分支），寫入後回讀結果。預設不限制帳號；只有
 PR 查找不明或要求 local-only 時，會回傳並依 Work Item 規範保存含內容指紋的本地報告；本地報告與 PR 回覆用
 同一份版面，結尾是審查者的 trailer。稍後要把
 本地報告發到 PR，必須先比對已保存的快照與 PR head，未驗證的差異不得承接舊 pass。已確認 PR 時，任何結論
-（含 pass）都以 `github-pr reply` 發布並回讀，結果留在 PR。它不從貼文找實作者：不在交接迴圈時，只有呼叫時
+（含 pass）都以 `repo-pr reply` 發布並回讀，結果留在 PR。它不從貼文找實作者：不在交接迴圈時，只有呼叫時
 指定接收結果的 Session 會收到一則訊息，其餘情況回傳可轉交訊息；pass 不要求修正。每次呼叫只做一輪，不改產品程式、不
 commit／push，也不走 PR 的 create／update／close。
 

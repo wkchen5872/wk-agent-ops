@@ -179,7 +179,7 @@ cmp -s "$CODEX_DOC_AGENT" "$ROOT/.codex/agents/doc-updater-agent.toml" \
 # both keep the caller's identity, and installed copies match their templates.
 GH_T="$(mktemp -d)"; ( cd "$GH_T" && git init -q )
 bash "$ROOT/scripts/skills/install.sh" --target "$GH_T" >/dev/null 2>&1
-for agent in github-pr-agent github-issue-agent; do
+for agent in repo-pr-agent repo-issue-agent; do
   claude="$ROOT/template/common/.claude/agents/$agent.md"
   codex="$ROOT/template/common/.codex/agents/$agent.toml"
   if [[ -f "$claude" ]] && grep -q "^name: $agent\$" "$claude" && grep -q '^model: sonnet$' "$claude" && grep -q '^description:' "$claude"; then

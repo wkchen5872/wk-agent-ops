@@ -48,8 +48,8 @@
     <circle cx="126" cy="784" r="22" fill="#dce7f2" />
     <text x="113" y="792" font-size="20" fill="#294761" font-weight="600">05</text>
     <text x="194" y="784" font-size="27" fill="#19344c" font-weight="650">依需要建立或記錄 Issue</text>
-    <text x="194" y="816" font-size="21" fill="#42556d" font-weight="400">Change-first：github-issue create，已有同一工作就沿用</text>
-    <text x="194" y="841" font-size="21" fill="#42556d" font-weight="400">Issue-first：要求時 github-issue update 記下關聯</text>
+    <text x="194" y="816" font-size="21" fill="#42556d" font-weight="400">Change-first：repo-issue create，已有同一工作就沿用</text>
+    <text x="194" y="841" font-size="21" fill="#42556d" font-weight="400">Issue-first：要求時 repo-issue update 記下關聯</text>
     <path d="M 520.0 860 V 881" fill="none" stroke="#647a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)" />
     <rect x="170" y="893" width="700" height="108" rx="18" fill="#ffffff" stroke="#b4c6d8" stroke-width="2" />
     <circle cx="126" cy="928" r="22" fill="#dce7f2" />

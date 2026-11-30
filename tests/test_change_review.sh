@@ -17,7 +17,7 @@ CASES="$ROOT/tests/acceptance/change-review.md"
 CHECKS="$SKILL_DIR/references/checklists.md"
 EXAMPLES="$SKILL_DIR/references/examples.md"
 SVG="$SKILL_DIR/references/review-loop.svg"
-CONTRACT="$COMMON/docs/github-handoff.md"
+CONTRACT="$COMMON/docs/repo-handoff.md"
 fail=0
 ok()  { printf '  ok   %s\n' "$1"; }
 bad() { printf '  FAIL %s\n' "$1"; fail=1; }
@@ -46,7 +46,7 @@ want "$SKILL" 'Skill source' "Skill records its own source separately from the r
 
 # ── 1.2 / 1.3 The integration guide is not a prerequisite; templates stay out ──
 echo "1.2-1.3 integration guide"
-deny "$SKILL" 'docs/github-handoff.md' "Skill does not require the integration guide"
+deny "$SKILL" 'docs/repo-handoff.md' "Skill does not require the integration guide"
 for section in '## Scope and Baseline' '## Findings' '## Summary and Limitations' 'approved_by:'; do
   deny "$SKILL" "$section" "Skill does not restate contract template text '$section'"
 done
@@ -55,12 +55,12 @@ want "$CONTRACT" 'change-review' "contract points reviewers at the Skill"
 # ── 1.4 / 3.1 Native tools and publication boundaries ────────────────────────
 echo "1.4 / 3.1 tools and publication"
 want "$SKILL" 'MCP' "Skill allows a configured GitHub MCP"
-# simplify-github-pr: reports go out as a github-pr reply bound to the reviewed head.
-want "$SKILL" 'github-pr reply' "default report form is a github-pr reply"
+# simplify-github-pr: reports go out as a repo-pr reply bound to the reviewed head.
+want "$SKILL" 'repo-pr reply' "default report form is a repo-pr reply"
 deny "$SKILL" 'Scope and Baseline first' "remote report no longer requires the full baseline table"
-want "$EXAMPLES" 'github-pr reply' "report examples publish through github-pr reply"
+want "$EXAMPLES" 'repo-pr reply' "report examples publish through repo-pr reply"
 for v in pass changes-required blocked; do want "$SKILL" "$v" "Skill keeps the '$v' verdict"; done
-if grep -vE '^- (禁止|Forbidden)：' "$SKILL" "$CHECKS" 2>/dev/null | grep -qE 'github-pr (create|update|close|publish)|Reviews 索引'; then
+if grep -vE '^- (禁止|Forbidden)：' "$SKILL" "$CHECKS" 2>/dev/null | grep -qE 'repo-pr (create|update|close|publish)|Reviews 索引'; then
   bad "Reviewer path invokes no PR create, update, close or review index"
 else
   ok "Reviewer path invokes no PR create, update, close or review index"
@@ -73,7 +73,7 @@ else
   ok "no identity script, policy or blob prerequisite"
 fi
 # Prohibition lines may name these; instructions must not use them.
-if grep -vE '^- (禁止|Forbidden)：' "$SKILL" 2>/dev/null | grep -qE 'gh pr create|gh pr merge|git push|git commit|git add|github-pr (create|publish|update|close)'; then
+if grep -vE '^- (禁止|Forbidden)：' "$SKILL" 2>/dev/null | grep -qE 'gh pr create|gh pr merge|git push|git commit|git add|repo-pr (create|publish|update|close)'; then
   bad "Skill instructs no PR create/update/close, merge, commit or push"
 else
   ok "Skill instructs no PR create/update/close, merge, commit or push"
@@ -263,7 +263,7 @@ else
 fi
 [[ "$(cat "$T/.claude/skills/third-party/SKILL.md" 2>/dev/null)" == third ]] \
   && ok "unrelated skills are untouched" || bad "unrelated skills are untouched"
-if has "$T/docs/github-handoff.md" 'change-review'; then
+if has "$T/docs/repo-handoff.md" 'change-review'; then
   ok "installed contract points at the Skill"; else bad "installed contract points at the Skill"; fi
 
 echo "repository installation"
@@ -277,14 +277,14 @@ fi
 # ── separate-github-contract-from-workflow: the review skill holds its rules ──
 echo "SCW-5 change-review holds review identity and its own report rules"
 rid_of() { awk '/<!-- review-identity:start/{f=1} f; /<!-- review-identity:end/{f=0}' "$1" 2>/dev/null; }
-PR_SKILL_MD="$COMMON/skills/github-pr/SKILL.md"
+PR_SKILL_MD="$COMMON/skills/repo-pr/SKILL.md"
 if [[ -n "$(rid_of "$SKILL")" ]] && diff <(rid_of "$SKILL") <(rid_of "$PR_SKILL_MD") >/dev/null; then
-  ok "change-review and github-pr hold an identical review-identity block"
+  ok "change-review and repo-pr hold an identical review-identity block"
 else
-  bad "change-review and github-pr hold an identical review-identity block"
+  bad "change-review and repo-pr hold an identical review-identity block"
 fi
 for f in "$SKILL" "$CHECKS" "$EXAMPLES"; do
-  if grep -qE 'docs/github-handoff\.md|contract section|the contract|契約第|共用契約' "$f" 2>/dev/null; then
+  if grep -qE 'docs/repo-handoff\.md|contract section|the contract|契約第|共用契約' "$f" 2>/dev/null; then
     bad "${f#"$ROOT"/} cites no external format document"
   else
     ok "${f#"$ROOT"/} cites no external format document"
@@ -309,7 +309,7 @@ want "$SKILL" 'skip GitHub but hand the result to the implementer' "only an expl
 want "$SKILL" 'the handoff hook routes' "an active loop leaves implementer notification to the hook"
 want "$SKILL" 'is not a notification exclusion' "a loop prompt telling the reviewer not to message the implementer is not a notification exclusion"
 grep -q '^### CR-104 ' "$CASES" && ok "acceptance case CR-104 exists" || bad "acceptance case CR-104 exists"
-want "$SKILL" 'github-pr-agent' "the PR reply may be delegated to github-pr-agent"
+want "$SKILL" 'repo-pr-agent' "the PR reply may be delegated to repo-pr-agent"
 # simplify-post-format-and-trailers 5.1: local reports and PR replies share one layout ending with the trailer.
 step4="$(sed -n '/^## Step 4/,/^## Step 5/p' "$SKILL")"
 for t in 'the same layout for a local report and a PR reply' "ending with the reviewer's trailer" 'no Handoff, Author, or session identifier' \
@@ -332,7 +332,7 @@ for t in 'References 記有 Change' '舊格式 Issue 啟動' '只順帶提到 Ch
   grep -E '^### CR-[0-9]+' "$CASES" | grep -qF -- "$t" && ok "change-review case for '$t'" || bad "change-review case for '$t'"
 done
 # simplify-post-format-and-trailers 2.1: the delegated reply carries the reviewer's tool and model.
-grep -A4 -F 'github-pr-agent` within this round' "$SKILL" | grep -qF 'own `tool` and `model`' \
+grep -A4 -F 'repo-pr-agent` within this round' "$SKILL" | grep -qF 'own `tool` and `model`' \
   && ok "delegated reply passes the reviewer's tool and model" || bad "delegated reply passes the reviewer's tool and model"
 sed -n '/^### CR-103 /,/^### /p' "$CASES" | grep -qF '`tool` 與 `model`' && ok "CR-103 passes the reviewer's tool and model" || bad "CR-103 passes the reviewer's tool and model"
 for id in CR-92 CR-93 CR-94 CR-95 CR-96 CR-97 CR-98 CR-99 CR-100 CR-101 CR-102 CR-103; do

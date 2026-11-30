@@ -29,8 +29,8 @@ docs/
 │
 ├── 📂 skills/              ← 擴充工具與自動化技能手冊
 │   ├── agent-handoff.md    ← 多 Agent 自動化實作、審查與收尾交接迴圈（支援 Xirp、Herdr TUI 與 Herdr App）
-│   ├── github-issue.md     ← 建立、更新與關閉 GitHub Issue
-│   ├── github-pr.md        ← 開立 Draft PR、更新說明、回覆審查與結案
+│   ├── repo-issue.md       ← 建立、更新與關閉 GitHub Issue
+│   ├── repo-pr.md          ← 開立 Draft PR、更新說明、回覆審查與結案
 │   ├── change-review.md    ← 發起代碼審查、三種結論判定與報告產出
 │   ├── openspec-commit.md  ← 一鍵串接封存、文件更新、commit 與遠端交付
 │   ├── git-commit-writer.md← 依 diff 自動產生 Conventional Commit
@@ -57,7 +57,7 @@ docs/
     ├── agent-protocol.md   ← 跨工具 Agent 操作契約（Managed）
     ├── architecture.md     ← 專案模組架構與 Template 分發原則（Seed）
     ├── conventions.md      ← Bash 與腳本編寫慣例（Seed）
-    ├── github-handoff.md   ← GitHub 協作整合：各階段接上 Issue/PR 的時點（Managed）
+    ├── repo-handoff.md   ← GitHub 協作整合：各階段接上 Issue/PR 的時點（Managed）
     ├── okf-conventions.md  ← OKF v0.2 文件與圖稿撰寫規範（Managed）
     ├── openspec-workflow.md← OpenSpec 規格驅動開發流程（Managed）
     └── mutation-testing.md ← 變異測試（Mutation Testing）操作指引（Managed）
@@ -82,8 +82,8 @@ docs/
 ### 第三步：查閱常用 Skills 工具箱（按需查閱）
 - 想手動提交代碼？閱讀 [Git Commit Writer](skills/git-commit-writer.md)。
 - 代碼改動需要更新文件？閱讀 [Doc Updater](skills/doc-updater.md)。
-- 需要在 GitHub 開立或回覆 Issue？閱讀 [GitHub Issue 操作指南](skills/github-issue.md)。
-- 需要發布 Draft PR 或回覆 Review？閱讀 [GitHub PR 操作指南](skills/github-pr.md)。
+- 需要在 GitHub 開立或回覆 Issue？閱讀 [GitHub Issue 操作指南](skills/repo-issue.md)。
+- 需要發布 Draft PR 或回覆 Review？閱讀 [GitHub PR 操作指南](skills/repo-pr.md)。
 - 準備收尾並交付？閱讀 [OpenSpec Commit 操作指南](skills/openspec-commit.md)。
 - 想要多 Agent 自動交接迴圈？閱讀 [Agent Handoff 操作手冊](skills/agent-handoff.md)。
 

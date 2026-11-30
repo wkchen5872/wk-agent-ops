@@ -54,7 +54,7 @@
 <path d="M480 1165 V1240" class="line"/>
 <text x="503" y="1208" class="label">是</text>
 <rect class="box" x="100" y="1240" width="760" height="155" rx="16" fill="#eaf2ff" stroke="#6c96ce"/>
-<text x="126" y="1278" class="h">05  用 github-pr reply 發布結果（含 pass）</text>
+<text x="126" y="1278" class="h">05  用 repo-pr reply 發布結果（含 pass）</text>
 <text x="126" y="1316" class="p">回報版本、結論、問題、證據、測試與未驗證事項</text>
 <text x="126" y="1347" class="p">回讀未確認就停止；保留原 PR 正文與歷史回覆</text>
 <text x="126" y="1378" class="p">pass 不要求修正</text>

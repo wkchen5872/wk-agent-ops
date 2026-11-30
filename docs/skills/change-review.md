@@ -43,7 +43,7 @@ timestamp: 2026-11-14T00:00:00+08:00
              ┌─────────────┴─────────────┐
              ▼                           ▼
        [已確認有 PR]                [無 PR / 本地模式]
-   透過 github-pr reply         產出本機審查報告
+   透過 repo-pr reply         產出本機審查報告
    發布留言並回讀確認           保存指紋紀錄並交接
 ```
 
@@ -106,6 +106,6 @@ timestamp: 2026-11-14T00:00:00+08:00
 
 ## 相關文件
 
-- [GitHub PR 操作指南](/docs/skills/github-pr.md)
+- [GitHub PR 操作指南](/docs/skills/repo-pr.md)
 - [OpenSpec Commit 操作指南](/docs/skills/openspec-commit.md)
 - [本機開發四階段流程 — 03 Review 與修正交接](/docs/workflow/local-development.md#03-review-與修正交接)

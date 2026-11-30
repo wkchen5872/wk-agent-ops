@@ -123,7 +123,7 @@ Format one line, `Refs: #19, #20`:
 
 ## Attribution
 
-<!-- attribution-trailers:start — keep identical in git-commit-writer, github-issue, and github-pr -->
+<!-- attribution-trailers:start — keep identical in git-commit-writer, repo-issue, and repo-pr -->
 ### Attribution trailer
 
 Content an agent composes or posts — a commit message, an Issue body or comment,

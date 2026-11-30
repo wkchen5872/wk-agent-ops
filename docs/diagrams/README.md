@@ -19,9 +19,9 @@ sources:
 # 架構與流程圖索引
 
 先讀 [專案架構](../architecture.md) 了解 template 分發與責任邊界，再看開發全貌。
-需要操作某個階段時，沿下表進入該文件。Issue、PR 與 Review 的發布格式由 `github-issue`、
-`github-pr` 與 `change-review` Skill 持有；各階段在哪些時點接上 GitHub 見
-[GitHub 協作整合](../github-handoff.md)。圖稿只保留 SVG，不另存 PNG。
+需要操作某個階段時，沿下表進入該文件。Issue、PR 與 Review 的發布格式由 `repo-issue`、
+`repo-pr` 與 `change-review` Skill 持有；各階段在哪些時點接上 GitHub 見
+[GitHub 協作整合](../repo-handoff.md)。圖稿只保留 SVG，不另存 PNG。
 
 ## 現行圖稿
 
@@ -38,7 +38,7 @@ sources:
 | 啟動交接迴圈：[SVG](agent-handoff-start.svg) | [啟動交接](../skills/agent-handoff.md#1-handoff-start-change-id-選項)；三份角色範本、`handoff-doctor` 預檢、`handoff-start` 選項、`handoff-role` 角色動態置換與舊角色退出，以及誰在何時開哪個 worktree 與 Session | 本 repo 的 `docs/`；依 `add-agent-handoff-loop`、`add-herdr-handoff-host`、`replace-open-handoff-roles` 與 `add-herdr-app-handoff-host` 實作 |
 | 收尾與清理：[SVG](agent-handoff-cleanup.svg) | [交接迴圈收尾](../skills/agent-handoff.md#4-handoff-cleanup-change-id---abandon---yes)；三道安全防護、歷史證據歸檔（含 Work Items 與主 worktree 的 Pi 設定）、刪除 Xirp sessions、關閉 Herdr workspace/tab 或 Herdr App space/tab，移除已結束 terminal 再移除臨時 worktree、保留 feature 分支 | 本 repo 的 `docs/`；依 `scripts/handoff/handoff-cleanup` 與 `add-herdr-app-handoff-host` 實作 |
 | 通知架構與延遲授權：[SVG](notify-architecture.svg) | [通知架構手冊](../notify/architecture.md)；Claude、Codex、Antigravity、Pi、Copilot 與交接事件接入、30 秒授權防誤報狀態機、範本替換引擎與 Telegram 派送 | 本 repo 的 `docs/`；依 `refine-notify-core`、`add-handoff-notifications` 與 `add-pi-notify-hook` 實作 |
-| GitHub 協作整合（組合示例）：[SVG](github-handoff.svg) | [GitHub 協作整合](../github-handoff.md)；Issue-first／Change-first 兩個入口、版本審查、Closure 回讀及 Issue 獨立結案 | managed；修改 `template/common/docs/diagrams/github-handoff.svg`，再跑 installer |
+| GitHub 協作整合（組合示例）：[SVG](repo-handoff.svg) | [GitHub 協作整合](../repo-handoff.md)；Issue-first／Change-first 兩個入口、版本審查、Closure 回讀及 Issue 獨立結案 | managed；修改 `template/common/docs/diagrams/repo-handoff.svg`，再跑 installer |
 
 本機四階段及開發全貌是本 repo 的操作文件，不隨 common installer 散布。
 圖稿描述規範與目前檔案；能力的實作、驗收與發布狀態見各文件及對應 Change，不由圖稿存在推定。

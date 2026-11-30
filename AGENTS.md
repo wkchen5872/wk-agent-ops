@@ -64,8 +64,8 @@ template/common/
 ├── AGENTS.md             ← 跨工具 managed protocol 入口（seed，只在不存在時複製）
 ├── docs/
 │   ├── agent-protocol.md ← 跨工具共用規範（managed）
-│   ├── github-handoff.md ← GitHub 協作整合：各階段接上 Issue／PR 的時點（managed）
-│   └── diagrams/github-handoff.svg ← 協作整合示例圖（managed）
+│   ├── repo-handoff.md   ← GitHub 協作整合：各階段接上 Issue／PR 的時點（managed）
+│   └── diagrams/repo-handoff.svg ← 協作整合示例圖（managed）
 ├── work-items/
 │   └── AGENTS.md         ← Work Item 協作紀錄規範（managed）
 ├── skills/
@@ -125,7 +125,7 @@ bash scripts/skills/install.sh --target <project-path>
 - 複製 `template/common/.codex/agents/` → `.codex/agents/`
 - Mirror `.claude/rules/` → `.agents/rules/`
 - 更新 managed `docs/agent-protocol.md`
-- 更新 managed `docs/github-handoff.md` 與其流程圖；移除未修改的舊版 `scripts/github/check-identity.sh`
+- 更新 managed `docs/repo-handoff.md` 與其流程圖；移除未修改的舊版 `scripts/github/check-identity.sh`
 - 移除五個 Skill 未修改的舊 `references/acceptance-cases.md` 副本（題庫已移到 `tests/acceptance/`）；改過的副本與 symlink 保留並回報
 
 ### 4. 本地測試（可選）
@@ -161,7 +161,7 @@ git commit -m "chore(agents): add/update <agent-name>"
 | Rules | `template/common/.claude/rules/` | `.claude/rules/`、`.agents/rules/` | 單一 template source |
 | Commands | `template/common/.claude/commands/` | `.claude/commands/` | CC 專用 |
 | Work Item 規範 | `template/common/work-items/AGENTS.md` | `work-items/AGENTS.md` | managed；重跑 installer 會覆寫 |
-| GitHub 協作整合 | `template/common/docs/github-handoff.md`、`docs/diagrams/github-handoff.svg` | `docs/` 同路徑 | managed；兩個檔案一起更新 |
+| GitHub 協作整合 | `template/common/docs/repo-handoff.md`、`docs/diagrams/repo-handoff.svg` | `docs/` 同路徑 | managed；兩個檔案一起更新 |
 
 **重要：** 修改後務必確認三個位置內容一致。使用 `diff` 或 `git diff` 檢查：
 
@@ -206,7 +206,7 @@ Codex 版本：`.codex/agents/git-commit-writer-agent.toml`（`gpt-5.6-luna`、m
 - 選填 `subject`：caller 傳入時原樣作為標題（交接迴圈實作者用來保留 `feat(<change>): …`／`fix(<change>): address <review-id>`）；
   空字串或超過 72 字元時回報並改用自動產生的標題
 - Archive guard：若傳入 `archive_path`，在 commit 前驗證目錄存在；archive 未完成則停止
-- GitHub 引用：caller（openspec-commit、github-pr create）傳入已確認的直接 Issue／PR，寫成 attribution 前的
+- GitHub 引用：caller（openspec-commit、repo-pr create）傳入已確認的直接 Issue／PR，寫成 attribution 前的
   `Refs: #N`；背景與 `depends-on` 只在另被確認為直接處理時列入；跨 repo 用完整 URL，不猜編號、不用 `Closes`，也不為補引用 amend 或另外 commit
 
 **觸發方式：**
@@ -250,15 +250,15 @@ Codex 版本：`.codex/agents/doc-updater-agent.toml`（`gpt-5.6-terra`、medium
 
 本專案預定義的 skills：
 
-### github-issue／github-pr
+### repo-issue／repo-pr
 
-**位置：** `template/common/skills/github-issue/`、`template/common/skills/github-pr/`
+**位置：** `template/common/skills/repo-issue/`、`template/common/skills/repo-pr/`
 
-**用途：** 以 GitHub Issue／PR 交接工作的兩個薄入口。`github-issue` 提供 create／update／close：
+**用途：** 以 GitHub Issue／PR 交接工作的兩個薄入口。`repo-issue` 提供 create／update／close：
 來源可為指定的 Work Item、OpenSpec Change、兩者、目前分支的關聯，或沒有本機紀錄時的
 目前 Session；create 寫 Goal／Acceptance criteria／Next actions 正文，update（含「回覆 Issue」）只新增
 一則進度留言（暫停或轉交時寫成完整摘要）、不改寫正文，close 先發布並回讀 Closure，再以 completed 或
-not planned 只關閉該 Issue。`github-pr` 提供 create／update／reply／close：create 會做必要的檢查、只含
+not planned 只關閉該 Issue。`repo-pr` 提供 create／update／reply／close：create 會做必要的檢查、只含
 本次工作的 commit 與正常 push，再開 Draft PR；update 先分辨舊格式、新格式與一般說明，只替換既有的結尾
 trailer、從不新增；reply 新增 Review、Changes、進度或 Closure 回覆（也用來代記人類的設計批准），close
 先發布 Closure，再不 merge 地只關閉該 PR，關聯 Issue 保持原狀。只有 create 會寫 Git。
@@ -267,11 +267,11 @@ Issue 寫 `- Refs #N`，依賴寫在 Dependencies；Agent 貼文結尾是兩行 
 `docs/agent-trailers.md` 覆寫），不記錄 Session ID；人類直接發文沒有 trailer。舊貼文的 Handoff 與 Author 照原樣
 讀取，不改寫。Work Item 只是本機素材，不寫進貼文。
 
-- 每個入口 Skill 自足：`github-issue`、`github-pr` 各自持有範本、共同外框（兩份逐位元相同，
-  測試會比對）、署名 trailer（與 `git-commit-writer` 三份相同）、關聯寫法、Closure 與寫入前核對；`github-pr` 另有
-  `references/approval-records.md` 管批准紀錄；審查識別規則在 `github-pr` 與 `change-review`
+- 每個入口 Skill 自足：`repo-issue`、`repo-pr` 各自持有範本、共同外框（兩份逐位元相同，
+  測試會比對）、署名 trailer（與 `git-commit-writer` 三份相同）、關聯寫法、Closure 與寫入前核對；`repo-pr` 另有
+  `references/approval-records.md` 管批准紀錄；審查識別規則在 `repo-pr` 與 `change-review`
   各一份相同的區塊。各 Skill 的 `references/examples.md` 示範同一件工作的完整生命週期。
-- managed `docs/github-handoff.md` 只是整合說明：開發流程的各階段在哪些時點接上 GitHub、呼叫
+- managed `docs/repo-handoff.md` 只是整合說明：開發流程的各階段在哪些時點接上 GitHub、呼叫
   哪個 Skill；執行 Skill 不需要先讀它。是否可以開始實作由 `docs/openspec-workflow.md` 決定。
 - 每次寫入前核對完整 host／owner／repo、操作與授權，寫入後回讀；GitHub 操作使用可用的
   `gh` 或 GitHub MCP，commit／push 用本機 Git，認證交給本機工具。預設不限制帳號，
@@ -287,7 +287,7 @@ Issue 寫 `- Refs #N`，依賴寫在 Dependencies；Agent 貼文結尾是兩行 
 `handoff-author` 已不再提供（已安裝的舊副本保留但不再被呼叫）。runtime（`scripts/handoff/install.sh`）與專案
 skill（`scripts/skills/install.sh`）要一起升級，專案 installer 偵測到 runtime 過舊或有進行中的迴圈時會警告。迴圈本身（`handoff-start`／`handoff-role`／`handoff-finish`／`handoff-cleanup`／`handoff-doctor`）在 `scripts/handoff/`，為選用，支援 `xirp`、`herdr`（Terminal UI agent session manager）與 `herdr-app`（Herdr 桌面 app）三種宿主，見 `scripts/handoff/README.md`。
 
-`github-pr-agent`、`github-issue-agent`（Claude `.md` 與 Codex `.toml`）讓呼叫端 Session 把 PR／Issue 文案與寫入委派給較輕量的模型；仍遵循對應 Skill，以呼叫端提供的 `tool` 與 `model` 寫 trailer，
+`repo-pr-agent`、`repo-issue-agent`（Claude `.md` 與 Codex `.toml`）讓呼叫端 Session 把 PR／Issue 文案與寫入委派給較輕量的模型；仍遵循對應 Skill，以呼叫端提供的 `tool` 與 `model` 寫 trailer，
 不加自己的任何紀錄；缺 `tool` 不寫入，缺 `model` 省略 model 行並回報。
 
 ### testland/qa mutation runner + survivor triage
@@ -415,8 +415,8 @@ not edit it here. Keep project-specific rules in this file or under `docs/`.
 - `scripts/skills/install.sh` — 安裝腳本
 - `template/common/work-items/AGENTS.md` — Work Item 協作紀錄規範（managed；唯一來源）
 - `tests/test_work_items.sh` — Work Item 投遞、忽略規則與啟用鏈的行為測試
-- `docs/github-handoff.md` — GitHub 協作整合（managed；來源在 `template/common/docs/`）
-- `tests/test_github_handoff.sh` — 自足的 GitHub 入口、整合說明與 managed 安裝的測試
+- `docs/repo-handoff.md` — GitHub 協作整合（managed；來源在 `template/common/docs/`）
+- `tests/test_repo_handoff.sh` — 自足的 GitHub 入口、整合說明與 managed 安裝的測試
 - `tests/acceptance/` — Skill 的可重播驗收題庫（不隨安裝散布）
 - `tests/test_acceptance_bank.sh` — 題庫結構與舊題庫副本退役的測試
 - `tests/test_agent_handoff.sh` — handoff 迴圈離線測試的執行器（`[section|all]`；`all` 平行執行，

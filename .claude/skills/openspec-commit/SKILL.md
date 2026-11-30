@@ -3,9 +3,9 @@ name: openspec-commit
 description: >
   Finish an OpenSpec change by coordinating archive, documentation update, and
   a conventional git commit, then — only when authorized — deliver it on its
-  existing PR: normal push and head readback, github-pr update, a final-version
-  review, and a ready-to-merge Closure through github-pr reply; or, for an
-  explicitly cancelled or superseded PR, delegate github-pr close. Local
+  existing PR: normal push and head readback, repo-pr update, a final-version
+  review, and a ready-to-merge Closure through repo-pr reply; or, for an
+  explicitly cancelled or superseded PR, delegate repo-pr close. Local
   completion is the default and never needs a PR. Resumes after partial
   failure from verified Git and PR evidence, including after the commit.
   Supports Claude Code, Codex, and Antigravity.
@@ -33,7 +33,7 @@ does not duplicate their logic.
 current OpenSpec and Git state. Never guess when multiple candidates exist.
 
 GitHub formats, write-time checks, and readback rules come from the
-`github-pr` and `change-review` skills that the remote steps invoke; this skill
+`repo-pr` and `change-review` skills that the remote steps invoke; this skill
 does not restate them.
 
 ---
@@ -52,8 +52,8 @@ Steps 1–6.
   the PR is ready for an authorized merge.
 - **Abandoned PR closure** — the user explicitly asked to close the Change's PR
   as cancelled or superseded, with a reason. Steps 1–6, then Step 7b, which
-  delegates `github-pr close`. Closing a PR without completing the Change is
-  plain `github-pr close`, not this workflow, and cancellation is never reported
+  delegates `repo-pr close`. Closing a PR without completing the Change is
+  plain `repo-pr close`, not this workflow, and cancellation is never reported
   as a finished implementation.
 
 A missing PR never blocks local completion, and this workflow does not create
@@ -71,7 +71,7 @@ once more; still unclear means `pr=unknown`. Report a remote step as
 **pending** when it waits for authorization or a PR, and **blocked** when the
 target cannot be confirmed or a read or write failed.
 
-Authorizing delivery to the PR covers push, `github-pr update`, and the Closure.
+Authorizing delivery to the PR covers push, `repo-pr update`, and the Closure.
 The final review in Step 7a runs only when the request also asks for review or
 acceptance of the final version; otherwise 7a stops before the Closure and says
 the final head needs review.
@@ -110,8 +110,8 @@ steps below:
   completed, or `--status blocked` with the stopping stage (for example the commit gate or
   the final-version review) in the note. `--head` is the resulting local commit, or the
   current `HEAD` when no commit was made.
-- **Delegated PR writes.** `github-pr update` and the Closure reply may be delegated to the
-  `github-pr-agent`, passing the full target, the delivered head, and this session's
+- **Delegated PR writes.** `repo-pr update` and the Closure reply may be delegated to the
+  `repo-pr-agent`, passing the full target, the delivered head, and this session's
   own `tool` and `model`; the trailer names this session, and the agent adds no line of its own.
 
 ---
@@ -418,7 +418,7 @@ under separate authorization.
 Runs after a confirmed commit, and only for `delivery=handoff` or
 `delivery=abandon` with a confirmed PR. A failure here never undoes the archive
 or the commit; report what completed and stop at the failed stage. Invoke
-`github-pr` and `change-review` through exactly one provider entry point each,
+`repo-pr` and `change-review` through exactly one provider entry point each,
 as for the other capabilities.
 
 ### 7a — Successful PR handoff
@@ -459,7 +459,7 @@ as for the other capabilities.
    another commit), report both SHAs and stop before the update, the review,
    and the Closure. Report that `intended_sha` was pushed and read back, without
    claiming it is still on the branch; the newer commit needs its own decision.
-   Never switch to delivering the newer head. When all three agree, invoke `github-pr update` for the
+   Never switch to delivering the newer head. When all three agree, invoke `repo-pr update` for the
    confirmed PR so Summary, Changes, Verification, and Next actions describe
    `intended_sha`.
 3. **Final-version review.** An earlier pass never covers a new head: the
@@ -471,7 +471,7 @@ as for the other capabilities.
    review, stops the handoff: report it and the next step, with no automatic
    fix, re-review, or polling.
 4. **Ready-to-merge Closure.** Read the PR head again. With review evidence
-   bound to that current head, invoke `github-pr reply` with a Closure (its Closure layout):
+   bound to that current head, invoke `repo-pr reply` with a Closure (its Closure layout):
    Outcome "ready for an authorized merge" at that head, Delivered,
    Verification with the review link, Remaining work, Next actions pointing at
    the merge owner, and the posting session's trailer. Read it back. The Closure states that
@@ -480,13 +480,13 @@ as for the other capabilities.
 
 ### 7b — Abandoned PR closure
 
-Invoke `github-pr close` once for the confirmed PR with the evidenced reason
+Invoke `repo-pr close` once for the confirmed PR with the evidenced reason
 (cancelled, or superseded by a named PR). It owns the Closure, its readback,
 the re-check, the close, and the state readback, so this workflow posts
 no preliminary Closure of its own. A cancelled PR does not need a passing review,
 and abandoned local work is not pushed to make the PR look complete. Linked
 Issues, dependencies, and the branch stay as they are; Issue closure is a
-separate `github-issue close`. A PR that is already merged or closed is reported
+separate `repo-issue close`. A PR that is already merged or closed is reported
 in its actual state — never reopened or closed again. Missing reason or close
 authorization: keep the local result and report what is needed.
 
@@ -513,9 +513,9 @@ ask. Never take the newest.
 |---|---|
 | Archive done, no commit | Reuse the exact archive; resume at docs/commit (Step 1 resume) |
 | Commit confirmed, push missing | Verify the commit's archive and scope; push only if authorized; no new commit |
-| Push confirmed, PR update missing | Keep the push; read the PR head; run only `github-pr update` |
+| Push confirmed, PR update missing | Keep the push; read the PR head; run only `repo-pr update` |
 | Update done, final review missing or stale | Run or request one review for the current head |
-| Closure confirmed, close missing | Let `github-pr close` read the state and reuse the confirmed Closure; post no second one |
+| Closure confirmed, close missing | Let `repo-pr close` read the state and reuse the confirmed Closure; post no second one |
 | Any result unknown | Read the current state first; if still unclear, report it as uncertain and resend nothing |
 | Closure timed out, re-read finds none | Treat it as not posted; one retry through the same tool, then read back |
 

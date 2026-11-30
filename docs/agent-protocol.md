@@ -17,7 +17,7 @@ generated: { by: codex/GPT-6, at: 2026-11-11T12:07:41+08:00 }
 
 | Field   | Value                                                     |
 | ------- | --------------------------------------------------------- |
-| Version | 2.8.0                                                     |
+| Version | 2.9.0                                                     |
 | Scope   | Operational framework for all AI agent tasks in this repo |
 
 ---
@@ -37,13 +37,13 @@ generated: { by: codex/GPT-6, at: 2026-11-11T12:07:41+08:00 }
   `work-items/AGENTS.md` — the Work Item convention, and the single source of its
   rules. (Not needed otherwise; records are local and disposable.)
 - **When the task creates, updates, replies to, or closes a GitHub Issue or pull
-  request, or publishes a review report:** use the installed `github-issue`,
-  `github-pr`, or `change-review` skill; each holds its own post formats,
+  request, or publishes a review report:** use the installed `repo-issue`,
+  `repo-pr`, or `change-review` skill; each holds its own post formats,
   write-time checks, and readback. Whatever the tool, before each write
   confirm the full repository target, the operation, and its authorization with
   the available gh or GitHub MCP, and read the result back afterward; Git
   handles commit, push, and its own authentication. When coordinating a Change
-  with Issues or pull requests, `docs/github-handoff.md` explains where each
+  with Issues or pull requests, `docs/repo-handoff.md` explains where each
   stage touches GitHub and where the skills are installed. This is policy, not a
   hook. (Not needed when the project does not use this optional workflow.)
 

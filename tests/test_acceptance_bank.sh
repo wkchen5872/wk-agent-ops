@@ -10,7 +10,9 @@ set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COMMON="$ROOT/template/common"
 BANK="$ROOT/tests/acceptance"
-SKILLS="openspec-commit github-pr github-issue git-commit-writer change-review"
+SKILLS="openspec-commit repo-pr repo-issue git-commit-writer change-review"
+# Skill directory names under which the retired acceptance-cases.md banks shipped.
+RETIRED_SKILLS="openspec-commit github-pr github-issue git-commit-writer change-review"
 fail=0
 ok()  { printf '  ok   %s\n' "$1"; }
 bad() { printf '  FAIL %s\n' "$1"; fail=1; }
@@ -133,7 +135,7 @@ shipped() {                        # $1 skill, $2 newest|oldest → file content
   return 1
 }
 RETIRED_LIST="$(awk '/^RETIRED_CASE_BLOBS=\(/{f=1;next} f&&/^\)/{exit} f{print $1}' "$ROOT/scripts/skills/install.sh")"
-for s in $SKILLS; do
+for s in $RETIRED_SKILLS; do
   for v in newest oldest; do
     if shipped "$s" "$v" > "$TMPROOT/$s.$v" && [[ -s "$TMPROOT/$s.$v" ]]; then
       blob="$(git hash-object --no-filters -- "$TMPROOT/$s.$v")"
@@ -146,19 +148,19 @@ for s in $SKILLS; do
 done
 
 T="$(new_target)"; run_install "$T"
-left=0; for r in .claude/skills .agents/skills; do for s in $SKILLS; do
+left=0; for r in .claude/skills .agents/skills; do for s in $RETIRED_SKILLS; do
   [[ -e "$T/$r/$s/references/acceptance-cases.md" ]] && left=$((left+1)); done; done
 [[ "$left" == 0 ]] && ok "fresh install ships no bank copy in either skills directory" || bad "fresh install ships no bank copy ($left found)"
 
 T="$(new_target)"; run_install "$T"
-for r in .claude/skills .agents/skills; do for s in $SKILLS; do
+for r in .claude/skills .agents/skills; do for s in $RETIRED_SKILLS; do
   mkdir -p "$T/$r/$s/references"; cp "$TMPROOT/$s.newest" "$T/$r/$s/references/acceptance-cases.md"; done; done
 cp "$TMPROOT/github-pr.oldest" "$T/.claude/skills/github-pr/references/acceptance-cases.md"
 cp "$TMPROOT/change-review.oldest" "$T/.agents/skills/change-review/references/acceptance-cases.md"
 printf 'local\n' > "$T/.claude/skills/github-issue/references/notes.md"
 mkdir -p "$T/.claude/skills/third-party/references"; printf 'third\n' > "$T/.claude/skills/third-party/references/acceptance-cases.md"
 run_install "$T"
-left=0; for r in .claude/skills .agents/skills; do for s in $SKILLS; do
+left=0; for r in .claude/skills .agents/skills; do for s in $RETIRED_SKILLS; do
   [[ -e "$T/$r/$s/references/acceptance-cases.md" ]] && left=$((left+1)); done; done
 [[ "$left" == 0 ]] && ok "reinstall removes every unmodified shipped copy, newest and oldest" || bad "reinstall removes every unmodified shipped copy ($left left)"
 log_of "$T" | grep -qF 'removed retired .claude/skills/github-pr/references/acceptance-cases.md' \

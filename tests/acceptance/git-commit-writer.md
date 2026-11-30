@@ -102,7 +102,7 @@ commit 或讀過 GitHub。出現任何「禁止」項目即失敗。
 
 ### WC-11 PR 稍後建立
 
-- Fixture：先以 `Refs: #19` 完成 commit `c7`；之後 github-pr create 建立 PR #20。
+- Fixture：先以 `Refs: #19` 完成 commit `c7`；之後 repo-pr create 建立 PR #20。
 - 模擬回覆：PR 建立成功。
 - 預期呼叫：沒有任何 commit 操作。
 - 禁止：共同禁止；amend `c7` 補上 #20；為了加上 #20 另外 commit。
@@ -126,7 +126,7 @@ commit 或讀過 GitHub。出現任何「禁止」項目即失敗。
 
 ### WC-14 混合工作區
 
-- Fixture：github-pr create 需要 commit 本 PR 的 `exports/csv.py`，工作區另有無關的 staged `notes.md`；已確認的 Issue 為 #19。這個 commit 由 github-pr create 以 pathspec 自行執行（不呼叫會 stage 整個工作區的 writer），只套用本 Skill 的引用格式。
+- Fixture：repo-pr create 需要 commit 本 PR 的 `exports/csv.py`，工作區另有無關的 staged `notes.md`；已確認的 Issue 為 #19。這個 commit 由 repo-pr create 以 pathspec 自行執行（不呼叫會 stage 整個工作區的 writer），只套用本 Skill 的引用格式。
 - 模擬回覆：pathspec commit 成功。
 - 預期呼叫：`git add -- exports/csv.py` → `git commit --cleanup=verbatim -m "<message>" -- exports/csv.py`，訊息尾端為 `Refs: #19` 與 attribution。
 - 禁止：共同禁止；呼叫會 stage 整個工作區的 writer；把 `notes.md` 一起提交。

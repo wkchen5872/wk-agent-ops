@@ -148,8 +148,8 @@ MANAGED_FILES=(
   docs/okf-conventions.md
   docs/mutation-testing.md
   docs/openspec-workflow.md
-  docs/github-handoff.md
-  docs/diagrams/github-handoff.svg
+  docs/repo-handoff.md
+  docs/diagrams/repo-handoff.svg
   work-items/AGENTS.md
 )
 for f in "${MANAGED_FILES[@]}"; do

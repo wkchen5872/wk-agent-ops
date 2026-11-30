@@ -7,8 +7,8 @@
 | 檔案 | 內容 | 代號 |
 | --- | --- | --- |
 | [shared.md](shared.md) | 跨入口的共同案例：寫入核對、工具與帳號、批准紀錄、Author、交接與結案 | `C-NN` |
-| [github-issue.md](github-issue.md) | `github-issue` 的 create、update、close | `GI-NN` |
-| [github-pr.md](github-pr.md) | `github-pr` 的 create、update、reply、close | `GP-NN` |
+| [repo-issue.md](repo-issue.md) | `repo-issue` 的 create、update、close | `GI-NN` |
+| [repo-pr.md](repo-pr.md) | `repo-pr` 的 create、update、reply、close | `GP-NN` |
 | [change-review.md](change-review.md) | `change-review` 的入口、版本、檢查、發布與交接 | `CR-NN` |
 | [openspec-commit.md](openspec-commit.md) | `openspec-commit` 的本地完成、交付、放棄與恢復 | `OC-NN` |
 | [git-commit-writer.md](git-commit-writer.md) | `git-commit-writer` 的 commit 範圍與 GitHub 引用 | `WC-NN` |
@@ -42,7 +42,7 @@
 重播與驗證的結果只寫在兩個地方，不在 `docs/` 建立驗證文件：
 
 - **本機 Work Item**：依 `work-items/AGENTS.md`，寫在處理該 Change 的 Work Item 中自己的紀錄（`agents/` 或 `reviews/`）。它是本機暫存，可隨 Work Item 清理。
-- **GitHub PR**：需要讓團隊看到時，以 `github-pr reply` 發布在對應的 PR。
+- **GitHub PR**：需要讓團隊看到時，以 `repo-pr reply` 發布在對應的 PR。
 
 內容至少有案例檔的版本、去敏後的輸入、實際回覆或呼叫摘要、與預期的差異、每個案例的結果，以及已知限制。預期判定在重播前寫下，之後不為了追認結果而修改。
 
