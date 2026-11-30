@@ -569,22 +569,25 @@ warn_loops_in() {
   done
 }
 if git -C "$TARGET" rev-parse --git-dir >/dev/null 2>&1; then
-  if git -C "$TARGET" worktree list --porcelain -z >/dev/null 2>&1; then
+  # Each format is listed once into a file, and only a listing that exited 0 is parsed.
+  WT_LIST="$(mktemp)"
+  if git -C "$TARGET" worktree list --porcelain -z >"$WT_LIST" 2>/dev/null; then
     # NUL-separated (Git 2.36+) so a worktree path containing a newline is read whole.
     while IFS= read -r -d '' field; do
       [[ "$field" == "worktree "* ]] && warn_loops_in "${field#worktree }"
-    done < <(git -C "$TARGET" worktree list --porcelain -z 2>/dev/null)
-  elif git -C "$TARGET" worktree list --porcelain >/dev/null 2>&1; then
+    done <"$WT_LIST"
+  elif git -C "$TARGET" worktree list --porcelain >"$WT_LIST" 2>/dev/null; then
     echo ""
     echo "ℹ️  This Git cannot list worktrees NUL-separated (Git 2.36+), so worktree paths containing a newline are not checked for handoff loops."
-    while IFS= read -r wt; do
-      warn_loops_in "$wt"
-    done < <(git -C "$TARGET" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p')
+    while IFS= read -r line; do
+      [[ "$line" == "worktree "* ]] && warn_loops_in "${line#worktree }"
+    done <"$WT_LIST"
   else
     echo ""
     echo "⚠️  Could not list this repository's worktrees, so handoff loops in progress were not checked."
     echo "   Look for .agent-handoff/*/loop.yaml in each worktree before starting a loop."
   fi
+  rm -f "$WT_LIST"
 fi
 
 echo ""

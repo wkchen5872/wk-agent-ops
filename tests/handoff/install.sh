@@ -72,6 +72,33 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   chmod +x "$broken/git"
   out="$(PATH="$broken:$PATH" si "$H2" "$target")"; rc=$?
   [[ "$rc" == 0 ]] && grep -q 'were not checked' <<<"$out"; check "a failed worktree scan is reported and the install still completes" || printf '       %s\n' "($out)"
+  # codex-trailers-r02/F-04 (round 3): the listing that is parsed is the one whose result is checked.
+  # flaky_git <dir> <reject-z>: each `worktree list` format succeeds on its first call and fails (exit 128)
+  # on any later call; with reject-z=1 the NUL format is always refused (exit 129, an older Git).
+  flaky_git() {
+    mkdir -p "$1"; rm -f "$1"/count.*
+    cat > "$1/git" <<SHIM
+#!/usr/bin/env bash
+if [[ " \$* " == *" worktree list "* ]]; then
+  fmt=nl; [[ " \$* " == *" -z "* ]] && fmt=z
+  [[ "\$fmt" == z && "$2" == 1 ]] && { echo "error: unknown switch z" >&2; exit 129; }
+  n=\$(( \$(cat "$1/count.\$fmt" 2>/dev/null || echo 0) + 1 )); echo "\$n" > "$1/count.\$fmt"
+  (( n > 1 )) && { echo "fatal: listing failed" >&2; exit 128; }
+fi
+exec "$real_git" "\$@"
+SHIM
+    chmod +x "$1/git"
+  }
+  flaky_git "$tmp/si-flaky-z" 0
+  out="$(PATH="$tmp/si-flaky-z:$PATH" si "$H2" "$target")"; rc=$?
+  [[ "$rc" == 0 ]] && grep -q 'change add-export' <<<"$out"; check "the NUL listing that is read is the one checked (a later listing failure cannot hide the loop)" || printf '       %s\n' "($out)"
+  flaky_git "$tmp/si-flaky-nl" 1
+  out="$(PATH="$tmp/si-flaky-nl:$PATH" si "$H2" "$target")"; rc=$?
+  [[ "$rc" == 0 ]] && grep -q 'change add-export' <<<"$out" && grep -q 'newline are not checked' <<<"$out"; check "on an older Git the line listing that is read is the one checked" || printf '       %s\n' "($out)"
+  zfail="$tmp/si-zfail"; mkdir -p "$zfail"
+  printf '#!/usr/bin/env bash\n[[ " $* " == *" worktree list "* && " $* " == *" -z "* ]] && { printf "worktree /partial\\0"; exit 128; }\nexec "%s" "$@"\n' "$real_git" > "$zfail/git"; chmod +x "$zfail/git"
+  out="$(PATH="$zfail:$PATH" si "$H2" "$target")"; rc=$?
+  [[ "$rc" == 0 ]] && grep -q 'change add-export' <<<"$out"; check "a failed NUL listing is not trusted; the line listing is used instead" || printf '       %s\n' "($out)"
   rm -rf "$target/.agent-handoff/add-export"
   git -C "$target" worktree remove --force "$nl_path" >/dev/null 2>&1
   # Upgrade in the documented order: old runtime and old skills → runtime installer → project installer.
