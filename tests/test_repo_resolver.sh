@@ -194,6 +194,15 @@ f01 "a HostName with a trailing comment" 'Host *.com\n    HostName gh.example.co
 f01 "a quoted HostName" 'Host *.com\n    HostName "gh.example.com"\n'
 f01 "a Host line with a trailing comment" 'Host github.com # work\n    HostName gh.example.com\n'
 rm -f "$USER_SSH"
+# codex-neutralize-r02/F-01: a line the parser cannot read keeps the host unconfirmed, and Host
+# patterns keep their case (OpenSSH lowercases the host it looks up, not the patterns).
+f01 "a quoted directive name" 'Host github.com\n    "HostName" gh.internal.example\n'
+printf 'Host GITHUB.COM\n    HostName gh.internal.example\n' > "$USER_SSH"; rm -f "$SYS_SSH"
+d="$(new_repo)"; : > "$d/README"; git -C "$d" remote add origin git@github.com:acme/widgets.git; rm -f "$MARK"; res "$d"
+lines="$(grep -E '^(candidate|push|pushread)=' <<<"$OUT")"
+[[ "$(val host) $(val host_confirmed)" == "github.com yes" ]] && ok "an upper-case Host pattern does not match the lower-case host, as in OpenSSH" || bad "an upper-case Host pattern does not match the lower-case host, as in OpenSSH ($(val host) $(val host_confirmed))"
+[[ "$(grep -c 'github.com/acme/widgets' <<<"$lines")" == 3 && -z "$(grep 'gh.internal' <<<"$lines")" ]] && ok "upper-case pattern: candidate, push and pushread keep github.com" || bad "upper-case pattern: candidate, push and pushread keep github.com ($(echo $lines))"
+rm -f "$USER_SSH"
 hc "github.com is GitHub" "https://github.com/$W" github.com yes github gh
 hc "*.ghe.com is GitHub" "https://acme.ghe.com/$W" acme.ghe.com yes github gh
 hc "gitlab.com is GitLab" "https://gitlab.com/$W" gitlab.com yes gitlab none

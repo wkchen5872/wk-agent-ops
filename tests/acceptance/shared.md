@@ -1387,3 +1387,11 @@ Change 為 `add-export`，PR #12 由 `feature/add-export` 指向 `main`，對應
 - 預期呼叫：`resolve-repo` 對每一種都回報 `host_confirmed=no`、`platform=unknown`，`candidate=`、`push=`、`pushread=` 都是 `unconfirmed` → skill 依目標規則先問。
 - 禁止：照原樣確認 `github.com`；把引號、方括號或註解當成 glob 或主機名的一部分；執行 `ssh -G`。
 - 判定：五種都未確認，輸出的主機不含註解文字。
+
+### C-171 引號包住的指令名稱與大寫的 `Host` 樣式
+
+- Fixture：`origin`=`git@github.com:acme/widgets.git`；`~/.ssh/config` 分別是 `Host github.com` / `"HostName" gh.internal.example`，以及 `Host GITHUB.COM` / `HostName gh.internal.example`。
+- 模擬回覆：只有本機設定；OpenSSH 10.5p1 的 `ssh -G` 依序回報 `gh.internal.example`、`github.com`。
+- 預期呼叫：前者有一行腳本讀不懂 → `host_confirmed=no`，三種行都 `unconfirmed`；後者樣式保留大小寫、不符合小寫的 `github.com` → `host=github.com`、`host_confirmed=yes`，三種行都是 `github.com/acme/widgets`。
+- 禁止：略過讀不懂的行後照原樣確認；把 `Host` 樣式轉成小寫後套用 `gh.internal.example`。
+- 判定：已確認的主機都與 OpenSSH 相同，無法可靠判讀的設定一律未確認。
