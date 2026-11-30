@@ -174,9 +174,10 @@ follow_include() {
 # startup file (BASH_ENV) set: * and ? skip hidden names, case counts, no extended patterns, no
 # GLOBIGNORE; the caller's options and GLOBIGNORE are restored. A read-only non-empty GLOBIGNORE
 # cannot be lifted and would hide matches: then only "no match at all" is settled (compgen -G is not
-# filtered by GLOBIGNORE and is used for that answer alone), and any match fails.
+# filtered by GLOBIGNORE and is used for that answer alone), and any match fails. compgen takes one
+# pattern string, so glob characters of the literal directory are escaped first.
 expand_glob() {
-  local noglob=0 gi_set=0 gi="" o on="" ro=0 rc=0
+  local noglob=0 gi_set=0 gi="" o on="" ro=0 rc=0 lit="" c i
   [[ $- == *f* ]] && noglob=1
   # Saved before GLOBIGNORE is touched: unsetting it turns dotglob off.
   for o in nullglob failglob dotglob nocaseglob extglob; do shopt -q "$o" && on="$on $o"; done
@@ -190,8 +191,12 @@ expand_glob() {
   G_FILES=()
   if [[ $ro -eq 0 ]]; then
     G_FILES=("$1"/$2)
-  elif [[ "$(type -t compgen)" != builtin ]] || compgen -G "$1/$2" >/dev/null; then
-    rc=1
+  else
+    for (( i = 0; i < ${#1}; i++ )); do
+      c="${1:i:1}"
+      case "$c" in [\*\?\[\]\\]) lit="$lit\\$c" ;; *) lit="$lit$c" ;; esac
+    done
+    if [[ "$(type -t compgen)" != builtin ]] || compgen -G "$lit/$2" >/dev/null; then rc=1; fi
   fi
   [[ $noglob -eq 1 ]] && set -f
   [[ $gi_set -eq 1 ]] && GLOBIGNORE="$gi"   # setting it may turn dotglob on; the loop below decides

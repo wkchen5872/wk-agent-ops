@@ -501,6 +501,15 @@ newc; mkdir -p "$C/s/ssh_config.d"; w "$C/s/ssh_config" "Include $C/s/ssh_config
 w "$C/benv" "readonly GLOBIGNORE='*.bak'\n"; RES_ENV="BASH_ENV=$C/benv" ic "system default shape with an empty directory under a read-only GLOBIGNORE" "$GH" "$YES"
 newc; w "$C/inc/d/x.bak" "$WORK"; w "$C/u/config" "Include $C/inc/d/*\n"
 w "$C/benv" "readonly GLOBIGNORE='*.bak'\n"; RES_ENV="BASH_ENV=$C/benv" ic "a match that a read-only GLOBIGNORE would hide leaves the host unconfirmed" "$WK" "$WNO"
+# codex-ssh-includes-r04/F-01: the directory part is literal in that check too. The case directory
+# (the base of the relative path) holds literal brackets, which a pattern would read as a class.
+newc_named() { C="$(mktemp -d "$TMPROOT/$1.XXXXXX")"; mkdir -p "$C/u" "$C/s" "$C/home" "$C/inc"; }
+# The match maps the dotted host elsewhere, so wrongly concluding "no match" would confirm github.com as written.
+newc_named 'br[a]cket'; w "$C/u/conf.d/proxy.conf" 'Host github.com\n  HostName proxy.example.com\n'; w "$C/u/config" 'Include conf.d/*.conf\n'
+ic "a base directory with brackets and a match (default options)" "$GH" "proxy.example.com yes unknown"
+w "$C/benv" "readonly GLOBIGNORE='*.bak'\n"; RES_ENV="BASH_ENV=$C/benv" ic "a base directory with brackets and a match under a read-only GLOBIGNORE" "$GH" "$NO"
+rm "$C/u/conf.d/proxy.conf"
+RES_ENV="BASH_ENV=$C/benv" ic "a base directory with brackets and no match under a read-only GLOBIGNORE" "$GH" "$YES"
 newc; w "$C/inc/a.conf" 'IdentitiesOnly yes\n'; w "$C/inc/work.conf" "$WORK"; w "$C/u/config" "Include $C/inc/a.conf $C/inc/work.conf\n"
 w "$C/benv" "IFS=:\n"; RES_ENV="BASH_ENV=$C/benv" ic "two paths on one line are split on blanks whatever IFS a startup file set" "$WK" "$YES"
 # expand_glob restores the caller's options, GLOBIGNORE and set -f, and a read-only GLOBIGNORE

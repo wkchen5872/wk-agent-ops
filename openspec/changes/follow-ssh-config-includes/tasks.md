@@ -81,3 +81,9 @@
   測試要求：`tests/test_repo_handoff.sh` 新增對應斷言，Red 為修改前失敗；共用區塊仍逐位元相同。
 - [x] 6.3 重跑 `bash scripts/skills/install.sh`、3.3 的完整檢查與 3.4 的 `openspec validate`（含 `--strict`）。
 
+## 7. 修正：第 4 輪審查（codex-ssh-includes-r04）
+
+- [x] 7.1 F-01：唯讀 `GLOBIGNORE` 之下的 `compgen -G` 只接受一個樣式字串，所以先把字面目錄中的 `*`、`?`、`[`、`]`、`\` 跳脫，只讓最後一段當樣式；否則目錄名稱含方括號時會誤判為「沒有對到」並照原樣確認。
+  測試要求：`tests/test_repo_resolver.sh` 以名稱含方括號的基準目錄、相對路徑 `Include conf.d/*.conf` 測三案：預設選項（套用對應）、唯讀設定且有對到（無法確認）、唯讀設定且目錄為空（已確認）；Red 為修改前第二案實得 `github.com yes github`；C-187 更新。
+- [x] 7.2 重跑 `bash scripts/skills/install.sh`、3.3 的完整檢查與 3.4 的 `openspec validate`（含 `--strict`）。
+
