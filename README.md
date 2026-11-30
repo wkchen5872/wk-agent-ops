@@ -134,7 +134,7 @@ opsx-branch <change-id>              以自選工具開啟 Session／Worktree
 | `.claude/skills/change-review/`、`.agents/skills/change-review/` | PR 審查、修正交接與複審 skill（含報告範例、檢查清單與流程圖） |
 | `.agents/skills/github-issue/`、`.agents/skills/github-pr/` | 同兩個入口的跨 Provider 副本 |
 | `.claude/skills/agent-handoff/`、`.agents/skills/agent-handoff/` | 交接單 Skill 與 `handoff-write` 腳本（交接迴圈用，支援 Xirp、Herdr TUI 與 Herdr 桌面 app） |
-| `.claude/agents/github-pr-agent.md`、`.claude/agents/github-issue-agent.md` | 代呼叫端執行一次 PR／Issue 操作的專用 Agent（Claude Sonnet）；Author 保留呼叫端身分，委派發文另附 `Posted-By` |
+| `.claude/agents/github-pr-agent.md`、`.claude/agents/github-issue-agent.md` | 代呼叫端執行一次 PR／Issue 操作的專用 Agent（Claude Sonnet）；以呼叫端提供的 `tool` 與 `model` 寫 trailer，不加自己的紀錄 |
 | `.codex/agents/github-pr-agent.toml`、`.codex/agents/github-issue-agent.toml` | 同兩個 Agent 的 Codex 版本（`gpt-5.6-terra`、medium） |
 | `.gitignore` 的 `/.agent-handoff/`、主 worktree 的 `.agent-handoff/roles.yaml` | 交件單不進 Git；角色範本只在缺少時建立，不覆寫 |
 | `.claude/rules/github-handoff.md`、`.agents/rules/github-handoff.md` | 指向 GitHub 入口 Skill 的 Provider 原生載入入口與鏡像 |
@@ -167,20 +167,22 @@ Installer 會把忽略規則合併進專案版控的 `.gitignore`，並以 Git �
 要讓另一個 Session 或另一台機器只靠 GitHub Issue／PR 接手某個 OpenSpec Change 時，
 使用 `github-issue`（create／update／close）與 `github-pr`（create／update／reply／close）。
 `github-issue` 可從指定的 Work Item、Change、兩者、目前分支的關聯或目前 Session 整理出
-精簡的 Issue；之後的進度、回覆與交接 Checkpoint 以新增留言保存，不改寫正文；close 先發布
+精簡的 Issue；之後的進度、回覆與交接摘要以新增留言保存，不改寫正文；close 先發布
 Closure 摘要再以 completed 或 not planned 關閉該 Issue。`github-pr` 用同樣的素材說明這份工作：
 create 會做開 PR 需要的檢查、只含本次工作的 commit 與正常 push，再開 Draft PR；update 改說明、
-reply 新增審查、修正、Checkpoint 或 Closure 回覆、close 先發布 Closure 再不 merge 地只關閉該 PR，
-它處理的 Issue 由 `github-issue close` 另行結案。每則內容都以 Handoff 開頭，接著依用途撰寫的
-正文、Next actions，Agent 參與時最後是 Author（工具、已知模型與兩個 Session ID；人類直接發文不加 Author）；
-Work Item 只標為 local-only。兩個入口各自持有範本、關聯鍵、Author 規則與寫入前核對，執行時不需要另讀
+reply 新增審查、修正、進度或 Closure 回覆、close 先發布 Closure 再不 merge 地只關閉該 PR，
+它處理的 Issue 由 `github-issue close` 另行結案。每則內容是依用途撰寫的正文與 Next actions；已確認的
+Change 寫成 References 的 `- OpenSpec change: <id>`，PR 直接處理的 Issue 寫 `- Refs #N`，依賴寫在
+Dependencies。Agent 參與時最後一段是兩行署名 trailer（`Co-Authored-By: <工具> <email>`、`AI-Assisted-By: <model>`，
+與 commit 共用同一份規則），不記錄 Session ID；人類直接發文沒有 trailer；Work Item 不寫進貼文。repo 可用自己維護的
+`docs/agent-trailers.md` 調整署名（只能改行序、決定帶不帶 email、加固定文字行）。舊貼文的 Handoff 與 Author
+區塊照原樣保留與讀取，不轉換格式。兩個入口各自持有範本、關聯寫法、署名規則與寫入前核對，執行時不需要另讀
 其他文件；managed 的 [`docs/github-handoff.md`](docs/github-handoff.md) 只說明開發流程在哪些時點接上
 GitHub，是否可以開始實作見 [`docs/openspec-workflow.md`](docs/openspec-workflow.md)。GitHub 操作使用當下
 可用且已配置的 `gh` 或 GitHub MCP。只有 `github-pr create` 會 commit 與 push，且不 force、
 不略過 hooks、保留無關的工作區內容；`github-issue` 與 github-pr 的其他操作都不寫 Git，SSH／HTTPS
 認證交給 Git 與本機設定。舊的 `github-pr publish` 已移除：對既有 PR 推送新 commit 是另外的
-Git 請求，之後以 `github-pr update` 說明新版本。Issue、PR 與回覆的 Agent Author 同時記錄
-原生的 `SESSION-ID` 與 Xirp 的 `XIRP-SESSION-ID`。
+Git 請求，之後以 `github-pr update` 說明新版本；update 只會替換既有的結尾 trailer，從不新增。
 
 每次寫入前，入口會核對完整的 host／owner／repo、操作與使用者授權（PR 另核對 base／head
 repository 與分支），寫入後回讀結果。預設不限制帳號；只有使用者或可信專案規範明示
@@ -191,11 +193,11 @@ repository 與分支），寫入後回讀結果。預設不限制帳號；只有
 審查與驗收使用 `change-review` Skill：給它 Change 名稱、Issue URL／`#N` 或 PR 即可，PR 不是
 必要條件，目的預設為實作驗收（明確要求時做設計審查）。它解析 Change 與 PR、固定受審版本，
 實際調用必用的 `openspec-verify-change`、已安裝且適合的選用品質技能與專案測試。沒有 PR、
-PR 查找不明或要求 local-only 時，會回傳並依 Work Item 規範保存含內容指紋的本地報告，預設不通知；
-只有使用者明確要求且同一工作的本機實作紀錄或指定收件人可核對為原實作者時，才交接修正。稍後要把
+PR 查找不明或要求 local-only 時，會回傳並依 Work Item 規範保存含內容指紋的本地報告；本地報告與 PR 回覆用
+同一份版面，結尾是審查者的 trailer。稍後要把
 本地報告發到 PR，必須先比對已保存的快照與 PR head，未驗證的差異不得承接舊 pass。已確認 PR 時，任何結論
-（含 pass）都以 `github-pr reply` 發布並回讀；需要修正時再經本機 session 工具核對後通知實作者，無法定位時回傳
-可轉交訊息，pass 不發修正通知。每次呼叫只做一輪，不改產品程式、不
+（含 pass）都以 `github-pr reply` 發布並回讀，結果留在 PR。它不從貼文找實作者：不在交接迴圈時，只有呼叫時
+指定接收結果的 Session 會收到一則訊息，其餘情況回傳可轉交訊息；pass 不要求修正。每次呼叫只做一輪，不改產品程式、不
 commit／push，也不走 PR 的 create／update／close。
 
 | 工具 | 呼叫方式 |
@@ -219,7 +221,9 @@ hook 不用模型、不輪詢、不寫 GitHub。Xirp 是預設 host；也可在 
 - 審查 pass 後預設通知你執行 `handoff-finish`；`finish.trigger: auto` 時由 hook 直接開收尾。
 - 收尾完成後以 `handoff-cleanup` 一次刪除迴圈的 Session 與 worktree；交件單與報告先搬到主 worktree 的 `.agent-handoff/archive/`，分支保留到合併。
 - 收尾受阻（例如 push 被拒）時，修正原因後再執行 `handoff-finish` 即可重試；放棄的迴圈用 `handoff-cleanup --abandon`。
-- 交件單作者欄位由 `handoff-author` 產生，Agent 範本以 `{author}` 附上，不由模型自行抄寫 ID。Codex 角色可設 `profile`；`delivery: pr` 的 Codex 收尾角色用 `handoff-net`（網路可用），其設定檔 `~/.codex/handoff-net.config.toml` 由 `scripts/handoff/install.sh` 缺少時建立。
+- 範本的 `{author}` 告知角色啟動時的工具與範本 model，貼文署名依所用 skill 的 trailer 規則；`handoff-author` 已不再提供，
+  全新安裝不會有它，既有 repo 的舊副本保留但不再被呼叫。runtime（`scripts/handoff/install.sh`）與專案 skill
+  （`scripts/skills/install.sh`）要一起升級，先完成或結束進行中的迴圈。Codex 角色可設 `profile`；`delivery: pr` 的 Codex 收尾角色用 `handoff-net`（網路可用），其設定檔 `~/.codex/handoff-net.config.toml` 由 `scripts/handoff/install.sh` 缺少時建立。
 - 每輪退回由 hook 把報告路徑轉給實作者；達 `max_rounds`（預設 3）時停下找你。
 - `change-review` 在迴圈中改寫交件單，不自行通知實作者；`openspec-commit` 依 `finish.delivery` 交付，PR 交付時最終版 Review 審交付後的 head。
 

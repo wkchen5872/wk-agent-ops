@@ -559,18 +559,32 @@ if [[ -n "${HOME:-}" && -f "$HANDOFF_RUNTIME_LIB" ]] && grep -q 'handoff-author'
   echo "⚠️  The installed handoff runtime predates these skills: its role prompts still ask for handoff-author."
   echo "   Do not start a handoff loop until it is upgraded: bash $SOURCE_REPO/scripts/handoff/install.sh"
 fi
+warn_loops_in() {
+  local wt="$1" loop_file
+  for loop_file in "$wt"/.agent-handoff/*/loop.yaml; do
+    [[ -f "$loop_file" ]] || continue
+    echo ""
+    echo "⚠️  A handoff loop is in progress in worktree $wt (change $(basename "$(dirname "$loop_file")")): its roles were started under the earlier rules."
+    echo "   Finish it, or end it with handoff-cleanup, and restart it after the upgrade."
+  done
+}
 if git -C "$TARGET" rev-parse --git-dir >/dev/null 2>&1; then
-  # NUL-separated so a worktree path containing a newline is read whole.
-  while IFS= read -r -d '' field; do
-    [[ "$field" == "worktree "* ]] || continue
-    wt="${field#worktree }"
-    for loop_file in "$wt"/.agent-handoff/*/loop.yaml; do
-      [[ -f "$loop_file" ]] || continue
-      echo ""
-      echo "⚠️  A handoff loop is in progress in worktree $wt (change $(basename "$(dirname "$loop_file")")): its roles were started under the earlier rules."
-      echo "   Finish it, or end it with handoff-cleanup, and restart it after the upgrade."
-    done
-  done < <(git -C "$TARGET" worktree list --porcelain -z 2>/dev/null)
+  if git -C "$TARGET" worktree list --porcelain -z >/dev/null 2>&1; then
+    # NUL-separated (Git 2.36+) so a worktree path containing a newline is read whole.
+    while IFS= read -r -d '' field; do
+      [[ "$field" == "worktree "* ]] && warn_loops_in "${field#worktree }"
+    done < <(git -C "$TARGET" worktree list --porcelain -z 2>/dev/null)
+  elif git -C "$TARGET" worktree list --porcelain >/dev/null 2>&1; then
+    echo ""
+    echo "ℹ️  This Git cannot list worktrees NUL-separated (Git 2.36+), so worktree paths containing a newline are not checked for handoff loops."
+    while IFS= read -r wt; do
+      warn_loops_in "$wt"
+    done < <(git -C "$TARGET" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p')
+  else
+    echo ""
+    echo "⚠️  Could not list this repository's worktrees, so handoff loops in progress were not checked."
+    echo "   Look for .agent-handoff/*/loop.yaml in each worktree before starting a loop."
+  fi
 fi
 
 echo ""

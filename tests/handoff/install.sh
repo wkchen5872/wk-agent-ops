@@ -59,6 +59,20 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   git -C "$target" worktree move "$linked" "$nl_path" 2>/dev/null
   out="$(si "$H2" "$target")"; rc=$?
   [[ -f "$nl_path/.agent-handoff/add-export/loop.yaml" && "$rc" == 0 ]] && grep -q 'loop is in progress' <<<"$out" && grep -q 'change add-export' <<<"$out"; check "a loop in a worktree whose path has a newline still warns and names the change" || printf '       %s\n' "($out)"
+  # codex-trailers-r02/F-04: an older Git without `worktree list -z` still gets the loop warning,
+  # and a failed worktree scan is reported instead of passing silently.
+  real_git="$(command -v git)"; shim="$tmp/si-oldgit"; mkdir -p "$shim"
+  printf '#!/usr/bin/env bash\nfor a in "$@"; do [[ "$a" == -z && " $* " == *" worktree list "* ]] && { echo "error: unknown switch z" >&2; exit 129; }; done\nexec "%s" "$@"\n' "$real_git" > "$shim/git"
+  chmod +x "$shim/git"
+  mkdir -p "$target/.agent-handoff/add-export"; printf 'change: add-export\n' > "$target/.agent-handoff/add-export/loop.yaml"
+  out="$(PATH="$shim:$PATH" si "$H2" "$target")"; rc=$?
+  [[ "$rc" == 0 ]] && grep -q 'loop is in progress' <<<"$out" && grep -q 'change add-export' <<<"$out" && grep -q 'newline are not checked' <<<"$out"; check "an older Git without worktree list -z still warns and states the scan limit" || printf '       %s\n' "($out)"
+  broken="$tmp/si-nogitwt"; mkdir -p "$broken"
+  printf '#!/usr/bin/env bash\n[[ " $* " == *" worktree list "* ]] && { echo "fatal: broken" >&2; exit 128; }\nexec "%s" "$@"\n' "$real_git" > "$broken/git"
+  chmod +x "$broken/git"
+  out="$(PATH="$broken:$PATH" si "$H2" "$target")"; rc=$?
+  [[ "$rc" == 0 ]] && grep -q 'were not checked' <<<"$out"; check "a failed worktree scan is reported and the install still completes" || printf '       %s\n' "($out)"
+  rm -rf "$target/.agent-handoff/add-export"
   git -C "$target" worktree remove --force "$nl_path" >/dev/null 2>&1
   # Upgrade in the documented order: old runtime and old skills → runtime installer → project installer.
   H4="$tmp/si-home-upgrade"; old_rt "$H4"; up="$tmp/si-upgrade"; git init -q -b main "$up"

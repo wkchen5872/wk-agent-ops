@@ -69,7 +69,8 @@ An unsupported state loses no written data or handoff record, but a round may fa
 required PR reply and stop at `blocked` for a person to resolve. The project installer prints a
 warning, and still completes, in the two states it can see: the installed runtime still mentions
 `handoff-author`, or a `.agent-handoff/*/loop.yaml` exists in any worktree of the repository (the
-warning names the worktree). It never deletes an installed `handoff-author` copy; nothing calls it
+warning names the worktree; with Git older than 2.36 it says that worktree paths containing a newline
+are not checked, and if the worktrees cannot be listed at all it says the check was skipped). It never deletes an installed `handoff-author` copy; nothing calls it
 after the upgrade. "Old skills with a new runtime" cannot be detected from here, because that
 repository has not rerun the installer: rerun it before starting a loop there.
 

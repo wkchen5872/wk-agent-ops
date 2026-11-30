@@ -1095,6 +1095,13 @@ done
 want "$DOC" '結果留在 PR' "review stage keeps the result on the PR"
 grep -qF '指定的接收對象' "$DOC" && ok "review stage notifies only the loop or a named recipient" || bad "review stage notifies only the loop or a named recipient"
 want "$DOC" 'References' "the guide points to the association forms in the entry skills"
+echo "SPT-10 root README follows the current post format (codex-trailers-r02/F-05)"
+for t in 'SESSION-ID' 'Posted-By' 'Checkpoint' '交件單作者欄位由 `handoff-author` 產生'; do
+  deny "$ROOT/README.md" "$t" "README has no '$t'"
+done
+for t in 'docs/agent-trailers.md' '- OpenSpec change: <id>' '`- Refs #N`' '只有呼叫時' '`handoff-author` 已不再提供'; do
+  want "$ROOT/README.md" "$t" "README states '$t'"
+done
 echo "SPT-8 Checkpoint folded into progress comments (4.1)"
 for s in "$ISSUE_SKILL" "$PR_SKILL"; do
   sed -n '/^description:/,/^[a-z]*:/p' "$s/SKILL.md" | grep -q 'Checkpoint' && bad "$(basename "$s") description names no Checkpoint" || ok "$(basename "$s") description names no Checkpoint"
