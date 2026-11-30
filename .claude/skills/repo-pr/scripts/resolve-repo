@@ -54,6 +54,9 @@ parse_url() {
     rest="${rest##*@}"                     # drop user[:secret]@
     [[ "$rest" == \[* ]] && return 1       # bracketed IPv6 hosts are not handled
     P_HOST="${rest%%:*}"                   # drop :port
+    # Git decodes %XX in a URL-form host and path before it uses them; this script does not decode,
+    # so such a URL is left unparsed rather than reported under a name Git would not use.
+    [[ "$P_HOST" == *%* || "$path" == *%* ]] && return 1
   elif [[ "$url" =~ ^(([^@/:]+)@)?([^/:]+):(.+)$ ]]; then
     P_SSH=yes; P_HOST="${BASH_REMATCH[3]}"; path="${BASH_REMATCH[4]}"
   else

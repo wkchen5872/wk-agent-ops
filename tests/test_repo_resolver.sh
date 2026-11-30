@@ -221,6 +221,28 @@ mixed "lower-case ssh:// URL (control)" ssh://git@github.com/acme/widgets.git lo
 d="$(new_repo)"; rm -f "$USER_SSH" "$SYS_SSH"; git -C "$d" remote add origin git@GitHub.com:acme/widgets.git; res "$d"
 [[ "$(val host) $(val host_confirmed) $(val platform)" == "github.com yes github" ]] && ok "a mixed-case host with no SSH entry is reported in lower case" || bad "a mixed-case host with no SSH entry is reported in lower case ($(val host) $(val host_confirmed) $(val platform))"
 rm -f "$USER_SSH"
+# codex-neutralize-r04/F-01: Git decodes percent-encoding in a URL-form host and path before it
+# uses them; the script does not decode, so such a URL is unparsed and nothing is confirmed.
+# The scp form is passed to ssh as written, so it keeps its literal value.
+printf 'Host GiTHub.com\n    HostName mixed.example\n' > "$USER_SSH"; rm -f "$SYS_SSH"
+enc() {  # <label> <url>
+  local d; d="$(new_repo)"; : > "$d/README"; git -C "$d" remote add origin "$2"; rm -f "$MARK"; res "$d"
+  local lines; lines="$(grep -E '^(candidate|push|pushread)=' <<<"$OUT")"
+  [[ "$(val status) $(val reason) $RC" == "none unparsed 3" ]] && ok "$1: unparsed, nothing resolved" || bad "$1: unparsed, nothing resolved ($(val status) $(val reason) $RC)"
+  [[ "$(echo $lines)" == "candidate=origin unparsed push=origin unparsed pushread=origin unparsed" ]] && ok "$1: candidate, push and pushread unparsed" || bad "$1: candidate, push and pushread unparsed ($(echo $lines))"
+  grep -q '%' <<<"$OUT" && bad "$1: no encoded text in the output" || ok "$1: no encoded text in the output"
+}
+enc "ssh:// URL with an encoded host" 'ssh://git@GiT%48ub.com/acme/widgets.git'
+enc "ssh:// URL with an encoded owner" 'ssh://git@GiTHub.com/a%63me/widgets.git'
+enc "ssh:// URL with an encoded repository" 'ssh://git@GiTHub.com/acme/wid%67ets.git'
+enc "https URL with an encoded owner" 'https://github.com/a%63me/widgets.git'
+d="$(new_repo)"; git -C "$d" remote add origin 'ssh://git@GiTHub.com/acme/widgets.git'; res "$d"
+[[ "$(val host) $(val host_confirmed) $(val owner)/$(val repo)" == "mixed.example yes acme/widgets" ]] && ok "plain ssh:// URL (control) still resolves" || bad "plain ssh:// URL (control) still resolves ($(val host) $(val host_confirmed) $(val owner)/$(val repo))"
+d="$(new_repo)"; git -C "$d" remote add origin 'https://user:p%40ss@github.com/acme/widgets.git'; res "$d"
+[[ "$(val status) $(val owner)/$(val repo)" == "resolved acme/widgets" ]] && ! grep -qE 'user|p%40ss' <<<"$OUT" && ok "encoded credentials are dropped, not judged" || bad "encoded credentials are dropped, not judged ($(val status))"
+d="$(new_repo)"; git -C "$d" remote add origin 'git@GiTHub.com:a%63me/widgets.git'; res "$d"
+[[ "$(val host) $(val owner)" == "mixed.example a%63me" ]] && ok "scp form keeps its literal path, as Git passes it" || bad "scp form keeps its literal path, as Git passes it ($(val host) $(val owner))"
+rm -f "$USER_SSH"
 hc "github.com is GitHub" "https://github.com/$W" github.com yes github gh
 hc "*.ghe.com is GitHub" "https://acme.ghe.com/$W" acme.ghe.com yes github gh
 hc "gitlab.com is GitLab" "https://gitlab.com/$W" gitlab.com yes gitlab none

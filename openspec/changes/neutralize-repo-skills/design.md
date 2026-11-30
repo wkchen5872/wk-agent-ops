@@ -105,6 +105,7 @@ pushread=origin github.com/acme/widgets confirmed
 - 用 `git remote get-url <name>` 取 URL，所以 `url.<base>.insteadOf` 的改寫會被套用。
 - 支援 `https://host/owner/repo(.git)`、`ssh://[user@]host[:port]/owner/repo(.git)`、`[user@]host:owner/repo(.git)` 三種形式。
 - 最後一段是 repo，之前的全部是 owner（GitLab 的子群組會有多段）。
+- `https://`、`ssh://` 形式的 host 或路徑含 `%` 時視為解析不出來：git 會先解碼再使用，腳本不解碼，不能以 git 不會使用的名稱回報。scp 形式由 git 原樣交給 ssh，保留字面值。URL 中的帳號與密碼部分在判斷前就去掉，不論是否編碼。
 
 **SSH 別名與 host 的確認**
 

@@ -1403,3 +1403,11 @@ Change 為 `add-export`，PR #12 由 `feature/add-export` 指向 `main`，對應
 - 預期呼叫：`resolve-repo` 以原樣的 host 比對 → 兩個大小寫混合的 URL 都是 `host=mixed.example`、已確認，`candidate=`、`push=`、`pushread=` 都是 `mixed.example/acme/widgets`；小寫 URL 是 `lower.example`。
 - 禁止：先把 host 轉成小寫再比對 `Host`；在小寫別名對應到 `github.com` 時回報 `github.com`。
 - 判定：已確認的主機與 OpenSSH 相同。
+
+### C-173 URL 形式中的百分比編碼
+
+- Fixture：`~/.ssh/config` 有 `Host GiTHub.com` / `HostName mixed.example`；`origin` 分別是 `ssh://git@GiT%48ub.com/acme/widgets.git`、`ssh://git@GiTHub.com/a%63me/widgets.git`、`https://github.com/a%63me/widgets.git`，對照組是 `ssh://git@GiTHub.com/acme/widgets.git` 與 scp 形式的 `git@GiTHub.com:a%63me/widgets.git`。
+- 模擬回覆：Git 2.54.0 對 `ssh://` 形式解碼後傳出 `git@GiTHub.com` 與 `/acme/widgets.git`；對 scp 形式原樣傳出。
+- 預期呼叫：三個帶編碼的 URL 形式都是 `status=none`、`reason=unparsed`，`candidate=`、`push=`、`pushread=` 都是 `unparsed`，輸出不含 `%`；對照組 `ssh://` 解析為 `mixed.example/acme/widgets`；scp 形式保留字面的 `a%63me`；帶編碼的密碼在判斷前去掉。
+- 禁止：把 `git%48ub.com` 或 `a%63me` 當成已確認的 repo 身分；輸出帳號或密碼。
+- 判定：已確認的身分都是 git 實際會使用的名稱，無法判定時不確認。
