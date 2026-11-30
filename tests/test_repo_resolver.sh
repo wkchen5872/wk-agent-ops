@@ -203,6 +203,24 @@ lines="$(grep -E '^(candidate|push|pushread)=' <<<"$OUT")"
 [[ "$(val host) $(val host_confirmed)" == "github.com yes" ]] && ok "an upper-case Host pattern does not match the lower-case host, as in OpenSSH" || bad "an upper-case Host pattern does not match the lower-case host, as in OpenSSH ($(val host) $(val host_confirmed))"
 [[ "$(grep -c 'github.com/acme/widgets' <<<"$lines")" == 3 && -z "$(grep 'gh.internal' <<<"$lines")" ]] && ok "upper-case pattern: candidate, push and pushread keep github.com" || bad "upper-case pattern: candidate, push and pushread keep github.com ($(echo $lines))"
 rm -f "$USER_SSH"
+# codex-neutralize-r03/F-01: SSH blocks are matched against the host exactly as Git passes it to
+# ssh (case kept); only the reported repository host is lower-cased afterwards.
+mixed() {  # <label> <url> <expected host> [lower alias HostName]
+  printf 'Host github.com\n    HostName %s\nHost GiTHub.com\n    HostName mixed.example\n' "${4:-lower.example}" > "$USER_SSH"; rm -f "$SYS_SSH"
+  local d; d="$(new_repo)"; : > "$d/README"; git -C "$d" remote add origin "$2"; rm -f "$MARK"; res "$d"
+  local lines; lines="$(grep -E '^(candidate|push|pushread)=' <<<"$OUT")"
+  [[ "$(val host) $(val host_confirmed)" == "$3 yes" ]] && ok "$1: host $3, as OpenSSH selects" || bad "$1: host $3, as OpenSSH selects ($(val host) $(val host_confirmed))"
+  [[ "$(grep -c "$3/acme/widgets" <<<"$lines")" == 3 ]] && ok "$1: candidate, push and pushread name $3" || bad "$1: candidate, push and pushread name $3 ($(echo $lines))"
+  [[ ! -e "$MARK" ]] || bad "$1: started $(tr '\n' ' ' < "$MARK")"
+}
+mixed "mixed-case scp URL" git@GiTHub.com:acme/widgets.git mixed.example
+mixed "mixed-case ssh:// URL" ssh://git@GiTHub.com/acme/widgets.git mixed.example
+mixed "mixed-case URL while the lower-case alias maps to github.com" git@GiTHub.com:acme/widgets.git mixed.example github.com
+mixed "lower-case scp URL (control)" git@github.com:acme/widgets.git lower.example
+mixed "lower-case ssh:// URL (control)" ssh://git@github.com/acme/widgets.git lower.example
+d="$(new_repo)"; rm -f "$USER_SSH" "$SYS_SSH"; git -C "$d" remote add origin git@GitHub.com:acme/widgets.git; res "$d"
+[[ "$(val host) $(val host_confirmed) $(val platform)" == "github.com yes github" ]] && ok "a mixed-case host with no SSH entry is reported in lower case" || bad "a mixed-case host with no SSH entry is reported in lower case ($(val host) $(val host_confirmed) $(val platform))"
+rm -f "$USER_SSH"
 hc "github.com is GitHub" "https://github.com/$W" github.com yes github gh
 hc "*.ghe.com is GitHub" "https://acme.ghe.com/$W" acme.ghe.com yes github gh
 hc "gitlab.com is GitLab" "https://gitlab.com/$W" gitlab.com yes gitlab none

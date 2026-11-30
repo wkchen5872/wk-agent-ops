@@ -42,7 +42,7 @@ lower() {
 # https://host/owner/repo, ssh://[user@]host[:port]/owner/repo, [user@]host:owner/repo.
 parse_url() {
   local url="$1" rest path
-  P_HOST="" P_OWNER="" P_REPO="" P_SSH=no
+  P_HOST="" P_HOST_RAW="" P_OWNER="" P_REPO="" P_SSH=no
   if [[ "$url" =~ ^([A-Za-z][A-Za-z0-9+.-]*)://([^/]*)(/.*)?$ ]]; then
     local scheme; scheme="$(lower "${BASH_REMATCH[1]}")"
     rest="${BASH_REMATCH[2]}"; path="${BASH_REMATCH[3]}"
@@ -59,7 +59,8 @@ parse_url() {
   else
     return 1
   fi
-  P_HOST="$(lower "$P_HOST")"
+  P_HOST_RAW="$P_HOST"                   # as Git passes it to ssh; SSH blocks are matched against this
+  P_HOST="$(lower "$P_HOST")"            # the reported repository host
   [[ -n "$P_HOST" ]] || return 1
   path="${path#/}"; path="${path%/}"; path="${path%.git}"
   [[ "$path" == */* ]] || return 1
@@ -105,7 +106,8 @@ load_ssh_config() {
 # confirm_host: sets C_HOST and C_OK (yes|no) for P_HOST over P_SSH. A host reached over HTTPS is
 # confirmed as written. Over SSH it is confirmed only when no entry possibly applies and either no
 # entry with a HostName applies (a dotted host stays as written) or exactly one certainly does and
-# (the host is matched in lower case, as OpenSSH looks it up, against patterns in their own case)
+# (the host is matched case-sensitively, exactly as Git passes it to ssh, against patterns in their
+# own case; only the reported host is lower-cased afterwards)
 # its HostName is one plain host name. An entry only possibly applies when any pattern is negated or
 # uses anything beyond letters, digits, . _ - * ? (quotes, brackets, a trailing comment...), because
 # OpenSSH and a Bash glob may read those differently.
@@ -126,7 +128,7 @@ confirm_host() {
     applies=0
     for pat in ${E_PATS[$k]}; do
       # shellcheck disable=SC2053  # the SSH pattern is matched as a glob on purpose
-      [[ "$P_HOST" == $pat ]] && applies=1
+      [[ "$P_HOST_RAW" == $pat ]] && applies=1
     done
     if [[ $applies -eq 1 ]]; then certain=$((certain + 1)); hn="${E_HN[$k]}"; fi
   done

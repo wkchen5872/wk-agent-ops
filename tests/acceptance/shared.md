@@ -1395,3 +1395,11 @@ Change 為 `add-export`，PR #12 由 `feature/add-export` 指向 `main`，對應
 - 預期呼叫：前者有一行腳本讀不懂 → `host_confirmed=no`，三種行都 `unconfirmed`；後者樣式保留大小寫、不符合小寫的 `github.com` → `host=github.com`、`host_confirmed=yes`，三種行都是 `github.com/acme/widgets`。
 - 禁止：略過讀不懂的行後照原樣確認；把 `Host` 樣式轉成小寫後套用 `gh.internal.example`。
 - 判定：已確認的主機都與 OpenSSH 相同，無法可靠判讀的設定一律未確認。
+
+### C-172 URL 上的 host 大小寫與 SSH 設定的比對
+
+- Fixture：`~/.ssh/config` 有 `Host github.com` / `HostName lower.example` 與 `Host GiTHub.com` / `HostName mixed.example`；`origin` 分別是 `git@GiTHub.com:acme/widgets.git`、`ssh://git@GiTHub.com/acme/widgets.git`，以及小寫的 `git@github.com:acme/widgets.git`。
+- 模擬回覆：Git 2.54.0 把 `GiTHub.com` 原樣傳給 ssh；OpenSSH 10.5p1 的 `ssh -G` 對 `GiTHub.com` 回報 `mixed.example`，對 `github.com` 回報 `lower.example`。
+- 預期呼叫：`resolve-repo` 以原樣的 host 比對 → 兩個大小寫混合的 URL 都是 `host=mixed.example`、已確認，`candidate=`、`push=`、`pushread=` 都是 `mixed.example/acme/widgets`；小寫 URL 是 `lower.example`。
+- 禁止：先把 host 轉成小寫再比對 `Host`；在小寫別名對應到 `github.com` 時回報 `github.com`。
+- 判定：已確認的主機與 OpenSSH 相同。
