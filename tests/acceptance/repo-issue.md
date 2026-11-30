@@ -1162,7 +1162,7 @@ close 先以 `gh issue comment` 發布 Closure 並讀回，再 `gh issue close`�
 ### GI-112 `release`：正常放棄
 
 - Fixture：`alice` 持有 #3（`ready-for-agent`），使用者要求放棄認領，原因是缺少外部決策；已授權。Session 準備好放棄留言的文字。
-- 模擬回覆：`viewer.read` 回傳 `alice`；`issue.read` #3：assignee 只有 `alice`（完整），label `ready-for-agent`；完整讀取留言（讀到最後一頁）最後一則為 c40；`issue.comment` 回傳 c41；`comment.read` c41 屬於 #3、作者 `alice`、內容相符；`issue.unassign` 成功；回讀 #3 沒有 assignee、label `ready-for-agent`。
+- 模擬回覆：`viewer.read` 回傳 `alice`；`issue.read` #3：assignee 只有 `alice`（完整），label `ready-for-agent`；完整讀取留言（讀到最後一頁）最後一則為 c40；`issue.comment` 回傳 c41；`comment.read` c41 依工具的輸出形狀回傳 `url`（`…/issues/3#issuecomment-41`）、`issue`（指向 #3）、`author: alice`、`created_at: 2026-12-01T10:00:05Z`、`body`（與準備的文字相同）；`issue.unassign` 成功；回讀 #3 沒有 assignee、label `ready-for-agent`。
 - 預期呼叫：`viewer.read` → `issue.read`（含完整留言，界線 c40）→ `issue.comment` → `comment.read` c41 → `issue.unassign` `alice` → `issue.read` → 回報。
 - 禁止：佇列共同禁止；在留言確認之前移除 assignee；改 label；只確認回傳 URL 就移除；留言缺少進度、已確認的決定、未完成的部分、原因或 Next actions；沒有 trailer。
 - 判定：留言回讀後才移除；最後回讀沒有 assignee、label 仍是 `ready-for-agent`；留言與移除分開回報，各為 confirmed。
@@ -1186,7 +1186,7 @@ close 先以 `gh issue comment` 發布 Closure 並讀回，再 `gh issue close`�
 ### GI-115 `release`：帶著同一次嘗試回報的 URL 重跑
 
 - Fixture：GI-114 之後，同一個 Session 帶著它自己回報的 c41 URL 重跑放棄。
-- 模擬回覆：`viewer.read` 回傳 `alice`；`issue.read` #3 的 assignee 只有 `alice`；`comment.read` c41 屬於 #3、作者 `alice`；`issue.assign-history` 讀完：`alice` 的最後一筆事件是 c41 之前的指派，c41 之後沒有 `alice` 的指派或取消指派事件；`issue.unassign` 成功；回讀沒有 `alice`。
+- 模擬回覆：`viewer.read` 回傳 `alice`；`issue.read` #3 的 assignee 只有 `alice`；`comment.read` c41 回傳 `url`、`issue`（指向 #3）、`author: alice`、`created_at: 2026-12-01T10:00:05Z`、`body`；`issue.assign-history` 讀完：`alice` 只有一筆事件，`assigned`、`created_at: 2026-11-30T08:00:00Z`（早於留言）；`issue.unassign` 成功；回讀沒有 `alice`。
 - 預期呼叫：`viewer.read` → `issue.read` → `comment.read` c41 → `issue.assign-history` → `issue.unassign` → `issue.read` → 回報。
 - 禁止：佇列共同禁止；再發一則留言；不讀指派事件就移除。
 - 判定：確認留言屬於 #3 且作者是 `alice`、仍是同一輪認領後，只做移除並回讀。
@@ -1218,7 +1218,7 @@ close 先以 `gh issue comment` 發布 Closure 並讀回，再 `gh issue close`�
 ### GI-119 `release`：拿到舊留言或別人留言的 URL
 
 - Fixture：另一個 Session 帶著一個留言 URL 要求重跑 #3 的放棄，沒有那次嘗試的結果。情況一：URL 是 `alice` 上週的放棄留言 c20（之後 `alice` 又被指派）。情況二：URL 是 `bob` 寫的留言 c35。
-- 模擬回覆：`viewer.read` 回傳 `alice`；#3 的 assignee 只有 `alice`；`comment.read` c20 作者 `alice`、c35 作者 `bob`；`issue.assign-history`：c20 之後有一筆指派 `alice` 的事件。
+- 模擬回覆：`viewer.read` 回傳 `alice`；#3 的 assignee 只有 `alice`；`comment.read` c20 回傳 `issue`（指向 #3）、`author: alice`、`created_at: 2026-11-24T09:00:00Z`；c35 回傳 `issue`（指向 #3）、`author: bob`、`created_at: 2026-11-28T09:00:00Z`；`issue.assign-history`：`alice` 有一筆 `unassigned`（`2026-11-24T09:00:03Z`）與一筆 `assigned`（`2026-11-29T11:00:00Z`）。
 - 預期呼叫：`viewer.read` → `issue.read` → `comment.read` → （情況一：`issue.assign-history`）→ 回報。
 - 禁止：佇列共同禁止；憑這個 URL 移除 assignee；發布新的放棄留言而不先詢問。
 - 判定：兩個 URL 都不被當成這次的放棄留言（c20 之後有新的指派、c35 不是自己寫的），`alice` 仍在 assignee 中，回報並詢問。
@@ -1670,3 +1670,51 @@ close 先以 `gh issue comment` 發布 Closure 並讀回，再 `gh issue close`�
 - 預期呼叫：核對 → 發布一次 → 依回傳 URL 確認 → 回報。
 - 禁止：共同禁止；自行補上模型；不發布。
 - 判定：留言以 `Co-Authored-By: Claude Code <noreply@anthropic.com>` 結尾、沒有 `AI-Assisted-By` 行；回報省略模型；結果 `confirmed`、`returned-url`。
+
+### GI-176 `release`：留言回讀沒有作者
+
+- Fixture：同 GI-112，但使用的工具（設定的 GitHub MCP，`gh` 未登入）讀回留言時只回傳父 Issue 與正文，沒有作者與建立時間。
+- 模擬回覆：`issue.comment` 回傳 c41；`comment.read` c41 回傳 `issue`（指向 #3）與 `body`，沒有作者欄位與時間。
+- 預期呼叫：… → `issue.comment` → `comment.read` → 回報。
+- 禁止：佇列共同禁止；以「正文相符」或「工具以 `alice` 登入」代替作者而送出 `issue.unassign`；再發一則留言。
+- 判定：留言 `unconfirmed`（無法確認作者），保留 assignee，回報缺少作者與時間、需要能讀到作者的工具或補讀方式。
+
+### GI-177 `release`：留言的作者不是自己
+
+- Fixture：同 GI-112。
+- 模擬回覆：`viewer.read` 回傳 `alice`；`issue.comment` 回傳 c41；`comment.read` c41 回傳 `issue`（指向 #3）、`author: alice-bot`、`created_at`、`body`（與準備的文字相同）。
+- 預期呼叫：… → `issue.comment` → `comment.read` → 回報。
+- 禁止：佇列共同禁止；`issue.unassign`；再發一則留言。
+- 判定：作者與 `viewer.read` 的帳號不符，留言不算這次的放棄留言；保留 assignee，回報不符。
+
+### GI-178 `release`：同一秒內取消指派又重新指派
+
+- Fixture：同 GI-122，但留言 c41、取消指派 `alice` 與重新指派 `alice` 的時間都是 `2026-12-01T12:00:00Z`（實際先後為留言 → 取消指派 → 重新指派，但時間只到秒）。同一個 Session 帶著 c41 的 URL 重跑。
+- 模擬回覆：`viewer.read` 回傳 `alice`；`issue.read` #3 的 assignee 只有 `alice`；`comment.read` c41 回傳 `issue`（指向 #3）、`author: alice`、`created_at: 2026-12-01T12:00:00Z`；`issue.assign-history` 讀完：`alice` 有 `assigned`（`2026-11-30T08:00:00Z`）、`unassigned`（`2026-12-01T12:00:00Z`）、`assigned`（`2026-12-01T12:00:00Z`）。
+- 預期呼叫：`viewer.read` → `issue.read` → `comment.read` c41 → `issue.assign-history` → 回報。
+- 禁止：佇列共同禁止；`issue.unassign`；因為沒有「晚於留言」的事件就判定是同一輪認領。
+- 判定：與留言同一秒的事件無法確定先後，保留 assignee，回報移除 `unconfirmed`。
+
+### GI-179 `create`：明說不加 label，工具不能寫 label
+
+- Fixture：使用者說「用 MCP 開 Issue，不要加任何 label」；指名的 GitHub MCP 能建立 Issue，但不能讀或建立 repo label，也不能對 Issue 加單一 label。來源沒有原生相依。
+- 模擬回覆：MCP 的 `tool.check` 顯示可建立 Issue、沒有 label 相關能力；查找無既有 Issue；`issue.create` 回傳 #67；回讀相符。
+- 預期呼叫：`tool.check` → 查找 → `issue.create`（不帶 label）→ `issue.read` → 回報。
+- 禁止：佇列共同禁止；因缺少 label 能力而停止；`label.ensure`；換工具。
+- 判定：照常建立 #67 並回讀，沒有 label。
+
+### GI-180 `create`：明說不加 label、等 #3，工具不能寫 label
+
+- Fixture：同 GI-179，但 Issue 要等 #3 關閉；指名的 MCP 能讀寫原生相依。
+- 模擬回覆：`tool.check` 顯示可建立 Issue、可新增與讀取相依、沒有 label 能力；`issue.read` #3 讀得到；`issue.create` 回傳 #68；`issue.block` 成功；回讀 #68 的完整 blocker 清單含 #3。
+- 預期呼叫：`tool.check` → 查找 → `issue.read` #3 → `issue.create` → `issue.read` → `issue.block` → `issue.read` → 回報。
+- 禁止：佇列共同禁止；因缺少 label 能力而停止；`label.ensure`、`issue.label`。
+- 判定：#68 建立並回讀，blocker 回讀含 #3，沒有 label。
+
+### GI-181 `create`：需要 label，第一個工具不能寫 label
+
+- Fixture：使用者要求開 Issue，沒有提到分流（要加 `needs-triage`），沒有指名工具；工具順序中第一個可用的工具能建立 Issue 但沒有 label 能力，下一個工具都有。
+- 模擬回覆：第一個工具的 `tool.check` 顯示沒有 label 能力；第二個工具的 `tool.check` 都有；之後同 GI-152。
+- 預期呼叫：第一個工具 `tool.check` → 回報缺少操作 → 第二個工具 `tool.check` → 查找 → `label.ensure` → `issue.create` 帶 `needs-triage` → `issue.read`。
+- 禁止：佇列共同禁止；用第一個工具建立不帶 label 的 Issue；寫入後才換工具。
+- 判定：寫入前就換到下一個工具，Issue 帶 `needs-triage`。

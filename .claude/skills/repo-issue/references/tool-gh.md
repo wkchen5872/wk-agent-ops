@@ -120,11 +120,12 @@ gh issue comment <number> -R <host>/<owner>/<repo> --body-file <file>
 
 ### `comment.read`
 
-Read one comment back by the id at the end of its URL; `issue_url` names its parent Issue.
+Read one comment back by the id at the end of its URL; `issue_url` names its parent Issue,
+`user.login` its author, and `created_at` its creation time (`release` needs both).
 
 ```bash
 gh api --hostname <host> repos/<owner>/<repo>/issues/comments/<comment-id> \
-  --jq '{url: .html_url, issue: .issue_url, body: .body}'
+  --jq '{url: .html_url, issue: .issue_url, author: .user.login, created_at: .created_at, body: .body}'
 ```
 
 ### `viewer.read`

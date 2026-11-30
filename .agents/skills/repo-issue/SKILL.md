@@ -606,9 +606,14 @@ recorded as a native blocked-by relationship. Every other wait — a pull reques
 to merge, a deployment, an acceptance, an Issue on another host — stays only in
 `## Dependencies`.
 
-In Step 3 the tool must also be able to read and create a label and create the
-Issue with it, and — when there are native blockers — add one blocked-by
-relationship, read the complete blocker list, and add one label to an Issue.
+In Step 3 the tool needs only the capabilities this create will use: Issue
+creation always; reading and creating a label, and creating the Issue with it,
+only when a triage label is added at creation; adding one blocked-by
+relationship and reading the complete blocker list only when there are native
+blockers; adding one label to an Issue only when the label follows the
+blockers. A create the user asked to have no label needs no label capability, and
+one without native blockers needs no dependency capability. A capability that is
+needed and missing is handled before any write, by the tool order.
 
 ### Step 6 — Create, then verify
 
@@ -1030,9 +1035,14 @@ prepared text exactly; a rerun compares it word for word.
 
 ### Step 6 — Post the comment and read it back
 
-Run `issue.comment`, then `comment.read`. Confirm that the comment is on this
-Issue, by the acting account, and has the prepared text. This is a read-back,
-not the returned-URL level of a progress comment.
+Run `issue.comment`, then `comment.read`, which returns the comment's parent
+Issue, author, creation time, and text. Confirm that the comment is on this
+Issue, by the acting account, and has the prepared text; keep its creation time
+for the checks below. This is a read-back, not the returned-URL level of a
+progress comment. When the read-back shows no author, keep the assignee and report the
+comment as `unconfirmed`: neither the text nor the account the tool signed in
+with stands in for the author. When it shows another author, keep the assignee:
+that comment is not this release's.
 
 ### Step 7 — Remove the own assignee and read back
 
@@ -1075,11 +1085,14 @@ account may have been assigned again since. Before a rerun sends the removal,
 run `issue.assign-history` for the acting account on this Issue and compare it
 with the release comment's time:
 
-- an unassignment of the acting account after the comment — the earlier release
-  completed. Report it as completed; a current assignment is a new claim and is
-  left alone;
-- neither an assignment nor an unassignment of the acting account after the
+- an unassignment of the acting account later than the comment — the earlier
+  release completed. Report it as completed; a current assignment is a new claim
+  and is left alone;
+- every assignment and unassignment of the acting account earlier than the
   comment, and the acting account still assigned — the same claim: remove it;
+- an event in the same second as the comment, or any event whose order against the comment cannot be established — times are kept only to
+  the second, so an unassignment and a new assignment can share the comment's
+  second — keep the assignee and report the removal as `unconfirmed`;
 - events that cannot be read, or were not read completely — keep the assignee and
   report the removal as `unconfirmed`; never resend the removal on the strength
   of the old comment.

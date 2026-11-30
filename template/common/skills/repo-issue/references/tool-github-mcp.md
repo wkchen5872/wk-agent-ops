@@ -65,9 +65,11 @@ Capability: add one comment to an Issue, returning the comment's URL or id. Para
 
 ### `comment.read`
 
-Capability: read a comment back with its parent Issue and body. Parameters: `owner`, `repo`,
-`issue_number` (and the comment id when the server can read one comment). Example: `issue_read`
-with `method: get_comments`, then select the comment by its id or URL.
+Capability: read a comment back with its parent Issue and body — and, for `release`, its author and
+creation time. Parameters: `owner`, `repo`, `issue_number` (and the comment id when the server can
+read one comment). Example: `issue_read` with `method: get_comments`, then select the comment by its
+id or URL. A server whose comment read does not return the author and creation time lacks this for
+`release`.
 
 ### `viewer.read`
 

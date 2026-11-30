@@ -581,10 +581,9 @@ expected to close #N", together with every Issue written as `Refs` and why.
 After a merge, report in three layers:
 
 1. Whether the PR is merged and whether the Issue is closed — each read on its own.
-2. That this PR closed the Issue, only when `issue.closer` returns the closing
-   event behind the Issue's current closed state and it names this PR. Merged
-   plus closed is not enough: the Issue may have been closed by hand before the
-   merge, or by another PR.
+2. That this PR closed the Issue, only when `issue.closer` returns the closing event behind the Issue's current closed state and it names this PR.
+   Merged plus closed is not enough: the Issue may have been closed by hand before
+   the merge, or by another PR.
 3. When the closing event cannot be read or names another source, the two states,
    with the source given as unknown or as read.
 

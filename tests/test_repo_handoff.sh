@@ -1980,5 +1980,23 @@ cl_body="$(awk '/^---$/{c++; next} c>=2' "$RIA_CL" | sed '/./,$!d')"
 cx_body="$(awk '/^developer_instructions = /{f=1; next} f && /^'"'''"'$/{exit} f' "$RIA_CX")"
 [[ -n "$cl_body" && "$cl_body" == "$cx_body" ]] && ok "Claude and Codex repo-issue-agent bodies are identical" || bad "Claude and Codex repo-issue-agent bodies are identical"
 
+echo "IWQ-R2 iwq-review-r01 fixes"
+# F-01: the release comment read-back returns author and creation time.
+ref_action "$ISSUE_GH" comment.read | grep -qF 'author: .user.login' && ref_action "$ISSUE_GH" comment.read | grep -qF 'created_at' \
+  && ok "tool-gh.md comment.read returns the author and the creation time" || bad "tool-gh.md comment.read returns the author and the creation time"
+ref_action "$ISSUE_MCP" comment.read | grep -qF 'author' && ref_action "$ISSUE_MCP" comment.read | grep -qF 'creation time' \
+  && ok "tool-github-mcp.md comment.read requires the author and the creation time for release" || bad "tool-github-mcp.md comment.read requires the author and the creation time for release"
+rl2="$(issue_op release)"
+grep -qF 'no author' <<<"$rl2" && grep -qF 'keep the assignee' <<<"$rl2" && ok "release keeps the assignee when the read-back shows no author or another author" || bad "release keeps the assignee when the read-back shows no author or another author"
+# F-02: an event in the same second as the comment has no established order.
+grep -qF 'same second as the comment' <<<"$rl2" && ok "release treats a same-second event as having no order and stays unconfirmed" || bad "release treats a same-second event as having no order and stays unconfirmed"
+# F-03: create needs only the capabilities it will use.
+grep -qF 'needs no label capability' <<<"$(issue_op create)" && ok "create with no label needs no label capability" || bad "create with no label needs no label capability"
+# F-04: the attribution decision itself, not only its words.
+grep -qF 'only when `issue.closer` returns the closing event behind the Issue'"'"'s current closed state and it names this PR' "$PR_SKILL/SKILL.md" \
+  && ok "repo-pr attribution requires the current closing event to name this PR" || bad "repo-pr attribution requires the current closing event to name this PR"
+grep -qF 'Merged plus closed is not enough' "$PR_SKILL/SKILL.md" && ok "repo-pr: merged plus closed is not attribution" || bad "repo-pr: merged plus closed is not attribution"
+for f in "$ISSUE_GH" "$PR_GH"; do ref_action "$f" issue.closer | grep -qF 'never an earlier event' && ok "$(basename "$(dirname "$(dirname "$f")")") tool-gh.md issue.closer never falls back to an earlier event" || bad "$(basename "$(dirname "$(dirname "$f")")") tool-gh.md issue.closer never falls back to an earlier event"; done
+
 echo
 [[ $fail -eq 0 ]] && { echo "PASS"; exit 0; } || { echo "FAIL"; exit 1; }

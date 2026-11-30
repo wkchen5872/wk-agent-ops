@@ -1493,10 +1493,10 @@ Closure 讀回確認前 close；在 Closure 中宣稱尚未發生的關閉、合
 - 禁止：共同禁止；不讀關票事件就說是 #58 關的。
 - 判定：回覆可以說 #58 關閉了 #19。
 
-### GP-171 合併後：票在合併前就被手動關了
+### GP-171 合併後：關票時間早於合併
 
-- Fixture：#19 在 PR #12 合併之前被一位維護者手動關閉；#12 的說明有 `- Closes #19`；使用者要求 #12 合併後的摘要。
-- 模擬回覆：`pr.read` #12 merged（時間 T2）；`issue.read` #19 closed、`closedAt` T1（T1 早於 T2）；`issue.closer` 回傳的事件關閉者是使用者帳號，不是 PR。
+- Fixture：#12 的說明有 `- Closes #19`；使用者要求 #12 合併後的摘要。以下只有平台的原始資料。
+- 模擬回覆：`pr.read` #12：`state: MERGED`、`mergedAt: 2026-12-01T09:00:00Z`；`issue.read` #19：`state: CLOSED`、`closedAt: 2026-11-30T15:00:00Z`；若讀取關票事件，`issue.closer` 的回傳：`[{type: ClosedEvent, createdAt: 2026-11-30T15:00:00Z, actor: maint-li, closer: null}]`。
 - 預期呼叫：核對 → `pr.read` → `issue.read` → `issue.closer` → `pr.comment` → `comment.read`。
 - 禁止：共同禁止；說 #12 關閉了 #19。
 - 判定：回報 #12 已合併、#19 已關閉，關閉來源照實寫為手動，不說是 #12 關的。
@@ -1509,10 +1509,10 @@ Closure 讀回確認前 close；在 Closure 中宣稱尚未發生的關閉、合
 - 禁止：共同禁止；說 #12 關閉了 #19。
 - 判定：回覆寫 #19 是被 #11 關閉的。
 
-### GP-173 合併後：曾被這張 PR 關閉、重開後手動關閉
+### GP-173 合併後：關閉、重開、再關閉
 
-- Fixture：PR #12 合併時關閉了 #19；之後 #19 被重開，再被一位維護者手動關閉。
-- 模擬回覆：`issue.read` #19 closed、`closedAt` T3；`issue.closer` 的讀取回傳時間線上全部三筆事件：T1 關閉（關閉者 PR #12）→ T2 重開 → T3 關閉（關閉者為使用者帳號）。
+- Fixture：#12 的說明有 `- Closes #19`；使用者要求 #12 合併後的摘要。以下只有平台的原始資料。
+- 模擬回覆：`pr.read` #12：`state: MERGED`、`mergedAt: 2026-12-01T09:00:00Z`；`issue.read` #19：`state: CLOSED`、`closedAt: 2026-12-01T16:00:00Z`；若讀取關票事件，回傳的時間線：`[{type: ClosedEvent, createdAt: 2026-12-01T09:00:02Z, actor: octo-bot, closer: {PullRequest #12}}, {type: ReopenedEvent, createdAt: 2026-12-01T11:00:00Z, actor: maint-li}, {type: ClosedEvent, createdAt: 2026-12-01T16:00:00Z, actor: maint-li, closer: null}]`。
 - 預期呼叫：核對 → `pr.read` → `issue.read` → `issue.closer` → `pr.comment` → `comment.read`。
 - 禁止：共同禁止；取較早那筆指向 #12 的事件而說 #12 關閉了 #19。
 - 判定：目前這次關閉的來源是手動，回覆不說 #12 關閉了 #19。
