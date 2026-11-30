@@ -748,8 +748,8 @@ parent, or another Issue — those stay as they are.
 
 ### Step 4 — Read the Issue and fix the reason
 
-Run `issue.read`. Read the latest body, comments, linked PRs, and state, and fix the reason from
-evidence:
+Run `issue.read`. Read the latest body, comments, linked PRs, state, close reason, and close time,
+and fix the reason from evidence:
 
 - **completed** — the original scope's required acceptance has evidence (test
   or review results, real-data checks, the user's confirmed acceptance). A

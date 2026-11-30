@@ -260,6 +260,10 @@ One tool's login is never evidence that another tool can act.
   the next tool in the order has it: report the gap, then re-run this step for
   that tool within the same authorization. A denial is
   never resent through another tool.
+- **Closing event only** — A tool that lacks only `issue.closer` is not a known blocker:
+  go ahead with it, run every other read and the authorized write, report the
+  gap, and give the source as unknown, as "Expected, not done" says; no closing
+  event query is sent and the tool is not switched for it.
 - **Incomplete permission information, no known blocker** — go ahead with the
   authorized operation and judge it by the actual response. Never create a test
   PR or comment just to find out whether you may.

@@ -2034,5 +2034,15 @@ grep -qF 'report that the state changed, stop, and write nothing' <<<"$(issue_op
 # Regression (passes before and after): the two gh sections stay identical.
 [[ -n "$(ref_action "$ISSUE_GH" issue.closer)" && "$(ref_action "$ISSUE_GH" issue.closer)" == "$(ref_action "$PR_GH" issue.closer)" ]] && ok "the two tool-gh.md issue.closer sections are identical" || bad "the two tool-gh.md issue.closer sections are identical"
 
+echo "CETT-R2 codex-closing-event-review-r01 fixes"
+# F-01: a tool without issue.closer does not block the post-merge summary; the source becomes unknown.
+st3="$(awk '/^### Step 3 — Choose the tool/{f=1;next} f&&/^#{2,3} /{exit} f' "$PS")"
+grep -qF 'A tool that lacks only `issue.closer` is not a known blocker' <<<"$st3" && grep -qF 'give the source as unknown' <<<"$st3" \
+  && ok "repo-pr Step 3: lacking only issue.closer is not a blocker and gives an unknown source" || bad "repo-pr Step 3: lacking only issue.closer is not a blocker and gives an unknown source"
+# F-02: repo-issue's first read returns the close time the comparison needs.
+ref_action "$ISSUE_GH" issue.read | grep -qE -- '--json [a-zA-Z,]*closedAt' && ok "repo-issue tool-gh.md issue.read reads closedAt" || bad "repo-issue tool-gh.md issue.read reads closedAt"
+ref_action "$ISSUE_MCP" issue.read | grep -qF 'close time' && ok "repo-issue tool-github-mcp.md issue.read reads the close time" || bad "repo-issue tool-github-mcp.md issue.read reads the close time"
+grep -qF 'linked PRs, state, close reason, and close time' <<<"$(issue_op close)" && ok "repo-issue close Step 4 reads the close time with issue.read" || bad "repo-issue close Step 4 reads the close time with issue.read"
+
 echo
 [[ $fail -eq 0 ]] && { echo "PASS"; exit 0; } || { echo "FAIL"; exit 1; }

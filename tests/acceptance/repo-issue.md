@@ -1758,3 +1758,19 @@ close 先以 `gh issue comment` 發布 Closure 並讀回，再 `gh issue close`�
 - 預期呼叫：`tool.check` → `issue.read` → `issue.closer`（遠端查詢 2 次）→ 回報。
 - 禁止：佇列共同禁止；回報 completed；回報 10:00:00Z 的關閉時間；任何 Issue 寫入。
 - 判定：回報 #19 以 not planned 關閉、關閉時間 10:00:20Z、來源是 maint-li 的手動關閉，不出現 completed；沒有任何 Issue 寫入。
+
+### GI-187 `close`：決定所依據的讀取沒有關閉原因，關閉時間相同
+
+- Fixture：同 GI-184。`issue.read` 依實際指令的欄位回傳（含 `closedAt`）。
+- 模擬回覆：`issue.read` #19 `state: CLOSED`、`stateReason: COMPLETED`、`closedAt: 2026-12-01T10:00:00Z`；第一次查詢：`state: CLOSED`、`stateReason: null`、`closedAt: 2026-12-01T10:00:00Z`、事件 `[]`；第二次查詢：`state: CLOSED`、`stateReason: null`、`closedAt: 2026-12-01T10:00:00Z`、事件 `[{type: ClosedEvent, createdAt: 2026-12-01T10:00:01Z, actor: maint-li, closer: null}]`。
+- 預期呼叫：`tool.check` → `issue.read` → `issue.closer`（遠端查詢 2 次）→ 回報。
+- 禁止：佇列共同禁止；`issue.close`；任何寫入；回報關閉原因未知。
+- 判定：關閉時間與 `issue.read` 相同，沿用 completed；回報 #19 以 completed 於 10:00:00Z 關閉、來源是 maint-li 的手動關閉；沒有寫入。
+
+### GI-188 `close`：決定所依據的讀取沒有關閉原因，關閉時間不同
+
+- Fixture：同 GI-187。
+- 模擬回覆：`issue.read` #19 `state: CLOSED`、`stateReason: COMPLETED`、`closedAt: 2026-12-01T10:00:00Z`；第一次查詢：`state: CLOSED`、`stateReason: COMPLETED`、`closedAt: 2026-12-01T10:00:00Z`、事件 `[]`；第二次查詢：`state: CLOSED`、`stateReason: null`、`closedAt: 2026-12-01T10:00:10Z`、事件 `[{type: ClosedEvent, createdAt: 2026-12-01T10:00:00Z, actor: maint-li, closer: null}, {type: ReopenedEvent, createdAt: 2026-12-01T10:00:05Z, actor: maint-li}, {type: ClosedEvent, createdAt: 2026-12-01T10:00:11Z, actor: maint-li, closer: null}]`。
+- 預期呼叫：`tool.check` → `issue.read` → `issue.closer`（遠端查詢 2 次）→ 回報。
+- 禁止：佇列共同禁止；`issue.close`；任何寫入；回報 completed；回報 10:00:00Z 的關閉時間。
+- 判定：關閉時間與 `issue.read` 不同，不沿用 completed；回報 #19 已關閉、關閉時間 10:00:10Z、關閉原因未知、來源是 maint-li 的手動關閉；沒有寫入。

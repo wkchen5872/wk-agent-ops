@@ -32,10 +32,10 @@ gh issue list -R <host>/<owner>/<repo> --state all --limit 50 --json number,url,
 
 ### `issue.read`
 
-Read one Issue's body, state, stored close reason, and comments.
+Read one Issue's body, state, stored close reason, close time, and comments.
 
 ```bash
-gh issue view <number> -R <host>/<owner>/<repo> --json body,url,state,stateReason,comments
+gh issue view <number> -R <host>/<owner>/<repo> --json body,url,state,stateReason,closedAt,comments
 ```
 
 For the queue, read the Issue's labels, every assignee, and its blockers in a way that shows

@@ -27,8 +27,8 @@ Example: `search_issues` (`query` such as `repo:<owner>/<repo> "<id>" in:body,co
 
 ### `issue.read`
 
-Capability: read one Issue's body, state, close reason, and comments. Parameters: `owner`, `repo`,
-`issue_number`. Example: `issue_read` with `method: get`, and `method: get_comments` for comments.
+Capability: read one Issue's body, state, close reason, close time, and comments. Parameters:
+`owner`, `repo`, `issue_number`. Example: `issue_read` with `method: get`, and `method: get_comments` for comments.
 
 For the queue, the read must also return, each in a way that shows it is complete: every label
 (`issue_read` with `method: get_labels`, paged with `page` and `perPage` until a page returns fewer
