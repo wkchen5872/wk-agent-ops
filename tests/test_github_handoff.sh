@@ -496,7 +496,7 @@ issue_section | grep -qF 'reason mismatch' && ok "github-issue ties the stored c
 echo "SPP-1 create performs the necessary Git publication"
 create_part() { sed -n '/^## Operation: create/,/^## Operation: update/p' "$PR_SKILL/SKILL.md" 2>/dev/null; }
 for cmd in 'git status --porcelain=v1 --untracked-files=all' 'git add -- <pr-paths>' \
-           'git commit -m "<message>" -- <pr-paths>' 'git remote get-url --push <remote>' \
+           'git commit --cleanup=verbatim -m "<message>" -- <pr-paths>' 'git remote get-url --push <remote>' \
            'git push <remote> HEAD:refs/heads/<head-branch>' 'git ls-remote <remote> refs/heads/<head-branch>'; do
   create_part | grep -qF -- "$cmd" && ok "create documents '$cmd'" || bad "create documents '$cmd'"
 done

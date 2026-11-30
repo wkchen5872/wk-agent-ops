@@ -77,14 +77,19 @@ Agent posts SHALL record only the current tool and the known root-session model,
 - **THEN** the post names no machine and contains no raw hostname, private absolute Work Item path, credential, or invented provider email
 
 #### Scenario: Default remote provenance disclosure
-- **WHEN** an Agent-assisted Issue, PR, or Review record is published without a stricter explicit project or user restriction
+- **WHEN** a new Agent-assisted Issue, PR, or Review record is published without a stricter explicit project or user restriction
 - **THEN** it ends with the executing tool and the known model in the shared trailer
 - **AND** unknown values are not guessed and no session identifier is recorded
 
 #### Scenario: Agent posts with reduced Author fields
-- **WHEN** an agent creates or updates an Issue or PR body or publishes a review, repair or Closure reply
+- **WHEN** an agent creates an Issue or PR body, adds an Issue comment, or publishes a review, repair, progress or Closure reply
 - **THEN** the post ends with `Co-Authored-By` and the known `AI-Assisted-By`, under no `## Author` heading
 - **AND** it has no `SESSION-ID`, `XIRP-SESSION-ID`, `Posted-By`, mode or human-account line
+
+#### Scenario: Agent updates an existing PR description
+- **WHEN** an agent updates a pull request description that already exists
+- **THEN** the trailer follows the pull request entry's update classes: an earlier-format description keeps its Author block byte-identical and gets no trailer, a current-format description has its trailing trailer replaced, and a plain description gets no trailer
+- **AND** no session identifier or `Posted-By` line is written in any class
 
 #### Scenario: A human directly publishes without an agent
 - **WHEN** the content is written and published directly by a human without Agent assistance

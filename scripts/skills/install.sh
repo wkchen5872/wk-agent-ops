@@ -560,14 +560,17 @@ if [[ -n "${HOME:-}" && -f "$HANDOFF_RUNTIME_LIB" ]] && grep -q 'handoff-author'
   echo "   Do not start a handoff loop until it is upgraded: bash $SOURCE_REPO/scripts/handoff/install.sh"
 fi
 if git -C "$TARGET" rev-parse --git-dir >/dev/null 2>&1; then
-  while IFS= read -r wt; do
+  # NUL-separated so a worktree path containing a newline is read whole.
+  while IFS= read -r -d '' field; do
+    [[ "$field" == "worktree "* ]] || continue
+    wt="${field#worktree }"
     for loop_file in "$wt"/.agent-handoff/*/loop.yaml; do
       [[ -f "$loop_file" ]] || continue
       echo ""
       echo "⚠️  A handoff loop is in progress in worktree $wt (change $(basename "$(dirname "$loop_file")")): its roles were started under the earlier rules."
       echo "   Finish it, or end it with handoff-cleanup, and restart it after the upgrade."
     done
-  done < <(git -C "$TARGET" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p')
+  done < <(git -C "$TARGET" worktree list --porcelain -z 2>/dev/null)
 fi
 
 echo ""

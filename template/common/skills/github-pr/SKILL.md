@@ -444,10 +444,12 @@ Do only the stages that are missing, without asking again for routine work.
 
    ```bash
    git add -- <pr-paths>
-   git commit -m "<message>" -- <pr-paths>
+   git commit --cleanup=verbatim -m "<message>" -- <pr-paths>
    ```
 
-   The pathspec commit takes only `<pr-paths>`; other staged entries stay staged,
+   `--cleanup=verbatim` stores the message byte for byte, so a repository's
+   cleanup or comment-character setting cannot drop a trailer line; never add
+   `#` comment lines or trailing blank lines to the message. The pathspec commit takes only `<pr-paths>`; other staged entries stay staged,
    and unstaged or untracked unrelated files stay as they were. Use the project's
    Conventional Commits style. `git-commit-writer`
    stages the whole worktree, so use it only when every changed path belongs to

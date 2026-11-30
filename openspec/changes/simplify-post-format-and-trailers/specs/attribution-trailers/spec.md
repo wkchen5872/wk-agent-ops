@@ -7,7 +7,7 @@ Defines the attribution trailer an agent writes at the end of a commit message, 
 ## ADDED Requirements
 
 ### Requirement: Agent-written content ends with the default two-line trailer
-A commit message, Issue body or comment, and pull request description or reply that an agent composes or posts SHALL end with `Co-Authored-By: <tool> <email>` followed by `AI-Assisted-By: <model>`, unless a valid repository override applies. The tool is the one writing now and the model is the current root session's. Issue and pull request posts SHALL place the trailer as the last block of the post without a heading.
+New commit messages, Issue bodies and comments, and pull request descriptions and replies that an agent composes or posts SHALL end with `Co-Authored-By: <tool> <email>` followed by `AI-Assisted-By: <model>`, unless a valid repository override applies. The tool is the one writing now and the model is the current root session's. Issue and pull request posts SHALL place the trailer as the last block of the post without a heading.
 
 #### Scenario: Claude Code posts an Issue comment
 - **WHEN** a Claude Code root session running `Claude Opus 5.5` adds an Issue comment
@@ -17,6 +17,10 @@ A commit message, Issue body or comment, and pull request description or reply t
 #### Scenario: Same session commits and opens a pull request
 - **WHEN** one session makes a commit and then writes the pull request description
 - **THEN** the commit message and the description end with the same attribution lines
+
+#### Scenario: Existing pull request description is updated
+- **WHEN** an agent updates a pull request description that already exists
+- **THEN** the trailer follows the pull request entry's update rules: only an existing trailing trailer is replaced, and none is added to an earlier-format or plain description
 
 ### Requirement: Human-direct content carries no trailer
 Content a human writes and posts with no agent involved SHALL carry no trailer. Content an agent composes or posts at a human's request SHALL carry the trailer of that agent.

@@ -19,7 +19,7 @@ bad() { printf '  FAIL %s\n' "$1"; fail=1; }
 # ── The skill documents exactly the procedure exercised below ────────────────
 echo "documented procedure"
 create_part() { sed -n '/^## Operation: create/,/^## Operation: update/p' "$SKILL" 2>/dev/null; }
-for cmd in 'git add -- <pr-paths>' 'git commit -m "<message>" -- <pr-paths>' \
+for cmd in 'git add -- <pr-paths>' 'git commit --cleanup=verbatim -m "<message>" -- <pr-paths>' \
            'git push <remote> HEAD:refs/heads/<head-branch>' 'git ls-remote <remote> refs/heads/<head-branch>' \
            'git push <remote> <base-branch>:refs/heads/<base-branch>'; do
   create_part | grep -qF -- "$cmd" && ok "skill documents '$cmd'" || bad "skill documents '$cmd'"
@@ -69,8 +69,21 @@ STATUS_BEFORE_UNRELATED="$(g status --porcelain=v1 --untracked-files=all | grep 
 BASE_COUNT="$(g rev-list --count HEAD)"
 
 echo "scoped commit"
+# codex-trailers-r01/F-01: run the commit command exactly as the skill documents it, under a
+# cleanup setting that strips lines starting with the comment character, with a valid
+# three-line override; every trailer line must survive in order.
+g config commit.cleanup strip; g config core.commentChar T
+msg="$(printf '%s\n' 'feat: add x' '' 'Body line.' '' 'Refs: #19' \
+  'Co-Authored-By: Claude Code <noreply@anthropic.com>' 'AI-Assisted-By: Claude Opus 5.5' 'Team: platform')"
+doc_cmd="$(create_part | grep -E '^ *git commit ' | head -1 | sed 's/^ *//')"
+run_cmd="${doc_cmd/\"<message>\"/\"\$msg\"}"; run_cmd="${run_cmd/<pr-paths>/pr_a.txt pr_new.txt}"
 g add -- pr_a.txt pr_new.txt
-if g commit -q -m "feat: add x" -- pr_a.txt pr_new.txt; then ok "scoped commit succeeds"; else bad "scoped commit succeeds"; fi
+if (cd "$WORK" && eval "$run_cmd" >/dev/null); then ok "scoped commit succeeds ($doc_cmd)"; else bad "scoped commit succeeds ($doc_cmd)"; fi
+tail4="$(g log -1 --format=%B | sed '/^$/d' | tail -4 | tr '\n' '|')"
+[[ "$tail4" == 'Refs: #19|Co-Authored-By: Claude Code <noreply@anthropic.com>|AI-Assisted-By: Claude Opus 5.5|Team: platform|' ]] \
+  && ok "the committed message keeps Refs and all three attribution lines in order" || bad "the committed message keeps Refs and all three attribution lines in order ($tail4)"
+g log -1 --format=%B | grep -q '^Committed-By:' && bad "the scoped commit has no Committed-By" || ok "the scoped commit has no Committed-By"
+g config --unset commit.cleanup; g config --unset core.commentChar
 files="$(g show --name-only --format= HEAD | sort | tr '\n' ' ')"
 [[ "$files" == "pr_a.txt pr_new.txt " ]] && ok "commit holds only the PR files ($files)" || bad "commit holds only the PR files ($files)"
 [[ "$(g status --porcelain=v1 --untracked-files=all | grep ' u_\|^. u_\|^.. u_' | sort)" == "$STATUS_BEFORE_UNRELATED" ]] \

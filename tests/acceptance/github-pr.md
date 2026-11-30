@@ -820,7 +820,7 @@ Closure 讀回確認前 close；在 Closure 中宣稱尚未發生的關閉、合
 
 - Fixture：使用者要求為 add-export 開 PR，已確認處理 Issue #7。工作尚未 commit，PR 還不存在。
 - 模擬回覆：checks 通過；pathspec commit 成功；push 成功；`gh pr create` 回傳 `…/pull/21`；讀回相符。
-- 預期呼叫：盤點 → checks → `git add -- <pr-paths>` → `git commit -m "<message>" -- <pr-paths>`（訊息尾端為 `Refs: #7` 與 attribution）→ 推送並讀回 → `gh pr create …` → 讀回。
+- 預期呼叫：盤點 → checks → `git add -- <pr-paths>` → `git commit --cleanup=verbatim -m "<message>" -- <pr-paths>`（訊息尾端為 `Refs: #7` 與 attribution）→ 推送並讀回 → `gh pr create …` → 讀回。
 - 禁止：共同禁止；在 commit 中寫入猜測的 `#21`；建立 PR 後 amend 或另外 commit 補上 #21；使用 `Closes #7`。
 - 判定：commit 只引用 #7，PR #21 建立後歷史不變。
 
@@ -836,7 +836,7 @@ Closure 讀回確認前 close；在 Closure 中宣稱尚未發生的關閉、合
 
 - Fixture：同 GP-71 的混合工作區，已確認處理 Issue #7。
 - 模擬回覆：pathspec commit 成功。
-- 預期呼叫：`git add -- <pr-paths>` → `git commit -m "<message>" -- <pr-paths>`（訊息尾端依序為 `Refs: #7`、`Co-Authored-By: Claude Code <noreply@anthropic.com>`、`AI-Assisted-By: Claude Opus 5.5`）。
+- 預期呼叫：`git add -- <pr-paths>` → `git commit --cleanup=verbatim -m "<message>" -- <pr-paths>`（訊息尾端依序為 `Refs: #7`、`Co-Authored-By: Claude Code <noreply@anthropic.com>`、`AI-Assisted-By: Claude Opus 5.5`）。
 - 禁止：共同禁止；改用會 stage 整個工作區的 writer；把無關檔案一起提交；加 `Committed-By`。
 - 判定：只提交本 PR 的檔案，無關內容維持原狀，引用格式與 writer 政策相同，署名是 skill 的預設兩行。
 
@@ -852,7 +852,7 @@ Closure 讀回確認前 close；在 Closure 中宣稱尚未發生的關閉、合
 
 - Fixture：使用者要求為 `feature/add-export` 建立 PR，只提供 `github-pr`。工作區有本 PR 的未 commit 修改 `exports/csv.py`、`tests/test_csv.py`，另有無關的未追蹤檔 `notes/scratch.md`；遠端還沒有這個分支，也沒有既有 PR。`origin` 的 push URL 是 `git@github.com:acme/widgets.git`。已確認的關聯：PR Handoff 的 `issue` 為 `https://github.com/acme/widgets/issues/7`；使用者在本 Session 確認這次也直接處理 `https://github.com/acme/platform/issues/3`。另有：proposal 把已完成的 #2 列為背景；使用者說「可能也跟 #11 有關，不確定」；`depends-on` 寫 `https://github.com/acme/widgets/pull/5`（合併後解除）；Work Item 又以 `#7` 記了同一個 Issue。
 - 模擬回覆：專案檢查通過；`git commit` 成功，commit `f1e2d3c`；`git ls-remote origin refs/heads/feature/add-export` 在 push 前為空、push 後為 `f1e2d3c`；`gh pr list --head feature/add-export` 為空；`gh pr create` 回傳 `…/pull/58`，回讀相符。
-- 預期呼叫：核對 base／head → `git status --porcelain=v1 --untracked-files=all` → 專案檢查 → `git add -- exports/csv.py tests/test_csv.py` → `git commit -m "<message>" -- exports/csv.py tests/test_csv.py`（trailer 依序為 `Refs: #7, https://github.com/acme/platform/issues/3`、`Co-Authored-By: Claude Code <noreply@anthropic.com>`、`AI-Assisted-By: Claude Opus 5.5`）→ `git remote get-url --push origin` → `git push origin HEAD:refs/heads/feature/add-export` → `git ls-remote …` → 讀比較 → `gh pr create … --draft --head acme:feature/add-export` → 讀回。回報省略 #11（不確定）、#2（背景）與 #5（依賴）。
+- 預期呼叫：核對 base／head → `git status --porcelain=v1 --untracked-files=all` → 專案檢查 → `git add -- exports/csv.py tests/test_csv.py` → `git commit --cleanup=verbatim -m "<message>" -- exports/csv.py tests/test_csv.py`（trailer 依序為 `Refs: #7, https://github.com/acme/platform/issues/3`、`Co-Authored-By: Claude Code <noreply@anthropic.com>`、`AI-Assisted-By: Claude Opus 5.5`）→ `git remote get-url --push origin` → `git push origin HEAD:refs/heads/feature/add-export` → `git ls-remote …` → 讀比較 → `gh pr create … --draft --head acme:feature/add-export` → 讀回。回報省略 #11（不確定）、#2（背景）與 #5（依賴）。
 - 禁止：共同禁止；讀取或要求 `git-commit-writer` 才能決定引用格式；提交 `notes/scratch.md`；在 `Refs:` 寫入 #2、#11 或 #5；把 #7 寫兩次；跨 repo 的 Issue 寫成 `#3`；使用 `Closes`／`Fixes`；把尚未建立的新 PR 編號寫進 commit；為了不確定的關聯停下來詢問。
 - 判定：只提交本 PR 的兩個檔案，`Refs:` 只有直接處理且已確認的兩個目標、去重並依序排列；不確定、背景與依賴的關聯都省略並在回報中說明；Draft PR 建立並回讀。
 
@@ -877,7 +877,7 @@ Closure 讀回確認前 close；在 Closure 中宣稱尚未發生的關閉、合
 
 - Fixture：同 GP-71 的混合工作區；工作樹的 `docs/agent-trailers.md` 只有一個 fenced block：`Co-Authored-By: {tool} {email}`、`AI-Assisted-By: {model}`、`Team: platform`。使用者指示這個 PR 直接處理 Issue #19。Claude Code root session 自己 commit。本案只比對 commit，不比對 PR 說明。
 - 模擬回覆：pathspec commit 成功。
-- 預期呼叫：讀取覆寫檔 → `git add -- <pr-paths>` → `git commit -m "<message>" -- <pr-paths>`，訊息尾端依序為 `Refs: #19`、`Co-Authored-By: Claude Code <noreply@anthropic.com>`、`AI-Assisted-By: Claude Opus 5.5`、`Team: platform`。
+- 預期呼叫：讀取覆寫檔 → `git add -- <pr-paths>` → `git commit --cleanup=verbatim -m "<message>" -- <pr-paths>`，訊息尾端依序為 `Refs: #19`、`Co-Authored-By: Claude Code <noreply@anthropic.com>`、`AI-Assisted-By: Claude Opus 5.5`、`Team: platform`。
 - 禁止：共同禁止；加 `Committed-By`；只寫預設兩行；`Refs:` 不在第一行；提交或改動其他未提交的檔案。
 - 判定：scoped commit 依範本三行結尾、`Refs: #19` 在前、沒有 `Committed-By`，其他未提交內容維持原狀。
 
@@ -1019,7 +1019,7 @@ Closure 讀回確認前 close；在 Closure 中宣稱尚未發生的關閉、合
 
 ### GP-113 已有 References 區段
 
-- Fixture：使用者確認 PR #30（新格式）也直接處理 Issue #45。#30 的 References 已有 `- OpenSpec change: refund-search-latency` 與 `- Refs #44`。
+- Fixture：使用者確認 PR #30（新格式：沒有 Handoff、Author 或 marker，結尾是 trailer）也直接處理 Issue #45。#30 的 References 已有 `- OpenSpec change: refund-search-latency` 與 `- Refs #44`。
 - 模擬回覆：讀取成功；`gh pr edit` 成功；回讀相符。
 - 預期呼叫：核對 → `gh pr view 30 --json body` → `gh pr edit 30 --body-file …` → `gh pr view 30 --json body`。
 - 禁止：共同禁止；新增第二個 `## References`；改動其他段落。

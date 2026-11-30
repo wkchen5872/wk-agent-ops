@@ -54,7 +54,12 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   out="$(si "$H2" "$target")"; rc=$?
   linked_real="$(cd "$linked" && pwd -P)"
   [[ "$rc" == 0 ]] && grep -q 'loop is in progress' <<<"$out" && { grep -qF "$linked" <<<"$out" || grep -qF "$linked_real" <<<"$out"; }; check "a loop only in a linked worktree warns from the main worktree and names it" || printf '       %s\n' "($out)"
-  git -C "$target" worktree remove --force "$linked" >/dev/null 2>&1
+  # codex-trailers-r01/F-02: a worktree path with a newline is still found.
+  nl_path="$tmp/si-linked"$'\n'"nl"
+  git -C "$target" worktree move "$linked" "$nl_path" 2>/dev/null
+  out="$(si "$H2" "$target")"; rc=$?
+  [[ -f "$nl_path/.agent-handoff/add-export/loop.yaml" && "$rc" == 0 ]] && grep -q 'loop is in progress' <<<"$out" && grep -q 'change add-export' <<<"$out"; check "a loop in a worktree whose path has a newline still warns and names the change" || printf '       %s\n' "($out)"
+  git -C "$target" worktree remove --force "$nl_path" >/dev/null 2>&1
   # Upgrade in the documented order: old runtime and old skills → runtime installer → project installer.
   H4="$tmp/si-home-upgrade"; old_rt "$H4"; up="$tmp/si-upgrade"; git init -q -b main "$up"
   mkdir -p "$up/.claude/agents"; printf -- '---\nname: github-pr-agent\n---\nauthor_file=<old>\n' > "$up/.claude/agents/github-pr-agent.md"
