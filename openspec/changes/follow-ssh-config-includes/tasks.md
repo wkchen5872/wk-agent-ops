@@ -65,3 +65,11 @@
   測試要求：`tests/test_repo_handoff.sh` 新增對應斷言，Red 為修改前失敗；共用區塊仍逐位元相同；`bash tests/test_documentation_authoring.sh` 通過。
 - [x] 4.3 重跑 `bash scripts/skills/install.sh`、3.3 的完整檢查與 3.4 的 `openspec validate`（含 `--strict`）。
 
+## 5. 修正：第 2 輪審查（codex-ssh-includes-r02）
+
+- [x] 5.1 F-01：唯讀的 `GLOBIGNORE` 不造成 shell 錯誤。唯讀的空值不過濾任何檔案，照常展開；唯讀的非空值無法解除，也無法以內建功能得知它隱藏了哪些檔案（解除它需要啟動另一個程式，違反只執行 `git` 的保證），所以 host 無法確認。選項在動到 `GLOBIGNORE` 之前保存（解除 `GLOBIGNORE` 會關掉 `dotglob`），離開時恢復。腳本開頭把 `IFS` 設回空白，啟動檔改過的 `IFS` 不影響 `Include` 一行多個路徑的切分。
+  測試要求：`tests/test_repo_resolver.sh` 的 C-187 各案，以及直接執行 `expand_glob` 確認呼叫前後的選項、`GLOBIGNORE`、`set -f` 相同（含唯讀的情況）；Red 為修改前失敗。
+- [x] 5.2 F-02：兩份 `SKILL.md` 只在 `status=ambiguous` 時提到設定預設 repo，並寫明預設 repo 不會確認 host；`host_confirmed=no` 時只建議寫明 repo（C-186）。
+  測試要求：`tests/test_repo_handoff.sh` 新增對應斷言，Red 為修改前失敗；共用區塊仍逐位元相同。
+- [x] 5.3 重跑 `bash scripts/skills/install.sh`、3.3 的完整檢查與 3.4 的 `openspec validate`（含 `--strict`）。
+

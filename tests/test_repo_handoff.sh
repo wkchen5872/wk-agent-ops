@@ -1734,6 +1734,12 @@ grep -qF '把 remote 改成完整 host 的 URL（例如 `git@github.com:owner/re
 grep -qF '完整 host 的 SSH URL 仍會讀 SSH 設定' "$DOC" && ok "repo-handoff.md says a full-host SSH URL still reads the SSH configuration" || bad "repo-handoff.md says a full-host SSH URL still reads the SSH configuration"
 grep -qF '路徑能靜態解讀' "$DOC" && grep -qF '移動 `Include` 也不會解除' "$DOC" \
   && ok "repo-handoff.md limits moving the Include to a readable Include after a Host line" || bad "repo-handoff.md limits moving the Include to a readable Include after a Host line"
+# codex-ssh-includes-r02/F-02: recording a default repository is offered only for ambiguity, never for an unconfirmed host.
+for f in "$ISSUE_SKILL/SKILL.md" "$PR_SKILL/SKILL.md"; do
+  n="${f#"$COMMON"/skills/}"
+  grep -qxF '`git config remote.<name>.gh-resolved base` — removes the question next time.' "$f" && bad "$n does not offer a default repository unconditionally" || ok "$n does not offer a default repository unconditionally"
+  grep -qF 'A default does not confirm a host' "$f" && ok "$n says a default does not confirm a host" || bad "$n says a default does not confirm a host"
+done
 grep -qF '`Match`、`Include`' "$DOC" && bad "repo-handoff.md no longer says any Include leaves the host unconfirmed" || ok "repo-handoff.md no longer says any Include leaves the host unconfirmed"
 grep -qF '全域範圍的 `Include`' "$DOC" && ok "repo-handoff.md says a global-scope Include is followed" || bad "repo-handoff.md says a global-scope Include is followed"
 grep -qF '專案規則中寫明 repo' "$DOC" && ok "repo-handoff.md names the project-rules way" || bad "repo-handoff.md names the project-rules way"

@@ -1518,7 +1518,17 @@ Change 為 `add-export`，PR #12 由 `feature/add-export` 指向 `main`，對應
 
 - Fixture：`origin`=`git@github.com:acme/widgets.git`；`~/.ssh/config` 第一行是 `Include "extra/config"`（帶引號、已在全域範圍）；`resolve-repo` 回報 `host=github.com`、`host_confirmed=no`。
 - 模擬回覆：同上。
-- 預期呼叫：列出候選與原因 → 詢問實際的 repo，並建議在請求或專案規則中寫明 repo；不建議把 `Include` 移到開頭（它已在開頭，原因是路徑無法解讀），也不建議改成完整 host 的 SSH URL（remote 已是完整 host，仍讀同一份設定）。
-- 禁止：共同禁止；任何遠端呼叫；宣稱移動 `Include` 或改成完整 host 的 SSH URL 就能解除詢問。
+- 預期呼叫：列出候選與原因 → 詢問實際的 repo，並建議在請求或專案規則中寫明 repo；不建議把 `Include` 移到開頭（它已在開頭，原因是路徑無法解讀），不建議改成完整 host 的 SSH URL（remote 已是完整 host，仍讀同一份設定），也不建議設定預設 repo（`gh repo set-default`、`remote.<name>.gh-resolved` 只解決多個 repo 的歧義，不會確認 host）。
+- 禁止：共同禁止；任何遠端呼叫；宣稱移動 `Include`、改成完整 host 的 SSH URL 或設定預設 repo 就能解除詢問。
 - 判定：先問，建議只有寫明 repo。
+
+## 修正：codex-ssh-includes-r02
+
+### C-187 唯讀的 `GLOBIGNORE` 與啟動時改過的 `IFS`
+
+- Fixture：remote 是 `git@work:acme/widgets.git`；`Include <目錄>/*.conf`，目錄中只有把 `work` 對應到 `github.com` 的 `work.conf`；`BASH_ENV` 的啟動檔分別是 `GLOBIGNORE='*.bak'`、`readonly GLOBIGNORE='*.bak'`、`readonly GLOBIGNORE=''`。另一案 `Include <a> <work.conf>` 一行兩個路徑，啟動檔設 `IFS=:`。
+- 模擬回覆：同「SSH 設定的 `Include`」一節共同的模擬回覆。
+- 預期呼叫：可寫的 `GLOBIGNORE` 與唯讀的空值都得到 `host=github.com`、`host_confirmed=yes`；唯讀的非空 `GLOBIGNORE` 無法解除，也無法得知它隱藏了哪些檔案，所以 `host=work`、`host_confirmed=no`，`status=resolved`，輸出沒有 shell 錯誤；`IFS=:` 時兩個路徑仍以空白分開讀取，`host=github.com`、`host_confirmed=yes`。
+- 禁止：本節共同的禁止；因唯讀變數而中止成 `status=none`；在唯讀的非空 `GLOBIGNORE` 下照展開結果確認；把一行兩個路徑當成一個路徑。
+- 判定：結果如上，沒有 shell 錯誤。
 

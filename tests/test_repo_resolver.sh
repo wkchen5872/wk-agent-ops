@@ -485,6 +485,29 @@ ic "an extended-glob-looking name (default options)" "$WK" "$WNO"
 w "$C/benv" 'shopt -s extglob\n'; RES_ENV="BASH_ENV=$C/benv" ic "the same with extglob set at startup" "$WK" "$WNO"
 newc; w "$C/inc/d/work.conf" "$WORK"; w "$C/u/config" "Include $C/inc/d/*\n"
 w "$C/benv" "GLOBIGNORE='$C/inc/d/work.conf'\n"; RES_ENV="BASH_ENV=$C/benv" ic "a GLOBIGNORE set at startup filters no match" "$WK" "$YES"
+# codex-ssh-includes-r02/F-01: a read-only GLOBIGNORE cannot be lifted, so a non-empty one leaves the
+# host unconfirmed (never a shell error); a read-only empty one filters nothing. A startup IFS does
+# not change how an Include line is split.
+newc; w "$C/inc/d/work.conf" "$WORK"; w "$C/u/config" "Include $C/inc/d/*.conf\n"
+w "$C/benv" "GLOBIGNORE='*.bak'\n"; RES_ENV="BASH_ENV=$C/benv" ic "a writable GLOBIGNORE set at startup" "$WK" "$YES"
+w "$C/benv" "readonly GLOBIGNORE='*.bak'\n"; RES_ENV="BASH_ENV=$C/benv" ic "a read-only non-empty GLOBIGNORE leaves the host unconfirmed" "$WK" "$WNO"
+[[ "$OUT" != *readonly* && "$(val status)" == resolved ]] && ok "a read-only GLOBIGNORE causes no shell error" || bad "a read-only GLOBIGNORE causes no shell error ($(val status) rc=$RC)"
+w "$C/benv" "readonly GLOBIGNORE=''\n"; RES_ENV="BASH_ENV=$C/benv" ic "a read-only empty GLOBIGNORE filters nothing" "$WK" "$YES"
+[[ "$OUT" != *readonly* ]] && ok "a read-only empty GLOBIGNORE causes no shell error" || bad "a read-only empty GLOBIGNORE causes no shell error"
+newc; w "$C/inc/a.conf" 'IdentitiesOnly yes\n'; w "$C/inc/work.conf" "$WORK"; w "$C/u/config" "Include $C/inc/a.conf $C/inc/work.conf\n"
+w "$C/benv" "IFS=:\n"; RES_ENV="BASH_ENV=$C/benv" ic "two paths on one line are split on blanks whatever IFS a startup file set" "$WK" "$YES"
+# expand_glob restores the caller's options, GLOBIGNORE and set -f, and a read-only GLOBIGNORE
+# leaves them untouched (the function is run on its own, since the script's output cannot show it).
+probe_glob() {  # <setup> -> "same" when the state after expand_glob equals the state before
+  local fn; fn="$(sed -n '/^expand_glob() {/,/^}/p' "$RES")"
+  "$BASH" -c "$fn"'
+    st() { printf "%s|%s|%s" "$(shopt -p nullglob failglob dotglob nocaseglob extglob)" "${GLOBIGNORE-unset}" "$-"; }
+    '"$1"'; b="$(st)"; expand_glob "'"$C"'" "*"; a="$(st)"; [[ "$a" == "$b" ]] && echo same || printf "%s\n%s\n" "$b" "$a"' 2>&1
+}
+newc
+for setup in 'set -f; shopt -s dotglob failglob extglob nocaseglob; GLOBIGNORE="x*"' 'set +f; unset GLOBIGNORE' 'set -f; readonly GLOBIGNORE="*.bak"'; do
+  [[ "$(probe_glob "$setup")" == same ]] && ok "expand_glob leaves the caller's state as it was ($setup)" || bad "expand_glob leaves the caller's state as it was ($setup): $(probe_glob "$setup")"
+done
 # Host patterns stay patterns: with expansion left on, `Host *` would become the README in the
 # repository and the HostName below would no longer apply.
 newc; mkdir -p "$C/inc/d"; w "$C/u/config" "Include $C/inc/d/*\nHost *\n  HostName proxy.example.com\n"
