@@ -2,8 +2,8 @@
 # Executable tests for the repo-issue / repo-pr target resolver, scripts/resolve-repo
 # (neutralize-repo-skills tasks 3.1–3.5, design D2). Each case builds a throwaway repository,
 # runs the script with an isolated HOME, git configuration and SSH configuration, and compares
-# its complete output and exit code. A fake `ssh` and a fake `gh` that fail when invoked sit
-# first on PATH, so a run that starts either program is caught.
+# its complete output and exit code. PATH holds only git and fakes of ssh, gh and the usual file
+# and text tools, each of which leaves a mark when invoked, so a run that starts any of them is caught.
 #
 # gh-resolved fixture values follow cli/cli trunk (read 2026-11-30):
 #   pkg/cmd/repo/setdefault/setdefault.go writes `git config --add remote.<name>.gh-resolved <value>`,
@@ -23,19 +23,23 @@ TMPROOT="$(mktemp -d)"
 trap 'rm -rf "$TMPROOT"' EXIT
 FAKEBIN="$TMPROOT/fakebin"; NOGHBIN="$TMPROOT/noghbin"; MARK="$TMPROOT/invoked"
 mkdir -p "$FAKEBIN" "$NOGHBIN" "$TMPROOT/home"
-for p in ssh gh; do
+FAKES="ssh gh ls find sort cat sed awk tr dirname basename readlink stat realpath"
+for p in $FAKES; do
   printf '#!/bin/sh\necho %s >> "%s"\nexit 99\n' "$p" "$MARK" > "$FAKEBIN/$p"; chmod +x "$FAKEBIN/$p"
+  [[ "$p" == gh ]] || cp "$FAKEBIN/$p" "$NOGHBIN/$p"
 done
-cp "$FAKEBIN/ssh" "$NOGHBIN/ssh"
+ln -s "$(command -v git)" "$FAKEBIN/git"; ln -s "$(command -v git)" "$NOGHBIN/git"
 USER_SSH="$TMPROOT/ssh_config.user"; SYS_SSH="$TMPROOT/ssh_config.system"   # absent unless a case writes them
 
 new_repo() { local d; d="$(mktemp -d "$TMPROOT/r.XXXXXX")"; git init -q "$d"; printf '%s\n' "$d"; }
 # res <dir> [args...]: run the resolver isolated; sets OUT and RC.
 res() {
   local d="$1"; shift
-  OUT="$(cd "$d" && env -u GIT_SSH -u GIT_SSH_COMMAND HOME="$TMPROOT/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
-    PATH="${RES_PATH:-$FAKEBIN}:/usr/bin:/bin" RESOLVE_REPO_SSH_CONFIG="$USER_SSH" RESOLVE_REPO_SSH_SYSTEM_CONFIG="$SYS_SSH" \
-    ${RES_ENV:-} bash "$RES" "$@" 2>&1)"; RC=$?
+  # RES_TIMEOUT bounds the run in seconds (perl's alarm); a run it stops exits 142.
+  local -a lim=(); [[ -n "${RES_TIMEOUT:-}" ]] && lim=(perl -e 'alarm shift @ARGV; exec @ARGV or exit 127' "$RES_TIMEOUT")
+  OUT="$(cd "$d" && ${lim[@]+"${lim[@]}"} env -u GIT_SSH -u GIT_SSH_COMMAND HOME="${RES_HOME:-$TMPROOT/home}" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
+    PATH="${RES_PATH:-$FAKEBIN}" RESOLVE_REPO_SSH_CONFIG="$USER_SSH" RESOLVE_REPO_SSH_SYSTEM_CONFIG="$SYS_SSH" \
+    ${RES_ENV:-} "$BASH" "$RES" "$@" 2>&1)"; RC=$?
 }
 state() { (cd "$1" && git status --porcelain && git config --list --local && find . -path ./.git/index -prune -o -print | LC_ALL=C sort) 2>/dev/null; }
 # expect <label> <dir> <rc> <expected output> [args...]: compares the output without push lines.
@@ -58,6 +62,15 @@ unresolved() {  # status reason candidate-lines...
   shift 2; local c; for c in "$@"; do printf '\ncandidate=%s' "$c"; done
 }
 WIDGETS="$(resolved github.com yes acme widgets github origin single gh 'origin github.com/acme/widgets github confirmed')"
+
+# Self-check of the harness: a script run the same way that starts any fake leaves its mark.
+echo "harness: every fake leaves a mark"
+d="$(new_repo)"; real_res="$RES"; RES="$TMPROOT/probe"
+for p in $FAKES; do
+  printf '%s </dev/null >/dev/null 2>&1\n' "$p" > "$RES"; rm -f "$MARK"; res "$d"
+  [[ "$(cat "$MARK" 2>/dev/null)" == "$p" ]] && ok "a run that starts $p is caught" || bad "a run that starts $p is caught"
+done
+rm -f "$MARK" "$RES"; RES="$real_res"
 
 # ── 3.1 single remote and URL forms ───────────────────────────────────────────
 echo "3.1 single remote and URL forms"
@@ -146,9 +159,9 @@ hc "HTTPS remote ignores an SSH configuration with Match" "https://github.com/$W
 hc "literal alias mapped statically" "git@work:$W" github.com yes github gh 'Host work\n  HostName github.com\n'
 hc "dotted alias mapped statically" "git@gh.work:$W" github.com yes github gh 'Host gh.work\n  HostName github.com\n'
 hc "user configuration with Match" "git@github.com:$W" github.com no unknown gh 'Match host github.com\n  User git\n'
-hc "user configuration with Include" "git@github.com:$W" github.com no unknown gh 'Include ~/.ssh/extra\n'
+# follow-ssh-config-includes 1.2: a global Include naming a missing file under an enterable directory includes nothing.
+hc "user configuration with Include of a missing file" "git@github.com:$W" github.com yes github gh 'Include ~/.ssh/extra\n'
 hc "user configuration with CanonicalizeHostname" "git@github.com:$W" github.com no unknown gh 'CanonicalizeHostname yes\n'
-hc "system configuration with Include" "git@github.com:$W" github.com no unknown gh '' 'Include /etc/ssh/ssh_config.d/*.conf\n'
 hc "dotted host under a static wildcard HostName takes that HostName, not the written host" "git@github.com:$W" gh-proxy.example.com yes unknown gh 'Host *.com\n  HostName gh-proxy.example.com\n'
 hc "wildcard entry before the literal alias, both with HostName" "git@work:$W" work no unknown gh 'Host *\n  HostName relay.example.com\nHost work\n  HostName github.com\n'
 hc "Host * with options other than HostName" "git@github.com:$W" github.com yes github gh 'Host *\n  User git\n  IdentitiesOnly yes\n'
@@ -304,6 +317,201 @@ d="$(new_repo)"; git -C "$d" remote add origin https://github.com/me/widgets.git
 git -C "$d" config url.https://github.com/other/.insteadOf https://github.com/me/; git -C "$d" config url.https://github.com/me/.pushInsteadOf https://github.com/me/
 pcase "reading the push destination is rewritten to another repository" "$d" "push=origin $M confirmed
 pushread=origin github.com/other/widgets confirmed" "origin github.com/other/widgets github confirmed"
+
+# ── follow-ssh-config-includes: Include directives ────────────────────────────
+# Each case has its own directory $C: the user configuration is $C/u/config (relative Include paths
+# resolve against $C/u), the system configuration $C/s/ssh_config, HOME is $C/home, included files sit
+# under $C/inc. Every case checks that no file under $C and nothing in the repository changed and
+# that no fake was started; runs are bounded so that a loop fails instead of hanging.
+echo "Include directives"
+AS_ROOT=0; [[ "$(id -u)" == 0 ]] && AS_ROOT=1
+newc() { C="$(mktemp -d "$TMPROOT/c.XXXXXX")"; mkdir -p "$C/u" "$C/s" "$C/home" "$C/inc"; }
+w() { mkdir -p "$(dirname "$1")"; printf '%b' "$2" > "$1"; }   # w <path> <content, printf %b>
+snap() { (cd "$C" && find . -print | LC_ALL=C sort && find . -type f -perm -u=r -exec cksum {} + | LC_ALL=C sort) 2>/dev/null; }
+# ic <label> <url> <expected "host host_confirmed platform">
+ic() {
+  local label="$1" url="$2" want="$3" d before bstate got
+  d="$(new_repo)"; : > "$d/README"; git -C "$d" remote add origin "$url"
+  before="$(snap)"; bstate="$(state "$d")"; rm -f "$MARK"
+  USER_SSH="$C/u/config" SYS_SSH="$C/s/ssh_config" RES_HOME="$C/home" RES_TIMEOUT=30 res "$d"
+  got="$(val host) $(val host_confirmed) $(val platform)"
+  [[ "$RC" != 142 ]] || bad "$label: did not finish within 30 seconds"
+  [[ "$got" == "$want" ]] && ok "$label" || bad "$label (got: $got; want: $want)"
+  [[ "$(snap)" == "$before" ]] || bad "$label: a configuration or included file changed"
+  [[ "$(state "$d")" == "$bstate" ]] || bad "$label: the repository changed"
+  [[ ! -e "$MARK" ]] || bad "$label: started $(tr '\n' ' ' < "$MARK")"
+}
+WORK='Host work\n  HostName github.com\n'
+GH="git@github.com:$W"; WK="git@work:$W"
+YES='github.com yes github'; NO='github.com no unknown'; WNO='work no unknown'
+
+echo " 1.2 global Include with settled paths"
+newc; w "$C/inc/work.conf" "$WORK"; w "$C/u/config" "Include $C/inc/work.conf\n"
+ic "an included file maps the alias" "$WK" "$YES"
+w "$C/u/config" "Host other\n  User x\nInclude $C/inc/work.conf\n"
+ic "control: the same Include after a Host line" "$WK" "$WNO"
+newc; w "$C/u/config" "Include $C/inc/missing.conf\n"
+ic "a missing file under an enterable directory includes nothing" "$GH" "$YES"
+if [[ $AS_ROOT -eq 1 ]]; then echo "  skip directory permission cases: running as root"
+else
+  chmod 300 "$C/inc"
+  ic "a missing file under a directory that can be entered but not listed includes nothing" "$GH" "$YES"
+  chmod 600 "$C/inc"
+  ic "control: a directory on the way cannot be entered" "$GH" "$NO"
+  chmod 700 "$C/inc"
+fi
+newc; w "$C/inc/a.conf" 'IdentitiesOnly yes\n'; w "$C/inc/work.conf" "$WORK"; w "$C/u/config" "Include $C/inc/a.conf $C/inc/work.conf\n"
+ic "two paths on one line are both read" "$WK" "$YES"
+w "$C/u/config" "Include $C/inc/a.conf\n"
+ic "control: only the first path" "$WK" "$WNO"
+newc; w "$C/u/rel.conf" "$WORK"; w "$C/u/config" 'Include rel.conf\n'
+ic "a relative path is read from the user configuration's directory" "$WK" "$YES"
+rm "$C/u/rel.conf"; w "$C/inc/rel.conf" "$WORK"
+ic "control: a file of that name elsewhere is not read" "$WK" "$WNO"
+newc; w "$C/home/.ssh/work.conf" "$WORK"; w "$C/u/config" 'Include ~/.ssh/work.conf\n'
+ic "a ~/ path in the user configuration" "$WK" "$YES"
+rm "$C/u/config"; w "$C/s/ssh_config" 'Include ~/.ssh/work.conf\n'
+ic "control: a ~/ path in the system configuration" "$WK" "$WNO"
+newc; w "$C/inc/other.conf" 'Host other\n  HostName other.example\n'; w "$C/u/config" "Include $C/inc/other.conf\nHostName proxy.example.com\n"
+ic "a global HostName after an included Host entry stays global" "$GH" "proxy.example.com yes unknown"
+w "$C/u/config" "HostName proxy.example.com\nInclude $C/inc/other.conf\n"
+ic "control: the same HostName before the Include gives the same result" "$GH" "proxy.example.com yes unknown"
+newc; w "$C/inc/other.conf" 'Host other\n  HostName other.example\n'; w "$C/inc/work.conf" "$WORK"
+w "$C/u/config" "Include $C/inc/other.conf\nInclude $C/inc/work.conf\n"
+ic "a second Include after an included Host entry is still global" "$WK" "$YES"
+w "$C/u/config" "Include $C/inc/other.conf\nHost other\nInclude $C/inc/work.conf\n"
+ic "control: a Host line of its own before the second Include" "$WK" "$WNO"
+newc; w "$C/inc/proxy.conf" 'HostName proxy.example.com\n'; w "$C/u/config" "Include $C/inc/missing.conf $C/inc/proxy.conf\n"
+ic "a missing path and an existing one on one line" "$GH" "proxy.example.com yes unknown"
+w "$C/u/config" "Include $C/inc/missing.conf # $C/inc/proxy.conf\n"
+ic "text after a comment mark is never read as a path" "$GH" "$NO"
+# Regression guards: unconfirmed before and after this change.
+inc_no() {  # <label> <user config> [system config]
+  newc; w "$C/inc/a.conf" 'IdentitiesOnly yes\n'; mkdir -p "$C/inc/dir"
+  w "$C/u/config" "$2"; [[ -n "${3:-}" ]] && { rm "$C/u/config"; w "$C/s/ssh_config" "$3"; }
+  ic "$1" "$GH" "$NO"
+}
+inc_no "an Include after a Host line" "Host other\n  User x\nInclude $C/inc/a.conf\n"
+inc_no "an Include with a trailing comment" "Include $C/inc/a.conf # extra settings\n"
+inc_no "a backslash-escaped space" "Include $C/inc/with\\\\ space.conf\n"
+inc_no "a quoted path" "Include \"$C/inc/a.conf\"\n"
+inc_no "a %h token" "Include $C/inc/%h.conf\n"
+inc_no "an environment variable" 'Include $HOME/a.conf\n'
+inc_no "a bracket pattern" "Include $C/inc/[ab].conf\n"
+inc_no "a brace pattern" "Include $C/inc/{a,b}.conf\n"
+inc_no "a ~user path" 'Include ~other/a.conf\n'
+inc_no "a ~/ path in the system configuration" '' 'Include ~/a.conf\n'
+inc_no "a path naming a directory" "Include $C/inc/dir\n"
+newc; w "$C/inc/x.conf" "$WORK"; chmod 000 "$C/inc/x.conf"; w "$C/u/config" "Include $C/inc/x.conf\n"
+if [[ -r "$C/inc/x.conf" ]]; then echo "  skip unreadable included file: running with permission to read any file"
+else ic "an included file that cannot be read" "$WK" "$WNO"; fi
+chmod 600 "$C/inc/x.conf"
+for body in 'Match host *\n  User git\n' 'CanonicalizeHostname yes\n' '"HostName" proxy.example.com\n'; do
+  newc; w "$C/inc/b.conf" "$body"; w "$C/u/config" "Include $C/inc/b.conf\n"
+  ic "an included file holding $(printf '%b' "$body" | head -1)" "$GH" "$NO"
+done
+newc; w "$C/u/config" "Include $C/inc/a.conf\nHost other\n  User x\n"; w "$C/inc/a.conf" 'IdentitiesOnly yes\nHost other\nInclude missing.conf\n'
+ic "an Include after a Host line inside an included file" "$GH" "$NO"
+newc
+for u in "https://github.com/$W"; do
+  w "$C/u/config" "Host other\n  User x\nInclude $C/inc/a.conf\n"
+  ic "HTTPS ignores an Include after a Host line" "$u" "$YES"
+  w "$C/u/config" "Include $C/inc/a.conf # note\n"
+  ic "HTTPS ignores an Include with a comment" "$u" "$YES"
+done
+
+echo " 1.3 wildcards in the last component"
+# The system default shape (macOS, Debian): a global directory glob, then Host * without a HostName.
+# This replaces the earlier "system configuration with Include" case, which read the real /etc/ssh.
+SYSDEF='Host *\n  SendEnv LANG LC_*\n'
+newc; mkdir -p "$C/s/ssh_config.d"; w "$C/s/ssh_config" "Include $C/s/ssh_config.d/*\n$SYSDEF"
+ic "system default shape with an empty include directory" "$GH" "$YES"
+rmdir "$C/s/ssh_config.d"
+ic "system default shape with no include directory" "$GH" "$YES"
+newc; w "$C/inc/d/work.conf" "$WORK"; w "$C/u/config" "Include $C/inc/d/*\n"
+ic "a wildcard matching a file that maps the alias" "$WK" "$YES"
+w "$C/u/config" "Host other\n  User x\nInclude $C/inc/d/*\n"
+ic "control: the same wildcard after a Host line" "$WK" "$WNO"
+newc; w "$C/inc/d/a.conf" "$WORK"; w "$C/u/config" "Include $C/inc/d/?.conf\n"
+ic "a ? wildcard" "$WK" "$YES"
+newc; w "$C/inc/d/a.conf" "$WORK"; w "$C/inc/d/b.conf" 'IdentitiesOnly yes\n'; w "$C/u/config" "Include $C/inc/d/*\n"
+ic "two matches, one with an applicable HostName" "$WK" "$YES"
+w "$C/inc/d/a.conf" 'IdentitiesOnly yes\n'; w "$C/inc/d/b.conf" "$WORK"
+ic "the same two matches with their names swapped" "$WK" "$YES"
+w "$C/inc/d/a.conf" 'Host work\n  HostName relay.example.com\n'
+ic "two matches that both map the alias" "$WK" "$WNO"
+newc; w "$C/inc/d/with space.conf" "$WORK"; w "$C/u/config" "Include $C/inc/d/*\n"
+ic "a match whose name holds a space is one file" "$WK" "$YES"
+w "$C/u/config" "Include $C/inc/d/with space.conf\n"
+ic "control: the same name written out is two paths" "$WK" "$WNO"
+newc; w "$C/inc/d/a
+b.conf" "$WORK"; w "$C/u/config" "Include $C/inc/d/*\n"
+ic "a match whose name holds a line break is one file" "$WK" "$YES"
+newc; w "$C/inc/d/.hidden.conf" "$WORK"; w "$C/u/config" "Include $C/inc/d/*\n"
+ic "a hidden file is not matched by *" "$WK" "$WNO"
+w "$C/inc/d/visible.conf" "$WORK"; rm "$C/inc/d/.hidden.conf"
+ic "control: the same file without the leading dot" "$WK" "$YES"
+newc; w "$C/inc/d/x/config" "$WORK"; w "$C/u/config" "Include $C/inc/*/x/config\n"
+ic "a wildcard in a directory component" "$WK" "$WNO"
+newc; mkdir -p "$C/inc/d/sub"; w "$C/u/config" "Include $C/inc/d/*\n"
+ic "a wildcard matching a directory" "$GH" "$NO"
+newc; w "$C/inc/d/a.conf" 'Match host *\n  User git\n'; w "$C/u/config" "Include $C/inc/d/*\n"
+ic "a match holding Match" "$GH" "$NO"
+if [[ $AS_ROOT -eq 1 ]]; then echo "  skip wildcard permission cases: running as root"
+else
+  newc; mkdir -p "$C/inc/d"; w "$C/u/config" "Include $C/inc/d/*\n"
+  chmod 300 "$C/inc/d"
+  ic "a wildcard in a directory that can be entered but not listed" "$GH" "$NO"
+  chmod 600 "$C/inc/d"
+  ic "a wildcard in a directory that cannot be entered" "$GH" "$NO"
+  chmod 700 "$C/inc/d"
+  w "$C/inc/d/a.conf" "$WORK"; w "$C/inc/d/b.conf" 'IdentitiesOnly yes\n'; chmod 000 "$C/inc/d/b.conf"
+  ic "one of the matches cannot be read" "$WK" "$WNO"
+  chmod 600 "$C/inc/d/b.conf"
+fi
+# Host patterns stay patterns: with expansion left on, `Host *` would become the README in the
+# repository and the HostName below would no longer apply.
+newc; mkdir -p "$C/inc/d"; w "$C/u/config" "Include $C/inc/d/*\nHost *\n  HostName proxy.example.com\n"
+ic "Host * after a wildcard Include is matched, not expanded" "$GH" "proxy.example.com yes unknown"
+w "$C/u/config" 'Host *\n  HostName proxy.example.com\n'
+ic "control: the same entry without the Include" "$GH" "proxy.example.com yes unknown"
+
+echo " 1.4 nested Include, depth and cycles"
+newc; w "$C/inc/work.conf" "$WORK"; w "$C/inc/a.conf" "Include $C/inc/work.conf\n"; w "$C/u/config" "Include $C/inc/a.conf\n"
+ic "two levels, the second maps the alias" "$WK" "$YES"
+w "$C/inc/a.conf" "Host other\n  User x\nInclude $C/inc/work.conf\n"
+ic "control: the nested Include after its own Host line" "$WK" "$WNO"
+chain() {  # <n>: the user configuration includes f1, each f<i> includes f<i+1>, f<n> maps the alias
+  local i; newc; w "$C/u/config" "Include $C/inc/f1\n"
+  for (( i = 1; i < $1; i++ )); do w "$C/inc/f$i" "Include $C/inc/f$((i + 1))\n"; done
+  w "$C/inc/f$1" "$WORK"
+}
+chain 16; ic "sixteen included files are all read" "$WK" "$YES"
+chain 17; ic "a seventeenth level is not followed" "$WK" "$WNO"
+newc; w "$C/inc/s.conf" 'IdentitiesOnly yes\n'; w "$C/inc/a.conf" "Include $C/inc/s.conf\n"
+w "$C/inc/b.conf" "Include $C/inc/s.conf\n$WORK"; w "$C/u/config" "Include $C/inc/a.conf $C/inc/b.conf\n"
+ic "one file included once by each of two chains is not a cycle" "$WK" "$YES"
+w "$C/inc/s.conf" "Include $C/inc/a.conf\n"
+ic "control: a file that includes its includer is a cycle" "$WK" "$WNO"
+newc; w "$C/u/rel.conf" "$WORK"; w "$C/inc/n/rel.conf" 'Host work\n  HostName relay.example.com\n'
+w "$C/inc/n/nested.conf" 'Include rel.conf\n'; w "$C/u/config" "Include $C/inc/n/nested.conf\n"
+ic "a relative path in a nested file resolves against the starting directory" "$WK" "$YES"
+newc; w "$C/inc/a.conf" "Include $C/inc/a.conf\n$WORK"; w "$C/u/config" "Include $C/inc/a.conf\n"
+ic "a file that includes itself" "$WK" "$WNO"
+newc; w "$C/inc/a.conf" "Include $C/inc/b.conf\n"; w "$C/inc/b.conf" "Include $C/inc/a.conf\n$WORK"; w "$C/u/config" "Include $C/inc/a.conf\n"
+ic "two files that include each other" "$WK" "$WNO"
+newc; w "$C/inc/b.conf" 'Match host *\n  User git\n'; w "$C/inc/a.conf" "Include $C/inc/b.conf\n"; w "$C/u/config" "Include $C/inc/a.conf\n"
+ic "a nested file holding Match" "$GH" "$NO"
+# Each reported location is judged on its own: HTTPS push confirmed, its SSH read side not.
+newc; w "$C/inc/a.conf" 'IdentitiesOnly yes\n'; w "$C/u/config" "Include $C/inc/a.conf\n"
+d="$(new_repo)"; git -C "$d" remote add origin https://github.com/me/widgets.git
+git -C "$d" config url.git@github.com:.insteadOf https://github.com/; git -C "$d" config url.https://github.com/.pushInsteadOf https://github.com/
+git -C "$d" config core.sshCommand 'ssh -F /dev/null'; rm -f "$MARK"
+USER_SSH="$C/u/config" SYS_SSH="$C/s/ssh_config" RES_HOME="$C/home" res "$d"
+[[ "$(grep '^push' <<<"$OUT")" == "push=origin github.com/me/widgets confirmed
+pushread=origin github.com/me/widgets unconfirmed" ]] && ok "push, read and candidate locations are judged separately with a followed Include" \
+  || bad "push, read and candidate locations are judged separately with a followed Include ($(grep '^push' <<<"$OUT" | tr '\n' ' '))"
+[[ ! -e "$MARK" ]] || bad "separate locations: started $(tr '\n' ' ' < "$MARK")"
 
 echo
 [[ $fail -eq 0 ]] && { echo "PASS"; exit 0; } || { echo "FAIL"; exit 1; }

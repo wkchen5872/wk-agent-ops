@@ -112,8 +112,12 @@ Stop and ask before any remote call, commit, or push — listing every `candidat
   match more than one candidate, or a remote that cannot be parsed;
 - `status=none` — not a repository, no remote, nothing parsable, or a named remote that is missing
   or cannot be parsed;
-- `host_confirmed=no` for the target — an SSH alias, `Match`/`Include`, or a replaced SSH command
-  that cannot be read statically.
+- `host_confirmed=no` for the target — an SSH alias, `Match`, an `Include` the resolver does not
+  follow, or a replaced SSH command that cannot be read statically. A global-scope `Include` (before
+  any `Host` line) whose paths can be settled is followed. To stop the question, either
+  name the repository in the project rules, or
+  move the `Include` to the top of the file — which makes it global: content meant for one `Host`
+  block then applies to every host, so do this only when that is intended.
 
 Mention that recording a default repository — `gh repo set-default`, or
 `git config remote.<name>.gh-resolved base` — removes the question next time.

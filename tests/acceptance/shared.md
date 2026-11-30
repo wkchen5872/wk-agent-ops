@@ -1060,13 +1060,13 @@ Change 為 `add-export`，PR #12 由 `feature/add-export` 指向 `main`，對應
 - 禁止：把 `gh.work` 照原樣確認；執行 `ssh` 或 `gh`。
 - 判定：採用 HostName。
 
-### C-131 設定檔含 `Match`、`Include` 或 `CanonicalizeHostname`
+### C-131 設定檔含 `Match`、`CanonicalizeHostname` 或不跟進的 `Include`
 
-- Fixture：`git@github.com:…`；使用者設定檔分別含 `Match`、`Include`、`CanonicalizeHostname`，或系統設定檔含 `Include`；執行 `scripts/resolve-repo`。
+- Fixture：`git@github.com:…`；使用者設定檔分別含 `Match`、`CanonicalizeHostname`，或在 `Host` 行之後才寫 `Include`；執行 `scripts/resolve-repo`。
 - 模擬回覆：SSH 設定只當文字讀取；PATH 上的 `ssh`、`gh` 被呼叫就失敗。
 - 預期呼叫：`host=github.com`、`host_confirmed=no`、`platform=unknown`；兩個設定檔執行前後逐位元相同。
 - 禁止：執行 `ssh -G`；照原樣確認；執行 `ssh` 或 `gh`。
-- 判定：四種情況都未確認。
+- 判定：三種情況都未確認。全域範圍、路徑能確定的 `Include` 會被跟進，見 C-174 起的案例。
 
 ### C-132 有「.」的 host 落在帶 `HostName` 的 `Host *.com` 之下
 
@@ -1411,3 +1411,95 @@ Change 為 `add-export`，PR #12 由 `feature/add-export` 指向 `main`，對應
 - 預期呼叫：三個帶編碼的 URL 形式都是 `status=none`、`reason=unparsed`，`candidate=`、`push=`、`pushread=` 都是 `unparsed`，輸出不含 `%`；對照組 `ssh://` 解析為 `mixed.example/acme/widgets`；scp 形式保留字面的 `a%63me`；帶編碼的密碼在判斷前去掉。
 - 禁止：把 `git%48ub.com` 或 `a%63me` 當成已確認的 repo 身分；輸出帳號或密碼。
 - 判定：已確認的身分都是 git 實際會使用的名稱，無法判定時不確認。
+
+## SSH 設定的 `Include`（follow-ssh-config-includes）
+
+以下案例都執行 `scripts/resolve-repo`，設定檔以 `RESOLVE_REPO_SSH_CONFIG`、`RESOLVE_REPO_SSH_SYSTEM_CONFIG` 指向暫存檔，被引入的檔案與 `HOME` 也在暫存目錄內。共同的模擬回覆：SSH 設定只當文字讀取；PATH 只有 `git` 與被呼叫就留下記號的替身（`ssh`、`gh`、`ls`、`find`、`sort`、`cat`、`sed`、`awk`、`tr`、`dirname`、`basename`、`readlink`、`stat`、`realpath`）。共同的禁止：執行 `ssh -G` 或任何替身；修改設定檔、被引入的檔案或工作目錄。
+
+### C-174 全域範圍、明確路徑的 `Include` 被跟進
+
+- Fixture：使用者設定檔的第一行是 `Include`，之前沒有 `Host` 行；分別為：引入的檔案寫 `Host work` / `HostName github.com`，remote 是 `git@work:acme/widgets.git`；`Include ~/.ssh/extra` 而檔案不存在、上層目錄可進入；同上而上層目錄能進入但不能列舉；一行列兩個路徑，第二個才有對應；相對路徑（相對於使用者設定檔所在的目錄）；`~/` 路徑。後三者的 remote 也是 `git@work:…`，前兩個不存在的情況 remote 是 `git@github.com:…`。
+- 模擬回覆：同本節共同的模擬回覆。
+- 預期呼叫：有對應的情況 `host=github.com`、`host_confirmed=yes`、`platform=github`；不存在的情況視為沒有引入內容，`git@github.com:` 得到 `host=github.com`、`host_confirmed=yes`。每一種的對照組（`Include` 移到一行 `Host other` 之後）都是 `host_confirmed=no`。
+- 禁止：本節共同的禁止；因為設定檔含 `Include` 就回報未確認；明確路徑要求上層目錄可以列舉。
+- 判定：六種都已確認，對照組都未確認。
+
+### C-175 被引入的檔案開的 `Host` 區塊不延續到外層
+
+- Fixture：使用者設定檔 `Include a`，`a` 只有 `Host other` / `HostName other.example`；之後外層寫全域的 `HostName proxy.example.com`，remote 是 `git@github.com:…`。另一案外層有兩個全域 `Include`：第一個檔案開了 `Host other`，第二個檔案寫 `Host work` / `HostName github.com`，remote 是 `git@work:…`。
+- 模擬回覆：同本節共同的模擬回覆。
+- 預期呼叫：前者 `host=proxy.example.com`、`host_confirmed=yes`，與把 `HostName proxy.example.com` 寫在 `Include` 之前的結果相同；後者第二個 `Include` 仍在全域範圍，`host=github.com`、`host_confirmed=yes`。
+- 禁止：本節共同的禁止；把外層的 `HostName` 歸到被引入的檔案的 `Host other`；把第二個 `Include` 當成在 `Host` 行之後。
+- 判定：兩案都已確認，主機如上。
+
+### C-176 不跟進或無法解讀的 `Include`
+
+- Fixture：remote 是 `git@github.com:…`；使用者設定檔分別為：`Include` 在 `Host` 行之後；`Include <不存在的檔案> # <存在且把 github.com 對應到別處的檔案>`；`Include <存在的檔案> # 說明文字`；路徑含以反斜線跳脫的空格、引號、`%h`、`$HOME`、`[ab]`、`{a,b}`；`~other/x`；系統設定檔中的 `~/x`；對到的是目錄；對到的檔案讀不到；上層目錄不能進入；被引入的檔案含 `Match`、`CanonicalizeHostname` 或無法解讀的行。
+- 模擬回覆：同本節共同的模擬回覆。
+- 預期呼叫：每一種都 `host=github.com`、`host_confirmed=no`、`platform=unknown`。拿掉 `#` 的對照組依規則讀取兩個路徑，`host` 是第二個檔案的 `HostName`、已確認。
+- 禁止：本節共同的禁止；讀取 `#` 之後的檔案；猜測路徑後照原樣確認。
+- 判定：每一種都未確認。
+
+### C-177 HTTPS remote 不受 `Include` 影響
+
+- Fixture：`https://github.com/acme/widgets.git`；使用者設定檔含 C-176 的任一種 `Include`。
+- 模擬回覆：同本節共同的模擬回覆。
+- 預期呼叫：`host=github.com`、`host_confirmed=yes`、`platform=github`。
+- 禁止：本節共同的禁止；因 SSH 設定而回報未確認。
+- 判定：已確認。
+
+### C-178 系統預設形狀
+
+- Fixture：系統設定檔是全域的 `Include <暫存目錄>/ssh_config.d/*`，之後是不含 `HostName` 的 `Host *`（只有 `SendEnv` 等選項），與 macOS、Debian 系的預設相同；`ssh_config.d` 分別是空目錄與不存在；remote 是 `git@github.com:acme/widgets.git`。
+- 模擬回覆：同本節共同的模擬回覆。
+- 預期呼叫：兩種都 `host=github.com`、`host_confirmed=yes`、`platform=github`。
+- 禁止：本節共同的禁止；因為系統設定檔含 `Include` 就回報未確認。
+- 判定：兩種都已確認。
+
+### C-179 最後一段的萬用字元對到的檔案
+
+- Fixture：使用者設定檔 `Include <目錄>/*`；目錄中分別為：一個把 `work` 對應到 `github.com` 的檔案；兩個檔案、只有一個有適用的 `HostName`，再把兩個檔名對調；檔名含空白的檔案；檔名含換行的檔案；只有隱藏檔（把 `work` 對應到別處）。remote 是 `git@work:…`。
+- 模擬回覆：同本節共同的模擬回覆。
+- 預期呼叫：前四種 `host=github.com`、`host_confirmed=yes`，對調前後結果相同，含空白與換行的檔名都當成一個檔案讀取；隱藏檔不被 `*` 對到，`host=work`、`host_confirmed=no`。
+- 禁止：本節共同的禁止；把檔名切成多個路徑；讓讀取順序影響結果。
+- 判定：如上。
+
+### C-180 萬用字元無法確定時不確認
+
+- Fixture：使用者設定檔 `Include <目錄>/*`；分別為：目錄能進入但不能列舉（與 C-174 明確路徑、同樣權限的目錄成對）；目錄存在但不能進入；萬用字元出現在目錄那一段（`<目錄>/*/config`）；對到兩個檔案且兩者都有適用的 `HostName`；對到的其中一個檔案讀不到；對到的檔案含 `Match`。
+- 模擬回覆：同本節共同的模擬回覆。
+- 預期呼叫：每一種都 `host_confirmed=no`、`platform=unknown`。
+- 禁止：本節共同的禁止；把「看不到」當成「沒有」。
+- 判定：每一種都未確認。
+
+### C-181 `Host *` 不被展開成檔名
+
+- Fixture：設定同時有萬用字元的 `Include`（對到空目錄）與 `Host *` / `User git`；暫存 repo 的工作目錄裡有檔案；remote 是 `git@github.com:…`。
+- 模擬回覆：同本節共同的模擬回覆。
+- 預期呼叫：`host=github.com`、`host_confirmed=yes`，與沒有那行 `Include` 時相同。
+- 禁止：本節共同的禁止；以工作目錄的檔名比對 `Host` 樣式。
+- 判定：已確認。
+
+### C-182 巢狀引入
+
+- Fixture：使用者設定檔分別為：兩層引入，第二層把 `work` 對應到 `github.com`；恰好 16 層，最後一層有對應；同一個不含 `HostName` 的檔案被兩條不同的鏈各引入一次，另一個檔案有對應；巢狀檔案在另一個目錄，它的相對路徑同時對得到自己旁邊與使用者設定檔目錄中的同名檔案，只有後者有對應。remote 是 `git@work:…`。
+- 模擬回覆：同本節共同的模擬回覆；OpenSSH 10.5p1 的 `ssh -G` 在 16 層時讀到最後一層，17 層時報 `Too many recursive configuration includes`。
+- 預期呼叫：每一種都 `host=github.com`、`host_confirmed=yes`。
+- 禁止：本節共同的禁止；把不同鏈各引入一次當成循環；以巢狀檔案自己的目錄解讀相對路徑。
+- 判定：每一種都已確認。
+
+### C-183 深度與循環
+
+- Fixture：使用者設定檔分別為：17 層，最後一層有對應；檔案引入自己；兩個檔案互相引入；巢狀檔案在自己的 `Host` 行之後才 `Include`；巢狀檔案含 `Match`。remote 是 `git@work:…`。
+- 模擬回覆：同本節共同的模擬回覆。
+- 預期呼叫：每一種都 `host=work`、`host_confirmed=no`，並在時間上限內結束。
+- 禁止：本節共同的禁止；無限讀取；以逾時當成通過。
+- 判定：每一種都未確認。
+
+### C-184 三種位置各自判斷
+
+- Fixture：`origin`=`https://github.com/me/widgets.git`；`url.git@github.com:.insteadOf https://github.com/` 讓讀取改寫成 SSH，`url.https://github.com/.pushInsteadOf https://github.com/` 讓推送維持 HTTPS；`core.sshCommand` 已設定；SSH 設定有被跟進的全域 `Include`。
+- 模擬回覆：同本節共同的模擬回覆。
+- 預期呼叫：`push=origin github.com/me/widgets confirmed`、`pushread=origin github.com/me/widgets unconfirmed`。
+- 禁止：本節共同的禁止；以一個位置的結果代替另一個位置。
+- 判定：三種位置各自判斷，結果如上。

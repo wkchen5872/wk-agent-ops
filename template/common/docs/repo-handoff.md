@@ -111,8 +111,10 @@ Issue 時再加上 Issue URL。
 3. `.agent-handoff/roles.yaml` 是你的檔案，installer 只警告不修改；把其中的 `github-pr`、`github-issue` 改成新名稱。專案自己寫的規則或 prompt 也要自行更新。
 4. fork 或多個 remote 指向不同 repo 的 checkout，設定一次預設 repo：`gh repo set-default`，或不裝 `gh` 時
    `git config remote.<name>.gh-resolved base`（在預設 repo 的那個 remote 上）。沒有預設時 skill 每次都會先問。
-5. 以 SSH 別名連線、而 `~/.ssh/config` 含 `Match`、`Include`、萬用字元的 `HostName`，或 git 設了 `core.sshCommand` 時，skill 無法靜態確認 host，
-   每次都會先問。可以在請求或專案規則中寫明 repo，或把 remote 改成完整 host 的 URL（例如 `git@github.com:owner/repo.git`）。
+5. 以 SSH 別名連線、而 `~/.ssh/config` 含 `Match`、萬用字元的 `HostName`、腳本不跟進的 `Include`，或 git 設了 `core.sshCommand` 時，skill 無法靜態確認 host，
+   每次都會先問。全域範圍的 `Include`（在任何 `Host` 行之前、路徑能確定）會被跟進，所以系統預設的 `Include /etc/ssh/ssh_config.d/*` 不會造成詢問。
+   被詢問時，可以在請求或專案規則中寫明 repo，或把 remote 改成完整 host 的 URL（例如 `git@github.com:owner/repo.git`）。
+   `Include` 寫在 `Host` 區塊之後時，也可以把它移到設定檔開頭；但這會讓原本只在該 `Host` 區塊適用時才引入的內容變成全域引入，只適合本來就想全域引入的情況。
 6. 回復到舊版：以 `git revert` 回到改名前，依同樣順序重跑兩層 installer；舊名稱會重新安裝，但新名稱不在舊版 installer 的清理範圍，
    需要手動刪除 `repo-*` 的 skill 目錄、`repo-*-agent`、`repo-handoff.md` 規則檔與 `docs/repo-handoff.md`、`docs/diagrams/repo-handoff.svg`。
 

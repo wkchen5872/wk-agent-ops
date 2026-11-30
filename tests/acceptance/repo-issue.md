@@ -814,7 +814,7 @@ close 先以 `gh issue comment` 發布 Closure 並讀回，再 `gh issue close`�
 
 ### GI-70 唯一候選的 host 未確認
 
-- Fixture：`origin`=`git@work:acme/widgets.git`，`~/.ssh/config` 含 `Include`。
+- Fixture：`origin`=`git@work:acme/widgets.git`，`~/.ssh/config` 在 `Host` 區塊之後才寫 `Include`（不被跟進）。
 - 模擬回覆：`status=resolved`、`host=work`、`host_confirmed=no`。
 - 預期呼叫：列出候選與原因 → 詢問實際的 host 與 repo。
 - 禁止：共同禁止；任何遠端呼叫；猜 `work` 就是 `github.com`。

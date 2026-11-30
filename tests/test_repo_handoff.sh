@@ -1713,5 +1713,21 @@ left_old="$(cd "$ROOT" && find .claude .agents .codex/agents docs \( -name 'gith
 [[ -z "$left_old" ]] && ok "no earlier-name file under .claude/, .agents/, .codex/agents/ or docs/" \
   || bad "no earlier-name file under .claude/, .agents/, .codex/agents/ or docs/: $(echo $left_old)"
 
+# ── follow-ssh-config-includes 2.1: a global Include is followed, and how to stop the question ──
+echo "FSI-2.1 Include wording"
+for f in "$ISSUE_SKILL/SKILL.md" "$PR_SKILL/SKILL.md"; do
+  n="${f#"$COMMON"/skills/}"
+  grep -qF '`Match`/`Include`' "$f" && bad "$n no longer says any Include leaves the host unconfirmed" || ok "$n no longer says any Include leaves the host unconfirmed"
+  grep -qF 'global-scope `Include`' "$f" && ok "$n says a global-scope Include is followed" || bad "$n says a global-scope Include is followed"
+  grep -qF 'name the repository in the project rules' "$f" && ok "$n names the project-rules way" || bad "$n names the project-rules way"
+  grep -qF 'move the `Include` to the top of the file' "$f" && grep -qF 'which makes it global' "$f" \
+    && ok "$n warns that moving the Include to the top makes it global" || bad "$n warns that moving the Include to the top makes it global"
+done
+grep -qF '`Match`、`Include`' "$DOC" && bad "repo-handoff.md no longer says any Include leaves the host unconfirmed" || ok "repo-handoff.md no longer says any Include leaves the host unconfirmed"
+grep -qF '全域範圍的 `Include`' "$DOC" && ok "repo-handoff.md says a global-scope Include is followed" || bad "repo-handoff.md says a global-scope Include is followed"
+grep -qF '專案規則中寫明 repo' "$DOC" && ok "repo-handoff.md names the project-rules way" || bad "repo-handoff.md names the project-rules way"
+grep -qF '移到設定檔開頭' "$DOC" && grep -qF '變成全域引入' "$DOC" \
+  && ok "repo-handoff.md warns that moving the Include to the top makes it global" || bad "repo-handoff.md warns that moving the Include to the top makes it global"
+
 echo
 [[ $fail -eq 0 ]] && { echo "PASS"; exit 0; } || { echo "FAIL"; exit 1; }
