@@ -136,11 +136,11 @@ Review reports SHALL follow the review format held by the review skill and SHALL
 - **AND** it does not depend on acceptance cases or on a separate format document for the report layout
 
 ### Requirement: Agent verdicts do not impersonate platform approval
-The report SHALL distinguish pass, changes-required, and blocked from GitHub review events and repository merge rules. A remote report SHALL be a github-pr reply conversation comment unless the user separately requests a platform review event the account may submit. Multiple agents sharing one account MUST NOT be described as separate platform approvers.
+The report SHALL distinguish pass, changes-required, and blocked from GitHub review events and repository merge rules. A remote report SHALL be a repo-pr reply conversation comment unless the user separately requests a platform review event the account may submit. Multiple agents sharing one account MUST NOT be described as separate platform approvers.
 
 #### Scenario: Default report publication
 - **WHEN** an authorized reviewer publishes a report without a separate request for platform approval or request changes
-- **THEN** it posts a github-pr reply that states the reviewed version and verdict
+- **THEN** it posts a repo-pr reply that states the reviewed version and verdict
 - **AND** the Agent verdict remains in the report and does not imply a required platform approval
 
 #### Scenario: Reviewer uses the PR author's account
@@ -266,12 +266,12 @@ Each round SHALL report scope, actual reviewed version, verdict, concrete findin
 - **THEN** the report gives pass only for that scope and version without filler tasks
 - **AND** unavailable checks and pending external acceptance remain explicit
 
-### Requirement: Failed PR reviews are appended through github-pr reply
+### Requirement: Failed PR reviews are appended through repo-pr reply
 For an identified PR, remote review invocation SHALL authorize a Review reply for pass, changes-required or blocked unless local-only or another explicit restriction excludes publication. The workflow SHALL read back reports and preserve PR history. Verdict, publication and notification SHALL remain separate. Pass SHALL NOT trigger repair notification.
 
 #### Scenario: PR review does not pass
 - **WHEN** a confirmed PR receives changes-required or blocked and publication is permitted
-- **THEN** github-pr reply appends the reviewed version, findings, checks and limits using the shared frame and trailer
+- **THEN** repo-pr reply appends the reviewed version, findings, checks and limits using the shared frame and trailer
 - **AND** the workflow reads back the specific report and does not modify the PR body or earlier comments
 
 #### Scenario: PR review passes or publication was excluded
@@ -386,7 +386,7 @@ Outside a handoff loop, with or without a PR, an explicit user request naming th
 - **THEN** the workflow sends no message itself and the loop requirements decide the record, its status and the routing, unchanged
 
 ### Requirement: Deferred PR publication reconciles original review evidence
-A later request to post a local report SHALL verify the selected PR and compare its published content with the original review evidence before claiming coverage. It SHALL preserve the original report identity, provenance and baseline. Unverified differences MUST NOT inherit an earlier pass. Publication SHALL use existing github-pr reply and readback; creating a PR MUST NOT trigger automatic report publication.
+A later request to post a local report SHALL verify the selected PR and compare its published content with the original review evidence before claiming coverage. It SHALL preserve the original report identity, provenance and baseline. Unverified differences MUST NOT inherit an earlier pass. Publication SHALL use existing repo-pr reply and readback; creating a PR MUST NOT trigger automatic report publication.
 
 #### Scenario: Published content matches the local evidence
 - **WHEN** an authorized later publication can prove the PR head matches the reviewed scope and content

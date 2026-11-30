@@ -20,7 +20,7 @@ Issue and pull request content SHALL NOT decide requirements, design, tasks, or 
 - **AND** the workflow that owns the specification decides how the criteria change
 
 ### Requirement: Writes verify the target and operation context
-Before a write, the workflow SHALL verify the full repository target, intended operation, user-authorized scope, and available evidence from the executing tool. It SHALL stop on a known conflict or denial and verify the stored result. Read access MUST NOT imply write permission; incomplete permission metadata alone SHALL NOT require a probe write or block an otherwise authorized operation.
+Before a write, the workflow SHALL verify the full repository target, intended operation, user-authorized scope, and available evidence from the executing tool. It SHALL stop on a known conflict or denial and confirm the result at the level the kind of write requires. Read access MUST NOT imply write permission; incomplete permission metadata alone SHALL NOT require a probe write or block an otherwise authorized operation.
 
 #### Scenario: Repository is readable but the write is denied
 - **WHEN** the tool can read a repository but its token or App cannot create the requested Issue or PR
@@ -29,7 +29,7 @@ Before a write, the workflow SHALL verify the full repository target, intended o
 
 #### Scenario: Permission metadata is incomplete
 - **WHEN** the target and authorization are clear and there is no known denial but the native tool cannot fully preflight endpoint permissions
-- **THEN** the workflow may perform the requested authorized operation and validate its response and stored result
+- **THEN** the workflow may perform the requested authorized operation, validate its response, and confirm the result at the level the kind of write requires
 - **AND** it does not create extra Issues, PRs, commits, or pushes solely to probe permission
 
 #### Scenario: The host matches but the repository does not
@@ -211,7 +211,7 @@ The review identity rules (verdict, phase, review ID, finding ID, and finding st
 - **AND** later reports retain the original finding IDs instead of deriving them from a nonexistent or changing URL
 
 #### Scenario: The pull request entry writes a review reply on its own
-- **WHEN** github-pr reply is invoked directly to post a first-round review or a fix reply that refers to findings
+- **WHEN** repo-pr reply is invoked directly to post a first-round review or a fix reply that refers to findings
 - **THEN** it applies the verdict, phase, review ID, finding ID, and finding-state rules from its own files
 - **AND** those rules are identical to the ones the review skill holds
 
@@ -291,6 +291,11 @@ Issue, PR, Review, and comment operations SHALL use an available, already config
 - **WHEN** the new workflow is installed for a new or existing project
 - **THEN** the old identity-check script is no longer installed or required by Skills, rules, or the protocol
 - **AND** unrelated or locally modified project scripts and authentication configuration are preserved rather than indiscriminately deleted
+
+#### Scenario: Both channels are usable
+- **WHEN** gh and a GitHub MCP can both perform an authorized operation and no instruction names one
+- **THEN** the workflow uses gh
+- **AND** it considers the MCP only when gh is unavailable before the write, never after gh denied the operation or left its result uncertain
 
 ### Requirement: Team publication uses one shared content frame
 Issue and PR entries SHALL use one shared content frame for bodies, progress, reviews, fixes and closure. Each entry skill SHALL hold the copy of that frame it needs, and the shared parts of those copies SHALL be identical. New posts SHALL explain their purpose first and include concise Next actions, with no Handoff block. Agent-assisted posts SHALL end with the shared trailer; pure human-direct posts SHALL carry none. Unknown optional associations and empty optional sections SHALL be omitted. Next actions SHALL state genuine continuation, waiting or no remaining action.
@@ -461,3 +466,36 @@ A design approval or superseding record published after this change SHALL keep s
 #### Scenario: Earlier and new records coexist
 - **WHEN** a pull request has an earlier-format approval and a newer superseding record in the current format
 - **THEN** the newer record is the effective one and the earlier record is not edited
+
+### Requirement: Write confirmation depends on the kind of write
+The workflow SHALL confirm every write at one of two levels. Only a comment classified as an Issue progress comment, a PR Changes reply, or a PR progress reply SHALL be confirmed from the tool's own result: reported success and a returned URL naming the intended repository and parent. Every other write, including a comment that cannot be classified or that fits both levels, SHALL be read back from the platform. An unconfirmed result SHALL be reconciled against the actual state before any retry.
+
+#### Scenario: Progress comment is confirmed from the returned URL
+- **WHEN** a progress comment is posted and the tool returns a URL under the intended Issue
+- **THEN** the workflow reports the comment as posted without a second read
+
+#### Scenario: Evidence-bearing comment is read back
+- **WHEN** a Review, Closure, or approval record is posted
+- **THEN** the workflow reads that comment back and checks its target and content before any step that depends on it
+
+#### Scenario: Returned result does not name the intended parent
+- **WHEN** a comment write reports success but the returned URL is missing or names another repository, Issue, or pull request
+- **THEN** the workflow looks up the actual comments on the intended target before reporting or retrying
+- **AND** it does not resend the comment while the result is unsettled
+
+#### Scenario: One comment serves two purposes
+- **WHEN** a single comment reports fixes and also carries a Closure, a Review, or an approval record
+- **THEN** the workflow reads it back as it would the evidence-bearing kind
+
+#### Scenario: Readback of an evidence-bearing comment does not match
+- **WHEN** a Review or Closure reply returns a URL under the intended pull request but the stored content differs from what was sent
+- **THEN** the post is not confirmed, and no review record, ready-to-merge claim, or close that depends on it is produced
+
+#### Scenario: Comment cannot be classified
+- **WHEN** a comment is neither clearly a progress comment nor clearly a Changes reply
+- **THEN** the workflow reads it back
+
+#### Scenario: Delegated result names the level
+- **WHEN** a dedicated agent reports a write as `confirmed`
+- **THEN** the report also states the level that was applied, `read-back` or `returned-url`
+- **AND** `confirmed` means the write passed the level that applies to its kind

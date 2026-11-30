@@ -273,7 +273,7 @@ Authorized successful PR delivery SHALL confirm the intended head repository and
 
 #### Scenario: Final reviewed head is published
 - **WHEN** authorized publication is confirmed and valid review evidence covers the actual PR head
-- **THEN** the workflow updates the authorized PR description and posts a version-bound Closure through github-pr reply with readback
+- **THEN** the workflow updates the authorized PR description and posts a version-bound Closure through repo-pr reply with readback
 - **AND** it leaves merge, deployment and independent Issue acceptance unperformed
 
 #### Scenario: Archive or documentation changes the head
@@ -292,11 +292,11 @@ Authorized successful PR delivery SHALL confirm the intended head repository and
 - **AND** pushing to the old branch is not reported as a completed review or merge, and the merged PR is not reopened
 
 ### Requirement: Abandoned PR closure delegates the existing close capability
-For explicitly authorized cancellation or replacement, the workflow SHALL delegate github-pr close for the confirmed selected PR and evidenced reason. That capability SHALL own Closure publication, readback and state mutation without a duplicate preliminary summary. Successful handoff MUST NOT use close. Closing SHALL NOT require or fabricate a successful implementation review, nor implicitly publish abandoned local work or close Issues.
+For explicitly authorized cancellation or replacement, the workflow SHALL delegate repo-pr close for the confirmed selected PR and evidenced reason. That capability SHALL own Closure publication, readback and state mutation without a duplicate preliminary summary. Successful handoff MUST NOT use close. Closing SHALL NOT require or fabricate a successful implementation review, nor implicitly publish abandoned local work or close Issues.
 
 #### Scenario: Cancelled or superseded PR
 - **WHEN** local completion has succeeded and the user explicitly requests closing its cancelled or superseded PR
-- **THEN** github-pr close posts and verifies Closure before closing and reading the selected PR state
+- **THEN** repo-pr close posts and verifies Closure before closing and reading the selected PR state
 - **AND** linked Issues, dependencies and branches remain untouched and no unrequested push occurs
 
 #### Scenario: Closure authorization is missing
@@ -305,7 +305,7 @@ For explicitly authorized cancellation or replacement, the workflow SHALL delega
 
 #### Scenario: PR is already merged or closed
 - **WHEN** the selected PR has already ended
-- **THEN** the workflow reports its actual state and only performs explicitly requested missing summary work allowed by github-pr
+- **THEN** the workflow reports its actual state and only performs explicitly requested missing summary work allowed by repo-pr
 - **AND** it does not reopen, close again or turn that state into acceptance evidence
 
 ### Requirement: Completion reports stage outcomes independently
@@ -383,7 +383,7 @@ For a loop Change with `finish.delivery: pr`, the Closure SHALL be posted only a
 - **THEN** no Closure is posted and the finish record is `status: blocked` naming the final-version review
 
 ### Requirement: PR delivery writes may be delegated to the PR agent
-During authorized PR delivery, the completion workflow SHALL be allowed to delegate `github-pr update` and the Closure reply to the dedicated PR agent, passing the target, the delivered head, and the caller's own tool and model; readback and final-head rules SHALL apply unchanged.
+During authorized PR delivery, the completion workflow SHALL be allowed to delegate `repo-pr update` and the Closure reply to the dedicated PR agent, passing the target, the delivered head, and the caller's own tool and model; readback and final-head rules SHALL apply unchanged.
 
 #### Scenario: Delegated Closure keeps the caller as Author
 - **WHEN** the finish session delegates the Closure reply

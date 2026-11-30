@@ -137,8 +137,8 @@ branch 完成。每個 Worktree 同一時間只能有一個 active writer，跨 
 - **Managed convention ≠ collaboration records** — the installer refreshes only
   `work-items/AGENTS.md`; it never creates, changes, or removes local `work-items/WI-*/` records
 - **GitHub entry skills own their formats** — `repo-issue` and `repo-pr` each hold
-  the Issue or PR formats (Handoff → content → Next actions → Author, with an identical
-  shared frame) and the write-time checks (full repository target, operation,
+  the Issue or PR formats (正文、Next actions、References／Dependencies 與署名 trailer，
+  共用外框相同) and the write-time checks (full repository target, operation,
   authorization, readback); `repo-pr` and `change-review` hold identical review-identity
   rules. `docs/repo-handoff.md` is only the integration guide that says where each stage
   touches GitHub; the thin rule and the protocol point at the skills. Issue close and PR close each change only their selected target. GitHub calls use an available gh or GitHub MCP. Only `repo-pr create`
