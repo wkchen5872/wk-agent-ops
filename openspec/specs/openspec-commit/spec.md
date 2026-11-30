@@ -353,6 +353,11 @@ Before commit delegation, the coordinator SHALL retain confirmed directly addres
 - **WHEN** the completion workflow resumes after its commit already exists
 - **THEN** it reuses that commit without amending or duplicating it to add a subsequently discovered reference
 
+#### Scenario: Pull request names its Issue with Closes
+- **WHEN** completion has read the selected Change's pull request and its References contain `- Closes #19`
+- **THEN** Issue 19 of the pull request's base repository is passed to the commit writer as directly addressed work, once
+- **AND** completion performs no extra GitHub lookup, amend, or commit to obtain it
+
 ### Requirement: Loop completion ends with a finish record
 When the Change has an active handoff loop, the completion workflow SHALL record a `finish` handoff with `handoff-write` after its final stage outcome is known, with `status: done` when the requested delivery completed and `status: blocked` with the stopping stage otherwise. The record's `head` SHALL be the resulting local commit, or the current `HEAD` when no commit was made.
 

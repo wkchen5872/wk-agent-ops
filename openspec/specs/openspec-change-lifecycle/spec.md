@@ -28,7 +28,7 @@ Apply SHALL require an explicit user instruction that covers the selected Change
 - **AND** work that the change does not affect continues under its existing authorization
 
 ### Requirement: Lifecycle stages retain their own evidence and authority
-The workflow SHALL distinguish design review, human design approval, implementation review, archive, commit, merge, deployment, real-data acceptance, and Issue closure. It MUST NOT infer a later stage from an earlier one. A review that does not pass SHALL return the work to revision instead of advancing it. Archive MUST NOT be brought forward to close work whose required data acceptance is incomplete.
+The workflow SHALL distinguish design review, human design approval, implementation review, archive, commit, merge, deployment, real-data acceptance, and Issue closure, and MUST NOT infer a later stage from an earlier one. One exception: authorizing the merge of a pull request whose description states `Closes #N` lets the platform close that Issue. A failed review SHALL return the work to revision. Archive MUST NOT be brought forward to close work whose required acceptance is incomplete.
 
 #### Scenario: Design passes
 - **WHEN** a design review reports pass
@@ -48,6 +48,22 @@ The workflow SHALL distinguish design review, human design approval, implementat
 - **WHEN** required acceptance depends on data that becomes available after a future interval
 - **THEN** delivery status and acceptance status are reported separately
 - **AND** a review pass, a merge, or the date arriving does not mark acceptance complete, close the Issue, or justify an early archive
+
+#### Scenario: Merge closes the Issue the pull request resolves
+- **WHEN** the user authorizes merging a pull request whose description states `Closes #19`
+- **THEN** the platform closing Issue #19 with that merge needs no separate authorization
+
+#### Scenario: Pull request names the Issue only with Refs
+- **WHEN** a merged pull request's description refers to Issue #19 only with `Refs #19` and the Issue is open
+- **THEN** the merge is not authorization to close it, and closing it through the workflow needs its own authorization and evidence
+
+#### Scenario: Work still needs acceptance after merge
+- **WHEN** a pull request addresses an Issue whose required acceptance happens after merge
+- **THEN** its description does not state `Closes` for that Issue
+
+#### Scenario: Merge did not close the Issue
+- **WHEN** a pull request stating `Closes #19` is merged and Issue #19 is read as still open
+- **THEN** the workflow reports the Issue as open and does not close it on the strength of the merge authorization
 
 ### Requirement: Changed acceptance criteria return to OpenSpec
 When implementation feedback requires changing approved acceptance criteria, the change SHALL be made in the OpenSpec artifacts and SHALL obtain renewed user direction for the changed decisions before the affected implementation continues. Editing an Issue or pull request alone MUST NOT approve the new criteria.

@@ -237,6 +237,18 @@ The writer skill and provider-native commit agents SHALL include confirmed GitHu
 - **THEN** the writer proceeds with the authorized commit without inventing a reference
 - **AND** reports unavailable or conflicting associations separately
 
+#### Scenario: Evidence is a Closes line in a pull request description
+- **WHEN** the session has read a pull request description whose References contain `- Closes #19`, and the commit is made in that pull request's base repository
+- **THEN** the message includes `Refs: #19` and contains no `Closes`
+
+#### Scenario: Closes line names an Issue of another repository than the commit's
+- **WHEN** the pull request's base repository is `upstream/project`, its description has `- Closes #19`, and the commit is made in the fork `me/project`
+- **THEN** the message refers to that Issue by its full URL in `upstream/project`, not as `#19`
+
+#### Scenario: Closing words in prose are background
+- **WHEN** a comment the session read says "this closes #19" and no References line names Issue 19
+- **THEN** the commit does not list #19 on that evidence
+
 ### Requirement: Reference normalization preserves repository identity without closure effects
 References SHALL use `#N` only for the verified commit repository on its host and full HTTPS Issue or PR URLs for other repositories or hosts. The writer SHALL deduplicate by host, owner, repository and number, sort canonical references deterministically, and use no automatic closing keywords. Adding metadata MUST NOT change commit scope, attribution, staging safety or existing hooks.
 

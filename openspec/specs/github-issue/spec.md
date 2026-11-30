@@ -172,8 +172,8 @@ The repo-issue skill SHALL hold Issue bodies, progress and Closure templates. Is
 - **THEN** the work explanation or update identifies the necessary window, evidence, owner, and next step as relevant
 - **AND** a date arriving, a review pass, or a merge does not imply acceptance or close the Issue
 
-### Requirement: Issue closure is independently authorized and evidenced
-Close SHALL require a selected Issue and supported completed or not-planned reason. It SHALL use the shared Closure-before-state-change sequence, verify state and reason, and preserve linked PRs, dependencies and parent work. Required unmet acceptance SHALL prevent a completed verdict. Cancellation SHALL explain replacement or remaining work. Retries SHALL reconcile existing comments and states without duplicate writes or implicit reopening.
+### Requirement: The Issue close operation is authorized and evidenced
+Close SHALL require a selected Issue and a supported completed or not-planned reason, use the shared Closure-before-state-change sequence, verify state and reason, and preserve linked PRs, dependencies and parent work. Unmet required acceptance SHALL prevent a completed verdict. Cancellation SHALL explain replacement or remaining work. Retries SHALL reconcile without duplicate writes or reopening. An Issue that is already closed SHALL be reported as it is, not closed again.
 
 #### Scenario: Completed work
 - **WHEN** required acceptance has evidence and close is authorized
@@ -191,8 +191,20 @@ Close SHALL require a selected Issue and supported completed or not-planned reas
 - **WHEN** the comment or state change may have succeeded
 - **THEN** readback resolves existing steps, reuses valid evidence and reports any reason mismatch
 
+#### Scenario: Issue was closed by a merged pull request
+- **WHEN** close is requested for an Issue that is already closed, and the closing event behind its current closed state names a merged pull request
+- **THEN** the skill reports the closed state and that pull request, and writes nothing unless a missing Closure was explicitly requested
+
+#### Scenario: Closing pull request cannot be read
+- **WHEN** close is requested for an already closed Issue and the tool returns no closing event, only pull requests linked to the Issue
+- **THEN** the skill reports only the Issue's actual state and reason and does not say which pull request closed it
+
+#### Scenario: An earlier close came from a pull request
+- **WHEN** close is requested for an Issue that a pull request closed, that was reopened, and that a person closed again
+- **THEN** the skill does not name the pull request as the source of the current closed state
+
 ### Requirement: Issue entry holds its own format and write checks
-The repo-issue skill and its own files SHALL contain everything needed to create, update, and close an Issue: the content frame, trailer rules, association and duplicate checks, the target resolver, the tool order and one reference per supported tool, target and authorization checks before writing, explicit account restrictions, and write confirmation. Completing an authorized operation MUST NOT require reading the workflow handoff document or another skill's files.
+The repo-issue skill and its own files SHALL contain everything needed to create, update, close, triage, claim, release, and link an Issue and to list the takeable ones: the content frame, trailer rules, association and duplicate checks, queue rules, the target resolver, the tool order and one reference per supported tool, target and authorization checks, explicit account restrictions, and write confirmation. No operation MUST require the workflow handoff document or another skill's files.
 
 #### Scenario: Only the Issue skill is available
 - **WHEN** an agent has the repo-issue skill and its references but not the workflow handoff document
@@ -212,8 +224,13 @@ The repo-issue skill and its own files SHALL contain everything needed to create
 - **WHEN** the skill has selected its tool for an operation
 - **THEN** it reads the reference for that tool, which is one of the skill's own files, and no reference for another tool
 
+#### Scenario: Queue operation with only the Issue skill
+- **WHEN** an agent has the repo-issue skill and its references but not the workflow handoff document
+- **THEN** it can list the takeable Issues and complete an authorized claim, release, triage, or dependency write
+- **AND** each action the skill names for those operations has a section in the selected tool's reference
+
 ### Requirement: A dedicated Issue agent can execute Issue operations for a caller
-A dedicated Issue agent named `repo-issue-agent` SHALL be available for Claude Code and Codex to perform `repo-issue` operations on behalf of a calling session, following this capability's format, write checks, and write confirmation. The Claude Code agent SHALL use Sonnet.
+A dedicated Issue agent named `repo-issue-agent` SHALL be available for Claude Code and Codex to perform `repo-issue` operations, including the queue operations, on behalf of a calling session, following this capability's format, write checks, and write confirmation. The Claude Code agent SHALL use Sonnet.
 
 #### Scenario: Caller delegates an Issue update
 - **WHEN** a session asks the Issue agent to add a progress comment to a confirmed Issue
@@ -223,6 +240,26 @@ A dedicated Issue agent named `repo-issue-agent` SHALL be available for Claude C
 #### Scenario: Caller delegates a close
 - **WHEN** a session asks the Issue agent to close a confirmed Issue
 - **THEN** the agent reads the Closure comment back before closing and its result states that the Closure and the final state were read back
+
+#### Scenario: Caller delegates a claim
+- **WHEN** a session asks the Issue agent to claim a confirmed Issue that can be taken
+- **THEN** the agent assigns the acting account, reads the Issue back, and returns `confirmed` with the level `read-back` and the claim status `claimed`
+
+#### Scenario: Delegated claim collides
+- **WHEN** the agent's read-back after assigning shows another assignee
+- **THEN** it withdraws its own assignee and returns the claim status `collision` with the other account and the withdrawal's result
+
+#### Scenario: Caller delegates the takeable list
+- **WHEN** a session asks the Issue agent for the takeable Issues
+- **THEN** the agent returns the ordered list, says whether it is complete, and writes nothing
+
+#### Scenario: Queue operation without a post needs no caller identity
+- **WHEN** a session delegates a claim, triage, or dependency write without supplying its tool or model
+- **THEN** the agent performs it, because the operation posts nothing
+
+#### Scenario: Delegated release needs the caller's tool
+- **WHEN** a session delegates a release without supplying its tool
+- **THEN** the agent writes nothing and returns that the tool is missing
 
 ### Requirement: Delegated Issue operations keep the caller's identity
 When operating for a caller, the Issue agent SHALL write the trailer with the caller-supplied tool and model, and MUST NOT substitute or add its own. A missing tool SHALL stop the write and be reported. A missing model SHALL omit the model line and be reported without blocking.

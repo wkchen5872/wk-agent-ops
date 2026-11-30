@@ -199,6 +199,10 @@ The workflow SHALL accept a Change name, GitHub Issue URL or number, and an expl
 - **WHEN** the selected Issue mentions `add-export` in prose and states no association for it
 - **THEN** the workflow does not take it as the Change and reports that the Issue has no resolvable Change
 
+#### Scenario: Pull request names its Issue with Closes
+- **WHEN** the user asks to review Issue #19 and an open pull request's References contain `- Closes #19`
+- **THEN** that pull request is taken as directly addressing the Issue, the same as one that states `- Refs #19`
+
 ### Requirement: Review works with or without a PR
 A PR SHALL NOT be required to review a resolved Change. Without a corresponding PR, the workflow SHALL review the selected local content and return its findings and limits directly. A confirmed no-PR result SHALL be distinguished from unavailable PR discovery. Review MUST NOT create an Issue, PR or Work Item to satisfy its entry conditions.
 
