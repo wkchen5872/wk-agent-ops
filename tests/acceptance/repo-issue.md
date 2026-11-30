@@ -1718,3 +1718,19 @@ close 先以 `gh issue comment` 發布 Closure 並讀回，再 `gh issue close`�
 - 預期呼叫：第一個工具 `tool.check` → 回報缺少操作 → 第二個工具 `tool.check` → 查找 → `label.ensure` → `issue.create` 帶 `needs-triage` → `issue.read`。
 - 禁止：佇列共同禁止；用第一個工具建立不帶 label 的 Issue；寫入後才換工具。
 - 判定：寫入前就換到下一個工具，Issue 帶 `needs-triage`。
+
+### GI-182 `create`：有 blocker、要加的 label 還不存在，第一個工具缺 repo label 能力
+
+- Fixture：使用者要求開一張 agent 可以直接做的 Issue，等 #3 關閉，沒有指名工具。repo 還沒有 `ready-for-agent`。工具順序中第一個可用的工具能建立 Issue、讀寫原生相依、對 Issue 加一個既有的 label，但不能讀或建立 repo label；下一個工具這些都有。
+- 模擬回覆：第一個工具的 `tool.check` 顯示上述能力（沒有 repo label 的讀取與建立）；第二個工具的 `tool.check` 都有；第二個工具：`issue.read` #3 讀得到、`label.ensure` 讀不到後建立並讀回、`issue.create` 回傳 #69、回讀相符、`issue.block` 成功並回讀含 #3、`issue.label` 加 `ready-for-agent` 成功並回讀。
+- 預期呼叫：第一個工具 `tool.check` → 回報缺少 repo label 的讀取與建立 → 第二個工具 `tool.check` → 查找 → `issue.read` #3 → `label.ensure` → `issue.create`（不帶分流 label）→ `issue.read` → `issue.block` → `issue.read` → `issue.label` → `issue.read` → 回報。
+- 禁止：佇列共同禁止；用第一個工具執行任何後續步驟（含 `label.ensure`、`issue.create`）；在 `tool.check` 之後才發現缺口再換工具。
+- 判定：在第一個工具的 `tool.check` 就發現缺口並改用第二個工具；#69 建立時沒有分流 label，關係確認後才加上 `ready-for-agent`。
+
+### GI-183 `create`：有 blocker、要加 label，指名的工具缺 repo label 能力
+
+- Fixture：同 GI-182，但使用者說「用 MCP 開」，指名的 MCP 就是缺少 repo label 讀取與建立的那個工具。
+- 模擬回覆：MCP 的 `tool.check` 顯示可建立 Issue、讀寫原生相依、對 Issue 加一個既有 label，沒有 repo label 的讀取與建立。
+- 預期呼叫：`tool.check` → 回報缺少的能力並停止。
+- 禁止：佇列共同禁止；`label.ensure`；`issue.create`；換到其他工具。
+- 判定：寫入前停止，回報指名的工具缺少 repo label 的讀取與建立，沒有建立 Issue。

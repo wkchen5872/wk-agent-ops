@@ -606,14 +606,21 @@ recorded as a native blocked-by relationship. Every other wait — a pull reques
 to merge, a deployment, an acceptance, an Issue on another host — stays only in
 `## Dependencies`.
 
-In Step 3 the tool needs only the capabilities this create will use: Issue
-creation always; reading and creating a label, and creating the Issue with it,
-only when a triage label is added at creation; adding one blocked-by
-relationship and reading the complete blocker list only when there are native
-blockers; adding one label to an Issue only when the label follows the
-blockers. A create the user asked to have no label needs no label capability, and
-one without native blockers needs no dependency capability. A capability that is
-needed and missing is handled before any write, by the tool order.
+In Step 3 the tool needs only the capabilities this create will use:
+
+- Issue creation — always.
+- Reading a repository label and creating a missing one — whenever this create adds a triage label, whether at creation or after the
+  blockers: `label.ensure` runs before the Issue is created in both cases.
+- Creating the Issue with its label — only when the label is added at creation (no native blockers).
+- Adding one blocked-by relationship and reading the complete blocker list —
+  only when there are native blockers.
+- Adding one label to an Issue — only when the label follows the blockers.
+
+A create the user asked to have no label needs no label capability, and one
+without native blockers needs no dependency capability. A capability that is
+needed and missing is found by `tool.check` and handled before any write, by
+the tool order: with no named tool the next tool is checked; a named tool that
+lacks it stops the operation.
 
 ### Step 6 — Create, then verify
 

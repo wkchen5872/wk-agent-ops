@@ -1998,5 +1998,12 @@ grep -qF 'only when `issue.closer` returns the closing event behind the Issue'"'
 grep -qF 'Merged plus closed is not enough' "$PR_SKILL/SKILL.md" && ok "repo-pr: merged plus closed is not attribution" || bad "repo-pr: merged plus closed is not attribution"
 for f in "$ISSUE_GH" "$PR_GH"; do ref_action "$f" issue.closer | grep -qF 'never an earlier event' && ok "$(basename "$(dirname "$(dirname "$f")")") tool-gh.md issue.closer never falls back to an earlier event" || bad "$(basename "$(dirname "$(dirname "$f")")") tool-gh.md issue.closer never falls back to an earlier event"; done
 
+echo "IWQ-R3 iwq-review-r02: create checks the label capabilities label.ensure needs"
+cr3="$(issue_op create)"
+grep -qF 'whenever this create adds a triage label' <<<"$cr3" && ok "create needs repo label read and create whenever it adds a triage label" || bad "create needs repo label read and create whenever it adds a triage label"
+grep -qF 'only when the label is added at creation' <<<"$cr3" && grep -qF 'only when the label follows the blockers' <<<"$cr3" \
+  && ok "create checks label-at-creation and label-after-blockers separately" || bad "create checks label-at-creation and label-after-blockers separately"
+grep -qF 'needs no label capability' <<<"$cr3" && ok "create with no label still needs no label capability" || bad "create with no label still needs no label capability"
+
 echo
 [[ $fail -eq 0 ]] && { echo "PASS"; exit 0; } || { echo "FAIL"; exit 1; }
