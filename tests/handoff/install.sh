@@ -101,6 +101,15 @@ SHIM
   [[ "$rc" == 0 ]] && grep -q 'change add-export' <<<"$out"; check "a failed NUL listing is not trusted; the line listing is used instead" || printf '       %s\n' "($out)"
   rm -rf "$target/.agent-handoff/add-export"
   git -C "$target" worktree remove --force "$nl_path" >/dev/null 2>&1
+  # codex-trailers-r04/F-06: no usable temporary directory degrades to the same warning, never an abort.
+  notmp="$tmp/si-notmp"; git init -q -b main "$notmp"
+  mkdir -p "$notmp/.agent-handoff/add-export"; printf 'change: add-export\n' > "$notmp/.agent-handoff/add-export/loop.yaml"
+  # A failing mktemp shim stands in for an unusable temporary directory: macOS mktemp falls back
+  # to the system directory when TMPDIR is missing, other implementations fail.
+  nomk="$tmp/si-nomktemp"; mkdir -p "$nomk"
+  printf '#!/usr/bin/env bash\necho "mktemp: mkstemp failed: No such file or directory" >&2\nexit 1\n' > "$nomk/mktemp"; chmod +x "$nomk/mktemp"
+  out="$(TMPDIR="$tmp/does-not-exist" PATH="$nomk:$PATH" si "$H2" "$notmp")"; rc=$?
+  [[ "$rc" == 0 ]] && grep -q 'were not checked' <<<"$out" && grep -q 'Done. Installed profiles' <<<"$out"; check "an unusable temporary directory reports the loop check as skipped and the install still completes" || printf '       %s\n' "(rc=$rc) ($out)"
   # Upgrade in the documented order: old runtime and old skills → runtime installer → project installer.
   H4="$tmp/si-home-upgrade"; old_rt "$H4"; up="$tmp/si-upgrade"; git init -q -b main "$up"
   mkdir -p "$up/.claude/agents"; printf -- '---\nname: github-pr-agent\n---\nauthor_file=<old>\n' > "$up/.claude/agents/github-pr-agent.md"

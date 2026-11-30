@@ -570,8 +570,13 @@ warn_loops_in() {
 }
 if git -C "$TARGET" rev-parse --git-dir >/dev/null 2>&1; then
   # Each format is listed once into a file, and only a listing that exited 0 is parsed.
-  WT_LIST="$(mktemp)"
-  if git -C "$TARGET" worktree list --porcelain -z >"$WT_LIST" 2>/dev/null; then
+  # Without a usable temporary file the check is skipped with the same warning, never an abort.
+  WT_LIST="$(mktemp 2>/dev/null)" || WT_LIST=""
+  if [[ -z "$WT_LIST" ]]; then
+    echo ""
+    echo "⚠️  Could not create a temporary file, so handoff loops in progress were not checked."
+    echo "   Look for .agent-handoff/*/loop.yaml in each worktree before starting a loop."
+  elif git -C "$TARGET" worktree list --porcelain -z >"$WT_LIST" 2>/dev/null; then
     # NUL-separated (Git 2.36+) so a worktree path containing a newline is read whole.
     while IFS= read -r -d '' field; do
       [[ "$field" == "worktree "* ]] && warn_loops_in "${field#worktree }"
@@ -587,7 +592,7 @@ if git -C "$TARGET" rev-parse --git-dir >/dev/null 2>&1; then
     echo "⚠️  Could not list this repository's worktrees, so handoff loops in progress were not checked."
     echo "   Look for .agent-handoff/*/loop.yaml in each worktree before starting a loop."
   fi
-  rm -f "$WT_LIST"
+  [[ -n "$WT_LIST" ]] && rm -f "$WT_LIST"
 fi
 
 echo ""
