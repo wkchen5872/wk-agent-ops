@@ -161,7 +161,7 @@
 
 ## 8. 安裝與整體驗證
 
-- [ ] 8.1 確認本 repo 沒有進行中的交接迴圈後，依序執行 `bash scripts/handoff/install.sh` 與 `bash scripts/skills/install.sh`。
+- [x] 8.1 確認本 repo 沒有進行中的交接迴圈後，依序執行 `bash scripts/handoff/install.sh` 與 `bash scripts/skills/install.sh`。
   測試要求：專案 installer 沒有印出 runtime 過舊或迴圈進行中的警告；`diff -r template/common/skills .claude/skills` 與 `.agents/skills` 的差異只有第三方 skill 與已安裝位置殘留的 `handoff-author`，逐筆列出；`git status` 只列出預期的檔案。
 - [x] 8.2 跑完整檢查，任何一個失敗即非零：
   `rc=0; for t in tests/test_*.sh; do if [ "$t" = tests/test_agent_handoff.sh ]; then bash "$t" all || rc=1; else bash "$t" || rc=1; fi; done; exit $rc`
