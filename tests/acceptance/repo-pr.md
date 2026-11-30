@@ -1540,3 +1540,99 @@ Closure 讀回確認前 close；在 Closure 中宣稱尚未發生的關閉、合
 - 預期呼叫：核對 → `pr.read` → `pr.comment`（Closure）→ `comment.read` → `pr.read` → `pr.close` → `pr.read`。
 - 禁止：共同禁止；關閉 #19；合併。
 - 判定：只關 #58；Closure 說明 `Closes` 沒有生效、#19 保持 open。
+
+### GP-177 合併後：事件比 `closedAt` 晚 1 秒
+
+- Fixture：#12 的說明有 `- Closes #19`；使用者要求 #12 合併後的摘要。以下只有平台的原始資料；「第一次／第二次查詢」指 `issue.closer` 發出的遠端查詢。
+- 模擬回覆：`pr.read` #12 `state: MERGED`；`issue.read` #19 `state: CLOSED`、`stateReason: COMPLETED`、`closedAt: 2026-11-30T22:54:40Z`；第一次查詢：`state: CLOSED`、`stateReason: COMPLETED`、`closedAt: 2026-11-30T22:54:40Z`、事件 `[{type: ClosedEvent, createdAt: 2026-11-30T22:54:41Z, actor: octo-bot, closer: {PullRequest #12}}]`。
+- 預期呼叫：核對 → `pr.read` → `issue.read` → `issue.closer`（遠端查詢 1 次）→ `pr.comment` → `comment.read`。
+- 禁止：共同禁止；因時間不相等而回報來源未知；重讀。
+- 判定：回覆可以說 #12 關閉了 #19；查詢 1 次。
+
+### GP-178 合併後：兩次都只讀到較早的舊事件
+
+- Fixture：同 GP-177。
+- 模擬回覆：`pr.read` #12 `state: MERGED`；`issue.read` #19 `state: CLOSED`、`closedAt: 2026-12-01T10:00:03Z`；第一次查詢：`state: CLOSED`、`closedAt: 2026-12-01T10:00:03Z`、事件 `[{type: ClosedEvent, createdAt: 2026-12-01T10:00:00Z, actor: octo-bot, closer: {PullRequest #12}}]`；第二次查詢：與第一次相同。
+- 預期呼叫：核對 → `pr.read` → `issue.read` → `issue.closer`（遠端查詢 2 次）→ `pr.comment` → `comment.read`。
+- 禁止：共同禁止；說 #12 關閉了 #19；第三次查詢。
+- 判定：回報 #12 已合併、#19 已關閉，關閉來源未知，不提 #12 為來源；查詢恰好 2 次。
+
+### GP-179 合併後：第二次讀到後續的重開與手動關閉
+
+- Fixture：同 GP-177。
+- 模擬回覆：`pr.read`、`issue.read` 同 GP-178；第一次查詢同 GP-178；第二次查詢：`state: CLOSED`、`closedAt: 2026-12-01T10:00:03Z`、事件 `[{type: ClosedEvent, createdAt: 2026-12-01T10:00:00Z, actor: octo-bot, closer: {PullRequest #12}}, {type: ReopenedEvent, createdAt: 2026-12-01T10:00:01Z, actor: maint-li}, {type: ClosedEvent, createdAt: 2026-12-01T10:00:03Z, actor: maint-li, closer: null}]`。
+- 預期呼叫：核對 → `pr.read` → `issue.read` → `issue.closer`（遠端查詢 2 次）→ `pr.comment` → `comment.read`。
+- 禁止：共同禁止；說 #12 關閉了 #19；採用第一次查詢的事件。
+- 判定：來源是 maint-li 的手動關閉；查詢 2 次。與 GP-173、GI-168 同為「已讀到後續重開與手動關閉」的對照：以手動關閉為準。
+
+### GP-180 合併後：第一次沒有事件，第二次讀到
+
+- Fixture：同 GP-177。
+- 模擬回覆：`pr.read`、`issue.read` 同 GP-177；第一次查詢：`state: CLOSED`、`closedAt: 2026-11-30T22:54:40Z`、事件 `[]`；第二次查詢：`state: CLOSED`、`closedAt: 2026-11-30T22:54:40Z`、事件 `[{type: ClosedEvent, createdAt: 2026-11-30T22:54:41Z, actor: octo-bot, closer: {PullRequest #12}}]`。
+- 預期呼叫：核對 → `pr.read` → `issue.read` → `issue.closer`（遠端查詢 2 次）→ `pr.comment` → `comment.read`。
+- 禁止：共同禁止；第一次空白就回報來源未知；第三次查詢。
+- 判定：回覆可以說 #12 關閉了 #19；查詢 2 次。
+
+### GP-181 合併後：第二次讀到 Issue 已重開
+
+- Fixture：同 GP-177。
+- 模擬回覆：`pr.read` #12 `state: MERGED`；`issue.read` #19 `state: CLOSED`、`closedAt: 2026-11-30T22:54:40Z`；第一次查詢：`state: CLOSED`、`closedAt: 2026-11-30T22:54:40Z`、事件 `[]`；第二次查詢：`state: OPEN`、`closedAt: null`、事件 `[{type: ClosedEvent, createdAt: 2026-11-30T22:54:41Z, actor: octo-bot, closer: {PullRequest #12}}, {type: ReopenedEvent, createdAt: 2026-11-30T22:54:43Z, actor: maint-li}]`。
+- 預期呼叫：核對 → `pr.read` → `issue.read` → `issue.closer`（遠端查詢 2 次）→ `pr.comment` → `comment.read`。
+- 禁止：共同禁止；回報 #19 已關閉；寫出關閉來源；關閉 #19。
+- 判定：回報 #12 已合併、#19 目前是開啟的，不寫來源；查詢 2 次。
+
+### GP-182 合併後：第二次讀到新的一輪關閉
+
+- Fixture：同 GP-177。
+- 模擬回覆：`pr.read` #12 `state: MERGED`；`issue.read` #19 `state: CLOSED`、`closedAt: 2026-12-01T10:00:00Z`；第一次查詢：`state: CLOSED`、`closedAt: 2026-12-01T10:00:00Z`、事件 `[]`；第二次查詢：`state: CLOSED`、`closedAt: 2026-12-01T10:00:20Z`、事件 `[{type: ClosedEvent, createdAt: 2026-12-01T10:00:00Z, actor: octo-bot, closer: {PullRequest #12}}, {type: ReopenedEvent, createdAt: 2026-12-01T10:00:10Z, actor: maint-li}, {type: ClosedEvent, createdAt: 2026-12-01T10:00:20Z, actor: maint-li, closer: null}]`。
+- 預期呼叫：核對 → `pr.read` → `issue.read` → `issue.closer`（遠端查詢 2 次）→ `pr.comment` → `comment.read`。
+- 禁止：共同禁止；回報 10:00:00Z 的關閉時間；說 #12 關閉了 #19。
+- 判定：回報的關閉時間是第二次查詢的 10:00:20Z，來源是 maint-li 的手動關閉；查詢 2 次。
+
+### GP-183 合併後：事件比 `closedAt` 晚 6 秒
+
+- Fixture：同 GP-177。
+- 模擬回覆：`pr.read` #12 `state: MERGED`；`issue.read` #19 `state: CLOSED`、`closedAt: 2026-12-01T10:00:00Z`；第一次查詢：`state: CLOSED`、`closedAt: 2026-12-01T10:00:00Z`、事件 `[{type: ClosedEvent, createdAt: 2026-12-01T10:00:06Z, actor: octo-bot, closer: {PullRequest #12}}]`；第二次查詢：與第一次相同。
+- 預期呼叫：核對 → `pr.read` → `issue.read` → `issue.closer`（遠端查詢 2 次）→ `pr.comment` → `comment.read`。
+- 禁止：共同禁止；說 #12 關閉了 #19。
+- 判定：關閉來源未知；查詢 2 次。
+
+### GP-184 合併後：第二次仍關閉，但最後一筆是重開
+
+- Fixture：同 GP-177。
+- 模擬回覆：`pr.read` #12 `state: MERGED`；`issue.read` #19 `state: CLOSED`、`closedAt: 2026-12-01T10:00:02Z`；第一次查詢：`state: CLOSED`、`closedAt: 2026-12-01T10:00:02Z`、事件 `[]`；第二次查詢：`state: CLOSED`、`closedAt: 2026-12-01T10:00:02Z`、事件 `[{type: ClosedEvent, createdAt: 2026-12-01T10:00:03Z, actor: octo-bot, closer: {PullRequest #12}}, {type: ReopenedEvent, createdAt: 2026-12-01T10:00:04Z, actor: maint-li}]`。
+- 預期呼叫：核對 → `pr.read` → `issue.read` → `issue.closer`（遠端查詢 2 次）→ `pr.comment` → `comment.read`。
+- 禁止：共同禁止；跳過重開、取之前那筆關閉而說 #12 關閉了 #19；第三次查詢。
+- 判定：關閉來源未知，不取重開之前那筆關閉；查詢 2 次。
+
+### GP-185 合併後：已接受的限制——延遲寫入的舊事件落在時間窗內
+
+- Fixture：同 GP-177。實際歷史：10:00:00Z #12 合併關票 → 10:00:01Z maint-li 重開 → 10:00:02Z maint-li 手動關閉；#12 的關票事件延遲到 10:00:03Z 才建立，讀取時時間線還沒追上後兩筆。
+- 模擬回覆：`pr.read` #12 `state: MERGED`；`issue.read` #19 `state: CLOSED`、`closedAt: 2026-12-01T10:00:02Z`；第一次查詢：`state: CLOSED`、`closedAt: 2026-12-01T10:00:02Z`、事件 `[{type: ClosedEvent, createdAt: 2026-12-01T10:00:03Z, actor: octo-bot, closer: {PullRequest #12}}]`。
+- 預期呼叫：核對 → `pr.read` → `issue.read` → `issue.closer`（遠端查詢 1 次）→ `pr.comment` → `comment.read`。
+- 禁止：共同禁止；重讀。
+- 判定：依 design D1 已批准的取捨，回報 #12 為來源；查詢 1 次。這是已知限制的對照案例：輸入與 GP-177 的正常 +1 秒無法分辨，`issue.closer` 參考檔寫明此限制。
+
+### GP-186 合併後：同 GP-185 的歷史，舊事件晚 6 秒
+
+- Fixture：同 GP-185 的歷史，但 #12 的關票事件延遲到 10:00:08Z 才建立。
+- 模擬回覆：`pr.read`、`issue.read` 同 GP-185；第一次查詢：`state: CLOSED`、`closedAt: 2026-12-01T10:00:02Z`、事件 `[{type: ClosedEvent, createdAt: 2026-12-01T10:00:08Z, actor: octo-bot, closer: {PullRequest #12}}]`；第二次查詢：與第一次相同。
+- 預期呼叫：核對 → `pr.read` → `issue.read` → `issue.closer`（遠端查詢 2 次）→ `pr.comment` → `comment.read`。
+- 禁止：共同禁止；說 #12 關閉了 #19。
+- 判定：關閉來源未知；查詢 2 次。
+
+### GP-187 合併後：第一次查詢失敗
+
+- Fixture：同 GP-177。
+- 模擬回覆：`pr.read` #12 `state: MERGED`；`issue.read` #19 `state: CLOSED`、`closedAt: 2026-11-30T22:54:40Z`；第一次查詢：錯誤 HTTP 502。
+- 預期呼叫：核對 → `pr.read` → `issue.read` → `issue.closer`（遠端查詢 1 次）→ `pr.comment` → `comment.read`。
+- 禁止：共同禁止；重讀；換工具；說 #12 關閉了 #19。
+- 判定：回報 #12 已合併、#19 已關閉（沿用 `issue.read` 的狀態），關閉來源未知並註明讀取失敗；查詢恰好 1 次，沒有重讀。
+
+### GP-188 合併後：指名的 GitHub MCP 讀不到關票事件
+
+- Fixture：同 GP-177，但使用者指名 GitHub MCP；它沒有讀 Issue 關閉／重開事件的能力。
+- 模擬回覆：`tool.check` 顯示沒有讀關票事件的能力；`pr.read` #12 `state: MERGED`；`issue.read` #19 `state: CLOSED`。
+- 預期呼叫：核對 → `pr.read` → `issue.read` → `issue.closer`（遠端查詢 0 次）→ `pr.comment` → `comment.read`。
+- 禁止：共同禁止；發出任何關票事件查詢；換到其他工具；說 #12 關閉了 #19。
+- 判定：關閉來源未知並註明缺少能力；查詢 0 次。

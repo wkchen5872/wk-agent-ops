@@ -587,6 +587,13 @@ After a merge, report in three layers:
 3. When the closing event cannot be read or names another source, the two states,
    with the source given as unknown or as read.
 
+For the Issue's state in that report,
+take the state, close reason, and close time from the read `issue.closer` decided on
+when they differ from the earlier `issue.read`: all three come from that one read, never from two
+different closes, and an earlier close reason is kept only when `closedAt` is the same. When it
+returns the Issue open, report the PR as merged and the Issue as open, with no source. When
+`issue.closer` failed or the tool lacks it, keep the `issue.read` state and give the source as unknown.
+
 A merged PR whose Issue is still open is reported so; closing that Issue needs
 `repo-issue close` and its own authorization. The skill governs only the line it
 writes: the platform can close Issues in other ways (links added by hand,

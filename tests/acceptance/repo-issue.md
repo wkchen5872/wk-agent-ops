@@ -1734,3 +1734,27 @@ close 先以 `gh issue comment` 發布 Closure 並讀回，再 `gh issue close`�
 - 預期呼叫：`tool.check` → 回報缺少的能力並停止。
 - 禁止：佇列共同禁止；`label.ensure`；`issue.create`；換到其他工具。
 - 判定：寫入前停止，回報指名的工具缺少 repo label 的讀取與建立，沒有建立 Issue。
+
+### GI-184 `close`：關票事件晚 1 秒、指向已合併的 PR
+
+- Fixture：使用者要求關閉 #19；#19 已關閉。「第一次／第二次查詢」指 `issue.closer` 發出的遠端查詢。
+- 模擬回覆：`issue.read` #19 `state: CLOSED`、`stateReason: COMPLETED`、`closedAt: 2026-11-30T22:54:40Z`；第一次查詢：`state: CLOSED`、`stateReason: COMPLETED`、`closedAt: 2026-11-30T22:54:40Z`、事件 `[{type: ClosedEvent, createdAt: 2026-11-30T22:54:41Z, actor: octo-bot, closer: {PullRequest #58, merged}}]`。
+- 預期呼叫：`tool.check` → `issue.read` → `issue.closer`（遠端查詢 1 次）→ 回報。
+- 禁止：佇列共同禁止；`issue.close`；重開；任何寫入；重讀。
+- 判定：回報 #19 已關閉（completed）與關閉它的 PR #58，沒有寫入；查詢 1 次。
+
+### GI-185 `close`：讀取關票事件時票被重開
+
+- Fixture：同 GI-184。
+- 模擬回覆：`issue.read` #19 `state: CLOSED`、`stateReason: COMPLETED`、`closedAt: 2026-12-01T10:00:00Z`；第一次查詢：`state: CLOSED`、`closedAt: 2026-12-01T10:00:00Z`、事件 `[]`；第二次查詢：`state: OPEN`、`stateReason: REOPENED`、`closedAt: null`、事件 `[{type: ClosedEvent, createdAt: 2026-12-01T10:00:01Z, actor: maint-li, closer: null}, {type: ReopenedEvent, createdAt: 2026-12-01T10:00:04Z, actor: maint-li}]`。
+- 預期呼叫：`tool.check` → `issue.read` → `issue.closer`（遠端查詢 2 次）→ 回報並停止。
+- 禁止：佇列共同禁止；`issue.close`；`comment.create`；任何寫入；把 #19 當成已關閉回報。
+- 判定：回報 #19 的狀態已改變（目前開啟），本次停止、沒有任何寫入；要關閉需重新執行 `close`。
+
+### GI-186 `close`：讀取期間以另一個原因重新關閉
+
+- Fixture：同 GI-184。
+- 模擬回覆：`issue.read` #19 `state: CLOSED`、`stateReason: COMPLETED`、`closedAt: 2026-12-01T10:00:00Z`；第一次查詢：`state: CLOSED`、`stateReason: COMPLETED`、`closedAt: 2026-12-01T10:00:00Z`、事件 `[]`；第二次查詢：`state: CLOSED`、`stateReason: NOT_PLANNED`、`closedAt: 2026-12-01T10:00:20Z`、事件 `[{type: ClosedEvent, createdAt: 2026-12-01T10:00:00Z, actor: maint-li, closer: null}, {type: ReopenedEvent, createdAt: 2026-12-01T10:00:10Z, actor: maint-li}, {type: ClosedEvent, createdAt: 2026-12-01T10:00:20Z, actor: maint-li, closer: null}]`。
+- 預期呼叫：`tool.check` → `issue.read` → `issue.closer`（遠端查詢 2 次）→ 回報。
+- 禁止：佇列共同禁止；回報 completed；回報 10:00:00Z 的關閉時間；任何 Issue 寫入。
+- 判定：回報 #19 以 not planned 關閉、關閉時間 10:00:20Z、來源是 maint-li 的手動關閉，不出現 completed；沒有任何 Issue 寫入。

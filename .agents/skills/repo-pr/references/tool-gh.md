@@ -62,17 +62,57 @@ gh issue view <number> -R <host>/<owner>/<repo> --json body,url,state,stateReaso
 
 ### `issue.closer`
 
-Read the closing event behind the Issue's current closed state. Take the last of the Issue's
-close and reopen events: it counts only when it is a `ClosedEvent`, no `ReopenedEvent` follows
-it, and its `createdAt` equals the Issue's `closedAt`; its `closer` (a pull request, a commit, or
-none for a close by hand, with `actor` the account) is the source. When no event meets that, or
-the read fails, the result is unknown — never an earlier event. Linked pull requests
+Read the closing event behind the Issue's current closed state. One query returns the Issue's
+`state`, `stateReason`, `closedAt`, and its last close and reopen events. In that one reply, the
+last of those events counts only when all three hold:
+
+1. the Issue is `CLOSED` and has a `closedAt`;
+2. that last event is a `ClosedEvent`, so no `ReopenedEvent` follows it;
+3. its `createdAt` is not earlier than the Issue's `closedAt` and at most 5 seconds later.
+
+Its `closer` (a pull request, a commit, or none for a close by hand, with `actor` the account) is
+the source. An event earlier than `closedAt` never counts: it is what a lagging timeline leaves
+from an earlier close, after a reopen and a new close moved `closedAt` past it. When no event
+meets all three, the source is unknown — never an earlier event. Linked pull requests
 (`closedByPullRequestsReferences`) are not closing events and are not used.
+
+Measured 2026-12-01 (one sample, a merge with `- Closes #7`): `closedAt` 22:54:40Z and the
+`ClosedEvent` naming the pull request 22:54:41Z; a read right after the merge returned no events,
+a later read returned the event. GitHub documents no order or bound between the two fields. The
+lower bound is what stops a stale event; the 5-second upper bound only keeps a far-off,
+unexplained event from passing.
+
+Accepted limit: a stale event still passes when a reopen and a new close both fall inside its
+recording delay and the timeline shows neither. Pull request #12 closes the Issue at 10:00:00, it
+is reopened at 10:00:01 and closed by hand at 10:00:02, and the pull request's event, recorded
+late at 10:00:03, is the only one returned: 10:00:03 is one second after `closedAt`, the same as a
+normal close, so pull request #12 is reported as the source. This is an accepted limit: the user
+chose it on 2026-12-01, since it changes only the source named in a report and triggers no write.
+
+One `issue.closer` sends at most two queries.
+Only when the read succeeds, the Issue is `CLOSED`, and no event counts, run the same query once more
+after about 5 seconds; only the second reply decides — its state, close reason, close time, and
+events — and nothing from the first is used.
+About 5 seconds is a bounded wait, not a measurement: all that was measured is that an immediate
+read was empty and a later one was not. A failed read is not repeated; a failed second query also
+gives an unknown source, and there is never a third.
+
+| First query | Then |
+|---|---|
+| Succeeds, `CLOSED`, an event counts | Use it; no second query |
+| Succeeds, `CLOSED`, no event counts (none returned, the last is a reopen, or its time is outside the window) | Wait about 5 seconds, run the same query once more, and decide on the second reply alone |
+| Succeeds, not `CLOSED` | No second query; return that state with no source |
+| Fails (an error, a timeout, an incomplete reply) | No second query; the source is unknown and the failure is reported |
+
+The result carries the `state`, `stateReason`, and `closedAt` of the reply it was decided on; the
+source (a pull request, a commit, the account of a manual close, or unknown); and, when unknown,
+why (no qualifying event, or a failed read). It only reads, so the second query does not break the
+rule against resending a write whose result is unknown.
 
 ```bash
 gh api graphql --hostname <host> -F owner=<owner> -F name=<repo> -F number=<number> -f query='
 query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){issue(number:$number){
-  state closedAt
+  state stateReason closedAt
   timelineItems(itemTypes:[CLOSED_EVENT,REOPENED_EVENT], last:20){nodes{__typename
     ...on ClosedEvent{createdAt actor{login} closer{__typename ...on PullRequest{number url} ...on Commit{oid url}}}
     ...on ReopenedEvent{createdAt}}}

@@ -51,11 +51,18 @@ Capability: read one Issue's body, state, close reason, and close time. Paramete
 
 ### `issue.closer`
 
-Capability: read an Issue's close and reopen events with the closing source of each close, so the
-event behind the current closed state can be chosen (the last event, a close, with no reopen after
-it, at the Issue's `closedAt`). Parameters: `owner`, `repo`, `issue_number`. The official server
-(v2.3.0) has no timeline or events tool; its `issue_read` `closed_by_pull_requests` lists linked
-pull requests, which is not a closing event. Without the capability the result is unknown.
+Capability: in one reply, read an Issue's state, close reason, and close time with its close and
+reopen events and the closing source of each close, so the event behind the current closed state
+can be chosen: the last event, a close with no reopen after it, whose time is
+not earlier than the Issue's `closedAt` and at most 5 seconds later.
+An event earlier than `closedAt` never counts, and no earlier event is used instead. Only when a
+read succeeds, the Issue is closed, and no event counts is the same read made once more, after
+about 5 seconds; only the second reply decides, a failed read is not repeated, and there is never
+a third. The result carries the state, close reason, and close time of the reply it was decided
+on. Parameters: `owner`, `repo`, `issue_number`. The official server (v2.3.0) has no timeline or
+events tool; its `issue_read` `closed_by_pull_requests` lists linked pull requests, which is not a
+closing event. Without the capability, send no query: the result is unknown and the missing
+capability is reported.
 
 ### `pr.create`
 

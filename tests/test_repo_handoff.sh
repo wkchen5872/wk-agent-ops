@@ -2005,5 +2005,34 @@ grep -qF 'only when the label is added at creation' <<<"$cr3" && grep -qF 'only 
   && ok "create checks label-at-creation and label-after-blockers separately" || bad "create checks label-at-creation and label-after-blockers separately"
 grep -qF 'needs no label capability' <<<"$cr3" && ok "create with no label still needs no label capability" || bad "create with no label still needs no label capability"
 
+echo "CETT closing-event time tolerance (closing-event-time-tolerance)"
+# Behavior: the closing event counts within a one-way window, and a read without one is repeated once.
+for f in "$ISSUE_GH" "$PR_GH"; do
+  n="$(basename "$(dirname "$(dirname "$f")")") tool-gh.md issue.closer"
+  sec="$(ref_action "$f" issue.closer)"
+  grep -qF 'not earlier than the Issue'"'"'s `closedAt` and at most 5 seconds later' <<<"$sec" && ok "$n counts an event not earlier than closedAt and at most 5 seconds later" || bad "$n counts an event not earlier than closedAt and at most 5 seconds later"
+  grep -qF 'equals the Issue'"'"'s `closedAt`' <<<"$sec" && bad "$n no longer requires the event time to equal closedAt" || ok "$n no longer requires the event time to equal closedAt"
+  grep -qE '±|either side|before or after' <<<"$sec" && bad "$n has no two-way window" || ok "$n has no two-way window"
+  grep -qF 'An event earlier than `closedAt` never counts' <<<"$sec" && ok "$n rejects an event earlier than closedAt" || bad "$n rejects an event earlier than closedAt"
+  grep -qF 'Only when the read succeeds, the Issue is `CLOSED`, and no event counts' <<<"$sec" && grep -qF 'run the same query once more' <<<"$sec" && grep -qF 'only the second reply decides' <<<"$sec" \
+    && ok "$n repeats the query once only for a closed Issue with no qualifying event, and the second reply decides" || bad "$n repeats the query once only for a closed Issue with no qualifying event, and the second reply decides"
+  grep -qF 'A failed read is not repeated' <<<"$sec" && grep -qF 'never a third' <<<"$sec" && ok "$n does not repeat a failed read and never reads a third time" || bad "$n does not repeat a failed read and never reads a third time"
+  grep -qF 'state stateReason closedAt' <<<"$sec" && ok "$n queries stateReason" || bad "$n queries stateReason"
+  grep -qF 'carries the `state`, `stateReason`, and `closedAt` of the reply it was decided on' <<<"$sec" && ok "$n returns the state, reason, and close time it decided on" || bad "$n returns the state, reason, and close time it decided on"
+  grep -qF '10:00:03' <<<"$sec" && grep -qF 'accepted limit' <<<"$sec" && ok "$n states the accepted limit with its example" || bad "$n states the accepted limit with its example"
+  grep -qF '2026-12-01' <<<"$sec" && grep -qF 'not a measurement' <<<"$sec" && ok "$n records the measurement and that the wait is not one" || bad "$n records the measurement and that the wait is not one"
+done
+for f in "$ISSUE_MCP" "$PR_MCP"; do
+  n="$(basename "$(dirname "$(dirname "$f")")") tool-github-mcp.md issue.closer"
+  sec="$(ref_action "$f" issue.closer)"
+  grep -qF 'not earlier than the Issue'"'"'s `closedAt` and at most 5 seconds later' <<<"$sec" && ok "$n uses the same time rule" || bad "$n uses the same time rule"
+  grep -qF 'Without the capability, send no query' <<<"$sec" && grep -qF 'the result is unknown' <<<"$sec" && ok "$n sends no query without the capability and the result is unknown" || bad "$n sends no query without the capability and the result is unknown"
+done
+grep -qF 'take the state, close reason, and close time from the read `issue.closer` decided on' "$PS" && ok "repo-pr takes the Issue state from the read issue.closer decided on" || bad "repo-pr takes the Issue state from the read issue.closer decided on"
+grep -qF 'take the state, close reason, and close time from the read `issue.closer` decided on' <<<"$(issue_op close)" && ok "repo-issue close takes the Issue state from the read issue.closer decided on" || bad "repo-issue close takes the Issue state from the read issue.closer decided on"
+grep -qF 'report that the state changed, stop, and write nothing' <<<"$(issue_op close)" && ok "repo-issue close stops and writes nothing when issue.closer returns the Issue open" || bad "repo-issue close stops and writes nothing when issue.closer returns the Issue open"
+# Regression (passes before and after): the two gh sections stay identical.
+[[ -n "$(ref_action "$ISSUE_GH" issue.closer)" && "$(ref_action "$ISSUE_GH" issue.closer)" == "$(ref_action "$PR_GH" issue.closer)" ]] && ok "the two tool-gh.md issue.closer sections are identical" || bad "the two tool-gh.md issue.closer sections are identical"
+
 echo
 [[ $fail -eq 0 ]] && { echo "PASS"; exit 0; } || { echo "FAIL"; exit 1; }

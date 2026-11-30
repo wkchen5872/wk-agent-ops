@@ -766,6 +766,10 @@ evidence:
   be read — only pull requests linked to close the Issue, say — report the state
   and reason without naming a source; an earlier close that was later reopened is
   never the source. An Issue a merged pull request closed needs no Issue Closure.
+  Then take the state, close reason, and close time from the read `issue.closer` decided on
+  (an earlier close reason is kept only when `closedAt` is the same). When it returns the Issue
+  open, report that the state changed, stop, and write nothing: this run does not close it on the
+  earlier reading; run `close` again to judge the Issue afresh.
 
 ### Step 5 — Post the Closure and read it back
 
