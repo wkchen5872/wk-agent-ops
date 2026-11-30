@@ -1740,6 +1740,13 @@ for f in "$ISSUE_SKILL/SKILL.md" "$PR_SKILL/SKILL.md"; do
   grep -qxF '`git config remote.<name>.gh-resolved base` — removes the question next time.' "$f" && bad "$n does not offer a default repository unconditionally" || ok "$n does not offer a default repository unconditionally"
   grep -qF 'A default does not confirm a host' "$f" && ok "$n says a default does not confirm a host" || bad "$n says a default does not confirm a host"
 done
+# codex-ssh-includes-r03/F-02: only reason=several-repositories is removed by recording one default.
+for f in "$ISSUE_SKILL/SKILL.md" "$PR_SKILL/SKILL.md"; do
+  n="${f#"$COMMON"/skills/}"
+  grep -qF 'When the question comes from several repositories (`status=ambiguous`)' "$f" && bad "$n does not tie the default-repository advice to every ambiguity" || ok "$n does not tie the default-repository advice to every ambiguity"
+  grep -qF 'Only for `reason=several-repositories`' "$f" && ok "$n limits the default-repository advice to several-repositories" || bad "$n limits the default-repository advice to several-repositories"
+  grep -qF 'For any other reason' "$f" && ok "$n keeps asking for other reasons" || bad "$n keeps asking for other reasons"
+done
 grep -qF '`Match`、`Include`' "$DOC" && bad "repo-handoff.md no longer says any Include leaves the host unconfirmed" || ok "repo-handoff.md no longer says any Include leaves the host unconfirmed"
 grep -qF '全域範圍的 `Include`' "$DOC" && ok "repo-handoff.md says a global-scope Include is followed" || bad "repo-handoff.md says a global-scope Include is followed"
 grep -qF '專案規則中寫明 repo' "$DOC" && ok "repo-handoff.md names the project-rules way" || bad "repo-handoff.md names the project-rules way"

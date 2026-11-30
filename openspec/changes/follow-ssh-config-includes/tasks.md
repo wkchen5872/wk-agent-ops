@@ -73,3 +73,11 @@
   測試要求：`tests/test_repo_handoff.sh` 新增對應斷言，Red 為修改前失敗；共用區塊仍逐位元相同。
 - [x] 5.3 重跑 `bash scripts/skills/install.sh`、3.3 的完整檢查與 3.4 的 `openspec validate`（含 `--strict`）。
 
+## 6. 修正：第 3 輪審查（codex-ssh-includes-r03）
+
+- [x] 6.1 F-01：唯讀的非空 `GLOBIGNORE` 之下，先以不受 `GLOBIGNORE` 過濾的內建 `compgen -G` 判斷是否對到任何檔案（只用它的結果代表「有或沒有」，不用它的輸出當檔名）：沒有對到就視為沒有引入並繼續；有對到才無法確認。`compgen` 不是內建時無法確認。這讓 delta spec 的「System default configuration」與「Wildcard that matches nothing」在唯讀設定下也成立。
+  測試要求：`tests/test_repo_resolver.sh` 新增唯讀設定下的系統預設形狀（預期已確認）與「只對到會被隱藏的檔案」（預期無法確認）；Red 為修改前前者失敗；C-187 更新。
+- [x] 6.2 F-02：兩份 `SKILL.md` 只在 `reason=several-repositories` 時提到設定預設 repo；其他原因（衝突的預設、對到多個候選、無法解析的 remote）列出候選並詢問，`host_confirmed=no` 時建議寫明 repo（C-186、C-188）。
+  測試要求：`tests/test_repo_handoff.sh` 新增對應斷言，Red 為修改前失敗；共用區塊仍逐位元相同。
+- [x] 6.3 重跑 `bash scripts/skills/install.sh`、3.3 的完整檢查與 3.4 的 `openspec validate`（含 `--strict`）。
+

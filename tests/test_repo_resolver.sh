@@ -494,6 +494,13 @@ w "$C/benv" "readonly GLOBIGNORE='*.bak'\n"; RES_ENV="BASH_ENV=$C/benv" ic "a re
 [[ "$OUT" != *readonly* && "$(val status)" == resolved ]] && ok "a read-only GLOBIGNORE causes no shell error" || bad "a read-only GLOBIGNORE causes no shell error ($(val status) rc=$RC)"
 w "$C/benv" "readonly GLOBIGNORE=''\n"; RES_ENV="BASH_ENV=$C/benv" ic "a read-only empty GLOBIGNORE filters nothing" "$WK" "$YES"
 [[ "$OUT" != *readonly* ]] && ok "a read-only empty GLOBIGNORE causes no shell error" || bad "a read-only empty GLOBIGNORE causes no shell error"
+# codex-ssh-includes-r03/F-01: under a read-only non-empty GLOBIGNORE, a wildcard that provably
+# matches nothing still includes nothing (the system default shape stays confirmed); any match,
+# even one GLOBIGNORE would hide, leaves the host unconfirmed.
+newc; mkdir -p "$C/s/ssh_config.d"; w "$C/s/ssh_config" "Include $C/s/ssh_config.d/*\n$SYSDEF"
+w "$C/benv" "readonly GLOBIGNORE='*.bak'\n"; RES_ENV="BASH_ENV=$C/benv" ic "system default shape with an empty directory under a read-only GLOBIGNORE" "$GH" "$YES"
+newc; w "$C/inc/d/x.bak" "$WORK"; w "$C/u/config" "Include $C/inc/d/*\n"
+w "$C/benv" "readonly GLOBIGNORE='*.bak'\n"; RES_ENV="BASH_ENV=$C/benv" ic "a match that a read-only GLOBIGNORE would hide leaves the host unconfirmed" "$WK" "$WNO"
 newc; w "$C/inc/a.conf" 'IdentitiesOnly yes\n'; w "$C/inc/work.conf" "$WORK"; w "$C/u/config" "Include $C/inc/a.conf $C/inc/work.conf\n"
 w "$C/benv" "IFS=:\n"; RES_ENV="BASH_ENV=$C/benv" ic "two paths on one line are split on blanks whatever IFS a startup file set" "$WK" "$YES"
 # expand_glob restores the caller's options, GLOBIGNORE and set -f, and a read-only GLOBIGNORE

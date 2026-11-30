@@ -172,26 +172,33 @@ follow_include() {
 # set -f so Host patterns are never expanded); no match gives an empty list. The component holds no
 # blank (it was split on blanks), so it is not word-split. The matching rules are fixed whatever a
 # startup file (BASH_ENV) set: * and ? skip hidden names, case counts, no extended patterns, no
-# GLOBIGNORE; the caller's options and GLOBIGNORE are restored. Fails, changing nothing, when a
-# read-only non-empty GLOBIGNORE would filter matches: it cannot be lifted, and what it hides cannot be told.
+# GLOBIGNORE; the caller's options and GLOBIGNORE are restored. A read-only non-empty GLOBIGNORE
+# cannot be lifted and would hide matches: then only "no match at all" is settled (compgen -G is not
+# filtered by GLOBIGNORE and is used for that answer alone), and any match fails.
 expand_glob() {
-  local noglob=0 gi_set=0 gi="" o on=""
+  local noglob=0 gi_set=0 gi="" o on="" ro=0 rc=0
   [[ $- == *f* ]] && noglob=1
   # Saved before GLOBIGNORE is touched: unsetting it turns dotglob off.
   for o in nullglob failglob dotglob nocaseglob extglob; do shopt -q "$o" && on="$on $o"; done
   if [[ -n "${GLOBIGNORE+x}" ]]; then
     gi="$GLOBIGNORE"
     if unset GLOBIGNORE 2>/dev/null; then gi_set=1
-    elif [[ -n "$gi" ]]; then return 1; fi   # read-only; an empty one filters nothing
+    elif [[ -n "$gi" ]]; then ro=1; fi   # read-only; an empty one filters nothing
   fi
   shopt -u failglob dotglob nocaseglob extglob; shopt -s nullglob
   set +f
-  G_FILES=("$1"/$2)
+  G_FILES=()
+  if [[ $ro -eq 0 ]]; then
+    G_FILES=("$1"/$2)
+  elif [[ "$(type -t compgen)" != builtin ]] || compgen -G "$1/$2" >/dev/null; then
+    rc=1
+  fi
   [[ $noglob -eq 1 ]] && set -f
   [[ $gi_set -eq 1 ]] && GLOBIGNORE="$gi"   # setting it may turn dotglob on; the loop below decides
   for o in nullglob failglob dotglob nocaseglob extglob; do
     if [[ " $on " == *" $o "* ]]; then shopt -s "$o"; else shopt -u "$o"; fi
   done
+  return $rc
 }
 
 # dir_state <dir>: 0 when every component is a directory that can be entered, 2 when one is provably

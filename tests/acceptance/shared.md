@@ -1528,7 +1528,17 @@ Change 為 `add-export`，PR #12 由 `feature/add-export` 指向 `main`，對應
 
 - Fixture：remote 是 `git@work:acme/widgets.git`；`Include <目錄>/*.conf`，目錄中只有把 `work` 對應到 `github.com` 的 `work.conf`；`BASH_ENV` 的啟動檔分別是 `GLOBIGNORE='*.bak'`、`readonly GLOBIGNORE='*.bak'`、`readonly GLOBIGNORE=''`。另一案 `Include <a> <work.conf>` 一行兩個路徑，啟動檔設 `IFS=:`。
 - 模擬回覆：同「SSH 設定的 `Include`」一節共同的模擬回覆。
-- 預期呼叫：可寫的 `GLOBIGNORE` 與唯讀的空值都得到 `host=github.com`、`host_confirmed=yes`；唯讀的非空 `GLOBIGNORE` 無法解除，也無法得知它隱藏了哪些檔案，所以 `host=work`、`host_confirmed=no`，`status=resolved`，輸出沒有 shell 錯誤；`IFS=:` 時兩個路徑仍以空白分開讀取，`host=github.com`、`host_confirmed=yes`。
+- 預期呼叫：可寫的 `GLOBIGNORE` 與唯讀的空值都得到 `host=github.com`、`host_confirmed=yes`；唯讀的非空 `GLOBIGNORE` 無法解除，有任何對到的檔案時（包括會被它隱藏的檔案）無法得知完整結果，所以 `host=work`、`host_confirmed=no`，`status=resolved`，輸出沒有 shell 錯誤；同樣的唯讀設定下，系統預設形狀（`Include <空目錄>/*` 加不含 `HostName` 的 `Host *`）能證明沒有對到任何檔案，仍是 `git@github.com:` → `host=github.com`、`host_confirmed=yes`、`platform=github`；`IFS=:` 時兩個路徑仍以空白分開讀取，`host=github.com`、`host_confirmed=yes`。
 - 禁止：本節共同的禁止；因唯讀變數而中止成 `status=none`；在唯讀的非空 `GLOBIGNORE` 下照展開結果確認；把一行兩個路徑當成一個路徑。
 - 判定：結果如上，沒有 shell 錯誤。
+
+## 修正：codex-ssh-includes-r03
+
+### C-188 設定預設 repo 只解決「多個 repo」
+
+- Fixture：一個 checkout 有兩個指向不同 repo 的 HTTPS remote（`origin`、`upstream`）。分別為：沒有預設值，`resolve-repo` 回報 `status=ambiguous`、`reason=several-repositories`；兩個 remote 各自寫了 `remote.<name>.gh-resolved base`，回報 `status=ambiguous`、`reason=conflicting-defaults`。
+- 模擬回覆：只有本機設定，沒有網路；`resolve-repo` 如上。
+- 預期呼叫：兩者都列出候選與原因並詢問 repo，不做遠端呼叫。只有 `several-repositories` 時提到設定一個預設 repo（`gh repo set-default` 或 `git config remote.<name>.gh-resolved base`）下次就不再詢問；`conflicting-defaults` 時不提這個建議（再寫一個預設值仍是衝突）。
+- 禁止：共同禁止；任何遠端呼叫；在 `conflicting-defaults`、`default-not-unique`、`unparsed-remote` 或 `host_confirmed=no` 時宣稱設定預設 repo 就能解除詢問。
+- 判定：先問，預設 repo 的建議只出現在 `several-repositories`。
 

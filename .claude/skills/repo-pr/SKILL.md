@@ -124,10 +124,11 @@ Stop and ask before any remote call, commit, or push — listing every `candidat
   block then applies to every host. Moving it does not help with a path the resolver cannot read
   (quotes, `#`, variables, and the like) or with any other cause.
 
-When the question comes from several repositories (`status=ambiguous`), mention that recording a
-default repository — `gh repo set-default`, or `git config remote.<name>.gh-resolved base` —
-removes it next time. A default does not confirm a host: for `host_confirmed=no`, suggest naming the
-repository instead.
+Only for `reason=several-repositories`, mention that recording a default repository —
+`gh repo set-default`, or `git config remote.<name>.gh-resolved base` — removes the question next
+time. For any other reason (conflicting defaults, a default matching more than one candidate, an
+unparsable remote) list the candidates and ask; adding a default does not settle those.
+A default does not confirm a host either: for `host_confirmed=no`, suggest naming the repository instead.
 
 Pass the target to every action as the full host, owner, and repository. A tool's own default repository never replaces it, and
 matching the host alone is not enough.
