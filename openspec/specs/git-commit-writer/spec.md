@@ -185,14 +185,7 @@ model from Pi's runtime state".
 - **THEN** it does not use that value as the model
 
 ### Requirement: Emit tool attribution and model metadata
-The commit writer SHALL end each generated commit message with a
-`Co-Authored-By` trailer naming the executing tool, immediately followed by an
-`AI-Assisted-By` trailer when the primary assisting model is known. When unknown,
-the entire model trailer SHALL be omitted and the omission reported. It SHALL append an
-email only when the tool has an officially verified mapping: Codex maps to
-`noreply@openai.com`, and Claude Code maps to `noreply@anthropic.com`. An
-unmapped tool MUST retain its tool name without an email and MUST NOT receive a
-guessed provider address.
+The commit writer SHALL end each generated commit message with a `Co-Authored-By` trailer naming the executing tool, immediately followed by an `AI-Assisted-By` trailer when the primary assisting model is known, unless a valid repository trailer override replaces them. When unknown, the entire model trailer SHALL be omitted and the omission reported. It SHALL append an email only when the tool has an officially verified mapping: Codex maps to `noreply@openai.com`, and Claude Code maps to `noreply@anthropic.com`. An unmapped tool MUST retain its tool name without an email and MUST NOT receive a guessed provider address.
 
 #### Scenario: Codex uses a verified mapping
 - **WHEN** `tool_name` is `Codex` and `assisting_model` is `GPT-5.6 Sol`
@@ -211,6 +204,14 @@ guessed provider address.
 - **THEN** the trailers are `Co-Authored-By: Antigravity` and
   `AI-Assisted-By: <assisting model>`
 - **AND** no email address is invented
+
+#### Scenario: Repository override adds a line
+- **WHEN** `docs/agent-trailers.md` holds the two attribution lines and a literal third line `Team: platform`, and a Claude Code root session commits
+- **THEN** the message ends with `Co-Authored-By: Claude Code <noreply@anthropic.com>`, `AI-Assisted-By: <assisting model>`, and `Team: platform`, in the template's order
+
+#### Scenario: Invalid override
+- **WHEN** the override template has no `AI-Assisted-By` line
+- **THEN** the commit uses the default trailers and the writer reports that the override was ignored and why
 
 ### Requirement: Commit references identify confirmed directly addressed GitHub work
 The writer skill and provider-native commit agents SHALL include confirmed GitHub Issues and PRs directly addressed by the staged work in a single `Refs: ...` line before attribution trailers. They MUST exclude background references and dependencies unless independently confirmed as directly addressed. Unknown or conflicting associations SHALL be omitted with a reported reason, without blocking an otherwise authorized commit.
@@ -307,7 +308,7 @@ In Pi the writer SHALL use `Pi` as `tool_name` and SHALL write `Co-Authored-By: 
 - **THEN** the co-author trailer is exactly `Co-Authored-By: Pi`
 
 ### Requirement: A delegated commit agent records itself in a Committed-By trailer
-When a delegated commit agent executes the commit, the message SHALL keep the root-session `Co-Authored-By` and `AI-Assisted-By` trailers unchanged and SHALL add `Committed-By: <agent name> (<model>)` right after them. Delegated commit agents are the provider-native `git-commit-writer-agent` (Claude Code or Codex) and the portable skill in a Pi subagent, named `git-commit-writer`. A `Refs:` line SHALL stay before all attribution trailers.
+When a delegated commit agent executes the commit, the message SHALL keep the root-session attribution trailer unchanged and SHALL add `Committed-By: <agent name> (<model>)` right after its last line. Delegated commit agents are the provider-native `git-commit-writer-agent` (Claude Code or Codex) and the portable skill in a Pi subagent, named `git-commit-writer`. A `Refs:` line SHALL stay before all attribution trailers.
 
 #### Scenario: Codex commit agent executes the commit
 - **WHEN** a Codex root session using `gpt-6.1-terra` delegates the commit to `git-commit-writer-agent`, whose definition uses `gpt-5.6-luna`
@@ -322,6 +323,10 @@ When a delegated commit agent executes the commit, the message SHALL keep the ro
 - **THEN** the commit has `Co-Authored-By: Codex <noreply@openai.com>` and `Committed-By: git-commit-writer-agent (gpt-5.6-luna)` with no `AI-Assisted-By`
 - **AND** the omitted root model is reported
 
+#### Scenario: Delegated commit with a repository override
+- **WHEN** the commit agent commits Issue #19's work in a repository whose override adds `Team: platform`
+- **THEN** the trailers are, in order, `Refs: #19`, the two attribution lines, `Team: platform`, and one `Committed-By` line
+
 ### Requirement: The Committed-By model is the agent's own
 The model in `Committed-By` SHALL be the delegated agent's own: the full ID from its runtime context, else its provider-native definition, and `PI_MODEL` in a Pi subagent. It MUST NOT come from `assisting_model` or a definition alias. When unknown, the trailer SHALL be `Committed-By: <agent name>` and the omission reported without blocking. The ban on inferring identity from a commit-only agent applies only to the root-session model.
 
@@ -335,11 +340,15 @@ The model in `Committed-By` SHALL be the delegated agent's own: the full ID from
 - **AND** the commit is not blocked and `assisting_model` is not copied into the trailer
 
 ### Requirement: A root-session commit has no Committed-By
-A commit executed by the root session itself, including the portable skill in Claude Code, Codex, Antigravity, or a Pi root session, MUST NOT add `Committed-By`; its trailers stay `Co-Authored-By` and the optional `AI-Assisted-By`.
+A commit executed by the root session itself, including the portable skill in Claude Code, Codex, Antigravity, or a Pi root session, MUST NOT add `Committed-By`; its trailers stay the attribution trailer alone, which by default is `Co-Authored-By` and the optional `AI-Assisted-By`.
 
 #### Scenario: Root session commits through the portable skill
 - **WHEN** a Claude Code root session runs the `git-commit-writer` skill itself without delegating
 - **THEN** the commit has only `Co-Authored-By` and `AI-Assisted-By`, with no `Committed-By`
+
+#### Scenario: Root session commits with a repository override
+- **WHEN** a root session commits in a repository whose override adds `Team: platform`
+- **THEN** the commit ends with the two attribution lines and `Team: platform`, with no `Committed-By`
 
 ### Requirement: A caller may supply the commit subject
 The skill and the provider-native agents SHALL accept an optional `subject` input and use it verbatim as the subject line, still writing the body and trailers. Without it the subject is derived as before. An empty subject or one over 72 characters SHALL be reported and replaced by a derived subject, without blocking the commit.

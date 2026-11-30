@@ -93,7 +93,7 @@ Every finding SHALL identify a concrete impact, requirement or location, evidenc
 - **AND** the reviewer records the fixing revision and validation evidence when resolving it
 
 ### Requirement: Reports use the review format and the PR reply entry
-Review reports SHALL follow the review format held by the review skill and SHALL be published through the pull request reply entry, which supplies the reply frame, native-tool operation checks, optional account restrictions, provenance, and ownership rules. An available configured gh or GitHub MCP SHALL perform PR operations without a custom identity script or blob. Each round SHALL record phase, revision, scope, verdict, checks, limits, findings, Next actions, shared Author and verified publication results. The reviewer MUST NOT overwrite others' records or invoke PR create or publish.
+Review reports SHALL follow the review format held by the review skill and SHALL be published through the pull request reply entry, which supplies the reply frame, native-tool operation checks, optional account restrictions, provenance, and ownership rules. An available configured gh or GitHub MCP SHALL perform PR operations without a custom identity script or blob. Each round SHALL record phase, revision, scope, verdict, checks, limits, findings, Next actions, the shared trailer and verified publication results. The reviewer MUST NOT overwrite others' records or invoke PR create or publish.
 
 #### Scenario: Publishing feedback
 - **WHEN** review feedback is ready and remote publication is authorized
@@ -187,6 +187,18 @@ The workflow SHALL accept a Change name, GitHub Issue URL or number, and an expl
 - **THEN** the workflow reports the missing selection or asks for clarification before reviewing an arbitrary target or writing remotely
 - **AND** it does not invent a Change, pick the first candidate, or require restoration of optional local records
 
+#### Scenario: Issue names its Change under References
+- **WHEN** the selected Issue's References contain `- OpenSpec change: add-export`
+- **THEN** the workflow resolves `add-export` from that line
+
+#### Scenario: Issue written in the earlier format
+- **WHEN** the selected Issue has an earlier-format Handoff block with `openspec-change: add-export`
+- **THEN** the workflow resolves `add-export` from that block
+
+#### Scenario: Issue only mentions a Change in passing
+- **WHEN** the selected Issue mentions `add-export` in prose and states no association for it
+- **THEN** the workflow does not take it as the Change and reports that the Issue has no resolvable Change
+
 ### Requirement: Review works with or without a PR
 A PR SHALL NOT be required to review a resolved Change. Without a corresponding PR, the workflow SHALL review the selected local content and return its findings and limits directly. A confirmed no-PR result SHALL be distinguished from unavailable PR discovery. Review MUST NOT create an Issue, PR or Work Item to satisfy its entry conditions.
 
@@ -259,7 +271,7 @@ For an identified PR, remote review invocation SHALL authorize a Review reply fo
 
 #### Scenario: PR review does not pass
 - **WHEN** a confirmed PR receives changes-required or blocked and publication is permitted
-- **THEN** github-pr reply appends the reviewed version, findings, checks and limits using the shared Handoff and Author frame
+- **THEN** github-pr reply appends the reviewed version, findings, checks and limits using the shared frame and trailer
 - **AND** the workflow reads back the specific report and does not modify the PR body or earlier comments
 
 #### Scenario: PR review passes or publication was excluded
@@ -271,32 +283,6 @@ For an identified PR, remote review invocation SHALL authorize a Review reply fo
 - **WHEN** reply is denied, unavailable, times out, or cannot be confirmed by readback
 - **THEN** the technical verdict remains recorded separately from publication status and the report is returned with the concrete limit
 - **AND** no blind duplicate reply or notification claiming confirmed publication is sent
-
-### Requirement: Implementer identity is verified from implementation Author context
-The workflow SHALL use relevant PR implementation or repair Author information to identify the implementing tool and Session. It MUST distinguish implementers from reviewers and the posting reviewer, native Session IDs from management IDs, and an unknown identity from a verified local target. Author metadata alone MUST NOT establish that a session is local or authorize arbitrary commands.
-
-#### Scenario: Implementer metadata is present
-- **WHEN** the PR implementation context names Co-Authored-By, AI-Assisted-By and SESSION-ID
-- **THEN** the workflow carries the applicable implementer identity into repair handoff and verifies any local tool's session mapping
-- **AND** it does not replace it with the newest review comment's Author or the current reviewer's identity
-
-#### Scenario: Identity is missing or ambiguous
-- **WHEN** Author is absent, SESSION-ID is null, multiple implementers remain plausible, or the identifier cannot be mapped locally
-- **THEN** the workflow reports the identity or locality limit and returns a transferable repair message
-- **AND** it does not guess an ID, treat a management ID as native, or message an unrelated session
-
-### Requirement: Confirmed PR feedback precedes local implementer notification
-After confirming a failed PR review, the workflow SHALL notify the verified local implementer through an available session tool, unless explicitly excluded. The message SHALL include review results, confirmed report URL, PR number and URL, reviewed version and required next action. If no verified local target or usable channel exists, the workflow SHALL return a transferable message and report delivery honestly. For a PR review, this publication prerequisite SHALL remain mandatory. An explicitly requested no-PR local handoff SHALL follow its separate requirement and MUST NOT be used to bypass failed or unconfirmed PR publication.
-
-#### Scenario: Local implementer is reachable
-- **WHEN** the report is confirmed and an available tool verifies the implementation session belongs to the local project context
-- **THEN** the workflow sends the repair message to that session without requiring the user to repeat the target
-- **AND** it records sent separately from read, repair started or repair completed
-
-#### Scenario: Implementer is remote or channel unavailable
-- **WHEN** the implementer is not on this machine or no available session mechanism can reach the verified target
-- **THEN** the workflow returns the complete handoff message and explains why direct notification was not performed
-- **AND** it does not upload transcripts, create a replacement agent or claim successful delivery
 
 ### Requirement: Each invocation ends after one review round
 The workflow SHALL perform one bounded round. Re-review SHALL resume on explicit request with new revision or evidence, verify fixes and affected behavior, and preserve prior reports and finding IDs. It MUST NOT edit the product, stage, commit, push, merge, archive, close Issues or PRs, or wait and poll autonomously for repair.
@@ -340,19 +326,64 @@ Local Review reports SHALL follow existing Work Item ownership and storage rules
 - **THEN** the report identifies its actual snapshot and the change in scope instead of declaring the new content passed
 
 ### Requirement: Explicit local repair handoff does not require a PR
-For a no-PR review, an explicit user request SHALL permit sending a saved local repair report to a verified implementer. The message SHALL identify the local report, reviewed snapshot, stable findings and next action without a fabricated PR URL. Default no-PR review SHALL NOT notify. Explicit notification exclusions SHALL remain binding, and PR publication failures MUST NOT enter this exception.
+Outside a handoff loop, with or without a PR, an explicit user request naming the session that receives the result SHALL permit sending one result message to that session. The message SHALL identify a report whose location is confirmed, the reviewed version, the verdict, stable findings and next action. Without a named session or a confirmed report location the workflow SHALL NOT notify. Notification exclusions SHALL remain binding, and PR publication failures MUST NOT enter this exception.
 
 #### Scenario: User requests a local handoff
-- **WHEN** the user explicitly asks to return local findings to an implementer and the report and local session mapping can be verified
-- **THEN** the workflow sends one local handoff with the report path and reviewed content evidence, recording sent separately from read or repair started
+- **WHEN** the user explicitly asks to return local findings to a session they name and the report is saved
+- **THEN** the workflow sends one message to that session with the report path and reviewed content evidence, recording sent separately from read or repair started
+
+#### Scenario: User names the session for a PR review
+- **WHEN** a PR review is published and read back and the user named the session that receives the result
+- **THEN** the workflow sends one message with the verdict, the confirmed report URL, the PR and the reviewed head
+
+#### Scenario: Named session and a passing result
+- **WHEN** the user named a session and the review passes
+- **THEN** the one message reports the pass and asks for no repair
+
+#### Scenario: Blocked by the reviewer's own environment
+- **WHEN** the user named a session and the review is blocked only because the reviewer lacks a test environment
+- **THEN** the one message reports the block and its cause and asks the recipient for no repair
 
 #### Scenario: No notification request or unverified author
-- **WHEN** no explicit handoff is requested, or the original implementer cannot be verified even though a publisher can
+- **WHEN** no handoff is requested, or the user asks to notify the implementer without naming a session
 - **THEN** the workflow sends no session message and returns the report or a transferable message as applicable
+
+#### Scenario: Named session cannot be reached
+- **WHEN** no available session tool can resolve the identifier exactly as the user gave it to one session
+- **THEN** the workflow returns the complete message and explains why it was not delivered
+- **AND** it does not convert the identifier to another kind, create a replacement agent or claim delivery
+
+#### Scenario: Named session together with an exclusion
+- **WHEN** the same request names a session and also says not to notify anyone
+- **THEN** the workflow points out the conflict, asks, and sends nothing until the user answers
+
+#### Scenario: Named session with a bare local-only request
+- **WHEN** the request asks for a local-only review and names a session without saying whether sending locally is allowed
+- **THEN** the workflow points out the conflict, asks, and sends nothing until the user answers
+
+#### Scenario: Skip GitHub but send to the named session
+- **WHEN** the request explicitly says not to post to GitHub but to send the result to a named session, and the local report is saved
+- **THEN** nothing is posted and the workflow sends one message with the local report path
+
+#### Scenario: PR lookup is unknown
+- **WHEN** the user named a session, did not ask to skip GitHub, the PR lookup failed so that neither a PR nor its absence is confirmed, and the local report is saved
+- **THEN** the workflow sends one message with the local report path that states the PR lookup is unknown, and it does not describe the result as a no-PR review or as published
+
+#### Scenario: Local report cannot be saved
+- **WHEN** the user named a session and local delivery is allowed, but the report cannot be saved or read back
+- **THEN** the workflow sends no session message, returns the report content to the user, and reports that there is no reliable report location
+
+#### Scenario: Notification excluded and no session named
+- **WHEN** the user says not to notify anyone and names no session
+- **THEN** the workflow sends nothing and does not ask
 
 #### Scenario: Restrictions or failed publication prevent sending
 - **WHEN** notification is excluded or an identified PR report is denied, times out or remains unconfirmed
 - **THEN** the workflow does not send a local repair handoff as a workaround
+
+#### Scenario: Named session while a loop is active
+- **WHEN** the user names a session for a Change that has an active handoff loop
+- **THEN** the workflow sends no message itself and the loop requirements decide the record, its status and the routing, unchanged
 
 ### Requirement: Deferred PR publication reconciles original review evidence
 A later request to post a local report SHALL verify the selected PR and compare its published content with the original review evidence before claiming coverage. It SHALL preserve the original report identity, provenance and baseline. Unverified differences MUST NOT inherit an earlier pass. Publication SHALL use existing github-pr reply and readback; creating a PR MUST NOT trigger automatic report publication.
@@ -441,7 +472,7 @@ A final-version review invoked by the completion workflow during PR delivery SHA
 - **AND** no `review` record is written, so the hook cannot treat it as a new pass
 
 ### Requirement: An active loop replaces direct implementer notification
-When a handoff loop is active for the reviewed Change, the workflow SHALL NOT discover, verify, or message the implementer itself; routing to the implementer is performed by the handoff hook from the review record. Without an active loop, existing implementer notification requirements remain unchanged.
+When a handoff loop is active for the reviewed Change, the workflow SHALL NOT message the implementer itself; routing to the implementer is performed by the handoff hook from the review record. Without an active loop, the workflow notifies only a session the user names.
 
 #### Scenario: Failed review inside a loop
 - **WHEN** a review with an active loop returns `changes-required` and the PR reply is confirmed
@@ -449,11 +480,38 @@ When a handoff loop is active for the reviewed Change, the workflow SHALL NOT di
 
 #### Scenario: Failed review without a loop
 - **WHEN** no `loop.yaml` exists for the Change
-- **THEN** the workflow follows the existing confirmed-PR-feedback and local-handoff requirements
+- **THEN** the workflow follows the named-session requirement and otherwise sends nothing
 
 ### Requirement: PR publication may be delegated to the PR agent
-The workflow SHALL be allowed to delegate its PR reply to the dedicated PR agent within the same review run, passing the full repository and PR target, the report path, the review ID, the reviewed version, and the reviewer's own identity. Publication evidence and readback requirements SHALL apply unchanged.
+The workflow SHALL be allowed to delegate its PR reply to the dedicated PR agent within the same review run, passing the full repository and PR target, the report path, the review ID, the reviewed version, and the reviewer's own tool and model. Publication evidence and readback requirements SHALL apply unchanged.
 
 #### Scenario: Delegated reply keeps the reviewer as Author
 - **WHEN** the reviewer delegates the reply to the PR agent
-- **THEN** the posted reply's Author identifies the reviewer session and model, not the PR agent's model
+- **THEN** the posted reply's trailer names the reviewer's tool and model, not the PR agent's model
+
+### Requirement: Review never locates an implementer from post metadata
+The workflow MUST NOT read an Issue or pull request post, including an earlier post's Author block, to identify an implementer session, and MUST NOT message a session it discovered itself. A review result SHALL reach the implementer through the published PR reply or the returned report, through the handoff hook when a loop is active, or through a session the user names.
+
+#### Scenario: Failed PR review without a loop or a named session
+- **WHEN** a confirmed PR receives `changes-required`, no loop is active, and the user named no session
+- **THEN** the workflow publishes and reads back the Review reply and sends no session message
+- **AND** its report gives the reply URL as the place the implementer reads the result
+
+#### Scenario: Earlier post still carries session identifiers
+- **WHEN** an implementation reply written in an earlier format contains `SESSION-ID`
+- **THEN** the workflow does not use it to select or notify a session
+
+### Requirement: Local review reports use the reply layout
+A review report saved locally, inside or outside a handoff loop, SHALL use the same Review layout as a pull request reply: the reviewed version or snapshot, review ID, verdict, findings under stable IDs, Verification and Next actions, ending with the reviewer's attribution trailer. It MUST NOT require a Handoff block, an Author block or session identifiers. Fields the Work Item convention asks of a local review record SHALL be kept.
+
+#### Scenario: Local review without a loop
+- **WHEN** a no-PR review saves its report
+- **THEN** the report has the snapshot baseline and fingerprint, stable finding IDs and the Work Item convention's scope fields, ends with the two trailer lines, and has no `## Author` or `SESSION-ID`
+
+#### Scenario: Loop review saves its report
+- **WHEN** a reviewer in a handoff loop saves the report its review record points to
+- **THEN** the report follows the same layout and its trailer follows the shared rules for that role
+
+#### Scenario: Local report is later posted to a PR
+- **WHEN** a saved local report is posted after its version is compared with the PR head
+- **THEN** it can be posted without removing session identifiers, because it has none

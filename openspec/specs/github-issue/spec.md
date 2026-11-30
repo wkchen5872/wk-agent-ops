@@ -31,7 +31,7 @@ The skill SHALL use explicitly selected Work Items and/or Changes before branch 
 - **THEN** the skill reports the unavailable source rather than silently switching to session-only creation
 
 ### Requirement: Session-only work does not require local tracking artifacts
-The skill SHALL allow creation from relevant session discussion without local tracking artifacts. New Handoff SHALL include only confirmed relevant associations and remain readable without associations. Legacy null fields SHALL remain supported. The skill MUST NOT create Work Items, Changes, branches or PRs to fill metadata. Unconfirmed ideas SHALL remain open questions.
+The skill SHALL allow creation from relevant session discussion without local tracking artifacts. A new Issue SHALL list only confirmed relevant associations and remain readable without any. The skill MUST NOT create Work Items, Changes, branches or PRs to fill metadata. Unconfirmed ideas SHALL remain open questions.
 
 #### Scenario: No local association exists
 - **WHEN** no source is specified and branch discovery finds no related Work Item or Change
@@ -43,7 +43,7 @@ The skill SHALL allow creation from relevant session discussion without local tr
 - **THEN** the skill asks for the missing subject before creating an Issue
 
 ### Requirement: Initial Issue prioritizes work content
-A new Issue SHALL begin with Handoff and, when Agent-assisted, end with the reduced shared Author. Pure human-direct content SHALL omit an empty Author section and Agent metadata. Goal SHALL explain the problem and result. Supported completion conditions SHALL use Acceptance criteria or another meaningful heading. Next actions SHALL state immediate continuation. Optional references and associations SHALL appear only when supported. Checkpoint SHALL appear when publishing a handoff state without dumping local logs.
+A new Issue SHALL open with its Goal, which explains the problem and result, and, when Agent-assisted, end with the shared trailer. Pure human-direct content SHALL carry no trailer or Agent metadata. Supported completion conditions SHALL use Acceptance criteria or another meaningful heading. Next actions SHALL state how the work continues. Optional references, dependencies and associations SHALL appear only when supported.
 
 #### Scenario: Sources include detailed implementation tasks
 - **WHEN** a Change contains a long tasks document
@@ -71,49 +71,37 @@ The skill SHALL rewrite its sources into one task a reader without them can act 
 - **THEN** the Issue explains the problem, impact, scope, completion conditions, and open questions in its own words
 - **AND** it contains no record-only metadata, no task-list numbering or groups copied from the source, and no decision the material does not contain
 
-### Requirement: Author identifies the current posting agent
-Agent-assisted Issue bodies and new comments SHALL use the reduced shared Author without mode or human-account fields. Pure human-direct content SHALL omit an empty Author section and Agent metadata. Agent posts SHALL include posting tool, known root-session model and separate SESSION-ID and XIRP-SESSION-ID with honest nulls and reported limits. Unknown models SHALL be omitted. Relayed authors SHALL be distinguished from publishers. Private paths and credential metadata MUST NOT be published.
-
-#### Scenario: Posting agent differs from source author
-- **WHEN** an agent summarizes a Work Item written by another agent
-- **THEN** Author identifies the current posting tool and known root-session model without claiming those identify all source authors
-
-#### Scenario: Current model is unavailable
-- **WHEN** the posting agent cannot establish its current model
-- **THEN** it does not infer a model from source records and reports the omitted AI-Assisted-By field
-
-#### Scenario: Issue operation creates new Author content
-- **WHEN** an agent creates an Issue or adds progress, Checkpoint or Closure content
-- **THEN** its Author has the posting tool, known model and independently populated native/Xirp IDs without mode or human-account labels
-- **AND** missing values follow existing omission/null rules without an account identity prompt
-
-#### Scenario: New comment follows a legacy Issue
-- **WHEN** an authorized update appends to an Issue whose body has the old mode and human-account fields
-- **THEN** the existing body remains unchanged and only the new comment uses the reduced Author format
-
-#### Scenario: Pure human Issue needs no metadata section
-- **WHEN** a human directly writes and publishes an Issue without Agent participation
-- **THEN** the Issue remains understandable without an Author heading or invented Agent fields
-
 ### Requirement: Existing Issue association is verified within the target repository
-The skill SHALL prefer an explicit Issue or verify candidate work associations and actual repository metadata, reading bodies and relevant comments. It SHALL reuse one confirmed work and resolve real ambiguity. Local Work Item IDs SHALL be source hints and SHALL NOT alone prove global identity or conflict. Legacy managed fields and null values SHALL remain readable.
+The skill SHALL prefer an explicit Issue or verify candidate work associations and actual repository metadata, reading bodies and relevant comments. It SHALL reuse one confirmed work and resolve real ambiguity. Local Work Item IDs SHALL be source hints and SHALL NOT alone prove global identity or conflict. A Change counts as an association only when a body or comment states it as a References line or in an earlier post's Handoff block.
 
 #### Scenario: Repeated create has one exact association
 - **WHEN** create finds one Issue for the same confirmed source identifiers
 - **THEN** it returns that Issue without creating another, rewriting the body, or silently adding a comment
+
+#### Scenario: Repeated create for a Change named under References
+- **WHEN** create runs for Change `add-export` and one Issue's References line names `add-export`
+- **THEN** it returns that Issue without creating another
+
+#### Scenario: Earlier Issue names the Change in a Handoff block
+- **WHEN** create runs for Change `add-export` and one existing Issue, written in the earlier format, names `add-export` in its Handoff block
+- **THEN** it returns that Issue without creating another and without rewriting its body
 
 #### Scenario: Several matches or conflicting identifiers
 - **WHEN** multiple Issues match or an Issue carries contradictory non-null source identifiers
 - **THEN** the skill reports the candidates or conflict and does not write until the target is resolved
 
 #### Scenario: Session-only candidates share null fields
-- **WHEN** candidate Issues have null Change and Work Item fields
-- **THEN** null equality is not treated as proof they are the same work
+- **WHEN** candidate Issues name no Change, or carry null Change and Work Item fields from an earlier format
+- **THEN** the absence of an association is not treated as proof they are the same work
 - **AND** a known explicit URL is reused, a plausible but uncertain match requires clarification, and otherwise a new session-only Issue can be created
 
 #### Scenario: Association was added in an update comment
-- **WHEN** an Issue began session-only and a later comment records its confirmed Change or Work Item
+- **WHEN** an Issue began session-only and a later comment records its confirmed Change as a References line
 - **THEN** discovery considers that comment when verifying the association without requiring a body rewrite
+
+#### Scenario: Comment only mentions a Change in passing
+- **WHEN** a comment says the work is waiting for `add-export` without a References line naming it
+- **THEN** that mention is background and does not associate the Issue with `add-export`
 
 #### Scenario: Different local records represent the same work
 - **WHEN** verified Change and work scope match but local Work Item IDs differ
@@ -124,12 +112,16 @@ The skill SHALL prefer an explicit Issue or verify candidate work associations a
 - **THEN** that ID alone does not authorize reuse or a remote update
 
 ### Requirement: Updates append an iteration comment without rewriting history
-Update SHALL append one progress or Checkpoint comment using Handoff, substantive content, Next actions and shared Author. Progress SHALL explain this iteration. Handoff summaries SHALL follow shared Checkpoint rules. Update SHALL preserve body, title, state, labels, assignees and prior comments. A requested Issue reply SHALL use this append-only behavior.
+Update SHALL append one progress comment holding substantive content, Next actions and, when Agent-assisted, the shared trailer. Progress SHALL explain this iteration. A comment written for a pause or transfer SHALL also state the current state, confirmed decisions, open questions, and the published version or unavailable work. Update SHALL preserve body, title, state, labels, assignees and prior comments. A requested Issue reply SHALL use this append-only behavior.
 
 #### Scenario: Work has progressed
 - **WHEN** the user requests an update for an existing Issue
 - **THEN** one new comment explains the new decisions, progress, results, or remaining work as applicable
 - **AND** the Issue body, title, state, labels, assignees, and previous comments remain unchanged
+
+#### Scenario: Work is paused for someone else
+- **WHEN** the user asks for an update because the work is being handed to another person
+- **THEN** the comment states the current state, the confirmed decisions, the open questions, and what is published, under no separate Checkpoint post type
 
 #### Scenario: Target uses legacy or handwritten formatting
 - **WHEN** the specified Issue has old managed markers, incomplete markers, or no markers
@@ -157,7 +149,7 @@ The skill SHALL use available configured gh or GitHub MCP with full host/owner/r
 - **AND** if the result remains uncertain it reports uncertainty instead of resending or switching tools to resend
 
 ### Requirement: Issue-specific rules coexist with shared PR and Review contracts
-The github-issue skill SHALL hold Issue bodies, progress, Checkpoint and Closure templates. Issue close SHALL own Issue state changes while PR close SHALL own its PR target. Native safeguards and lifecycle evidence SHALL remain applicable. Formal requirements SHALL stay in OpenSpec, with Issue summaries linking published artifacts and retaining unresolved acceptance work.
+The github-issue skill SHALL hold Issue bodies, progress and Closure templates. Issue close SHALL own Issue state changes while PR close SHALL own its PR target. Native safeguards and lifecycle evidence SHALL remain applicable. Formal requirements SHALL stay in OpenSpec, with Issue summaries linking published artifacts and retaining unresolved acceptance work.
 
 #### Scenario: PR description is updated
 - **WHEN** github-pr updates its description after this capability is installed
@@ -188,21 +180,21 @@ Close SHALL require a selected Issue and supported completed or not-planned reas
 - **THEN** readback resolves existing steps, reuses valid evidence and reports any reason mismatch
 
 ### Requirement: Issue entry holds its own format and write checks
-The github-issue skill and its own references SHALL contain everything needed to create, update, and close an Issue: the content frame, Author rules, association and duplicate checks, target and authorization checks before writing, explicit account restrictions, readback, and the reading of legacy formats. Completing an authorized operation MUST NOT require reading the workflow handoff document or another skill's files.
+The github-issue skill and its own references SHALL contain everything needed to create, update, and close an Issue: the content frame, trailer rules, association and duplicate checks, target and authorization checks before writing, explicit account restrictions, and readback. Completing an authorized operation MUST NOT require reading the workflow handoff document or another skill's files.
 
 #### Scenario: Only the Issue skill is available
 - **WHEN** an agent has the github-issue skill and its references but not the workflow handoff document
-- **THEN** it can complete an authorized create, update, or close with the same frame, Author, checks, and readback as before
+- **THEN** it can complete an authorized create, update, or close with the frame, trailer, checks, and readback this capability defines
 - **AND** it does not stop to look for an external format document
 
 #### Scenario: A special case needs a complete example
-- **WHEN** the post involves a human author, missing Agent metadata, a relayed report, or a legacy format
+- **WHEN** the post involves a human author, an unknown model, or a repository trailer override
 - **THEN** the skill states that its examples reference is to be read for that case
 - **AND** the reference is one of the skill's own files
 
 #### Scenario: Legacy Issue is updated
 - **WHEN** an Issue written in an earlier format is updated
-- **THEN** the skill's own rules keep the earlier fields readable and append a comment without rewriting the body
+- **THEN** the skill appends a comment in the current format without rewriting the body
 
 ### Requirement: A dedicated Issue agent can execute Issue operations for a caller
 A dedicated Issue agent SHALL be available for Claude Code and Codex to perform `github-issue` operations on behalf of a calling session, following this capability's format, write checks, and readback. The Claude Code agent SHALL use Sonnet.
@@ -212,27 +204,37 @@ A dedicated Issue agent SHALL be available for Claude Code and Codex to perform 
 - **THEN** the agent verifies the full repository and Issue target, appends one comment, reads it back, and returns its URL
 
 ### Requirement: Delegated Issue operations keep the caller's identity
-When operating for a caller, the Issue agent SHALL write the Author with the caller-supplied tool, model, native session ID, and Xirp session ID, and MUST NOT substitute its own model or session. Missing caller identity SHALL be reported rather than guessed.
+When operating for a caller, the Issue agent SHALL write the trailer with the caller-supplied tool and model, and MUST NOT substitute or add its own. A missing tool SHALL stop the write and be reported. A missing model SHALL omit the model line and be reported without blocking.
+
+#### Scenario: Caller identity is supplied
+- **WHEN** a Codex session using `gpt-6.1-terra` delegates a progress comment to the Issue agent, whose definition uses `gpt-5.6-terra`
+- **THEN** the comment ends with `Co-Authored-By: Codex <noreply@openai.com>` and `AI-Assisted-By: gpt-6.1-terra`
+- **AND** it names neither the Issue agent nor `gpt-5.6-terra`
 
 #### Scenario: Caller identity is missing
-- **WHEN** the caller does not supply its model or session IDs
-- **THEN** the agent writes nothing and returns which identity fields are missing
+- **WHEN** the caller does not supply its tool
+- **THEN** the agent writes nothing and returns that the tool is missing
 
-### Requirement: A delegated Issue post names the posting agent
-When the dedicated Issue agent writes an Issue body or comment for a caller, the Author SHALL keep the caller-supplied lines unchanged and end with `Posted-By: <agent name> (<model>)`. The model SHALL be the agent's own, from its runtime context or provider-native definition, never the caller's. When unknown, the line SHALL be `Posted-By: <agent name>` and the omission reported without blocking.
+#### Scenario: Caller model is missing
+- **WHEN** the caller supplies its tool but not its model
+- **THEN** the agent posts with the `Co-Authored-By` line alone and reports the omitted model line
 
-#### Scenario: Codex Issue agent posts a progress comment
-- **WHEN** a Codex session using `gpt-6.1-terra` delegates a progress comment to `github-issue-agent`, whose definition uses `gpt-5.6-terra`
-- **THEN** the Author keeps the caller's `Co-Authored-By`, `AI-Assisted-By: gpt-6.1-terra`, `SESSION-ID`, and `XIRP-SESSION-ID`
-- **AND** its last line is `Posted-By: github-issue-agent (gpt-5.6-terra)`
+### Requirement: Issue posts have no Handoff or Author block
+A new Issue body or comment MUST NOT contain a `## Handoff` or `## Author` section, a branch, a Work Item identifier, or session identifiers. A confirmed OpenSpec Change SHALL appear only as the optional References line `- OpenSpec change: <change-id>`. A dependency SHALL appear under Dependencies with the condition that releases it. Agent-assisted posts SHALL end with the trailer defined by the attribution-trailers capability.
 
-#### Scenario: Issue agent's own model is unknown
-- **WHEN** the Issue agent cannot determine its own model
-- **THEN** the last Author line is `Posted-By: github-issue-agent` and the omission is reported
+#### Scenario: Issue created from a Change
+- **WHEN** an agent creates an Issue from OpenSpec Change `add-export` on branch `feature/add-export`
+- **THEN** the body has the References line `- OpenSpec change: add-export`, no branch, and no `## Handoff` or `## Author` heading
+- **AND** it ends with the two trailer lines
 
-### Requirement: An Issue post written by the session itself has no Posted-By
-A post a session writes for itself, without delegation, MUST NOT contain `Posted-By`. Pure human-direct content SHALL still omit the Author section.
+#### Scenario: Issue created before any Change exists
+- **WHEN** an agent creates an Issue from session discussion with no Change
+- **THEN** the body has no Change line and no sentence saying that none exists
 
-#### Scenario: Session posts for itself
-- **WHEN** a session creates an Issue through the `github-issue` skill without delegating
-- **THEN** the Author has no `Posted-By` line
+#### Scenario: Issue depends on other work
+- **WHEN** the work cannot start until another pull request is merged
+- **THEN** the body's Dependencies section links that pull request and states that it must be merged
+
+#### Scenario: New comment follows a legacy Issue
+- **WHEN** an authorized update appends to an Issue whose body has earlier Handoff and Author blocks
+- **THEN** the existing body is unchanged and the new comment has neither block

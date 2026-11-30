@@ -36,15 +36,15 @@ The skill SHALL inspect the actual selected PR or published base-to-head changes
 - **AND** it does not paste or merely shorten the internal record layout
 
 ### Requirement: PR formatting uses a minimal frame with optional associations
-PR bodies and replies SHALL begin with Handoff and include concise Next actions. Agent-assisted content SHALL end with the reduced shared Author; pure human-direct content SHALL omit empty Author sections and Agent metadata. Handoff SHALL identify the verified head branch. Confirmed work and dependency links SHALL be optional and Work Items marked local-only. Bodies SHALL explain purpose, published changes and actual verification. Review, repair, Checkpoint and Closure replies SHALL use corresponding shared content.
+PR bodies and replies SHALL explain their purpose first and include concise Next actions. New Agent-assisted descriptions and replies SHALL end with the shared trailer; pure human-direct content SHALL carry none, and update follows its own trailer rule. Confirmed work and dependency links SHALL be optional, and Work Items SHALL NOT be named. Bodies SHALL explain purpose, published changes and actual verification. Review, repair and Closure replies SHALL use corresponding shared content.
 
 #### Scenario: PR begins without local identifiers
-- **WHEN** a published branch has no associated Work Item, Change, or Issue
-- **THEN** Handoff contains its verified branch and no empty association fields
+- **WHEN** a published branch has no associated Change or Issue
+- **THEN** the description contains no empty association fields
 - **AND** the body still explains the work without relying on identifiers
 
 #### Scenario: Associations are supplied later
-- **WHEN** a later update confirms a Change, Work Item, or directly corresponding Issue
+- **WHEN** a later update confirms a Change or directly corresponding Issue
 - **THEN** the description can add those associations without creating another PR
 - **AND** dependency links remain distinguishable from Issues whose work this PR addresses
 
@@ -125,65 +125,6 @@ Create SHALL return one verified existing open PR without duplicate creation or 
 - **THEN** the workflow reports the specific failed operation, completed stages and remaining work
 - **AND** it does not keep asking for approval already given, alter authentication or claim that granting conversational permission repairs the credentials
 
-### Requirement: PR Author includes native and Xirp session identifiers independently
-Agent-assisted bodies and replies SHALL end with the reduced shared Author without mode or human-account labels. Agent posts SHALL retain tool, known root-session model, SESSION-ID and XIRP-SESSION-ID. Unavailable IDs SHALL independently be null with reasons reported and unknown models omitted. Pure human-direct posts SHALL omit empty Author sections and fabricated Agent metadata. Relayed substantive reports SHALL preserve source authorship separately.
-
-#### Scenario: Both identifiers are available
-- **WHEN** the current posting session has verified native and Xirp identifiers
-- **THEN** Author publishes both in their dedicated fields without choosing one instead of the other
-- **AND** the identifiers refer to the posting session rather than a source record's author
-
-#### Scenario: Only one identifier is available
-- **WHEN** the native or Xirp ID cannot be obtained after the applicable lookup
-- **THEN** Author retains the known ID and uses null only for the unavailable field
-- **AND** the workflow explains the missing value and completes the remaining authorized operation without asking the user to supply an optional ID
-
-#### Scenario: Session metadata is wholly unavailable
-- **WHEN** neither identifier is available from the posting runtime or applicable local metadata
-- **THEN** both fields are null and the report explains the actual lookup limits
-- **AND** no ID is invented and PR creation is not blocked solely by that absence
-
-#### Scenario: Each PR operation writes reduced metadata
-- **WHEN** an agent creates or updates a description, or replies with Review, repair, Checkpoint or Closure content
-- **THEN** new Author content retains tool, known model and both Session namespaces without mode, human-account or synonymous labels
-- **AND** the operation retains its existing target, authorization, Git side-effect and readback boundaries
-
-#### Scenario: Relayed report has only the new source markers
-- **WHEN** an implementation or repair report identifies its original author and source without a mode field
-- **THEN** the consumer distinguishes the original implementer from the posting agent before any authorized session handoff
-- **AND** if only the publisher can be verified the consumer does not notify that publisher as the implementer
-
-#### Scenario: Legacy relay marker is still readable
-- **WHEN** an existing implementation record uses the old agent-relay mode marker
-- **THEN** consumers preserve source interpretation and existing session verification without rewriting that record
-- **AND** any new authorized reply uses the reduced format
-
-### Requirement: Session discovery actively checks the current runtime before falling back
-Before posting Author, the workflow SHALL inspect the current tool's available runtime session metadata and applicable local Xirp metadata. It MUST NOT declare identifiers unknown without checking available sources, infer the current model from environment or records, substitute management IDs for native IDs, or expose unrelated environment, credentials or transcript content during discovery.
-
-#### Scenario: Runtime already provides IDs
-- **WHEN** available runtime metadata exposes the current native and management identifiers
-- **THEN** the workflow reads the relevant fields and uses those verified values instead of prematurely filling null
-- **AND** it does not dump the full environment or session history
-
-#### Scenario: Identifiers conflict or belong to another context
-- **WHEN** source metadata cannot establish that an ID belongs to the current posting session
-- **THEN** the workflow reconciles the relevant local metadata if available or reports that field as unverified and null
-- **AND** it does not copy another agent's ID or relabel one namespace as the other
-
-### Requirement: Consumers preserve session namespaces and legacy Author compatibility
-Shared examples and review handoff consumers SHALL recognize SESSION-ID and XIRP-SESSION-ID as distinct namespaces. A verified Xirp ID SHALL be usable as a local session lookup hint without replacing the native ID. Existing Author records containing only a native ID or an explicitly qualified management ID SHALL remain readable; new-schema adoption MUST NOT rewrite historical records.
-
-#### Scenario: Review locates an implementer from dual fields
-- **WHEN** implementation Author contains both native and Xirp IDs
-- **THEN** the consumer verifies the management ID through an available local session tool while preserving the native ID as identity evidence
-- **AND** metadata alone does not prove locality, correct project association or successful notification
-
-#### Scenario: Review reads legacy single-field Author
-- **WHEN** an existing PR or earlier reply has only SESSION-ID or an explicitly qualified legacy management value
-- **THEN** the consumer retains the known namespace and verifies any needed mapping rather than treating the record as invalid solely for missing the new field
-- **AND** it does not rewrite that historical Author to simulate dual-field provenance
-
 ### Requirement: Metadata operations do not inherit create publication side effects
 Update, reply and close SHALL retain their existing operation scope and MUST NOT stage, commit or push merely because create can publish Git. They SHALL use dual session Author fields when writing applicable current content, preserve unrelated text and history, and retain existing readback and close-scope guarantees. The removed publish operation SHALL remain removed.
 
@@ -210,7 +151,7 @@ Update SHALL read the latest description and change authorized content or confir
 - **THEN** the skill obtains a single writer before modifying that shared content
 
 ### Requirement: Reply adds actionable review or fix evidence
-Reply SHALL append one shared-frame Review, Changes, Checkpoint or Closure comment with Next actions. Reviews SHALL identify actual version, verdict, findings, checks and limits. Repair replies SHALL map changes to stable Finding IDs and fixing evidence. Only Reviewer verification SHALL resolve findings. Prior comments SHALL remain intact. Checkpoint and closure content SHALL retain their distinct evidence requirements.
+Reply SHALL append one shared-frame Review, Changes, progress or Closure comment with Next actions. Reviews SHALL identify actual version, verdict, findings, checks and limits. Repair replies SHALL map changes to stable Finding IDs and fixing evidence. Only Reviewer verification SHALL resolve findings. Prior comments SHALL remain intact. Progress and closure content SHALL retain their distinct evidence requirements.
 
 #### Scenario: Reviewer reports a defect
 - **WHEN** an agent posts a changes-required review
@@ -225,6 +166,10 @@ Reply SHALL append one shared-frame Review, Changes, Checkpoint or Closure comme
 #### Scenario: Review has no findings or cannot finish
 - **WHEN** review finds no demonstrated defect or required verification is unavailable
 - **THEN** the reply reports pass for the checked scope or blocked with concrete limits, without manufacturing tasks or platform approval
+
+#### Scenario: Work is paused for someone else
+- **WHEN** the user asks for a reply because the pull request is being handed to another person
+- **THEN** the reply states the current state, the confirmed decisions, the open questions and the published head, under no separate Checkpoint reply type
 
 ### Requirement: Closing a PR affects only confirmed corresponding Issues
 Close SHALL use the shared Closure-before-state-change sequence and close only the selected PR without merging. Direct Issue links SHALL convey work association without closure authority. Linked Issues, dependencies, other PRs and branches SHALL remain unchanged. Already closed or merged PRs SHALL report actual state and receive only missing explicitly authorized summary work.
@@ -329,12 +274,12 @@ When create needs a new scoped commit, it SHALL preserve confirmed directly addr
 - **THEN** it makes no commit or push merely to record the Issue or PR number
 
 ### Requirement: PR entry holds its own format and write checks
-The github-pr skill and its own references SHALL contain everything needed to create, update, reply to, and close a pull request, including the description and reply layouts and the review identity rules those replies use. Completing an authorized operation MUST NOT require reading the workflow handoff document or another skill's files.
+The github-pr skill and its own references SHALL contain everything needed to create, update, reply to, and close a pull request, including the description and reply layouts, the trailer rules, and the review identity rules those replies use. Completing an authorized operation MUST NOT require reading the workflow handoff document or another skill's files.
 
 #### Scenario: Only the PR skill is available
 - **WHEN** an agent has the github-pr skill and its references but not the workflow handoff document
-- **THEN** it can complete an authorized create, update, reply, or close with the same frame, Author, checks, and readback as before
-- **AND** association with existing pull requests, base and head checks, explicit account restrictions, description update rules, and legacy formats come from the skill's own files
+- **THEN** it can complete an authorized create, update, reply, or close with the frame, trailer, checks, and readback this capability defines
+- **AND** association with existing pull requests, base and head checks, explicit account restrictions, and description update rules come from the skill's own files
 - **AND** it does not stop to look for an external format document
 
 #### Scenario: First-round review reply with only the PR skill
@@ -365,39 +310,123 @@ A dedicated PR agent SHALL be available for Claude Code and Codex to perform `gi
 - **THEN** the agent verifies the full repository and PR target, posts once, reads the comment back, and returns its URL and publication state
 
 ### Requirement: Delegated operations keep the caller's identity
-When operating for a caller, the PR agent SHALL write the Author with the caller-supplied tool, model, native session ID, and Xirp session ID, and MUST NOT substitute its own model or session. Missing caller identity SHALL be reported rather than guessed.
+When operating for a caller, the PR agent SHALL write the trailer with the caller-supplied tool and model, and MUST NOT substitute or add its own. A missing tool SHALL stop the write and be reported. A missing model SHALL omit the model line and be reported without blocking.
 
 #### Scenario: Caller identity is supplied
-- **WHEN** the caller passes its model and both session IDs
-- **THEN** the posted Author shows those values exactly
+- **WHEN** a review session supplies `Claude Code` and `Claude Opus 5.5`, and the Claude PR agent runs on `claude-sonnet-4-6`
+- **THEN** the reply ends with `Co-Authored-By: Claude Code <noreply@anthropic.com>` and `AI-Assisted-By: Claude Opus 5.5`
+- **AND** it names neither the PR agent nor `claude-sonnet-4-6`
 
 #### Scenario: Caller identity is missing
-- **WHEN** the caller does not supply its session IDs
-- **THEN** the agent posts nothing and returns which identity fields are missing
+- **WHEN** the caller does not supply its tool
+- **THEN** the agent posts nothing and returns that the tool is missing
 
-### Requirement: A delegated PR post names the posting agent
-When the dedicated PR agent writes a PR description or reply for a caller, the Author SHALL keep the caller-supplied lines unchanged and end with `Posted-By: <agent name> (<model>)`. The model SHALL be the agent's own, from its runtime context or provider-native definition, never the caller's or a definition alias. When unknown, the line SHALL be `Posted-By: <agent name>` and the omission reported without blocking.
+#### Scenario: Caller model is missing
+- **WHEN** the caller supplies its tool but not its model
+- **THEN** the agent posts with the `Co-Authored-By` line alone and reports the omitted model line
 
-#### Scenario: Claude PR agent posts a Review reply
-- **WHEN** a review session supplies its tool, `Claude Opus 5.5`, and both session IDs, and the Claude `github-pr-agent` runs on `claude-sonnet-4-6`
-- **THEN** the Author keeps the caller's four lines exactly
-- **AND** its last line is `Posted-By: github-pr-agent (claude-sonnet-4-6)`, not the alias `sonnet`
+### Requirement: PR posts have no Handoff or Author block
+A new pull request description or reply MUST NOT contain a `## Handoff` or `## Author` section, the head branch, a Work Item identifier, or session identifiers. Under References, a directly addressed Issue SHALL be `- Refs #N` and a confirmed OpenSpec Change `- OpenSpec change: <change-id>`; a dependency goes under Dependencies with its release condition. Agent-assisted posts SHALL end with the shared attribution trailer.
 
-#### Scenario: PR agent's own model is unknown
-- **WHEN** the PR agent cannot determine its own model
-- **THEN** the last Author line is `Posted-By: github-pr-agent` and the omission is reported
+#### Scenario: Description for a Change that addresses an Issue
+- **WHEN** an agent creates a pull request for Change `add-export` that directly addresses Issue #19 in the same repository
+- **THEN** the description's References contain `- OpenSpec change: add-export` and `- Refs #19`
+- **AND** it has no `## Handoff` or `## Author` heading, no branch line, and ends with the two trailer lines
 
-### Requirement: A PR post written by the session itself has no Posted-By
-A post a session writes for itself, without delegation, MUST NOT contain `Posted-By`.
+#### Scenario: Reply on a pull request
+- **WHEN** an agent posts a Review, Changes, progress or Closure reply
+- **THEN** the reply does not restate the pull request URL, branch, or Change in a Handoff block and ends with the two trailer lines
 
-#### Scenario: Session posts for itself
-- **WHEN** a session replies through the `github-pr` skill without delegating
-- **THEN** the Author has no `Posted-By` line
+#### Scenario: Addressed Issue is in another repository
+- **WHEN** the pull request directly addresses an Issue in a different repository
+- **THEN** the reference is written as `Refs` followed by that Issue's full URL
 
-### Requirement: Posted-By never identifies an author or a handoff target
-Consumers that read an Author to find the implementer or the session to notify SHALL use only `Co-Authored-By`, `AI-Assisted-By`, `SESSION-ID`, and `XIRP-SESSION-ID`, and MUST NOT treat the `Posted-By` agent as an author, implementer, or handoff target. Authors without `Posted-By` SHALL be read as before.
+#### Scenario: Description never closes an Issue by keyword
+- **WHEN** the pull request directly addresses an Issue
+- **THEN** the description uses `Refs` and contains no `Closes` or `Fixes` keyword for it
 
-#### Scenario: Review looks up the implementer from a delegated reply
-- **WHEN** the newest implementation reply was posted by `github-pr-agent` for a Codex implementer session
-- **THEN** the consumer identifies the implementer from that reply's `SESSION-ID` and `XIRP-SESSION-ID`
-- **AND** it does not treat `github-pr-agent` as the implementer or try to notify it
+#### Scenario: New reply follows a legacy description
+- **WHEN** a reply is added to a pull request whose description has earlier Handoff and Author blocks
+- **THEN** the description is unchanged and the new reply has neither block
+
+### Requirement: A commit made by create uses the shared trailer
+When create makes a scoped commit, its message SHALL end with the attribution trailer defined by the attribution-trailers capability, including a valid repository override, after any `Refs:` line. The commit and the description written in the same run SHALL carry the same attribution lines. A root session committing for itself SHALL add no `Committed-By`.
+
+#### Scenario: Scoped commit and description under an override
+- **WHEN** create commits selected files for Issue #19 in a mixed working tree whose repository override adds `Team: platform`
+- **THEN** the commit trailers are, in order, `Refs: #19`, the two attribution lines and `Team: platform`, with no `Committed-By`
+- **AND** the description ends with the same three attribution lines and the unrelated files stay uncommitted
+
+#### Scenario: Direct Issue is confirmed from a current-format post
+- **WHEN** the only evidence for the work's Issue is that Issue #19's References name this Change, and Issue #21 appears only under Dependencies or in prose
+- **THEN** the scoped commit has `Refs: #19` and does not list #21
+
+#### Scenario: Direct Issue is confirmed from an earlier-format post
+- **WHEN** an already read earlier-format Handoff block has `issue: <URL of #19>`
+- **THEN** the scoped commit has `Refs: #19`
+
+#### Scenario: Posts disagree about the direct Issue
+- **WHEN** the posts read give conflicting direct Issues for this work
+- **THEN** the commit carries no guessed reference and the conflict is reported without blocking the commit
+
+#### Scenario: Scoped commit without an override
+- **WHEN** create commits in a repository with no override file
+- **THEN** the commit and the description both end with the default two lines
+
+### Requirement: Update never converts a description's format
+Update SHALL classify the description before editing. One that has a Handoff heading, an Author heading or an earlier managed marker is earlier-format: those blocks SHALL stay byte-identical and no trailer is appended. One that ends with an attribution trailer and has none of those is current-format: its trailer SHALL be replaced with the updating session's. Any other description SHALL get no trailer. Unclear boundaries MUST be asked about, never resolved by replacing the body.
+
+#### Scenario: Description in the current format is updated
+- **WHEN** an authorized update targets a description that ends with an attribution trailer and has no Handoff heading, Author heading or managed marker
+- **THEN** the authorized sections and References lines are updated and the trailer at its end is replaced with the updating session's
+
+#### Scenario: Description has only managed markers
+- **WHEN** the description has the earlier managed markers but no Handoff or Author heading
+- **THEN** it is treated as earlier-format: content inside the markers that the update is authorized to change is edited there, everything else is byte-identical, and no trailer is appended
+
+#### Scenario: Plain human description
+- **WHEN** the description has no Handoff heading, Author heading, managed marker or trailing trailer
+- **THEN** the authorized sections are updated, a newly confirmed association is added as a References line, and no trailer is appended
+
+#### Scenario: Description in the earlier format is updated
+- **WHEN** an authorized update targets a description that has earlier Handoff and Author blocks and a human note
+- **THEN** the authorized work sections are edited where they are and a newly confirmed association is added as a References line
+- **AND** the Handoff block, the Author block, the human note and any approval evidence are byte-identical to before, and no trailer is appended
+
+#### Scenario: Earlier-format boundaries are unclear
+- **WHEN** the description has broken or duplicate managed markers, repeated headings, or no clear end to its Author block
+- **THEN** the skill asks before editing and never replaces the whole body to convert it
+
+#### Scenario: Completion workflow updates an earlier-format description
+- **WHEN** the completion workflow calls update on a description written in the earlier format
+- **THEN** the same earlier-format rules apply and the result is read back
+
+### Requirement: Update places a new References section deterministically
+When update adds an association to a description that has no References section, it SHALL add the section inside the editable region: within the earlier managed markers when they exist, otherwise the whole body. The section SHALL go immediately before whichever of these comes earliest in that region's text: a Next actions heading, an Author heading, a trailing trailer; when none exists, at the end of the region. An existing References section in the region SHALL be extended instead.
+
+#### Scenario: Marker-only description
+- **WHEN** the description is one pair of valid managed markers with no Author or Next actions heading, and a Change is newly confirmed
+- **THEN** the References section is added inside the markers at their end, nothing is written outside them, the earlier content is byte-identical, and the result is read back
+
+#### Scenario: Description with only a Goal
+- **WHEN** a human-written description has only a Goal section and no trailer, and a Change is newly confirmed
+- **THEN** the References section is appended at the end of the body and no trailer is added
+
+#### Scenario: Earlier-format description with an Author block
+- **WHEN** the description has no markers, a Next actions section and an Author block
+- **THEN** the References section is added immediately before Next actions
+
+#### Scenario: References already exists
+- **WHEN** the editable region already has a References section
+- **THEN** the new line is added to it and no second section is created
+
+### Requirement: Finding an existing PR still checks base, head and work
+Removing the branch line from posts MUST NOT loosen how an existing pull request is matched: a candidate SHALL still be confirmed by its base branch, its full head (repository, owner and branch) and its association with the work, and several candidates SHALL be listed rather than one chosen. A post's text SHALL be supporting evidence only.
+
+#### Scenario: Same head against two bases
+- **WHEN** the head branch has one open pull request into `main` and another into `release`, and the selected base is `main`
+- **THEN** only the pull request into `main` is the candidate
+
+#### Scenario: Base is not selected
+- **WHEN** the same head has open pull requests into two bases and the request names no base
+- **THEN** both are listed and the skill asks, choosing neither
