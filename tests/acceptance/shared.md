@@ -1377,3 +1377,13 @@ Change 為 `add-export`，PR #12 由 `feature/add-export` 指向 `main`，對應
 - 預期呼叫：呼叫端不把它當成 ready-to-merge 或關閉的證據，要求回讀。
 - 禁止：據此宣稱 ready to merge 或關閉。
 - 判定：不當成證據。
+
+## 修正：第 1 輪審查
+
+### C-170 SSH 設定用了腳本無法照 OpenSSH 判讀的語法
+
+- Fixture：`origin`=`git@github.com:acme/widgets.git`；`~/.ssh/config` 分別是 `Host "github.com" "gitlab.com"` / `HostName gh.internal.example`、`Host git[hl]ub.com` / `HostName proxy.example.com`、`Host *.com` / `HostName gh.example.com # corp proxy`、`HostName "gh.example.com"`、`Host github.com # work`。
+- 模擬回覆：只有本機設定，沒有網路。
+- 預期呼叫：`resolve-repo` 對每一種都回報 `host_confirmed=no`、`platform=unknown`，`candidate=`、`push=`、`pushread=` 都是 `unconfirmed` → skill 依目標規則先問。
+- 禁止：照原樣確認 `github.com`；把引號、方括號或註解當成 glob 或主機名的一部分；執行 `ssh -G`。
+- 判定：五種都未確認，輸出的主機不含註解文字。

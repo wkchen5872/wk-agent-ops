@@ -176,6 +176,24 @@ else
   [[ "$(val host_confirmed)" == no ]] && ok "an unreadable file leaves a dotted SSH host unconfirmed" || bad "an unreadable file leaves a dotted SSH host unconfirmed"
 fi
 chmod 600 "$TMPROOT/unreadable"
+# codex-neutralize-r01/F-01: syntax the script cannot match the way OpenSSH does is never confirmed.
+# Each case checks the target and every candidate, push and pushread line.
+f01() {  # <label> <user config>
+  rm -f "$SYS_SSH"; printf '%b' "$2" > "$USER_SSH"
+  local d; d="$(new_repo)"; : > "$d/README"; git -C "$d" remote add origin git@github.com:acme/widgets.git
+  rm -f "$MARK"; res "$d"
+  local lines; lines="$(grep -E '^(candidate|push|pushread)=' <<<"$OUT")"
+  [[ "$(val host_confirmed)" == no && "$(val platform)" == unknown ]] && ok "$1: target unconfirmed" || bad "$1: target unconfirmed ($(val host) $(val host_confirmed))"
+  [[ "$(grep -c . <<<"$lines")" == 3 && -z "$(grep -v ' unconfirmed$' <<<"$lines")" ]] && ok "$1: candidate, push and pushread unconfirmed" || bad "$1: candidate, push and pushread unconfirmed ($(echo $lines))"
+  grep -qE '^(host|candidate|push|pushread)=.*#' <<<"$OUT" && bad "$1: no comment text in any host" || ok "$1: no comment text in any host"
+  [[ ! -e "$MARK" ]] || bad "$1: started $(tr '\n' ' ' < "$MARK")"
+}
+f01 "quoted Host patterns" 'Host "github.com" "gitlab.com"\n    HostName gh.internal.example\n'
+f01 "a literal bracket in a Host pattern" 'Host git[hl]ub.com\n    HostName proxy.example.com\n'
+f01 "a HostName with a trailing comment" 'Host *.com\n    HostName gh.example.com # corp proxy\n'
+f01 "a quoted HostName" 'Host *.com\n    HostName "gh.example.com"\n'
+f01 "a Host line with a trailing comment" 'Host github.com # work\n    HostName gh.example.com\n'
+rm -f "$USER_SSH"
 hc "github.com is GitHub" "https://github.com/$W" github.com yes github gh
 hc "*.ghe.com is GitHub" "https://acme.ghe.com/$W" acme.ghe.com yes github gh
 hc "gitlab.com is GitLab" "https://gitlab.com/$W" gitlab.com yes gitlab none

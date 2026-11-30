@@ -175,7 +175,7 @@ the result really exists — not whose account it is.
    resend, and do not resend through another tool, until it is settled.
 
 Every Git push first confirms all of the remote's push destinations and where
-each is read from (create Step 5), goes through the remote name, never forces,
+each is read from (create Step 2a), goes through the remote name, never forces,
 and reads the remote head back from the verified destination.
 
 ### Step 1 — Gather the material
@@ -215,13 +215,18 @@ the PR. Say such work is not yet published.
 1. Fix the base — host, owner, repository, branch — and the head — owner,
    repository, branch. The resolved target is the base repository: the one
    "Target and tool" settles. The head repository is where the head branch is published —
-   the push destination create Step 5 confirms, or a fork the user names as the
+   the push destination create Step 2a confirms, or a fork the user names as the
    head — and may differ from the base. Below, `<owner>/<repo>` is the base repository (where the
    PR lives) and `<head-owner>/<head-repo>` holds the head branch. They differ
    for a fork; take both from the input and the remotes, and never assume them
    equal. A same-named branch in another fork is a different target.
-2. Compare full targets. Matching the host alone is not enough. When the
-   request, the remotes, or a tool default disagree, stop and ask.
+2. Compare full targets. Matching the host alone is not enough. A full PR URL
+   or a repository the user named fixes the base: every call uses it even when it differs from the checkout, and the report
+   says so; a tool default that points elsewhere never replaces it and is not a reason to stop — every call names the target explicitly. Stop and ask
+   only when the request itself leaves the base or head open (a partial name that
+   matches no candidate, or a resolver result "Target and tool" says to ask
+   about), or when the actual base and head identities, a fork's included, do not
+   match what was selected.
 3. Confirm the operation and that the user authorized it. Choosing a tool never
    widens that authorization. Authorization comes from the user's instruction,
    never from an account: being able to write the repository does not mean the
@@ -486,15 +491,16 @@ override file.
 
 ## Operation: create
 
-Run Steps 1–4 first. If one open PR already matches the base and the full head,
-return its URL and stop — no commit, no push, no description rewrite.
+Run Steps 1–2, then Step 2a, and only then Steps 3–4: a push that would land in the wrong place,
+or be read back from somewhere else, stops before the first remote call. If one open PR already
+matches the base and the full head, return its URL and stop — no commit, no push, no description
+rewrite.
 
-### Step 5 — Prepare and publish what the PR needs
+### Step 2a — Confirm where the push goes
 
-Do only the stages that are missing, without asking again for routine work.
-
-**Confirm where the push goes** — first, before any remote read, stage, commit, or push, even
-when nothing needs committing:
+This step reads only the local resolver output and Git configuration; it makes no remote call. It
+comes before any remote read, stage, commit, or push — so before `tool.check` and `pr.find` —
+even when nothing needs committing:
 
 - Take the remote the head branch would be pushed to and its `push=` lines from
   `scripts/resolve-repo`: git's own `git remote get-url --push --all <remote>`, with every `url`,
@@ -512,6 +518,15 @@ when nothing needs committing:
   `pushInsteadOf` again. Reads — whether the ref already exists, and the readback after the push —
   go to `<push-url>`, the single line `git remote get-url --push --all <remote>` prints, which
   reaches the repository `pushread=` names. The URL is never written into a report or a post.
+- When the work builds on a local predecessor branch that may have to be published as the base
+  (Step 5, item 1), check the base remote's destination now in the same way: exactly one, host
+  confirmed, the base itself, and its `pushread=` the same repository. Its push and readback later
+  use that destination (`<base-push-url>`). A base remote that does not pass stops here too.
+
+
+### Step 5 — Prepare and publish what the PR needs
+
+Do only the stages that are missing, without asking again for routine work.
 
 1. **Resolve the base** when it was not given: an existing PR or session decision
    about this branch, a verified predecessor branch the work builds on, or the
@@ -600,22 +615,21 @@ when nothing needs committing:
    git ls-remote <push-url> refs/heads/<head-branch>
    ```
 
-   Only the destination confirmed above is pushed to and read; a ref of the same
+   Only the destination Step 2a confirmed is pushed to and read; a ref of the same
    name and commit in another repository (the base, for a fork head) is not
    evidence that the head is published. Push normally, never force. The remote
    head read from `<push-url>` must equal the local commit before the PR
    describes it. When the resolved base is an existing predecessor branch that is
-   not on the remote yet, confirm the base remote's destination the same way —
-   exactly one, host confirmed, the base itself, its `pushread=` the same
-   repository — then publish that branch as it is and read it back at the base:
+   not on the remote yet, publish that branch as it is through the base remote whose
+   destination Step 2a confirmed, and read it back at the base:
 
    ```bash
    git push <remote> <base-branch>:refs/heads/<base-branch>
    git ls-remote <base-push-url> refs/heads/<base-branch>
    ```
 
-   Never create, merge, or rebase predecessor work for it; an unconfirmed read
-   side for the base stops before any remote read, stage, commit, or push.
+   Never create, merge, or rebase predecessor work for it. (A base remote whose
+   destination or read side could not be confirmed already stopped at Step 2a.)
    A rejected push (non-fast-forward, denial) stops here: report Git's message
    and the remote head; never pull, rebase, or force to get past it.
 6. **Compare what is now published** (Step 4's `compare.read`). Nothing ahead of the

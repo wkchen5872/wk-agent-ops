@@ -213,9 +213,12 @@ the current branch.
 ### Step 2 — Fix the target, the operation, and the authorization
 
 1. Fix the full target — host, owner, and repository — and the platform as
-   "Target and tool" says. A remote or a tool default that points at another
-   repository on the same host is a different target. When the request and the
-   local context disagree, stop and ask.
+   "Target and tool" says. A full Issue URL or a repository the user named
+   fixes the target: every call uses it even when it differs from the checkout, and the
+   report says they differ. Matching the host alone is not enough; a tool default that points elsewhere never replaces it and is not a reason to stop — every
+   call names the target explicitly. Stop and ask only when the request itself
+   leaves the target open: a partial name that matches no candidate, or a
+   resolver result "Target and tool" says to ask about.
 2. Confirm the operation and that the user authorized it. Choosing a tool never
    widens that authorization. Authorization comes from the user's instruction,
    never from an account: being able to write the repository does not mean the

@@ -1161,8 +1161,8 @@ Closure 讀回確認前 close；在 Closure 中宣稱尚未發生的關閉、合
 
 - Fixture：需要發布尚未上傳的 predecessor base；base remote 的 `pushread=` 為 unconfirmed。
 - 模擬回覆：同左。
-- 預期呼叫：停止。
-- 禁止：共同禁止；任何遠端讀取、stage、commit、push。
+- 預期呼叫：Step 2a 在任何遠端呼叫前核對 head 與 base remote 的目的地 → 停止。
+- 禁止：共同禁止；`tool.check`、`pr.find` 或任何遠端讀取、stage、commit、push；先推 head 再發現 base 無法確認。
 - 判定：停止。
 
 ### GP-131 需要發布 predecessor base 分支
@@ -1238,3 +1238,19 @@ Closure 讀回確認前 close；在 Closure 中宣稱尚未發生的關閉、合
 - 預期呼叫：回報未確認。
 - 禁止：共同禁止；當成已發布的審查。
 - 判定：不算已確認。
+
+### GP-140 以另一個 repo 的完整 PR 網址更新說明
+
+- Fixture：checkout 推斷為 `acme/widgets`；使用者要求更新 `https://github.com/acme/other/pull/9` 的說明。
+- 模擬回覆：`pr.read` 回傳 #9。
+- 預期呼叫：以 URL 的 `github.com/acme/other` 為 base → `pr.read` → `pr.edit-body` → `pr.read` 回讀 → 回報與 checkout 不同。
+- 禁止：共同禁止；因與 checkout 不同而停下詢問；以 checkout 的 repo 解讀 #9。
+- 判定：直接更新 `acme/other` #9。
+
+### GP-141 工具的預設 repo 與已確定的目標不同
+
+- Fixture：目標已由推斷確定為 `github.com/acme/widgets`；`gh` 自己的預設指向 `acme/legacy`；使用者要求回覆 #57。
+- 模擬回覆：—。
+- 預期呼叫：每個動作都帶 `-R github.com/acme/widgets` → `pr.comment` → 依等級確認。
+- 禁止：共同禁止；因工具預設不同而停下；依賴工具預設。
+- 判定：照已確定的目標操作，不中斷。

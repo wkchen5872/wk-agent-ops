@@ -39,6 +39,12 @@ done
 create_part | grep -qE 'git push [^ ]*(url|URL)' && bad "no push is given a URL directly" || ok "no push is given a URL directly"
 create_part | grep -qF 'git ls-remote <remote>' && bad "no read goes through the remote's fetch URL" || ok "no read goes through the remote's fetch URL"
 create_part | grep -qF 'URL is never written into a report or a post' && ok "push URLs stay out of reports and posts" || bad "push URLs stay out of reports and posts"
+# codex-neutralize-r01/F-02: the check runs before Steps 3–4 (tool.check, pr.find) and covers a predecessor base.
+create_part | grep -qF 'Run Steps 1–2, then Step 2a, and only then Steps 3–4' && ok "create runs the destination check before Steps 3–4" || bad "create runs the destination check before Steps 3–4"
+s2a="$(line_of '### Step 2a — Confirm where the push goes')"; s5="$(line_of '### Step 5')"
+[[ -n "$s2a" && -n "$s5" && "$s2a" -lt "$s5" ]] && ok "Step 2a precedes Step 5" || bad "Step 2a precedes Step 5 ($s2a/$s5)"
+grep -qF 'makes no remote call' <<<"$chk_part" && ok "the destination check is local" || bad "the destination check is local"
+grep -qF 'predecessor' <<<"$chk_part" && grep -qF 'base remote' <<<"$chk_part" && ok "the destination check covers a predecessor base up front" || bad "the destination check covers a predecessor base up front"
 
 # simplify-post-format-and-trailers 1.4: the scoped commit takes its attribution from the shared block.
 commit_step() { awk '/^4\. \*\*Commit, only if/{f=1} f&&/^5\. \*\*Push/{exit} f' "$SKILL" 2>/dev/null; }
@@ -177,9 +183,12 @@ G() { GIT_ALLOW_PROTOCOL=file git -c "url.$SRV/github.com/.insteadOf=https://git
 refs_of() { git -C "$SRV/github.com/$1/widgets.git" for-each-ref --format='%(refname)' refs/heads/feature/ 2>/dev/null; }
 # publish <remote> <allowed head key...>: the documented create procedure. Prints the stage it
 # stopped at, or "published <sha>". Never commits, pushes or reads before the check passes.
-publish() {
+ACTLOG="$TMP/actions"
+act() { printf '%s\n' "$1" >> "$ACTLOG"; }
+# check_dest <remote> <allowed key...>: Step 2a for one remote, from resolver output only.
+check_dest() {
   local remote="$1"; shift
-  local out pushes reads key conf rkey rconf url existing
+  local out pushes reads key conf rkey rconf
   out="$(cd "$PD" && PATH="$(dirname "$FAKESSH"):$PATH" bash "$RESOLVER" 2>/dev/null)"
   pushes="$(grep "^push=$remote " <<<"$out")"; reads="$(grep "^pushread=$remote " <<<"$out")"
   [[ "$(grep -c . <<<"$pushes")" == 1 ]] || { echo "stop: $(grep -c . <<<"$pushes") push destinations"; return 10; }
@@ -187,11 +196,20 @@ publish() {
   [[ "$conf" == confirmed ]] || { echo "stop: push destination $conf"; return 10; }
   [[ " $* " == *" $key "* ]] || { echo "stop: push destination $key is not a confirmed head"; return 10; }
   [[ "$rconf" == confirmed && "$rkey" == "$key" ]] || { echo "stop: read side $rkey $rconf"; return 10; }
+}
+publish() {
+  local remote="$1"; shift
+  local r
+  : > "$ACTLOG"
+  r="$(check_dest "$remote" "$@")" || { echo "$r"; return 10; }
+  if [[ -n "${PRED_REMOTE:-}" ]]; then r="$(check_dest "$PRED_REMOTE" "$BASEK")" || { echo "$r (predecessor base)"; return 10; }; fi
+  act tool.check; act pr.find     # Steps 3–4: the first remote calls, only after Step 2a passed
+  local url existing
   url="$(G remote get-url --push --all "$remote")"
-  existing="$(G ls-remote "$url" refs/heads/feature/x | cut -f1)"
+  act remote-read; existing="$(G ls-remote "$url" refs/heads/feature/x | cut -f1)"
   [[ "$existing" == "$(G rev-parse HEAD)" ]] && { echo "already published"; return 0; }
-  G add -- w.txt; G commit -q -m "feat: work" -- w.txt
-  G push -q "$remote" HEAD:refs/heads/feature/x 2>/dev/null || { echo "push rejected"; return 20; }
+  act stage; G add -- w.txt; act commit; G commit -q -m "feat: work" -- w.txt
+  act push; G push -q "$remote" HEAD:refs/heads/feature/x 2>/dev/null || { echo "push rejected"; return 20; }
   [[ "$(G ls-remote "$url" refs/heads/feature/x | cut -f1)" == "$(G rev-parse HEAD)" ]] && echo "published $(G rev-parse HEAD)" || echo "readback mismatch"
 }
 BASEK=github.com/acme/widgets; FORKK=github.com/me/widgets
@@ -228,6 +246,18 @@ git -C "$PD" config core.sshCommand "$FAKESSH"
 head0="$(G rev-parse HEAD)"; r="$(publish origin "$BASEK" "$FORKK")"
 [[ "$r" == "stop: read side github.com/me/widgets unconfirmed" && ! -e "$SSHMARK" && -z "$(refs_of me)" && "$(G rev-parse HEAD)" == "$head0" ]] \
   && ok "(f) an unconfirmed SSH read side stops before any remote read, commit or push ($r)" || bad "(f) an unconfirmed SSH read side stops before any remote read, commit or push ($r; ssh: $(cat "$SSHMARK" 2>/dev/null))"
+[[ ! -s "$ACTLOG" ]] && ok "(f) no tool check, remote read, stage, commit or push ran" || bad "(f) no tool check, remote read, stage, commit or push ran ($(tr '\n' ' ' < "$ACTLOG"))"
+# (g) GP-130: a predecessor base whose read side cannot be confirmed stops before anything else.
+setup_pd; git -C "$PD" remote add origin https://github.com/acme/widgets.git
+git -C "$PD" remote add base git@github.com:acme/widgets.git; git -C "$PD" config core.sshCommand "$FAKESSH"
+git -C "$PD" remote set-url origin https://github.com/acme/widgets.git
+head0="$(G rev-parse HEAD)"; r="$(PRED_REMOTE=base publish origin "$BASEK")"
+[[ "$r" == *"(predecessor base)" && ! -s "$ACTLOG" && ! -e "$SSHMARK" && -z "$(refs_of acme)" && "$(G rev-parse HEAD)" == "$head0" ]] \
+  && ok "(g) an unconfirmed predecessor base stops with no remote read, stage, commit or push ($r)" || bad "(g) an unconfirmed predecessor base stops with no remote read, stage, commit or push ($r; actions: $(tr '\n' ' ' < "$ACTLOG"))"
+# (a) again, to record the order of actions on success.
+setup_pd; git -C "$PD" remote add origin https://github.com/acme/widgets.git; git -C "$PD" remote set-url --push origin https://github.com/me/widgets.git
+publish origin "$BASEK" "$FORKK" >/dev/null
+[[ "$(tr '\n' ' ' < "$ACTLOG")" == "tool.check pr.find remote-read stage commit push " ]] && ok "on success the remote calls start only after the check" || bad "on success the remote calls start only after the check ($(tr '\n' ' ' < "$ACTLOG"))"
 
 echo
 [[ $fail -eq 0 ]] && { echo "PASS"; exit 0; } || { echo "FAIL"; exit 1; }

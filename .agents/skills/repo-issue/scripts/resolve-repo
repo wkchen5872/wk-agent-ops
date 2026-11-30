@@ -92,7 +92,7 @@ load_ssh_config() {
       else
         continue
       fi
-      val="${val%"${val##*[![:space:]]}"}"; val="${val#\"}"; val="${val%\"}"
+      val="${val%"${val##*[![:space:]]}"}"   # quotes and comments are kept, so they can be refused below
       case "$kw" in
         match|include|canonicalizehostname) SSH_BLOCKED=1; return 0 ;;
         host) pats="$(lower "$val")"; [[ -n "$pats" ]] || pats=" " ;;
@@ -105,7 +105,9 @@ load_ssh_config() {
 # confirm_host: sets C_HOST and C_OK (yes|no) for P_HOST over P_SSH. A host reached over HTTPS is
 # confirmed as written. Over SSH it is confirmed only when no entry possibly applies and either no
 # entry with a HostName applies (a dotted host stays as written) or exactly one certainly does and
-# its HostName has no % token. An entry with any negated pattern only possibly applies.
+# its HostName is one plain host name. An entry only possibly applies when any pattern is negated or
+# uses anything beyond letters, digits, . _ - * ? (quotes, brackets, a trailing comment...), because
+# OpenSSH and a Bash glob may read those differently.
 confirm_host() {
   C_HOST="$P_HOST" C_OK=yes
   [[ "$P_SSH" == yes ]] || return 0
@@ -117,6 +119,11 @@ confirm_host() {
     if [[ " ${E_PATS[$k]} " == *" !"* ]]; then possible=$((possible + 1)); continue; fi
     applies=0
     for pat in ${E_PATS[$k]}; do
+      [[ "$pat" == *[!a-z0-9._*?-]* ]] && applies=2
+    done
+    if [[ $applies -eq 2 ]]; then possible=$((possible + 1)); continue; fi
+    applies=0
+    for pat in ${E_PATS[$k]}; do
       # shellcheck disable=SC2053  # the SSH pattern is matched as a glob on purpose
       [[ "$P_HOST" == $pat ]] && applies=1
     done
@@ -124,7 +131,7 @@ confirm_host() {
   done
   if [[ $possible -gt 0 ]]; then C_OK=no
   elif [[ $certain -eq 0 ]]; then [[ "$P_HOST" == *.* ]] || C_OK=no
-  elif [[ $certain -eq 1 && "$hn" != *%* && -n "$hn" ]]; then C_HOST="$(lower "$hn")"
+  elif [[ $certain -eq 1 && "$hn" =~ ^[A-Za-z0-9.-]+$ ]]; then C_HOST="$(lower "$hn")"
   else C_OK=no; fi
 }
 

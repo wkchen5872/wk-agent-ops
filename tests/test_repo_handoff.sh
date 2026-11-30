@@ -1681,6 +1681,19 @@ for t in 'scripts/handoff/install.sh' 'scripts/skills/install.sh' 'roles.yaml' '
   grep -qF -- "$t" <<<"$up_rt" && ok "runtime README upgrade notes state '$t'" || bad "runtime README upgrade notes state '$t'"
 done
 
+# codex-neutralize-r01/F-03: Step 2 never re-asks about a target a URL or an explicit name fixed.
+echo "NRS-F03 Step 2 agrees with the target-and-tool block"
+step2_of() { awk 'index($0, "### Step 2 ") == 1 { f = 1; next } f && /^#{2,3} / { exit } f' "$1"; }
+is2="$(step2_of "$ISSUE_SKILL/SKILL.md")"; ps2="$(step2_of "$PR_SKILL/SKILL.md")"
+grep -qF 'disagree, stop and ask' <<<"$is2" && bad "repo-issue Step 2 does not stop on every disagreement" || ok "repo-issue Step 2 does not stop on every disagreement"
+grep -qF 'disagree, stop and ask' <<<"$ps2" && bad "repo-pr Step 2 does not stop on every disagreement" || ok "repo-pr Step 2 does not stop on every disagreement"
+grep -qF 'fixes the target: every call uses it even when it differs from the checkout' <<<"$is2" && ok "repo-issue Step 2 follows a URL or named repository" || bad "repo-issue Step 2 follows a URL or named repository"
+grep -qF 'fixes the base: every call uses it even when it differs from the checkout' <<<"$ps2" && ok "repo-pr Step 2 follows a URL or named repository" || bad "repo-pr Step 2 follows a URL or named repository"
+for st in "$is2" "$ps2"; do
+  grep -qF 'tool default that points elsewhere never replaces it and is not a reason to stop' <<<"$st" && ok "Step 2 treats a differing tool default as no reason to stop" || bad "Step 2 treats a differing tool default as no reason to stop"
+done
+grep -qF 'base and head identities' <<<"$ps2" && ok "repo-pr Step 2 keeps the fork base/head check" || bad "repo-pr Step 2 keeps the fork base/head check"
+
 # ── neutralize-repo-skills 3.5: the resolver ships byte-identical in both skills ──
 echo "NRS-3.5 resolver copies"
 RI="$COMMON/skills/repo-issue/scripts/resolve-repo"; RP="$COMMON/skills/repo-pr/scripts/resolve-repo"
