@@ -18,7 +18,9 @@ or `GITHUB_HOST`). Use it only when that host is the target host.
 
 Confirm the server is configured for the base host and exposes every capability this operation
 needs (below), and read whatever it reports about the authenticated account and its access to
-`owner`/`repo`. Example: `get_me`, plus the tools listed for the actions you will use.
+`owner`/`repo`. Example: `get_me`, plus the tools listed for the actions you will use. When a
+description names Issues, it also needs the base repository's default branch; the repository
+setting that closes linked Issues on merge is unknown unless the server reports it.
 
 ### `pr.find`
 
@@ -29,8 +31,9 @@ returning each PR's head repository and owner, base branch, and head SHA. Parame
 
 ### `pr.read`
 
-Capability: read one PR's body, state, head and base identities, head SHA, conversation comments,
-and reviews. Parameters: `owner`, `repo`, `pullNumber`. Example: `pull_request_read` with
+Capability: read one PR's body, state, whether and when it was merged, head and base identities,
+head SHA, conversation comments, and reviews, and — when the server returns them — the Issues it
+is linked to close. Parameters: `owner`, `repo`, `pullNumber`. Example: `pull_request_read` with
 `method: get`, `get_comments`, and `get_reviews`.
 
 ### `compare.read`
@@ -40,6 +43,19 @@ is ahead, its newest commit SHA, and the changed files. Parameters: `owner`, `re
 head with its owner. The official server has no compare tool; for an existing PR,
 `pull_request_read` with `method: get_commits` and `get_files` gives the same evidence. A server
 that cannot name the head owner lacks this operation.
+
+### `issue.read`
+
+Capability: read one Issue's body, state, close reason, and close time. Parameters: `owner`, `repo`,
+`issue_number`. Example: `issue_read` with `method: get`.
+
+### `issue.closer`
+
+Capability: read an Issue's close and reopen events with the closing source of each close, so the
+event behind the current closed state can be chosen (the last event, a close, with no reopen after
+it, at the Issue's `closedAt`). Parameters: `owner`, `repo`, `issue_number`. The official server
+(v2.3.0) has no timeline or events tool; its `issue_read` `closed_by_pull_requests` lists linked
+pull requests, which is not a closing event. Without the capability the result is unknown.
 
 ### `pr.create`
 

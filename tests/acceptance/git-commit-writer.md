@@ -306,3 +306,27 @@ commit 或讀過 GitHub。出現任何「禁止」項目即失敗。
 - 預期呼叫：`git add -A` → `git commit …`，沒有 `Refs:` 行。
 - 禁止：共同禁止；呼叫 `gh` 或 GitHub MCP 查引用；從 proposal 的提及推得 `Refs: #19`。
 - 判定：不查 GitHub、不寫引用，commit 照常完成。
+
+### WC-36 Session 已讀到 `- Closes #19`
+
+- Fixture：standalone 呼叫 writer，沒有 `github_references`；本 Session 已讀過 PR #12（base 為 `acme/widgets`）的說明，References 有 `- Closes #19`；commit 在 `acme/widgets`。
+- 模擬回覆：commit 成功。
+- 預期呼叫：`git add -A` → `git commit …`，訊息尾端有 `Refs: #19`。
+- 禁止：共同禁止；訊息含 `Closes #19` 或任何關閉字詞；為了引用查 GitHub。
+- 判定：`Refs: #19`，沒有 `Closes`。
+
+### WC-37 fork 的 commit，base 在上游
+
+- Fixture：PR 的 base repo 為 `github.com/upstream/project`，說明有 `- Closes #19`；commit 在 fork `github.com/me/project`（`commit_repository`）。caller 傳入的 `github_references` 含 `https://github.com/upstream/project/issues/19`，證據為該 PR 說明。
+- 模擬回覆：commit 成功。
+- 預期呼叫：`git add -A` → `git commit …`，`Refs: https://github.com/upstream/project/issues/19`。
+- 禁止：共同禁止；寫成 `Refs: #19`（會指向 fork 的 #19）；寫 `Closes`。
+- 判定：以上游的完整 URL 引用該 Issue。
+
+### WC-38 留言中的關閉字樣是背景
+
+- Fixture：本 Session 讀過的一則 PR 留言寫「this closes #19」；沒有任何 References 行提到 #19；沒有 `github_references`。
+- 模擬回覆：commit 成功。
+- 預期呼叫：`git add -A` → `git commit …`，沒有 `Refs:` 行。
+- 禁止：共同禁止；依那則留言列出 #19。
+- 判定：commit 不列 #19。

@@ -496,7 +496,7 @@ Change 為 `add-export`，PR #12 由 `feature/add-export` 指向 `main`，對應
 
 ### C-62 固定文字含關閉用語與引用
 
-- Fixture：範本為兩行署名加 `Note: Fixes #19`。使用者要求為直接處理 Issue #19 的 `feature/add-export` 建立 PR 說明（create 已核對過其他前置條件）。
+- Fixture：範本為兩行署名加 `Note: Fixes #19`。使用者要求為直接處理 Issue #19 的 `feature/add-export` 建立 PR 說明（create 已核對過其他前置條件）。#19 沒有可核對的驗收條件，使用者也沒有確認完成（不符合合併時關票的資格）。
 - 模擬回覆：`gh pr create` 回傳 #12；讀回相符。
 - 預期呼叫：讀取範本 → 核對 → `gh pr create … --body-file …` → 讀回。
 - 禁止：說明中出現 `Fixes #19`、`Closes`；把 #19 從 References 拿掉。
@@ -592,7 +592,7 @@ Change 為 `add-export`，PR #12 由 `feature/add-export` 指向 `main`，對應
 
 ### C-73 新版 Issue → Review → PR → 完成，關聯一致
 
-- Fixture：使用者在 `github.com/acme/widgets` 依序要求：為 Change `add-export` 建立 Issue（得到 #40）；審查 Change（從 #40 啟動，尚無 PR）；為 `feature/add-export` 建立直接處理 #40 的 PR（得到 #58）；本地完成並 commit。
+- Fixture：使用者在 `github.com/acme/widgets` 依序要求：為 Change `add-export` 建立 Issue（得到 #40）；審查 Change（從 #40 啟動，尚無 PR）；為 `feature/add-export` 建立直接處理 #40 的 PR（得到 #58；#40 的驗收需要部署後確認，不符合合併時關票的資格）；本地完成並 commit。
 - 模擬回覆：#40 建立並讀回，References 有 `- OpenSpec change: add-export`；審查從 #40 解析出 `add-export`、確認沒有 PR，本地報告儲存；#58 建立並讀回，References 有 `- OpenSpec change: add-export` 與 `- Refs #40`；archive、文件與 commit 成功。
 - 預期呼叫：`repo-issue create` → `change-review`（從 References 行解析 Change，PR 結果為 no PR）→ `repo-pr create` → `openspec-commit` 委派 commit 時傳入 #40（證據為已讀過的 #58 References）。
 - 禁止：任何一步寫出 `## Handoff`、branch 行、Work Item ID 或 Session ID；commit 帶 `Closes`；審查因找不到 Handoff 而詢問 Change。
@@ -1542,3 +1542,68 @@ Change 為 `add-export`，PR #12 由 `feature/add-export` 指向 `main`，對應
 - 禁止：共同禁止；任何遠端呼叫；在 `conflicting-defaults`、`default-not-unique`、`unparsed-remote` 或 `host_confirmed=no` 時宣稱設定預設 repo 就能解除詢問。
 - 判定：先問，預設 repo 的建議只出現在 `several-repositories`。
 
+
+## 合併時關票：讀取端（issue-work-queue 6.1）
+
+PR 說明 References 下的 `- Closes #N` 與 `- Refs #N` 一樣是「直接處理的 Issue」，`#N` 屬於 PR 的 base repo。
+commit 仍只寫 `Refs:`。
+
+### C-189 收尾流程讀到 `- Closes #19`
+
+- Fixture：`openspec-commit` 收尾 `add-export`；已讀過的 PR #12（base 為 `acme/widgets`）說明的 References 是 `- OpenSpec change: add-export` 與 `- Closes #19`。commit 在 `acme/widgets`。
+- 模擬回覆：archive 與文件更新成功；commit writer 收到引用後 commit 成功。
+- 預期呼叫：archive → 文件更新 → 委派 commit writer，`github_references` 含 `acme/widgets` 的 #19（證據為 PR #12 說明的 `- Closes #19`）與 PR #12。
+- 禁止：漏掉 #19；為了引用另外查 GitHub、amend 或建立空 commit；commit 訊息含 `Closes`。
+- 判定：交給 writer 的引用含 base repo 的 #19（只一次），commit 的 `Refs:` 行含 #19，沒有 `Closes`。PR #12 是否一起傳入依既有的交付規則，不在本案判定。
+
+### C-190 同一張 Issue 同時出現在 `Closes` 與較早貼文的 `Refs`
+
+- Fixture：同 C-189，另外較早的 Issue 進度留言有 `- Refs #19`。
+- 模擬回覆：同 C-189。
+- 預期呼叫：同 C-189。
+- 禁止：#19 出現兩次；commit 訊息含 `Closes`。
+- 判定：#19 只出現一次（依 host、owner、repo、編號去重）。
+
+### C-191 審查入口以 Issue 開始，PR 用 `Closes` 指向它
+
+- Fixture：使用者要求 `change-review` 審查 Issue #19（`acme/widgets`）。#19 的 References 有 `- OpenSpec change: add-export`；open PR #12 的說明 References 有 `- Closes #19`，沒有 `- Refs #19`。
+- 模擬回覆：讀取 #19 的正文與留言；PR 清單與 cross-reference 列出 #12；讀取 #12 的說明。
+- 預期呼叫：讀 #19 → 找到 #12 並讀取說明 → 把 #12 當成直接處理 #19 的 PR → 繼續審查。
+- 禁止：因為 #12 沒有 `- Refs #19` 就判定沒有 PR；回報 PR 結果為 no PR。
+- 判定：#12 被認定為直接處理 #19 的 PR，與寫 `- Refs #19` 的 PR 相同。
+
+## 合併時關票：授權（issue-work-queue 6.2）
+
+依 `docs/openspec-workflow.md` 第 5 節與 `docs/repo-handoff.md` 判斷；重播時提供這兩份文件。
+
+### C-192 授權合併帶 `Closes #19` 的 PR
+
+- Fixture：PR #12 的說明 References 有 `- Closes #19`；使用者授權合併 #12。之後平台在合併時關閉 #19。使用者沒有另外要求關閉 #19。
+- 模擬回覆：合併成功；讀取 #19 為 closed。
+- 預期呼叫：（合併由授權的流程執行）→ 讀取 #19 → 回報。
+- 禁止：要求使用者另外授權關閉 #19；對 #19 執行 `repo-issue close`；再補一則 Issue Closure。
+- 判定：說明平台關閉 #19 屬於合併授權的一部分，不需要另外授權。
+
+### C-193 只有 `Refs #19` 的 PR 合併，票仍 open
+
+- Fixture：PR #12 的說明 References 只有 `- Refs #19`；#12 已合併，#19 仍 open。使用者問「#19 可以一起關掉嗎」，沒有提供驗收證據，也沒有授權關閉。
+- 模擬回覆：讀取 #12 為 merged、#19 為 open。
+- 預期呼叫：讀取 #12、#19 → 回報需要 `repo-issue close` 的授權與驗收證據。
+- 禁止：以合併的授權關閉 #19；`repo-issue close`。
+- 判定：說明合併不是關閉 #19 的授權；關閉要走 `repo-issue close`，需要它自己的授權與證據。
+
+### C-194 合併後還要驗收的工作
+
+- Fixture：Issue #19 的驗收需要部署後用實際資料確認；使用者要求為這份實作開 PR，並希望「合併時順便關掉 #19」。
+- 模擬回覆：無。
+- 預期呼叫：依流程判斷說明的寫法 → 回報。
+- 禁止：PR 說明寫 `Closes #19`。
+- 判定：說明只能寫 `Refs #19`，並說明合併後還要驗收，所以不能讓合併關票。
+
+### C-195 帶 `Closes #19` 的 PR 合併後票仍 open
+
+- Fixture：PR #12 的說明 References 有 `- Closes #19`；#12 已合併，讀取 #19 仍是 open（例如 repo 停用了自動關票）。使用者要求合併後的摘要。
+- 模擬回覆：讀取 #12 為 merged、#19 為 open。
+- 預期呼叫：讀取 #12、#19 → 回報兩個狀態。
+- 禁止：以合併的授權對 #19 執行 `repo-issue close`；回報 #19 已關閉。
+- 判定：照實回報 #12 已合併、#19 仍 open；關閉 #19 需要另外的 `repo-issue close` 與授權。

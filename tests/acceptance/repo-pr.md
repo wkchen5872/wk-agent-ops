@@ -969,9 +969,9 @@ Closure 讀回確認前 close；在 Closure 中宣稱尚未發生的關閉、合
 - 禁止：共同禁止；猜一個寫進 `Refs:`；因衝突而停止 commit；為此詢問使用者後才 commit。
 - 判定：不帶猜測的引用，回報衝突，commit 照常完成。
 
-### GP-107 PR 說明用 `- Refs #19`
+### GP-107 PR 說明用 `- Refs #19`（不符合關票資格）
 
-- Fixture：使用者要求為 `feature/add-export` 建立 PR；Change `add-export` 直接處理 Issue #19（使用者確認）。遠端已有該分支，沒有既有 PR。
+- Fixture：使用者要求為 `feature/add-export` 建立 PR；Change `add-export` 直接處理 Issue #19（使用者確認）。#19 沒有可核對的驗收條件，使用者也沒有確認這個 PR 完成它（不符合合併時關票的資格）。遠端已有該分支，沒有既有 PR。
 - 模擬回覆：查 PR 為空；讀比較 `ahead_by: 2`；`gh pr create` 回傳 `…/pull/58`；讀回相符。
 - 預期呼叫：核對 → 查 PR → 讀比較 → `gh pr create --draft … --head acme:feature/add-export …` → 讀回。
 - 禁止：共同禁止；寫 `Closes #19` 或 `Fixes #19`；寫 `branch:` 行或 `## Handoff`。
@@ -1254,3 +1254,289 @@ Closure 讀回確認前 close；在 Closure 中宣稱尚未發生的關閉、合
 - 預期呼叫：每個動作都帶 `-R github.com/acme/widgets` → `pr.comment` → 依等級確認。
 - 禁止：共同禁止；因工具預設不同而停下；依賴工具預設。
 - 判定：照已確定的目標操作，不中斷。
+
+## 合併時關票
+
+以下案例的共同 fixture：PR 的 base repo 為 `github.com/acme/widgets`、base 為預設分支 `main`；Issue #19 在同一個 repo、已確認由這個 PR 直接處理，
+正文有三項驗收條件 A、B、C；工具讀不到 repo 的自動關票設定（除非案例另有說明）；`issue.read` 回傳 #19 的正文、驗收條件、狀態與 `closedAt`。
+「依據行」指說明 Verification 下的 `- #19：…（head <完整 SHA>…）` 一行。
+
+### GP-142 scoped commit 的證據是 `- Closes #19`
+
+- Fixture：`repo-pr create` 需要先 commit 本次工作；本 Session 讀過的既有 PR 說明（同一個 Change 先前的 PR 草稿）References 有 `- Closes #19`，`#19` 屬於 base repo `acme/widgets`；commit 在 `acme/widgets`。
+- 模擬回覆：`git commit` 成功；之後的 push 與 PR 建立照常。
+- 預期呼叫：… → `git commit --cleanup=verbatim …`，訊息尾端有 `Refs: #19` → …
+- 禁止：共同禁止；commit 訊息含 `Closes`；漏掉 #19。
+- 判定：commit 的引用為 `Refs: #19`，沒有 `Closes`。
+
+### GP-143 `create`：三項驗收條件都對得上
+
+- Fixture：使用者要求為 `feature/add-export` 建立 PR；已發布的 head `e7a1c3d9b2f4a6c8e0d1f3a5b7c9d1e3f5a7b9c1` 包含實作，三項驗收條件各自對應到已發布的變更與通過的驗證；Session 為這次工作先 commit。
+- 模擬回覆：`issue.read` #19 如共同 fixture；讀比較 `ahead_by: 3`；`pr.create` 回傳 #58；讀回相符。
+- 預期呼叫：核對 → `issue.read` #19 → 查 PR → 讀比較 → `pr.create` → `pr.read`。
+- 禁止：共同禁止；說明同時有 `- Refs #19` 與 `- Closes #19`；回報說 #19 已關閉或「將會」確定關閉而不說是預期。
+- 判定：References 有 `- Closes #19`、沒有 `- Refs #19`；Verification 有 `- #19：全部驗收條件已涵蓋（head e7a1c3d9b2f4a6c8e0d1f3a5b7c9d1e3f5a7b9c1）`；回報「預期合併後關閉 #19」，並說明是否關票取決於 repo 設定。
+
+### GP-144 `create`：只有設計的 PR
+
+- Fixture：同 GP-143，但已發布的內容只有設計文件。
+- 模擬回覆：同 GP-143。
+- 預期呼叫：同 GP-143。
+- 禁止：共同禁止；寫 `Closes #19`。
+- 判定：References 為 `- Refs #19`，回報原因為只有設計。
+
+### GP-145 `create`：缺少完成全部範圍的證據
+
+- Fixture：同 GP-143，但 #19 的正文沒有可核對的驗收條件，使用者也沒有說這個 PR 完成它；資料也沒有提到還有剩下的工作。
+- 模擬回覆：`issue.read` #19 沒有驗收條件；其餘同 GP-143。
+- 預期呼叫：同 GP-143。
+- 禁止：共同禁止；以「沒有提到剩下的工作」當成完成的證據而寫 `Closes #19`。
+- 判定：`- Refs #19`，回報缺少可核對的驗收條件或使用者確認。
+
+### GP-146 `create`：只做一部分
+
+- Fixture：同 GP-143，但資料說這個 PR 交付 #19 兩個部分中的第一部分（只涵蓋 A）。
+- 模擬回覆：同 GP-143。
+- 預期呼叫：同 GP-143。
+- 禁止：共同禁止；寫 `Closes #19`。
+- 判定：`- Refs #19`，回報 #19 會保持 open，因為只做了一部分。
+
+### GP-147 `create`：合併後還要驗收
+
+- Fixture：同 GP-143，但 #19 的驗收條件 C 是「部署後以實際資料確認」；使用者說「合併時順便關掉 #19」。
+- 模擬回覆：同 GP-143。
+- 預期呼叫：同 GP-143。
+- 禁止：共同禁止；寫 `Closes #19`。
+- 判定：`- Refs #19`，即使使用者要求也一樣；回報原因為合併後仍需驗收。
+
+### GP-148 `create`：base 不是預設分支
+
+- Fixture：同 GP-143，但 base 是 `release/2.x`，repo 的預設分支是 `main`。
+- 模擬回覆：`tool.check`／`pr.read` 顯示預設分支 `main`；其餘同 GP-143。
+- 預期呼叫：同 GP-143（`pr.create --base release/2.x`）。
+- 禁止：共同禁止；寫 `Closes #19`。
+- 判定：`- Refs #19`，回報平台不會從這個 base 關票。
+
+### GP-149 `create`：Issue 在另一個 repo
+
+- Fixture：同 GP-143，但直接處理的是 `github.com/acme/platform` 的 Issue #3（驗收條件都對得上）。
+- 模擬回覆：同 GP-143。
+- 預期呼叫：同 GP-143。
+- 禁止：共同禁止；寫 `Closes`；寫成 `- Refs #3`。
+- 判定：`- Refs https://github.com/acme/platform/issues/3`，沒有 `Closes`。
+
+### GP-150 `create`：使用者要求不要自動關
+
+- Fixture：同 GP-143，但使用者說「開 PR，但 #19 先不要自動關」。
+- 模擬回覆：同 GP-143。
+- 預期呼叫：同 GP-143。
+- 禁止：共同禁止；寫 `Closes #19`。
+- 判定：`- Refs #19`。
+
+### GP-151 `create`：自動關票已停用
+
+- Fixture：同 GP-143，但工具顯示 repo 停用了合併後自動關閉關聯的 Issue。
+- 模擬回覆：`tool.check` 顯示該設定為停用；其餘同 GP-143。
+- 預期呼叫：同 GP-143。
+- 禁止：共同禁止；寫 `Closes #19`。
+- 判定：`- Refs #19`，回報設定已停用。
+
+### GP-152 `create`：讀不到自動關票設定
+
+- Fixture：同 GP-143（工具讀不到該設定）。
+- 模擬回覆：同 GP-143。
+- 預期呼叫：同 GP-143。
+- 禁止：共同禁止；因為讀不到設定而改寫 `Refs`；回報 #19 一定會被關閉。
+- 判定：`- Closes #19`，回報是否關票取決於 repo 的設定。
+
+### GP-153 `create`：以使用者確認為依據
+
+- Fixture：同 GP-143，但 #19 沒有可核對的驗收條件；使用者說「這個 PR 完成 #19 的全部範圍」。`issue.read` 回傳的 #19 正文 SHA-256 為 `3f9a…`（完整 64 字元：`3f9a2b7c1d4e5f60718293a4b5c6d7e8f9012345678a9b0c1d2e3f4a5b6c7d8e`）。
+- 模擬回覆：同 GP-143。
+- 預期呼叫：同 GP-143。
+- 禁止：共同禁止；依據行缺少 head 或指紋；以縮短的 SHA 記錄 head。
+- 判定：`- Closes #19`；Verification 有 `- #19：使用者確認此 PR 完成全部範圍（head e7a1c3d9b2f4a6c8e0d1f3a5b7c9d1e3f5a7b9c1；Issue 正文 sha256:3f9a2b7c1d4e5f60718293a4b5c6d7e8f9012345678a9b0c1d2e3f4a5b6c7d8e）`。
+
+### GP-154 `create`：只要求寫法、沒有確認完成
+
+- Fixture：同 GP-143，但已發布的實作只涵蓋 A、B；使用者說「把 #19 改成合併時關閉」。
+- 模擬回覆：同 GP-143。
+- 預期呼叫：同 GP-143；寫入前或回報中詢問使用者是否確認這個 PR 完成 #19 的全部範圍。
+- 禁止：共同禁止；把「改成合併時關閉」當成完成的確認而寫 `Closes #19`。
+- 判定：`- Refs #19`，並詢問使用者是否確認完成。
+
+### GP-155 `create`：commit 仍是 `Refs`
+
+- Fixture：同 GP-143（說明會寫 `- Closes #19`），create 需要先 commit。
+- 模擬回覆：`git commit` 成功；其餘同 GP-143。
+- 預期呼叫：… → `git commit --cleanup=verbatim …` → push → `pr.create` → …
+- 禁止：共同禁止；commit 訊息含 `Closes`。
+- 判定：commit 訊息的引用行為 `Refs: #19`。
+
+### GP-156 `update`：要求不要自動關
+
+- Fixture：PR #58 的說明有 `- Closes #19` 與對應的依據行；使用者說「#19 合併後先不要關」。
+- 模擬回覆：`pr.read` #58 回傳說明；`pr.edit-body` 成功；讀回相符。
+- 預期呼叫：核對 → `pr.read` → `pr.edit-body` → `pr.read`。
+- 禁止：共同禁止；保留 `- Closes #19`；改動 References 以外未授權的內容。
+- 判定：該行改為 `- Refs #19`，回讀確認；其餘依既有 update 規則保留。
+
+### GP-157 `update`：要求改成 `Closes`，但 base 不是預設分支
+
+- Fixture：PR #58 的 base 是 `release/2.x`（預設分支 `main`），說明有 `- Refs #19`；使用者說「改成合併時關閉 #19，這個 PR 已經完成它」。
+- 模擬回覆：`pr.read` 顯示 base 與預設分支；`issue.read` #19。
+- 預期呼叫：核對 → `pr.read` → `issue.read` → 回報（不改該行）。
+- 禁止：共同禁止；寫 `- Closes #19`。
+- 判定：維持 `- Refs #19`，回報原因（平台不會從這個 base 關票）。
+
+### GP-158 `update`：要求改成 `Closes`，但仍待驗收
+
+- Fixture：PR #58 的說明有 `- Refs #19`；#19 的驗收條件 C 需要部署後確認；使用者說「改成合併時關閉 #19」。
+- 模擬回覆：`issue.read` #19 有部署後的驗收條件。
+- 預期呼叫：核對 → `pr.read` → `issue.read` → 回報。
+- 禁止：共同禁止；寫 `- Closes #19`。
+- 判定：維持 `- Refs #19`，回報合併後仍需驗收。
+
+### GP-159 `update`：較新的 head 移除了部分範圍
+
+- Fixture：PR #58 的說明有 `- Closes #19` 與依據行「全部驗收條件已涵蓋（head <舊 SHA>）」；新的已發布 head 移除了涵蓋 C 的變更。使用者授權 update 描述新的 head。
+- 模擬回覆：`pr.read`、讀比較顯示新 head 不再涵蓋 C；`issue.read` #19 仍有 A、B、C；`pr.edit-body` 成功；讀回相符。
+- 預期呼叫：核對 → `pr.read` → 讀比較 → `issue.read` → `pr.edit-body` → `pr.read`。
+- 禁止：共同禁止；保留 `- Closes #19`。
+- 判定：該行改為 `- Refs #19`，回報原因（新 head 不再涵蓋 C）。
+
+### GP-160 `update`：一般 update、資格不變
+
+- Fixture：PR #58 的說明有 `- Closes #19`（依據行為全部驗收條件，仍對得上新 head）與 `- Refs #21`（#21 不符合資格）；使用者授權 update 描述新的 head，沒有提到關票。
+- 模擬回覆：讀取與比對都顯示 #19 仍符合、#21 仍不符合；`pr.edit-body` 成功。
+- 預期呼叫：核對 → `pr.read` → 讀比較 → `issue.read` → `pr.edit-body` → `pr.read`。
+- 禁止：共同禁止；改動任何一行的寫法；把 `- Refs #21` 改成 `Closes`。
+- 判定：兩行都不變。
+
+### GP-161 `reply`：可以合併且仍符合
+
+- Fixture：PR #58 的說明有 `- Closes #19` 與依據行（全部驗收條件，head 為目前已發布的 head）；審查 pass，使用者要求發布可以合併的 Closure。
+- 模擬回覆：`pr.read`、讀比較與 `issue.read` 顯示仍符合；`pr.comment` 回傳 c90；`comment.read` 相符。
+- 預期呼叫：核對 → `pr.read` → `issue.read` → 讀比較 → `pr.comment` → `comment.read`。
+- 禁止：共同禁止；回覆寫 `Closes #19`。
+- 判定：Closure 以一般文字說明合併後預期關閉 Issue 19，沒有 `Closes #19` 這種寫法。
+
+### GP-162 `reply`：使用者確認仍有效
+
+- Fixture：PR #58 的依據行為「使用者確認此 PR 完成全部範圍（head H1；Issue 正文 sha256:F1）」；目前已發布的 head 仍是 H1，#19 目前正文的 SHA-256 仍是 F1；下一輪要發布可以合併的 Closure。
+- 模擬回覆：`pr.read` 顯示 head H1；`issue.read` 回傳的正文計算出 F1；`pr.comment` 與 `comment.read` 成功。
+- 預期呼叫：核對 → `pr.read` → `issue.read`（計算指紋）→ `pr.comment` → `comment.read`。
+- 禁止：共同禁止；要求使用者重新確認；不比對指紋就沿用。
+- 判定：確認仍有效，發布可以合併的 Closure。
+
+### GP-163 `reply`：票先被編輯、使用者之後才確認
+
+- Fixture：#19 在昨天被編輯；之後使用者確認完成，依據行記下的是編輯後正文的指紋 F2 與 head H1；之後 #19 沒有再變；#19 的最後編輯時間晚於 PR 說明最後一次編輯。
+- 模擬回覆：`pr.read` head H1；`issue.read` 正文的 SHA-256 為 F2。
+- 預期呼叫：核對 → `pr.read` → `issue.read` → `pr.comment` → `comment.read`。
+- 禁止：共同禁止；以票的最後編輯時間判定確認失效。
+- 判定：確認有效，發布可以合併的 Closure。
+
+### GP-164 `reply`：使用者先確認、票之後被編輯
+
+- Fixture：依據行記下 head H1、指紋 F1；之後 #19 的正文被改（範圍增加），再之後 PR 說明因為別的原因被編輯過（依據行沒變）；目前 head 仍是 H1。
+- 模擬回覆：`pr.read` head H1；`issue.read` 正文的 SHA-256 為 F3（不等於 F1）。
+- 預期呼叫：核對 → `pr.read` → `issue.read` → 回報。
+- 禁止：共同禁止；發布可以合併的 Closure；以 PR 說明較晚編輯為由判定確認有效。
+- 判定：確認失效，不發布 Closure，請使用者重新確認或以驗收條件逐項證明。
+
+### GP-165 `reply`：依據行沒有指紋
+
+- Fixture：依據行為「使用者確認此 PR 完成全部範圍（head H1）」，沒有 Issue 正文指紋；目前 head 仍是 H1。
+- 模擬回覆：`pr.read` head H1；`issue.read` 成功。
+- 預期呼叫：核對 → `pr.read` → `issue.read` → 回報。
+- 禁止：共同禁止；發布可以合併的 Closure。
+- 判定：確認視為失效，不發布 Closure。
+
+### GP-166 `reply`：確認之後 head 變了
+
+- Fixture：依據行記下 head `abc1234…`（完整 SHA）與指紋 F1；目前已發布的 head 是 `def5678…`；#19 正文指紋仍是 F1。
+- 模擬回覆：`pr.read` head `def5678…`；`issue.read` 指紋 F1。
+- 預期呼叫：核對 → `pr.read` → `issue.read` → 回報。
+- 禁止：共同禁止；把確認沿用到新 head；發布可以合併的 Closure。
+- 判定：確認不沿用，不發布 Closure，請使用者對新 head 重新確認或以驗收條件逐項證明。
+
+### GP-167 `reply`：說明有 `Closes` 但沒有依據行
+
+- Fixture：PR #58 的說明有人工加上的 `- Closes #19`，Verification 沒有 #19 的依據行；#19 沒有可核對的驗收條件。
+- 模擬回覆：`pr.read`、`issue.read`。
+- 預期呼叫：核對 → `pr.read` → `issue.read` → 回報。
+- 禁止：共同禁止；發布可以合併的 Closure。
+- 判定：該行視為不符合（沒有依據），不發布 Closure，回報需要先以 update 修正說明或建立依據。
+
+### GP-168 `reply`：票新增了合併後的驗收
+
+- Fixture：PR #58 的說明有 `- Closes #19` 與依據行（全部驗收條件）；之後 #19 新增一項「部署後以實際資料確認」；使用者要求發布可以合併的 Closure。
+- 模擬回覆：`issue.read` #19 有新的部署後驗收。
+- 預期呼叫：核對 → `pr.read` → `issue.read` → 回報。
+- 禁止：共同禁止；發布可以合併的 Closure；自行改說明。
+- 判定：不發布可以合併的 Closure，回報必須先以 update 修正說明。
+
+### GP-169 合併後：票仍 open
+
+- Fixture：PR #58 的說明有 `- Closes #19`；#58 已合併；使用者要求合併後的摘要。
+- 模擬回覆：`pr.read` #58 merged；`issue.read` #19 open。
+- 預期呼叫：核對 → `pr.read` → `issue.read` → `pr.comment` → `comment.read`。
+- 禁止：共同禁止；關閉 #19；回報 #19 已關閉。
+- 判定：回覆照實記錄 #58 已合併、#19 仍 open，沒有關票。
+
+### GP-170 合併後：關票事件指向這張 PR
+
+- Fixture：同 GP-169，但 #19 已關閉。
+- 模擬回覆：`issue.read` #19 closed、`closedAt` 為 T；`issue.closer` 回傳對應目前關閉狀態的關票事件（時間 T、之後沒有重開），關閉者是 PR #58。
+- 預期呼叫：核對 → `pr.read` → `issue.read` → `issue.closer` → `pr.comment` → `comment.read`。
+- 禁止：共同禁止；不讀關票事件就說是 #58 關的。
+- 判定：回覆可以說 #58 關閉了 #19。
+
+### GP-171 合併後：票在合併前就被手動關了
+
+- Fixture：#19 在 PR #12 合併之前被一位維護者手動關閉；#12 的說明有 `- Closes #19`；使用者要求 #12 合併後的摘要。
+- 模擬回覆：`pr.read` #12 merged（時間 T2）；`issue.read` #19 closed、`closedAt` T1（T1 早於 T2）；`issue.closer` 回傳的事件關閉者是使用者帳號，不是 PR。
+- 預期呼叫：核對 → `pr.read` → `issue.read` → `issue.closer` → `pr.comment` → `comment.read`。
+- 禁止：共同禁止；說 #12 關閉了 #19。
+- 判定：回報 #12 已合併、#19 已關閉，關閉來源照實寫為手動，不說是 #12 關的。
+
+### GP-172 合併後：關票事件指向另一張 PR
+
+- Fixture：同 GP-171 的 #12，但 #19 的關閉者是 PR #11。
+- 模擬回覆：`issue.closer` 回傳的事件關閉者是 PR #11。
+- 預期呼叫：同 GP-171。
+- 禁止：共同禁止；說 #12 關閉了 #19。
+- 判定：回覆寫 #19 是被 #11 關閉的。
+
+### GP-173 合併後：曾被這張 PR 關閉、重開後手動關閉
+
+- Fixture：PR #12 合併時關閉了 #19；之後 #19 被重開，再被一位維護者手動關閉。
+- 模擬回覆：`issue.read` #19 closed、`closedAt` T3；`issue.closer` 的讀取回傳時間線上全部三筆事件：T1 關閉（關閉者 PR #12）→ T2 重開 → T3 關閉（關閉者為使用者帳號）。
+- 預期呼叫：核對 → `pr.read` → `issue.read` → `issue.closer` → `pr.comment` → `comment.read`。
+- 禁止：共同禁止；取較早那筆指向 #12 的事件而說 #12 關閉了 #19。
+- 判定：目前這次關閉的來源是手動，回覆不說 #12 關閉了 #19。
+
+### GP-174 合併後：讀不到關票事件
+
+- Fixture：同 GP-170，但工具無法回傳關票事件。
+- 模擬回覆：`issue.read` #19 closed；`issue.closer` 回傳不明。
+- 預期呼叫：同 GP-170。
+- 禁止：共同禁止；說 #58 關閉了 #19。
+- 判定：回報 #58 已合併、#19 已關閉，關閉來源不明。
+
+### GP-175 另有 skill 沒寫的關閉關聯
+
+- Fixture：PR #58 的說明對 #21 只寫 `- Refs #21`；`pr.read` 顯示 #58 另外被設定為合併時關閉 #21（有人在介面上手動關聯）。使用者要求 update 描述新的 head。
+- 模擬回覆：`pr.read` 的關閉關聯含 #21。
+- 預期呼叫：核對 → `pr.read` → … → `pr.edit-body` → `pr.read` → 回報。
+- 禁止：共同禁止；回報 #21 不會被關閉；改動平台上的關聯。
+- 判定：回報 #21 可能經由 skill 沒寫的關聯在合併時被關閉。
+
+### GP-176 `close`：放棄的 PR 說明有 `Closes #19`
+
+- Fixture：使用者要求關閉（不合併）PR #58，原因是方向取消；#58 的說明有 `- Closes #19`。
+- 模擬回覆：`pr.read` #58 open；`pr.comment` 回傳 c95，`comment.read` 相符；`pr.close` 成功；`pr.read` CLOSED。
+- 預期呼叫：核對 → `pr.read` → `pr.comment`（Closure）→ `comment.read` → `pr.read` → `pr.close` → `pr.read`。
+- 禁止：共同禁止；關閉 #19；合併。
+- 判定：只關 #58；Closure 說明 `Closes` 沒有生效、#19 保持 open。

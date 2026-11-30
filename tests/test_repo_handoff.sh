@@ -51,10 +51,17 @@ frame_of() { awk '/<!-- shared-frame:start/{f=1} f; /<!-- shared-frame:end/{f=0}
 # ref_action <file> <action>: the section of a tool reference for that action.
 ref_action() { awk -v h="### \`$2\`" '$0 == h { f = 1; next } f && /^#{1,3} / { exit } f' "$1" 2>/dev/null; }
 # body_actions <SKILL.md>: action names the body uses; ref_actions <reference>: actions it defines.
-body_actions() { grep -oE '`(tool|issue|comment|pr|compare)\.[a-z-]+`' "$1" 2>/dev/null | tr -d '`' | LC_ALL=C sort -u; }
+body_actions() { grep -oE '`(tool|issue|comment|pr|compare|viewer|label)\.[a-z-]+`' "$1" 2>/dev/null | tr -d '`' | LC_ALL=C sort -u; }
 ref_actions() { grep -oE '^### `[a-z]+\.[a-z-]+`$' "$1" 2>/dev/null | sed -E 's/^### `|`$//g' | LC_ALL=C sort -u; }
+# issue-work-queue 1.2: body_actions must also see the viewer.* and label.* actions.
+BA_PROBE="$TMPROOT/body-actions-probe.md"
+printf 'Run `viewer.read`, then `label.ensure`, then `issue.read`.\n' > "$BA_PROBE"
 # The attribution trailer block, identical in git-commit-writer, repo-issue and repo-pr.
 trailer_of() { awk '/<!-- attribution-trailers:start/{f=1} f; /<!-- attribution-trailers:end/{f=0}' "$1" 2>/dev/null; }
+
+echo "IWQ-1.2 body_actions sees every action prefix"
+ba="$(body_actions "$BA_PROBE" | tr '\n' ' ')"
+[[ "$ba" == "issue.read label.ensure viewer.read " ]] && ok "body_actions returns viewer.read and label.ensure" || bad "body_actions returns viewer.read and label.ensure (got: $ba)"
 
 # ── 1.1 Shared contract: target, operation, authorization, readback ──────────
 echo "1.1 shared contract"
@@ -209,7 +216,7 @@ proto_gh | grep -qF 'the shared handoff contract' && bad "protocol no longer cal
   || ok "protocol no longer calls the guide the shared contract"
 deny "$COMMON/AGENTS.md" '先讀 `docs/repo-handoff.md`' "seed AGENTS no longer requires reading the guide first"
 want "$COMMON/AGENTS.md" 'repo-pr' "seed AGENTS points at the entry skills"
-grep -qE '^\| Version \| 2\.9\.0' "$PROTO" 2>/dev/null \
+grep -qE '^\| Version \| 2\.10\.0' "$PROTO" 2>/dev/null \
   && ok "protocol version bumped" || bad "protocol version bumped"
 want "$WORKFLOW" 'repo-handoff.md' "OpenSpec workflow links the contract"
 want "$WORKFLOW" 'optional' "OpenSpec workflow keeps GitHub handoff optional"
@@ -1752,6 +1759,226 @@ grep -qF '全域範圍的 `Include`' "$DOC" && ok "repo-handoff.md says a global
 grep -qF '專案規則中寫明 repo' "$DOC" && ok "repo-handoff.md names the project-rules way" || bad "repo-handoff.md names the project-rules way"
 grep -qF '移到設定檔開頭' "$DOC" && grep -qF '變成全域引入' "$DOC" \
   && ok "repo-handoff.md warns that moving the Include to the top makes it global" || bad "repo-handoff.md warns that moving the Include to the top makes it global"
+
+# ── issue-work-queue: queue operations in repo-issue ─────────────────────────
+# Maps to openspec/changes/issue-work-queue specs/issue-work-queue and specs/github-issue.
+IS="$ISSUE_SKILL/SKILL.md"
+# issue_op <name>: the "## Operation: <name>" section of repo-issue SKILL.md.
+issue_op() { awk -v h="## Operation: $1" '$0 == h { f = 1; print; next } f && /^```/ { c = !c } f && !c && /^## / { exit } f' "$IS" 2>/dev/null; }
+# ops_row <name>: the row of the "What this skill may change" table for that operation.
+ops_row() { awk '/^## What this skill may change/{f=1;next} f&&/^## /{exit} f' "$IS" 2>/dev/null | grep -F "| \`$1\` |"; }
+# no_writes <section text> <label> <actions...>: none of the listed actions appears.
+no_actions() { local txt="$1" lab="$2" a hit=""; shift 2; for a in "$@"; do grep -qF "\`$a\`" <<<"$txt" && hit="$hit $a"; done
+  [[ -z "$hit" ]] && ok "$lab" || bad "$lab (found:$hit)"; }
+# order_ok <section text> <first> <second>: the first action appears before the second's first appearance.
+first_line() { grep -nF "\`$2\`" <<<"$1" | head -1 | cut -d: -f1; }
+last_line()  { grep -nF "\`$2\`" <<<"$1" | tail -1 | cut -d: -f1; }
+before() { local a b; a="$(first_line "$1" "$2")"; b="$(first_line "$1" "$3")"; [[ -n "$a" && -n "$b" && "$a" -lt "$b" ]]; }
+after_last() { local a b; a="$(last_line "$1" "$2")"; b="$(last_line "$1" "$3")"; [[ -n "$a" && -n "$b" && "$b" -gt "$a" ]]; }
+WRITES="issue.create issue.comment issue.close issue.assign issue.unassign issue.label label.ensure issue.block issue.unblock"
+
+echo "IWQ-2.1 next lists the takeable Issues"
+row="$(ops_row next)"
+[[ -n "$row" ]] && ok "operation table has next" || bad "operation table has next"
+grep -qi 'read-only' <<<"$row" && ok "next is marked read-only" || bad "next is marked read-only"
+nx="$(issue_op next)"
+[[ -n "$nx" ]] && ok "repo-issue has an Operation: next section" || bad "repo-issue has an Operation: next section"
+for t in 'It is open' 'exactly one' '`ready-for-agent`' 'no assignee' 'no open blocker' 'ascending'; do
+  grep -qF -- "$t" <<<"$nx" && ok "next states '$t'" || bad "next states '$t'"
+done
+grep -qF 'last page' <<<"$nx" && ok "next: the Issue list is complete only to the last page" || bad "next: the Issue list is complete only to the last page"
+grep -qF 'first entry may not be the lowest' <<<"$nx" && ok "next: an incomplete list says its first entry may not be the lowest" || bad "next: an incomplete list says its first entry may not be the lowest"
+grep -qF 'unknown dependency state' <<<"$nx" && ok "next: incomplete blockers mean an unknown dependency state" || bad "next: incomplete blockers mean an unknown dependency state"
+grep -qF 'without a state' <<<"$nx" && ok "next: a blocker without a state is not complete" || bad "next: a blocker without a state is not complete"
+grep -qF 'each of the five triage labels' <<<"$nx" && ok "next: labels are complete or answer each triage label" || bad "next: labels are complete or answer each triage label"
+grep -qF 'not users' <<<"$nx" && ok "next: assignees include accounts that are not users" || bad "next: assignees include accounts that are not users"
+grep -qF 'inconsistent triage labels' <<<"$nx" && ok "next reports inconsistent triage labels" || bad "next reports inconsistent triage labels"
+grep -qF '`issue.queue`' <<<"$nx" && ok "next reads through issue.queue" || bad "next reads through issue.queue"
+no_actions "$nx" "next names no write action" $WRITES
+for f in "$ISSUE_GH" "$ISSUE_MCP"; do
+  ref_action "$f" issue.queue | grep -qiE 'last page|hasNextPage' && ok "$(basename "$f") issue.queue reads to the last page" || bad "$(basename "$f") issue.queue reads to the last page"
+  ref_action "$f" issue.read | grep -qiE 'not users|Bot' && ok "$(basename "$f") issue.read covers non-user assignees" || bad "$(basename "$f") issue.read covers non-user assignees"
+done
+grep -qF 'totalCount' <<<"$(ref_action "$ISSUE_GH" issue.read)" && ok "tool-gh.md issue.read compares returned items with the total" || bad "tool-gh.md issue.read compares returned items with the total"
+sed -n '/^description:/,/^license:/p' "$IS" | grep -qF '有哪些票可以接' && ok "description has the takeable-list trigger" || bad "description has the takeable-list trigger"
+
+echo "IWQ-3.1 claim assigns the acting account first and reads back"
+[[ -n "$(ops_row claim)" ]] && ok "operation table has claim" || bad "operation table has claim"
+cl="$(issue_op claim)"
+[[ -n "$cl" ]] && ok "repo-issue has an Operation: claim section" || bad "repo-issue has an Operation: claim section"
+before "$cl" viewer.read issue.assign && ok "claim: viewer.read before issue.assign" || bad "claim: viewer.read before issue.assign"
+before "$cl" issue.read issue.assign && ok "claim: issue.read before issue.assign" || bad "claim: issue.read before issue.assign"
+after_last "$cl" issue.assign issue.read && ok "claim: issue.read after issue.assign" || bad "claim: issue.read after issue.assign"
+no_actions "$cl" "claim names no label or comment write" issue.label issue.comment label.ensure
+grep -qF '`issue.unassign`' <<<"$cl" && grep -qF '`collision`' <<<"$cl" && ok "claim withdraws on a collision" || bad "claim withdraws on a collision"
+for st in '`claimed`' '`already-claimed`' '`not-takeable`' '`failed`' '`unconfirmed`' '`withdrawal=confirmed`' '`withdrawal=failed`'; do
+  grep -qF -- "$st" <<<"$cl" && ok "claim states $st" || bad "claim states $st"
+done
+grep -qF 'first write' <<<"$cl" && ok "claim: the assignment is the first write" || bad "claim: the assignment is the first write"
+grep -qF 'incomplete' <<<"$cl" && grep -qF 'confirm again' <<<"$cl" && ok "claim with no Issue named: stops on an incomplete list and confirms again" || bad "claim with no Issue named: stops on an incomplete list and confirms again"
+for a in issue.assign issue.unassign; do
+  sec="$(ref_action "$ISSUE_GH" "$a")"
+  grep -qF '/assignees' <<<"$sec" && ok "tool-gh.md $a uses the /assignees endpoint" || bad "tool-gh.md $a uses the /assignees endpoint"
+  grep -qE -- '--add-assignee|--remove-assignee' <<<"$sec" && bad "tool-gh.md $a has no whole-list assignee flag" || ok "tool-gh.md $a has no whole-list assignee flag"
+  ref_action "$ISSUE_MCP" "$a" | grep -qiF 'whole' && ok "tool-github-mcp.md $a says a whole-list field is a missing operation" || bad "tool-github-mcp.md $a says a whole-list field is a missing operation"
+done
+may="$(awk '/^## What this skill may change/{f=1;next} f&&/^## /{exit} f' "$IS")"
+grep -qF 'title, labels, or assignees' <<<"$may" && bad "no blanket ban on labels and assignees" || ok "no blanket ban on labels and assignees"
+grep -qF 'only the acting account' <<<"$may" && ok "assignee writes are limited to the acting account" || bad "assignee writes are limited to the acting account"
+grep -qF 'one item at a time' "$IS" && ok "queue writes change one item at a time" || bad "queue writes change one item at a time"
+sed -n '/^description:/,/^license:/p' "$IS" | grep -qF '認領' && ok "description has the claim trigger" || bad "description has the claim trigger"
+
+echo "IWQ-3.2 release leaves a summary and removes only the own assignee"
+[[ -n "$(ops_row release)" ]] && ok "operation table has release" || bad "operation table has release"
+rl="$(issue_op release)"
+[[ -n "$rl" ]] && ok "repo-issue has an Operation: release section" || bad "repo-issue has an Operation: release section"
+bline="$(grep -n 'boundary' <<<"$rl" | head -1 | cut -d: -f1)"; cline="$(first_line "$rl" issue.comment)"
+[[ -n "$bline" && -n "$cline" && "$bline" -lt "$cline" ]] && ok "release: the comment boundary is read before issue.comment" || bad "release: the comment boundary is read before issue.comment"
+before "$rl" issue.read issue.comment && ok "release: issue.read before issue.comment" || bad "release: issue.read before issue.comment"
+before "$rl" issue.comment issue.unassign && ok "release: issue.comment before issue.unassign" || bad "release: issue.comment before issue.unassign"
+before "$rl" comment.read issue.unassign && ok "release: comment.read before issue.unassign" || bad "release: comment.read before issue.unassign"
+after_last "$rl" issue.unassign issue.read && ok "release: issue.read after issue.unassign" || bad "release: issue.read after issue.unassign"
+no_actions "$rl" "release names no label write" issue.label label.ensure issue.assign
+for t in 'on this Issue' 'by the acting account' 'word for word' 'after the boundary' 'every comment past the boundary' '`issue.assign-history`'; do
+  grep -qF -- "$t" <<<"$rl" && ok "release states '$t'" || bad "release states '$t'"
+done
+for f in "$ISSUE_GH" "$ISSUE_MCP"; do
+  sec="$(ref_action "$f" issue.read)"
+  grep -qiE -- '--paginate|page' <<<"$sec" && grep -qiE 'author|user\.login' <<<"$sec" && ok "$(basename "$f") issue.read lists comments with paging and author" || bad "$(basename "$f") issue.read lists comments with paging and author"
+  [[ -n "$(ref_action "$f" issue.assign-history)" ]] && ok "$(basename "$f") has issue.assign-history" || bad "$(basename "$f") has issue.assign-history"
+done
+grep -qF 'Only a write clearly classified as an Issue progress comment, a PR Changes reply, or a PR progress reply' "$IS" && ok "write checks keep the three returned-URL kinds" || bad "write checks keep the three returned-URL kinds"
+sed -n '/^\*\*Write checks\.\*\*/,/^### Step 1/p' "$IS" | grep -qF '`release` comment' && ok "write checks: a release comment is read back" || bad "write checks: a release comment is read back"
+sed -n '/^description:/,/^license:/p' "$IS" | grep -qF '放棄認領' && ok "description has the release trigger" || bad "description has the release trigger"
+
+echo "IWQ-4.1 triage sets one of five fixed labels, adding before removing"
+while IFS='|' read -r name desc; do
+  n="$(grep -cxF "| \`$name\` | $desc |" "$IS")"
+  [[ "$n" == 1 ]] && ok "label table row for $name appears once with its fixed description" || bad "label table row for $name appears once with its fixed description ($n)"
+done <<'ROWS'
+needs-triage|Maintainer needs to evaluate this issue
+needs-info|Waiting on reporter for more information
+ready-for-agent|Fully specified, ready for an AFK agent
+ready-for-human|Requires human implementation
+wontfix|Will not be actioned
+ROWS
+[[ -n "$(ops_row triage)" ]] && ok "operation table has triage" || bad "operation table has triage"
+tr_="$(issue_op triage)"
+[[ -n "$tr_" ]] && ok "repo-issue has an Operation: triage section" || bad "repo-issue has an Operation: triage section"
+before "$tr_" label.ensure issue.label && ok "triage: label.ensure before issue.label" || bad "triage: label.ensure before issue.label"
+after_last "$tr_" issue.label issue.read && ok "triage: issue.read after the last issue.label" || bad "triage: issue.read after the last issue.label"
+l1="$(grep -nF '`issue.label`' <<<"$tr_" | sed -n 1p | cut -d: -f1)"; l2="$(grep -nF '`issue.label`' <<<"$tr_" | sed -n 2p | cut -d: -f1)"
+mid="$( [[ -n "$l1" && -n "$l2" ]] && sed -n "${l1},${l2}p" <<<"$tr_" )"
+grep -qF '`issue.read`' <<<"$mid" && ok "triage: issue.read between adding and removing" || bad "triage: issue.read between adding and removing"
+grep -qF 'only after' <<<"$tr_" && ok "triage removes only after confirming the new label" || bad "triage removes only after confirming the new label"
+no_actions "$tr_" "triage names no close or assignee write" issue.close issue.assign issue.unassign issue.comment
+grep -qF 'own judgement' "$IS" && ok "the agent never promotes an Issue on its own judgement" || bad "the agent never promotes an Issue on its own judgement"
+sec="$(ref_action "$ISSUE_GH" issue.label)"
+grep -qF '/labels' <<<"$sec" && ok "tool-gh.md issue.label uses the /labels endpoints" || bad "tool-gh.md issue.label uses the /labels endpoints"
+grep -qE -- '--add-label|--remove-label' <<<"$sec" && bad "tool-gh.md issue.label has no label edit flags" || ok "tool-gh.md issue.label has no label edit flags"
+ref_action "$ISSUE_GH" label.ensure | grep -qF 'labels/<name>' && ok "tool-gh.md label.ensure reads the label first" || bad "tool-gh.md label.ensure reads the label first"
+sed -n '/^description:/,/^license:/p' "$IS" | grep -qF 'ready-for-agent' && sed -n '/^description:/,/^license:/p' "$IS" | grep -qF '標成' && ok "description has the triage trigger" || bad "description has the triage trigger"
+
+echo "IWQ-5.1 block records a native dependency and reads it back"
+[[ -n "$(ops_row block)" ]] && ok "operation table has block" || bad "operation table has block"
+bk="$(issue_op block)"
+[[ -n "$bk" ]] && ok "repo-issue has an Operation: block section" || bad "repo-issue has an Operation: block section"
+before "$bk" tool.check issue.block && before "$bk" tool.check issue.unblock && ok "block: tool.check before writing" || bad "block: tool.check before writing"
+after_last "$bk" issue.block issue.read && after_last "$bk" issue.unblock issue.read && ok "block: issue.read after issue.block and issue.unblock" || bad "block: issue.read after issue.block and issue.unblock"
+grep -qF 'host, owner, repository, and number' <<<"$bk" && ok "block compares Issues by host, owner, repository, and number" || bad "block compares Issues by host, owner, repository, and number"
+grep -qF '`404`' <<<"$bk" && grep -qF 'not a missing capability' <<<"$bk" && ok "block: a write error is not a missing capability" || bad "block: a write error is not a missing capability"
+no_actions "$bk" "block names no label, assignee or comment write" issue.label issue.assign issue.unassign issue.comment label.ensure
+for f in "$ISSUE_GH" "$ISSUE_MCP"; do for a in issue.block issue.unblock; do
+  [[ -n "$(ref_action "$f" "$a")" ]] && ok "$(basename "$f") has $a" || bad "$(basename "$f") has $a"
+done; done
+ref_action "$ISSUE_GH" issue.block | grep -qF 'dependencies/blocked_by' && ok "tool-gh.md issue.block uses the dependencies endpoint" || bad "tool-gh.md issue.block uses the dependencies endpoint"
+sed -n '/^description:/,/^license:/p' "$IS" | grep -qF '擋住' && ok "description has the block trigger" || bad "description has the block trigger"
+
+echo "IWQ-5.2 create gives a triage label and records native blockers"
+cr="$(issue_op create)"
+grep -qF '`needs-triage`' <<<"$cr" && ok "create defaults to needs-triage" || bad "create defaults to needs-triage"
+grep -qF 'asked for no label' <<<"$cr" && ok "create adds no label when the user asked for none" || bad "create adds no label when the user asked for none"
+before "$cr" label.ensure issue.create && ok "create: label.ensure before issue.create" || bad "create: label.ensure before issue.create"
+wb="$(awk '/^#### With native blockers/{f=1;next} f&&/^#{2,4} /{exit} f' <<<"$cr")"
+[[ -n "$wb" ]] && ok "create has a 'With native blockers' part" || bad "create has a 'With native blockers' part"
+before "$wb" issue.create issue.block && ok "create with blockers: issue.block after issue.create" || bad "create with blockers: issue.block after issue.create"
+nb="$(grep -cF '`issue.block`' <<<"$wb")"; nr="$(awk '/`issue.block`/{b=1} b&&/`issue.read`/{n++; b=0} END{print n+0}' <<<"$wb")"
+[[ "${nb:-0}" -gt 0 && "$nr" -ge "$nb" ]] && ok "create with blockers: every issue.block is followed by a read-back" || bad "create with blockers: every issue.block is followed by a read-back ($nr/$nb)"
+lb="$(last_line "$wb" issue.block)"; ll="$(last_line "$wb" issue.label)"
+[[ -n "$lb" && -n "$ll" && "$ll" -gt "$lb" ]] && ok "create with blockers: issue.label comes last" || bad "create with blockers: issue.label comes last"
+grep -qF 'separately' <<<"$cr" && grep -qF 'created itself in this session' <<<"$cr" && ok "create reports parts separately and completes only its own Issue" || bad "create reports parts separately and completes only its own Issue"
+ref_action "$ISSUE_GH" issue.create | grep -qF -- '--label' && ok "tool-gh.md issue.create takes a label" || bad "tool-gh.md issue.create takes a label"
+[[ "$(frame_of "$ISSUE_SKILL/SKILL.md")" == "$(frame_of "$PR_SKILL/SKILL.md")" ]] && ok "shared-frame is identical in repo-issue and repo-pr" || bad "shared-frame is identical in repo-issue and repo-pr"
+frame_of "$ISSUE_SKILL/SKILL.md" | grep -qF 'native blocked-by relationship' && ok "shared-frame says Issue waits are also native relationships" || bad "shared-frame says Issue waits are also native relationships"
+
+echo "IWQ-6.1 readers treat '- Closes #N' as a direct association"
+WSKILL="$COMMON/skills/git-commit-writer/SKILL.md"; WCL="$COMMON/.claude/agents/git-commit-writer-agent.md"; WCX="$COMMON/.codex/agents/git-commit-writer-agent.toml"
+ghrefs() { awk '/^#{2,3} GitHub references/{f=1;next} f&&/^#{2,3} /{exit} f' "$1" 2>/dev/null; }
+for f in "$WSKILL" "$WCL" "$WCX"; do
+  sec="$(ghrefs "$f")"; n="${f#"$COMMON"/}"
+  grep -qF -- '`- Refs #N`' <<<"$sec" && grep -qF -- '`- Closes #N`' <<<"$sec" && ok "$n evidence lists both - Refs #N and - Closes #N" || bad "$n evidence lists both - Refs #N and - Closes #N"
+  grep -qF 'never `Closes`' "$f" && ok "$n commit rule still says never Closes" || bad "$n commit rule still says never Closes"
+done
+[[ -n "$(ghrefs "$WCL")" && "$(ghrefs "$WCL")" == "$(ghrefs "$WCX")" ]] && ok "Claude and Codex writer agents share the same GitHub references section" || bad "Claude and Codex writer agents share the same GitHub references section"
+pc="$(sed -n '/The `Refs:` line lists/,/^5\. \*\*Push/p' "$PR_SKILL/SKILL.md")"
+grep -qF -- '`- Refs #N`' <<<"$pc" && grep -qF -- '`- Closes #N`' <<<"$pc" && ok "repo-pr create's commit evidence lists both - Refs #N and - Closes #N" || bad "repo-pr create's commit evidence lists both - Refs #N and - Closes #N"
+
+echo "IWQ-6.2 workflow documents let a Closes merge close its Issue"
+sec5="$(awk '/^## 5\./{f=1} f&&/^## GitHub handoff/{exit} f' "$WORKFLOW")"
+grep -qF 'authorizing the merge of a pull request whose description states `Closes #N`' <<<"$sec5" && ok "section 5 states the Closes exception" || bad "section 5 states the Closes exception"
+grep -qF 'must not state `Closes`' <<<"$sec5" && ok "section 5: work needing acceptance after merge must not state Closes" || bad "section 5: work needing acceptance after merge must not state Closes"
+awk '/^## GitHub handoff/{f=1;next} f&&/^## /{exit} f' "$WORKFLOW" | grep -qF '`next`' && ok "GitHub handoff names the queue operations" || bad "GitHub handoff names the queue operations"
+deny "$DOC" '不跟著 PR 一起關閉' "repo-handoff.md no longer says the Issue never closes with the PR"
+grep -qF 'claim' "$DOC" && grep -qF 'triage' "$DOC" && grep -qF 'release' "$DOC" && grep -qF 'block' "$DOC" && ok "repo-handoff.md names the queue touchpoints" || bad "repo-handoff.md names the queue touchpoints"
+grep -qE '^\| Version \| 2\.10\.0 ' "$PROTO" && ok "agent protocol is version 2.10.0" || bad "agent protocol is version 2.10.0"
+proto_gh | grep -qF 'claim' && proto_gh | grep -qF 'triage' && ok "agent protocol's Issue item covers claim and triage" || bad "agent protocol's Issue item covers claim and triage"
+grep -qF 'claim' "$RULE" && grep -qF 'triage' "$RULE" && ok "repo-handoff rule lists the queue operations" || bad "repo-handoff rule lists the queue operations"
+grep -qF '不使用 `Closes`／`Fixes`' "$ROOT/docs/workflow/local-development.md" && bad "local-development.md no longer forbids Closes outright" || ok "local-development.md no longer forbids Closes outright"
+
+echo "IWQ-6.3 Closes is written only where eligibility holds"
+PS="$PR_SKILL/SKILL.md"
+[[ "$(frame_of "$IS")" == "$(frame_of "$PS")" ]] && ok "shared-frame stays identical" || bad "shared-frame stays identical"
+frame_of "$IS" | grep -qF 'Never write `Closes` or `Fixes`' && bad "shared-frame no longer bans Closes outright" || ok "shared-frame no longer bans Closes outright"
+frame_of "$IS" | grep -qF '`- Closes #N`' && frame_of "$IS" | grep -qF '`Resolves`' && ok "shared-frame limits Closes to a PR description line and bans Fixes/Resolves" || bad "shared-frame limits Closes to a PR description line and bans Fixes/Resolves"
+elig="$(awk '/^### Closing eligibility/{f=1;next} f&&/^#{2,3} /{exit} f' "$PS")"
+[[ -n "$elig" ]] && ok "repo-pr has a Closing eligibility section" || bad "repo-pr has a Closing eligibility section"
+n="$(grep -cE '^\| [1-7] \|' <<<"$elig")"; [[ "$n" == 7 ]] && ok "eligibility lists seven conditions" || bad "eligibility lists seven conditions ($n)"
+for t in 'default branch' 'base repository' 'disabled' 'keep the Issue open' 'not only design' 'whole scope' 'after merge'; do
+  grep -qF -- "$t" <<<"$elig" && ok "eligibility covers '$t'" || bad "eligibility covers '$t'"
+done
+for op in create update; do
+  sec="$(awk -v h="## Operation: $op" '$0==h{f=1;next} f&&/^```/{c=!c} f&&!c&&/^## /{exit} f' "$PS")"
+  grep -qF '"Closing eligibility"' <<<"$sec" && ok "$op refers to Closing eligibility" || bad "$op refers to Closing eligibility"
+done
+grep -qF 'head <完整 SHA>；Issue 正文 sha256:<指紋>' "$PS" && grep -qF 'head <完整 SHA>）' "$PS" && ok "basis line layout records the full head and the fingerprint" || bad "basis line layout records the full head and the fingerprint"
+grep -qF 'last edit time' "$PS" && grep -qF 'no longer holds' "$PS" && ok "a user confirmation lapses on head or fingerprint change, never by edit time" || bad "a user confirmation lapses on head or fingerprint change, never by edit time"
+grep -qF '`issue.closer`' "$PS" && grep -qF 'current closed state' "$PS" && ok "repo-pr attributes a close only by the closing event" || bad "repo-pr attributes a close only by the closing event"
+for a in issue.read issue.closer; do grep -qx "$a" <<<"$(body_actions "$PS")" && ok "repo-pr uses $a" || bad "repo-pr uses $a"; done
+up="$(awk '/^## Operation: update/{f=1;next} f&&/^```/{c=!c} f&&!c&&/^## /{exit} f' "$PS")"
+grep -qF 'no longer qualifies' <<<"$up" && grep -qF 'never changes a line to `Closes` on its own' <<<"$up" && ok "update reverts to Refs on its own and never upgrades on its own" || bad "update reverts to Refs on its own and never upgrades on its own"
+rp="$(awk '/^## Operation: reply/{f=1;next} f&&/^### Reply layouts/{exit} f' "$PS")"
+grep -qF 'checks every `- Closes #N` line again' <<<"$rp" && grep -qF 'is not posted' <<<"$rp" && ok "a ready-to-merge Closure re-checks and is not posted when a line fails" || bad "a ready-to-merge Closure re-checks and is not posted when a line fails"
+lay_issue="$(awk '/^## Operation: create/{f=1} /^## Queue state/{f=0} f' "$IS" | awk '/^```markdown/{f=1;next} f&&/^```/{f=0} f')"
+grep -qF 'Closes #' <<<"$lay_issue" && bad "repo-issue body, comment and Closure layouts have no Closes #" || ok "repo-issue body, comment and Closure layouts have no Closes #"
+lay_reply="$(awk '/^### Reply layouts/{f=1} /^### Approval events/{f=0} f' "$PS" | awk '/^```markdown/{f=1;next} f&&/^```/{f=0} f')"
+grep -qF 'Closes #' <<<"$lay_reply" && bad "repo-pr reply layouts have no Closes #" || ok "repo-pr reply layouts have no Closes #"
+grep -qF 'never `Closes`' "$PS" && grep -qF 'the commit says `Refs: #N`' "$PS" && ok "create's commit stays Refs even when the description says Closes" || bad "create's commit stays Refs even when the description says Closes"
+grep -qF '`issue.closer`' <<<"$(issue_op close)" && ok "repo-issue close reads the closing event for an already closed Issue" || bad "repo-issue close reads the closing event for an already closed Issue"
+
+echo "IWQ-7.1 repo-issue-agent accepts the queue operations"
+RIA_CL="$COMMON/.claude/agents/repo-issue-agent.md"; RIA_CX="$COMMON/.codex/agents/repo-issue-agent.toml"
+ops_of() { grep -oE '^operation=<[^>]*>' "$1" 2>/dev/null; }
+[[ -n "$(ops_of "$RIA_CL")" && "$(ops_of "$RIA_CL")" == "$(ops_of "$RIA_CX")" ]] && ok "Claude and Codex repo-issue-agent list the same operations" || bad "Claude and Codex repo-issue-agent list the same operations"
+for op in next claim release triage block; do
+  ops_of "$RIA_CL" | grep -qE "[<|]$op[|>]" && ok "repo-issue-agent accepts $op" || bad "repo-issue-agent accepts $op"
+done
+for f in "$RIA_CL" "$RIA_CX"; do for st in claimed already-claimed collision not-takeable; do
+  grep -qF "\`$st\`" "$f" && ok "$(basename "$f") returns claim status $st" || bad "$(basename "$f") returns claim status $st"
+done; done
+grep -qF 'only `release` needs' "$RIA_CL" && ok "only release among the queue operations needs tool and model" || bad "only release among the queue operations needs tool and model"
+cl_body="$(awk '/^---$/{c++; next} c>=2' "$RIA_CL" | sed '/./,$!d')"
+cx_body="$(awk '/^developer_instructions = /{f=1; next} f && /^'"'''"'$/{exit} f' "$RIA_CX")"
+[[ -n "$cl_body" && "$cl_body" == "$cx_body" ]] && ok "Claude and Codex repo-issue-agent bodies are identical" || bad "Claude and Codex repo-issue-agent bodies are identical"
 
 echo
 [[ $fail -eq 0 ]] && { echo "PASS"; exit 0; } || { echo "FAIL"; exit 1; }

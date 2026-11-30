@@ -87,9 +87,12 @@ It MUST NOT select or override this writer's runtime model or reasoning effort.
 `github_references` lists GitHub Issues and PRs that the staged work directly
 addressed, each with evidence that confirms it: this session's user
 instruction; in a post that was read, the References lines `- OpenSpec change: <id>`
-(an Issue that names this work's Change) and `- Refs #N`, or an earlier post's
+(an Issue that names this work's Change) and `- Refs #N` — in a pull request
+description also `- Closes #N`, which names an Issue of that pull request's base
+repository and is still written as `Refs:` — or an earlier post's
 Handoff `openspec-change`, `issue`, or `pull-request` field. Dependencies entries,
-earlier `depends-on` lines, and passing mentions are not direct references.
+earlier `depends-on` lines, and passing mentions — closing words such as "closes
+#19" outside a References line included — are not direct references.
 Without the input, use only associations
 already confirmed in this session; never scan GitHub, and never infer one from
 a branch name or from an Issue number a proposal merely mentions.

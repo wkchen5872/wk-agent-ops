@@ -39,6 +39,20 @@ PR 正文、各類回覆、批准紀錄的格式與寫入前核對都由 Skill �
 > [!IMPORTANT]
 > **只有 `create` 會執行 Git 操作**（commit 與 push）。其餘的 `update`、`reply` 與 `close` 均只操作 GitHub PR 留言與狀態，絕不會擅自變更 Git 分支或推送程式碼。
 
+### 合併時關票（`Closes`）
+
+PR 說明的 References 可以用 `- Closes #N` 列出這張 PR 完成的 Issue，合併時由平台關閉；其餘寫 `- Refs #N`。`create` 與 `update` 用同一套資格判斷：
+
+1. Issue 在 PR 的 base repo；2. base 是預設分支；3. 工具沒有顯示 repo 停用了合併後自動關票；4. 你沒有要求保留 open；
+5. 已發布的內容包含實作；6. 有證據顯示完成全部範圍——每項驗收條件都對得上已發布的變更與驗證，或你明確確認完成；7. 合併後不需要再驗收。
+
+- 只說「改成合併時關閉」不算確認完成；寫 `Closes` 時說明的 Verification 會記下依據與完整 head SHA（以你的確認為依據時另記 Issue 正文的 SHA-256 指紋），
+  之後 head 或票的內容改變就重新判斷。
+- `update` 只在你明確要求時改成 `Closes`；描述較新版本時，不再符合的 `Closes` 會自動改回 `Refs`，但不會自動升級。
+- 可以合併的 Closure 先重新判斷，不符合就不發布；回覆以一般文字說「預期合併後關閉」，不寫 `Closes #N`。
+- 回報只說「預期」；合併後分開回報 PR 與 Issue 的狀態，只有對應目前關閉狀態的關票事件指向這張 PR 時，才說是它關的。
+- commit、Issue 貼文與 PR 回覆仍只用 `Refs`；任何地方都不用 `Fixes`、`Resolves`。不合併就關閉 PR 不會關票。
+
 ---
 
 ## 目標 repo、平台與工具
@@ -148,7 +162,7 @@ PR 正文、各類回覆、批准紀錄的格式與寫入前核對都由 Skill �
 
 1. **Draft PR 優先**：建立時一律為 Draft PR，確保所有人在正式審查通過前都不會誤 merge。
 2. **審查與修正回讀**：每一次 review 與 repair 均透過 `reply` 留下結構化紀錄，讓接手者能跨 Session 銜接。
-3. **權限嚴格控管**：絕不自動 merge、絕不 force push。
+3. **權限嚴格控管**：絕不自動 merge、絕不 force push。`Closes` 只在有完成全部範圍的證據時才寫。
 4. **寫讀同一個 repo**：push 經由 remote 名稱，檢查與回讀對已核對的目的地；目的地不只一個或無法確認就先停下。
 
 ---

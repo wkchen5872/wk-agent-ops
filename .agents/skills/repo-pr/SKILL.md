@@ -68,7 +68,7 @@ for it, and do not quietly treat it as `update`.
 
 GitHub reads and writes go through one available, already configured tool: `gh`
 or a GitHub MCP. This file names each remote step as an action — `tool.check`,
-`pr.find`, `pr.read`, `compare.read`, `pr.create`, `pr.edit-body`, `pr.comment`,
+`pr.find`, `pr.read`, `compare.read`, `issue.read`, `issue.closer`, `pr.create`, `pr.edit-body`, `pr.comment`,
 `comment.read`, `pr.close` — and every action takes the full host, owners,
 repositories, and refs explicitly, so no tool falls back to another repository
 or its own default. Once the tool is selected (Step 3), read only that tool's reference for the commands or calls:
@@ -246,7 +246,11 @@ the PR. Say such work is not yet published.
 
 Choose the tool in the order "Target and tool" gives and run `tool.check`: confirm, in that tool's own context, that
 it reaches the base repository and has the operation you need (list, view,
-create, edit, comment, and comment plus close for `close`). Read whatever
+create, edit, comment, and comment plus close for `close`). When a description
+names Issues, or a Closure reports on them, it must also read the base
+repository's default branch, the PR's merge state and closing links, each
+Issue's text and state (`issue.read`), and an Issue's closing event
+(`issue.closer`), plus the automatic-closing setting where the tool can. Read whatever
 permission information it offers, and use it only for what it actually covers.
 One tool's login is never evidence that another tool can act.
 
@@ -344,6 +348,9 @@ and an optional value that is unknown.
   under References, next to any other useful links.
 - Work the post waits on goes under Dependencies, with the condition that
   releases it (which Issue or PR must be approved, merged, deployed, or accepted).
+  When an Issue waits for another Issue to close, `repo-issue` also records that
+  wait as the platform's native blocked-by relationship; the Dependencies line
+  still states the release condition.
 - Any other mention of a Change, Issue, or PR — in prose or in a comment — is
   background: it is not an association or a dependency, and no workflow reads it
   as one.
@@ -351,8 +358,12 @@ and an optional value that is unknown.
   `null` placeholder. A post names no branch (the PR page shows its head), no
   Work Item (a local record others cannot read), and no PR URL in a reply (GitHub
   shows the cross-references).
-- Never write `Closes` or `Fixes`; use `Refs`. Commit trailers use `Refs: #N` too;
-  the step that makes the commit states how they are formatted.
+- A closing keyword appears in one place only: a pull request description may
+  name an Issue of its base repository as the References line `- Closes #N`
+  when that Issue qualifies, as `repo-pr` decides. Issue bodies and comments,
+  pull request replies, and commits use `Refs`; commit trailers use `Refs: #N`,
+  formatted by the step that makes the commit. Nothing anywhere uses `Fixes` or
+  `Resolves`.
 - **Earlier posts** may carry a `## Handoff` block. Its `openspec-change`,
   `issue`, and `pull-request` lines still count as confirmed associations; its
   `branch`, `work-item`, and `depends-on` lines are not relied on by any
@@ -499,6 +510,91 @@ content, references, and every other decision stay as they would be with no
 override file.
 <!-- attribution-trailers:end -->
 
+## Closing an Issue on merge
+
+Only a pull request description may carry a closing keyword, and only in one
+form: the References line `- Closes #N`. `create` and `update` decide between
+`- Closes #N` and `- Refs` with the same eligibility below; every reply, every
+commit — the one `create` makes included — and every Issue post uses `Refs`.
+
+### Closing eligibility
+
+For a confirmed Issue this PR directly addresses, write `- Closes #N` only when
+all seven hold; otherwise write `- Refs` and report why:
+
+| # | Condition | When it does not hold |
+|---|---|---|
+| 1 | The Issue is in the PR's base repository | `- Refs <full URL>` |
+| 2 | The PR's base is that repository's default branch | `- Refs #N`; the platform does not close from this base |
+| 3 | The tool does not show the repository's closing of linked Issues on merge as disabled | `- Refs #N`; the setting is disabled |
+| 4 | The user did not ask to keep the Issue open | `- Refs #N` |
+| 5 | The published work includes implementation, not only design | `- Refs #N` |
+| 6 | Evidence shows this PR completes the Issue's whole scope: (a) every acceptance criterion of the Issue matches a published change and its verification result, or (b) the user explicitly confirms that this PR completes the whole Issue | `- Refs #N`; name the missing evidence |
+| 7 | The Issue needs no acceptance that can happen only after merge (real data, a check after deployment) | `- Refs #N` |
+
+- Item 6 needs positive evidence. That the material mentions no remaining work
+  is not evidence: an Issue with no checkable acceptance criteria and no
+  confirmation from the user stays `Refs`, reported with what is missing.
+- Asking for the closing form and confirming that the work is done are two
+  things. "Make #19 close on merge" meets item 4, not item 6. Item 6 (b) needs the
+  user to say that the work completes the whole Issue; when only the form was
+  asked for and (a) does not hold, ask whether the user confirms that, and do not
+  write `Closes` meanwhile.
+- One Issue gets one form. When more than ten Issues qualify, ask before
+  writing: the platform links at most ten.
+- A setting (item 3) the tool cannot read does not block; the report says that
+  whether the Issue closes depends on the repository setting.
+- Inputs: the Issue's text, acceptance criteria, and state from `issue.read`;
+  the base, the default branch, and the published head and changes from
+  `pr.read` and `compare.read`; verification from the description's Verification
+  and this round's material.
+
+**The basis line.** Writing `- Closes #N` also writes one line under
+Verification that names the basis and the published head it applies to:
+
+```markdown
+- #19：全部驗收條件已涵蓋（head <完整 SHA>）
+- #19：使用者確認此 PR 完成全部範圍（head <完整 SHA>；Issue 正文 sha256:<指紋>）
+```
+
+The fingerprint is the SHA-256 of the Issue body exactly as the tool returned it
+when the user confirmed, and the head is the full SHA of the published head.
+
+**Checking again.** When `update` describes a newer published head, and before a
+ready-to-merge Closure, every `- Closes #N` line is checked against all seven
+items again:
+
+- Basis (a): compare the Issue's current text and criteria with the PR's current
+  published head and verification, item by item.
+- Basis (b): the confirmation holds only while the current published head equals
+  the recorded SHA and the SHA-256 of the current Issue body equals the recorded
+  fingerprint. When either differs, the line records only one of them, or the
+  Issue body cannot be read, the confirmation no longer holds: ask the user to
+  confirm again, or show (a). Never judge by the Issue's last edit time — time
+  cannot tell an edit before the confirmation from one after it, and the
+  description's own edit time is not when the basis was written.
+- A `- Closes #N` with no basis line for that Issue (one added by hand, say) has
+  no basis: it does not qualify until one is established.
+
+**Expected, not done.** A written `Closes` line is reported as "merging is
+expected to close #N", together with every Issue written as `Refs` and why.
+After a merge, report in three layers:
+
+1. Whether the PR is merged and whether the Issue is closed — each read on its own.
+2. That this PR closed the Issue, only when `issue.closer` returns the closing
+   event behind the Issue's current closed state and it names this PR. Merged
+   plus closed is not enough: the Issue may have been closed by hand before the
+   merge, or by another PR.
+3. When the closing event cannot be read or names another source, the two states,
+   with the source given as unknown or as read.
+
+A merged PR whose Issue is still open is reported so; closing that Issue needs
+`repo-issue close` and its own authorization. The skill governs only the line it
+writes: the platform can close Issues in other ways (links added by hand,
+closing keywords in commit messages), so a `Refs` line does not promise the
+Issue stays open, and changing a line back to `Refs` only removes the skill's own
+keyword. When `pr.read` shows closing links the skill did not write, report them.
+
 ## Operation: create
 
 Run Steps 1–2, then Step 2a, and only then Steps 3–4: a push that would land in the wrong place,
@@ -589,8 +685,10 @@ Do only the stages that are missing, without asking again for routine work.
    The `Refs:` line lists the Issues and PRs this work
    directly addresses, each confirmed by this session's user instruction or by a
    post already read: the References lines `- OpenSpec change: <id>` (an Issue
-   that names this Change) and `- Refs #N`, or an earlier post's Handoff `openspec-change`, `issue`, or `pull-request` field — for example an
-   existing PR being reused. Never scan GitHub for more, and never infer one from
+   that names this Change) and `- Refs #N` — in a pull request description also
+   `- Closes #N`, an Issue of that pull request's base repository, written here as
+   `Refs:` all the same — or an earlier post's Handoff `openspec-change`, `issue`, or `pull-request` field — for example an
+   existing PR being reused. Closing words outside a References line are background. Never scan GitHub for more, and never infer one from
    a branch name or from a number a proposal merely mentions.
 
    - Only directly addressed work counts. Dependencies entries, earlier
@@ -609,7 +707,8 @@ Do only the stages that are missing, without asking again for routine work.
      the same target count once. List local `#N` in ascending order, then
      external URLs in lexical order: `Refs: #7, https://github.com/acme/platform/issues/3`.
    - Use `Refs:` only — never `Closes` or `Fixes`, or any keyword that changes
-     Issue or PR state.
+     Issue or PR state. This holds even when the description will say
+     `- Closes #N`: the commit says `Refs: #N`.
    - Only targets that exist at commit time count: the new PR has no number yet,
      so it is never guessed into the message. Work that is already committed is
      published as it is; never amend it, or add a commit, just to backfill a
@@ -669,7 +768,8 @@ Write it from what Step 5 actually published, with this layout:
 ## References
 
 - OpenSpec change: <已確認的 Change ID>
-- Refs #<這張 PR 直接處理的 Issue 編號；跨 repo 時寫 Refs <完整 URL>>
+- Refs #<這張 PR 直接處理、不符合關票資格的 Issue 編號；跨 repo 時寫 Refs <完整 URL>>
+- Closes #<符合「Closing eligibility」、預期合併時關閉的 Issue 編號>
 
 ## Dependencies
 
@@ -685,9 +785,13 @@ AI-Assisted-By: <model>
 
 Associations follow "Every post": References and Dependencies only when
 confirmed — no branch line (the PR page shows the head), no Work Item, no empty
-fields; later confirmations are added with `update`. `- Refs #N` names work this
-PR addresses without authorizing its closure — the Issue's state is a separate
-`repo-issue close`. The title says what the work is for, with no required
+fields; later confirmations are added with `update`. Each directly addressed
+Issue gets exactly one line, `- Closes #N` or `- Refs`, as "Closing eligibility"
+decides; a `Closes` line adds its basis line under Verification. `- Refs #N`
+names work this PR addresses without authorizing its closure — closing that
+Issue is a separate `repo-issue close`. The report says which Issues merging is
+expected to close and why each other one is `Refs`; when only the closing form
+was asked for, it asks whether the user confirms completion. The title says what the work is for, with no required
 Change ID prefix; a design-stage PR may say it is the design. Then the work: what the problem is and whom it affects,
 what is in and out of scope, the design or the published changes, how the
 published version was checked, and what is still open, as far as the material
@@ -758,10 +862,25 @@ create a second PR; if the state stays unclear, report that instead.
 
    Broken or duplicate markers, repeated headings, or an Author block with no
    clear end: ask — never replace the whole body to "move it to the new format".
-3. If another writer is known to be updating the same description, stop and ask
+3. **Closing lines.** The References line of each Issue follows
+   "Closing eligibility", and only these changes are made to it:
+   - **To `Closes`** — only when the user explicitly asks, and only when all seven
+     items hold. The request itself meets item 4 only; item 6 still needs (a) or
+     the user's confirmation that the work is complete (b). Otherwise the line
+     stays `- Refs` and the report says why, asking for (b) when that is what is
+     missing. A line changed to `Closes` gets its basis line.
+   - **To `Refs`** — when the user asks. And when this update describes a newer
+     published head, every existing `- Closes #N` line is checked again; one that
+     no longer qualifies (scope removed, a post-merge acceptance added, a basis
+     that lapsed) becomes `- Refs` in this authorized update, and the report says
+     why. Update never changes a line to `Closes` on its own: the automatic
+     correction only goes toward `Refs`.
+   - Otherwise both kinds of line stay as they are. Only that References line
+     changes; everything else follows the rules above.
+4. If another writer is known to be updating the same description, stop and ask
    the user to name one writer; you may suggest a reply for your content, but post
    one only if the user asks.
-4. Write back and verify:
+5. Write back and verify:
 
    Run `pr.edit-body`, then `pr.read`.
 
@@ -811,7 +930,14 @@ needs its own authorization.
      Verification, Remaining work, and Next actions pointing at the authorized
      merge or follow-up. It says "ready to merge" until a merge has actually
      happened, records real merge evidence afterwards, and never closes or
-     merges anything itself.
+     merges anything itself. A ready-to-merge Closure first reads the current
+     description and checks every `- Closes #N` line again against "Closing
+     eligibility". When all still qualify, it says in plain words which Issues
+     merging is expected to close — never a keyword form such as `Closes #19`,
+     which the platform would act on. When any no longer qualifies, the
+     ready-to-merge Closure is not posted: report it, because correcting the
+     description is an `update` with its own authorization. A Closure after a
+     merge reports in the three layers "Closing eligibility" defines.
    - Other reports use a fitting heading (Report, Fix) with the same frame.
    - Longer supporting evidence goes in a published document that the reply
      links; never publish local private paths. A checkout that differs from the
@@ -998,7 +1124,9 @@ authorized flow.
    layouts": Outcome (about to close, and why — never "closed" yet), Result, Verification
    (what the existing reviews covered, and that nothing was merged), Remaining
    work (for example "Issue #42 stays open; continued in PR #61"), Next actions,
-   trailer. Post it with `pr.comment`, then read it back with `comment.read`.
+   trailer. An Issue the description names with `Closes` is not closed by
+   closing the PR: the Closure says that the closing line did not take effect and
+   the Issue stays open. Post it with `pr.comment`, then read it back with `comment.read`.
 
    Do not close on a summary that timed out or failed readback: list the PR's
    comments and compare first, and never post it twice.

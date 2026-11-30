@@ -342,5 +342,9 @@ done
 # neutralize-repo-skills 6.1: a delegated post is evidence only when confirmed at the read-back level.
 grep -qF 'both `confirmed` and `read-back`' "$SKILL" 2>/dev/null && ok "delegated evidence needs both confirmed and read-back" || bad "delegated evidence needs both confirmed and read-back"
 
+# issue-work-queue 6.1: a PR that states '- Closes #N' directly addresses that Issue, like '- Refs #N'.
+cr_step1="$(awk '/^## Step 1 /{f=1;next} f&&/^## /{exit} f' "$SKILL")"
+grep -qF -- '`- Refs #N`' <<<"$cr_step1" && grep -qF -- '`- Closes #N`' <<<"$cr_step1" && ok "Step 1 names both Issue line forms of a PR" || bad "Step 1 names both Issue line forms of a PR"
+
 echo
 [[ $fail -eq 0 ]] && { echo "PASS"; exit 0; } || { echo "FAIL"; exit 1; }

@@ -48,6 +48,37 @@ Co-Authored-By: Codex <noreply@openai.com>
 AI-Assisted-By: gpt-6.1-sol
 ```
 
+## 分流、相依與認領
+
+這三個操作沒有貼文，結果只回報給使用者。使用者說「#42 可以給 agent 做了」：
+
+```text
+triage #42 → ready-for-agent
+- repo label ready-for-agent：已存在，未修改
+- 加上 ready-for-agent：confirmed（回讀）
+- 移除 needs-triage：confirmed（回讀）
+- 目前分流 label：ready-for-agent（另有 enhancement，未變）
+```
+
+使用者說「#42 要等 #40 關閉」：
+
+```text
+block #42 blocked by github.com/acme/shop#40
+- 新增關係：confirmed（回讀完整 blocker 清單含 acme/shop#40）
+- 正文的 Dependencies 未變
+```
+
+#40 關閉後，另一個 Session 說「接下一張」：`next` 讀完全部 open Issue，可接清單（完整）為 #42、#51；
+重新確認 #42 的四個條件後認領：
+
+```text
+claim #42 → claimed
+- 帳號：dev-kai
+- 回讀 assignee：dev-kai（完整）
+- 分流 label：ready-for-agent
+- 正文 Dependencies：- https://github.com/acme/shop/issues/40：關閉後才能開始（已關閉）
+```
+
 ## 追加進度或回覆
 
 update 新增一則留言，原始正文與舊留言保留。
@@ -84,6 +115,30 @@ AI-Assisted-By: gpt-6.1-sol
 
 Co-Authored-By: Codex <noreply@openai.com>
 AI-Assisted-By: gpt-6.1-sol
+```
+
+## 放棄認領的留言
+
+另一張票 #51 由 dev-kai 認領後，發現缺少外部決策而放棄。留言先發布並回讀，之後才移除 dev-kai 的 assignee；
+label `ready-for-agent` 不動。
+
+```markdown
+## Changes
+
+已確認匯出欄位沿用訂單列表；草稿實作在本機分支，尚未發布。付款狀態的對照表需要財務確認，確認前無法完成驗收條件 2，所以放棄這張票的認領。
+
+## Next actions
+
+財務確認付款狀態對照表後，下一位接手者從驗收條件 2 開始；本機草稿不作為依據。
+
+Co-Authored-By: Claude Code <noreply@anthropic.com>
+AI-Assisted-By: Claude Opus 5.5
+```
+
+```text
+release #51
+- 留言：confirmed（回讀，…/issues/51#issuecomment-901）
+- 移除 dev-kai：confirmed（回讀 assignee 為空；label ready-for-agent 未變）
 ```
 
 ## 完成結案摘要

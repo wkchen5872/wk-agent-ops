@@ -1,7 +1,7 @@
 ---
 type: Playbook
 title: GitHub Issue 操作指南
-description: 使用 repo-issue 技能建立、更新或關閉 GitHub Issue 來追蹤工作。
+description: 使用 repo-issue 技能建立、更新或關閉 GitHub Issue 來追蹤工作，並以 Issue 作為工作佇列（找下一張、認領、放棄、分流、相依）。
 tags: [skills, github, issue, handoff]
 timestamp: 2026-11-30T00:00:00+08:00
 ---
@@ -33,8 +33,25 @@ timestamp: 2026-11-30T00:00:00+08:00
 | **update** | 目標 Issue（編號或網址）、進度說明 | 在該 Issue 新增一則進度留言；暫停或轉交時寫成完整摘要（**絕不改寫主文**） |
 | **close** | 目標 Issue、結案原因（已完成或取消） | 先發表 Closure 結案摘要留言並回讀確認，再將 Issue 標記為 completed 或 not planned 關閉 |
 
+### 工作佇列
+
+Issue 的佇列狀態只用三種機器可讀的資料表示：分流 label（`needs-triage`、`needs-info`、`ready-for-agent`、`ready-for-human`、`wontfix`，至多一個）、
+assignee（有人在做）、GitHub 原生的 blocked-by 相依（被擋住）。正文的 `## Dependencies` 仍寫解除條件給人看，但不影響佇列。
+
+| 操作 | 觸發需求 | 授權後的行為 |
+|---|---|---|
+| **next** | 目標 repo（「有哪些票可以接」） | 唯讀：列出 open、唯一分流 label 是 `ready-for-agent`、沒有 assignee、沒有尚未關閉的 blocker 的票，依編號排序；沒讀完就標明不完整 |
+| **claim** | 指定的票，或「接下一張」 | 先查再把自己加為 assignee（只加一個帳號），回讀只有自己才算認領；看到別人同時加入就撤回自己 |
+| **release** | 自己持有的票與原因 | 先發一則進度與原因的留言並回讀，再移除自己的 assignee；label 不動 |
+| **triage** | 票與你指定的分流狀態 | 先加上目標 label 並回讀，再逐一移除其他分流 label；repo 缺少 label 時以固定說明建立。Agent 不會自己把票升為 `ready-for-agent` |
+| **block** | 被擋的票、擋住它的票、新增或移除 | 新增或移除一條原生 blocked-by 關係並回讀完整清單 |
+
+`create` 預設為新票加上 `needs-triage`（你指定狀態就用指定的，明說不要 label 就不加）；來源中「等另一張票關閉」的相依會另外建立原生關係，
+關係都確認後才加分流 label，所以還沒建完的票不會出現在可接清單。assignee、label 與相依一律單項寫入，不送出整組清單。
+
 > [!NOTE]
-> `repo-issue` 永遠不會修改 Git 分支、不產生 commit、不推送 remote，也不會修改既有的 PR。
+> `repo-issue` 永遠不會修改 Git 分支、不產生 commit、不推送 remote，也不會修改既有的 PR。`update` 與 `close` 不動 label、assignee 與相依；
+> 任何操作都不會指派或移除別人。
 
 ---
 
@@ -131,7 +148,8 @@ timestamp: 2026-11-30T00:00:00+08:00
 ## 核心設計原則
 
 1. **不覆寫主文**：Issue 建立後的任何進展或討論，一律以留言（comment）追蹤，保留完整時間軸。
-2. **獨立結案**：關閉 Issue 只處理該 Issue 本身，不會擅自關閉或合併關聯的 PR。
+2. **獨立結案**：關閉 Issue 只處理該 Issue 本身，不會擅自關閉或合併關聯的 PR。PR 說明以 `- Closes #N` 列出的票由平台在合併時關閉，不另補 Closure；
+   之後要求 `close` 時只回報實際狀態，關票事件指向某張 PR 時才說是它關的。
 3. **不猜目標**：目標 repo 從 `git remote` 推斷，推不出來就問；推斷出的目標一律以完整的 host／owner／repo 傳給工具。
 4. **無本機依賴**：GitHub 是對外公開的單一事實來源，協作者不需要取得你的本機臨時對話或 Work Item 也能看懂。
 

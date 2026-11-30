@@ -9,13 +9,15 @@ default. Fill in the target the skill fixed.
 
 ### `tool.check`
 
-Confirm `gh` is signed in to the base host and read what it reports about the base repository and
-the viewer's permission. A role or read access is not proof that PR creation, edits, or comments
-are allowed; use it only for what it covers.
+Confirm `gh` is signed in to the base host and read what it reports about the base repository,
+its default branch, and the viewer's permission. A role or read access is not proof that PR
+creation, edits, or comments are allowed; use it only for what it covers. The repository setting
+that closes linked Issues on merge is not exposed by the REST repository object or the GraphQL
+`Repository` type (checked 2026-11-30), so with `gh` it cannot be read: treat it as unknown.
 
 ```bash
 gh auth status --hostname <host>
-gh api --hostname <host> repos/<owner>/<repo> --jq '{full_name: .full_name, permissions: .permissions}'
+gh api --hostname <host> repos/<owner>/<repo> --jq '{full_name: .full_name, default_branch: .default_branch, permissions: .permissions}'
 ```
 
 ### `pr.find`
@@ -30,12 +32,13 @@ gh pr list -R <host>/<owner>/<repo> --head <head-branch> --state all \
 
 ### `pr.read`
 
-Read one PR: body, state, head and base identities, comments, and reviews (approval events are
-looked up among comments and reviews).
+Read one PR: body, state, merge time, head and base identities, comments, reviews (approval events
+are looked up among comments and reviews), and the Issues the platform will close on merge
+(`closingIssuesReferences`, which includes links added by hand).
 
 ```bash
 gh pr view <number> -R <host>/<owner>/<repo> \
-  --json body,url,state,headRefName,headRefOid,headRepository,headRepositoryOwner,baseRefName,isCrossRepository,comments,reviews
+  --json body,url,state,mergedAt,headRefName,headRefOid,headRepository,headRepositoryOwner,baseRefName,isCrossRepository,closingIssuesReferences,comments,reviews
 ```
 
 ### `compare.read`
@@ -45,6 +48,35 @@ Read the published comparison of the base branch with the head, naming the head 
 ```bash
 gh api --hostname <host> repos/<owner>/<repo>/compare/<base-branch>...<head-owner>:<head-branch> \
   --jq '{status, ahead_by, head: .commits[-1].sha, files: [.files[].filename]}'
+```
+
+### `issue.read`
+
+Read one Issue of the base repository: its body (the text acceptance criteria are read from and
+the fingerprint is computed on, taken from the structured response), state, close reason, and
+`closedAt`.
+
+```bash
+gh issue view <number> -R <host>/<owner>/<repo> --json body,url,state,stateReason,closedAt
+```
+
+### `issue.closer`
+
+Read the closing event behind the Issue's current closed state. Take the last of the Issue's
+close and reopen events: it counts only when it is a `ClosedEvent`, no `ReopenedEvent` follows
+it, and its `createdAt` equals the Issue's `closedAt`; its `closer` (a pull request, a commit, or
+none for a close by hand, with `actor` the account) is the source. When no event meets that, or
+the read fails, the result is unknown — never an earlier event. Linked pull requests
+(`closedByPullRequestsReferences`) are not closing events and are not used.
+
+```bash
+gh api graphql --hostname <host> -F owner=<owner> -F name=<repo> -F number=<number> -f query='
+query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){issue(number:$number){
+  state closedAt
+  timelineItems(itemTypes:[CLOSED_EVENT,REOPENED_EVENT], last:20){nodes{__typename
+    ...on ClosedEvent{createdAt actor{login} closer{__typename ...on PullRequest{number url} ...on Commit{oid url}}}
+    ...on ReopenedEvent{createdAt}}}
+}}}'
 ```
 
 ### `pr.create`

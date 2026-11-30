@@ -658,5 +658,9 @@ fi
 # neutralize-repo-skills 6.1: a delegated post is evidence only when confirmed at the read-back level.
 grep -qF 'both `confirmed` and `read-back`' "$ORCHESTRATOR" 2>/dev/null && ok "delegated evidence needs both confirmed and read-back" || bad "delegated evidence needs both confirmed and read-back"
 
+# issue-work-queue 6.1: a '- Closes #N' References line in a PR description is directly addressed work.
+oc_refs="$(sed -n '/^Collect the GitHub Issues and PRs this Change directly addresses/,/^Pass the same exact archive context/p' "$ORCHESTRATOR")"
+grep -qF -- '`- Refs #N`' <<<"$oc_refs" && grep -qF -- '`- Closes #N`' <<<"$oc_refs" && ok "completion evidence lists both - Refs #N and - Closes #N" || bad "completion evidence lists both - Refs #N and - Closes #N"
+
 printf '\n'
 [[ $fail -eq 0 ]] && { echo "PASS"; exit 0; } || { echo "FAIL"; exit 1; }

@@ -145,6 +145,27 @@ Co-Authored-By: Codex <noreply@openai.com>
 AI-Assisted-By: gpt-6.1-sol
 ```
 
+## 說明中的關票寫法
+
+同一個 Change 的後續 PR #61 完成 Issue #42 剩下的兩項驗收條件，並只交付 Issue #63 的一部分。#42 的每一項驗收條件都對得上
+已發布的變更與通過的驗證，base 是預設分支 `main`；#63 還有後續工作。References 與 Verification 的寫法：
+
+```markdown
+## Verification
+
+發布版本為 f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5。分頁與時區測試通過。
+- #42：全部驗收條件已涵蓋（head f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5）
+
+## References
+
+- OpenSpec change: add-order-export
+- Closes #42
+- Refs #63
+```
+
+回報寫「預期合併後關閉 #42」，並說明 #63 寫成 `Refs` 是因為只完成一部分；工具讀不到 repo 的自動關票設定時，另外說明是否關票取決於該設定。
+commit 仍是 `Refs: #42, #63`。可以合併的 Closure 以一般文字寫「合併後預期關閉 Issue 42」，不寫成 `Closes #42`。
+
 ## 暫停時的交接摘要
 
 以一般的進度回覆寫接手摘要，不重貼每輪 Findings 全文，也沒有另一種回覆類型。

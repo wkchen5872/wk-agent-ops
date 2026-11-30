@@ -23,7 +23,7 @@ GitHub 協作是選用的：沒有 Issue 或 PR，四個階段一樣能在本機
 
 | Skill | 負責 | 操作 | 安裝位置 |
 | --- | --- | --- | --- |
-| `repo-issue` | Issue 的建立、進度留言（含暫停與轉交的摘要）與結案 | create、update、close | `.claude/skills/repo-issue/SKILL.md`、`.agents/skills/repo-issue/SKILL.md` |
+| `repo-issue` | Issue 的建立、進度留言（含暫停與轉交的摘要）與結案；工作佇列：找下一張、認領、放棄、分流、相依 | create、update、close、next、claim、release、triage、block | `.claude/skills/repo-issue/SKILL.md`、`.agents/skills/repo-issue/SKILL.md` |
 | `repo-pr` | PR 的建立（含必要的檢查、commit 與 push）、說明更新、審查／修正／交接／結案回覆、不合併的關閉、批准紀錄 | create、update、reply、close | `.claude/skills/repo-pr/SKILL.md`、`.agents/skills/repo-pr/SKILL.md` |
 | `change-review` | 一輪審查與驗收；有 PR 時經 `repo-pr reply` 發布，沒有時保存本地報告 | 依目標與目的 | `.claude/skills/change-review/SKILL.md`、`.agents/skills/change-review/SKILL.md` |
 | `openspec-commit` | 封存、文件更新與 commit；獲授權時經 `repo-pr` 交付或關閉 | 依交付意圖 | `.claude/skills/openspec-commit/SKILL.md`、`.agents/skills/openspec-commit/SKILL.md` |
@@ -74,6 +74,16 @@ Issue 時再加上 Issue URL。
 使用交接迴圈時，Review 結束改寫 review 交件單，由 Stop hook 交接；
 發布未確認時交件單為 blocked，不轉為本地交接。PR 回覆可委派 `repo-pr-agent`，trailer 仍是審查者的工具與 model。
 
+### 找票、認領與相依（任何階段）
+
+| 情況 | 操作 | 結果 |
+| --- | --- | --- |
+| 想知道有哪些票可以接 | `repo-issue next`（唯讀） | open、唯一的分流 label 是 `ready-for-agent`、沒有 assignee、沒有尚未關閉的原生 blocker 的票，依編號排序；清單沒讀完時標明不完整 |
+| 要開始做某張票 | `repo-issue claim`（指定票，或取清單第一張） | 自己成為 assignee 並回讀；撞票時撤回。認領之後怎麼做仍依 OpenSpec 流程 |
+| 做不下去、要交還 | `repo-issue release` | 先留一則進度與原因的留言並回讀，再移除自己的 assignee |
+| 使用者決定分流狀態 | `repo-issue triage` | 票上恰好一個分流 label；Agent 不自行升為 `ready-for-agent` |
+| 票要等另一張票關閉 | `repo-issue block`（或 `create` 時一併建立） | 原生 blocked-by 關係；正文的 Dependencies 仍寫解除條件 |
+
 ### 04 封存與交付
 
 | 交付意圖 | 操作 |
@@ -81,7 +91,7 @@ Issue 時再加上 Issue URL。
 | 本地完成 | `openspec-commit`：archive、文件更新、commit；不寫 GitHub |
 | 成功交付（獲授權） | push → `repo-pr update` → 對最終 head 審查（`change-review`）→ `repo-pr reply` 發布準備合併的 Closure；merge 另依授權 |
 | 取消或被取代（獲授權） | `repo-pr close`：先發布並回讀 Closure，再只關閉該 PR，不合併 |
-| Issue 結案 | `repo-issue close`：依原範圍驗收後另行處理，不跟著 PR 一起關閉 |
+| Issue 結案 | PR 說明以 `- Closes #N` 列出的 Issue（`repo-pr` 依資格決定：完成全部範圍、合併後不需再驗收、base 是預設分支），授權合併即授權平台在合併時關閉，不另補 Issue Closure；其餘（只有 `Refs`、只做一部分、合併後還要驗收、沒有 PR）以 `repo-issue close` 依原範圍驗收後另行處理 |
 
 使用交接迴圈時，`openspec-commit` 依 `finish.delivery` 決定是否走成功交付；最終版 Review 審交付後的 head，
 迴圈中較早的 pass 不能代替。`repo-pr update` 與 Closure 可委派 `repo-pr-agent`，trailer 仍是收尾者的工具與 model。

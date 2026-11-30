@@ -120,8 +120,10 @@ Confirm links from their content — explicit links, the PR's files, the branch 
 never from a title or a same-named branch alone. A post states its Change in one
 of two forms: a References line `- OpenSpec change: <change-id>`, or an earlier
 post's Handoff `openspec-change` field (with `issue` and `pull-request` for its
-Issue and PR). Dependencies entries, earlier `depends-on` lines, and a Change or
-Issue mentioned in passing are background, not links. When the two forms disagree,
+Issue and PR). A PR names the Issue it directly addresses with a References line
+in one of two forms, `- Refs #N` or `- Closes #N`; both mean directly addressed,
+and `#N` is an Issue of the PR's base repository. Dependencies entries, earlier `depends-on` lines, and a Change or
+Issue mentioned in passing — "closes #19" in prose included — are background, not links. When the two forms disagree,
 report both and ask. The Issue's PR comes from GitHub's cross-references and the
 PR list. Several
 plausible Changes or PRs: list them and ask; never pick one. When the PR's

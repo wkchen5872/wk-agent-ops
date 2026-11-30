@@ -209,7 +209,7 @@ Codex 版本：`.codex/agents/git-commit-writer-agent.toml`（`gpt-5.6-luna`、m
   空字串或超過 72 字元時回報並改用自動產生的標題
 - Archive guard：若傳入 `archive_path`，在 commit 前驗證目錄存在；archive 未完成則停止
 - GitHub 引用：caller（openspec-commit、repo-pr create）傳入已確認的直接 Issue／PR，寫成 attribution 前的
-  `Refs: #N`；背景與 `depends-on` 只在另被確認為直接處理時列入；跨 repo 用完整 URL，不猜編號、不用 `Closes`，也不為補引用 amend 或另外 commit
+  `Refs: #N`（PR 說明 References 的 `- Closes #N` 也算直接處理，同樣寫成 `Refs:`）；背景與 `depends-on` 只在另被確認為直接處理時列入；跨 repo 用完整 URL，不猜編號、不用 `Closes`，也不為補引用 amend 或另外 commit
 
 **觸發方式：**
 
@@ -260,12 +260,16 @@ Codex 版本：`.codex/agents/doc-updater-agent.toml`（`gpt-5.6-terra`、medium
 來源可為指定的 Work Item、OpenSpec Change、兩者、目前分支的關聯，或沒有本機紀錄時的
 目前 Session；create 寫 Goal／Acceptance criteria／Next actions 正文，update（含「回覆 Issue」）只新增
 一則進度留言（暫停或轉交時寫成完整摘要）、不改寫正文，close 先發布並回讀 Closure，再以 completed 或
-not planned 只關閉該 Issue。`repo-pr` 提供 create／update／reply／close：create 會做必要的檢查、只含
+not planned 只關閉該 Issue。`repo-issue` 也把 Issue 當成工作佇列：分流 label（五個固定名稱，至多一個）、
+assignee（認領）、原生 blocked-by 相依各管一件事；next（唯讀）列出可接的票，claim 先查再單項加入自己並回讀、撞票就撤回，
+release 先發並回讀留言再移除自己，triage 依使用者指示先加後減分流 label，block 單項新增或移除相依；create 預設加 `needs-triage`，
+有原生相依時先建立不帶分流 label、關係都確認後才加。`repo-pr` 提供 create／update／reply／close：create 會做必要的檢查、只含
 本次工作的 commit 與正常 push，再開 Draft PR；update 先分辨舊格式、新格式與一般說明，只替換既有的結尾
 trailer、從不新增；reply 新增 Review、Changes、進度或 Closure 回覆（也用來代記人類的設計批准），close
 先發布 Closure，再不 merge 地只關閉該 PR，關聯 Issue 保持原狀。只有 create 會寫 Git。
 貼文沒有 Handoff 與 Author 區塊：已確認的 Change 寫成 References 的 `- OpenSpec change: <id>`，直接處理的
-Issue 寫 `- Refs #N`，依賴寫在 Dependencies；Agent 貼文結尾是兩行 trailer（與 commit 共用規則，可被 repo 的
+Issue 寫 `- Refs #N`——PR 說明在資格成立時（完成全部範圍的證據、合併後不需再驗收、base 是預設分支等七項）改寫
+`- Closes #N`，合併時由平台關票，create 與 update 用同一套判斷、依據記在 Verification；commit、Issue 貼文與回覆仍只用 `Refs`——依賴寫在 Dependencies；Agent 貼文結尾是兩行 trailer（與 commit 共用規則，可被 repo 的
 `docs/agent-trailers.md` 覆寫），不記錄 Session ID；人類直接發文沒有 trailer。舊貼文的 Handoff 與 Author 照原樣
 讀取，不改寫。Work Item 只是本機素材，不寫進貼文。
 

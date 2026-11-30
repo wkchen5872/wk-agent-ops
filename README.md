@@ -165,7 +165,7 @@ Installer 會把忽略規則合併進專案版控的 `.gitignore`，並以 Git �
 ### GitHub 交接（選用）
 
 要讓另一個 Session 或另一台機器只靠 GitHub Issue／PR 接手某個 OpenSpec Change 時，
-使用 `repo-issue`（create／update／close）與 `repo-pr`（create／update／reply／close）。
+使用 `repo-issue`（create／update／close，以及工作佇列的 next／claim／release／triage／block）與 `repo-pr`（create／update／reply／close；符合資格的 PR 說明以 `- Closes #N` 讓合併一併關票）。
 `repo-issue` 可從指定的 Work Item、Change、兩者、目前分支的關聯或目前 Session 整理出
 精簡的 Issue；之後的進度、回覆與交接摘要以新增留言保存，不改寫正文；close 先發布
 Closure 摘要再以 completed 或 not planned 關閉該 Issue。`repo-pr` 用同樣的素材說明這份工作：

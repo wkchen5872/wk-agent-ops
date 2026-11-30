@@ -55,7 +55,7 @@
 <text x="104" y="1478" class="heading">09　依結果交接或獨立結案</text>
 <text x="104" y="1512" class="note">成功：reply Closure，等待授權 merge；取消或被取代：PR close</text>
 <text x="104" y="1542" class="note">close：Closure 回讀 → 再核對版本／事件 → 關閉 → 回讀 state</text>
-<text x="104" y="1572" class="note">Issue 另行驗收，repo-issue close；核對 completed／not planned</text>
+<text x="104" y="1572" class="note">Issue：說明寫 Closes 的隨合併關閉；其餘另行驗收，repo-issue close</text>
 <rect x="1050" y="176" width="470" height="140" rx="16" class="blue"/>
 <text x="1074" y="214" class="heading">Issue 是工作入口</text>
 <text x="1074" y="248" class="body">正文說明工作，迭代記在留言</text>

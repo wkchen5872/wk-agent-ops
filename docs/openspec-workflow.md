@@ -108,7 +108,12 @@ These are separate stages: design review, human design approval,
 implementation review, archival, commit, merge, deployment,
 real-data acceptance, and Issue closure.
 Each keeps its own evidence and needs its own authorization; completing one does
-not imply completing another. A merged design-only pull request does not replace
+not imply completing another. One exception: authorizing the merge of a pull request whose description states `Closes #N`
+also authorizes the platform to close that Issue on merge, so a pull request for
+work that still needs required acceptance after merge must not state `Closes` for
+that Issue. A merged pull request that names the Issue only with `Refs` is no
+authorization to close it, and an Issue still open after a `Closes` merge is
+reported as open, not closed on the strength of the merge authorization. A merged design-only pull request does not replace
 the later implementation review and acceptance. When required acceptance waits
 for real data, report delivery and acceptance status separately, and do not
 archive early to close work whose required data acceptance is incomplete. A
@@ -123,7 +128,10 @@ GitHub and which skill to invoke; the `repo-issue`, `repo-pr`, and
 `change-review` skills hold the post formats, write-time checks, and approval
 records. OpenSpec remains the authority for requirements; an Issue or PR edit
 alone approves nothing, and each stage in section 5 still needs its own evidence
-and authorization.
+and authorization. `repo-issue` also runs the Issue work queue: `next` lists the
+takeable Issues, `claim` and `release` take and give back one, `triage` sets its
+triage label on the user's instruction, and `block` records a native dependency.
+What happens after a claim is still decided by this workflow.
 
 ## Integration entrypoints
 

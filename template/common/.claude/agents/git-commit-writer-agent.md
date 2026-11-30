@@ -76,8 +76,8 @@ template's), then one `Committed-By` line after the last of them.
 
 `github_references` lists Issues and PRs the staged work directly addressed,
 each with evidence (this session's user instruction; in a read post, the References
-lines `- OpenSpec change: <id>` and `- Refs #N`, or an earlier post's Handoff `openspec-change`, `issue`, or `pull-request` field). Dependencies entries, earlier
-`depends-on` lines, and passing mentions are not direct references. Without it, use only associations already confirmed in this
+lines `- OpenSpec change: <id>` and `- Refs #N` — in a pull request description also `- Closes #N`, an Issue of that pull request's base repository, still written as `Refs:` — or an earlier post's Handoff `openspec-change`, `issue`, or `pull-request` field). Dependencies entries, earlier
+`depends-on` lines, and passing mentions — closing words outside References included — are not direct references. Without it, use only associations already confirmed in this
 session; never scan GitHub or infer one from a branch name or a mention.
 
 - Keep only directly addressed work. Drop background links, `references`, and

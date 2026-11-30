@@ -148,9 +148,9 @@ changes-required 由 hook 把報告路徑轉給實作者，達輪數上限或 bl
 
 **取消或被取代（需明確授權與理由）**：委派 `repo-pr close`。它會先發布並回讀 Closure，再關閉該 PR。放棄的成果不 push，關聯的 Issue、依賴與分支都維持原狀。
 
-**Issue**：依原範圍驗收後，以 `repo-issue close` 另行結案，不跟著 PR 一起關閉。
-
-依 `repo-pr` 的共用外框，PR 正文使用 `Refs #N` 表示關聯，不使用 `Closes`／`Fixes`，以保留 Issue 的獨立結案流程。[^github-contract]
+**Issue**：PR 完成票的全部範圍、合併後不需再驗收、base 是預設分支時，`repo-pr` 在說明的 References 寫 `- Closes #N`，
+授權合併就是授權平台在合併時關票，不另補 Issue Closure。其餘情況（只做一部分、合併後還要驗收、沒有 PR）說明寫 `Refs #N`，
+依原範圍驗收後以 `repo-issue close` 另行結案。`Closes` 只出現在 PR 說明；Issue 貼文、PR 回覆與 commit 仍只用 `Refs`，任何地方都不用 `Fixes`。[^github-contract]
 
 **交接迴圈中的收尾**：pass 後預設通知你執行 `handoff-finish`，它確認 pass 對應實作者 worktree 目前乾淨的 HEAD 才開收尾 Session；
 `openspec-commit` 依 `finish.delivery` 決定本地完成或 PR 交付，PR 交付時以交付後的 head 做最終版 Review，結束時寫 finish 交件單。

@@ -330,8 +330,11 @@ This workflow MUST NOT request or require `assisting_model` before archive or do
 Collect the GitHub Issues and PRs this Change directly addresses, as far as
 they are already confirmed: the PR confirmed for this delivery; in a post already
 read, the References lines `- OpenSpec change: <id>` (an Issue that names this
-Change) and `- Refs #N`, or an earlier post's Handoff `openspec-change`, `issue`, or `pull-request` field; or the user's own instruction — each with its URL and that
-evidence. Dependencies entries, earlier `depends-on` lines, passing mentions,
+Change) and `- Refs #N` — in a pull request description also `- Closes #N`, an
+Issue of that pull request's base repository — or an earlier post's Handoff `openspec-change`, `issue`, or `pull-request` field; or the user's own instruction — each with its URL and that
+evidence. A `Closes` line is passed as a directly addressed Issue like a `Refs`
+line; the commit still says `Refs:`, and closing words outside References are
+background. Dependencies entries, earlier `depends-on` lines, passing mentions,
 background links, and `references` are passed only when
 separately confirmed as directly addressed by this Change (for example, the
 user says it also fixes that dependency); otherwise they are left out. When nothing is confirmed, omit the field;
