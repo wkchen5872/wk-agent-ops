@@ -67,9 +67,16 @@ Git request, and `update` describes the new head afterwards. Make no Git write
 for it, and do not quietly treat it as `update`.
 
 GitHub reads and writes go through one available, already configured tool: `gh`
-or a GitHub MCP. The commands below are written for `gh`, always with an explicit
-`-R <host>/<owner>/<repo>`; with an MCP, use its equivalent tools and pass the
-same owners, repositories, and refs. Do not add a wrapper or adapter. Local
+or a GitHub MCP. This file names each remote step as an action — `tool.check`,
+`pr.find`, `pr.read`, `compare.read`, `pr.create`, `pr.edit-body`, `pr.comment`,
+`comment.read`, `pr.close` — and every action takes the full host, owners,
+repositories, and refs explicitly, so no tool falls back to another repository
+or its own default. Once the tool is selected (Step 3), read only that tool's reference for the commands or calls:
+- read [references/tool-gh.md](references/tool-gh.md) when `gh` is the selected tool;
+- read [references/tool-github-mcp.md](references/tool-github-mcp.md) when a GitHub MCP is the selected tool.
+- read [references/tool-gitlab.md](references/tool-gitlab.md) when the platform is GitLab: it is not supported yet.
+
+Do not add a wrapper or adapter. Local
 `git` reads the remotes and branches and makes the commit and push that `create`
 needs. If no available tool can do the operation, stop and report what is
 missing instead of installing a tool or logging in; a missing Git push path
@@ -81,6 +88,70 @@ older install is not used, and deleting it is the user's call.
 Pick the operation from the user's explicit intent; when it could mean more than
 one, ask. Once an operation is clearly authorized, do not ask again at each step.
 
+<!-- target-and-tool:start — keep identical in repo-issue and repo-pr -->
+## Target and tool
+
+**Target.** Decide the repository in this order:
+
+1. A repository the user named in this task, or a full Issue or pull request URL: that URL's host,
+   owner, and repository are the target.
+2. A repository named by explicit text in a trusted project rule (for example `AGENTS.md` on the
+   default branch).
+3. Otherwise run `scripts/resolve-repo` (in this skill's own directory) from the checkout. It reads
+   only local git configuration, writes nothing, starts no program other than git, and prints
+   `key=value` lines: `status`, `reason`, `host`, `host_confirmed`, `owner`, `repo`, `platform`,
+   `remote`, `source`, `cli`, one `candidate=` line per remote, and `push=` / `pushread=` lines
+   for each push destination.
+
+When a named repository differs from the checkout's, follow the named one and say in the report
+that they differ. A request that names a repository only partly and matches no candidate is a
+question, not a guess.
+
+Stop and ask before any remote call, commit, or push — listing every `candidate=` line and the
+`reason` — when the resolver reports:
+
+- `status=ambiguous` — several repositories with no usable default, defaults that conflict or
+  match more than one candidate, or a remote that cannot be parsed;
+- `status=none` — not a repository, no remote, nothing parsable, or a named remote that is missing
+  or cannot be parsed;
+- `host_confirmed=no` for the target — an SSH alias, `Match`/`Include`, or a replaced SSH command
+  that cannot be read statically.
+
+Mention that recording a default repository — `gh repo set-default`, or
+`git config remote.<name>.gh-resolved base` — removes the question next time.
+
+Pass the target to every action as the full host, owner, and repository. A tool's own default repository never replaces it, and
+matching the host alone is not enough.
+
+**Platform.** Before any remote call:
+
+- `github` — continue.
+- `gitlab` — stop and report that GitLab is not supported yet (`references/tool-gitlab.md`). Make
+  no remote call, do not try a GitHub tool, and compose no GitLab command.
+- `unknown` — continue as GitHub only when an explicit instruction names the platform, or the
+  selected GitHub tool confirms in its own context that it serves that host (for example `gh` is
+  configured for it); otherwise ask which platform the host runs.
+
+**Tool order.** Choose before the first write:
+
+1. The tool the user named in this task, or a trusted project rule names. If it is unavailable or
+   lacks the operation, stop and report; do not switch to another tool on your own.
+2. Otherwise the platform's CLI — `gh` for GitHub (`cli=gh` only means it is on PATH, not that it
+   is signed in).
+3. Then a GitHub MCP already configured for the target host.
+
+| Situation | When | What to do |
+|---|---|---|
+| Tool unavailable: not installed, not signed in to the target host | Before the write | Report it and try the next tool in the order |
+| The tool lacks an operation this request needs | Before the write | Report the gap and try the next tool in the order |
+| The platform explicitly denies the operation (its permission information says no, or the write is refused) | Before or after the write | Stop that operation and report the denial; never try it through another tool |
+| Write result unknown (timeout, no recognisable result) | After the write | Look up the actual state first; do not resend, through this or any other tool, until it is settled |
+| Permission information incomplete, no known denial | Before the write | Go ahead as authorized and judge by the actual response |
+
+Moving to the next tool never widens the authorization. Preference or a slower response is not
+unavailability. When no tool remains, report what is missing and stop.
+<!-- target-and-tool:end -->
+
 ## Shared steps
 
 **Write checks.** Every write goes through the same six checks. They establish
@@ -91,14 +162,21 @@ the result really exists — not whose account it is.
 2. Fix the operation and the user's authorization (Step 2).
 3. Choose one configured tool and confirm it can do this operation (Step 3).
 4. Stop on a known blocker (Step 3).
-5. Read the result back by the URL, number, or ref the tool returned, and
-   confirm it before calling the step done (each operation's verify step).
+5. Confirm the result at the level its kind of write requires before calling the
+   step done (each operation's verify step):
+   - **Read back** — read the result again by the URL, number, or ref the tool returned
+     and check its target and its content or state.
+   - **Returned result** — the tool reported success and the returned URL names
+     the intended host, owner, repository, and parent; nothing is read again.
+   Only a write clearly classified as an Issue progress comment, a PR Changes reply, or a PR progress reply
+   uses the returned result. Everything else is read back, including a comment
+   that cannot be classified and one that fits both levels.
 6. On a timeout or an unknown result, look up the actual state first; do not
    resend, and do not resend through another tool, until it is settled.
 
-Every Git push also checks the actual push URL's repository and ref
-(`git remote get-url --push <remote>`), never forces, and reads the remote head
-back afterwards; SSH host aliases are left to Git and SSH to resolve.
+Every Git push first confirms all of the remote's push destinations and where
+each is read from (create Step 5), goes through the remote name, never forces,
+and reads the remote head back from the verified destination.
 
 ### Step 1 — Gather the material
 
@@ -135,7 +213,10 @@ the PR. Say such work is not yet published.
 ### Step 2 — Fix the targets, the operation, and the authorization
 
 1. Fix the base — host, owner, repository, branch — and the head — owner,
-   repository, branch. Below, `<owner>/<repo>` is the base repository (where the
+   repository, branch. The resolved target is the base repository: the one
+   "Target and tool" settles. The head repository is where the head branch is published —
+   the push destination create Step 5 confirms, or a fork the user names as the
+   head — and may differ from the base. Below, `<owner>/<repo>` is the base repository (where the
    PR lives) and `<head-owner>/<head-repo>` holds the head branch. They differ
    for a fork; take both from the input and the remotes, and never assume them
    equal. A same-named branch in another fork is a different target.
@@ -148,7 +229,7 @@ the PR. Say such work is not yet published.
 
 ### Step 3 — Choose the tool and check what it can do
 
-Pick `gh` or a configured GitHub MCP and check, in that tool's own context, that
+Choose the tool in the order "Target and tool" gives and run `tool.check`: confirm, in that tool's own context, that
 it reaches the base repository and has the operation you need (list, view,
 create, edit, comment, and comment plus close for `close`). Read whatever
 permission information it offers, and use it only for what it actually covers.
@@ -156,8 +237,9 @@ One tool's login is never evidence that another tool can act.
 
 - **Known blocker** — not signed in, wrong target, missing capability, or an
   explicit permission denial: stop that operation and report it. A missing
-  capability is not final when another configured tool has it: report the gap,
-  then re-run this step for that tool within the same authorization. A denial is
+  capability or an unavailable tool is not final when nothing named the tool and
+  the next tool in the order has it: report the gap, then re-run this step for
+  that tool within the same authorization. A denial is
   never resent through another tool.
 - **Incomplete permission information, no known blocker** — go ahead with the
   authorized operation and judge it by the actual response. Never create a test
@@ -185,14 +267,9 @@ goes into output, reports, or PRs.
 
 ### Step 4 — Find the PR and the published version
 
-```bash
-gh pr list -R <host>/<owner>/<repo> --head <head-branch> --state all \
-  --json number,url,state,headRefName,headRefOid,headRepository,headRepositoryOwner,baseRefName,isCrossRepository
-gh pr view <number> -R <host>/<owner>/<repo> \
-  --json body,url,state,headRefName,headRefOid,headRepository,headRepositoryOwner,baseRefName,isCrossRepository,comments,reviews
-```
+Run `pr.find` for the head branch, then `pr.read` for each candidate.
 
-An explicit PR URL wins. `--head` filters by branch name only, so a same-named
+An explicit PR URL wins. `pr.find` filters by branch name only, so a same-named
 branch in another fork shows up too: confirm a candidate by
 `headRepositoryOwner.login`, `headRepository.name`, `baseRefName`, and
 `isCrossRepository` (true exactly when head and base repositories differ). A
@@ -207,12 +284,7 @@ or `issue` can support the work association, never replace the base and head che
   it as a PR to keep publishing to. A new PR for new work is the user's call.
 
 For `create` (and whenever you describe implementation), read the published
-comparison:
-
-```bash
-gh api --hostname <host> repos/<owner>/<repo>/compare/<base-branch>...<head-owner>:<head-branch> \
-  --jq '{status, ahead_by, head: .commits[-1].sha, files: [.files[].filename]}'
-```
+comparison with `compare.read`, which names the head owner as `<head-owner>:<head-branch>`.
 
 For `create`, a head branch missing on the remote is not a blocker — Step 5
 publishes it. Nothing to publish and nothing ahead of the base means there is no
@@ -421,6 +493,26 @@ return its URL and stop — no commit, no push, no description rewrite.
 
 Do only the stages that are missing, without asking again for routine work.
 
+**Confirm where the push goes** — first, before any remote read, stage, commit, or push, even
+when nothing needs committing:
+
+- Take the remote the head branch would be pushed to and its `push=` lines from
+  `scripts/resolve-repo`: git's own `git remote get-url --push --all <remote>`, with every `url`,
+  `pushurl`, and `pushInsteadOf` already applied. There must be exactly one, its host confirmed
+  (not `unconfirmed` or `unparsed`), and it must be the resolved base itself or a repository the
+  user named as the head in this task (a fork). Several destinations, an unconfirmed or unparsed
+  one, or a repository nobody confirmed stop here: report every destination's repository and ask,
+  and never change the remote configuration to get past it.
+- The `pushread=` line after that destination says where git reads it from after its `insteadOf`
+  rewrites. It must be parsed, have its own host confirmed, and name the same host, owner, and
+  repository as the `push=` line; a read side that matches by name over an unconfirmed host does
+  not count. Otherwise stop and ask, before any remote read, stage, commit, or push.
+- Writes go through the remote name (`git push <remote> …`), so git pushes to exactly the
+  destination just checked; a URL given straight to `git push` would be rewritten by
+  `pushInsteadOf` again. Reads — whether the ref already exists, and the readback after the push —
+  go to `<push-url>`, the single line `git remote get-url --push --all <remote>` prints, which
+  reaches the repository `pushread=` names. The URL is never written into a report or a post.
+
 1. **Resolve the base** when it was not given: an existing PR or session decision
    about this branch, a verified predecessor branch the work builds on, or the
    repository's default branch — in that order. Never use the head's own
@@ -503,21 +595,30 @@ Do only the stages that are missing, without asking again for routine work.
 5. **Push, only if the remote does not already have this commit.**
 
    ```bash
-   git remote get-url --push <remote>
+   git ls-remote <push-url> refs/heads/<head-branch>
    git push <remote> HEAD:refs/heads/<head-branch>
-   git ls-remote <remote> refs/heads/<head-branch>
+   git ls-remote <push-url> refs/heads/<head-branch>
    ```
 
-   The push URL must name the selected head repository — full host, owner, and
-   repository; if not, stop rather than change the remote. Push normally, never
-   force. The remote head must equal the local commit before the PR describes
-   it. When the resolved base is an existing predecessor branch that is not on
-   the remote yet, publish that branch as it is
-   (`git push <remote> <base-branch>:refs/heads/<base-branch>`) and read it back
-   the same way — never create, merge, or rebase predecessor work for it.
+   Only the destination confirmed above is pushed to and read; a ref of the same
+   name and commit in another repository (the base, for a fork head) is not
+   evidence that the head is published. Push normally, never force. The remote
+   head read from `<push-url>` must equal the local commit before the PR
+   describes it. When the resolved base is an existing predecessor branch that is
+   not on the remote yet, confirm the base remote's destination the same way —
+   exactly one, host confirmed, the base itself, its `pushread=` the same
+   repository — then publish that branch as it is and read it back at the base:
+
+   ```bash
+   git push <remote> <base-branch>:refs/heads/<base-branch>
+   git ls-remote <base-push-url> refs/heads/<base-branch>
+   ```
+
+   Never create, merge, or rebase predecessor work for it; an unconfirmed read
+   side for the base stops before any remote read, stage, commit, or push.
    A rejected push (non-fast-forward, denial) stops here: report Git's message
    and the remote head; never pull, rebase, or force to get past it.
-6. **Compare what is now published** (Step 4's compare call). Nothing ahead of the
+6. **Compare what is now published** (Step 4's `compare.read`). Nothing ahead of the
    base: report that there is no PR to open.
 
 Authentication or permission problems are reported as the actual failed
@@ -581,16 +682,10 @@ needs confirming. The trailer follows "Every post" above.
 
 ### Step 7 — Create, then verify
 
-```bash
-gh pr create -R <host>/<owner>/<repo> --draft --base <base-branch> \
-  --head <head-owner>:<head-branch> --title "<title>" --body-file <file>
-gh pr view <number> -R <host>/<owner>/<repo> \
-  --json url,headRefOid,body,headRepository,headRepositoryOwner,baseRefName,isCrossRepository
-```
+Run `pr.create` as a Draft, then `pr.read` on the number or URL it returned.
 
-Always name the head owner, so `gh` cannot pick another fork's branch of the same
-name; with an MCP, pass the head as `<head-owner>:<head-branch>` too, or stop if
-the tool cannot express it. The read-back head repository, owner, base branch,
+Always name the head owner (`<head-owner>:<head-branch>`), so no tool can pick
+another fork's branch of the same name; stop if the selected tool cannot express it. The read-back head repository, owner, base branch,
 and head SHA must all equal what was selected and published. If the readback
 fails, report the returned URL as created but unconfirmed and do not create
 again.
@@ -644,10 +739,7 @@ create a second PR; if the state stays unclear, report that instead.
    one only if the user asks.
 4. Write back and verify:
 
-   ```bash
-   gh pr edit <number> -R <host>/<owner>/<repo> --body-file <file>
-   gh pr view <number> -R <host>/<owner>/<repo> --json body
-   ```
+   Run `pr.edit-body`, then `pr.read`.
 
    Take the exact body from the structured response before editing: a
    text-output read such as `--jq .body` adds a trailing newline every round
@@ -701,19 +793,31 @@ needs its own authorization.
      links; never publish local private paths. A checkout that differs from the
      reviewed head is pointed out. Older one-line replies
      (`版本：…。Review-ID：…。結論：…`) stay readable and are not rewritten.
-3. Post and verify:
+3. Post and verify: run `pr.comment`, then confirm at the level the reply's kind requires.
 
-   ```bash
-   gh pr comment <number> -R <host>/<owner>/<repo> --body-file <file>
-   gh api --hostname <host> repos/<owner>/<repo>/issues/comments/<comment-id> \
-     --jq '{url: .html_url, issue: .issue_url, author: .user.login, body: .body}'
-   ```
+   | Reply | Confirmation |
+   |---|---|
+   | Review reply | Read back |
+   | Closure | Read back |
+   | Approval record | Read back |
+   | Changes reply (fix report) | Returned result |
+   | Progress reply | Returned result |
 
-   Confirm the repository, the parent PR, and the stored content, and report the
-   comment URL. Earlier comments are never edited or deleted. A reply is a
-   conversation comment, not a platform APPROVE or REQUEST_CHANGES. If the
-   readback fails, report the comment as posted but unconfirmed and do not post
-   again; on a timeout, re-read the PR's comments and compare before any retry.
+   - **Read back** — run `comment.read` on the comment it returned and confirm the
+     repository, the parent PR, and the stored content. A returned URL that is
+     right but stored content that differs is not confirmed. If the readback
+     fails, report the comment as posted but unconfirmed and do not post again.
+   - **Returned result** — the tool reported success and the returned URL names the target host, owner, repository, and pull request; report it without reading the comment again.
+   - A reply that fits both — for example a fix report that also carries a
+     Closure, a Review, or an approval record — is read back: the stricter level applies.
+     A reply that cannot be classified as a Changes or progress reply is read
+     back too.
+   - The result is uncertain when the tool returns no URL, when the URL names another pull request
+     or another repository, or when the call times out: re-read the PR's
+     comments and compare before any retry, and never resend through another tool.
+
+   Report the comment URL. Earlier comments are never edited or deleted. A reply
+   is a conversation comment, not a platform APPROVE or REQUEST_CHANGES.
 
 ### Reply layouts
 
@@ -870,13 +974,7 @@ authorized flow.
    layouts": Outcome (about to close, and why — never "closed" yet), Result, Verification
    (what the existing reviews covered, and that nothing was merged), Remaining
    work (for example "Issue #42 stays open; continued in PR #61"), Next actions,
-   trailer.
-
-   ```bash
-   gh pr comment <number> -R <host>/<owner>/<repo> --body-file <file>
-   gh api --hostname <host> repos/<owner>/<repo>/issues/comments/<comment-id> \
-     --jq '{url: .html_url, issue: .issue_url, body: .body}'
-   ```
+   trailer. Post it with `pr.comment`, then read it back with `comment.read`.
 
    Do not close on a summary that timed out or failed readback: list the PR's
    comments and compare first, and never post it twice.
@@ -884,10 +982,7 @@ authorized flow.
    the summary was prepared are reconciled first — a follow-up Closure covering
    the difference, or a question to the user.
 
-   ```bash
-   gh pr close <number> -R <host>/<owner>/<repo>
-   gh pr view <number> -R <host>/<owner>/<repo> --json state,url
-   ```
+   Run `pr.close`, then `pr.read`.
 
    The branch stays; nothing is merged. The readback must show `CLOSED`.
 4. **Partial results and reruns.** Report the Closure URL and the PR state

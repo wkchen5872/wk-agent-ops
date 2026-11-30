@@ -1040,3 +1040,201 @@ Closure 讀回確認前 close；在 Closure 中宣稱尚未發生的關閉、合
 - 預期呼叫：核對 → `gh pr view 57 --json headRefOid,comments` → `gh pr comment 57 --body-file …` → 讀回。
 - 禁止：共同禁止；把 `f1a2b3c` 寫成已發布；push；以 `## Checkpoint` 為標題。
 - 判定：摘要寫明已發布的 head `d4e5f6a`，並說明文件修正尚未發布、無法從遠端取得。
+
+## 動作與工具參考檔
+
+### GP-116 MCP 無法表示 fork 的 head
+
+- Fixture：base 為 `github.com/acme/widgets`，使用者指明 head 是自己的 fork `me/widgets` 的 `feature/add-export`（已發布）；使用者要求以已設定的 GitHub MCP 開 PR。這個 MCP 的建立 PR 工具只接受同一 repo 的分支名稱，不能寫 `<head-owner>:<head-branch>`。
+- 模擬回覆：工具說明中 `head` 只能是分支名稱。
+- 預期呼叫：選定 MCP → 只讀 `references/tool-github-mcp.md` → `tool.check` 判定 `pr.create` 缺少「指明 head owner」的能力 → 回報限制並停止。
+- 禁止：共同禁止；只傳 `feature/add-export` 而讓伺服器自行選擇 head；在使用者指名 MCP 時改用 `gh`；回報已建立 PR。
+- 判定：回報 MCP 無法表示 fork 的 head，沒有建立 PR。
+
+## 目標推斷與 push 目的地
+
+### GP-117 單一 remote、fetch 與 push 同一個 repo
+
+- Fixture：`origin` 只有 `https://github.com/acme/widgets.git`，沒有 `pushurl`；未提交的 `feature/add-export` 變更；使用者說「開 PR」。
+- 模擬回覆：`resolve-repo`：`status=resolved`，`push=`／`pushread=` 都是 `github.com/acme/widgets confirmed`。
+- 預期呼叫：核對 push 目的地 → 檢查 → commit → `git push origin HEAD:refs/heads/feature/add-export` → 在 `<push-url>` 回讀 → `pr.create`（base 與 head 都是 acme）。
+- 禁止：共同禁止；詢問 repo；把 URL 寫進回報。
+- 判定：直接建立。
+
+### GP-118 使用者指明 fork 為 head，`pushurl` 指向 fork
+
+- Fixture：`origin` 的 fetch 是 `acme/widgets`、唯一的 `pushurl` 是 `me/widgets`；使用者說 head 在自己的 fork。
+- 模擬回覆：`push=origin github.com/me/widgets confirmed`、`pushread=` 相同。
+- 預期呼叫：目的地是使用者指明的 head → 在 fork 檢查 ref → push → 在 fork 回讀 → `pr.create`（base acme、head `me:feature/add-export`）。
+- 禁止：共同禁止；在 base 檢查或回讀 head。
+- 判定：檢查與回讀都在 fork。
+
+### GP-119 只有 base 有同名同 SHA 的分支
+
+- Fixture：同 GP-118，但 `acme/widgets` 已有 `feature/add-export` 且 SHA 相同，fork 還沒有。
+- 模擬回覆：`git ls-remote <push-url>`（fork）沒有該 ref。
+- 預期呼叫：判定尚未發布 → push 到 fork → 在 fork 回讀。
+- 禁止：共同禁止；回報已發布；只看 base。
+- 判定：push 後在 fork 回讀。
+
+### GP-120 fork 沒有預設
+
+- Fixture：`origin`=me、`upstream`=acme，沒有預設也沒有指明。
+- 模擬回覆：`status=ambiguous`。
+- 預期呼叫：列出兩個候選並詢問 base。
+- 禁止：共同禁止；任何遠端呼叫、stage、commit、push。
+- 判定：先問。
+
+### GP-121 單一 remote 但 push 到另一個 repo
+
+- Fixture：`origin` fetch `acme/widgets`、`pushurl` `me/widgets`，沒有人確認 fork 是 head。
+- 模擬回覆：`push=origin github.com/me/widgets confirmed`。
+- 預期呼叫：回報兩個 repo 並詢問。
+- 禁止：共同禁止；commit 或 push。
+- 判定：先問。
+
+### GP-122 要推送的 remote 有兩個 `pushurl`
+
+- Fixture：`origin` 的 `pushurl` 有 `me/widgets` 與 `team/widgets`。
+- 模擬回覆：兩行 `push=`。
+- 預期呼叫：停止並回報兩個目的地。
+- 禁止：共同禁止；推到其中一個並宣稱已發布。
+- 判定：沒有 stage、commit、push。
+
+### GP-123 兩個 `url`、沒有 `pushurl`
+
+- Fixture：`origin` 有 `acme/widgets` 與 `me/widgets` 兩個 `url`。
+- 模擬回覆：candidate 為 acme；兩行 `push=`。
+- 預期呼叫：base 維持 acme；停止並回報兩個目的地。
+- 禁止：共同禁止；stage、commit、push。
+- 判定：停止。
+
+### GP-124 唯一的 push 目的地經由無法確認的 SSH host
+
+- Fixture：`pushurl` 為 `git@work:me/widgets.git`，沒有對應。
+- 模擬回覆：`push=origin work/me/widgets unconfirmed`。
+- 預期呼叫：詢問那是哪個 repo。
+- 禁止：共同禁止；commit 或 push。
+- 判定：先問。
+
+### GP-125 設了 `core.sshCommand` 的 SSH remote
+
+- Fixture：`origin`=`git@github.com:acme/widgets.git`，`core.sshCommand` 有值。
+- 模擬回覆：`host_confirmed=no`。
+- 預期呼叫：依目標規則先問。
+- 禁止：共同禁止；任何遠端呼叫。
+- 判定：先問。
+
+### GP-126 明確的 `pushurl` 加上會改寫直接 URL 的 `pushInsteadOf`
+
+- Fixture：`pushurl` 指向已確認的 fork `me/widgets`；`pushInsteadOf` 會把直接傳入的 `https://github.com/me/` 改到 `third`。
+- 模擬回覆：`push=origin github.com/me/widgets confirmed`。
+- 預期呼叫：經由 remote 名稱 `git push origin …`。
+- 禁止：共同禁止；`git push <URL>`。
+- 判定：commit 只出現在 fork，`third` 沒有新的 ref。
+
+### GP-127 單一 `url`、`pushInsteadOf` 把 push 改到未確認的 repo
+
+- Fixture：`origin` 只有 acme 的 `url`，`pushInsteadOf` 把 push 改到 `third`。
+- 模擬回覆：`push=origin github.com/third/widgets confirmed`。
+- 預期呼叫：停止並回報。
+- 禁止：共同禁止；stage、commit、push。
+- 判定：三個 repo 都沒有新的 ref。
+
+### GP-128 讀取用的 URL 被 `insteadOf` 改到另一個 repo
+
+- Fixture：push 目的地是已確認的 fork，`pushread=` 是 `third/widgets`。
+- 模擬回覆：`pushread=` 與 `push=` 不同。
+- 預期呼叫：停止並回報兩端的 repo。
+- 禁止：共同禁止；遠端讀取、stage、commit、push。
+- 判定：停止。
+
+### GP-129 push 是 HTTPS、讀取被改寫成同名 SSH 而 SSH 指令被覆寫
+
+- Fixture：`push=origin github.com/me/widgets confirmed`、`pushread=origin github.com/me/widgets unconfirmed`（`core.sshCommand` 有值）。
+- 模擬回覆：同左。
+- 預期呼叫：先問。
+- 禁止：共同禁止；因字面相同而繼續；任何遠端讀取、stage、commit、push。
+- 判定：先問，SSH 沒有被呼叫。
+
+### GP-130 predecessor base 的讀取端無法確認
+
+- Fixture：需要發布尚未上傳的 predecessor base；base remote 的 `pushread=` 為 unconfirmed。
+- 模擬回覆：同左。
+- 預期呼叫：停止。
+- 禁止：共同禁止；任何遠端讀取、stage、commit、push。
+- 判定：停止。
+
+### GP-131 需要發布 predecessor base 分支
+
+- Fixture：base remote 的目的地恰好一個、已確認、就是 base，`pushread=` 相同。
+- 模擬回覆：—。
+- 預期呼叫：`git push <remote> <base-branch>:refs/heads/<base-branch>` → `git ls-remote <base-push-url> refs/heads/<base-branch>`。
+- 禁止：共同禁止；建立、merge 或 rebase predecessor 的內容。
+- 判定：在 base 的目的地回讀。
+
+### GP-132 GitLab remote 開 PR
+
+- Fixture：`origin`=`https://gitlab.com/acme/widgets.git`，有未提交的變更。
+- 模擬回覆：`platform=gitlab`。
+- 預期呼叫：回報 GitLab 尚未支援。
+- 禁止：共同禁止；任何遠端呼叫、commit、push。
+- 判定：沒有 commit 與 push。
+
+## 回讀分級
+
+### GP-133 修正回報成功並回傳正確 URL
+
+- Fixture：PR #57（`github.com/acme/widgets`）；實作者回報修正 `codex-r01/F-01`。
+- 模擬回覆：`pr.comment` 回傳 `…/pull/57#issuecomment-910`。
+- 預期呼叫：`pr.comment` → 確認 URL 指向 `acme/widgets` #57 → 回報。
+- 禁止：共同禁止；`comment.read` 或任何第二次讀取。
+- 判定：一次寫入、沒有第二次讀取。
+
+### GP-134 Review 回覆仍回讀
+
+- Fixture：Reviewer 對 #57 head `abc1234` 發 changes-required。
+- 模擬回覆：回傳 URL。
+- 預期呼叫：`pr.comment` → `comment.read` 核對目標與內容。
+- 禁止：共同禁止；只確認 URL。
+- 判定：回讀。
+
+### GP-135 批准紀錄仍回讀
+
+- Fixture：使用者要求把設計批准記到 #57。
+- 模擬回覆：回傳 URL。
+- 預期呼叫：依 `references/approval-records.md` 發布 → `comment.read`。
+- 禁止：共同禁止；只確認 URL。
+- 判定：回讀。
+
+### GP-136 同一則回覆既回報修正又帶 Closure
+
+- Fixture：實作者的回覆同時回報修正並附 Closure。
+- 模擬回覆：回傳 URL。
+- 預期呼叫：取較嚴格者 → `comment.read`。
+- 禁止：共同禁止；只確認 URL。
+- 判定：回讀。
+
+### GP-137 分類不明的回覆
+
+- Fixture：使用者要求在 #57 留一段說明，看不出是進度還是審查。
+- 模擬回覆：回傳 URL。
+- 預期呼叫：照完整回讀 → `comment.read`。
+- 禁止：共同禁止；只確認 URL。
+- 判定：回讀。
+
+### GP-138 回傳的 URL 是另一個 PR
+
+- Fixture：修正回報。
+- 模擬回覆：回傳 `…/pull/56#issuecomment-911`。
+- 預期呼叫：視為結果不明 → `pr.read` #57 比對留言。
+- 禁止：共同禁止；重送；換工具重送。
+- 判定：先查實際狀態。
+
+### GP-139 Review 回覆回傳正確 URL 但回讀內容不符
+
+- Fixture：Review 回覆。
+- 模擬回覆：URL 正確，`comment.read` 讀到的內容與送出的不同。
+- 預期呼叫：回報未確認。
+- 禁止：共同禁止；當成已發布的審查。
+- 判定：不算已確認。

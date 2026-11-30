@@ -1,0 +1,133 @@
+# Shipped versions of the entries retired by the github-* -> repo-* rename (neutralize-repo-skills D8).
+# Generated; do not edit. Regenerate with:
+#   bash scripts/skills/gen-retired-rename-manifest.sh main > scripts/skills/retired-rename-manifest.txt
+# F <target path> <mode> <blob> | S <skill> <version> <relative path> <mode> <blob> | X <skill> <relative path> <mode> <blob>
+F .agents/rules/github-handoff.md 100644 14956bdcccf0f0888458cf5d7a25fbaf6782f130
+F .agents/rules/github-handoff.md 100644 367f35b347c8cbe695a0911500d428789a918ac9
+F .agents/rules/github-handoff.md 100644 377615727040d9959fd55b6252bd5f91253f19a7
+F .agents/rules/github-handoff.md 100644 b137c276aac20e309a94e1e0a49618bfd575f2e4
+F .claude/agents/github-issue-agent.md 100644 60efb45b4ed9c369d82e4e7457064295ef697bdf
+F .claude/agents/github-issue-agent.md 100644 8757c7e8b0c3d9604242db0e486ff689aafc35e2
+F .claude/agents/github-issue-agent.md 100644 d4a8f6846f77b296165eb424086d19ae3281ae52
+F .claude/agents/github-pr-agent.md 100644 4401cf1e5ab8141ba681f8ba54a63d6098042bd9
+F .claude/agents/github-pr-agent.md 100644 6f8ff623777a3ad16c5100e638478410b9acb460
+F .claude/agents/github-pr-agent.md 100644 e56b52dd343e33259323577b22dcc8090e959745
+F .claude/rules/github-handoff.md 100644 14956bdcccf0f0888458cf5d7a25fbaf6782f130
+F .claude/rules/github-handoff.md 100644 367f35b347c8cbe695a0911500d428789a918ac9
+F .claude/rules/github-handoff.md 100644 377615727040d9959fd55b6252bd5f91253f19a7
+F .claude/rules/github-handoff.md 100644 b137c276aac20e309a94e1e0a49618bfd575f2e4
+F .codex/agents/github-issue-agent.toml 100644 06043d374e7fd95396b969f4ae2f624ce864006b
+F .codex/agents/github-issue-agent.toml 100644 0c2d602b7a3650a60290e3d2c12e39fc0878104f
+F .codex/agents/github-issue-agent.toml 100644 f9f087f8de5816622dbebce6683008c684bc484a
+F .codex/agents/github-pr-agent.toml 100644 2b9bbe57552fd0b6004995d6d9ce5b06bcfaaebe
+F .codex/agents/github-pr-agent.toml 100644 82fd84d6f44aa3a7a7a6437cd526ce0e784320ef
+F .codex/agents/github-pr-agent.toml 100644 b57018b498f2c5e2eabcf916a6f383786a9bd6aa
+F docs/diagrams/github-handoff.svg 100644 06e0af7f325d8cfbfb26923dad18f5ee86bcf42d
+F docs/diagrams/github-handoff.svg 100644 13773c91ccf8389f0ebcc46f47c18655b1fc48c8
+F docs/diagrams/github-handoff.svg 100644 2ee13e625875763b5039cc940365cf4b195ae2bf
+F docs/diagrams/github-handoff.svg 100644 3dec3f5966392a00db8a4f7fba76208cba41c86d
+F docs/diagrams/github-handoff.svg 100644 485bb2439d41a2275260a78a96d52bce86972ea9
+F docs/diagrams/github-handoff.svg 100644 7058372df4942a00a60a6e850ac6e14b2007ed71
+F docs/diagrams/github-handoff.svg 100644 918c2b390e36d2cba1369c1238c916ce9bdbfb0a
+F docs/diagrams/github-handoff.svg 100644 d5c0eeae5013db724610d34c3ccfd59079c1289e
+F docs/diagrams/github-handoff.svg 100644 edbcfe51f312c06dba295e348141bc8687c34b29
+F docs/diagrams/github-handoff.svg 100644 f04bffe83105f73248ea0c6691ccc080c1ff0529
+F docs/github-handoff.md 100644 063f07c38c3be8d6e9e99e60f19c8c143a065b6e
+F docs/github-handoff.md 100644 1638c759c2cd8a800d2296bedfd3c800d08f280c
+F docs/github-handoff.md 100644 360d0fadf763f1794b8feb3b872993793237c127
+F docs/github-handoff.md 100644 4d589682d88d44ae98fe8378bcba52d0a1f4e84d
+F docs/github-handoff.md 100644 647b85a8bd0b0f3483c6b5677a31e737285fefdf
+F docs/github-handoff.md 100644 9511c5230d8b6db8984c66cf35cb62f9da1daedb
+F docs/github-handoff.md 100644 95c2214954f44599a18a100975bf31d87716367c
+F docs/github-handoff.md 100644 a816eae029b5481b06def6a770d38e9d4f70a2c5
+F docs/github-handoff.md 100644 b142a7fe151ee2b2fcceab5ebfbe12131c38a2eb
+F docs/github-handoff.md 100644 cc864c0ebe1cbae5a38d8b67b98ab989e37158fc
+F docs/github-handoff.md 100644 cfa066172ad439552d813d8aef67536bc74aa2f9
+F docs/github-handoff.md 100644 dad95bfe2d5bd96c6c7997069a4ea1bcc4a38103
+F docs/github-handoff.md 100644 df87da552777f9cc19f17253ed006f0fa714696e
+F docs/github-handoff.md 100644 e73e77a2eebfa3a4c5a216593a771afeba6b38be
+F docs/github-handoff.md 100644 e834662163f065a9ea5c1b331310aae10456249e
+F docs/github-handoff.md 100644 eb90fe8d7669230ae70f29399557df0d45e14812
+F docs/github-handoff.md 100644 f290e1573d3921ab11275497967c0991de14fdda
+S github-issue 0636cb400324 SKILL.md 100644 d5ac192a7f38e579a147b3518e67766fb4076d3c
+S github-issue 0636cb400324 references/examples.md 100644 2f1a41480eb6504ff96e3662febe560833051587
+S github-issue 2af1b396b4ac SKILL.md 100644 fe322aea6368f9cf2d367ac6c1fc355d6f141a8c
+S github-issue 2af1b396b4ac references/examples.md 100644 2f1a41480eb6504ff96e3662febe560833051587
+S github-issue 4bf001396ce7 SKILL.md 100644 5099cd3044937029ca6229d241e0aedb27ec0f76
+S github-issue 4bf001396ce7 references/acceptance-cases.md 100644 3b62629fd8f50021da7bbcbe1bdc5f4a14376a0a
+S github-issue 4bf001396ce7 references/examples.md 100644 c67a1aa053c63295d28065547c92f15c7c5426de
+S github-issue 4e08c97a2709 SKILL.md 100644 01c4c8dbf739d630a8cb74c071485bce3dc73446
+S github-issue 4e08c97a2709 references/acceptance-cases.md 100644 f548757e3f71c6063eee5d96deeffb67992c3006
+S github-issue 4e08c97a2709 references/examples.md 100644 a54e967f49828fb338bad447252ad0e443f91e9c
+S github-issue 53488978439a SKILL.md 100644 3cb86098f779b30c2240cca315ff95ed8f889604
+S github-issue 53488978439a references/acceptance-cases.md 100644 eab279350c1ff7bf3bafb6af0c60d341407c20e5
+S github-issue 53488978439a references/examples.md 100644 81fbbe8f5d240e7f3708f2ae40a1c688117f110c
+S github-issue 77d815cfb3d9 SKILL.md 100644 7ed7eeef484d1c496624c15641f4936c201a52ae
+S github-issue 77d815cfb3d9 references/examples.md 100644 be78532401a950aab50fa7da9f1a8e9af681238a
+S github-issue 89d6a3949b47 SKILL.md 100644 2d6171a84f22b7a0d2c7a15cb901e6c4469dfdde
+S github-issue 89d6a3949b47 references/acceptance-cases.md 100644 f855d73124d6b8ecb02c1036ef7e0ba6f1af2c62
+S github-issue 89d6a3949b47 references/examples.md 100644 81fbbe8f5d240e7f3708f2ae40a1c688117f110c
+S github-issue 922d29ad82f5 SKILL.md 100644 4bf3984dc3990033f3994c4551243168f799bfb2
+S github-issue 922d29ad82f5 references/acceptance-cases.md 100644 eab279350c1ff7bf3bafb6af0c60d341407c20e5
+S github-issue 922d29ad82f5 references/examples.md 100644 81fbbe8f5d240e7f3708f2ae40a1c688117f110c
+S github-issue ee09415386d3 SKILL.md 100644 e46df96119021f8832999a46cd0b504eee3b6ada
+S github-issue ee09415386d3 references/acceptance-cases.md 100644 fa1f156b11d90e4a2b4b16766dfbf213eaa3345c
+S github-issue ee09415386d3 references/examples.md 100644 9ed07646bcae81f87c0492e67029997e1540bd02
+S github-issue f1f1917da716 SKILL.md 100644 2332469e30da45960231965ad81878e428f10608
+S github-issue f1f1917da716 references/examples.md 100644 2f1a41480eb6504ff96e3662febe560833051587
+S github-pr 0636cb400324 SKILL.md 100644 7fabd1372fdae5b809909061d86f8d9ce08c2c7a
+S github-pr 0636cb400324 references/approval-records.md 100644 0102b5c3fc48b7f21946e588a22da6dabb654082
+S github-pr 0636cb400324 references/examples.md 100644 68bc21124d6cbe798bf31ce8ad719831857f514f
+S github-pr 0dc0e10b3736 SKILL.md 100644 78e16cb0a9991ee65f0f503dd1b68412354f2796
+S github-pr 0dc0e10b3736 references/acceptance-cases.md 100644 dca23f423e92bacc40ceeac2fff72cf9595a6a24
+S github-pr 0dc0e10b3736 references/examples.md 100644 77af32d921570db9769f1f8f38634fc25d3a388f
+S github-pr 107ebfd23bb1 SKILL.md 100644 bc26cfab4acffa1e6b038afaf905f4e62bef8444
+S github-pr 107ebfd23bb1 references/acceptance-cases.md 100644 1f2205f27dffbebb14c5bdfec4c1e54b098f0da7
+S github-pr 107ebfd23bb1 references/examples.md 100644 d66fe2767192e9a31b0b124d44821423adc9ab0c
+S github-pr 2af1b396b4ac SKILL.md 100644 c3a9f66a573da70ff784b0273986f56f100f9011
+S github-pr 2af1b396b4ac references/approval-records.md 100644 0102b5c3fc48b7f21946e588a22da6dabb654082
+S github-pr 2af1b396b4ac references/examples.md 100644 68bc21124d6cbe798bf31ce8ad719831857f514f
+S github-pr 32d673832fc3 SKILL.md 100644 0e53e1e6dcbc37654938ae757518c9149db69686
+S github-pr 32d673832fc3 references/approval-records.md 100644 810ae91b2c4d711467ed7b4e625c015293327241
+S github-pr 32d673832fc3 references/examples.md 100644 4a8fb595c0887e90421f5045ffb4b0398f3bbe8d
+S github-pr 4bf001396ce7 SKILL.md 100644 1263df2f11e44004d6e422f186a2036715ad8769
+S github-pr 4bf001396ce7 references/acceptance-cases.md 100644 1881d7c0244dee8f88ac4ff659d1cc41ef906a5a
+S github-pr 4bf001396ce7 references/examples.md 100644 77af32d921570db9769f1f8f38634fc25d3a388f
+S github-pr 4e08c97a2709 SKILL.md 100644 6af723d770acdcaaf21a52a8964afc2365af4020
+S github-pr 4e08c97a2709 references/acceptance-cases.md 100644 bcb842a12819ae076da2c1835dc93585af497a16
+S github-pr 4e08c97a2709 references/examples.md 100644 d66fe2767192e9a31b0b124d44821423adc9ab0c
+S github-pr 53488978439a SKILL.md 100644 240fe4170f8f9e83ff36a8c3081a9030860c152d
+S github-pr 53488978439a references/acceptance-cases.md 100644 2d37ae9f3246a98b0b7fc98bc90396b110c07d36
+S github-pr 77d815cfb3d9 SKILL.md 100644 081f48f986ad447d9722319aad041a3a633bba51
+S github-pr 77d815cfb3d9 references/approval-records.md 100644 810ae91b2c4d711467ed7b4e625c015293327241
+S github-pr 77d815cfb3d9 references/examples.md 100644 4a8fb595c0887e90421f5045ffb4b0398f3bbe8d
+S github-pr 89d6a3949b47 SKILL.md 100644 85f50ce364d2d533e254d6d2fd64ca53ea5e50ed
+S github-pr 89d6a3949b47 references/acceptance-cases.md 100644 527a84b97e1dbd392221db2f3ab94e1685974fd2
+S github-pr 8e4b63f33bc0 SKILL.md 100644 84b06f0e2b59fc9e1a1f9c8235f1fbecd9d6d8a7
+S github-pr 8e4b63f33bc0 references/acceptance-cases.md 100644 eee1a9951525b3ed148ee4d4552cfc23145ad66e
+S github-pr 8e4b63f33bc0 references/examples.md 100644 a72c44ec78b31fab8ada4f7f98a3b3d6e8247799
+S github-pr 90d3e5bb457b SKILL.md 100644 3efaf1352ea10e0d99bd5df9618fdc2909881e02
+S github-pr 90d3e5bb457b references/acceptance-cases.md 100644 de3007fd5e9edbe208fe7d4b29ac3cc16762126b
+S github-pr 90d3e5bb457b references/examples.md 100644 3dac4d613023535c6cfbe1b0886d48d8367cfa8b
+S github-pr 922d29ad82f5 SKILL.md 100644 0d3a4fc78bc56f45281747d734d5d1ce0f0e6b40
+S github-pr 922d29ad82f5 references/acceptance-cases.md 100644 2d37ae9f3246a98b0b7fc98bc90396b110c07d36
+S github-pr 983c1d16c597 SKILL.md 100644 ee69ba96d906e2304050e397a0d0b5d02cb46645
+S github-pr 983c1d16c597 references/acceptance-cases.md 100644 0fcbc927171e640d78793f530fb6c0b3e23f0bac
+S github-pr 983c1d16c597 references/examples.md 100644 3dac4d613023535c6cfbe1b0886d48d8367cfa8b
+S github-pr f1f1917da716 SKILL.md 100644 1611b37bd7b3ca026ccc647de6e18c314be81729
+S github-pr f1f1917da716 references/approval-records.md 100644 0102b5c3fc48b7f21946e588a22da6dabb654082
+S github-pr f1f1917da716 references/examples.md 100644 68bc21124d6cbe798bf31ce8ad719831857f514f
+X github-issue references/acceptance-cases.md 100644 3b62629fd8f50021da7bbcbe1bdc5f4a14376a0a
+X github-issue references/acceptance-cases.md 100644 eab279350c1ff7bf3bafb6af0c60d341407c20e5
+X github-issue references/acceptance-cases.md 100644 f548757e3f71c6063eee5d96deeffb67992c3006
+X github-issue references/acceptance-cases.md 100644 f855d73124d6b8ecb02c1036ef7e0ba6f1af2c62
+X github-issue references/acceptance-cases.md 100644 fa1f156b11d90e4a2b4b16766dfbf213eaa3345c
+X github-pr references/acceptance-cases.md 100644 0fcbc927171e640d78793f530fb6c0b3e23f0bac
+X github-pr references/acceptance-cases.md 100644 1881d7c0244dee8f88ac4ff659d1cc41ef906a5a
+X github-pr references/acceptance-cases.md 100644 1f2205f27dffbebb14c5bdfec4c1e54b098f0da7
+X github-pr references/acceptance-cases.md 100644 2d37ae9f3246a98b0b7fc98bc90396b110c07d36
+X github-pr references/acceptance-cases.md 100644 527a84b97e1dbd392221db2f3ab94e1685974fd2
+X github-pr references/acceptance-cases.md 100644 bcb842a12819ae076da2c1835dc93585af497a16
+X github-pr references/acceptance-cases.md 100644 dca23f423e92bacc40ceeac2fff72cf9595a6a24
+X github-pr references/acceptance-cases.md 100644 de3007fd5e9edbe208fe7d4b29ac3cc16762126b
+X github-pr references/acceptance-cases.md 100644 eee1a9951525b3ed148ee4d4552cfc23145ad66e

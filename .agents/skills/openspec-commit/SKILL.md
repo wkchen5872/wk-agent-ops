@@ -113,6 +113,8 @@ steps below:
 - **Delegated PR writes.** `repo-pr update` and the Closure reply may be delegated to the
   `repo-pr-agent`, passing the full target, the delivered head, and this session's
   own `tool` and `model`; the trailer names this session, and the agent adds no line of its own.
+  A delegated update or Closure counts as evidence for ready to merge or a close only when the
+  agent reports both `confirmed` and `read-back`.
 
 ---
 

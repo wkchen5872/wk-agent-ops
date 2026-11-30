@@ -603,6 +603,17 @@ unaffected; only usage moves.
   `pi --list-models <model>` and `pi auth check --provider <provider> --json` to compare, run
   `scripts/handoff/install.sh` for a missing trigger, or `/trust` in Pi in the main worktree.
 
+## Upgrading from the earlier entry names
+
+The Issue and pull request skills are now `repo-issue` and `repo-pr` (formerly `github-issue` and
+`github-pr`), and the finish prompt's PR delivery names `repo-pr update`. Upgrade both layers
+together, with no loop in progress: first `bash scripts/handoff/install.sh` (this runtime), then
+`bash scripts/skills/install.sh` in each project. Until the runtime is upgraded, the project
+installer warns that the runtime still names `github-pr`. It also warns, without editing it, when
+a project's `.agent-handoff/roles.yaml` still names `github-pr` or `github-issue`; change those
+prompts yourself. To roll back, revert and rerun both installers in the same order, then delete
+the `repo-*` copies by hand. Details: `docs/repo-handoff.md` in the project.
+
 ## For maintainers
 
 The loop has three axes: the session host, the harness (the agent CLI a role runs) and the model.

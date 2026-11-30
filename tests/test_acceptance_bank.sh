@@ -11,8 +11,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COMMON="$ROOT/template/common"
 BANK="$ROOT/tests/acceptance"
 SKILLS="openspec-commit repo-pr repo-issue git-commit-writer change-review"
-# Skill directory names under which the retired acceptance-cases.md banks shipped.
-RETIRED_SKILLS="openspec-commit github-pr github-issue git-commit-writer change-review"
+# Skills whose retired acceptance-cases.md this step still handles. The earlier github-pr and
+# github-issue directories are judged as a whole by the rename retirement step (neutralize-repo-skills D8).
+RETIRED_SKILLS="openspec-commit git-commit-writer change-review"
 fail=0
 ok()  { printf '  ok   %s\n' "$1"; }
 bad() { printf '  FAIL %s\n' "$1"; fail=1; }
@@ -134,6 +135,9 @@ shipped() {                        # $1 skill, $2 newest|oldest → file content
   done
   return 1
 }
+step_skills="$(awk -F'"' '/^RETIRED_CASE_SKILLS=/{print $2}' "$ROOT/scripts/skills/install.sh")"
+[[ "$step_skills" == "$RETIRED_SKILLS" ]] && ok "the bank retirement step lists only openspec-commit, git-commit-writer and change-review" \
+  || bad "the bank retirement step lists only openspec-commit, git-commit-writer and change-review ($step_skills)"
 RETIRED_LIST="$(awk '/^RETIRED_CASE_BLOBS=\(/{f=1;next} f&&/^\)/{exit} f{print $1}' "$ROOT/scripts/skills/install.sh")"
 for s in $RETIRED_SKILLS; do
   for v in newest oldest; do
@@ -155,19 +159,19 @@ left=0; for r in .claude/skills .agents/skills; do for s in $RETIRED_SKILLS; do
 T="$(new_target)"; run_install "$T"
 for r in .claude/skills .agents/skills; do for s in $RETIRED_SKILLS; do
   mkdir -p "$T/$r/$s/references"; cp "$TMPROOT/$s.newest" "$T/$r/$s/references/acceptance-cases.md"; done; done
-cp "$TMPROOT/github-pr.oldest" "$T/.claude/skills/github-pr/references/acceptance-cases.md"
+cp "$TMPROOT/openspec-commit.oldest" "$T/.claude/skills/openspec-commit/references/acceptance-cases.md"
 cp "$TMPROOT/change-review.oldest" "$T/.agents/skills/change-review/references/acceptance-cases.md"
-printf 'local\n' > "$T/.claude/skills/github-issue/references/notes.md"
+printf 'local\n' > "$T/.claude/skills/change-review/references/notes.md"
 mkdir -p "$T/.claude/skills/third-party/references"; printf 'third\n' > "$T/.claude/skills/third-party/references/acceptance-cases.md"
 run_install "$T"
 left=0; for r in .claude/skills .agents/skills; do for s in $RETIRED_SKILLS; do
   [[ -e "$T/$r/$s/references/acceptance-cases.md" ]] && left=$((left+1)); done; done
 [[ "$left" == 0 ]] && ok "reinstall removes every unmodified shipped copy, newest and oldest" || bad "reinstall removes every unmodified shipped copy ($left left)"
-log_of "$T" | grep -qF 'removed retired .claude/skills/github-pr/references/acceptance-cases.md' \
+log_of "$T" | grep -qF 'removed retired .claude/skills/openspec-commit/references/acceptance-cases.md' \
   && ok "the removal is reported" || bad "the removal is reported"
-[[ "$(cat "$T/.claude/skills/github-issue/references/notes.md" 2>/dev/null)" == local ]] \
+[[ "$(cat "$T/.claude/skills/change-review/references/notes.md" 2>/dev/null)" == local ]] \
   && ok "other files beside a retired copy are untouched" || bad "other files beside a retired copy are untouched"
-[[ -d "$T/.claude/skills/github-issue/references" ]] && ok "a references directory with other files stays" || bad "a references directory with other files stays"
+[[ -d "$T/.claude/skills/change-review/references" ]] && ok "a references directory with other files stays" || bad "a references directory with other files stays"
 [[ ! -e "$T/.claude/skills/git-commit-writer/references" ]] \
   && ok "a references directory left empty is removed" || bad "a references directory left empty is removed"
 [[ "$(cat "$T/.claude/skills/third-party/references/acceptance-cases.md" 2>/dev/null)" == third ]] \
@@ -179,14 +183,14 @@ T="$(new_target)"; run_install "$T"
 mkdir -p "$T/.claude/skills/openspec-commit/references"
 { cat "$TMPROOT/openspec-commit.newest"; printf '\n### OC-99 本地補充\n'; } > "$T/.claude/skills/openspec-commit/references/acceptance-cases.md"
 printf 'outside\n' > "$TMPROOT/outside.md"
-mkdir -p "$T/.agents/skills/github-pr/references"; ln -s "$TMPROOT/outside.md" "$T/.agents/skills/github-pr/references/acceptance-cases.md"
+mkdir -p "$T/.agents/skills/change-review/references"; ln -s "$TMPROOT/outside.md" "$T/.agents/skills/change-review/references/acceptance-cases.md"
 run_install "$T"
 grep -qF 'OC-99' "$T/.claude/skills/openspec-commit/references/acceptance-cases.md" 2>/dev/null \
   && ok "a modified copy is kept" || bad "a modified copy is kept"
 log_of "$T" | grep -qF 'left .claude/skills/openspec-commit/references/acceptance-cases.md in place' \
   && ok "a kept modified copy is reported" || bad "a kept modified copy is reported"
-[[ -L "$T/.agents/skills/github-pr/references/acceptance-cases.md" ]] && ok "a symlink is kept" || bad "a symlink is kept"
-log_of "$T" | grep -qF 'left .agents/skills/github-pr/references/acceptance-cases.md in place' \
+[[ -L "$T/.agents/skills/change-review/references/acceptance-cases.md" ]] && ok "a symlink is kept" || bad "a symlink is kept"
+log_of "$T" | grep -qF 'left .agents/skills/change-review/references/acceptance-cases.md in place' \
   && ok "a kept symlink is reported" || bad "a kept symlink is reported"
 [[ "$(cat "$TMPROOT/outside.md")" == outside ]] && ok "a symlink target is untouched" || bad "a symlink target is untouched"
 

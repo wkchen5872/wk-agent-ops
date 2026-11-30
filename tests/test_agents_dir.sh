@@ -206,6 +206,11 @@ for agent in repo-pr-agent repo-issue-agent; do
     grep -qF 'missing `model`: omit the `AI-Assisted-By` line' "$f" 2>/dev/null \
       && ok "$(basename "$f") omits the model line without the caller's model" || bad "$(basename "$f") omits the model line without the caller's model"
     grep -qF 'adds no line of its own' "$f" 2>/dev/null && ok "$(basename "$f") adds no record of itself" || bad "$(basename "$f") adds no record of itself"
+    # neutralize-repo-skills 6.1: confirmed means the write passed its level; the level is reported.
+    grep -qF '`confirmed` (the write passed the confirmation level that applies to its kind)' "$f" 2>/dev/null \
+      && ok "$(basename "$f") defines confirmed by the applicable level" || bad "$(basename "$f") defines confirmed by the applicable level"
+    grep -qF 'the confirmation level used: `read-back` or `returned-url`' "$f" 2>/dev/null \
+      && ok "$(basename "$f") reports the confirmation level" || bad "$(basename "$f") reports the confirmation level"
   done
   cmp -s "$claude" "$GH_T/.claude/agents/$agent.md" && ok "installer copies Claude $agent" || bad "installer copies Claude $agent"
   cmp -s "$codex" "$GH_T/.codex/agents/$agent.toml" && ok "installer copies Codex $agent" || bad "installer copies Codex $agent"

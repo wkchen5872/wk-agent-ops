@@ -110,6 +110,32 @@ SHIM
   printf '#!/usr/bin/env bash\necho "mktemp: mkstemp failed: No such file or directory" >&2\nexit 1\n' > "$nomk/mktemp"; chmod +x "$nomk/mktemp"
   out="$(TMPDIR="$tmp/does-not-exist" PATH="$nomk:$PATH" si "$H2" "$notmp")"; rc=$?
   [[ "$rc" == 0 ]] && grep -q 'were not checked' <<<"$out" && grep -q 'Done. Installed profiles' <<<"$out"; check "an unusable temporary directory reports the loop check as skipped and the install still completes" || printf '       %s\n' "(rc=$rc) ($out)"
+  # neutralize-repo-skills 2.3: earlier entry names in roles.yaml and in the runtime are warned about, never edited.
+  rt_oldname() { new_rt "$1"; sed -i.bak 's/repo-pr update/github-pr update/' "$1/.config/wk-workflow/handoff/lib/handoff.sh"; rm -f "$1/.config/wk-workflow/handoff/lib/handoff.sh.bak"; }
+  rp="$tmp/si-roles"; git init -q -b main "$rp"; mkdir -p "$rp/.agent-handoff"
+  sed 's/repo-pr update/github-pr update/' "$SKILL/roles.example.yaml" > "$rp/.agent-handoff/roles.yaml"
+  grep -q 'github-pr update' "$rp/.agent-handoff/roles.yaml"; check "fixture: roles.yaml names github-pr update"
+  rsum="$(shasum "$rp/.agent-handoff/roles.yaml")"
+  out="$(si "$H2" "$rp")"; rc=$?
+  [[ "$rc" == 0 ]] && grep -F '.agent-handoff/roles.yaml' <<<"$out" | grep -qF 'repo-pr' && [[ "$(shasum "$rp/.agent-handoff/roles.yaml")" == "$rsum" ]]
+  check "roles.yaml naming github-pr warns with the new name, is left byte-identical, and the install exits 0" || printf '       %s\n' "(rc=$rc) ($out)"
+  cp "$SKILL/roles.example.yaml" "$rp/.agent-handoff/roles.yaml"; rsum="$(shasum "$rp/.agent-handoff/roles.yaml")"
+  out="$(si "$H2" "$rp")"; rc=$?
+  [[ "$rc" == 0 ]] && ! grep -qF '.agent-handoff/roles.yaml names' <<<"$out" && [[ "$(shasum "$rp/.agent-handoff/roles.yaml")" == "$rsum" ]]
+  check "roles.yaml with the new names gives no warning" || printf '       %s\n' "($out)"
+  nr="$tmp/si-noroles"; git init -q -b main "$nr"
+  out="$(si "$H2" "$nr")"; rc=$?
+  [[ "$rc" == 0 ]] && ! grep -qF '.agent-handoff/roles.yaml names' <<<"$out"; check "no roles.yaml gives no warning" || printf '       %s\n' "($out)"
+  H5="$tmp/si-home-oldname"; rt_oldname "$H5"
+  grep -q 'github-pr update' "$H5/.config/wk-workflow/handoff/lib/handoff.sh" && ! grep -q 'handoff-author' "$H5/.config/wk-workflow/handoff/lib/handoff.sh"; check "fixture: runtime names github-pr but not handoff-author"
+  out="$(si "$H5" "$nr")"; rc=$?
+  [[ "$rc" == 0 ]] && grep -q 'handoff runtime' <<<"$out" && grep -qF 'github-pr' <<<"$out" && grep -qF 'scripts/handoff/install.sh' <<<"$out"
+  check "a runtime still naming github-pr warns and names the upgrade command" || printf '       %s\n' "(rc=$rc) ($out)"
+  out="$(si "$H2" "$nr")"; rc=$?
+  [[ "$rc" == 0 ]] && ! grep -q 'handoff runtime' <<<"$out"; check "a runtime naming repo-pr gives no runtime warning" || printf '       %s\n' "($out)"
+  out="$(si "$H3" "$nr")"; rc=$?
+  [[ "$rc" == 0 ]] && ! grep -q 'handoff runtime' <<<"$out"; check "no installed runtime still gives no runtime warning" || printf '       %s\n' "($out)"
+
   # Upgrade in the documented order: old runtime and old skills → runtime installer → project installer.
   H4="$tmp/si-home-upgrade"; old_rt "$H4"; up="$tmp/si-upgrade"; git init -q -b main "$up"
   mkdir -p "$up/.claude/agents"; printf -- '---\nname: github-pr-agent\n---\nauthor_file=<old>\n' > "$up/.claude/agents/github-pr-agent.md"

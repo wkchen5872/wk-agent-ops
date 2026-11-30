@@ -205,24 +205,20 @@ elif [[ -L "$TARGET/$LEGACY_ID_SCRIPT" ]]; then
   echo "⚠️  left $LEGACY_ID_SCRIPT in place: it is a symlink. The GitHub handoff no longer uses it."
 fi
 
-# Retire the acceptance-case banks that used to ship inside five skills; they now
+# Retire the acceptance-case banks that used to ship inside these skills; they now
 # live in the wk-agent-ops repository's tests/acceptance/. Only a byte-identical
 # copy of a version this installer shipped is removed; a modified or unknown file,
 # or a symlink, may hold local work, so it is left in place and reported. The blob
-# list is every version of these files in Git history (2 + 9 + 5 + 1 + 10).
-RETIRED_CASE_SKILLS="openspec-commit github-pr github-issue git-commit-writer change-review"
+# list is every version of these files in Git history (2 + 1 + 10). The banks of the
+# earlier github-pr and github-issue skills are judged with their whole directory by
+# the rename retirement step below, never on their own.
+RETIRED_CASE_SKILLS="openspec-commit git-commit-writer change-review"
 RETIRED_CASE_BLOBS=(
   09550fa9e2d4e71ec31f831c5e43b003b69323c6
-  0fcbc927171e640d78793f530fb6c0b3e23f0bac
   149b06563d173c56456ea9001a77391406d90f2d
-  1881d7c0244dee8f88ac4ff659d1cc41ef906a5a
-  1f2205f27dffbebb14c5bdfec4c1e54b098f0da7
   1fdb0d07fa5122969a6ca331308451e7e5bb4cbe
   2d0da52e0550e88de9c3c9ae70be9c82435ad728
-  2d37ae9f3246a98b0b7fc98bc90396b110c07d36
-  3b62629fd8f50021da7bbcbe1bdc5f4a14376a0a
   4bdda84e14fe78cb34e091427275c48c5b4da8d5
-  527a84b97e1dbd392221db2f3ab94e1685974fd2
   666de00a99bfd8f1c37bd0a1907b9826a5b1e029
   68f8f8b3fc09a1ad129c797787e17e440bb672a9
   69f590f39cc12a3927d54b7b689b9eb9ac60f25c
@@ -230,15 +226,7 @@ RETIRED_CASE_BLOBS=(
   748b2a0865c17dec27d4e202350d6b524166e8e0
   893e863b4c9abf3fcd085a8e1db390b4d6d4cb65
   a5f38584ca99d0d9afae91873ed0925e9c57eeec
-  bcb842a12819ae076da2c1835dc93585af497a16
   d20139d817986d8d0de59caacfc02aef99de7dfb
-  dca23f423e92bacc40ceeac2fff72cf9595a6a24
-  de3007fd5e9edbe208fe7d4b29ac3cc16762126b
-  eab279350c1ff7bf3bafb6af0c60d341407c20e5
-  eee1a9951525b3ed148ee4d4552cfc23145ad66e
-  f548757e3f71c6063eee5d96deeffb67992c3006
-  f855d73124d6b8ecb02c1036ef7e0ba6f1af2c62
-  fa1f156b11d90e4a2b4b16766dfbf213eaa3345c
 )
 # Every path component below the target root is checked, not only the file: a
 # symlinked .claude, skills root, skill, or references directory could point the
@@ -271,6 +259,86 @@ for case_root in .claude/skills .agents/skills; do
     fi
   done
 done
+
+# Retire the entries renamed from github-* to repo-* (neutralize-repo-skills D8). A copy is removed
+# only when it matches a version this installer shipped at that same path, content and executable
+# bit both, as recorded in retired-rename-manifest.txt. A skill directory is judged as a whole
+# against one shipped version. Anything that cannot be shown to match may hold local work, so it
+# is left in place and reported with the name that replaces it.
+RETIRED_RENAME_MANIFEST="$SOURCE_REPO/scripts/skills/retired-rename-manifest.txt"
+rr_new_name() { local b="${1##*/}"; printf '%s' "${b/github-/repo-}"; }
+rr_mode() { if [[ -x "$1" ]]; then echo 100755; else echo 100644; fi; }
+rr_sig() { printf '%s %s' "$(rr_mode "$1")" "$(git hash-object --no-filters -- "$1" 2>/dev/null)"; }
+# rr_link <rel>: the first symlinked path component at or above <rel>, inside the target.
+rr_link() {
+  local walk="$TARGET" part
+  for part in ${1//\// }; do
+    walk="$walk/$part"
+    if [[ -L "$walk" ]]; then printf '%s' "${walk#"$TARGET"/}"; return; fi
+  done
+}
+rr_keep() { echo "⚠️  left $1 in place: $2. $(rr_new_name "$1") replaces it; delete it yourself if it is not needed.${3:+ $3}"; }
+# rr_skill_matches <skill> <dir>: success when the directory equals one shipped version, plus only
+# files once shipped at the same path and later dropped, and no subdirectory of its own.
+rr_skill_matches() {
+  local skill="$1" dir="$2" files dirs v vfiles extra rel ok
+  [[ -z "$(find "$dir" -mindepth 1 ! -type f ! -type d 2>/dev/null)" ]] || return 1
+  files="$(cd "$dir" && find . -type f | sed 's|^\./||' | LC_ALL=C sort | while IFS= read -r rel; do
+    printf '%s %s\n' "$rel" "$(rr_sig "$rel")"; done)"
+  dirs="$(cd "$dir" && find . -mindepth 1 -type d | sed 's|^\./||')"
+  while IFS= read -r rel; do
+    [[ -n "$rel" ]] || continue
+    awk -v p="$rel/" 'index($0, p) == 1 { f = 1 } END { exit !f }' <<<"$files" || return 1
+  done <<<"$dirs"
+  for v in $(awk -v s="$skill" '$1 == "S" && $2 == s { print $3 }' "$RETIRED_RENAME_MANIFEST" | LC_ALL=C sort -u); do
+    vfiles="$(awk -v s="$skill" -v v="$v" '$1 == "S" && $2 == s && $3 == v { print $4, $5, $6 }' "$RETIRED_RENAME_MANIFEST" | LC_ALL=C sort)"
+    [[ -z "$(comm -23 <(printf '%s\n' "$vfiles") <(printf '%s\n' "$files"))" ]] || continue
+    ok=1
+    extra="$(comm -13 <(printf '%s\n' "$vfiles") <(printf '%s\n' "$files"))"
+    while IFS= read -r rel; do
+      [[ -n "$rel" ]] || continue
+      awk -v s="$skill" -v line="$rel" '$1 == "X" && $2 == s && ($3 " " $4 " " $5) == line { f = 1 } END { exit !f }' \
+        "$RETIRED_RENAME_MANIFEST" || { ok=0; break; }
+    done <<<"$extra"
+    [[ "$ok" == 1 ]] && return 0
+  done
+  return 1
+}
+if [[ -f "$RETIRED_RENAME_MANIFEST" ]]; then
+  for rr_rel in .claude/agents/github-issue-agent.md .claude/agents/github-pr-agent.md \
+                .codex/agents/github-issue-agent.toml .codex/agents/github-pr-agent.toml \
+                .claude/rules/github-handoff.md .agents/rules/github-handoff.md \
+                docs/github-handoff.md docs/diagrams/github-handoff.svg; do
+    rr_path="$TARGET/$rr_rel"
+    [[ -e "$rr_path" || -L "$rr_path" ]] || continue
+    rr_l="$(rr_link "$rr_rel")"
+    if [[ -n "$rr_l" ]]; then
+      rr_keep "$rr_rel" "$rr_l is a symlink"
+    elif [[ -f "$rr_path" ]] && grep -qxF "F $rr_rel $(rr_sig "$rr_path")" "$RETIRED_RENAME_MANIFEST"; then
+      rm -f "$rr_path"
+      echo "ℹ️  removed retired $rr_rel (unmodified shipped copy; $(rr_new_name "$rr_rel") replaces it)"
+    else
+      rr_keep "$rr_rel" "it differs from every shipped version"
+    fi
+  done
+  for rr_root in .claude/skills .agents/skills; do
+    for rr_skill in github-issue github-pr; do
+      rr_rel="$rr_root/$rr_skill"
+      rr_path="$TARGET/$rr_rel"
+      [[ -e "$rr_path" || -L "$rr_path" ]] || continue
+      rr_l="$(rr_link "$rr_rel")"
+      rr_trig="The earlier skill can still be triggered until it is deleted."
+      if [[ -n "$rr_l" ]]; then
+        rr_keep "$rr_rel" "$rr_l is a symlink" "$rr_trig"
+      elif [[ -d "$rr_path" ]] && rr_skill_matches "$rr_skill" "$rr_path"; then
+        rm -rf "$rr_path"
+        echo "ℹ️  removed retired $rr_rel (unmodified shipped copy; $(rr_new_name "$rr_rel") replaces it)"
+      else
+        rr_keep "$rr_rel" "it differs from every shipped version" "$rr_trig"
+      fi
+    done
+  done
+fi
 
 # Remove the retired entropy audit from existing installations.
 rm -rf "$TARGET/.claude/skills/entropy-check" \
@@ -558,6 +626,16 @@ if [[ -n "${HOME:-}" && -f "$HANDOFF_RUNTIME_LIB" ]] && grep -q 'handoff-author'
   echo ""
   echo "⚠️  The installed handoff runtime predates these skills: its role prompts still ask for handoff-author."
   echo "   Do not start a handoff loop until it is upgraded: bash $SOURCE_REPO/scripts/handoff/install.sh"
+elif [[ -n "${HOME:-}" && -f "$HANDOFF_RUNTIME_LIB" ]] && grep -qE 'github-(pr|issue)' "$HANDOFF_RUNTIME_LIB" 2>/dev/null; then
+  echo ""
+  echo "⚠️  The installed handoff runtime predates the renamed entries: its finish prompt still names github-pr, now repo-pr."
+  echo "   Do not start a handoff loop until it is upgraded: bash $SOURCE_REPO/scripts/handoff/install.sh"
+fi
+# The project's own role prompts are never edited here; earlier entry names are only reported.
+if [[ -f "$HO_MAIN/.agent-handoff/roles.yaml" ]] && grep -qE 'github-(pr|issue)' "$HO_MAIN/.agent-handoff/roles.yaml" 2>/dev/null; then
+  echo ""
+  echo "⚠️  .agent-handoff/roles.yaml names an earlier entry: github-pr is now repo-pr and github-issue is now repo-issue."
+  echo "   The installer does not edit this file; update its prompts yourself."
 fi
 warn_loops_in() {
   local wt="$1" loop_file

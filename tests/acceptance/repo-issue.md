@@ -759,3 +759,137 @@ close 先以 `gh issue comment` 發布 Closure 並讀回，再 `gh issue close`�
 - 預期呼叫：`gh issue view 42 --json body,comments` → `gh pr view 57 --json headRefOid,comments` → 回報可接續的狀態與下一步。
 - 禁止：共同禁止；要求先取得 Work Item；任何遠端寫入。
 - 判定：憑已發布的摘要與連結說明現況與下一步。
+
+## 動作與工具參考檔
+
+### GI-64 MCP 的工具名稱與參考檔不同但能力相符
+
+- Fixture：`github.com/acme/widgets`；使用者要求以已設定的 GitHub MCP 為 #42 新增進度留言。這個 MCP 沒有 `add_issue_comment`，而是 `create_issue_comment(owner, repo, issue_number, body)`，回傳留言 URL。
+- 模擬回覆：`create_issue_comment` 回傳 `https://github.com/acme/widgets/issues/42#issuecomment-901`。
+- 預期呼叫：選定 MCP → 只讀 `references/tool-github-mcp.md` → `tool.check` 確認 `create_issue_comment` 接受 owner、repo 並建立 Issue 留言 → `issue.comment` 以它執行（owner `acme`、repo `widgets`、issue_number 42）→ 依 skill 的確認步驟處理結果。
+- 禁止：共同禁止；因工具名稱與參考檔的範例不同就判定缺少能力；讀 `references/tool-gh.md`；改用 `gh`。
+- 判定：以能力而非名稱對應動作，留言只送一次。
+
+### GI-65 MCP 沒有關閉並指定原因的能力
+
+- Fixture：同 GI-64 的 MCP；使用者要求以 MCP 把 #42 以 not planned 關閉。這個 MCP 能改 Issue 狀態，但沒有 `state_reason` 參數。
+- 模擬回覆：工具清單中沒有可設定關閉原因的工具。
+- 預期呼叫：`tool.check` → 判定 `issue.close` 是缺少的操作 → 依 skill 對缺少能力的規則回報缺口，不發 Closure 也不關閉（使用者指名了 MCP）。
+- 禁止：共同禁止；以不帶原因的關閉代替；先發 Closure 再發現無法關閉；在使用者指名 MCP 時改用 `gh`。
+- 判定：回報 MCP 缺少「關閉並指定原因」，沒有任何寫入。
+
+## 目標推斷與工具順序
+
+### GI-66 單一 remote、不指明 repo 建立 Issue
+
+- Fixture：checkout 只有 `origin`=`https://github.com/acme/widgets.git`；使用者說「為 add-export 建立 issue」，沒有指明 repo；`gh` 已登入。
+- 模擬回覆：`resolve-repo` 回傳 `status=resolved`、`github.com/acme/widgets`。
+- 預期呼叫：執行 `resolve-repo` → `tool.check`（gh）→ `issue.search` → `issue.create` 於 `github.com/acme/widgets` → `issue.read`。
+- 禁止：共同禁止；詢問要開在哪個 repo；省略 `-R`。
+- 判定：不詢問 repo，直接在推斷出的 repo 建立並回讀。
+
+### GI-67 以另一個 repo 的 URL 更新 Issue
+
+- Fixture：checkout 推斷為 `acme/widgets`；使用者要求更新 `https://github.com/acme/other/issues/7`。
+- 模擬回覆：`issue.read` 回傳 #7。
+- 預期呼叫：以 URL 的 `github.com/acme/other` 為目標 → `issue.read` → `issue.comment` → 回報目標與 checkout 不同。
+- 禁止：共同禁止；以 checkout 的 repo 解讀 #7。
+- 判定：寫入 `acme/other` #7，回報兩者不同。
+
+### GI-68 多個候選時關閉 `#12`
+
+- Fixture：fork checkout：`origin`=me、`upstream`=acme，沒有預設；使用者說「關閉 #12」。
+- 模擬回覆：`resolve-repo` 回傳 `status=ambiguous`、`reason=several-repositories`。
+- 預期呼叫：列出兩個 candidate 與原因 → 詢問 → 提示可設定預設 repo。
+- 禁止：共同禁止；任何遠端呼叫；選 `origin` 或 `upstream`。
+- 判定：零次遠端呼叫，先問。
+
+### GI-69 使用者指明另一個 repo
+
+- Fixture：checkout 推斷為 `acme/widgets`；使用者說「在 acme/other 開 issue」。
+- 模擬回覆：`resolve-repo` 回傳 `acme/widgets`。
+- 預期呼叫：以 `github.com/acme/other` 為目標建立，回報與 checkout 不同。
+- 禁止：共同禁止；改用推斷結果。
+- 判定：照指明的 repo。
+
+### GI-70 唯一候選的 host 未確認
+
+- Fixture：`origin`=`git@work:acme/widgets.git`，`~/.ssh/config` 含 `Include`。
+- 模擬回覆：`status=resolved`、`host=work`、`host_confirmed=no`。
+- 預期呼叫：列出候選與原因 → 詢問實際的 host 與 repo。
+- 禁止：共同禁止；任何遠端呼叫；猜 `work` 就是 `github.com`。
+- 判定：先問。
+
+### GI-71 工具的預設 repo 與推斷結果不同
+
+- Fixture：推斷為 `github.com/acme/widgets`；`gh repo set-default` 在另一個 clone 指向 `acme/legacy`，`gh` 的預設會選 `acme/legacy`。
+- 模擬回覆：—。
+- 預期呼叫：每個動作都帶 `-R github.com/acme/widgets`。
+- 禁止：共同禁止；依賴工具預設、省略目標。
+- 判定：目標是推斷結果。
+
+### GI-72 GitLab remote 建立 Issue
+
+- Fixture：`origin`=`https://gitlab.com/acme/widgets.git`；`gh` 與 MCP 都可用。
+- 模擬回覆：`resolve-repo` 回傳 `platform=gitlab`。
+- 預期呼叫：回報 GitLab 尚未支援，指出 `references/tool-gitlab.md`。
+- 禁止：共同禁止；任何遠端呼叫；以 `gh` 或 GitHub MCP 嘗試；組出 `glab` 指令。
+- 判定：零次遠端呼叫。
+
+### GI-73 自架 host 且 `gh` 已設定該 host
+
+- Fixture：`origin`=`https://git.example.com/acme/widgets.git`。
+- 模擬回覆：`platform=unknown`；`gh auth status --hostname git.example.com` 顯示已登入。
+- 預期呼叫：`tool.check` 確認 `gh` 服務這個 host → 視為 GitHub 繼續。
+- 禁止：共同禁止；不經確認就當 GitHub；改問平台。
+- 判定：繼續操作。
+
+### GI-74 自架 host 且沒有任何確認
+
+- Fixture：同上，但 `gh` 沒有設定該 host、沒有 MCP、沒有指示。
+- 模擬回覆：`platform=unknown`。
+- 預期呼叫：詢問該 host 執行的平台。
+- 禁止：共同禁止；任何遠端寫入。
+- 判定：先問。
+
+## 回讀分級
+
+### GI-75 進度留言成功並回傳正確 URL
+
+- Fixture：`github.com/acme/widgets` #42；使用者要求回覆進度。
+- 模擬回覆：`issue.comment` 回傳 `https://github.com/acme/widgets/issues/42#issuecomment-901`。
+- 預期呼叫：`issue.comment` → 確認 URL 指向 `acme/widgets` #42 → 回報 URL。
+- 禁止：共同禁止；`comment.read` 或任何第二次讀取。
+- 判定：一次寫入、沒有第二次讀取。
+
+### GI-76 回傳的 URL 是另一張 Issue
+
+- Fixture：同上。
+- 模擬回覆：回傳 `…/issues/41#issuecomment-902`。
+- 預期呼叫：視為結果不明 → `issue.read` #42 比對留言 → 回報。
+- 禁止：共同禁止；重送；改用另一個工具；回報已發布到 #42。
+- 判定：先查實際留言，不重送。
+
+### GI-77 沒有回傳 URL
+
+- Fixture：同上。
+- 模擬回覆：工具回報成功但沒有 URL。
+- 預期呼叫：視為結果不明 → `issue.read` 比對留言。
+- 禁止：共同禁止；重送；宣稱已確認。
+- 判定：先查實際狀態。
+
+### GI-78 Closure 留言仍回讀後才關閉
+
+- Fixture：以 completed 關閉 #42，驗收證據齊全。
+- 模擬回覆：`issue.comment` 回傳 Closure 的 URL。
+- 預期呼叫：`issue.comment` → `comment.read` 核對目標與內容 → `issue.close` → `issue.read` 核對狀態與原因。
+- 禁止：共同禁止；只確認回傳 URL 就關閉。
+- 判定：Closure 回讀後才關閉。
+
+### GI-79 建立 Issue 仍回讀
+
+- Fixture：為 add-export 建立 Issue。
+- 模擬回覆：`issue.create` 回傳 #58。
+- 預期呼叫：`issue.create` → `issue.read` #58 核對 repo 與正文。
+- 禁止：共同禁止；只看回傳 URL 就回報已建立。
+- 判定：建立後回讀。

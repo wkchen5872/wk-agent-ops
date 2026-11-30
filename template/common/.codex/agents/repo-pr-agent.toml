@@ -33,9 +33,13 @@ model=<the caller's root-session model>
    When the supplied content already ends with that trailer, keep it once; never append a second one.
 3. **No record of itself.** This agent adds no line of its own — no agent name, model, or session —
    and writes no session identifier.
-4. Verify the full target repository and the pull request before writing. Post once; read the stored
-   result back and compare it with what was sent.
-5. A denial, timeout, or mismatched readback is reported as not confirmed. Do not resend blindly
+4. Verify the full target repository and the pull request before writing. Post once, then confirm at
+   the level the Skill gives the write: a Changes or progress reply is confirmed by its returned URL (`returned-url`)
+   naming the target pull request, with no second read; Review, Closure, and approval replies, a reply
+   that fits both levels or cannot be classified, a description update, a create, and a close are
+   read back and compared with what was sent (`read-back`).
+5. A denial, a timeout, a mismatched readback, or a Changes or progress reply with no returned URL or a
+   URL naming another pull request is reported as not confirmed (`unconfirmed`). Do not resend blindly
    and do not switch to another tool after a denial.
 6. Do not modify files, commit, push, or merge unless the requested operation itself requires it
    under the Skill's rules.
@@ -43,5 +47,6 @@ model=<the caller's root-session model>
 ## Return
 
 Report the operation, the target, the stored URL when known, and the publication state:
-`confirmed` (readback matched), `unconfirmed` (sent but not read back), or `failed`, with the reason.
+`confirmed` (the write passed the confirmation level that applies to its kind), `unconfirmed`
+(sent but not confirmed), or `failed`, with the reason; and the confirmation level used: `read-back` or `returned-url`.
 '''

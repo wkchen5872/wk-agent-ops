@@ -86,6 +86,36 @@ Issue 時再加上 Issue URL。
 使用交接迴圈時，`openspec-commit` 依 `finish.delivery` 決定是否走成功交付；最終版 Review 審交付後的 head，
 迴圈中較早的 pass 不能代替。`repo-pr update` 與 Closure 可委派 `repo-pr-agent`，trailer 仍是收尾者的工具與 model。
 
+## 寫入的確認
+
+每次寫入後，Skill 依寫入的種類確認結果，分兩級：
+
+| 等級（委派回報中的名稱） | 寫入種類 | 確認方式 |
+| --- | --- | --- |
+| 完整回讀（`read-back`） | 建立 Issue、建立 PR、更新 PR 說明、關閉 Issue 或 PR、Review 回覆、Closure、批准紀錄 | 以回傳的識別碼從平台再讀一次，核對目標與內容或狀態 |
+| 確認回傳結果（`returned-url`） | 只有 Issue 的進度留言、PR 的 Changes 回覆與進度回覆 | 工具回報成功，且回傳的 URL 指向預期的 host／owner／repo 與那一張 Issue 或 PR |
+
+分類不明的留言，以及同時符合兩級的留言（例如既回報修正又帶 Closure），一律完整回讀。逾時、沒有回傳 URL、URL 指向別處或回讀不符，
+都是結果不明：先查實際狀態，不重送，也不換工具重送。後續步驟要依據的貼文（審查紀錄、ready-to-merge、關閉），委派時必須同時收到
+`confirmed` 與 `read-back`。
+
+## 從舊名稱升級
+
+`github-issue`、`github-pr` 已改名為 `repo-issue`、`repo-pr`（委派 agent、規則檔、本文件與圖一併改名）。已安裝舊版的專案依序：
+
+1. 確認沒有進行中的交接迴圈，先升級交接迴圈 runtime：`bash <wk-agent-ops>/scripts/handoff/install.sh`（收尾 prompt 改用 `repo-pr update`），
+   再在每個專案執行 `bash <wk-agent-ops>/scripts/skills/install.sh`。兩層只支援同版一起升級；runtime 仍寫 `github-pr` 時專案 installer 會警告。
+2. installer 只移除與同一路徑某個出貨版本內容、執行權限都相同的舊副本：`.claude/skills/`、`.agents/skills/` 下的 `github-issue`、`github-pr`，
+   `github-issue-agent`、`github-pr-agent`，`github-handoff.md` 規則檔，以及 `docs/github-handoff.md` 與其圖。skill 目錄整個一起判斷；
+   改過的、多了檔案或子目錄的、混用不同版本的、含 symlink 的，整個保留並回報新名稱，由你自行刪除或合併（保留期間舊 skill 仍可能被觸發）。
+3. `.agent-handoff/roles.yaml` 是你的檔案，installer 只警告不修改；把其中的 `github-pr`、`github-issue` 改成新名稱。專案自己寫的規則或 prompt 也要自行更新。
+4. fork 或多個 remote 指向不同 repo 的 checkout，設定一次預設 repo：`gh repo set-default`，或不裝 `gh` 時
+   `git config remote.<name>.gh-resolved base`（在預設 repo 的那個 remote 上）。沒有預設時 skill 每次都會先問。
+5. 以 SSH 別名連線、而 `~/.ssh/config` 含 `Match`、`Include`、萬用字元的 `HostName`，或 git 設了 `core.sshCommand` 時，skill 無法靜態確認 host，
+   每次都會先問。可以在請求或專案規則中寫明 repo，或把 remote 改成完整 host 的 URL（例如 `git@github.com:owner/repo.git`）。
+6. 回復到舊版：以 `git revert` 回到改名前，依同樣順序重跑兩層 installer；舊名稱會重新安裝，但新名稱不在舊版 installer 的清理範圍，
+   需要手動刪除 `repo-*` 的 skill 目錄、`repo-*-agent`、`repo-handoff.md` 規則檔與 `docs/repo-handoff.md`、`docs/diagrams/repo-handoff.svg`。
+
 ## 不在本文件
 
 | 內容 | 位置 |

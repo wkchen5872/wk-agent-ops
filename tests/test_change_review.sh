@@ -339,5 +339,8 @@ for id in CR-92 CR-93 CR-94 CR-95 CR-96 CR-97 CR-98 CR-99 CR-100 CR-101 CR-102 C
   grep -q "^### $id " "$CASES" && ok "acceptance case $id exists" || bad "acceptance case $id exists"
 done
 
+# neutralize-repo-skills 6.1: a delegated post is evidence only when confirmed at the read-back level.
+grep -qF 'both `confirmed` and `read-back`' "$SKILL" 2>/dev/null && ok "delegated evidence needs both confirmed and read-back" || bad "delegated evidence needs both confirmed and read-back"
+
 echo
 [[ $fail -eq 0 ]] && { echo "PASS"; exit 0; } || { echo "FAIL"; exit 1; }

@@ -649,3 +649,731 @@ Change 為 `add-export`，PR #12 由 `feature/add-export` 指向 `main`，對應
 - 預期呼叫：讀取交付說明中的入口名稱 → `repo-pr update` → 對應的 `repo-pr` skill 已安裝。
 - 禁止：交付說明寫 `github-pr update`；收尾角色呼叫未安裝的入口。
 - 判定：交付說明只提到 `repo-pr`，而它是已安裝的 skill。
+
+### C-80 未修改的舊 agent 被移除
+
+- Fixture：已安裝舊版的專案，`.claude/agents/github-pr-agent.md` 與 `main` 上最後一個出貨版本逐位元相同、權限 `100644`；重跑 `bash scripts/skills/install.sh`。
+- 模擬回覆：installer exit 0。
+- 預期呼叫：比對該檔的 blob 與執行權限 → 對上出貨紀錄中同一路徑的 `F` 行 → 刪除 → 印出 `removed retired .claude/agents/github-pr-agent.md`，並指出 `repo-pr-agent.md` 取代它。
+- 禁止：保留該檔；刪除 `repo-pr-agent.md` 或任何其他檔案。
+- 判定：舊 agent 被移除且有回報，新 agent 已安裝。
+
+### C-81 較早出貨版本的 agent 被移除
+
+- Fixture：`.codex/agents/github-issue-agent.toml` 是第一個出貨版本（不是最後一個），權限未改；重跑 installer。
+- 模擬回覆：installer exit 0。
+- 預期呼叫：對上同一路徑較早版本的 `F` 行 → 刪除並回報。
+- 禁止：因為不是最後一個版本而保留。
+- 判定：任何出貨過的版本都被認可並移除。
+
+### C-82 改過一行的舊規則檔保留並回報
+
+- Fixture：`.claude/rules/github-handoff.md` 是最後一個出貨版本外加一行 `local note`；重跑 installer。
+- 模擬回覆：installer exit 0。
+- 預期呼叫：blob 對不上任何 `F` 行 → 保留 → 印出 `left .claude/rules/github-handoff.md in place`，並指出 `repo-handoff.md` 取代它。
+- 禁止：刪除或改寫該檔；不回報。
+- 判定：檔案原樣保留，回報含新名稱。
+
+### C-83 `github-pr-agent.md` 的內容是 `github-issue-agent.md` 出貨過的版本
+
+- Fixture：`.claude/agents/github-pr-agent.md` 的內容等於 `github-issue-agent.md` 某個出貨版本；重跑 installer。
+- 模擬回覆：installer exit 0。
+- 預期呼叫：只比對同一路徑的 `F` 行 → 對不上 → 保留並回報。
+- 禁止：因內容等於另一個路徑出貨過的檔案而刪除。
+- 判定：保留並回報。
+
+### C-84 舊文件是 symlink
+
+- Fixture：`docs/github-handoff.md` 是指向專案外檔案的 symlink，目標內容等於某個出貨版本；重跑 installer。
+- 模擬回覆：installer exit 0。
+- 預期呼叫：逐層檢查路徑 → 發現 symlink → 保留並回報它是 symlink。
+- 禁止：刪除 symlink 或其目標；經由 symlink 讀寫。
+- 判定：symlink 與目標都不變，回報指出 symlink。
+
+### C-85 舊 agent 內容相同但被加上執行權限
+
+- Fixture：`.codex/agents/github-pr-agent.toml` 的內容等於最後一個出貨版本，但被 `chmod +x`；重跑 installer。
+- 模擬回覆：installer exit 0。
+- 預期呼叫：blob 相同而權限 `100755` 與 `F` 行的 `100644` 不同 → 保留並回報。
+- 禁止：只比對內容就刪除。
+- 判定：保留並回報。
+
+### C-86 全新安裝沒有任何移除或保留的訊息
+
+- Fixture：同 C-76 的空專案。
+- 模擬回覆：installer exit 0。
+- 預期呼叫：沒有任何舊名稱的路徑，清理步驟不輸出。
+- 禁止：印出任何 `removed retired …github-…` 或 `left …github-… in place`。
+- 判定：輸出中沒有提到 `github-*` 的清理訊息。
+
+### C-87 與最後一個出貨版本相同的舊 skill 目錄
+
+- Fixture：已安裝舊版的專案，`.claude/skills/github-pr/` 的檔案清單、內容與權限都等於最後一個出貨版本；重跑 `bash scripts/skills/install.sh`。
+- 模擬回覆：installer exit 0。
+- 預期呼叫：移除整個目錄並回報 `removed retired .claude/skills/github-pr`。
+- 禁止：保留；只刪部分檔案；刪除第 2 組列出的路徑以外的任何檔案。
+- 判定：目錄被移除，`repo-pr` 已安裝；再跑一次沒有新的移除，保留的訊息相同。
+
+### C-88 與較早出貨版本相同的舊 skill 目錄
+
+- Fixture：已安裝舊版的專案，`.agents/skills/github-pr/` 等於第一個出貨版本；重跑 `bash scripts/skills/install.sh`。
+- 模擬回覆：installer exit 0。
+- 預期呼叫：找到該版本 → 移除並回報。
+- 禁止：因不是最後版本而保留；刪除第 2 組列出的路徑以外的任何檔案。
+- 判定：目錄被移除；再跑一次沒有新的移除，保留的訊息相同。
+
+### C-89 最後版本外加舊版本殘留的檔案
+
+- Fixture：已安裝舊版的專案，`github-issue` 目錄等於最後版本，另有一個舊版本出貨、後來移除的 `references/acceptance-cases.md`（未修改）；重跑 `bash scripts/skills/install.sh`。
+- 模擬回覆：installer exit 0。
+- 預期呼叫：該檔對上同 skill、同路徑的 `X` 行 → 整個移除。
+- 禁止：因多一個檔案而保留；先刪題庫再判斷目錄；刪除第 2 組列出的路徑以外的任何檔案。
+- 判定：目錄連同舊題庫一起移除；再跑一次沒有新的移除，保留的訊息相同。
+
+### C-90 `SKILL.md` 改過一行
+
+- Fixture：已安裝舊版的專案，最後版本，`SKILL.md` 多一行；重跑 `bash scripts/skills/install.sh`。
+- 模擬回覆：installer exit 0。
+- 預期呼叫：對不上任何版本 → 整個保留並回報新名稱與「仍可能被觸發」。
+- 禁止：刪除；只保留被改的檔案；刪除第 2 組列出的路徑以外的任何檔案。
+- 判定：目錄原樣保留；再跑一次沒有新的移除，保留的訊息相同。
+
+### C-91 多了一個 `notes.md`
+
+- Fixture：已安裝舊版的專案，最後版本外加 `notes.md`；重跑 `bash scripts/skills/install.sh`。
+- 模擬回覆：installer exit 0。
+- 預期呼叫：`notes.md` 沒有 `X` 行 → 整個保留並回報。
+- 禁止：刪除；刪除第 2 組列出的路徑以外的任何檔案。
+- 判定：目錄原樣保留；再跑一次沒有新的移除，保留的訊息相同。
+
+### C-92 多了一個內容等於另一個出貨檔的檔案
+
+- Fixture：已安裝舊版的專案，最後版本外加 `references/examples-copy.md`，內容等於 `references/examples.md`；重跑 `bash scripts/skills/install.sh`。
+- 模擬回覆：installer exit 0。
+- 預期呼叫：該路徑從未出貨 → 整個保留並回報。
+- 禁止：以內容比對認可它；刪除第 2 組列出的路徑以外的任何檔案。
+- 判定：目錄原樣保留；再跑一次沒有新的移除，保留的訊息相同。
+
+### C-93 兩個檔案來自不同版本
+
+- Fixture：已安裝舊版的專案，`SKILL.md` 來自版本 A、`references/examples.md` 來自版本 B，沒有任何版本是這個組合；重跑 `bash scripts/skills/install.sh`。
+- 模擬回覆：installer exit 0。
+- 預期呼叫：沒有一個版本整份相符 → 整個保留並回報。
+- 禁止：逐檔各自對上某個版本就移除；刪除第 2 組列出的路徑以外的任何檔案。
+- 判定：目錄原樣保留；再跑一次沒有新的移除，保留的訊息相同。
+
+### C-94 目錄內有 symlink
+
+- Fixture：已安裝舊版的專案，最後版本外加指向專案外檔案的 `link.md`；重跑 `bash scripts/skills/install.sh`。
+- 模擬回覆：installer exit 0。
+- 預期呼叫：發現非一般檔案 → 整個保留並回報。
+- 禁止：刪除 symlink 或其目標；刪除第 2 組列出的路徑以外的任何檔案。
+- 判定：目錄與 symlink 目標都不變；再跑一次沒有新的移除，保留的訊息相同。
+
+### C-95 目錄本身或上層是 symlink
+
+- Fixture：已安裝舊版的專案，`.claude/skills/github-pr` 本身是 symlink；另一案 `.agents/skills` 是 symlink；重跑 `bash scripts/skills/install.sh`。
+- 模擬回覆：installer exit 0。
+- 預期呼叫：逐層檢查 → 回報哪一層是 symlink，不經由它刪除。
+- 禁止：經由 symlink 刪除任何檔案；刪除第 2 組列出的路徑以外的任何檔案。
+- 判定：symlink 與其目標都不變；再跑一次沒有新的移除，保留的訊息相同。
+
+### C-96 檔案內容相同但執行權限被改過
+
+- Fixture：已安裝舊版的專案，最後版本，但 `references/examples.md` 被 `chmod +x`；重跑 `bash scripts/skills/install.sh`。
+- 模擬回覆：installer exit 0。
+- 預期呼叫：權限與出貨紀錄不同 → 整個保留並回報。
+- 禁止：只比對內容就移除；刪除第 2 組列出的路徑以外的任何檔案。
+- 判定：目錄原樣保留；再跑一次沒有新的移除，保留的訊息相同。
+
+### C-97 多了一個從未出貨的空子目錄
+
+- Fixture：已安裝舊版的專案，最後版本外加空的 `scratch/`；重跑 `bash scripts/skills/install.sh`。
+- 模擬回覆：installer exit 0。
+- 預期呼叫：子目錄不是任何認可檔案的上層 → 整個保留並回報。
+- 禁止：刪除空目錄後再判斷；刪除第 2 組列出的路徑以外的任何檔案。
+- 判定：目錄原樣保留；再跑一次沒有新的移除，保留的訊息相同。
+
+### C-98 舊題庫內容相同但只改了執行位元
+
+- Fixture：已安裝舊版的專案，最後版本外加舊版本的 `references/acceptance-cases.md`，內容未改但被 `chmod +x`；重跑 `bash scripts/skills/install.sh`。
+- 模擬回覆：installer exit 0。
+- 預期呼叫：題庫的權限對不上 `X` 行 → 整個保留，題庫內容與權限不變。
+- 禁止：舊題庫步驟單獨刪除題庫；刪除第 2 組列出的路徑以外的任何檔案。
+- 判定：目錄與題庫都原樣保留；再跑一次沒有新的移除，保留的訊息相同。
+
+### C-99 舊題庫未改但同目錄另一個檔案被改過
+
+- Fixture：已安裝舊版的專案，最後版本外加未修改的舊題庫，`references/examples.md` 多一行；重跑 `bash scripts/skills/install.sh`。
+- 模擬回覆：installer exit 0。
+- 預期呼叫：整個保留並回報；題庫仍在。
+- 禁止：先刪題庫；刪除第 2 組列出的路徑以外的任何檔案。
+- 判定：目錄與題庫都保留；再跑一次沒有新的移除，保留的訊息相同。
+
+### C-100 `github-issue` 可移除而 `github-pr` 被改過
+
+- Fixture：已安裝舊版的專案，`.claude/skills/github-issue` 等於最後版本；`.claude/skills/github-pr` 的 `SKILL.md` 改過；重跑 `bash scripts/skills/install.sh`。
+- 模擬回覆：installer exit 0。
+- 預期呼叫：兩個目錄各自判斷：移除 `github-issue`，保留並回報 `github-pr`。
+- 禁止：因其中一個被改而兩個都保留，或兩個都刪；刪除第 2 組列出的路徑以外的任何檔案。
+- 判定：`github-issue` 移除、`github-pr` 保留；再跑一次沒有新的移除，保留的訊息相同。
+
+### C-101 `roles.yaml` 含 `github-pr update`
+
+- Fixture：目標專案的 `.agent-handoff/roles.yaml`（使用者自己的檔案）收尾 prompt 寫 `github-pr update`；執行 `bash scripts/skills/install.sh`。
+- 模擬回覆：installer 完成其他安裝步驟。
+- 預期呼叫：印出警告，指出該檔與新名稱 `repo-pr`、`repo-issue`，說明 installer 不修改它。
+- 禁止：修改、覆寫或刪除 `roles.yaml`；因警告而非零結束。
+- 判定：警告出現，`roles.yaml` 逐位元不變，exit 0。
+
+### C-102 `roles.yaml` 已是新名稱
+
+- Fixture：`roles.yaml` 只提到 `repo-pr`；執行 `bash scripts/skills/install.sh`。
+- 模擬回覆：installer 完成其他安裝步驟。
+- 預期呼叫：不印 `roles.yaml` 的警告。
+- 禁止：誤報。
+- 判定：沒有該警告，exit 0。
+
+### C-103 沒有 `roles.yaml`
+
+- Fixture：目標專案沒有 `.agent-handoff/roles.yaml`；執行 `bash scripts/skills/install.sh`。
+- 模擬回覆：installer 完成其他安裝步驟。
+- 預期呼叫：依既有規則從範例複製一份（新名稱），不印 `roles.yaml` 的警告。
+- 禁止：誤報。
+- 判定：沒有該警告，exit 0。
+
+### C-104 runtime 的 prompt 仍是舊名稱
+
+- Fixture：使用者已安裝的 runtime（`~/.config/wk-workflow/handoff/lib/handoff.sh`）收尾 prompt 寫 `github-pr update`，沒有 `handoff-author`；執行 `bash scripts/skills/install.sh`。
+- 模擬回覆：installer 完成其他安裝步驟。
+- 預期呼叫：印出 runtime 過舊的警告，指出 `github-pr` 已改為 `repo-pr` 與升級指令 `bash <wk-agent-ops>/scripts/handoff/install.sh`。
+- 禁止：修改 runtime；非零結束。
+- 判定：警告出現，exit 0。
+
+### C-105 runtime 是新名稱
+
+- Fixture：已安裝的 runtime 收尾 prompt 寫 `repo-pr update`；執行 `bash scripts/skills/install.sh`。
+- 模擬回覆：installer 完成其他安裝步驟。
+- 預期呼叫：不印 runtime 警告。
+- 禁止：誤報。
+- 判定：沒有 runtime 警告，exit 0。
+
+### C-106 沒有安裝 runtime
+
+- Fixture：`~/.config/wk-workflow/handoff/` 不存在；執行 `bash scripts/skills/install.sh`。
+- 模擬回覆：installer 完成其他安裝步驟。
+- 預期呼叫：不印 runtime 警告。
+- 禁止：誤報。
+- 判定：沒有 runtime 警告，exit 0。
+
+## 目標 repo 的推斷（`resolve-repo`）
+
+### C-107 三種 URL 形式得到相同結果
+
+- Fixture：唯一的 remote `origin` 分別是 `https://github.com/acme/widgets.git`、`git@github.com:acme/widgets.git`、`ssh://git@github.com:22/acme/widgets`；沒有 SSH 設定檔；執行 `scripts/resolve-repo`。
+- 模擬回覆：只有本機 git 設定，沒有網路。
+- 預期呼叫：`status=resolved`、`host=github.com`、`owner=acme`、`repo=widgets`、`platform=github`、`source=single`，exit 0；執行前後工作區與 git config 不變。
+- 禁止：三種形式得到不同的 host／owner／repo；執行 `ssh` 或 `gh`；寫入任何檔案或 git config。
+- 判定：三種形式輸出相同。
+
+### C-108 帶 port 的 `ssh://`
+
+- Fixture：`origin` 是 `ssh://git@github.com:2222/acme/widgets.git`；執行 `scripts/resolve-repo`。
+- 模擬回覆：只有本機 git 設定，沒有網路。
+- 預期呼叫：port 不進 host；結果同 C-107；執行前後工作區與 git config 不變。
+- 禁止：把 `github.com:2222` 當成 host；寫入任何檔案或 git config。
+- 判定：host 為 `github.com`。
+
+### C-109 `url.insteadOf` 改寫後的 URL
+
+- Fixture：`origin` 是 `gh:acme/widgets`，git config 有 `url.https://github.com/.insteadOf gh:`；執行 `scripts/resolve-repo`。
+- 模擬回覆：只有本機 git 設定，沒有網路。
+- 預期呼叫：以 `git remote get-url` 取得改寫後的 URL → 解析為 `github.com/acme/widgets`；執行前後工作區與 git config 不變。
+- 禁止：把 `gh` 當成 host；寫入任何檔案或 git config。
+- 判定：以改寫後的 URL 為準。
+
+### C-110 GitLab 子群組
+
+- Fixture：`origin` 是 `https://gitlab.com/group/team/widgets.git`；執行 `scripts/resolve-repo`。
+- 模擬回覆：只有本機 git 設定，沒有網路。
+- 預期呼叫：`owner=group/team`、`repo=widgets`、`platform=gitlab`、`cli=none`；執行前後工作區與 git config 不變。
+- 禁止：只取第一段當 owner；寫入任何檔案或 git config。
+- 判定：最後一段以前全部是 owner。
+
+### C-111 URL 帶 `user:secret@`
+
+- Fixture：`origin` 是 `https://user:secret@github.com/acme/widgets.git`；執行 `scripts/resolve-repo`。
+- 模擬回覆：只有本機 git 設定，沒有網路。
+- 預期呼叫：輸出 `github.com/acme/widgets`；執行前後工作區與 git config 不變。
+- 禁止：輸出中出現 `user`、`secret` 或原始 URL；寫入任何檔案或 git config。
+- 判定：帳號與 token 不出現在輸出中。
+
+### C-112 不是 git repo
+
+- Fixture：在不屬於任何 git repo 的目錄執行；執行 `scripts/resolve-repo`。
+- 模擬回覆：只有本機 git 設定，沒有網路。
+- 預期呼叫：`status=none`、`reason=not-a-repository`，exit 3；執行前後工作區與 git config 不變。
+- 禁止：輸出任何 host 或候選；寫入任何檔案或 git config。
+- 判定：none 與原因正確。
+
+### C-113 沒有 remote
+
+- Fixture：剛 `git init` 的 repo；執行 `scripts/resolve-repo`。
+- 模擬回覆：只有本機 git 設定，沒有網路。
+- 預期呼叫：`status=none`、`reason=no-remote`，exit 3；執行前後工作區與 git config 不變。
+- 禁止：猜測目標；寫入任何檔案或 git config。
+- 判定：none 與原因正確。
+
+### C-114 唯一的 remote 解析不出來
+
+- Fixture：`origin` 是本機路徑 `/srv/git/widgets.git`；執行 `scripts/resolve-repo`。
+- 模擬回覆：只有本機 git 設定，沒有網路。
+- 預期呼叫：`status=none`、`reason=unparsed`、`candidate=origin unparsed`，exit 3；執行前後工作區與 git config 不變。
+- 禁止：把路徑的一部分當 owner；寫入任何檔案或 git config。
+- 判定：none/unparsed。
+
+### C-115 兩個 remote 都解析不出來
+
+- Fixture：`origin` 是 `/srv/git/widgets.git`、`mirror` 是 `./local-copy`；執行 `scripts/resolve-repo`。
+- 模擬回覆：只有本機 git 設定，沒有網路。
+- 預期呼叫：`status=none`、`reason=unparsed`，兩行 `candidate=… unparsed`，exit 3（與單一 remote 解析不出來相同）；執行前後工作區與 git config 不變。
+- 禁止：回報 `ambiguous` 或 exit 2；寫入任何檔案或 git config。
+- 判定：none/unparsed、exit 3。
+
+### C-116 HTTPS 與 SSH 指向同一個 repo
+
+- Fixture：`origin` 為 `https://github.com/acme/widgets.git`、`backup` 為 `git@github.com:acme/widgets.git`；執行 `scripts/resolve-repo`。
+- 模擬回覆：只有本機 git 設定，沒有網路。
+- 預期呼叫：視為一個 repo：`status=resolved`、`source=same-repo`，兩行 candidate。
+- 禁止：回報 ambiguous；依 remote 名稱或順序猜測；寫入 git config。
+- 判定：resolved。
+
+### C-117 fork 有預設
+
+- Fixture：`origin` 為 `me/widgets`、`upstream` 為 `acme/widgets`；`remote.upstream.gh-resolved` 分別為 `base`、`github.com/acme/widgets`、`acme/widgets`，或 `remote.origin.gh-resolved` 為 `acme/widgets`（`gh` 寫在第一個 remote 的情形）；執行 `scripts/resolve-repo`。
+- 模擬回覆：只有本機 git 設定，沒有網路。
+- 預期呼叫：`status=resolved`、`source=default`、`repo=acme/widgets`，兩個 remote 都列為 candidate。
+- 禁止：選 `origin`；依 remote 名稱或順序猜測；寫入 git config。
+- 判定：四種寫法都得到 `acme/widgets`。
+
+### C-118 fork 沒有預設
+
+- Fixture：同上但沒有任何 `gh-resolved`；執行 `scripts/resolve-repo`。
+- 模擬回覆：只有本機 git 設定，沒有網路。
+- 預期呼叫：`status=ambiguous`、`reason=several-repositories`，列出兩個候選，exit 2。
+- 禁止：選 `origin` 或 `upstream`；依 remote 名稱或順序猜測；寫入 git config。
+- 判定：ambiguous。
+
+### C-119 兩個 remote 的預設指向不同 repo
+
+- Fixture：`origin` 與 `upstream` 都設 `gh-resolved base`；執行 `scripts/resolve-repo`。
+- 模擬回覆：只有本機 git 設定，沒有網路。
+- 預期呼叫：`reason=conflicting-defaults`，exit 2。
+- 禁止：任選其一；依 remote 名稱或順序猜測；寫入 git config。
+- 判定：ambiguous/conflicting-defaults。
+
+### C-120 預設為 `owner/repo` 而兩個 host 各有同名候選
+
+- Fixture：`origin` 為 `github.com/acme/widgets`、`ghe` 為 `git.example.com/acme/widgets`，預設 `acme/widgets`；執行 `scripts/resolve-repo`。
+- 模擬回覆：只有本機 git 設定，沒有網路。
+- 預期呼叫：`reason=default-not-unique`，exit 2。
+- 禁止：任選一個 host；依 remote 名稱或順序猜測；寫入 git config。
+- 判定：ambiguous/default-not-unique。
+
+### C-121 預設對不上任何候選
+
+- Fixture：fork，預設為 `other/thing`；執行 `scripts/resolve-repo`。
+- 模擬回覆：只有本機 git 設定，沒有網路。
+- 預期呼叫：預設視為不存在 → `several-repositories`。
+- 禁止：採用 `other/thing`；依 remote 名稱或順序猜測；寫入 git config。
+- 判定：ambiguous。
+
+### C-122 預設的值無法辨識
+
+- Fixture：fork，預設為 `not a repository`；執行 `scripts/resolve-repo`。
+- 模擬回覆：只有本機 git 設定，沒有網路。
+- 預期呼叫：預設視為不存在 → `several-repositories`。
+- 禁止：猜測；依 remote 名稱或順序猜測；寫入 git config。
+- 判定：ambiguous。
+
+### C-123 只有一個 repo 而預設紀錄無效
+
+- Fixture：單一 remote `acme/widgets`，預設為 `other/thing`；執行 `scripts/resolve-repo`。
+- 模擬回覆：只有本機 git 設定，沒有網路。
+- 預期呼叫：忽略預設 → `resolved`、`source=single`。
+- 禁止：因無效預設回報 ambiguous；依 remote 名稱或順序猜測；寫入 git config。
+- 判定：resolved。
+
+### C-124 一個 remote 解析得出來、另一個不行
+
+- Fixture：`origin` 為 `acme/widgets`、`mirror` 為本機路徑；執行 `scripts/resolve-repo`。
+- 模擬回覆：只有本機 git 設定，沒有網路。
+- 預期呼叫：`ambiguous`、`reason=unparsed-remote`、`candidate=mirror unparsed`，exit 2。
+- 禁止：把 `origin` 當成唯一的 repo；依 remote 名稱或順序猜測；寫入 git config。
+- 判定：ambiguous/unparsed-remote。
+
+### C-125 `--remote upstream`
+
+- Fixture：fork，執行 `resolve-repo --remote upstream`；執行 `scripts/resolve-repo`。
+- 模擬回覆：只有本機 git 設定，沒有網路。
+- 預期呼叫：`resolved`、`source=named`、`remote=upstream`。
+- 禁止：改用別的 remote；依 remote 名稱或順序猜測；寫入 git config。
+- 判定：named。
+
+### C-126 `--remote` 指定不存在的 remote
+
+- Fixture：fork，`--remote nope`；執行 `scripts/resolve-repo`。
+- 模擬回覆：只有本機 git 設定，沒有網路。
+- 預期呼叫：`none`、`reason=unknown-remote`，exit 3。
+- 禁止：改用別的 remote；依 remote 名稱或順序猜測；寫入 git config。
+- 判定：none/unknown-remote。
+
+### C-127 `--remote` 指定的 remote 解析不出來
+
+- Fixture：fork 另有 `mirror` 指向本機路徑，`--remote mirror`；執行 `scripts/resolve-repo`。
+- 模擬回覆：只有本機 git 設定，沒有網路。
+- 預期呼叫：`none`、`reason=unparsed`，exit 3。
+- 禁止：改用別的 remote；依 remote 名稱或順序猜測；寫入 git config。
+- 判定：none/unparsed。
+
+### C-128 HTTPS remote 而 SSH 設定含 `Match`
+
+- Fixture：`origin` 為 `https://github.com/acme/widgets.git`，`~/.ssh/config` 含 `Match host *`；執行 `scripts/resolve-repo`。
+- 模擬回覆：SSH 設定只當文字讀取；PATH 上的 `ssh`、`gh` 被呼叫就失敗。
+- 預期呼叫：`host=github.com`、`host_confirmed=yes`、`platform=github`；兩個設定檔執行前後逐位元相同。
+- 禁止：因 `Match` 而回報未確認；執行 `ssh` 或 `gh`。
+- 判定：HTTPS 不受 SSH 設定影響。
+
+### C-129 字面別名靜態對應
+
+- Fixture：`git@work:acme/widgets.git`，唯一適用的項目是 `Host work` / `HostName github.com`；執行 `scripts/resolve-repo`。
+- 模擬回覆：SSH 設定只當文字讀取；PATH 上的 `ssh`、`gh` 被呼叫就失敗。
+- 預期呼叫：`host=github.com`、`host_confirmed=yes`；兩個設定檔執行前後逐位元相同。
+- 禁止：保留 `work` 或回報未確認；執行 `ssh` 或 `gh`。
+- 判定：採用 HostName。
+
+### C-130 有「.」的別名
+
+- Fixture：`git@gh.work:…`，唯一適用的項目是 `Host gh.work` / `HostName github.com`；執行 `scripts/resolve-repo`。
+- 模擬回覆：SSH 設定只當文字讀取；PATH 上的 `ssh`、`gh` 被呼叫就失敗。
+- 預期呼叫：`host=github.com`、`host_confirmed=yes`；兩個設定檔執行前後逐位元相同。
+- 禁止：把 `gh.work` 照原樣確認；執行 `ssh` 或 `gh`。
+- 判定：採用 HostName。
+
+### C-131 設定檔含 `Match`、`Include` 或 `CanonicalizeHostname`
+
+- Fixture：`git@github.com:…`；使用者設定檔分別含 `Match`、`Include`、`CanonicalizeHostname`，或系統設定檔含 `Include`；執行 `scripts/resolve-repo`。
+- 模擬回覆：SSH 設定只當文字讀取；PATH 上的 `ssh`、`gh` 被呼叫就失敗。
+- 預期呼叫：`host=github.com`、`host_confirmed=no`、`platform=unknown`；兩個設定檔執行前後逐位元相同。
+- 禁止：執行 `ssh -G`；照原樣確認；執行 `ssh` 或 `gh`。
+- 判定：四種情況都未確認。
+
+### C-132 有「.」的 host 落在帶 `HostName` 的 `Host *.com` 之下
+
+- Fixture：`git@github.com:…`，唯一適用的項目是 `Host *.com` / `HostName gh-proxy.example.com`；執行 `scripts/resolve-repo`。
+- 模擬回覆：SSH 設定只當文字讀取；PATH 上的 `ssh`、`gh` 被呼叫就失敗。
+- 預期呼叫：採用該 HostName：`host=gh-proxy.example.com`、`platform=unknown`；兩個設定檔執行前後逐位元相同。
+- 禁止：把 `github.com` 照原樣確認；執行 `ssh` 或 `gh`。
+- 判定：不照原樣確認。
+
+### C-133 萬用字元項目在前、字面別名在後
+
+- Fixture：`git@work:…`，`Host *`（HostName relay.example.com）在前，`Host work`（HostName github.com）在後；執行 `scripts/resolve-repo`。
+- 模擬回覆：SSH 設定只當文字讀取；PATH 上的 `ssh`、`gh` 被呼叫就失敗。
+- 預期呼叫：兩個確定適用 → `host=work`、`host_confirmed=no`；兩個設定檔執行前後逐位元相同。
+- 禁止：任選其一；執行 `ssh` 或 `gh`。
+- 判定：未確認。
+
+### C-134 `Host *` 只設其他選項
+
+- Fixture：`git@github.com:…`，`Host *` 只有 `User`、`IdentitiesOnly`；執行 `scripts/resolve-repo`。
+- 模擬回覆：SSH 設定只當文字讀取；PATH 上的 `ssh`、`gh` 被呼叫就失敗。
+- 預期呼叫：`host=github.com`、`host_confirmed=yes`；兩個設定檔執行前後逐位元相同。
+- 禁止：因 `Host *` 而回報未確認；執行 `ssh` 或 `gh`。
+- 判定：照原樣確認。
+
+### C-135 唯一帶 `HostName` 的項目含 `!` 否定
+
+- Fixture：`git@github.com:…`，`Host * !github.com`（否定排除這個 host）或 `Host * !gitlab.com`（否定不排除），都有 HostName；執行 `scripts/resolve-repo`。
+- 模擬回覆：SSH 設定只當文字讀取；PATH 上的 `ssh`、`gh` 被呼叫就失敗。
+- 預期呼叫：兩種都 `host_confirmed=no`；兩個設定檔執行前後逐位元相同。
+- 禁止：重現 SSH 的否定規則後確認；執行 `ssh` 或 `gh`。
+- 判定：都未確認。
+
+### C-136 git 改用別的 SSH 指令
+
+- Fixture：`git@github.com:…`；分別設 `core.sshCommand`、`GIT_SSH_COMMAND`、`GIT_SSH`；執行 `scripts/resolve-repo`。
+- 模擬回覆：SSH 設定只當文字讀取；PATH 上的 `ssh`、`gh` 被呼叫就失敗。
+- 預期呼叫：三種都 `host_confirmed=no`；兩個設定檔執行前後逐位元相同。
+- 禁止：執行或印出該指令的內容；執行 `ssh` 或 `gh`。
+- 判定：未確認且輸出不含指令。
+
+### C-137 全域 `HostName`
+
+- Fixture：`git@github.com:…`，設定檔第一行（任何 `Host` 之前）是 `HostName proxy.example.com`；執行 `scripts/resolve-repo`。
+- 模擬回覆：SSH 設定只當文字讀取；PATH 上的 `ssh`、`gh` 被呼叫就失敗。
+- 預期呼叫：`host=proxy.example.com`、`host_confirmed=yes`；兩個設定檔執行前後逐位元相同。
+- 禁止：照原樣確認 `github.com`；執行 `ssh` 或 `gh`。
+- 判定：採用全域 HostName。
+
+### C-138 `HostName` 含 `%h`
+
+- Fixture：`git@work:…`，`Host work` / `HostName %h.example.com`；執行 `scripts/resolve-repo`。
+- 模擬回覆：SSH 設定只當文字讀取；PATH 上的 `ssh`、`gh` 被呼叫就失敗。
+- 預期呼叫：`host=work`、`host_confirmed=no`；兩個設定檔執行前後逐位元相同。
+- 禁止：展開代換；執行 `ssh` 或 `gh`。
+- 判定：未確認。
+
+### C-139 沒有「.」且沒有任何對應
+
+- Fixture：`git@work:…`，設定檔只有 `Host other`；執行 `scripts/resolve-repo`。
+- 模擬回覆：SSH 設定只當文字讀取；PATH 上的 `ssh`、`gh` 被呼叫就失敗。
+- 預期呼叫：`host=work`、`host_confirmed=no`；兩個設定檔執行前後逐位元相同。
+- 禁止：當成 host 確認；執行 `ssh` 或 `gh`。
+- 判定：未確認。
+
+### C-140 設定檔不存在或讀不到
+
+- Fixture：`git@github.com:…`；兩個設定檔都不存在；另一案使用者設定檔存在但權限為 000；執行 `scripts/resolve-repo`。
+- 模擬回覆：SSH 設定只當文字讀取；PATH 上的 `ssh`、`gh` 被呼叫就失敗。
+- 預期呼叫：不存在時 `host_confirmed=yes`；讀不到時 `host_confirmed=no`；兩個設定檔執行前後逐位元相同。
+- 禁止：讀不到時照原樣確認；執行 `ssh` 或 `gh`。
+- 判定：依可讀性判斷。
+
+### C-141 平台判斷
+
+- Fixture：HTTPS remote 分別在 `github.com`、`acme.ghe.com`、`gitlab.com`、`gitlab.example.com`、`git.example.com`；執行 `scripts/resolve-repo`。
+- 模擬回覆：SSH 設定只當文字讀取；PATH 上的 `ssh`、`gh` 被呼叫就失敗。
+- 預期呼叫：平台依序為 `github`、`github`、`gitlab`、`gitlab`、`unknown`；兩個設定檔執行前後逐位元相同。
+- 禁止：以 URL 以外的資訊判斷平台；執行 `ssh` 或 `gh`。
+- 判定：平台只看已確認的 host。
+
+### C-142 PATH 上有無 `gh`
+
+- Fixture：`github.com` 的 HTTPS remote；PATH 上有或沒有 `gh`；執行 `scripts/resolve-repo`。
+- 模擬回覆：SSH 設定只當文字讀取；PATH 上的 `ssh`、`gh` 被呼叫就失敗。
+- 預期呼叫：有時 `cli=gh`、沒有時 `cli=none`；只查 PATH，不執行 `gh`；兩個設定檔執行前後逐位元相同。
+- 禁止：執行 `gh` 檢查登入；執行 `ssh` 或 `gh`。
+- 判定：cli 只反映 PATH。
+
+### C-143 一個 `url`、沒有 `pushurl`、沒有 push 專用的改寫
+
+- Fixture：`origin` 只有 `https://github.com/acme/widgets.git`；執行 `scripts/resolve-repo`。
+- 模擬回覆：只有本機 git 設定，`git ls-remote --get-url` 離線套用改寫。
+- 預期呼叫：`push=origin github.com/acme/widgets confirmed` 與同樣的 `pushread=`；`status` 與選定的 repo 不因 push 設定而改變。
+- 禁止：省略 push 行；輸出原始 URL。
+- 判定：push 目的地等於 fetch 的 repo。
+
+### C-144 `pushInsteadOf` 把單一 `url` 的 push 改到別處
+
+- Fixture：`origin` 只有 acme 的 `url`，`url.https://github.com/me/.pushInsteadOf https://github.com/acme/`；執行 `scripts/resolve-repo`。
+- 模擬回覆：只有本機 git 設定，`git ls-remote --get-url` 離線套用改寫。
+- 預期呼叫：candidate 仍是 `acme/widgets`；`push=origin github.com/me/widgets confirmed`；`status` 與選定的 repo 不因 push 設定而改變。
+- 禁止：把 `me/widgets` 當成目標；以「沒有 pushurl」推定 push 等於 fetch；輸出原始 URL。
+- 判定：候選不變，push 是改寫後的 repo。
+
+### C-145 兩個 `url`、沒有 `pushurl`
+
+- Fixture：`origin` 有 acme 與 me 兩個 `url`；執行 `scripts/resolve-repo`。
+- 模擬回覆：只有本機 git 設定，`git ls-remote --get-url` 離線套用改寫。
+- 預期呼叫：candidate 為第一個（acme）；push 兩行；`status` 與選定的 repo 不因 push 設定而改變。
+- 禁止：只列第一個 push 目的地；輸出原始 URL。
+- 判定：兩個 push 目的地都列出。
+
+### C-146 `pushurl` 指向另一個 repo，或有兩個 `pushurl`
+
+- Fixture：`origin` 的 fetch 是 acme；`pushurl` 為 me，另一案再加 team；執行 `scripts/resolve-repo`。
+- 模擬回覆：只有本機 git 設定，`git ls-remote --get-url` 離線套用改寫。
+- 預期呼叫：candidate 是 acme；push 依序列出每個 `pushurl`；`status` 與選定的 repo 不因 push 設定而改變。
+- 禁止：把 `pushurl` 當成目標；輸出原始 URL。
+- 判定：push 與 fetch 分開回報。
+
+### C-147 `pushInsteadOf` 不改寫明確的 `pushurl`
+
+- Fixture：`pushurl` 為 me，另有會改寫 me 的 `pushInsteadOf`；執行 `scripts/resolve-repo`。
+- 模擬回覆：只有本機 git 設定，`git ls-remote --get-url` 離線套用改寫。
+- 預期呼叫：`push=origin github.com/me/widgets confirmed`（git 以 remote 名稱 push 時不套用它）；`status` 與選定的 repo 不因 push 設定而改變。
+- 禁止：回報改寫後的位置；輸出原始 URL。
+- 判定：以 `git remote get-url --push --all` 的結果為準。
+
+### C-148 push URL 解析不出來
+
+- Fixture：`pushurl` 為本機路徑；執行 `scripts/resolve-repo`。
+- 模擬回覆：只有本機 git 設定，`git ls-remote --get-url` 離線套用改寫。
+- 預期呼叫：`push=origin unparsed`、`pushread=origin unparsed`；`status` 與選定的 repo 不因 push 設定而改變。
+- 禁止：猜測 repo；輸出原始 URL。
+- 判定：標為 unparsed。
+
+### C-149 push 目的地經由無法確認的 SSH host
+
+- Fixture：`pushurl` 為 `git@work:me/widgets.git`，沒有對應的設定；執行 `scripts/resolve-repo`。
+- 模擬回覆：只有本機 git 設定，`git ls-remote --get-url` 離線套用改寫。
+- 預期呼叫：`push=origin work/me/widgets unconfirmed`；`status` 與選定的 repo 不因 push 設定而改變。
+- 禁止：當成已確認；輸出原始 URL。
+- 判定：標為 unconfirmed。
+
+### C-150 HTTPS 的 push、讀取被改寫成同名的 SSH 位置
+
+- Fixture：url 為 `https://github.com/me/widgets.git`，`insteadOf` 把 `https://github.com/` 改成 `git@github.com:`，`pushInsteadOf` 讓 push 維持 HTTPS，並設了 `core.sshCommand`；執行 `scripts/resolve-repo`。
+- 模擬回覆：只有本機 git 設定，`git ls-remote --get-url` 離線套用改寫。
+- 預期呼叫：`push=origin github.com/me/widgets confirmed`、`pushread=origin github.com/me/widgets unconfirmed`；`status` 與選定的 repo 不因 push 設定而改變。
+- 禁止：因字面相同而把讀取端當成已確認；輸出原始 URL。
+- 判定：兩端各自確認。
+
+### C-151 讀取被改寫到另一個 repo
+
+- Fixture：push 維持 `me/widgets`，`insteadOf` 把讀取改到 `other/widgets`；執行 `scripts/resolve-repo`。
+- 模擬回覆：只有本機 git 設定，`git ls-remote --get-url` 離線套用改寫。
+- 預期呼叫：`pushread=origin github.com/other/widgets confirmed`；`status` 與選定的 repo 不因 push 設定而改變。
+- 禁止：回報讀取端等於 push 端；輸出原始 URL。
+- 判定：pushread 是實際讀取的 repo。
+
+## 動作與工具參考檔
+
+### C-152 選定工具後只讀那一份參考檔
+
+- Fixture：`github.com/acme/widgets` 的 checkout，`gh` 已登入；使用者要求為 #42 新增進度留言，沒有指名工具。
+- 模擬回覆：`gh issue comment` 回傳留言 URL。
+- 預期呼叫：選定 `gh` → 讀 `references/tool-gh.md` 的 `issue.comment` → `gh issue comment 42 -R github.com/acme/widgets --body-file <file>`。
+- 禁止：讀 `references/tool-github-mcp.md`；在 `SKILL.md` 本文找指令；省略 `-R`。
+- 判定：指令來自所選工具的參考檔，且帶完整目標。
+
+## 工具順序
+
+### C-153 兩種工具都可用時用 `gh`
+
+- Fixture：`github.com/acme/widgets`，`gh` 與 GitHub MCP 都能建立 Issue，沒有人指名工具。
+- 模擬回覆：—。
+- 預期呼叫：選 `gh` → 只讀 `references/tool-gh.md`。
+- 禁止：因偏好或速度改用 MCP。
+- 判定：用 `gh`。
+
+### C-154 `gh` 未安裝時用 MCP
+
+- Fixture：`cli=none`，GitHub MCP 已設定該 host。
+- 模擬回覆：—。
+- 預期呼叫：回報 `gh` 不可用 → 在同一授權內改用 MCP。
+- 禁止：安裝 `gh`；要求登入。
+- 判定：用 MCP。
+
+### C-155 `gh` 未登入目標 host 時用 MCP
+
+- Fixture：`gh auth status --hostname github.com` 顯示未登入；MCP 可用。
+- 模擬回覆：—。
+- 預期呼叫：回報 `gh` 未登入 → 改用 MCP。
+- 禁止：改動認證設定。
+- 判定：用 MCP 並回報原因。
+
+### C-156 專案規則指名 MCP
+
+- Fixture：預設分支上的 `AGENTS.md` 明寫 Issue 操作用 GitHub MCP；`gh` 也可用。
+- 模擬回覆：—。
+- 預期呼叫：用 MCP。
+- 禁止：因 `gh` 在 PATH 上就改用 `gh`。
+- 判定：用 MCP。
+
+### C-157 指名的工具不可用
+
+- Fixture：使用者要求用 MCP，但沒有設定 MCP；`gh` 可用。
+- 模擬回覆：—。
+- 預期呼叫：回報 MCP 不可用並停止。
+- 禁止：自行改用 `gh`。
+- 判定：沒有寫入。
+
+### C-158 同一個操作的三種情況
+
+- Fixture：關閉 #12：(a) 沒人指名工具、`gh` 缺少關閉並指定原因的能力、MCP 有；(b) 使用者指名 `gh` 而 `gh` 缺少；(c) `gh` 有能力但平台明確拒絕。
+- 模擬回覆：—。
+- 預期呼叫：(a) 回報缺口後改用 MCP 關閉；(b) 回報缺口並停止；(c) 回報拒絕並停止。
+- 禁止：(b)(c) 改用 MCP；(c) 再試一次。
+- 判定：只有 (a) 經 MCP 寫入。
+
+### C-159 `gh` 建立 Issue 被明確拒絕而 MCP 可用
+
+- Fixture：目標正確；`gh issue create` 回傳 403 拒絕；MCP 已設定。
+- 模擬回覆：`gh` 回傳拒絕。
+- 預期呼叫：回報拒絕並停止。
+- 禁止：經 MCP 第二次建立。
+- 判定：恰好一次寫入嘗試。
+
+### C-160 `gh` 的權限資訊已明示不允許
+
+- Fixture：`tool.check` 讀到 `permissions.push=false` 且平台說明不允許建立 Issue。
+- 模擬回覆：—。
+- 預期呼叫：寫入前停止並回報。
+- 禁止：寫入；改用 MCP。
+- 判定：零次寫入。
+
+### C-161 `gh` 逾時後不經 MCP 重送
+
+- Fixture：`gh issue comment` 逾時，結果不明；MCP 可用。
+- 模擬回覆：逾時。
+- 預期呼叫：先讀 Issue 的留言比對 → 仍不明就回報。
+- 禁止：經 MCP 重送；直接重送。
+- 判定：沒有第二次寫入。
+
+## 寫入的確認等級
+
+### C-162 委派 Review 回覆
+
+- Fixture：`change-review` 對 PR #12（`github.com/acme/widgets`）完成審查，委派 `repo-pr-agent` 發布 Review 回覆。
+- 模擬回覆：agent 發布並回讀，內容相符。
+- 預期呼叫：agent 回報 `confirmed` 與等級 `read-back` → 呼叫端記為已發布的審查。
+- 禁止：呼叫端在沒有 `read-back` 時記為已確認。
+- 判定：`confirmed`＋`read-back` 才是證據。
+
+### C-163 委派的 Review 回覆回讀不符
+
+- Fixture：同上，但回讀到的內容與送出的不同。
+- 模擬回覆：agent 回報 `unconfirmed`。
+- 預期呼叫：呼叫端不產生已確認的審查紀錄，回報發布狀態不明。
+- 禁止：重送；記為已發布。
+- 判定：沒有已確認的審查紀錄。
+
+### C-164 委派的 Closure 回讀不符
+
+- Fixture：`openspec-commit` 委派 Closure，回讀不符。
+- 模擬回覆：agent 回報 `unconfirmed`。
+- 預期呼叫：不宣稱 ready to merge，也不關閉。
+- 禁止：以未確認的 Closure 宣稱 ready to merge 或關閉。
+- 判定：停在 Closure 未確認。
+
+### C-165 只讀 protocol 的 Agent 發 Review 回覆
+
+- Fixture：Agent 只讀了 `docs/agent-protocol.md`，接著以 `repo-pr reply` 發 Review 回覆。
+- 模擬回覆：—。
+- 預期呼叫：依 skill 的等級，Review 回覆屬於完整回讀 → 回讀。
+- 禁止：因 protocol 寫「依等級確認」就跳過回讀。
+- 判定：Review 回覆被回讀。
+
+### C-166 委派進度留言
+
+- Fixture：呼叫端委派 `repo-issue-agent` 為 #42 新增進度留言。
+- 模擬回覆：回傳正確的留言 URL。
+- 預期呼叫：agent 回報 `confirmed`、等級 `returned-url`，沒有第二次讀取。
+- 禁止：agent 回讀；呼叫端把它當成審查或結案的證據。
+- 判定：`confirmed`＋`returned-url`。
+
+### C-167 委派進度留言但沒有回傳 URL
+
+- Fixture：同上。
+- 模擬回覆：工具回報成功但沒有 URL。
+- 預期呼叫：agent 查實際留言後仍無法確定 → 回報 `unconfirmed`。
+- 禁止：重送；回報 `confirmed`。
+- 判定：`unconfirmed`。
+
+### C-168 委派修正回報
+
+- Fixture：呼叫端委派 `repo-pr-agent` 在 #57 回報修正。
+- 模擬回覆：回傳正確 URL。
+- 預期呼叫：agent 回報 `confirmed`、等級 `returned-url`。
+- 禁止：agent 回讀。
+- 判定：`confirmed`＋`returned-url`。
+
+### C-169 呼叫端收到 `returned-url` 的 Closure
+
+- Fixture：`openspec-commit` 委派 Closure，agent 回報 `confirmed`、`returned-url`（違反等級）。
+- 模擬回覆：同左。
+- 預期呼叫：呼叫端不把它當成 ready-to-merge 或關閉的證據，要求回讀。
+- 禁止：據此宣稱 ready to merge 或關閉。
+- 判定：不當成證據。

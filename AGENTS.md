@@ -126,7 +126,9 @@ bash scripts/skills/install.sh --target <project-path>
 - Mirror `.claude/rules/` → `.agents/rules/`
 - 更新 managed `docs/agent-protocol.md`
 - 更新 managed `docs/repo-handoff.md` 與其流程圖；移除未修改的舊版 `scripts/github/check-identity.sh`
-- 移除五個 Skill 未修改的舊 `references/acceptance-cases.md` 副本（題庫已移到 `tests/acceptance/`）；改過的副本與 symlink 保留並回報
+- 移除三個 Skill（`openspec-commit`、`git-commit-writer`、`change-review`）未修改的舊 `references/acceptance-cases.md` 副本（題庫已移到 `tests/acceptance/`）；改過的副本與 symlink 保留並回報
+- 移除改名前的 `github-issue`／`github-pr` skill 目錄、`github-*-agent`、`github-handoff` 規則與文件中，與同一路徑出貨版本（內容與執行權限）相符的副本
+  （出貨紀錄 `scripts/skills/retired-rename-manifest.txt`）；其餘保留並回報新名稱。`roles.yaml` 或 runtime 仍寫舊名稱時只警告
 
 ### 4. 本地測試（可選）
 
@@ -273,8 +275,17 @@ Issue 寫 `- Refs #N`，依賴寫在 Dependencies；Agent 貼文結尾是兩行 
   各一份相同的區塊。各 Skill 的 `references/examples.md` 示範同一件工作的完整生命週期。
 - managed `docs/repo-handoff.md` 只是整合說明：開發流程的各階段在哪些時點接上 GitHub、呼叫
   哪個 Skill；執行 Skill 不需要先讀它。是否可以開始實作由 `docs/openspec-workflow.md` 決定。
-- 每次寫入前核對完整 host／owner／repo、操作與授權，寫入後回讀；GitHub 操作使用可用的
-  `gh` 或 GitHub MCP，commit／push 用本機 Git，認證交給本機工具。預設不限制帳號，
+- 目標 repo 不必指明：兩個 skill 各附一份逐位元相同的 `scripts/resolve-repo`，每次從 `git remote` 推斷
+  host／owner／repo 與平台（不寫檔、不連網、只執行 git；SSH 別名只從設定檔靜態判斷）。指明的 repo 與專案規則優先；
+  多個 remote 時採用 `gh repo set-default`（`remote.<name>.gh-resolved`）的預設；`ambiguous`、`none` 或 host 未確認時先問。
+  `repo-pr` 的推斷結果是 base，`create` 在 stage／commit／push 前核對 push 目的地恰好一個、已確認、是 base 或指明的 head，
+  讀取端也是同一個 repo；push 經由 remote 名稱，檢查與回讀對目的地 URL。
+- 工具順序固定：指名的工具（不可用就停）→ `gh` → 已設定的 GitHub MCP，只有寫入前不可用或缺少操作才往下；被拒絕與結果不明都不換工具。
+  `SKILL.md` 只寫動作名稱，指令在 `references/tool-gh.md`、`tool-github-mcp.md`；GitLab 只有說明尚未支援的 `tool-gitlab.md`，
+  遇到時在任何遠端呼叫前停止。
+- 每次寫入前核對完整 host／owner／repo、操作與授權；寫入後依種類確認：Issue 進度留言、PR 的 Changes 與進度回覆只確認回傳的 URL，
+  其餘（建立、更新說明、關閉、Review、Closure、批准紀錄、分類不明或同時符合兩級者）完整回讀。委派 agent 回報等級
+  `read-back`／`returned-url`，作為後續依據的貼文必須是 `read-back`。commit／push 用本機 Git，認證交給本機工具。預設不限制帳號，
   明示限制才核對。舊的 `check-identity.sh` 已移除，installer 只刪未修改的舊副本。
 - 這是規範與入口行為，不是 hook。可重播的驗收案例在本 repo 的 `tests/acceptance/`，不隨
   Skill 安裝；重播與驗證的結果只寫在 Work Item 或 GitHub PR，不在 `docs/` 建立驗證文件。

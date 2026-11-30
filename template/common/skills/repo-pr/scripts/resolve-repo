@@ -1,0 +1,254 @@
+#!/usr/bin/env bash
+# resolve-repo [--remote <name>] — report the target host, owner, repository and platform of
+# this checkout from its git remotes. Computed on every run: nothing is written, nothing is
+# contacted, no credential is read, and no program other than git is started (the SSH
+# configuration is read as text; ssh -G is never run because it can execute Match exec).
+#
+# Output: key=value lines — status, reason, host, host_confirmed, owner, repo, platform, remote,
+# source, cli — then one candidate= line per remote, then push= / pushread= lines per push
+# destination. Only host/owner/repo derived from a URL is printed, never the URL itself.
+# Exit: 0 resolved, 2 ambiguous, 3 none.
+#
+# The SSH configuration files read are $RESOLVE_REPO_SSH_CONFIG (default ~/.ssh/config) and
+# $RESOLVE_REPO_SSH_SYSTEM_CONFIG (default /etc/ssh/ssh_config).
+# This file is byte-identical in the repo-issue and repo-pr skills.
+set -u
+set -f   # no pathname expansion: SSH Host patterns such as * are matched, never expanded
+export LC_ALL=C
+
+want_remote=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --remote) [[ $# -ge 2 ]] || { echo "usage: resolve-repo [--remote <name>]" >&2; exit 64; }; want_remote="$2"; shift 2 ;;
+    --remote=*) want_remote="${1#--remote=}"; shift ;;
+    *) echo "usage: resolve-repo [--remote <name>]" >&2; exit 64 ;;
+  esac
+done
+
+# lower <s>: ASCII lower case in pure bash (bash 3.2 has no ${s,,}; tr would be another program).
+lower() {
+  local s="$1" out="" c i U=ABCDEFGHIJKLMNOPQRSTUVWXYZ L=abcdefghijklmnopqrstuvwxyz pre
+  for (( i = 0; i < ${#s}; i++ )); do
+    c="${s:i:1}"
+    case "$c" in
+      [A-Z]) pre="${U%%"$c"*}"; out="$out${L:${#pre}:1}" ;;
+      *) out="$out$c" ;;
+    esac
+  done
+  printf '%s' "$out"
+}
+
+# parse_url <url>: sets P_HOST P_OWNER P_REPO P_SSH (yes|no); fails when the URL is not one of
+# https://host/owner/repo, ssh://[user@]host[:port]/owner/repo, [user@]host:owner/repo.
+parse_url() {
+  local url="$1" rest path
+  P_HOST="" P_OWNER="" P_REPO="" P_SSH=no
+  if [[ "$url" =~ ^([A-Za-z][A-Za-z0-9+.-]*)://([^/]*)(/.*)?$ ]]; then
+    local scheme; scheme="$(lower "${BASH_REMATCH[1]}")"
+    rest="${BASH_REMATCH[2]}"; path="${BASH_REMATCH[3]}"
+    case "$scheme" in
+      https|http) P_SSH=no ;;
+      ssh|git+ssh|ssh+git) P_SSH=yes ;;
+      *) return 1 ;;
+    esac
+    rest="${rest##*@}"                     # drop user[:secret]@
+    [[ "$rest" == \[* ]] && return 1       # bracketed IPv6 hosts are not handled
+    P_HOST="${rest%%:*}"                   # drop :port
+  elif [[ "$url" =~ ^(([^@/:]+)@)?([^/:]+):(.+)$ ]]; then
+    P_SSH=yes; P_HOST="${BASH_REMATCH[3]}"; path="${BASH_REMATCH[4]}"
+  else
+    return 1
+  fi
+  P_HOST="$(lower "$P_HOST")"
+  [[ -n "$P_HOST" ]] || return 1
+  path="${path#/}"; path="${path%/}"; path="${path%.git}"
+  [[ "$path" == */* ]] || return 1
+  P_REPO="${path##*/}"; P_OWNER="${path%/*}"
+  [[ -n "$P_REPO" && -n "$P_OWNER" && "$P_OWNER" != /* && "$P_OWNER" != */ && "$P_OWNER" != *//* ]] || return 1
+  return 0
+}
+
+# The SSH configuration, read once as text. SSH_BLOCKED=1 when anything could change the host in a
+# way this script does not reproduce: git replaces the SSH command, a file exists but cannot be
+# read, or a file uses Match, Include or CanonicalizeHostname. E_PATS/E_HN hold every HostName with
+# the Host patterns it sits under ("" for a HostName before any Host line).
+SSH_LOADED=0 SSH_BLOCKED=0 E_PATS=() E_HN=()
+load_ssh_config() {
+  [[ $SSH_LOADED -eq 1 ]] && return 0
+  SSH_LOADED=1
+  if [[ -n "$(git config --get core.sshCommand 2>/dev/null)" || -n "${GIT_SSH_COMMAND:-}" || -n "${GIT_SSH:-}" ]]; then
+    SSH_BLOCKED=1; return 0
+  fi
+  local f line kw val pats
+  for f in "${RESOLVE_REPO_SSH_CONFIG:-${HOME:-}/.ssh/config}" "${RESOLVE_REPO_SSH_SYSTEM_CONFIG:-/etc/ssh/ssh_config}"; do
+    [[ -e "$f" ]] || continue
+    if [[ ! -r "$f" || ! -f "$f" ]]; then SSH_BLOCKED=1; return 0; fi
+    pats=""
+    while IFS= read -r line || [[ -n "$line" ]]; do
+      line="${line#"${line%%[![:space:]]*}"}"
+      [[ -z "$line" || "$line" == \#* ]] && continue
+      if [[ "$line" =~ ^([A-Za-z]+)[[:space:]]*=?[[:space:]]*(.*)$ ]]; then
+        kw="$(lower "${BASH_REMATCH[1]}")" val="${BASH_REMATCH[2]}"
+      else
+        continue
+      fi
+      val="${val%"${val##*[![:space:]]}"}"; val="${val#\"}"; val="${val%\"}"
+      case "$kw" in
+        match|include|canonicalizehostname) SSH_BLOCKED=1; return 0 ;;
+        host) pats="$(lower "$val")"; [[ -n "$pats" ]] || pats=" " ;;
+        hostname) E_PATS+=("$pats"); E_HN+=("$val") ;;
+      esac
+    done < "$f"
+  done
+}
+
+# confirm_host: sets C_HOST and C_OK (yes|no) for P_HOST over P_SSH. A host reached over HTTPS is
+# confirmed as written. Over SSH it is confirmed only when no entry possibly applies and either no
+# entry with a HostName applies (a dotted host stays as written) or exactly one certainly does and
+# its HostName has no % token. An entry with any negated pattern only possibly applies.
+confirm_host() {
+  C_HOST="$P_HOST" C_OK=yes
+  [[ "$P_SSH" == yes ]] || return 0
+  load_ssh_config
+  if [[ $SSH_BLOCKED -eq 1 ]]; then C_OK=no; return 0; fi
+  local k pat certain=0 possible=0 hn="" applies
+  for k in "${!E_HN[@]}"; do
+    if [[ -z "${E_PATS[$k]}" ]]; then certain=$((certain + 1)); hn="${E_HN[$k]}"; continue; fi
+    if [[ " ${E_PATS[$k]} " == *" !"* ]]; then possible=$((possible + 1)); continue; fi
+    applies=0
+    for pat in ${E_PATS[$k]}; do
+      # shellcheck disable=SC2053  # the SSH pattern is matched as a glob on purpose
+      [[ "$P_HOST" == $pat ]] && applies=1
+    done
+    if [[ $applies -eq 1 ]]; then certain=$((certain + 1)); hn="${E_HN[$k]}"; fi
+  done
+  if [[ $possible -gt 0 ]]; then C_OK=no
+  elif [[ $certain -eq 0 ]]; then [[ "$P_HOST" == *.* ]] || C_OK=no
+  elif [[ $certain -eq 1 && "$hn" != *%* && -n "$hn" ]]; then C_HOST="$(lower "$hn")"
+  else C_OK=no; fi
+}
+
+platform_of() {  # $1 host, $2 confirmed
+  local h="$1"
+  if [[ "$2" != yes ]]; then echo unknown
+  elif [[ "$h" == github.com || "$h" == *.ghe.com ]]; then echo github
+  elif [[ "$h" == gitlab.com || "$h" == gitlab.* ]]; then echo gitlab
+  else echo unknown; fi
+}
+
+# describe <url>: sets D_KEY (host/owner/repo), D_HOST, D_OWNER, D_REPO, D_OK, D_PLATFORM; fails when unparsed.
+describe() {
+  parse_url "$1" || return 1
+  confirm_host
+  D_HOST="$C_HOST" D_OWNER="$P_OWNER" D_REPO="$P_REPO" D_OK="$C_OK"
+  D_KEY="$D_HOST/$D_OWNER/$D_REPO"
+  D_PLATFORM="$(platform_of "$D_HOST" "$D_OK")"
+}
+
+push_line() {  # key remote url
+  if [[ -n "$3" ]] && describe "$3"; then
+    printf '%s=%s %s %s\n' "$1" "$2" "$D_KEY" "$( [[ "$D_OK" == yes ]] && echo confirmed || echo unconfirmed )"
+  else
+    printf '%s=%s unparsed\n' "$1" "$2"
+  fi
+}
+
+emit() {  # status reason [index of the chosen remote] [source]
+  local st="$1" rs="$2" i="${3:-}" src="${4:-}" cli=""
+  local h="" hc="" o="" r="" pf="" rm=""
+  if [[ -n "$i" ]]; then
+    h="${R_HOST[$i]}" hc="${R_OK[$i]}" o="${R_OWNER[$i]}" r="${R_REPO[$i]}" pf="${R_PLATFORM[$i]}" rm="${REMOTES[$i]}"
+    case "$pf" in
+      github|unknown) if type -P gh >/dev/null 2>&1; then cli=gh; else cli=none; fi ;;
+      *) cli=none ;;
+    esac
+  fi
+  printf 'status=%s\nreason=%s\nhost=%s\nhost_confirmed=%s\nowner=%s\nrepo=%s\nplatform=%s\nremote=%s\nsource=%s\ncli=%s\n' \
+    "$st" "$rs" "$h" "$hc" "$o" "$r" "$pf" "$rm" "$src" "$cli"
+  local k
+  for k in "${!REMOTES[@]}"; do
+    if [[ -n "${R_KEY[$k]}" ]]; then
+      printf 'candidate=%s %s %s %s\n' "${REMOTES[$k]}" "${R_KEY[$k]}" "${R_PLATFORM[$k]}" "$( [[ "${R_OK[$k]}" == yes ]] && echo confirmed || echo unconfirmed )"
+    else
+      printf 'candidate=%s unparsed\n' "${REMOTES[$k]}"
+    fi
+  done
+  # Push destinations: every URL git pushes to by remote name (pushurl, every url, pushInsteadOf
+  # already applied), each followed by where git reads that URL from after insteadOf.
+  local pu ru
+  for k in "${!REMOTES[@]}"; do
+    while IFS= read -r pu; do
+      [[ -n "$pu" ]] || continue
+      push_line push "${REMOTES[$k]}" "$pu"
+      ru="$(git ls-remote --get-url "$pu" 2>/dev/null)" || ru=""
+      push_line pushread "${REMOTES[$k]}" "$ru"
+    done < <(git remote get-url --push --all "${REMOTES[$k]}" 2>/dev/null)
+  done
+  case "$st" in resolved) exit 0 ;; ambiguous) exit 2 ;; *) exit 3 ;; esac
+}
+
+REMOTES=()
+if ! git rev-parse --git-dir >/dev/null 2>&1; then emit none not-a-repository; fi
+while IFS= read -r name; do [[ -n "$name" ]] && REMOTES+=("$name"); done < <(git remote 2>/dev/null)
+R_KEY=() R_HOST=() R_OWNER=() R_REPO=() R_OK=() R_PLATFORM=()
+parsed=0
+for i in "${!REMOTES[@]}"; do
+  R_KEY[i]="" R_HOST[i]="" R_OWNER[i]="" R_REPO[i]="" R_OK[i]="" R_PLATFORM[i]=""
+  url="$(git remote get-url "${REMOTES[$i]}" 2>/dev/null)" || url=""
+  if [[ -n "$url" ]] && describe "$url"; then
+    R_KEY[i]="$D_KEY" R_HOST[i]="$D_HOST" R_OWNER[i]="$D_OWNER" R_REPO[i]="$D_REPO" R_OK[i]="$D_OK" R_PLATFORM[i]="$D_PLATFORM"
+    parsed=$((parsed + 1))
+  fi
+done
+
+# 1. A named remote is used as named, never replaced by another.
+if [[ -n "$want_remote" ]]; then
+  for i in "${!REMOTES[@]}"; do
+    if [[ "${REMOTES[$i]}" == "$want_remote" ]]; then
+      [[ -n "${R_KEY[$i]}" ]] && emit resolved "" "$i" named
+      emit none unparsed
+    fi
+  done
+  emit none unknown-remote
+fi
+[[ ${#REMOTES[@]} -gt 0 ]] || emit none no-remote
+# 2–3. Nothing parsed, or only some parsed.
+[[ $parsed -gt 0 ]] || emit none unparsed
+[[ $parsed -eq ${#REMOTES[@]} ]] || emit ambiguous unparsed-remote
+# 4. One repository behind every remote; any default record is irrelevant.
+first_key="${R_KEY[0]}" same=1
+for i in "${!REMOTES[@]}"; do [[ "${R_KEY[$i]}" == "$first_key" ]] || same=0; done
+if [[ $same -eq 1 ]]; then
+  if [[ ${#REMOTES[@]} -eq 1 ]]; then emit resolved "" 0 single; else emit resolved "" 0 same-repo; fi
+fi
+# 5. Default records written by `gh repo set-default` (remote.<name>.gh-resolved): `base` names the
+# remote's own repository, HOST/OWNER/REPO must equal a candidate, OWNER/REPO must match exactly one.
+# A record matching no candidate, or of a form not recognised, counts as absent. No name or order is preferred.
+first_index_of() { local k; for k in "${!REMOTES[@]}"; do [[ "${R_KEY[$k]}" == "$1" ]] && { echo "$k"; return; }; done; }
+chosen="" conflict=0 notunique=0
+for i in "${!REMOTES[@]}"; do
+  while IFS= read -r val; do
+    [[ -n "$val" ]] || continue
+    target=""
+    if [[ "$val" == base ]]; then
+      target="${R_KEY[$i]}"
+    elif [[ "$val" =~ ^[^/[:space:]]+/[^/[:space:]]+/[^/[:space:]]+$ ]]; then
+      v="$(lower "$val")"
+      for k in "${!REMOTES[@]}"; do [[ "$(lower "${R_KEY[$k]}")" == "$v" ]] && target="${R_KEY[$k]}"; done
+    elif [[ "$val" =~ ^[^/[:space:]]+/[^/[:space:]]+$ ]]; then
+      v="$(lower "$val")" hits=""
+      for k in "${!REMOTES[@]}"; do
+        if [[ "$(lower "${R_OWNER[$k]}/${R_REPO[$k]}")" == "$v" && " $hits " != *" ${R_KEY[$k]} "* ]]; then hits="$hits ${R_KEY[$k]}"; fi
+      done
+      hits="${hits# }"
+      if [[ "$hits" == *" "* ]]; then notunique=1; else target="$hits"; fi
+    fi
+    [[ -n "$target" ]] || continue
+    if [[ -z "$chosen" ]]; then chosen="$target"; elif [[ "$chosen" != "$target" ]]; then conflict=1; fi
+  done < <(git config --get-all "remote.${REMOTES[$i]}.gh-resolved" 2>/dev/null)
+done
+[[ $conflict -eq 1 ]] && emit ambiguous conflicting-defaults
+[[ $notunique -eq 1 ]] && emit ambiguous default-not-unique
+[[ -n "$chosen" ]] && emit resolved "" "$(first_index_of "$chosen")" default
+# 6. Several repositories and nothing to choose between them.
+emit ambiguous several-repositories

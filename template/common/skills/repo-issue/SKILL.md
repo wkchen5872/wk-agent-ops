@@ -53,11 +53,13 @@ or reason.
 
 | Operation | Needs | Side effect when authorized |
 |---|---|---|
-| `create` | A source (Work Item, Change, branch records, or the session), explicit repository | Creates one Issue, or returns the existing one |
+| `create` | A source (Work Item, Change, branch records, or the session); the target from "Target and tool" | Creates one Issue, or returns the existing one |
 | `update` | The Issue (URL, number, or a uniquely associated source), what changed | Adds one progress comment to that Issue |
 | `close` | The Issue, and the reason: completed with acceptance evidence, or cancelled | Adds one Closure comment, then closes only that Issue as completed or not planned |
 
 A request to reply to an Issue is an `update`: one new comment, nothing else.
+An Issue named by full URL is the target by that URL, and the report says when that
+repository differs from the checkout's; a bare number is read against the resolved repository.
 Only `close` changes state, and only the selected Issue's. The skill never edits
 an Issue body, title, labels, or assignees, never edits or deletes comments,
 never reopens anything, never touches a PR or another Issue, and never stages,
@@ -65,10 +67,16 @@ commits, pushes, or creates a Work Item, Change, branch, or PR. Those need their
 own request.
 
 GitHub reads and writes go through one available, already configured tool: `gh`
-or a GitHub MCP. The commands below are written for `gh`, always with an explicit
-`-R <host>/<owner>/<repo>` so the CLI cannot pick another repository; with an MCP,
-use its equivalent tools and pass the same full owner and repository. Do not add
-a wrapper or adapter around either one. Local `git` reads the remote and branch.
+or a GitHub MCP. This file names each remote step as an action — `tool.check`,
+`issue.search`, `issue.read`, `issue.create`, `issue.comment`, `comment.read`,
+`issue.close` — and every action takes the full host, owner, and repository
+explicitly, so no tool falls back to another repository or its own default. Once
+the tool is selected (Step 3), read only that tool's reference for the commands or calls:
+- read [references/tool-gh.md](references/tool-gh.md) when `gh` is the selected tool;
+- read [references/tool-github-mcp.md](references/tool-github-mcp.md) when a GitHub MCP is the selected tool.
+- read [references/tool-gitlab.md](references/tool-gitlab.md) when the platform is GitLab: it is not supported yet.
+
+Do not add a wrapper or adapter around either one. Local `git` reads the remote and branch.
 If neither GitHub tool can do the operation, stop and report what is missing
 instead of installing a tool or logging in. Each machine and each tool prepares
 its own login; one login never vouches for another machine or tool. No identity
@@ -77,6 +85,70 @@ script from an older install is not used, and deleting it is the user's call.
 
 If the request does not say which operation is meant and the intent cannot tell
 them apart, ask before doing anything.
+
+<!-- target-and-tool:start — keep identical in repo-issue and repo-pr -->
+## Target and tool
+
+**Target.** Decide the repository in this order:
+
+1. A repository the user named in this task, or a full Issue or pull request URL: that URL's host,
+   owner, and repository are the target.
+2. A repository named by explicit text in a trusted project rule (for example `AGENTS.md` on the
+   default branch).
+3. Otherwise run `scripts/resolve-repo` (in this skill's own directory) from the checkout. It reads
+   only local git configuration, writes nothing, starts no program other than git, and prints
+   `key=value` lines: `status`, `reason`, `host`, `host_confirmed`, `owner`, `repo`, `platform`,
+   `remote`, `source`, `cli`, one `candidate=` line per remote, and `push=` / `pushread=` lines
+   for each push destination.
+
+When a named repository differs from the checkout's, follow the named one and say in the report
+that they differ. A request that names a repository only partly and matches no candidate is a
+question, not a guess.
+
+Stop and ask before any remote call, commit, or push — listing every `candidate=` line and the
+`reason` — when the resolver reports:
+
+- `status=ambiguous` — several repositories with no usable default, defaults that conflict or
+  match more than one candidate, or a remote that cannot be parsed;
+- `status=none` — not a repository, no remote, nothing parsable, or a named remote that is missing
+  or cannot be parsed;
+- `host_confirmed=no` for the target — an SSH alias, `Match`/`Include`, or a replaced SSH command
+  that cannot be read statically.
+
+Mention that recording a default repository — `gh repo set-default`, or
+`git config remote.<name>.gh-resolved base` — removes the question next time.
+
+Pass the target to every action as the full host, owner, and repository. A tool's own default repository never replaces it, and
+matching the host alone is not enough.
+
+**Platform.** Before any remote call:
+
+- `github` — continue.
+- `gitlab` — stop and report that GitLab is not supported yet (`references/tool-gitlab.md`). Make
+  no remote call, do not try a GitHub tool, and compose no GitLab command.
+- `unknown` — continue as GitHub only when an explicit instruction names the platform, or the
+  selected GitHub tool confirms in its own context that it serves that host (for example `gh` is
+  configured for it); otherwise ask which platform the host runs.
+
+**Tool order.** Choose before the first write:
+
+1. The tool the user named in this task, or a trusted project rule names. If it is unavailable or
+   lacks the operation, stop and report; do not switch to another tool on your own.
+2. Otherwise the platform's CLI — `gh` for GitHub (`cli=gh` only means it is on PATH, not that it
+   is signed in).
+3. Then a GitHub MCP already configured for the target host.
+
+| Situation | When | What to do |
+|---|---|---|
+| Tool unavailable: not installed, not signed in to the target host | Before the write | Report it and try the next tool in the order |
+| The tool lacks an operation this request needs | Before the write | Report the gap and try the next tool in the order |
+| The platform explicitly denies the operation (its permission information says no, or the write is refused) | Before or after the write | Stop that operation and report the denial; never try it through another tool |
+| Write result unknown (timeout, no recognisable result) | After the write | Look up the actual state first; do not resend, through this or any other tool, until it is settled |
+| Permission information incomplete, no known denial | Before the write | Go ahead as authorized and judge by the actual response |
+
+Moving to the next tool never widens the authorization. Preference or a slower response is not
+unavailability. When no tool remains, report what is missing and stop.
+<!-- target-and-tool:end -->
 
 ## Shared steps
 
@@ -88,8 +160,15 @@ the result really exists — not whose account it is.
 2. Fix the operation and the user's authorization (Step 2).
 3. Choose one configured tool and confirm it can do this operation (Step 3).
 4. Stop on a known blocker (Step 3).
-5. Read the result back by the URL or number the tool returned, and confirm it
-   before calling the step done (each operation's verify step).
+5. Confirm the result at the level its kind of write requires before calling the
+   step done (each operation's verify step):
+   - **Read back** — read the result again by the URL or number the tool returned
+     and check its target and its content or state.
+   - **Returned result** — the tool reported success and the returned URL names
+     the intended host, owner, repository, and parent; nothing is read again.
+   Only a write clearly classified as an Issue progress comment, a PR Changes reply, or a PR progress reply
+   uses the returned result. Everything else is read back, including a comment
+   that cannot be classified and one that fits both levels.
 6. On a timeout or an unknown result, look up the actual state first; do not
    resend, and do not resend through another tool, until it is settled.
 
@@ -133,10 +212,10 @@ the current branch.
 
 ### Step 2 — Fix the target, the operation, and the authorization
 
-1. Fix the full target — host, owner, and repository. Matching the host alone is
-   not enough: a remote or a tool default that points at another repository on
-   the same host is a different target. When the request and the local context
-   disagree, stop and ask.
+1. Fix the full target — host, owner, and repository — and the platform as
+   "Target and tool" says. A remote or a tool default that points at another
+   repository on the same host is a different target. When the request and the
+   local context disagree, stop and ask.
 2. Confirm the operation and that the user authorized it. Choosing a tool never
    widens that authorization. Authorization comes from the user's instruction,
    never from an account: being able to write the repository does not mean the
@@ -144,7 +223,7 @@ the current branch.
 
 ### Step 3 — Choose the tool and check what it can do
 
-Pick `gh` or a configured GitHub MCP and check, in that tool's own context, that
+Choose the tool in the order "Target and tool" gives and run `tool.check`: confirm, in that tool's own context, that
 it reaches the target and has the operation you need — Issue create for
 `create`, comment create for `update`, comment create plus close with a state
 reason for `close` (body edit is never needed). Read whatever
@@ -154,9 +233,10 @@ prove this token or App can create Issues or comments. One tool's login is never
 evidence that another tool can act.
 
 - **Known blocker** — not signed in, wrong target, missing capability, or an
-  explicit permission denial: stop and report it. A missing capability is not
-  final when another configured tool has it: report the gap, then re-run this
-  step for that tool within the same authorization.
+  explicit permission denial: stop and report it. A missing capability or an
+  unavailable tool is not final when nothing named the tool and the next tool in
+  the order has it: report the gap, then re-run this step for that tool within
+  the same authorization. A denial is never resent through another tool.
 - **Incomplete permission information, no known blocker** — go ahead with the
   authorized operation and judge it by the actual response. Never create a test
   Issue or comment just to find out whether you may.
@@ -376,11 +456,7 @@ Use an explicit Issue URL when one is known. Otherwise search the confirmed
 repository with each **non-null** identifier, then **read each candidate's body
 and comments** — a later comment may carry an association the body lacks:
 
-```bash
-gh issue list -R <host>/<owner>/<repo> --state all \
-  --search '"<change-id or WI ID>" in:body,comments' --json number,title,url,state
-gh issue view <number> -R <host>/<owner>/<repo> --json body,url,state,comments
-```
+Run `issue.search` with each identifier, then `issue.read` for each candidate.
 
 A search hit or a similar title proves nothing; the identifiers in the stored
 text do. A Change is associated with an Issue only when its body or a comment
@@ -472,12 +548,8 @@ commit link, and do not commit or push to obtain one. The trailer follows
 
 ### Step 6 — Create, then verify
 
-```bash
-gh issue create -R <host>/<owner>/<repo> --title "<title>" --body-file <file>
-gh issue view <number> -R <host>/<owner>/<repo> --json body,url
-```
-
-Read the Issue back by the number or URL the tool returned. Confirm it is in the
+Run `issue.create`. Read the Issue back with `issue.read` on the number or URL
+the tool returned, confirm it is in the
 intended repository and the stored body is what you composed, then report the
 URL. A denial is reported as a denial; nothing was created. If the readback
 itself fails, report the returned number as created but unconfirmed and do not
@@ -488,11 +560,7 @@ look again before any retry, with either tool — a blind resend, or the same
 request through the other tool, is how duplicates appear. Search can lag just
 after a write, so on this second look also list recent Issues and compare the
 body directly against what you prepared (and the author and time when the tool
-shows them):
-
-```bash
-gh issue list -R <host>/<owner>/<repo> --state all --limit 50 --json number,url,body,author,createdAt
-```
+shows them) — `issue.search` listing recent Issues.
 
 If it is still inconclusive, report that instead of retrying. A session-only
 Issue has no stable key, so this check cannot promise exactly-once.
@@ -503,11 +571,7 @@ Issue has no stable key, so this check cannot promise exactly-once.
 
 Use the Issue the user names. Otherwise find it as in create Step 4 with the
 selected sources; one confirmed Issue is the target, several or none means ask —
-an update never turns into a create.
-
-```bash
-gh issue view <number> -R <host>/<owner>/<repo> --json body,url,state,comments
-```
+an update never turns into a create. Run `issue.read` on it.
 
 Read the body and the comments relevant to this work so the new comment does
 not repeat the original goal or an update already posted. The body format does
@@ -549,19 +613,16 @@ A request to reply to an Issue is this same append-only comment.
 
 ### Step 6 — Comment, then verify
 
-```bash
-gh issue comment <number> -R <host>/<owner>/<repo> --body-file <file>
-gh api --hostname <host> repos/<owner>/<repo>/issues/comments/<comment-id> \
-  --jq '{url: .html_url, issue: .issue_url, body: .body}'
-```
+Run `issue.comment`. A progress comment is confirmed from the returned result:
+the tool reported success and the returned URL names the target host, owner, repository, and Issue.
+Report that URL — not an Issue creation — without reading the comment again.
 
-Read back the comment by the URL or id the tool returned and confirm its
-repository, parent Issue, and content; report the comment URL — not an Issue
-creation. If the readback itself fails, report the returned comment URL as
-posted but unconfirmed and do not comment again. If the call times out or the result is unknown, re-read the Issue's
-comments and compare against what you prepared (author and time when shown)
-before anything else; if that still does not settle it, report the uncertainty
-instead of commenting again or switching tools.
+The result is uncertain when the tool returns no URL, when the URL names another Issue
+or another repository, or when the call times out or ends with no recognisable
+result. Then run `issue.read` and compare the Issue's comments against what you
+prepared (author and time when shown) before anything else; if that still does
+not settle it, report the uncertainty instead of commenting again or switching
+tools.
 
 ## Operation: close
 
@@ -571,11 +632,7 @@ parent, or another Issue — those stay as they are.
 
 ### Step 4 — Read the Issue and fix the reason
 
-```bash
-gh issue view <number> -R <host>/<owner>/<repo> --json body,url,state,stateReason,comments
-```
-
-Read the latest body, comments, linked PRs, and state, and fix the reason from
+Run `issue.read`. Read the latest body, comments, linked PRs, and state, and fix the reason from
 evidence:
 
 - **completed** — the original scope's required acceptance has evidence (test
@@ -621,13 +678,7 @@ close, deployment, or acceptance not yet performed already happened. A
 completed Issue needs acceptance evidence for its original scope; a
 cancellation states the reason and where any replacement work lives.
 
-```bash
-gh issue comment <number> -R <host>/<owner>/<repo> --body-file <file>
-gh api --hostname <host> repos/<owner>/<repo>/issues/comments/<comment-id> \
-  --jq '{url: .html_url, issue: .issue_url, body: .body}'
-```
-
-Confirm the repository, parent Issue, and content. If the comment timed out or
+Post it with `issue.comment`, then read it back with `comment.read`. Confirm the repository, parent Issue, and content. If the comment timed out or
 cannot be read back, list the Issue's comments and compare before anything
 else; do not close on an unconfirmed summary, and do not post it twice.
 
@@ -637,15 +688,8 @@ Re-read the Issue first. If new comments or work arrived after the summary was
 prepared, reconcile them — post a follow-up Closure that covers the difference,
 or stop and ask — before closing.
 
-```bash
-gh issue close <number> -R <host>/<owner>/<repo> --reason completed
-gh issue close <number> -R <host>/<owner>/<repo> --reason "not planned"
-gh issue view <number> -R <host>/<owner>/<repo> --json state,stateReason,url
-```
-
-Use one of the two close commands; with an MCP, set the equivalent
-`state_reason` (`completed` or `not_planned`). The readback must show `CLOSED`
-with the intended `stateReason`. A closed Issue with the wrong reason is a
+Run `issue.close` with exactly one reason — completed, or not planned — then
+`issue.read`. The readback must show `CLOSED` with the intended `stateReason`. A closed Issue with the wrong reason is a
 reason mismatch, reported as such — not success — and is not reopened; a comment
 cannot fix the stored reason.
 

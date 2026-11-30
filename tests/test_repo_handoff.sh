@@ -47,6 +47,12 @@ log_of() { cat "$1/../install.log" 2>/dev/null; }
 sum1() { shasum "$1" 2>/dev/null | awk '{print $1}'; }
 # The shared content / Next actions / trailer block, identical in both entry skills.
 frame_of() { awk '/<!-- shared-frame:start/{f=1} f; /<!-- shared-frame:end/{f=0}' "$1" 2>/dev/null; }
+# neutralize-repo-skills 4.x: SKILL.md names actions; references/tool-*.md hold the commands.
+# ref_action <file> <action>: the section of a tool reference for that action.
+ref_action() { awk -v h="### \`$2\`" '$0 == h { f = 1; next } f && /^#{1,3} / { exit } f' "$1" 2>/dev/null; }
+# body_actions <SKILL.md>: action names the body uses; ref_actions <reference>: actions it defines.
+body_actions() { grep -oE '`(tool|issue|comment|pr|compare)\.[a-z-]+`' "$1" 2>/dev/null | tr -d '`' | LC_ALL=C sort -u; }
+ref_actions() { grep -oE '^### `[a-z]+\.[a-z-]+`$' "$1" 2>/dev/null | sed -E 's/^### `|`$//g' | LC_ALL=C sort -u; }
 # The attribution trailer block, identical in git-commit-writer, repo-issue and repo-pr.
 trailer_of() { awk '/<!-- attribution-trailers:start/{f=1} f; /<!-- attribution-trailers:end/{f=0}' "$1" 2>/dev/null; }
 
@@ -197,7 +203,8 @@ proto_gh() { awk '/closes a GitHub Issue or pull/{f=1} f&&/^## 2\./{exit} f' "$P
 proto_gh | grep -qF 'repo-issue' && ok "protocol sends Issue and PR work to the entry skills" || bad "protocol sends Issue and PR work to the entry skills"
 proto_gh | grep -qF 'confirm the full repository target, the operation, and its authorization' \
   && ok "protocol keeps the minimum write check" || bad "protocol keeps the minimum write check"
-proto_gh | grep -qF 'read the result back' && ok "protocol keeps readback" || bad "protocol keeps readback"
+proto_gh | grep -qF 'confirm the result at the level the skill defines' && ok "protocol keeps readback (at the level the skill defines)" || bad "protocol keeps readback (at the level the skill defines)"
+proto_gh | grep -qF 'read the result back afterward' && bad "protocol no longer reads every write back" || ok "protocol no longer reads every write back"
 proto_gh | grep -qF 'the shared handoff contract' && bad "protocol no longer calls the guide the shared contract" \
   || ok "protocol no longer calls the guide the shared contract"
 deny "$COMMON/AGENTS.md" '先讀 `docs/repo-handoff.md`' "seed AGENTS no longer requires reading the guide first"
@@ -245,7 +252,9 @@ grep -qE '^## .*\bpublish\b' "$PR_SKILL/SKILL.md" 2>/dev/null \
 for field in headRepository headRepositoryOwner baseRefName isCrossRepository; do
   want "$PR_SKILL/SKILL.md" "$field" "repo-pr reads $field for candidates and results"
 done
-want "$PR_SKILL/SKILL.md" '--head <head-owner>:<head-branch>' "repo-pr create names the head owner"
+PR_GH="$PR_SKILL/references/tool-gh.md"; PR_MCP="$PR_SKILL/references/tool-github-mcp.md"
+ref_action "$PR_GH" pr.create | grep -qF -- '--head <head-owner>:<head-branch>' && grep -qF 'head owner' "$PR_SKILL/SKILL.md" \
+  && ok "repo-pr create names the head owner" || bad "repo-pr create names the head owner"
 grep -E '^### GP-[0-9]+' "$BANK/repo-pr.md" 2>/dev/null | grep -qF 'fork' \
   && ok "repo-pr has a fork replay case" || bad "repo-pr has a fork replay case"
 
@@ -302,10 +311,11 @@ comment="$(fence_with "$ISSUE_SKILL/SKILL.md" '## Changes' | tr '\n' '|')"
   && ok "update comment is Changes → Next actions → trailer" \
   || bad "update comment is Changes → Next actions → trailer ($comment)"
 update_part() { sed -n '/^## Operation: update/,/^## Reporting/p' "$ISSUE_SKILL/SKILL.md" 2>/dev/null; }
-update_part | grep -qF 'gh issue comment' && ok "repo-issue update posts a comment" || bad "repo-issue update posts a comment"
+update_part | grep -qF '`issue.comment`' && ref_action "$ISSUE_SKILL/references/tool-gh.md" issue.comment | grep -qF 'gh issue comment' \
+  && ok "repo-issue update posts a comment (issue.comment → gh issue comment)" || bad "repo-issue update posts a comment (issue.comment → gh issue comment)"
 update_part | grep -qF 'comments' && ok "repo-issue update reads existing comments" || bad "repo-issue update reads existing comments"
 # Body edits may appear only as prohibitions; no instruction or expected call may use them.
-for f in "$ISSUE_SKILL/SKILL.md" "$ISSUE_CASES" "$ISSUE_SKILL/references/examples.md"; do
+for f in "$ISSUE_SKILL/SKILL.md" "$ISSUE_CASES" "$ISSUE_SKILL/references/examples.md" "$ISSUE_SKILL/references/tool-gh.md"; do
   if instructions "$f" | grep -qE 'gh issue edit|issue comment .*--edit|--edit-last'; then
     bad "${f#"$ROOT"/} never instructs an Issue body or comment edit"
   else
@@ -367,7 +377,7 @@ issue_section | grep -qF 'test-by-test list' \
 
 # Review r06 replay: a missing named source must halt; §3 must allow the C-20 fallback.
 want "$ISSUE_SKILL/SKILL.md" 'stop and ask the user to confirm' "a missing named source halts before any remote call"
-want "$ISSUE_SKILL/SKILL.md" 'another configured tool has it' "repo-issue lets another configured tool cover a missing capability"
+want "$ISSUE_SKILL/SKILL.md" 'nothing named the tool and the next tool in' "repo-issue lets the next tool in the order cover a missing capability unless a tool was named"
 
 # ── simplify-github-pr 1.x: sources, minimal PR frame, no Git writes ─────────
 # Maps to openspec/changes/simplify-github-pr specs/github-pr.
@@ -409,7 +419,8 @@ done
 
 # Replay r01 gaps: plan enumeration, approval discovery, review next step, merged-PR close.
 want "$PR_SKILL/SKILL.md" 'without enumerating its groups' "repo-pr links a task plan without enumerating it"
-want "$PR_SKILL/SKILL.md" 'comments,reviews' "repo-pr reads reviews when looking for approval events"
+ref_action "$PR_GH" pr.read | grep -qF 'comments,reviews' && ok "repo-pr reads reviews when looking for approval events" \
+  || bad "repo-pr reads reviews when looking for approval events"
 want "$PR_SKILL/SKILL.md" 'Apply still needs' "a design pass reminds that Apply still needs human approval"
 pr_section | grep -qF '下一步：' && ok "review reply template has a next step" || bad "review reply template has a next step"
 want "$PR_SKILL/SKILL.md" 'already merged or closed counts as ended' "close treats an already ended PR as confirmed"
@@ -426,7 +437,8 @@ changes="$(awk '/^Fix reply:/{f=1} f' "$PR_SKILL/SKILL.md" | fence_with /dev/std
   || bad "implementer reply is Changes → Next actions → trailer ($changes)"
 pr_section | grep -qF -- '- pull-request:' && bad "replies do not restate the PR" || ok "replies do not restate the PR"
 reply_part() { sed -n '/^## Operation: reply/,/^## Operation: close/p' "$PR_SKILL/SKILL.md" 2>/dev/null; }
-reply_part | grep -qF 'gh pr comment' && ok "reply posts a top-level comment" || bad "reply posts a top-level comment"
+reply_part | grep -qF '`pr.comment`' && ref_action "$PR_GH" pr.comment | grep -qF 'gh pr comment' \
+  && ok "reply posts a top-level comment" || bad "reply posts a top-level comment"
 reply_part | grep -qF 'reviewed head' && ok "reply binds review content to the reviewed head" || bad "reply binds review content to the reviewed head"
 for label in '產出回覆：'; do
   n="$(grep -cF -- "- $label" "$PR_CASES" 2>/dev/null | tr -d ' ')"
@@ -446,11 +458,11 @@ grep -qF 'source_ref' "$APPROVAL" \
 # ── simplify-github-pr 3.x: close and uniform result checks ──────────────────
 echo "SGP-3 close and result checks"
 close_part() { sed -n '/^## Operation: close/,/^## Reporting/p' "$PR_SKILL/SKILL.md" 2>/dev/null; }
-close_part | grep -qF 'gh pr close' && ok "close closes the PR" || bad "close closes the PR"
+close_part | grep -qF '`pr.close`' && ref_action "$PR_GH" pr.close | grep -qF 'gh pr close' && ok "close closes the PR" || bad "close closes the PR"
 # standardize-github-collaboration-records: PR close no longer closes Issues.
 close_part | grep -vE '^- (禁止|Forbidden)：' | grep -qF 'gh issue close' \
   && bad "PR close never closes an Issue" || ok "PR close never closes an Issue"
-if instructions "$PR_SKILL/SKILL.md" | grep -qE 'gh pr merge|--delete-branch|gh pr reopen|gh issue reopen'; then
+if cat "$PR_SKILL/SKILL.md" "$PR_GH" 2>/dev/null | instructions /dev/stdin | grep -qE 'gh pr merge|--delete-branch|gh pr reopen|gh issue reopen'; then
   bad "repo-pr never instructs merge, branch deletion or reopen"
 else
   ok "repo-pr never instructs merge, branch deletion or reopen"
@@ -470,13 +482,14 @@ done
 # standardize-github-collaboration-records moves Issue closure into repo-issue close.
 echo "SGP-4 Issue close reason follows the evidence"
 issue_close_part() { sed -n '/^## Operation: close/,/^## Reporting/p' "$ISSUE_SKILL/SKILL.md" 2>/dev/null; }
-issue_close_part | grep -qE 'gh issue close .*--reason' && ok "Issue close sets an explicit close reason" \
-  || bad "Issue close sets an explicit close reason"
-issue_close_part | grep -qF '"not planned"' && ok "cancelled or superseded work closes as not planned" \
-  || bad "cancelled or superseded work closes as not planned"
+ISSUE_GH="$ISSUE_SKILL/references/tool-gh.md"; ISSUE_MCP="$ISSUE_SKILL/references/tool-github-mcp.md"
+ref_action "$ISSUE_GH" issue.close | grep -qE 'gh issue close .*--reason' && issue_close_part | grep -qF '`issue.close`' \
+  && ok "Issue close sets an explicit close reason" || bad "Issue close sets an explicit close reason"
+ref_action "$ISSUE_GH" issue.close | grep -qF '"not planned"' && issue_close_part | grep -qF 'not planned' \
+  && ok "cancelled or superseded work closes as not planned" || bad "cancelled or superseded work closes as not planned"
 issue_close_part | grep -qF 'stateReason' && ok "Issue close reads back the stored close reason" || bad "Issue close reads back the stored close reason"
-issue_close_part | grep -qF 'state_reason' && ok "Issue close names the MCP state_reason field" || bad "Issue close names the MCP state_reason field"
-if instructions "$ISSUE_SKILL/SKILL.md" | grep -E 'gh issue close' | grep -vqF -- '--reason'; then
+ref_action "$ISSUE_MCP" issue.close | grep -qF 'state_reason' && ok "Issue close names the MCP state_reason field" || bad "Issue close names the MCP state_reason field"
+if instructions "$ISSUE_GH" | grep -E 'gh issue close' | grep -vqF -- '--reason'; then
   bad "every repo-issue close command carries --reason"
 else
   ok "every repo-issue close command carries --reason"
@@ -496,8 +509,8 @@ issue_section | grep -qF 'reason mismatch' && ok "repo-issue ties the stored clo
 echo "SPP-1 create performs the necessary Git publication"
 create_part() { sed -n '/^## Operation: create/,/^## Operation: update/p' "$PR_SKILL/SKILL.md" 2>/dev/null; }
 for cmd in 'git status --porcelain=v1 --untracked-files=all' 'git add -- <pr-paths>' \
-           'git commit --cleanup=verbatim -m "<message>" -- <pr-paths>' 'git remote get-url --push <remote>' \
-           'git push <remote> HEAD:refs/heads/<head-branch>' 'git ls-remote <remote> refs/heads/<head-branch>'; do
+           'git commit --cleanup=verbatim -m "<message>" -- <pr-paths>' 'git remote get-url --push --all <remote>' \
+           'git push <remote> HEAD:refs/heads/<head-branch>' 'git ls-remote <push-url> refs/heads/<head-branch>'; do
   create_part | grep -qF -- "$cmd" && ok "create documents '$cmd'" || bad "create documents '$cmd'"
 done
 if create_part | awk '/^ *```/{f=!f; next} f' | grep -qE -- '--force|--no-verify|git add -A|git stash|git reset'; then
@@ -585,8 +598,8 @@ done
 
 echo "SCR-3 repo-issue close, reply and work identity"
 grep -qE '^## Operation: close' "$ISSUE_SKILL/SKILL.md" && ok "repo-issue defines close" || bad "repo-issue defines close"
-icp="$(issue_close_part | grep -nE 'gh issue comment|gh issue close' | head -2 | cut -d: -f2- | tr '\n' '|')"
-[[ "$icp" == *'gh issue comment'*'|'*'gh issue close'* ]] && ok "Issue close posts Closure before closing" \
+icp="$(issue_close_part | grep -oE '`issue\.(comment|close)`' | awk '!s[$0]++' | head -2 | tr -d '`' | tr '\n' '|')"
+[[ "$icp" == 'issue.comment|issue.close|' ]] && ok "Issue close posts Closure before closing" \
   || bad "Issue close posts Closure before closing ($icp)"
 issue_close_part | grep -vE '^- (禁止|Forbidden)：' | grep -qF 'gh pr close' \
   && bad "Issue close never closes a PR" || ok "Issue close never closes a PR"
@@ -607,8 +620,8 @@ done
 deny "$EX" '## Checkpoint' "Issue examples have no Checkpoint post"
 
 echo "SCR-4 repo-pr Closure, pause summary and close scope"
-cpp="$(close_part | grep -nE 'gh pr comment|gh pr close' | head -2 | cut -d: -f2- | tr '\n' '|')"
-[[ "$cpp" == *'gh pr comment'*'|'*'gh pr close'* ]] && ok "PR close posts Closure before closing" \
+cpp="$(close_part | grep -oE '`pr\.(comment|close)`' | awk '!s[$0]++' | head -2 | tr -d '`' | tr '\n' '|')"
+[[ "$cpp" == 'pr.comment|pr.close|' ]] && ok "PR close posts Closure before closing" \
   || bad "PR close posts Closure before closing ($cpp)"
 reply_part | grep -qF 'Progress' && ok "reply covers progress and pause summaries" || bad "reply covers progress and pause summaries"
 reply_part | grep -qF 'Review, Changes, progress, or Closure' && ok "reply types are Review, Changes, progress, Closure" || bad "reply types are Review, Changes, progress, Closure"
@@ -1215,19 +1228,21 @@ done
 # resolves next to its file; every backticked docs path resolves from the project root;
 # every Issue/PR entry name is an installed skill or agent.
 chain_bad=""
+# The guide's upgrade notes name the earlier entries on purpose, so they are not part of the chain.
+chain_text() { awk '$0 == "## 從舊名稱升級" { skip = 1; next } skip && /^## / { skip = 0 } !skip' "$1"; }
 for f in docs/agent-protocol.md .claude/rules/repo-handoff.md docs/repo-handoff.md; do
   [[ -f "$NT/$f" ]] || { chain_bad="$chain_bad $f(missing)"; continue; }
   while IFS= read -r l; do
     [[ -z "$l" || "$l" == http* || "$l" == \#* || "$l" == mailto:* ]] && continue
     l="${l%%#*}"
-    [[ -e "$NT/$(dirname "$f")/$l" ]] || chain_bad="$chain_bad $f→$l"
-  done < <(grep -oE '\]\([^)]+\)' "$NT/$f" | sed -E 's/^\]\(//; s/\)$//; s/ .*//')
+    [[ -e "$NT/$(dirname "$f")/$l" ]] || chain_bad="$chain_bad ${f}→$l"
+  done < <(chain_text "$NT/$f" | grep -oE '\]\([^)]+\)' | sed -E 's/^\]\(//; s/\)$//; s/ .*//')
   while IFS= read -r l; do
-    [[ -e "$NT/$l" ]] || chain_bad="$chain_bad $f→$l"
-  done < <(grep -oE '`(docs|work-items)/[^` ]+\.(md|svg)`' "$NT/$f" | tr -d '`')
+    [[ -e "$NT/$l" ]] || chain_bad="$chain_bad ${f}→$l"
+  done < <(chain_text "$NT/$f" | grep -oE '`(docs|work-items)/[^` ]+\.(md|svg)`' | tr -d '`')
   while IFS= read -r e; do
-    [[ -d "$NT/.claude/skills/$e" || -f "$NT/.claude/agents/$e.md" ]] || chain_bad="$chain_bad $f→$e"
-  done < <(grep -oE '`(github|repo)-(issue|pr)(-agent)?`' "$NT/$f" | tr -d '`' | sort -u)
+    [[ -d "$NT/.claude/skills/$e" || -f "$NT/.claude/agents/$e.md" ]] || chain_bad="$chain_bad ${f}→$e"
+  done < <(chain_text "$NT/$f" | grep -oE '`(github|repo)-(issue|pr)(-agent)?`' | tr -d '`' | sort -u)
 done
 [[ -z "$chain_bad" ]] && ok "protocol → rule → guide reading chain resolves" || bad "protocol → rule → guide reading chain resolves:$chain_bad"
 
@@ -1261,15 +1276,16 @@ done < <(entry_names < "$COMMON/skills/agent-handoff/roles.example.yaml")
 #   L <path> <ERE>      lines matching the ERE
 #   S <path> <heading>  the section from that exact heading line to the next heading of the same level
 OLD_NAME_ALLOW="$(cat <<'ALLOW'
-F	docs/github-handoff.md
-F	docs/diagrams/github-handoff.svg
 F	tests/test_repo_handoff.sh
 F	scripts/skills/retired-rename-manifest.txt
+F	scripts/skills/gen-retired-rename-manifest.sh
 L	scripts/skills/install.sh	^RETIRED_CASE_SKILLS=|RETIRED_RENAME|github-(issue|pr|handoff)
 L	tests/test_acceptance_bank.sh	RETIRED_SKILLS=|github-(pr|issue)
 L	tests/handoff/install.sh	github-(pr|issue)
+L	AGENTS.md	^- 移除改名前的 `github-issue`
 S	tests/acceptance/shared.md	## 平台中立的名稱與舊副本
 S	template/common/docs/repo-handoff.md	## 從舊名稱升級
+S	docs/repo-handoff.md	## 從舊名稱升級
 S	scripts/handoff/README.md	## Upgrading from the earlier entry names
 ALLOW
 )"
@@ -1309,6 +1325,380 @@ cp "$ROOT/tests/acceptance/shared.md" "$CX/shared.md" 2>/dev/null; mkdir -p "$CX
 { printf '## Unrelated\n\nCall `github-issue close`.\n'; } > "$CX/tests/acceptance/shared.md"
 grep -qF 'tests/acceptance/shared.md:3' <<<"$(old_name_scan "$CX")" \
   && ok "an allowlisted file is still reported outside its allowed section" || bad "an allowlisted file is still reported outside its allowed section"
+
+# ── neutralize-repo-skills 2.1: shipped-version record and single-file retirement ──
+echo "NRS-2.1 retired single files"
+MANIFEST="$ROOT/scripts/skills/retired-rename-manifest.txt"
+[[ -s "$MANIFEST" ]] && ok "retired-rename manifest exists" || bad "retired-rename manifest exists"
+grep -qF 'gen-retired-rename-manifest.sh' "$MANIFEST" 2>/dev/null && ok "manifest header names its generation command" || bad "manifest header names its generation command"
+if [[ "$(git -C "$ROOT" rev-parse --is-shallow-repository 2>/dev/null)" == true ]]; then
+  echo "  skip manifest regeneration: shallow clone, history incomplete"
+elif ! git -C "$ROOT" rev-parse -q --verify main >/dev/null; then
+  echo "  skip manifest regeneration: no local main branch, history incomplete"
+else
+  diff <(bash "$ROOT/scripts/skills/gen-retired-rename-manifest.sh" main 2>/dev/null) "$MANIFEST" >/dev/null \
+    && ok "manifest equals its regeneration from git history" || bad "manifest equals its regeneration from git history"
+fi
+# shipped_at <newest|oldest> <template source path> → content of that shipped version on stdout
+shipped_at() {
+  local c order=()
+  [[ "$1" == oldest ]] && order=(--reverse)
+  for c in $(git -C "$ROOT" log ${order[@]+"${order[@]}"} --format=%H main -- "$2"); do
+    git -C "$ROOT" cat-file -e "$c:$2" 2>/dev/null && { git -C "$ROOT" show "$c:$2"; return; }
+  done
+  return 1
+}
+SRC_AGENT_PR=template/common/.claude/agents/github-pr-agent.md
+SRC_AGENT_IS=template/common/.claude/agents/github-issue-agent.md
+SRC_CODEX_PR=template/common/.codex/agents/github-pr-agent.toml
+SRC_CODEX_IS=template/common/.codex/agents/github-issue-agent.toml
+SRC_RULE=template/common/.claude/rules/github-handoff.md
+SRC_GUIDE=template/common/docs/github-handoff.md
+SRC_SVG=template/common/docs/diagrams/github-handoff.svg
+put() { mkdir -p "$(dirname "$1")"; shipped_at "$2" "$3" > "$1"; }
+retire_log_lines() { log_of "$1" | grep -E 'retired|left .*(github-|in place)' ; }
+
+T21="$(new_target)"; run_install "$T21"
+[[ -z "$(log_of "$T21" | grep -E 'removed retired .*github-|left .*github-.* in place')" ]] && ok "fresh install prints no removal or keep message" || bad "fresh install prints no removal or keep message"
+# All retired single files, exactly as the newest version shipped them.
+put "$T21/.claude/agents/github-pr-agent.md" newest "$SRC_AGENT_PR"
+put "$T21/.claude/agents/github-issue-agent.md" newest "$SRC_AGENT_IS"
+put "$T21/.codex/agents/github-pr-agent.toml" newest "$SRC_CODEX_PR"
+put "$T21/.codex/agents/github-issue-agent.toml" oldest "$SRC_CODEX_IS"          # an earlier shipped version
+put "$T21/.claude/rules/github-handoff.md" newest "$SRC_RULE"
+put "$T21/.agents/rules/github-handoff.md" newest "$SRC_RULE"
+put "$T21/docs/github-handoff.md" oldest "$SRC_GUIDE"
+put "$T21/docs/diagrams/github-handoff.svg" newest "$SRC_SVG"
+run_install "$T21"
+for p in .claude/agents/github-pr-agent.md .claude/agents/github-issue-agent.md .codex/agents/github-pr-agent.toml \
+         .codex/agents/github-issue-agent.toml .claude/rules/github-handoff.md .agents/rules/github-handoff.md \
+         docs/github-handoff.md docs/diagrams/github-handoff.svg; do
+  [[ ! -e "$T21/$p" ]] && ok "unmodified $p is removed" || bad "unmodified $p is removed"
+  log_of "$T21" | grep -qF "removed retired $p" && ok "removal of $p is reported" || bad "removal of $p is reported"
+done
+log_of "$T21" | grep -F 'removed retired .codex/agents/github-issue-agent.toml' | grep -qF 'repo-issue-agent.toml' \
+  && ok "a removal names the replacement" || bad "a removal names the replacement"
+[[ -f "$T21/.claude/agents/repo-pr-agent.md" && -f "$T21/docs/repo-handoff.md" ]] && ok "the repo-* names are installed beside the removal" || bad "the repo-* names are installed beside the removal"
+run_install "$T21"
+log_of "$T21" | grep -qF 'removed retired' && bad "a second run removes nothing more" || ok "a second run removes nothing more"
+
+T21K="$(new_target)"; run_install "$T21K"
+{ shipped_at newest "$SRC_RULE"; printf 'local note\n'; } > "$T21K/.claude/rules/github-handoff.md"
+put "$T21K/.claude/agents/github-pr-agent.md" newest "$SRC_AGENT_IS"           # another path's shipped content
+put "$T21K/.codex/agents/github-pr-agent.toml" newest "$SRC_CODEX_PR"; chmod +x "$T21K/.codex/agents/github-pr-agent.toml"
+shipped_at newest "$SRC_GUIDE" > "$TMPROOT/guide-outside.md"; ln -s "$TMPROOT/guide-outside.md" "$T21K/docs/github-handoff.md"
+before_list="$(cd "$T21K" && find . -path ./.git -prune -o -print | LC_ALL=C sort)"
+run_install "$T21K"; k_log1="$(retire_log_lines "$T21K")"
+[[ -f "$T21K/.claude/rules/github-handoff.md" ]] && grep -qF 'local note' "$T21K/.claude/rules/github-handoff.md" \
+  && ok "a rule with one changed line is kept" || bad "a rule with one changed line is kept"
+log_of "$T21K" | grep -F 'left .claude/rules/github-handoff.md in place' | grep -qF 'repo-handoff.md' \
+  && ok "the kept rule is reported with its new name" || bad "the kept rule is reported with its new name"
+[[ -f "$T21K/.claude/agents/github-pr-agent.md" ]] && ok "an agent holding another path's shipped content is kept" || bad "an agent holding another path's shipped content is kept"
+log_of "$T21K" | grep -qF 'left .claude/agents/github-pr-agent.md in place' && ok "that agent is reported" || bad "that agent is reported"
+[[ -f "$T21K/.codex/agents/github-pr-agent.toml" ]] && ok "an agent whose only change is the executable bit is kept" || bad "an agent whose only change is the executable bit is kept"
+log_of "$T21K" | grep -qF 'left .codex/agents/github-pr-agent.toml in place' && ok "the executable-bit agent is reported" || bad "the executable-bit agent is reported"
+[[ -L "$T21K/docs/github-handoff.md" && -f "$TMPROOT/guide-outside.md" ]] && ok "a symlinked earlier guide and its target are kept" || bad "a symlinked earlier guide and its target are kept"
+log_of "$T21K" | grep -F 'left docs/github-handoff.md in place' | grep -qF 'symlink' && ok "the symlinked guide is reported" || bad "the symlinked guide is reported"
+after_list="$(cd "$T21K" && find . -path ./.git -prune -o -print | LC_ALL=C sort)"
+[[ -z "$(comm -23 <(printf '%s\n' "$before_list") <(printf '%s\n' "$after_list"))" ]] && ok "nothing was deleted when every copy is kept" || bad "nothing was deleted when every copy is kept"
+run_install "$T21K"
+[[ "$(retire_log_lines "$T21K")" == "$k_log1" ]] && ok "a second run repeats the same keep messages" || bad "a second run repeats the same keep messages"
+
+# ── neutralize-repo-skills 2.2: earlier skill directories are judged as a whole ──
+echo "NRS-2.2 retired skill directories"
+# Versions of a skill, newest first, as recorded from git history.
+skill_versions() { git -C "$ROOT" log --format=%H main -- "template/common/skills/$1/" | while read -r c; do
+  [[ -n "$(git -C "$ROOT" ls-tree "$c" -- "template/common/skills/$1/")" ]] && echo "${c:0:12}"; done; }
+# mk_skill <skill> <version> <dest dir>: write that shipped snapshot with its recorded modes.
+mk_skill() {
+  local rel mode blob
+  mkdir -p "$3"
+  awk -v s="$1" -v v="$2" '$1 == "S" && $2 == s && $3 == v { print $4, $5, $6 }' "$MANIFEST" | while read -r rel mode blob; do
+    mkdir -p "$3/$(dirname "$rel")"; git -C "$ROOT" cat-file blob "$blob" > "$3/$rel"
+    if [[ "$mode" == 100755 ]]; then chmod +x "$3/$rel"; else chmod -x "$3/$rel"; fi
+  done
+}
+blob_of() { awk -v s="$1" -v v="$2" -v r="$3" '$1 == "S" && $2 == s && $3 == v && $4 == r { print $6 }' "$MANIFEST"; }
+PR_NEW="$(skill_versions github-pr | head -1)"; PR_OLD="$(skill_versions github-pr | tail -1)"
+IS_NEW="$(skill_versions github-issue | head -1)"
+[[ -n "$PR_NEW" && -n "$PR_OLD" && "$PR_NEW" != "$PR_OLD" && -n "$IS_NEW" ]] && ok "shipped skill versions found in history" || bad "shipped skill versions found in history"
+X_BANK="$(awk '$1 == "X" && $2 == "github-pr" && $3 == "references/acceptance-cases.md" { print $5; exit }' "$MANIFEST")"
+# A SKILL.md / examples pair that no shipped version had.
+MIX="$(awk '$1=="S" && $2=="github-pr" && ($4=="SKILL.md"||$4=="references/examples.md"){ k[$3" "$4]=$6; v[$3]=1 }
+  END { for (a in v) for (b in v) { s=k[a" SKILL.md"]; e=k[b" references/examples.md"]; if (s==""||e=="") continue
+        f=0; for (c in v) if (k[c" SKILL.md"]==s && k[c" references/examples.md"]==e) f=1; if (!f) { print a, b; exit } } }' "$MANIFEST")"
+skill_msg() { log_of "$1" | grep -F "left $2 in place"; }
+kept_ok() {  # $1 target, $2 rel, $3 label
+  [[ -d "$1/$2" ]] && ok "$3: kept" || bad "$3: kept"
+  skill_msg "$1" "$2" | grep -qF "$(basename "${2/github-/repo-}") replaces it" && skill_msg "$1" "$2" | grep -qF 'can still be triggered' \
+    && ok "$3: reported with the new name and that it can still be triggered" || bad "$3: reported with the new name and that it can still be triggered"
+}
+removed_ok() {
+  [[ ! -e "$1/$2" ]] && ok "$3: removed" || bad "$3: removed"
+  log_of "$1" | grep -qF "removed retired $2" && ok "$3: removal reported" || bad "$3: removal reported"
+}
+# Removable cases, one target: newest, earlier version, newest plus a dropped file in each place.
+R="$(new_target)"; run_install "$R"
+mk_skill github-pr "$PR_NEW" "$R/.claude/skills/github-pr"
+mk_skill github-pr "$PR_OLD" "$R/.agents/skills/github-pr"
+mk_skill github-issue "$IS_NEW" "$R/.claude/skills/github-issue"
+mk_skill github-issue "$IS_NEW" "$R/.agents/skills/github-issue"
+X_IS="$(awk '$1 == "X" && $2 == "github-issue" { print $5; exit }' "$MANIFEST")"
+git -C "$ROOT" cat-file blob "$X_IS" > "$R/.agents/skills/github-issue/references/acceptance-cases.md"
+before_r="$(cd "$R" && find . -path ./.git -prune -o -print | LC_ALL=C sort)"
+run_install "$R"
+removed_ok "$R" .claude/skills/github-pr "newest shipped github-pr"
+removed_ok "$R" .agents/skills/github-pr "earlier shipped github-pr"
+removed_ok "$R" .claude/skills/github-issue "newest shipped github-issue"
+removed_ok "$R" .agents/skills/github-issue "newest github-issue plus its unmodified earlier acceptance bank"
+after_r="$(cd "$R" && find . -path ./.git -prune -o -print | LC_ALL=C sort)"
+gone="$(comm -23 <(printf '%s\n' "$before_r") <(printf '%s\n' "$after_r") | grep -vE '^\./\.(claude|agents)/skills/github-(issue|pr)(/|$)')"
+[[ -z "$gone" ]] && ok "nothing outside the retired skill directories was deleted" || bad "nothing outside the retired skill directories was deleted: $(echo $gone)"
+run_install "$R"
+log_of "$R" | grep -qF 'removed retired' && bad "a second run removes nothing more" || ok "a second run removes nothing more"
+
+# Kept cases, one directory each.
+keep_case() {  # $1 label, then a function that prepares $D from the newest version
+  local T D; T="$(new_target)"; run_install "$T"; D="$T/.claude/skills/github-pr"
+  mk_skill github-pr "$PR_NEW" "$D"; "$2" "$D" "$T"
+  local before; before="$(cd "$T" && find . -path ./.git -prune -o -print | LC_ALL=C sort)"
+  run_install "$T"; local m1; m1="$(skill_msg "$T" .claude/skills/github-pr)"
+  kept_ok "$T" .claude/skills/github-pr "$1"
+  [[ -z "$(comm -23 <(printf '%s\n' "$before") <(printf '%s\n' "$(cd "$T" && find . -path ./.git -prune -o -print | LC_ALL=C sort)"))" ]] \
+    && ok "$1: nothing deleted" || bad "$1: nothing deleted"
+  run_install "$T"; [[ "$(skill_msg "$T" .claude/skills/github-pr)" == "$m1" ]] && ok "$1: second run repeats the message" || bad "$1: second run repeats the message"
+  LAST_T="$T"
+}
+c_edit()    { printf 'local\n' >> "$1/SKILL.md"; }
+c_notes()   { printf 'notes\n' > "$1/notes.md"; }
+c_copy()    { cp "$1/references/examples.md" "$1/references/examples-copy.md"; }
+c_mix()     { local a="${MIX%% *}" b="${MIX##* }"; git -C "$ROOT" cat-file blob "$(blob_of github-pr "$a" SKILL.md)" > "$1/SKILL.md"
+              git -C "$ROOT" cat-file blob "$(blob_of github-pr "$b" references/examples.md)" > "$1/references/examples.md"; }
+c_link()    { ln -s "$TMPROOT/outside.txt" "$1/link.md"; }
+c_xbit()    { chmod +x "$1/references/examples.md"; }
+c_emptydir(){ mkdir -p "$1/scratch"; }
+c_bankx()   { git -C "$ROOT" cat-file blob "$X_BANK" > "$1/references/acceptance-cases.md"; chmod +x "$1/references/acceptance-cases.md"; }
+c_banksib() { git -C "$ROOT" cat-file blob "$X_BANK" > "$1/references/acceptance-cases.md"; printf 'local\n' >> "$1/references/examples.md"; }
+printf 'outside\n' > "$TMPROOT/outside.txt"
+[[ -n "$MIX" ]] && ok "a SKILL.md/examples pair no version shipped exists ($MIX)" || bad "a SKILL.md/examples pair no version shipped exists"
+keep_case "SKILL.md with one changed line" c_edit
+keep_case "an added notes.md" c_notes
+keep_case "an added file copying another shipped file" c_copy
+keep_case "SKILL.md and examples from different versions" c_mix
+keep_case "a symlink inside the directory" c_link
+[[ -f "$TMPROOT/outside.txt" ]] && ok "the symlink target is untouched" || bad "the symlink target is untouched"
+keep_case "a file whose executable bit changed" c_xbit
+keep_case "an empty subdirectory that never shipped" c_emptydir
+keep_case "an earlier acceptance bank whose executable bit changed" c_bankx
+b="$LAST_T/.claude/skills/github-pr/references/acceptance-cases.md"
+[[ -x "$b" && "$(git hash-object --no-filters "$b")" == "$X_BANK" ]] && ok "that bank keeps its content and permission" || bad "that bank keeps its content and permission"
+keep_case "an unmodified acceptance bank beside a modified file" c_banksib
+[[ -f "$LAST_T/.claude/skills/github-pr/references/acceptance-cases.md" ]] && ok "that bank is still there" || bad "that bank is still there"
+# The directory itself, or a directory above it, is a symlink.
+T="$(new_target)"; run_install "$T"; mk_skill github-pr "$PR_NEW" "$TMPROOT/pr-linked"
+ln -s "$TMPROOT/pr-linked" "$T/.claude/skills/github-pr"
+run_install "$T"
+[[ -L "$T/.claude/skills/github-pr" && -f "$TMPROOT/pr-linked/SKILL.md" ]] && ok "a symlinked skill directory and its target are kept" || bad "a symlinked skill directory and its target are kept"
+skill_msg "$T" .claude/skills/github-pr | grep -qF 'symlink' && ok "the symlinked skill directory is reported" || bad "the symlinked skill directory is reported"
+T="$(new_target)"; run_install "$T"; mkdir -p "$TMPROOT/skills-root"; mk_skill github-pr "$PR_NEW" "$TMPROOT/skills-root/github-pr"
+rm -rf "$T/.agents/skills"; ln -s "$TMPROOT/skills-root" "$T/.agents/skills"
+run_install "$T"
+[[ -f "$TMPROOT/skills-root/github-pr/SKILL.md" ]] && ok "a skill under a symlinked skills root is kept" || bad "a skill under a symlinked skills root is kept"
+skill_msg "$T" .agents/skills/github-pr | grep -qF '.agents/skills is a symlink' && ok "the symlinked skills root is reported" || bad "the symlinked skills root is reported"
+# Each skill is judged on its own.
+T="$(new_target)"; run_install "$T"
+mk_skill github-issue "$IS_NEW" "$T/.claude/skills/github-issue"
+mk_skill github-pr "$PR_NEW" "$T/.claude/skills/github-pr"; printf 'local\n' >> "$T/.claude/skills/github-pr/SKILL.md"
+run_install "$T"
+[[ ! -e "$T/.claude/skills/github-issue" && -d "$T/.claude/skills/github-pr" ]] && ok "github-issue is removed while a modified github-pr is kept" || bad "github-issue is removed while a modified github-pr is kept"
+
+
+# ── neutralize-repo-skills 4.1: repo-issue names actions; the tool references hold the commands ──
+echo "NRS-4.1 repo-issue actions and tool references"
+cmd_lines() { grep -nE '^[[:space:]]*gh ' "$1" 2>/dev/null; }
+[[ -z "$(cmd_lines "$ISSUE_SKILL/SKILL.md")" ]] && ok "repo-issue SKILL.md has no line starting with a gh command" \
+  || bad "repo-issue SKILL.md has no line starting with a gh command: $(cmd_lines "$ISSUE_SKILL/SKILL.md" | cut -d: -f1 | tr '\n' ' ')"
+ib="$(body_actions "$ISSUE_SKILL/SKILL.md")"; ig="$(ref_actions "$ISSUE_GH")"; im="$(ref_actions "$ISSUE_MCP")"
+[[ -n "$ib" && "$ib" == "$ig" && "$ib" == "$im" ]] && ok "repo-issue body, tool-gh.md and tool-github-mcp.md name the same actions" \
+  || bad "repo-issue body, tool-gh.md and tool-github-mcp.md name the same actions (body: $(echo $ib); gh: $(echo $ig); mcp: $(echo $im))"
+for a in tool.check issue.search issue.read issue.create issue.comment comment.read issue.close; do
+  grep -qx "$a" <<<"$ib" && ok "repo-issue uses $a" || bad "repo-issue uses $a"
+done
+bad_cmd="$(grep -E '^[[:space:]]*gh ' "$ISSUE_GH" 2>/dev/null | grep -vE -- '-R <host>/<owner>/<repo>|--hostname <host>')"
+[[ -n "$(grep -E '^[[:space:]]*gh ' "$ISSUE_GH" 2>/dev/null)" && -z "$bad_cmd" ]] && ok "every repo-issue gh command names the full target" || bad "every repo-issue gh command names the full target: $bad_cmd"
+miss=""; for a in $im; do sec="$(ref_action "$ISSUE_MCP" "$a")"; grep -qi 'owner' <<<"$sec" && grep -qiE 'repo(sitory)?' <<<"$sec" || miss="$miss $a"; done
+[[ -n "$im" && -z "$miss" ]] && ok "every repo-issue MCP action names owner and repository" || bad "every repo-issue MCP action names owner and repository:$miss"
+want "$ISSUE_MCP" 'Tool names differ between servers' "repo-issue MCP reference says tool names differ between servers"
+want "$ISSUE_MCP" 'missing operation' "repo-issue MCP reference treats a missing capability as a missing operation"
+want "$ISSUE_SKILL/SKILL.md" 'references/tool-github-mcp.md' "repo-issue body points MCP use at its reference"
+deny "$ISSUE_SKILL/SKILL.md" 'use its equivalent tools' "repo-issue body no longer asks to translate commands for an MCP"
+IT="$(new_target)"; run_install "$IT"
+[[ -s "$IT/.claude/skills/repo-issue/references/tool-gh.md" && -s "$IT/.claude/skills/repo-issue/references/tool-github-mcp.md" ]] \
+  && ok "both repo-issue tool references are installed" || bad "both repo-issue tool references are installed"
+
+
+# ── neutralize-repo-skills 4.2: repo-pr names actions; the tool references hold the commands ──
+echo "NRS-4.2 repo-pr actions and tool references"
+[[ -z "$(cmd_lines "$PR_SKILL/SKILL.md")" ]] && ok "repo-pr SKILL.md has no line starting with a gh command" \
+  || bad "repo-pr SKILL.md has no line starting with a gh command: $(cmd_lines "$PR_SKILL/SKILL.md" | cut -d: -f1 | tr '\n' ' ')"
+pb="$(body_actions "$PR_SKILL/SKILL.md")"; pg="$(ref_actions "$PR_GH")"; pm="$(ref_actions "$PR_MCP")"
+[[ -n "$pb" && "$pb" == "$pg" && "$pb" == "$pm" ]] && ok "repo-pr body, tool-gh.md and tool-github-mcp.md name the same actions" \
+  || bad "repo-pr body, tool-gh.md and tool-github-mcp.md name the same actions (body: $(echo $pb); gh: $(echo $pg); mcp: $(echo $pm))"
+for a in tool.check pr.find pr.read compare.read pr.create pr.edit-body pr.comment comment.read pr.close; do
+  grep -qx "$a" <<<"$pb" && ok "repo-pr uses $a" || bad "repo-pr uses $a"
+done
+bad_cmd="$(grep -E '^[[:space:]]*gh ' "$PR_GH" 2>/dev/null | grep -vE -- '-R <host>/<owner>/<repo>|--hostname <host>')"
+[[ -n "$(grep -E '^[[:space:]]*gh ' "$PR_GH" 2>/dev/null)" && -z "$bad_cmd" ]] && ok "every repo-pr gh command names the full target" || bad "every repo-pr gh command names the full target: $bad_cmd"
+miss=""; for a in $pm; do sec="$(ref_action "$PR_MCP" "$a")"; grep -qi 'owner' <<<"$sec" && grep -qiE 'repo(sitory)?' <<<"$sec" || miss="$miss $a"; done
+[[ -n "$pm" && -z "$miss" ]] && ok "every repo-pr MCP action names owner and repository" || bad "every repo-pr MCP action names owner and repository:$miss"
+want "$PR_MCP" 'Tool names differ between servers' "repo-pr MCP reference says tool names differ between servers"
+ref_action "$PR_MCP" pr.create | grep -qF '<head-owner>:<head-branch>' && ok "MCP pr.create names the head owner" || bad "MCP pr.create names the head owner"
+ref_action "$PR_MCP" compare.read | grep -qF '<head-owner>' && ok "MCP compare.read names the head owner" || bad "MCP compare.read names the head owner"
+ref_action "$PR_GH" compare.read | grep -qF '<head-owner>:<head-branch>' && ok "gh compare.read names the head owner" || bad "gh compare.read names the head owner"
+want "$PR_SKILL/SKILL.md" 'references/tool-github-mcp.md' "repo-pr body points MCP use at its reference"
+deny "$PR_SKILL/SKILL.md" 'use its equivalent tools' "repo-pr body no longer asks to translate commands for an MCP"
+create_body="$(sed -n '/^## Operation: create/,/^## Operation: update/p' "$PR_SKILL/SKILL.md")"
+grep -qF 'git push <remote> HEAD:refs/heads/<head-branch>' <<<"$create_body" && grep -qF 'git commit --cleanup=verbatim' <<<"$create_body" \
+  && ok "commit and push stay in the repo-pr body" || bad "commit and push stay in the repo-pr body"
+[[ -s "$IT/.claude/skills/repo-pr/references/tool-gh.md" && -s "$IT/.claude/skills/repo-pr/references/tool-github-mcp.md" ]] \
+  && ok "both repo-pr tool references are installed" || bad "both repo-pr tool references are installed"
+
+# ── neutralize-repo-skills 4.3: GitLab holds a place and gives no command ────
+echo "NRS-4.3 GitLab placeholder"
+for s in "$ISSUE_SKILL" "$PR_SKILL"; do
+  f="$s/references/tool-gitlab.md"; n="$(basename "$s")"
+  [[ -s "$f" ]] && grep -qF 'not supported yet' "$f" && ok "$n tool-gitlab.md says GitLab is not supported yet" || bad "$n tool-gitlab.md says GitLab is not supported yet"
+  grep -qE '^```|^[[:space:]]*(glab|gh|curl|git) ' "$f" 2>/dev/null && bad "$n tool-gitlab.md has no command or code block" || ok "$n tool-gitlab.md has no command or code block"
+done
+
+# ── neutralize-repo-skills 5.1: repo-issue takes its target from the resolver and a fixed tool order ──
+echo "NRS-5.1 repo-issue target and tool"
+tt_of() { awk '/<!-- target-and-tool:start/{f=1} f; /<!-- target-and-tool:end/{f=0}' "$1" 2>/dev/null; }
+outside_tt() { awk '/<!-- target-and-tool:start/{f=1} !f; /<!-- target-and-tool:end/{f=0}' "$1" 2>/dev/null; }
+tt_checks() {  # $1 skill dir
+  local n tt; n="$(basename "$1")"; tt="$(tt_of "$1/SKILL.md")"
+  [[ -n "$tt" ]] && ok "$n has a target-and-tool block" || bad "$n has a target-and-tool block"
+  for t in 'scripts/resolve-repo' 'named in this task' 'do not switch to another tool on your own' \
+           '`gh` for GitHub' 'Then a GitHub MCP' \
+           'not installed, not signed in to the target host' 'lacks an operation' 'explicitly denies' \
+           'never try it through another tool' 'Write result unknown' 'Permission information incomplete' \
+           '`status=ambiguous`' '`status=none`' '`host_confirmed=no`' 'gh repo set-default' \
+           'full host, owner, and repository' "tool's own default repository never replaces it" \
+           'GitLab is not supported yet' 'compose no GitLab command' \
+           'explicit instruction names the platform' 'confirms in its own context that it serves that host' 'ask which platform'; do
+    grep -qF -- "$t" <<<"$tt" && ok "$n block states '$t'" || bad "$n block states '$t'"
+  done
+  outside_tt "$1/SKILL.md" | grep -qF 'Pick `gh` or a configured GitHub MCP' && bad "$n has no old 'pick gh or MCP' rule outside the block" || ok "$n has no old 'pick gh or MCP' rule outside the block"
+  grep -qiF 'explicit repository' "$1/SKILL.md" && bad "$n no longer requires an explicit repository" || ok "$n no longer requires an explicit repository"
+  for st in 'Step 2' 'Step 3'; do
+    awk -v h="### $st " 'index($0, h) == 1 { f = 1; next } f && /^#{2,3} / { exit } f' "$1/SKILL.md" | grep -qF '"Target and tool"' \
+      && ok "$n $st refers to the target-and-tool block" || bad "$n $st refers to the target-and-tool block"
+  done
+}
+tt_checks "$ISSUE_SKILL"
+grep -qF 'Issue named by full URL' "$ISSUE_SKILL/SKILL.md" && ok "an Issue URL fixes the target" || bad "an Issue URL fixes the target"
+grep -qF 'bare number is read against the resolved repository' "$ISSUE_SKILL/SKILL.md" && ok "a bare Issue number uses the resolved repository" || bad "a bare Issue number uses the resolved repository"
+
+# ── neutralize-repo-skills 5.2: repo-pr uses the same block; the resolved target is the base ──
+echo "NRS-5.2 repo-pr target and tool"
+tt_checks "$PR_SKILL"
+[[ -n "$(tt_of "$ISSUE_SKILL/SKILL.md")" && "$(tt_of "$ISSUE_SKILL/SKILL.md")" == "$(tt_of "$PR_SKILL/SKILL.md")" ]] \
+  && ok "the two target-and-tool blocks are byte-identical and non-empty" || bad "the two target-and-tool blocks are byte-identical and non-empty"
+grep -qF 'The resolved target is the base repository' "$PR_SKILL/SKILL.md" && ok "the resolved target is the PR base" || bad "the resolved target is the PR base"
+grep -qF 'head repository is where the head branch is published' "$PR_SKILL/SKILL.md" && ok "the head repository comes from where the head is published" || bad "the head repository comes from where the head is published"
+
+# ── neutralize-repo-skills 6.1: write confirmation has two levels everywhere ──
+echo "NRS-6.1 confirmation levels in policy, guide and skills"
+want "$RULE" '寫入後依 skill 定義的等級確認結果' "rule confirms each write at the level the skill defines"
+deny "$RULE" '寫入後回讀結果' "rule no longer reads every write back"
+for t in 'read-back' 'returned-url' 'Issue 的進度留言' 'Changes' '同時符合兩級'; do
+  want "$DOC" "$t" "guide defines the confirmation levels ('$t')"
+done
+for sk in "$ISSUE_SKILL" "$PR_SKILL"; do
+  n="$(basename "$sk")"
+  for t in 'at the level its kind of write requires' '**Read back**' '**Returned result**' \
+           'an Issue progress comment, a PR Changes reply, or a PR progress reply' 'cannot be classified' 'fits both levels'; do
+    grep -qF -- "$t" "$sk/SKILL.md" && ok "$n write checks state '$t'" || bad "$n write checks state '$t'"
+  done
+done
+
+# ── neutralize-repo-skills 6.2: Issue progress comments are confirmed from the returned URL ──
+echo "NRS-6.2 repo-issue progress comments"
+upd="$(sed -n '/^## Operation: update/,/^## Operation: close/p' "$ISSUE_SKILL/SKILL.md")"; crt="$(sed -n '/^## Operation: create/,/^## Operation: update/p' "$ISSUE_SKILL/SKILL.md")"; cls="$(issue_close_part)"
+grep -qF '`comment.read`' <<<"$upd" && bad "update reads its progress comment back no more" || ok "update reads its progress comment back no more"
+grep -qF 'returned URL names the target host, owner, repository, and Issue' <<<"$upd" && ok "update confirms the returned URL" || bad "update confirms the returned URL"
+for t in 'returns no URL' 'names another Issue' 'times out'; do
+  grep -qF -- "$t" <<<"$upd" && ok "update treats '$t' as uncertain" || bad "update treats '$t' as uncertain"
+done
+grep -qF '`issue.read`' <<<"$crt" && ok "create still reads the Issue back" || bad "create still reads the Issue back"
+grep -qF '`comment.read`' <<<"$cls" && grep -qF 'stateReason' <<<"$cls" && ok "close still reads back its Closure and final state" || bad "close still reads back its Closure and final state"
+for f in "$COMMON/.claude/agents/repo-issue-agent.md" "$COMMON/.codex/agents/repo-issue-agent.toml"; do
+  grep -qF 'progress comment is confirmed by its returned URL (`returned-url`)' "$f" && ok "$(basename "$f") reports returned-url for progress comments" || bad "$(basename "$f") reports returned-url for progress comments"
+done
+# One assertion over the four installed places that state the rule.
+c62="$(new_target)"; run_install "$c62"; incons=""
+grep -qF 'returned URL names the target host, owner, repository, and Issue' "$c62/.claude/skills/repo-issue/SKILL.md" || incons="$incons skill"
+grep -qF 'progress comment is confirmed by its returned URL (`returned-url`)' "$c62/.claude/agents/repo-issue-agent.md" || incons="$incons agent"
+{ grep -qF 'at the level the skill defines' "$c62/docs/agent-protocol.md" && ! grep -qF 'read the result back afterward' "$c62/docs/agent-protocol.md"; } || incons="$incons protocol"
+{ grep -qF '依 skill 定義的等級確認結果' "$c62/.claude/rules/repo-handoff.md" && ! grep -qF '寫入後回讀結果' "$c62/.claude/rules/repo-handoff.md"; } || incons="$incons rule"
+[[ -z "$incons" ]] && ok "installed skill, agent, protocol and rule agree on progress comments" || bad "installed skill, agent, protocol and rule agree on progress comments (differs:$incons)"
+
+# ── neutralize-repo-skills 6.3: PR Changes and progress replies are confirmed from the returned URL ──
+echo "NRS-6.3 repo-pr reply confirmation levels"
+rp="$(reply_part)"
+for t in '| Review reply | Read back |' '| Closure | Read back |' '| Approval record | Read back |' \
+         '| Changes reply (fix report) | Returned result |' '| Progress reply | Returned result |' \
+         'the stricter level applies' 'cannot be classified' 'returned URL names the target host, owner, repository, and pull request'; do
+  grep -qF -- "$t" <<<"$rp" && ok "reply states '$t'" || bad "reply states '$t'"
+done
+for t in 'returns no URL' 'names another pull request' 'times out'; do
+  grep -qF -- "$t" <<<"$rp" && ok "reply treats '$t' as uncertain" || bad "reply treats '$t' as uncertain"
+done
+grep -qiE 'read (it )?back|回讀' "$APPROVAL" && ok "approval records are still read back" || bad "approval records are still read back"
+for f in "$COMMON/.claude/agents/repo-pr-agent.md" "$COMMON/.codex/agents/repo-pr-agent.toml"; do
+  grep -qF 'Changes or progress reply is confirmed by its returned URL (`returned-url`)' "$f" && grep -qF 'Review, Closure, and approval replies' "$f" \
+    && ok "$(basename "$f") states both confirmation levels" || bad "$(basename "$f") states both confirmation levels"
+done
+c63="$(new_target)"; run_install "$c63"; incons=""
+grep -qF '| Changes reply (fix report) | Returned result |' "$c63/.claude/skills/repo-pr/SKILL.md" || incons="$incons skill"
+grep -qF 'Changes or progress reply is confirmed by its returned URL (`returned-url`)' "$c63/.claude/agents/repo-pr-agent.md" || incons="$incons agent"
+{ grep -qF 'at the level the skill defines' "$c63/docs/agent-protocol.md" && ! grep -qF 'read the result back afterward' "$c63/docs/agent-protocol.md"; } || incons="$incons protocol"
+{ grep -qF '依 skill 定義的等級確認結果' "$c63/.claude/rules/repo-handoff.md" && ! grep -qF '寫入後回讀結果' "$c63/.claude/rules/repo-handoff.md"; } || incons="$incons rule"
+[[ -z "$incons" ]] && ok "installed skill, agent, protocol and rule agree on fix reports" || bad "installed skill, agent, protocol and rule agree on fix reports (differs:$incons)"
+
+# ── neutralize-repo-skills 7.2: upgrade notes ─────────────────────────────────
+echo "NRS-7.2 upgrade notes"
+up_doc="$(awk '$0 == "## 從舊名稱升級" { f = 1; next } f && /^## / { exit } f' "$DOC")"
+up_rt="$(awk '$0 == "## Upgrading from the earlier entry names" { f = 1; next } f && /^## / { exit } f' "$ROOT/scripts/handoff/README.md")"
+for pair in 'installer order|scripts/handoff/install.sh' 'removed and kept|保留並回報' 'roles.yaml and own rules|roles.yaml' \
+            'default repository|gh repo set-default' 'SSH alias|SSH' 'rollback|repo-*'; do
+  label="${pair%%|*}"; t="${pair#*|}"
+  grep -qF -- "$t" <<<"$up_doc" && ok "guide upgrade notes cover $label" || bad "guide upgrade notes cover $label"
+done
+grep -qF 'scripts/skills/install.sh' <<<"$up_doc" && ok "guide upgrade notes name both installers" || bad "guide upgrade notes name both installers"
+grep -qF 'git config remote.<name>.gh-resolved base' <<<"$up_doc" && ok "guide upgrade notes give the git-only default" || bad "guide upgrade notes give the git-only default"
+for t in 'scripts/handoff/install.sh' 'scripts/skills/install.sh' 'roles.yaml' 'repo-pr'; do
+  grep -qF -- "$t" <<<"$up_rt" && ok "runtime README upgrade notes state '$t'" || bad "runtime README upgrade notes state '$t'"
+done
+
+# ── neutralize-repo-skills 3.5: the resolver ships byte-identical in both skills ──
+echo "NRS-3.5 resolver copies"
+RI="$COMMON/skills/repo-issue/scripts/resolve-repo"; RP="$COMMON/skills/repo-pr/scripts/resolve-repo"
+[[ -s "$RI" && -s "$RP" ]] && cmp -s "$RI" "$RP" && ok "repo-issue and repo-pr resolvers are byte-identical and non-empty" \
+  || bad "repo-issue and repo-pr resolvers are byte-identical and non-empty"
+RT="$(new_target)"; git -C "$RT" remote add origin https://github.com/acme/widgets.git; run_install "$RT"
+want_out="$(cd "$RT" && bash "$RI" 2>&1; echo "rc=$?")"
+for c in .claude/skills/repo-issue .claude/skills/repo-pr .agents/skills/repo-issue .agents/skills/repo-pr; do
+  f="$RT/$c/scripts/resolve-repo"
+  [[ -x "$f" ]] && ok "$c/scripts/resolve-repo is installed executable" || bad "$c/scripts/resolve-repo is installed executable"
+  [[ "$(cd "$RT" && "$f" 2>&1; echo "rc=$?")" == "$want_out" ]] && ok "$c copy gives the template's result" || bad "$c copy gives the template's result"
+done
+
+# ── neutralize-repo-skills 2.4: this repository's installed locations hold no earlier names ──
+echo "NRS-2.4 installed locations of this repository"
+left_old="$(cd "$ROOT" && find .claude .agents .codex/agents docs \( -name 'github-issue*' -o -name 'github-pr*' -o -name 'github-handoff*' \) 2>/dev/null | LC_ALL=C sort)"
+[[ -z "$left_old" ]] && ok "no earlier-name file under .claude/, .agents/, .codex/agents/ or docs/" \
+  || bad "no earlier-name file under .claude/, .agents/, .codex/agents/ or docs/: $(echo $left_old)"
 
 echo
 [[ $fail -eq 0 ]] && { echo "PASS"; exit 0; } || { echo "FAIL"; exit 1; }

@@ -3,7 +3,7 @@ type: Playbook
 title: GitHub Issue 操作指南
 description: 使用 repo-issue 技能建立、更新或關閉 GitHub Issue 來追蹤工作。
 tags: [skills, github, issue, handoff]
-timestamp: 2026-11-14T00:00:00+08:00
+timestamp: 2026-11-30T00:00:00+08:00
 ---
 
 # GitHub Issue 操作指南
@@ -29,12 +29,49 @@ timestamp: 2026-11-14T00:00:00+08:00
 
 | 操作 | 觸發需求 | 授權後的行為 |
 |---|---|---|
-| **create** | 來源（Work Item、Change、分支或 Session 討論）、指定儲存庫 | 建立一筆結構化 Issue（若已有對應 Issue 則直接沿用回報） |
+| **create** | 來源（Work Item、Change、分支或 Session 討論）；目標 repo 由 `git remote` 推斷 | 建立一筆結構化 Issue（若已有對應 Issue 則直接沿用回報） |
 | **update** | 目標 Issue（編號或網址）、進度說明 | 在該 Issue 新增一則進度留言；暫停或轉交時寫成完整摘要（**絕不改寫主文**） |
 | **close** | 目標 Issue、結案原因（已完成或取消） | 先發表 Closure 結案摘要留言並回讀確認，再將 Issue 標記為 completed 或 not planned 關閉 |
 
 > [!NOTE]
 > `repo-issue` 永遠不會修改 Git 分支、不產生 commit、不推送 remote，也不會修改既有的 PR。
+
+---
+
+## 目標 repo、平台與工具
+
+**目標 repo 不必指明。** Skill 每次執行附帶的 `scripts/resolve-repo`，從本機的 `git remote` 算出 host、owner、repository 與平台；不寫設定檔、不連網，也不執行 `git` 以外的程式。優先順序是：
+
+1. 這次對話中指明的 repo，或完整的 Issue／PR 網址（與 checkout 不同時照指明的做，並在回報中說明）。
+2. 專案規則明寫的 repo（例如預設分支上的 `AGENTS.md`）。
+3. 推斷結果。只有一個 repo 時直接採用；fork 等多個 remote 指向不同 repo 時，採用 `gh repo set-default` 記下的預設（沒有 `gh` 也可以用 `git config remote.<name>.gh-resolved base` 設定）。
+
+推斷結果是多個候選且沒有預設、什麼都推不出來，或 SSH 別名無法從設定檔靜態確認時，Agent 會列出候選與原因，在任何遠端呼叫前先問你；設定一次預設 repo 之後就不必再問。
+
+**平台。** GitHub（`github.com`、`*.ghe.com`）照常操作；GitLab 目前尚未支援，Agent 會在任何遠端呼叫前停下並回報；其他 host 只有在你指明平台，或 `gh` 確認它服務該 host 時才繼續。
+
+**工具。** 你或專案規則指名的工具優先，它不能用就停下回報、不自行換工具。沒有指名時先用 `gh`，`gh` 沒安裝、未登入目標 host 或缺少需要的操作時，才在同一份授權內改用已設定的 GitHub MCP。平台明確拒絕的操作不換工具再試；寫入結果不明時先查實際狀態，不重送。
+
+| 情況 | 處理 |
+|---|---|
+| 工具不可用（沒安裝、未登入目標 host） | 回報，改用順序中的下一個工具 |
+| 缺少這次需要的操作 | 回報缺口，改用下一個工具 |
+| 平台明確拒絕 | 停止該操作並回報，不經其他工具再試 |
+| 寫入結果不明（逾時等） | 先查實際狀態，確定前不重送 |
+| 權限資訊不完整但沒有已知的拒絕 | 照授權執行，以實際回應判斷 |
+
+`SKILL.md` 只寫「要做什麼」（`issue.create`、`pr.comment` 等動作名稱）；實際指令在每種工具一份的參考檔：`references/tool-gh.md`、`references/tool-github-mcp.md`，以及只說明尚未支援的 `references/tool-gitlab.md`。選定工具後只讀那一份。
+
+---
+
+## 寫入的確認
+
+| 寫入 | 確認方式 |
+|---|---|
+| 建立 Issue、Closure 留言、關閉後的狀態 | 從 GitHub 再讀一次，核對目標與內容或狀態 |
+| 進度留言（`update`） | 工具回報成功，且回傳的網址指向這張 Issue 就算完成，不再讀一次 |
+
+回傳的網址缺少或指向別處、或逾時，都視為結果不明，先查實際留言，不重送。
 
 ---
 
@@ -53,7 +90,7 @@ timestamp: 2026-11-14T00:00:00+08:00
    用 change <change-id> 建立 GitHub issue
    ```
 2. **工具執行動作**：
-   - 確認 GitHub 連線與目標 repository（如 `owner/repo`）。
+   - 從 `git remote` 推斷目標 repository（如 `owner/repo`），無法確定時先問你；依順序選定工具並確認它能做這個操作。
    - 檢查是否已經存在同一筆工作的 Issue。
    - 產出包含：`## Goal`（目標）、`## Acceptance criteria`（驗收標準）、有內容時的 `## References`（已確認的 Change 寫成 `- OpenSpec change: <id>`）與 `## Dependencies`（依賴與解除條件）、`## Next actions`（下一步）的標準主文。
    - Agent 發文的最後一段是兩行署名 trailer（`Co-Authored-By: <工具> <email>`、`AI-Assisted-By: <model>`），沒有標題，也不記錄 Session ID；人類直接發文沒有 trailer。
@@ -95,7 +132,8 @@ timestamp: 2026-11-14T00:00:00+08:00
 
 1. **不覆寫主文**：Issue 建立後的任何進展或討論，一律以留言（comment）追蹤，保留完整時間軸。
 2. **獨立結案**：關閉 Issue 只處理該 Issue 本身，不會擅自關閉或合併關聯的 PR。
-3. **無本機依賴**：GitHub 是對外公開的單一事實來源，協作者不需要取得你的本機臨時對話或 Work Item 也能看懂。
+3. **不猜目標**：目標 repo 從 `git remote` 推斷，推不出來就問；推斷出的目標一律以完整的 host／owner／repo 傳給工具。
+4. **無本機依賴**：GitHub 是對外公開的單一事實來源，協作者不需要取得你的本機臨時對話或 Work Item 也能看懂。
 
 ---
 

@@ -5,7 +5,7 @@
 當任務要建立、更新、回覆或關閉 GitHub Issue／PR，或發布 Review 報告時，使用已安裝的
 `repo-issue`、`repo-pr` 或 `change-review` Skill；貼文格式、寫入前核對與回讀都在 Skill 內。
 無論使用哪個工具，每次寫入前都核對完整的 repository 目標、操作與授權，使用可用的 gh 或
-GitHub MCP 與本機 Git，寫入後回讀結果；不輸出 credential，也不自行切換帳號或改 remote。
+GitHub MCP 與本機 Git，寫入後依 skill 定義的等級確認結果；不輸出 credential，也不自行切換帳號或改 remote。
 要了解開發流程在哪些時點接上 GitHub，讀 `docs/repo-handoff.md`。
 
 本入口不授予額外的程式碼修改、Git 操作或遠端寫入權限。本檔與上述文件都是安裝產物，

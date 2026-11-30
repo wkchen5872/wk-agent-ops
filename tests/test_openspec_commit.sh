@@ -655,5 +655,8 @@ for id in WC-29 WC-30 WC-31; do
 done
 fi
 
+# neutralize-repo-skills 6.1: a delegated post is evidence only when confirmed at the read-back level.
+grep -qF 'both `confirmed` and `read-back`' "$ORCHESTRATOR" 2>/dev/null && ok "delegated evidence needs both confirmed and read-back" || bad "delegated evidence needs both confirmed and read-back"
+
 printf '\n'
 [[ $fail -eq 0 ]] && { echo "PASS"; exit 0; } || { echo "FAIL"; exit 1; }

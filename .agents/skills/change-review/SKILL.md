@@ -101,7 +101,8 @@ the matching parts of the steps below; without a loop, nothing below changes.
   `repo-pr-agent` within this round. Pass the full repository and PR target, the report
   path, the Review-ID, the reviewed version, and your own `tool` and `model`; the trailer
   names you, and the agent adds no line of its own. The readback rules of Step 5 apply
-  unchanged.
+  unchanged: the reply counts as a published review only when the agent reports
+  both `confirmed` and `read-back`.
 
 ## Step 1 — Resolve the target
 
