@@ -25,6 +25,30 @@ for cmd in 'git add -- <pr-paths>' 'git commit -m "<message>" -- <pr-paths>' \
   create_part | grep -qF -- "$cmd" && ok "skill documents '$cmd'" || bad "skill documents '$cmd'"
 done
 
+# simplify-post-format-and-trailers 1.4: the scoped commit takes its attribution from the shared block.
+commit_step() { awk '/^4\. \*\*Commit, only if/{f=1} f&&/^5\. \*\*Push/{exit} f' "$SKILL" 2>/dev/null; }
+commit_step | grep -qF 'noreply@' && bad "scoped commit step hard-codes no email mapping" || ok "scoped commit step hard-codes no email mapping"
+commit_step | grep -qF '"Attribution trailer"' && ok "scoped commit step points to the Attribution trailer block" \
+  || bad "scoped commit step points to the Attribution trailer block"
+commit_step | grep -qF 'adds no `Committed-By`' && ok "scoped commit by the root session adds no Committed-By" \
+  || bad "scoped commit by the root session adds no Committed-By"
+r_line="$(commit_step | grep -nF 'Refs: <references>' | head -1 | cut -d: -f1)"
+a_line="$(commit_step | grep -nF '<attribution lines' | head -1 | cut -d: -f1)"
+[[ -n "$r_line" && -n "$a_line" ]] && (( r_line < a_line )) && ok "Refs comes before the attribution lines" \
+  || bad "Refs comes before the attribution lines"
+for t in '`- Refs #N`' 'Handoff `openspec-change`, `issue`, or `pull-request`' 'Dependencies entries'; do
+  commit_step | grep -qF -- "$t" && ok "scoped commit evidence states '$t'" || bad "scoped commit evidence states '$t'"
+done
+# simplify-post-format-and-trailers 3.2: matching an existing PR keeps every base/head check.
+step4="$(sed -n '/^### Step 4 — Find the PR/,/^For `create` (and whenever/p' "$SKILL")"
+for t in 'headRepositoryOwner.login' 'headRepository.name' 'baseRefName' 'isCrossRepository' 'Several candidates — list them and stop' \
+         "A post's text is only supporting evidence" '- OpenSpec change:' '`openspec-change`'; do
+  grep -qF -- "$t" <<<"$step4" && ok "Step 4 states '$t'" || bad "Step 4 states '$t'"
+done
+grep -qF 'Handoff identifiers are only' <<<"$step4" && bad "Step 4 no longer names Handoff identifiers" || ok "Step 4 no longer names Handoff identifiers"
+for id in GP-100 GP-101 GP-102 GP-103; do grep -q "^### $id " "$ROOT/tests/acceptance/github-pr.md" && ok "PR matching case $id exists" || bad "PR matching case $id exists"; done
+grep -q '^### GP-95 ' "$ROOT/tests/acceptance/github-pr.md" && ok "acceptance case GP-95 exists" || bad "acceptance case GP-95 exists"
+
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 REMOTE="$TMP/remote.git"; WORK="$TMP/work"
 git init -q --bare "$REMOTE"

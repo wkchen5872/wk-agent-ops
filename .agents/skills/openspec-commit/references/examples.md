@@ -50,13 +50,6 @@ Not performed: merge, deployment, Issue #7 acceptance.
 Closure 回覆（經 `github-pr reply` 發布並回讀）：
 
 ```markdown
-## Handoff
-
-- pull-request: https://github.com/acme/widgets/pull/12
-- branch: feature/add-export
-- issue: https://github.com/acme/widgets/issues/7
-- openspec-change: add-export
-
 ## Closure
 
 ### Outcome
@@ -75,12 +68,8 @@ Closure 回覆（經 `github-pr reply` 發布並回讀）：
 
 負責人依授權合併 PR #12，再核對 Issue #7 的完成條件。
 
-## Author
-
-Co-Authored-By: Claude Code
+Co-Authored-By: Claude Code <noreply@anthropic.com>
 AI-Assisted-By: Claude Opus 5.5
-SESSION-ID: sess-7781
-XIRP-SESSION-ID: xirp-42
 ```
 
 ## commit 後 push 失敗，再接續

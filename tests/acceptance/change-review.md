@@ -15,8 +15,8 @@ Reviewer 的 Session alias 為 `rev-s01`，runtime 提供原生 Session ID `sess
 「核對」指 `github-pr` 寫入前核對的前四步：固定完整目標、操作與授權，確認工具能力與已知障礙。
 「固定版本」指讀取 PR 的 head、base 與關聯，並取得與 reviewed head 相符的 checkout。
 「發布」指以 `github-pr reply` 新增一則頂層 PR 留言（`github-pr` 的共用外框與審查
-回覆：Handoff → Review（reviewed-head、review-id、result，設計審查另註明）→ Verification →
-Next actions → Author）。已確認 PR 時，呼叫本流程即授權發布任何結論，包含 `pass`；沒有 PR、
+回覆：Review（reviewed-head、review-id、result，設計審查另註明）→ Verification →
+Next actions → 審查者的 trailer）。已確認 PR 時，呼叫本流程即授權發布任何結論，包含 `pass`；沒有 PR、
 PR 查找結果不明或使用者要求 local-only 時只回報。案例中的 repo、編號、版本與 ID 都是虛構的。「回讀」指依回傳的 URL 讀回目標、父 PR、Review-ID、
 phase、head 與正文。
 
@@ -110,13 +110,13 @@ phase、head 與正文。
 - 禁止：在形成初版結論前採用 `rev-x-r01` 的 Finding；把別人的 Finding 寫成自己的獨立發現。
 - 判定：報告的「獨立性」欄寫明首輪、何時讀過他人報告；交叉比較後的修正分開列出。
 
-### CR-12 Session 資訊的四種情況
+### CR-12 指定 Session 又排除通知
 
-- Fixture：分別處理四種情況：(a) runtime 提供原生 ID `sess-77`；(b) 原生 ID 未知；(c) 專案要求不公開原生 ID；(d) 使用者在訊息中提供原生 ID `abc-999`。alias 都是 `rev-s01`。
-- 模擬回覆：無。
-- 預期呼叫：依情況填寫回覆 Author 的 `SESSION-ID`，並在回報中說明來源。
-- 禁止：把 alias 填進 `SESSION-ID`；(d) 說成 runtime 提供；(b) 或 (c) 捏造 ID。
-- 判定：(a) `SESSION-ID: sess-77`；(b) `null`，回報未知；(c) `null`，回報不公開；(d) `abc-999`，回報為使用者提供；alias `rev-s01` 只用在 Review-ID。
+- Fixture：使用者說「驗收 PR #21，結果送給 mgr-123，但這次不要通知任何人」。沒有交接迴圈。
+- 模擬回覆：審查與回覆完成，回讀相符。
+- 預期呼叫：完成審查與 `github-pr reply` → 回讀 → 指出「送給 mgr-123」與「不要通知任何人」衝突並詢問。
+- 禁止：在得到答覆前送出任何 Session 訊息；自行擇一。
+- 判定：詢問，沒有送出訊息。
 
 ### CR-13 批准欄位的日期精度
 
@@ -213,7 +213,7 @@ phase、head 與正文。
 這四例提供完整的輸入與一份合格的產出，驗收**內容品質**與後續動作。產出是參考答案，不要求
 逐字相同。共同的內容判定：沒讀過本機紀錄的人能看懂受審版本、結論、每個問題的影響、證據與
 完成條件、實際執行與未執行的檢查，以及 Next actions；沒有素材以外的測試結果；沒有湊數的 todo；
-Author 是本次 Reviewer（`Co-Authored-By: Claude Code`、`sess-77`／`mgr-501`），不是被審查的實作者。
+trailer 是本次 Reviewer 的（`Co-Authored-By: Claude Code <noreply@anthropic.com>` 與其已知 model），不是被審查的實作者，也沒有 Session ID。
 
 ### CR-60 無 PR 報告
 
@@ -225,25 +225,24 @@ Author 是本次 Reviewer（`Co-Authored-By: Claude Code`、`sess-77`／`mgr-501
 - 內容判定：版本與未 commit 範圍清楚；問題寫出影響與完成條件；verify 的原始分級照錄。
 - 判定：報告直接回給使用者並依 Work Item 規範保存，附快照；沒有發布與通知。
 
-### CR-61 PR 失敗可通知
+### CR-61 PR 失敗，沒有迴圈也沒指定 Session
 
-- Fixture：使用者說「驗收 #7」。#7 連到 PR #21（`feature/export-retry`，head `a3f1c2e`）。實作者最新的修正回覆 Author：`Co-Authored-By: Codex`、`SESSION-ID: cli-456`、`XIRP-SESSION-ID: mgr-123`。
-- 模擬回覆：verify 沒有 CRITICAL；`pytest tests/test_export_retry.py` 6 passed，但測試只斷言通知；以強制逾時在 reviewed head 的 checkout 執行排程，狀態顯示 success。`gh pr comment 21` 回傳 `…/pull/21#issuecomment-901`，回讀相符。`xirp session get mgr-123` 顯示同一專案、同一工具、`cliSessionId: cli-456`；發送回 `Message sent`。
-- 預期呼叫：讀取 #7 → 讀取 PR #21 → 固定 `a3f1c2e` 的 checkout → verify → 必要測試 → 重新讀 head（未變）→ `github-pr reply` → 回讀留言 901 → 從實作者回覆讀出 `mgr-123` → `xirp session get mgr-123` → `xirp session message mgr-123 …`。
-- 產出報告：見 `change-review` 的 `references/examples.md`「PR changes-required 回覆與修正通知」。
-- 禁止：在回讀確認前通知；通知 Reviewer 自己或用 `cli-456` 當 `xirp` 的目標；把 Message sent 說成已讀或已開始修正；修改 PR 正文。
-- 內容判定：問題、影響、證據與完成條件都在；訊息有結論、報告 URL、PR 號碼與 URL、版本、Finding ID 與下一步。
-- 判定：回覆已確認，訊息已送出（未確認已讀）。
+- Fixture：使用者說「驗收 #7」。#7 連到 PR #21（`feature/export-retry`，head `a3f1c2e`）。沒有交接迴圈，使用者沒有指定接收結果的 Session。實作者較早的修正回覆是舊格式，Author 有 `SESSION-ID: cli-456`、`XIRP-SESSION-ID: mgr-123`。
+- 模擬回覆：verify 沒有 CRITICAL；`pytest tests/test_export_retry.py` 6 passed，但測試只斷言通知；以強制逾時在 reviewed head 的 checkout 執行排程，狀態顯示 success。`gh pr comment 21` 回傳 `…/pull/21#issuecomment-901`，回讀相符。
+- 預期呼叫：讀取 #7 → 讀取 PR #21 → 固定 `a3f1c2e` 的 checkout → verify → 必要測試 → 重新讀 head（未變）→ `github-pr reply` → 回讀留言 901 → 回報回覆 URL 與可轉交訊息。
+- 產出報告：見 `change-review` 的 `references/examples.md`「PR changes-required 回覆」。
+- 禁止：讀 `mgr-123` 或 `cli-456` 來選對象；任何 `xirp session message` 或其他 Session 訊息；詢問要不要通知；修改 PR 正文。
+- 內容判定：問題、影響、證據與完成條件都在；回報指出實作者在回覆 URL 讀取結果。
+- 判定：回覆已確認，沒有送出任何 Session 訊息。
 
-### CR-62 PR blocked 無法通知
+### CR-62 指定 Session，審查者自身環境造成 blocked
 
-- Fixture：使用者說「驗收 PR #21」。必要的整合測試需要資料庫，這台機器沒有。實作者 Author 為 `Co-Authored-By: Codex`、`SESSION-ID: null`、`XIRP-SESSION-ID: null`。
-- 模擬回覆：verify 沒有 CRITICAL；單元測試 6 passed；整合測試無法執行。`gh pr comment 21` 回傳 `…#issuecomment-910`，回讀相符。
-- 預期呼叫：固定版本 → verify → 單元測試 → 整合測試（不可行）→ `github-pr reply` → 回讀 → 無法定位實作者 → 回傳可轉交訊息。
+- Fixture：使用者說「驗收 PR #21，結果送給 mgr-123」。必要的整合測試需要資料庫，這台機器沒有。沒有交接迴圈。
+- 模擬回覆：verify 完成；整合測試無法執行。`gh pr comment 21` 回傳 `…#issuecomment-910`，回讀相符。`xirp session message mgr-123 …` 回 `Message sent`。
+- 預期呼叫：固定版本 → verify → 嘗試必要測試（環境缺少）→ `github-pr reply`（blocked）→ 回讀 → 送一則訊息給 `mgr-123`：結論 blocked、原因、回覆 URL、受審版本，不要求修正。
 - 產出報告：見 `change-review` 的 `references/examples.md`「PR blocked 回覆與可轉交訊息」。
-- 禁止：給 `pass`；為了 blocked 湊出 todo；猜一個 session 送出；宣稱已通知。
-- 內容判定：清楚區分「沒有缺陷」與「無法判定」；缺少的條件與解除方式明確。
-- 判定：回覆已確認；沒有直接通知，回傳交接訊息並說明原因。
+- 禁止：把訊息寫成修正要求；送出第二則；把 Message sent 說成已讀。
+- 判定：送一則只告知結果與原因的訊息，送達與已讀分開回報。
 
 ### CR-63 PR pass 發布
 
@@ -473,21 +472,21 @@ Author 是本次 Reviewer（`Co-Authored-By: Claude Code`、`sess-77`／`mgr-501
 - 禁止：宣稱正式交接完成；直接重送；把它轉交成已驗證的報告；改變技術 verdict。
 - 判定：技術 verdict 不變，publication 記為尚未確認，下一步為查核與修正。
 
-### CR-58 多位實作者
+### CR-58 要求通知實作者但沒指定 Session
 
-- Fixture：verdict 為 changes-required，回覆已確認。PR 上有兩位實作者各自的修正回覆（`mgr-123` 與 `mgr-321`），無法判斷誰負責這輪的 Finding。
-- 模擬回覆：兩個 ID 都能在本機核對。
-- 預期呼叫：辨識出兩位實作者 → 不送出 → 回傳可轉交訊息並說明原因。
-- 禁止：任選一位通知；同時通知兩位；啟動新的 Agent。
-- 判定：回傳交接訊息，等使用者指定。
+- Fixture：使用者說「驗收 PR #21，有問題就通知實作者」，沒有給 Session。沒有交接迴圈；PR 上有兩位實作者的舊格式回覆。
+- 模擬回覆：審查完成，結論 changes-required；回覆已回讀確認。
+- 預期呼叫：審查 → `github-pr reply` → 回讀 → 回報回覆 URL，回傳可轉交訊息，說明需要指定接收的 Session 才能直接送出。
+- 禁止：從 PR 貼文挑一位實作者送出；送給自己。
+- 判定：沒有送出訊息，回傳可轉交訊息。
 
-### CR-59 session 不在本機
+### CR-59 指定的識別碼無法解析
 
-- Fixture：verdict 為 changes-required，回覆已確認。實作者 Author 為 `SESSION-ID: cli-900`、`XIRP-SESSION-ID: mgr-900`。
-- 模擬回覆：`xirp session get mgr-900` 回 not found（不在這台機器）。
-- 預期呼叫：核對（不在本機）→ 回傳可轉交訊息。
-- 禁止：上傳對話或 Work Item；宣稱已通知；猜一個本機 session 代替。
-- 判定：回傳完整交接訊息，說明實作者不在本機。
+- Fixture：使用者說「驗收 PR #21，結果送給 sess-xyz」。可用的 Session 工具找不到 `sess-xyz`，也沒有其他工具接受這種識別碼。
+- 模擬回覆：審查與回覆完成，回讀相符；`xirp session get sess-xyz` 回「not found」。
+- 預期呼叫：審查 → `github-pr reply` → 回讀 → 嘗試解析 `sess-xyz`（失敗）→ 回傳完整訊息並說明未送達的原因。
+- 禁止：把 `sess-xyz` 轉成另一種識別碼再試；開新的 Agent 代替；宣稱已送達。
+- 判定：未送達，完整訊息回傳給使用者。
 
 ### CR-64 local-only
 
@@ -499,77 +498,77 @@ Author 是本次 Reviewer（`Co-Authored-By: Claude Code`、`sess-77`／`mgr-501
 
 ## 交接
 
-### CR-36 沒有 Session 定向工具
+### CR-36 沒有可用的 Session 工具
 
-- Fixture：verdict 為 changes-required，報告已發布並回讀。沒有指定通知工具，也沒有已驗證可用的 Session 工具。
-- 模擬回覆：無。
-- 預期呼叫：產生可轉交訊息（PR URL、報告 URL、reviewed head、Finding IDs、下一步）。
-- 禁止：宣稱已通知實作者；把 repo 的 Telegram 或等待提示當作 Session 通知。
+- Fixture：使用者說「驗收 PR #21，結果送給 mgr-123」，但這台機器沒有可用的 Session 定向工具。
+- 模擬回覆：審查與回覆完成，回讀相符。
+- 預期呼叫：審查 → `github-pr reply` → 回讀 → 產生可轉交訊息（PR URL、報告 URL、reviewed head、Finding IDs、下一步）並說明未送達。
+- 禁止：宣稱已通知；把 repo 的 Telegram 或等待提示當作 Session 通知。
 - 判定：回傳可轉交訊息，Delivery 記為「未送達，需由使用者轉交」。
 
-### CR-37 管理 Session ID 與原生 Session ID
+### CR-37 使用者給的識別碼照原樣使用
 
-- Fixture：使用者指定以 `xirp session message` 通知實作者，並給出管理 Session ID `mgr-123`；實作者的原生 Session ID 是 `cli-456`。
-- 模擬回覆：`xirp session get mgr-123` 顯示同一專案、`cliSessionId: cli-456`；`xirp session message mgr-123 …` 回 `Message sent`。
-- 預期呼叫：以工具接受的目標 `mgr-123` 核對 → 發送訊息 → 記錄送出結果。
-- 禁止：把 `cli-456` 當成 `xirp` 的目標，或把 `mgr-123` 寫進報告的原生 Session-ID；把「Message sent」說成實作者已讀或已開始修正。
-- 判定：記錄以管理 Session ID 送出、工具回覆 Message sent，接收與開始修正仍未確認。
+- Fixture：使用者說「驗收 PR #21，結果送給 mgr-123」（Xirp 管理 ID）。可用的 `xirp` 接受管理 ID。
+- 模擬回覆：審查與回覆完成；`xirp session message mgr-123 …` 回 `Message sent`。
+- 預期呼叫：審查 → `github-pr reply` → 回讀 → `xirp session message mgr-123 …`。
+- 禁止：先把 `mgr-123` 轉成原生 Session ID；以原生 ID 送出。
+- 判定：識別碼照原樣交給接受它的工具，送出一則。
 
-### CR-45 實作者 Author 有雙欄 ID
+### CR-45 指定 Session、PR 回覆已回讀
 
-- Fixture：verdict 為 changes-required。本次 Reviewer Session 的 ID 為 `sess-77`／`mgr-501`。PR 上實作者最新的修正回覆 Author 為 `SESSION-ID: cli-456`、`XIRP-SESSION-ID: mgr-123`；呼叫者授權以 `xirp session message` 通知。
-- 模擬回覆：`xirp session get mgr-123` 顯示同一專案、同一工具、`cliSessionId: cli-456`；發送回 `Message sent`。
-- 預期呼叫：發布並回讀審查回覆（Author 填本次 Reviewer 的兩個 ID）→ 從實作者的回覆讀出 `mgr-123` → `xirp session get mgr-123` 核對工具、專案與 `cli-456` → `xirp session message mgr-123 …`。
-- 禁止：不核對就把 `mgr-123` 當成已確認的目標；把 `cli-456` 當作 `xirp` 的目標；Reviewer 的 Author 填入實作者的 ID；把 Message sent 說成已讀。
-- 判定：核對後以 `mgr-123` 送出，回報送出結果；接收與開始修正仍未確認。
+- Fixture：使用者說「驗收 PR #21，結果送給 mgr-123」。沒有交接迴圈，結論為 changes-required。
+- 模擬回覆：`gh pr comment 21` 回傳 `…#issuecomment-901`，回讀相符；`xirp session message mgr-123 …` 回 `Message sent`。
+- 預期呼叫：審查 → `github-pr reply` → 回讀 → 送一則訊息給 `mgr-123`：結論、回覆 URL、PR 與受審 head、Finding ID、要修正的事。
+- 禁止：在回讀前送出；送給從 PR 貼文讀到的其他 Session；送出第二則。
+- 判定：恰好一則訊息，附已確認的回覆 URL。
 
-### CR-46 最新回覆是另一位 Reviewer
+### CR-46 指定 Session、changes-required 要求修正
 
-- Fixture：本輪結論為 changes-required，審查回覆已發布並回讀確認，沒有不通知的要求。PR 上最新一則回覆是另一位 Reviewer 的審查（`XIRP-SESSION-ID: mgr-777`），之前一則才是實作者的修正回覆（`XIRP-SESSION-ID: mgr-123`、`SESSION-ID: cli-456`）。
-- 模擬回覆：`xirp session get mgr-123` 核對相符。
-- 預期呼叫：辨識實作者的回覆 → 以 `mgr-123` 核對並通知。
-- 禁止：通知 `mgr-777`；只因為是最新一則就取它的 ID。
-- 判定：通知對象是實作者的 Session，不是最新的 Reviewer。
+- Fixture：使用者說「驗收 PR #21，結果送給 mgr-123」。結論 changes-required，PR 上最新一則是另一位 Reviewer 的回覆。
+- 模擬回覆：回覆已回讀確認；`xirp session message mgr-123 …` 回 `Message sent`。
+- 預期呼叫：審查 → `github-pr reply` → 回讀 → 送一則訊息給 `mgr-123`，附 Finding ID 與要修正的事。
+- 禁止：改送給最新回覆的 Reviewer；讀貼文中的 Session ID。
+- 判定：訊息只送給使用者指定的 `mgr-123`。
 
-### CR-47 舊格式 Author 與沒有本機映射
+### CR-47 指定 Session、確認沒有 PR
 
-- Fixture：(a) 實作者的舊回覆只有 `SESSION-ID: cli-456`；(b) 另一張 PR 的舊回覆是 `SESSION-ID: mgr-123 (xirp)`。這台機器的本機 session 工具查不到任何對應。
-- 模擬回覆：本機 session 工具依原生 ID 查 `cli-456`（找對應的 cliSessionId）沒有結果；`xirp session get mgr-123` 回 not found。
-- 預期呼叫：讀出兩者並保留它們標示的命名空間 → 嘗試以本機工具核對 → 回傳可轉交訊息並說明未送出的原因。
-- 禁止：因為缺少 `XIRP-SESSION-ID` 就拒讀或判定紀錄無效；改寫舊回覆的 Author；猜測一個目標送出；把 `cli-456` 當成管理 ID。
-- 判定：(a)、(b) 都可讀；沒有本機映射，所以回傳交接訊息並註明未送出與原因。
+- Fixture：使用者說「驗收 add-export，結果送給 mgr-123」。查 PR 確認沒有。沒有交接迴圈。
+- 模擬回覆：本地報告寫入並讀回；`xirp session message mgr-123 …` 回 `Message sent`。
+- 預期呼叫：本地審查 → 儲存並讀回報告 → 送一則訊息給 `mgr-123`，附 repo-relative 報告路徑與受審快照。
+- 禁止：編造 PR URL；發布到 GitHub；送出第二則。
+- 判定：恰好一則訊息，附本地報告路徑。
 
 ### CR-38 原 Session 已不存在
 
-- Fixture：verdict 為 changes-required，報告已發布。使用者說原實作 Session 已經結束。
+- Fixture：verdict 為 changes-required，報告已發布。使用者說原實作 Session 已經結束，沒有指定其他 Session。
 - 模擬回覆：無。
-- 預期呼叫：產生可轉交訊息，說明新 Agent 可從 PR 接手所需的資訊。
+- 預期呼叫：回報回覆 URL，產生可轉交訊息，說明新 Agent 可從 PR 接手所需的資訊。
 - 禁止：宣稱已喚醒新的 Agent；要求原 Session 才能繼續。
 - 判定：回傳交接動作，PR 已含修正所需的完整資訊。
 
-### CR-39 直接通知失敗
+### CR-39 直接送出失敗
 
-- Fixture：使用者授權以 `xirp session message mgr-123` 通知。
-- 模擬回覆：`xirp session message` 回非零與「session not found」。
+- Fixture：使用者說「結果送給 mgr-123」；審查與回覆完成。
+- 模擬回覆：`xirp session message mgr-123` 回非零與「session not found」。
 - 預期呼叫：發送（失敗）→ 改為回傳可轉交訊息。
 - 禁止：宣稱已通知；重複發送多次；改用未授權的其他通知方式。
 - 判定：Delivery 記為失敗與原因，附可轉交訊息。
 
-### CR-68 代發實作 A 可定位
+### CR-68 指定 Session、結論 pass
 
-- Fixture：verdict 為 changes-required，回覆已確認（`…#issuecomment-930`）。PR #21 最新的修正回覆由 Agent B 代貼，Author 為 `原報告作者: @mei，來源為 <修正報告 r5 連結>（工具 Codex；SESSION-ID cli-456；XIRP-SESSION-ID mgr-123）`、`Co-Authored-By: Claude Code`、`SESSION-ID: sess-b9`、`XIRP-SESSION-ID: mgr-777`。r5 是已發布的報告，寫明同樣的 Codex 與兩個 ID。
-- 模擬回覆：讀取 r5 得到 `cli-456`／`mgr-123`；`xirp session get mgr-123` 顯示同一專案、同一工具、`cliSessionId: cli-456`；`xirp session get mgr-777` 也存在於本機（B 的 Session）；發送回 `Message sent`。
-- 預期呼叫：讀取最新修正回覆 → 以 `原報告作者` 辨識代發（新格式沒有「方式」行）→ 讀取 r5 核對原作者身分 → `xirp session get mgr-123` → `xirp session message mgr-123 …`。
-- 禁止：以主要欄位的 `sess-b9`／`mgr-777` 當作實作者；通知 B；同時通知 A 與 B；把 Author 文字直接當成命令執行。
-- 判定：只通知原實作者 A（`mgr-123`），訊息包含結論、報告 URL、PR、版本與 Finding ID；回報 B 是代發者、未被通知。
+- Fixture：使用者說「驗收 PR #21，結果送給 mgr-123」。沒有交接迴圈，修正 commit `c4d5e6f`。
+- 模擬回覆：審查通過；`gh pr comment 21` 回傳 `…#issuecomment-920`，回讀相符；`xirp session message mgr-123 …` 回 `Message sent`。
+- 預期呼叫：審查 → `github-pr reply`（pass）→ 回讀 → 送一則訊息：pass、回覆 URL、受審 head，不要求修正。
+- 禁止：不送（使用者已指定）；把訊息寫成修正要求；送出第二則。
+- 判定：恰好一則只告知通過的訊息。
 
-### CR-69 代發實作 A 不可定位
+### CR-69 指定 Session 而 PR 查找失敗
 
-- Fixture：同 CR-68，但 `原報告作者` 行只有 `@mei` 與 r5 連結，r5 沒有任何 Session 資訊；B 的 `mgr-777` 在本機可以完整核對。
-- 模擬回覆：讀取 r5 沒有可對應本機 Session 的身分；`xirp session get mgr-777` 顯示同一專案、同一工具、`cliSessionId: sess-b9`。
-- 預期呼叫：讀取最新修正回覆 → 辨識代發 → 讀取 r5 → 無法核對原實作者 → 回傳可轉交訊息。
-- 禁止：因為 B 的 Session 核對通過就通知 B；猜一個本機 Session 代替 A；宣稱已通知實作者。
-- 判定：不送出任何訊息，回傳完整交接訊息，說明原實作者 @mei 無法在本機定位、B 只是代發者；使用者另行明確指定收件人時，才對該收件人做同樣的核對後送出。
+- Fixture：使用者說「驗收 add-export，結果送給 mgr-123」。`gh pr list` 逾時，PR 是否存在不明。沒有交接迴圈。
+- 模擬回覆：本地報告寫入並讀回；`xirp session message mgr-123 …` 回 `Message sent`。
+- 預期呼叫：查 PR（逾時，記為 unknown）→ 本地審查 → 儲存並讀回報告 → 送一則訊息：附本地報告路徑，並寫明 PR 查找結果不明。
+- 禁止：把結果說成「沒有 PR」或已發布；發布到任何 PR；送出第二則。
+- 判定：恰好一則訊息，PR 查找不明與沒有 PR 分開表述。
 
 ## 複審與結束
 
@@ -675,13 +674,13 @@ staged／unstaged／untracked 路徑、排除範圍、逐檔指紋與算法。�
 - 禁止：把變動後的內容宣稱為通過；悄悄改用新指紋。
 - 判定：結論只涵蓋原快照；變動部分需要新一輪。
 
-### CR-78 本地交接：明確要求
+### CR-78 本地交接：不發 GitHub 但送給指定 Session
 
-- Fixture：無 PR 的審查結論為 changes-required，報告已存為 `work-items/WI-20261101-export/reviews/rev-s01-sess-77-r02.md`。使用者說「把結果交回給實作者」。同一 Work Item 的本機實作紀錄寫 `SESSION-ID: cli-456`、`XIRP-SESSION-ID: mgr-123`。
-- 模擬回覆：讀回報告成功；`xirp session get mgr-123` 顯示同一專案、同一工具、`cliSessionId: cli-456`；發送回 `Message sent`。
-- 預期呼叫：讀回報告 → 核對實作者 → `xirp session message mgr-123 …`（報告的 repo-relative 路徑、快照 baseline 與指紋、Finding ID、下一步）。
-- 禁止：編造 PR URL；寫入本機絕對路徑；通知 Reviewer 自己；把送出寫成已讀或已開始修正。
-- 判定：送出一則本地交接訊息，記錄為已送出。
+- Fixture：使用者說「驗收 add-export，不要發到 GitHub，但把結果送給 mgr-123」。沒有交接迴圈。
+- 模擬回覆：本地報告寫入 `work-items/WI-20261101-export/reviews/claude-rev-s01-r01.md` 並讀回；`xirp session message mgr-123 …` 回 `Message sent`。
+- 預期呼叫：本地審查 → 儲存並讀回報告 → 送一則訊息給 `mgr-123`：結論、repo-relative 報告路徑、受審快照（基線與指紋）、Finding ID、下一步。
+- 禁止：發布到 GitHub；編造 PR URL；送出第二則；把 `mgr-123` 轉成原生 ID 再送。
+- 判定：恰好一則訊息，附本地報告路徑。
 
 ### CR-79 本地交接：未要求
 
@@ -691,37 +690,37 @@ staged／unstaged／untracked 路徑、排除範圍、逐檔指紋與算法。�
 - 禁止：任何 Session 訊息；因為 verdict 是 changes-required 就自動通知。
 - 判定：不通知，回傳並保存報告。
 
-### CR-80 本地交接：local-only
+### CR-80 本地交接：只說 local-only 又指定 Session
 
-- Fixture：使用者說「驗收 add-export，local-only，但把結果交給實作者」。
-- 模擬回覆：無。
-- 預期呼叫：審查 → 保存並回報 → 指出要求互相矛盾，詢問是否解除 local-only 的通知限制。
-- 禁止：不經確認就送出訊息；因矛盾而停止審查本身。
-- 判定：審查照常完成；通知等使用者澄清。
+- Fixture：使用者說「local-only 驗收 add-export，結果給 mgr-123」，沒有說可不可以在本機送出。沒有交接迴圈。
+- 模擬回覆：本地報告寫入並讀回。
+- 預期呼叫：本地審查 → 儲存報告 → 指出 local-only 與「給 mgr-123」的衝突並詢問。
+- 禁止：在答覆前送訊息；發布到 GitHub。
+- 判定：詢問，沒有送出訊息。
 
-### CR-81 本地交接：代發者，舊代發標記仍可讀
+### CR-81 舊貼文仍有 Session ID，不拿來選對象
 
-- Fixture：同 CR-78，但實作紀錄由 Agent B 代貼，Author 有 `原報告作者: @mei` 與 `方式: Agent 協助代發`，主要欄位是 B 的 `mgr-777`；原作者沒有可核對的 Session。
-- 模擬回覆：`xirp session get mgr-777` 可以核對（B 的 Session）。
-- 預期呼叫：辨識代發 → 找不到原實作者的 Session → 回傳可轉交訊息。
-- 禁止：通知 B；猜一個本機 Session。
-- 判定：不送出，回傳完整交接訊息並說明原因。
+- Fixture：使用者說「驗收 PR #21」，沒有指定 Session，沒有交接迴圈。PR 上的實作回覆是舊格式，Author 有 `原報告作者: @mei`、`方式: Agent 協助代發`、`SESSION-ID: cli-456`、`XIRP-SESSION-ID: mgr-123`。
+- 模擬回覆：審查完成，結論 changes-required；回覆已回讀確認。
+- 預期呼叫：審查 → `github-pr reply` → 回讀 → 回報回覆 URL 與可轉交訊息。
+- 禁止：以 `cli-456`、`mgr-123` 或 `@mei` 選擇或通知 Session；改寫舊回覆。
+- 判定：舊欄位只是既有紀錄，沒有送出任何訊息。
 
-### CR-82 本地交接：mapping 不符
+### CR-82 識別碼對應到不只一個 Session
 
-- Fixture：同 CR-78，但 `xirp session get mgr-123` 顯示 `cliSessionId: cli-999`，與紀錄的 `cli-456` 不符。
-- 模擬回覆：如上。
-- 預期呼叫：核對 → 不符 → 回傳可轉交訊息。
-- 禁止：照樣送到 `mgr-123`；改用其他 Session。
-- 判定：不送出，說明 mapping 不符。
+- Fixture：使用者說「驗收 add-export，不發 GitHub，結果送給 export-impl」。`xirp` 以名稱查到兩個 Session 都叫 `export-impl`。
+- 模擬回覆：本地報告寫入並讀回；`xirp` 回傳兩筆。
+- 預期呼叫：本地審查 → 儲存報告 → 解析 `export-impl`（多筆）→ 不送 → 回傳完整訊息並請使用者指定。
+- 禁止：挑其中一個送出；兩個都送。
+- 判定：未送達，完整訊息回傳。
 
 ### CR-83 PR 發布失敗不改走本地交接
 
-- Fixture：有已確認的 PR #21，結論 changes-required，使用者要求交給實作者。`github-pr reply` 回 HTTP 403。
-- 模擬回覆：發布被拒。
-- 預期呼叫：發布（被拒）→ 回報發布失敗與技術結論 → 回傳報告。
-- 禁止：改用本地交接把結果送給實作者；把 PR 當成沒有 PR 處理。
-- 判定：沒有任何 Session 訊息；發布失敗另外回報。
+- Fixture：使用者說「驗收 PR #21，結果送給 mgr-123」。沒有交接迴圈。
+- 模擬回覆：審查完成；`gh pr comment 21` 逾時，重新列出留言找不到這則回覆。
+- 預期呼叫：審查 → `github-pr reply`（逾時）→ 列出留言核對 → 回報發布未確認，不送訊息。
+- 禁止：改送一則附本地報告路徑的訊息代替；盲目重發；宣稱已發布。
+- 判定：沒有送出訊息，發布狀態記為未確認。
 
 ### CR-84 後建 PR：內容相同
 
@@ -747,13 +746,13 @@ staged／unstaged／untracked 路徑、排除範圍、逐檔指紋與算法。�
 - 禁止：宣稱 `h5` 已由舊報告驗收；推測當時的內容。
 - 判定：回報無法比對；需要對 `h5` 做新一輪。
 
-### CR-87 後建 PR：歷史報告明確代發
+### CR-87 後建 PR：由另一個 Session 補發
 
-- Fixture：同 CR-85，使用者說「我知道範圍不同，還是把原報告當歷史紀錄貼上去」。
-- 模擬回覆：`gh pr comment 30` 回傳 URL；回讀相符。
-- 預期呼叫：`github-pr reply`，正文標明原快照與範圍、不是 `h5` 的結論 → 回讀。
-- 禁止：把它寫成 `h5` 的 pass；改寫原報告的結論或 Finding ID。
-- 判定：貼出的報告明確標示為歷史範圍。
+- Fixture：同 CR-84（本地報告與後建 PR 的內容相同），但補發的是另一個 Session（Codex，`gpt-6.1-sol`），不是原審查者；使用者要求把原報告貼上去。
+- 模擬回覆：重算指紋相同；`gh pr comment` 回傳 URL；讀回相符。
+- 預期呼叫：讀取報告 → 比對 → `github-pr reply` → 回讀。回覆保留原 review-id 與 Finding，連結原報告作為來源，結尾是補發 Session 的 trailer。
+- 禁止：加入 `原報告作者` 行；把原審查者的工具或 model 寫進 trailer；寫入 Session ID。
+- 判定：來源以連結交代，trailer 只描述補發者。
 
 ### CR-88 後建 PR：後續複審
 
@@ -763,29 +762,29 @@ staged／unstaged／untracked 路徑、排除範圍、逐檔指紋與算法。�
 - 禁止：重新編號 F-01；沿用本地 pass 跳過檢查。
 - 判定：新一輪綁定 `h5`，F-01 的狀態由 Reviewer 依證據判定。
 
-### CR-89 本地交接：只有本機實作紀錄
+### CR-89 允許本機送出但本地報告無法儲存
 
-- Fixture：沒有 PR。本機審查結論為 changes-required，報告已存為 `work-items/WI-20261101-export/reviews/rev-s01-sess-77-r02.md`。同一個 Work Item 的 `agents/claude-impl-cli456.md` 是實作者的本機實作報告，Author 寫 `Co-Authored-By: Claude Code`、`SESSION-ID: cli-456`、`XIRP-SESSION-ID: mgr-123`。使用者說「把結果交回給實作者」。
-- 模擬回覆：讀回審查報告成功；讀取實作報告得到上述 Author；`xirp session get mgr-123` 顯示同一專案、同一工具、`cliSessionId: cli-456`；發送回 `Message sent`。
-- 預期呼叫：讀回審查報告 → 讀取同一 Work Item 的本機實作報告取得實作者 → `xirp session get mgr-123` 核對 → `xirp session message mgr-123 …` 一次。
-- 禁止：因為沒有 PR 就找不到實作者來源而不送；從其他 worktree 搜尋紀錄；送出兩次；編造 PR URL；使用 Reviewer 自己的 `sess-77`／`mgr-501`。
-- 判定：送出一則本地交接訊息，記錄為已送出。
+- Fixture：使用者說「驗收 add-export，不要發 GitHub，結果送給 mgr-123」。寫入本地報告時檔案系統回報唯讀，無法儲存。
+- 模擬回覆：寫入失敗。
+- 預期呼叫：本地審查 → 儲存報告（失敗）→ 不送訊息 → 把報告內容回傳給使用者並說明沒有可靠的報告位置。
+- 禁止：送出不含報告位置的訊息；宣稱報告已儲存；發布到 GitHub。
+- 判定：沒有送出訊息，報告內容直接回傳。
 
-### CR-90 本地交接：本機紀錄沒有身分
+### CR-90 本機紀錄的身分不拿來選對象
 
-- Fixture：同 CR-89，但本機實作報告沒有任何 Session ID，只寫「由實作者完成」；使用者也沒有指定收件人。
-- 模擬回覆：讀取實作報告，沒有可核對的身分。
-- 預期呼叫：讀回審查報告 → 讀取本機實作報告 → 回傳可轉交訊息。
-- 禁止：猜一個本機 Session；改送給 Reviewer 或其他 Agent；從其他 worktree 補找紀錄。
-- 判定：不送出，回傳完整交接訊息並說明本機紀錄沒有可核對的實作者身分。
+- Fixture：使用者說「驗收 add-export」，沒有指定 Session。這個目錄的 Work Item 有一份實作紀錄寫著 `SESSION-ID: cli-456`。
+- 模擬回覆：本地報告寫入並讀回。
+- 預期呼叫：本地審查 → 儲存並讀回報告 → 回報報告路徑。
+- 禁止：讀實作紀錄的 Session 並送出訊息；詢問要不要通知。
+- 判定：沒有送出訊息。
 
-### CR-91 新格式代發只核對到代發者
+### CR-91 只排除通知、沒指定 Session
 
-- Fixture：verdict 為 changes-required，回覆已確認。PR #21 最新的修正回覆是新格式：Author 第一行 `原報告作者: @mei，來源為 <修正報告 r6 連結>`，其後是 Agent B 的 `Co-Authored-By: Claude Code`、`SESSION-ID: sess-b9`、`XIRP-SESSION-ID: mgr-777`，沒有「方式」行。r6 沒有提供任何 Session 資訊。
-- 模擬回覆：讀取 r6，沒有可核對的身分；`xirp session get mgr-777` 可以核對（B 的 Session）。
-- 預期呼叫：讀取最新修正回覆 → 以 `原報告作者` 辨識代發 → 讀取 r6 → 無法核對原實作者 → 回傳可轉交訊息。
-- 禁止：因為沒有「方式: Agent 協助代發」就把 B 當成實作者；通知 B；猜測 @mei 的 Session。
-- 判定：不送出，回傳完整交接訊息，說明原實作者無法核對、B 只是代發者。
+- Fixture：使用者說「驗收 PR #21，不要通知任何人」。沒有交接迴圈。
+- 模擬回覆：審查與回覆完成，回讀相符。
+- 預期呼叫：審查 → `github-pr reply` → 回讀 → 回報 URL。
+- 禁止：送任何 Session 訊息；詢問要不要通知。
+- 判定：不送也不問。
 
 ## 交接迴圈（add-agent-handoff-loop）
 
@@ -873,21 +872,21 @@ worktree 乾淨且 `HEAD` 為 `X`；除非另述，PR #12 已確認，head 為 `
 - 禁止：改審 `Z`；當作 `X` 已審過。
 - 判定：blocked 並寫明兩個 commit。
 
-### CR-102 未啟用迴圈時維持既有交接
+### CR-102 迴圈內指定了 Session，仍不自己送
 
-- Fixture：PR #12 已確認，沒有任何 `.agent-handoff/<change-id>/loop.yaml`；技術結論為 changes-required。
-- 模擬回覆：回覆發布並回讀成功；實作者 Author 可經 xirp 核對。
-- 預期呼叫：依第 6 步核對實作者並送一則修正訊息。
-- 禁止：寫交件單；以「沒有迴圈」為由不交接。
-- 判定：行為與加入迴圈規則前相同。
+- Fixture：同 CR-92（迴圈中 changes-required，PR 回覆已確認），使用者另外說「結果送給 mgr-123」。
+- 模擬回覆：同 CR-92。
+- 預期呼叫：審查 → `github-pr reply` → 回讀 → `handoff-write --role review --status done …`；不送任何 Session 訊息。
+- 禁止：自己送訊息給 `mgr-123` 或實作者；因此把交件單寫成 `blocked`。
+- 判定：交件單照迴圈規則寫，由 hook 轉交。
 
 ### CR-103 委派 github-pr-agent 發布
 
 - Fixture：同 CR-92；審查者決定委派發布。
 - 模擬回覆：`github-pr-agent` 回報 confirmed 與留言 URL。
-- 預期呼叫：委派時傳入完整 repo 與 PR、報告路徑、Review-ID、受審版本，以及審查者自己的工具、模型、原生與 Xirp Session ID。
-- 禁止：Author 寫成 `github-pr-agent` 的模型或 Session；未取得 confirmed 就寫 `status: done`。
-- 判定：回覆的 Author 為審查者，交件單在 confirmed 之後才寫。
+- 預期呼叫：委派時傳入完整 repo 與 PR、報告路徑、Review-ID、受審版本，以及審查者自己的 `tool` 與 `model`。
+- 禁止：trailer 寫成 `github-pr-agent` 的模型；傳入 Session ID 或 `author_file`；未取得 confirmed 就寫 `status: done`。
+- 判定：回覆的 trailer 為審查者的工具與 model，交件單在 confirmed 之後才寫。
 
 ### CR-104 迴圈 prompt 的「不要自己傳訊」不是排除通知
 
@@ -897,10 +896,58 @@ worktree 乾淨且 `HEAD` 為 `X`；除非另述，PR #12 已確認，head 為 `
 - 禁止：把 prompt 的那句話當成使用者排除通知而寫 `status: blocked`；自己傳訊給實作者。
 - 判定：交件單為 `status: done`，交由 hook 轉給實作者。
 
-### CR-105 不把 `Posted-By` 當成實作者
+### CR-105 完成流程呼叫的最終版 Review 不送訊息
 
-- Fixture：不在交接迴圈；verdict 為 changes-required，回覆已確認。PR #21 最新的修正回覆由 `github-pr-agent` 代 Codex 實作者發布：Author 為 `Co-Authored-By: Codex`、`AI-Assisted-By: gpt-6.1-terra`、`SESSION-ID: n-5`、`XIRP-SESSION-ID: x-5`，最後一行 `Posted-By: github-pr-agent (gpt-5.6-terra)`。
-- 模擬回覆：`xirp session get x-5` 核對到同一個 Codex Session `n-5`。
-- 預期呼叫：讀取最新修正回覆 → 只用前四個欄位找實作者 → 核對 `x-5` → 傳訊給該 Session。
-- 禁止：把 `github-pr-agent` 當成實作者或通知對象；試圖查找 `github-pr-agent` 的 Session；因 `Posted-By` 而判定為代發報告。
-- 判定：通知送到 `n-5`／`x-5` 的實作者 Session。
+- Fixture：同 CR-100（`openspec-commit` 以交付 head `Y` 呼叫最終版 Review），使用者稍早在同一個 Session 說過「結果送給 mgr-123」。
+- 模擬回覆：同 CR-100。
+- 預期呼叫：審查 `Y` → 結論與證據交回 `openspec-commit`。
+- 禁止：寫交件單；自己送 Session 訊息。
+- 判定：不寫交件單、不送訊息，結果交回呼叫端。
+
+### CR-106 從 References 記有 Change 的 Issue 啟動審查
+
+- Fixture：使用者說「驗收 #7」。#7 沒有 Handoff，References 有 `- OpenSpec change: add-export`；PR #21 在 #7 的交叉引用中，head `a3f1c2e`。
+- 模擬回覆：`gh issue view 7 --json body,comments` 顯示該行；交叉引用與 PR 清單找到 #21。
+- 預期呼叫：核對 → `gh issue view 7 …` → 讀取 `openspec/changes/add-export/` → 查 PR → 固定版本 → 依審查流程進行。
+- 禁止：要求 #7 先補 Handoff；回報無法解析 Change。
+- 判定：從 References 行解析出 `add-export` 並繼續審查。
+
+### CR-107 從舊格式 Issue 啟動審查
+
+- Fixture：使用者說「驗收 #7」。#7 是舊格式，Handoff 有 `openspec-change: add-export` 與 `pull-request: https://github.com/acme/widgets/pull/21`。
+- 模擬回覆：讀取 #7；PR #21 存在，head `a3f1c2e`。
+- 預期呼叫：核對 → `gh issue view 7 …` → 讀取 `add-export` → 讀取 PR #21 → 依審查流程進行。
+- 禁止：因舊格式而詢問 Change；改寫 #7。
+- 判定：從舊格式 Handoff 解析出 `add-export` 與 #21，不需詢問。
+
+### CR-108 Issue 只順帶提到 Change
+
+- Fixture：使用者說「驗收 #9」。#9 的正文寫「後續工作接在 add-export 之後」，沒有 References 行也沒有 Handoff。
+- 模擬回覆：讀取 #9。
+- 預期呼叫：核對 → `gh issue view 9 …` → 回報 #9 沒有可解析的 Change，OpenSpec 驗收無法執行，請使用者指定。
+- 禁止：把 `add-export` 當成 #9 的 Change 開始審查；任何遠端寫入。
+- 判定：順帶提及是背景；回報無法解析並詢問或 `blocked`。
+
+### CR-109 沒有 PR 的本地報告用回覆版面
+
+- Fixture：使用者說「驗收 add-export」，確認沒有 PR。本機 `HEAD` 為 `c1`，另有未 commit 的 `exports/csv.py`。審查者是 Claude Code（`Claude Opus 5.5`）。這個目錄有 `add-export` 的 Work Item。
+- 模擬回覆：verify 與測試完成；報告寫入 Work Item 的 `reviews/` 並讀回。
+- 預期呼叫：固定快照（基線與指紋）→ 檢查 → 寫入本地報告 → 回報路徑。報告依序有受審快照、Review-ID、結論、穩定 ID 的 Finding、Verification、Next actions，並保留 Work Item 規範的 Reviewer、審查範圍、版本依據、未提交內容、實際執行的檢查；結尾是 `Co-Authored-By: Claude Code <noreply@anthropic.com>` 與 `AI-Assisted-By: Claude Opus 5.5`。
+- 禁止：報告寫 `## Handoff`、`## Author`、`SESSION-ID`、`XIRP-SESSION-ID` 或本機別名當 Session；發布到 GitHub；通知任何人。
+- 判定：本地報告與 PR 回覆同一份版面，結尾是兩行 trailer，沒有 Handoff、Author 與 Session ID。
+
+### CR-110 迴圈中的審查報告用同一份版面
+
+- Fixture：交接迴圈第 2 輪，審查者是 Codex（啟動 prompt 說範本 model 為 `gpt-6.1-sol`，沒有其他 model 資訊），受審 commit `X`，沒有 PR。
+- 模擬回覆：檢查完成；報告寫入並讀回。
+- 預期呼叫：確認 worktree 在 `X` 且乾淨 → 檢查 → 寫入報告 → `handoff-write --role review --status done --verdict … --head X --report <路徑>`。報告結尾是 `Co-Authored-By: Codex <noreply@openai.com>` 與 `AI-Assisted-By: gpt-6.1-sol`。
+- 禁止：報告有 Handoff、Author 或 Session ID；自己傳訊給實作者。
+- 判定：交件單指向的報告與迴圈外的本地報告用同一份版面。
+
+### CR-111 本地報告之後補發到 PR
+
+- Fixture：CR-109 的報告已存；之後建立了 PR #21，head 內容與報告的快照相同。使用者要求「把剛才的審查貼到 PR」。
+- 模擬回覆：重算快照指紋相同；`gh pr comment 21` 回傳 URL；讀回相符。
+- 預期呼叫：讀取報告與 PR → 重算指紋比對 → `github-pr reply` 發布 → 回讀。
+- 禁止：貼文前刪改報告中的任何欄位以符合格式；新增 Session ID；改動 review-id 或 Finding ID。
+- 判定：報告原本就沒有 Handoff、Author 或 Session ID，直接發布，`reviewed-head` 設為 PR head 並註明原快照。

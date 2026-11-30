@@ -49,6 +49,30 @@ The second command installs the `agent-handoff` skill, adds `/.agent-handoff/` t
 repository's `.gitignore`, and creates `.agent-handoff/roles.yaml` in the main worktree
 when it is missing.
 
+### Upgrading: keep both layers at the same version
+
+The runtime (first command, user level) and the project skills (second command, per repository)
+are upgraded together; only both at the same version is supported. Before upgrading, finish every
+loop in progress or end it with `handoff-cleanup`. Then upgrade the runtime, then each repository's
+skills. Roll back in the same order: finish or end loops, revert, rerun the runtime installer, then
+each repository's project installer.
+
+| Project skills | User runtime | Supported | What happens | How to recover |
+|---|---|---|---|---|
+| new | new | yes | Posts end with the attribution trailer | — |
+| old | old | yes (not upgraded yet) | Posts keep the old Author block | — |
+| new | old | no | Old prompts tell roles to run `handoff-author` and pass `author_file`, which the new agents no longer accept and fresh installs no longer ship. A delegated PR reply can be refused for a missing `tool`, so the round posts no reply and the loop stops at `blocked` | `bash scripts/handoff/install.sh`, then restart the round |
+| old | new | no | New prompts no longer mention the script; roles write the old Author block from the old skills, with nothing to copy the Session IDs | Rerun `bash scripts/skills/install.sh` in that repository |
+| either layer upgraded while a loop runs | — | no | Prompts already sent do not change; later posts may use either format and delegated replies may be refused | Finish or `handoff-cleanup` the loop, upgrade, restart it |
+
+An unsupported state loses no written data or handoff record, but a round may fail to post a
+required PR reply and stop at `blocked` for a person to resolve. The project installer prints a
+warning, and still completes, in the two states it can see: the installed runtime still mentions
+`handoff-author`, or a `.agent-handoff/*/loop.yaml` exists in any worktree of the repository (the
+warning names the worktree). It never deletes an installed `handoff-author` copy; nothing calls it
+after the upgrade. "Old skills with a new runtime" cannot be detected from here, because that
+repository has not rerun the installer: rerun it before starting a loop there.
+
 ## Role templates: `.agent-handoff/roles.yaml`
 
 One file per repository, in the main worktree, not tracked by Git. Lines are `key: value`,
@@ -69,10 +93,11 @@ fall back to whatever `/model` last saved as the tool's default.
 | `herdr_session` | The herdr session for herdr roles started outside herdr (default: herdr's default session) |
 
 Prompt placeholders: `{change}`, `{head}`, `{round}`, `{report}`, `{delivery}`, `{handoff_write}`, `{author}`.
-`{author}` tells the agent its Author identity: the tool, the template model, and the environment
-variables holding its session IDs (`CLAUDE_CODE_SESSION_ID`, `CODEX_SESSION_ID` or `PI_SESSION_ID`, and `CHIRP_SESSION_ID`).
-Agents cannot ask Xirp from inside a sandbox, so the model comes from the template. The agent
-appends the output of `agent-handoff/scripts/handoff-author` so the shell, not the model, copies the IDs.
+`{author}` tells the agent the tool and the template model it was launched with, and that its GitHub
+replies and reports end with the attribution trailer its skill defines. Agents cannot ask Xirp from
+inside a sandbox, so the model comes from the template; it is launch information only, and a role
+that knows its model changed writes the current one. A repository's `docs/agent-trailers.md`
+override applies inside a loop exactly as outside it.
 Claude Code calls skills as `/skill`, Codex as `$skill`, Pi as `/skill:<name>`. Session names default to
 `<tool> - <impl|review|finish> - <change-id>`.
 
@@ -160,8 +185,8 @@ pane and tells you so: answer it and run `handoff-start <change-id>` again. Trus
 directory of your worktrees in Claude Code and Codex beforehand avoids most of these stops.
 
 herdr needs its integration for each tool (`herdr integration install claude|codex|pi`) to report
-native session IDs; `handoff-doctor` warns when one is missing. `XIRP-SESSION-ID` is `null` in a
-herdr pane, even when herdr was started from an Xirp shell (see the `agent-handoff` skill).
+native session IDs for the routing log; `handoff-doctor` warns when one is missing. A herdr pane
+never records an Xirp session, even when herdr was started from an Xirp shell.
 
 ### herdr-app
 

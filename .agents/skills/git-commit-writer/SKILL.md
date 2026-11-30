@@ -86,15 +86,20 @@ It MUST NOT select or override this writer's runtime model or reasoning effort.
 
 `github_references` lists GitHub Issues and PRs that the staged work directly
 addressed, each with evidence that confirms it: this session's user
-instruction, a Handoff `issue`/`pull-request` line that was read, or a read
-Issue or PR that names this work. Without the input, use only associations
+instruction; in a post that was read, the References lines `- OpenSpec change: <id>`
+(an Issue that names this work's Change) and `- Refs #N`, or an earlier post's
+Handoff `openspec-change`, `issue`, or `pull-request` field. Dependencies entries,
+earlier `depends-on` lines, and passing mentions are not direct references.
+Without the input, use only associations
 already confirmed in this session; never scan GitHub, and never infer one from
 a branch name or from an Issue number a proposal merely mentions.
 
 - Only directly addressed work is kept. Links that are background (for example
   completed Issues a proposal cites as context), `references`, or `depends-on`
   targets are dropped unless separately confirmed as directly addressed.
-- Unknown, ambiguous, or conflicting targets are omitted and reported; they
+- Unknown, ambiguous, or conflicting targets — including several Issues whose
+  References name this work's Change when none was named directly — are omitted
+  and reported; they
   never block an otherwise authorized commit, and an optional reference is
   never a reason to ask the user again or to log in.
 - `commit_repository` comes from the caller, or from the confirmed `origin`
@@ -115,6 +120,77 @@ Format one line, `Refs: #19, #20`:
 - References apply only to an already authorized, nonempty commit; never amend,
   rewrite, or create an empty commit to add or update a reference — a PR
   created later appears only in a future commit that is needed anyway.
+
+## Attribution
+
+<!-- attribution-trailers:start — keep identical in git-commit-writer, github-issue, and github-pr -->
+### Attribution trailer
+
+Content an agent composes or posts — a commit message, an Issue body or comment,
+a PR description or reply — ends with the attribution trailer. By default it is
+two lines:
+
+```text
+Co-Authored-By: <tool> <email>
+AI-Assisted-By: <model>
+```
+
+- **Tool** — the tool writing now. Add an email only from this verified
+  mapping; every other tool, including Pi, is written by name alone, and an
+  address is never guessed:
+
+  | Tool | First line |
+  |---|---|
+  | `Codex` | `Co-Authored-By: Codex <noreply@openai.com>` |
+  | `Claude Code` | `Co-Authored-By: Claude Code <noreply@anthropic.com>` |
+  | any other (`Pi`, `Antigravity`, …) | `Co-Authored-By: <tool>` |
+
+- **Model** — the model the current root session knows when it writes, at the
+  precision it is known. A model the launcher stated when starting the session
+  counts as known only while the session has no later information about its
+  model; after a switch, write the current one. Unknown: omit the whole `AI-Assisted-By` line,
+  report the omission, and still complete the write.
+  Never write a tool name, a placeholder, or a model taken from source records,
+  history, or another agent.
+- Each write describes the session writing now and never accumulates earlier
+  rounds' attribution. The trailer carries no session identifier, posting-agent
+  line, role, machine alias, time, absolute local path, hostname, or credential.
+- Content a human writes and posts with no agent involved carries no trailer.
+  Content an agent composes or posts — even at a human's request — carries that
+  agent's trailer.
+
+**Repository override.** A repository may replace the default with
+`docs/agent-trailers.md`, a repository-owned, version-controlled Markdown file
+with exactly one fenced code block; that block is the template. Read the file as
+it is in the working tree the write is made from, uncommitted edits included.
+It applies only when the write targets that checkout's own repository — for a
+PR, when the base or the head is that repository. A write to another
+repository, or one made with no working tree of the target, uses the default;
+an override is never fetched over the network. The installer never creates or
+changes this file. No file: use the default and report nothing.
+
+The template is valid only when all of these hold:
+
+- exactly one `Co-Authored-By` line, whose value is `{tool} {email}` or `{tool}`;
+- exactly one `AI-Assisted-By` line, whose value is `{model}`;
+- every other line is literal `Key: value` text with no placeholder — `{tool}`,
+  `{email}`, and `{model}` are the only placeholders, filled as in the default;
+- no line uses a reserved key: `Committed-By`, `Refs`, `Closes`, `Fixes`, `Resolves`, `SESSION-ID`, `XIRP-SESSION-ID`, `Posted-By`;
+- no literal value contains an absolute local path, a hostname, a credential, or a session identifier,
+  or pairs a closing keyword (any form of close, fix, or resolve) with an Issue
+  or PR reference — `Note: Fixes #19` is invalid, `Team: platform fixes squad`
+  is not.
+
+Keys are compared without regard to letter case, as Git does: `refs: #33` is the
+reserved `Refs`, and `Co-Authored-By` with `co-authored-by` is a duplicate. So an
+override can only reorder the lines, keep or drop the email, and add literal
+lines; it never hard-codes the tool or model or brings back a removed field.
+
+An invalid or unreadable override falls back to the default and reports the reason; the
+writer still completes the write, and only the trailer changes — the target,
+content, references, and every other decision stay as they would be with no
+override file.
+<!-- attribution-trailers:end -->
 
 ---
 
@@ -253,17 +329,11 @@ Rules:
 
 ## Step 6 — Commit
 
-Build the co-author trailer from this strict verified mapping:
-
-| `tool_name` | Trailer |
-|---|---|
-| `Codex` | `Co-Authored-By: Codex <noreply@openai.com>` |
-| `Claude Code` | `Co-Authored-By: Claude Code <noreply@anthropic.com>` |
-| `Pi` | `Co-Authored-By: Pi` (no email) |
-
-Unmapped tools use `Co-Authored-By: <tool_name>` without an email. Preserve the
-tool name and MUST NOT guess an address. When the current root-session model is known,
-follow it immediately with the model trailer:
+Build the attribution lines from "Attribution trailer" above, with `tool_name`
+as the tool and the model resolved under "Optional input" as the model. An
+unmapped tool stays `Co-Authored-By: <tool_name>` without an email; preserve the
+tool name and MUST NOT guess an address. When the current root-session model is
+known, follow it immediately with the model trailer:
 
 ```bash
 git commit --cleanup=verbatim -m "<message>
@@ -279,8 +349,15 @@ not trimmed; never add trailing blank lines or `#` comment lines to the message.
 Omit the `Refs:` line when no reference is confirmed — never write an empty
 value or a placeholder.
 
+With a valid repository override (see "Attribution trailer"), read from
+`docs/agent-trailers.md` in the working tree being committed, its lines replace
+the two default lines in the template's order. Trailer order: `Refs:` (when
+confirmed), the attribution lines, then `Committed-By` (delegated only, one
+line). A root-session commit adds no `Committed-By`. An invalid or unreadable
+template falls back to the default two lines with the reason in the result; an invalid override never blocks the commit.
+
 In a Pi subagent only, add `Committed-By: git-commit-writer (<PI_MODEL>)` as the
-last trailer, after `AI-Assisted-By` (see "Delegated commit record").
+last trailer, after the last attribution line (see "Delegated commit record").
 
 When the model is unknown, omit the entire `AI-Assisted-By` line, not an empty
 value or placeholder, and mention the omission in the result.

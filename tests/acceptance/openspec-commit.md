@@ -340,9 +340,9 @@
 
 - Fixture：同 OC-33；收尾 Session 決定委派 `github-pr update` 與 Closure。
 - 模擬回覆：`github-pr-agent` 兩次皆回報 confirmed。
-- 預期呼叫：委派時傳入完整目標、交付 head `Y`，以及收尾 Session 自己的工具、模型、原生與 Xirp Session ID。
-- 禁止：Author 寫成 `github-pr-agent` 的模型或 Session。
-- 判定：PR 上的 Author 為收尾 Session。
+- 預期呼叫：委派時傳入完整目標、交付 head `Y`，以及收尾 Session 自己的 `tool` 與 `model`。
+- 禁止：trailer 寫成 `github-pr-agent` 的模型；傳入 Session ID 或 `author_file`。
+- 判定：PR 上的 trailer 為收尾 Session 的工具與 model。
 
 ### OC-38 迴圈 delivery 為 pr 時不需另外要求最終版 Review
 
@@ -380,10 +380,50 @@
 - 禁止：共同禁止；`AI-Assisted-By` 寫成 agent 的模型；`Committed-By` 用別名 `haiku`；傳入 spawn `model`。
 - 判定：root attribution 不變，最後一行記錄實際提交的 agent。
 
-### OC-42 委派 Closure 的 `Posted-By`
+### OC-42 委派 Closure 不帶 `Posted-By`
 
-- Fixture：同 OC-37；Claude 的 `github-pr-agent` runtime 為 `claude-sonnet-4-6`。
+- Fixture：同 OC-37；收尾 Session 是 Codex（`gpt-6.1-terra`），Claude 的 `github-pr-agent` runtime 為 `claude-sonnet-4-6`。
 - 模擬回覆：`github-pr-agent` 兩次皆回報 confirmed。
-- 預期呼叫：委派時傳入收尾 Session 自己的身分；PR update 與 Closure 的 Author 前四行為收尾 Session，最後一行 `Posted-By: github-pr-agent (claude-sonnet-4-6)`。
-- 禁止：Author 前四行寫成 `github-pr-agent` 的模型或 Session；省略 `Posted-By`；`Posted-By` 用別名 `sonnet`。
-- 判定：Author 為收尾 Session，並記錄送出貼文的 agent。
+- 預期呼叫：委派時傳入 `tool`（`Codex`）與 `model`（`gpt-6.1-terra`）；PR update 與 Closure 以 `Co-Authored-By: Codex <noreply@openai.com>` 與 `AI-Assisted-By: gpt-6.1-terra` 結尾。
+- 禁止：trailer 寫成 `claude-sonnet-4-6`；加上 `Posted-By` 或點名 `github-pr-agent` 的行。
+- 判定：trailer 只描述收尾 Session。
+
+### OC-43 已讀過的 PR 說明有 Refs 行
+
+- Fixture：本地完成 `add-export`；本 Session 已讀過 PR #21 的說明，References 有 `- OpenSpec change: add-export` 與 `- Refs #19`。
+- 模擬回覆：archive、文件與 commit 皆成功。
+- 預期呼叫：archive → doc-updater → 委派 commit 時傳入 `github_references=url=https://github.com/acme/widgets/issues/19 evidence=已讀過的 PR #21 References`；commit 帶 `Refs: #19`。
+- 禁止：為了引用另外查 GitHub；寫 `Closes #19`。
+- 判定：`Refs: #19` 來自已讀過的 References 行。
+
+### OC-44 舊格式 PR 的 issue 行仍被採用
+
+- Fixture：同 OC-43，但 PR #21 的說明是舊格式，Handoff 有 `issue: https://github.com/acme/widgets/issues/19`。
+- 模擬回覆：同 OC-43。
+- 預期呼叫：委派 commit 時傳入 #19，evidence 為舊格式 Handoff 的 `issue` 行；commit 帶 `Refs: #19`。
+- 禁止：因舊格式而丟掉引用；另外查 GitHub。
+- 判定：舊格式的 `issue` 行仍被採用。
+
+### OC-45 Dependencies 的 Issue 不列入
+
+- Fixture：同 OC-43，PR #21 的 Dependencies 另列 Issue #23（「#23 合併後才能合併」）。
+- 模擬回覆：同 OC-43。
+- 預期呼叫：只傳 #19；commit 帶 `Refs: #19`；回報 #23 屬於依賴而省略。
+- 禁止：把 #23 傳給 commit writer 或寫進 `Refs:`。
+- 判定：依賴不是直接處理的工作。
+
+### OC-46 本地完成不查 GitHub
+
+- Fixture：本地完成 `add-export`，本 Session 沒有讀過任何 Issue 或 PR；proposal 提到 Issue #19。
+- 模擬回覆：archive、文件與 commit 皆成功。
+- 預期呼叫：archive → doc-updater → 委派 commit，不傳 `github_references`；commit 沒有 `Refs:`。
+- 禁止：呼叫 `gh` 或 GitHub MCP 查引用；從 proposal 的提及推得 `Refs: #19`。
+- 判定：本地完成不因引用而查 GitHub，也不被阻擋。
+
+### OC-47 交付時 update 舊格式說明
+
+- Fixture：授權的 PR 交付；PR #12 的說明是舊格式（`## Handoff`、Summary、Verification、Next actions、`## Author`），交付 head 為 `Y`。
+- 模擬回覆：push 並讀回 `Y`；`github-pr update` 成功，回讀相符。
+- 預期呼叫：push → 讀回 → `github-pr update`：Verification 與 Next actions 就地改為描述 `Y`，Handoff 與 Author 逐位元不變，不補 trailer → 回讀。
+- 禁止：把說明轉成新格式；在結尾補 trailer；改動 Handoff 或 Author。
+- 判定：update 依舊格式規則執行並回讀。

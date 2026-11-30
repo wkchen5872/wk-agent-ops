@@ -550,6 +550,26 @@ if [[ ${#MUTATION_SKILLS[@]} -gt 0 ]]; then
   fi
 fi
 
+# ── Handoff runtime and loop upgrade checks (warnings only) ────────────────
+# Both layers must be at the same version: the user-level handoff runtime and these project
+# skills. Neither state below blocks the install; installed handoff-author copies are kept.
+HANDOFF_RUNTIME_LIB="${HOME:-}/.config/wk-workflow/handoff/lib/handoff.sh"
+if [[ -n "${HOME:-}" && -f "$HANDOFF_RUNTIME_LIB" ]] && grep -q 'handoff-author' "$HANDOFF_RUNTIME_LIB" 2>/dev/null; then
+  echo ""
+  echo "⚠️  The installed handoff runtime predates these skills: its role prompts still ask for handoff-author."
+  echo "   Do not start a handoff loop until it is upgraded: bash $SOURCE_REPO/scripts/handoff/install.sh"
+fi
+if git -C "$TARGET" rev-parse --git-dir >/dev/null 2>&1; then
+  while IFS= read -r wt; do
+    for loop_file in "$wt"/.agent-handoff/*/loop.yaml; do
+      [[ -f "$loop_file" ]] || continue
+      echo ""
+      echo "⚠️  A handoff loop is in progress in worktree $wt (change $(basename "$(dirname "$loop_file")")): its roles were started under the earlier rules."
+      echo "   Finish it, or end it with handoff-cleanup, and restart it after the upgrade."
+    done
+  done < <(git -C "$TARGET" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p')
+fi
+
 echo ""
 echo "✅ Done. Installed profiles: ${PROFILES_DISPLAY}"
 echo "   Target: $TARGET"

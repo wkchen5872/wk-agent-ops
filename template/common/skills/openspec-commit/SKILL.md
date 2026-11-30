@@ -111,9 +111,8 @@ steps below:
   the final-version review) in the note. `--head` is the resulting local commit, or the
   current `HEAD` when no commit was made.
 - **Delegated PR writes.** `github-pr update` and the Closure reply may be delegated to the
-  `github-pr-agent`, passing the full target, the delivered head, and this session's own
-  tool, model, native session ID, and Xirp session ID; the Author's four fields stay this
-  session's, and the agent adds its own `Posted-By` line last.
+  `github-pr-agent`, passing the full target, the delivered head, and this session's
+  own `tool` and `model`; the trailer names this session, and the agent adds no line of its own.
 
 ---
 
@@ -327,10 +326,11 @@ It MUST NOT be used as a subagent spawn model or reasoning-effort override.
 This workflow MUST NOT request or require `assisting_model` before archive or documentation handling.
 
 Collect the GitHub Issues and PRs this Change directly addresses, as far as
-they are already confirmed: the PR confirmed for this delivery, `issue` and
-`pull-request` lines of a Handoff already read, or the user's own instruction —
-each with its URL and that evidence. Background links, `references`, and
-`depends-on` targets are passed only when
+they are already confirmed: the PR confirmed for this delivery; in a post already
+read, the References lines `- OpenSpec change: <id>` (an Issue that names this
+Change) and `- Refs #N`, or an earlier post's Handoff `openspec-change`, `issue`, or `pull-request` field; or the user's own instruction — each with its URL and that
+evidence. Dependencies entries, earlier `depends-on` lines, passing mentions,
+background links, and `references` are passed only when
 separately confirmed as directly addressed by this Change (for example, the
 user says it also fixes that dependency); otherwise they are left out. When nothing is confirmed, omit the field;
 no GitHub lookup is made just for commit metadata, so local or offline
@@ -474,7 +474,7 @@ as for the other capabilities.
    bound to that current head, invoke `github-pr reply` with a Closure (its Closure layout):
    Outcome "ready for an authorized merge" at that head, Delivered,
    Verification with the review link, Remaining work, Next actions pointing at
-   the merge owner, and the posting Author. Read it back. The Closure states that
+   the merge owner, and the posting session's trailer. Read it back. The Closure states that
    merge, deployment, and Issue acceptance have not happened.
    Successful handoff never uses close, and nothing here merges.
 

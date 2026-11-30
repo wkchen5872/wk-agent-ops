@@ -115,7 +115,7 @@ changes-required 由 hook 把報告路徑轉給實作者，達輪數上限或 bl
 | 用途 | 免去轉貼訊息、加快本機的實作與 Review | 留下別人看得懂的紀錄，做正式審核 |
 
 - 交件單不跨人：別人讀不到你的 `.agent-handoff/`，你的 hook 也通知不到他。跨人交接一律走 PR，
-  使用 `github-pr`、`change-review` 的 Handoff、Review 回覆、修正回覆、Checkpoint 與 Closure。
+  使用 `github-pr`、`change-review` 的 Review 回覆、修正回覆、進度摘要與 Closure（關聯寫在 References，結尾是署名 trailer）。
 - 你實作、別人審：先用迴圈在本機跑到內部 Review 通過，再開 PR 交給對方；對方以 `change-review` 在 PR 上回覆，你再修正。
 - 別人實作、你審：直接以 `change-review` 審 PR 並發布結論，不需要交件單。
 - 因此迴圈預設不 push、不開 PR，審查結論也只存本地；PR 是交給團隊的時點，不是迴圈的一部分。

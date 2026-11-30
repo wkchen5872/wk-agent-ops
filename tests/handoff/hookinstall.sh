@@ -57,6 +57,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   grep -q '^### herdr-app' "$readme" && grep -q 'host: herdr-app' "$readme" && grep -q 'herdr-app do space.new' "$readme" && grep -q 'Herdr app' "$ROOT/docs/skills/agent-handoff.md" \
     && grep -q '^# Session host: .*xirp (default), herdr or herdr-app' "$SKILL/roles.example.yaml"; check "README, the skill guide and roles.example.yaml document the herdr-app host"
   grep -qF -- '--replace' "$readme" && grep -qF -- '--worktree new' "$readme" && grep -qF -- '--replace' "$ROOT/docs/skills/agent-handoff.md" && grep -qF -- '--worktree new' "$ROOT/docs/skills/agent-handoff.md"; check "README and the skill guide document handoff-role --replace and --worktree new"
-  grep -q 'HERDR_ENV' "$SKILL/SKILL.md"; check "SKILL.md explains XIRP-SESSION-ID inside a herdr pane"
+  # simplify-post-format-and-trailers 6.2: the herdr note belonged to handoff-author, which is no longer shipped.
+  ! grep -qE 'XIRP-SESSION-ID|handoff-author' "$SKILL/SKILL.md"; check "SKILL.md writes no session field into posts"
 
 finish_section hookinstall

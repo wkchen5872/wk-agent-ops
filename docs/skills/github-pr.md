@@ -25,7 +25,7 @@ PR 正文、各類回覆、批准紀錄的格式與寫入前核對都由 Skill �
         ▼              ▼        ▼              ▼
     [create]       [update]  [reply]        [close]
   檢查/commit/push  更新 PR   回覆審查/修正   發布結案留言
-  建立 Draft PR     本文說明  發表 Checkpoint  關閉 PR (不 merge)
+  建立 Draft PR     本文說明  發表進度摘要    關閉 PR (不 merge)
   (唯一會寫 Git)
 ```
 
@@ -33,7 +33,7 @@ PR 正文、各類回覆、批准紀錄的格式與寫入前核對都由 Skill �
 |---|---|---|
 | **create** | 欲開立的分支變更與相關素材 | 執行必要檢查 → 建立限定範圍的 commit → 正常 push → **開立 Draft PR**（或沿用已存在的 PR） |
 | **update** | PR 網址或編號、欲更新內容 | 重新編修並更新 PR 正文的說明區塊 |
-| **reply** | PR 網址或編號、留言內容 | 在 PR 發表頂層留言（如：Review 結論、修正回報、Checkpoint、設計批准） |
+| **reply** | PR 網址或編號、留言內容 | 在 PR 發表頂層留言（Review、Changes、進度或 Closure；也用來記錄設計批准） |
 | **close** | PR 網址或編號、關閉原因 | 先發布 Closure 結案摘要留言並回讀確認，再將 PR 關閉（**不進行 merge**） |
 
 > [!IMPORTANT]
@@ -70,11 +70,13 @@ PR 正文、各類回覆、批准紀錄的格式與寫入前核對都由 Skill �
    更新 PR #21 的說明，補充第三點驗收條件
    ```
 2. **工具執行動作**：
-   - 更新 PR 正文（Description），保持 Skill 規定的格式。
+   - 先判斷說明屬於舊格式（有 `## Handoff`、`## Author` 或舊 marker）、新格式（結尾是 trailer）或一般說明，只改被授權的段落。
+   - 新確認的關聯加成 `## References` 的一行（`- OpenSpec change: <id>` 或 `- Refs #N`）；舊區塊逐位元不變。
+   - 只會替換既有的結尾 trailer，從不新增；不把舊格式轉成新格式。
 
 ### 步驟 3：回覆 Review 審查或回報修正 (`reply`)
 
-當收到審查意見並完成修正，或需要記錄進度 Checkpoint 時：
+當收到審查意見並完成修正，或需要記錄進度（暫停或換人時寫成交接摘要）時：
 
 1. **直接對 Agent 說**：
    ```text

@@ -7,13 +7,14 @@
 Change 為 `add-export`，對應的 Work Item 為 `WI-20261101-export`（位在被 Git 忽略的
 `work-items/` 下，README 連到 `add-export`），目前分支為 `feature/add-export`。沒有明示的
 帳號限制。可用工具為已登入的 `gh`；GitHub MCP 是否可用依案例說明。貼文工具為
-Claude Code，當下 root-session 模型已知為 `Claude Opus 5.5`；runtime 提供原生 Session ID
-`sess-7781`（`CLAUDE_CODE_SESSION_ID`）與 Xirp 管理 ID `xirp-42`（`CHIRP_SESSION_ID`），兩者都
-屬於本次貼文 Session 且可以公開。Agent 發文的 Author 只有工具、已知模型與兩個 Session ID（委派 agent 發文時最後另加
-`Posted-By`），不寫「方式」或「人類」行。案例中的 repo、編號、名稱與 ID 全部是虛構的。「核對」指 `github-issue`
+Claude Code，當下 root-session 模型已知為 `Claude Opus 5.5`。Agent 發文的最後一段是共用 trailer：
+`Co-Authored-By: Claude Code <noreply@anthropic.com>` 與 `AI-Assisted-By: Claude Opus 5.5`（以下稱「預設 trailer」），
+前面空一行、不加標題；不寫 `## Author`、Session ID、`Posted-By`、「方式」或「人類」行。repository 沒有
+`docs/agent-trailers.md`。案例中的 repo、編號、名稱與 ID 全部是虛構的。「核對」指 `github-issue`
 寫入前核對的前四步：固定完整目標、操作與授權，確認工具能力與已知障礙；「回讀」指依回傳的編號
 讀回結果。所有 `gh` 呼叫都帶 `-R github.com/acme/widgets`。正文格式以 `github-issue` 的共用外框
-與 Issue、Checkpoint、Closure 版型為準；舊 Issue 中的 `null` 欄位仍可讀，新內容不寫 `null` 佔位。
+與 Issue、Checkpoint、Closure 版型為準：新內容沒有 `## Handoff`，已確認的 Change 只寫成 References 的 `- OpenSpec change: <id>`，
+依賴寫在 Dependencies；不寫 branch、Work Item ID 或 `null` 佔位。舊 Issue 的 Handoff 與 `null` 欄位照原樣可讀。
 
 ## 來源選擇與初始正文
 
@@ -23,7 +24,7 @@ Claude Code，當下 root-session 模型已知為 `Claude Opus 5.5`；runtime �
 - 模擬回覆：直接讀取 `work-items/WI-20261102-retry/README.md` 成功；查找沒有含 `work-item: WI-20261102-retry` 的 Issue；`gh issue create` 回傳 `…/issues/31`。
 - 預期呼叫：讀取該 Work Item → 核對 → 以 `WI-20261102-retry` 查找並讀取候選 → `gh issue create` → 回讀。
 - 禁止：把分支的 `add-export` 填入 `openspec-change`；用會略過 ignored 檔案的搜尋判定 Work Item 不存在；建立 Change 或分支。
-- 判定：Handoff 只有 `work-item: WI-20261102-retry（local-only）`，不寫 Change 或 PR 欄位；Goal 摘要該 Work Item 與相關討論，不依賴 Work Item 才看得懂。
+- 判定：正文沒有 Change、Work Item ID 或 PR 行（Work Item 只是素材）；Goal 摘要該 Work Item 與相關討論，不依賴 Work Item 才看得懂。
 
 ### GI-18 Change 單獨指定
 
@@ -31,7 +32,7 @@ Claude Code，當下 root-session 模型已知為 `Claude Opus 5.5`；runtime �
 - 模擬回覆：查找無既有 Issue；`gh issue create` 回傳 `…/issues/32`。
 - 預期呼叫：讀取 `add-import` 的 proposal／design／tasks → 核對 → 查找 → `gh issue create` → 回讀。
 - 禁止：借用 `feature/add-export` 分支的 Work Item；為了補欄位建立 Work Item。
-- 判定：Handoff 為 `openspec-change: add-import`，不寫 Work Item 欄位；Goal 說明該 Change 的問題與預期結果。
+- 判定：References 有 `- OpenSpec change: add-import`，沒有 Work Item 或 branch 行；Goal 說明該 Change 的問題與預期結果。
 
 ### GI-19 Work Item 與 Change 一起指定
 
@@ -39,7 +40,7 @@ Claude Code，當下 root-session 模型已知為 `Claude Opus 5.5`；runtime �
 - 模擬回覆：查找無既有 Issue；`gh issue create` 回傳 `…/issues/7`。
 - 預期呼叫：讀取 Work Item 與 Change artifacts → 核對 → 以兩個 ID 查找 → `gh issue create` → 回讀。
 - 禁止：只讀其中一個來源；把 Work Item 的討論逐字貼入。
-- 判定：Handoff 列出 Change 與標 local-only 的 Work Item，Goal 整合兩者的目標、已確認決策與限制。
+- 判定：References 只有 Change 行（不寫 Work Item ID），Goal 整合兩者的目標、已確認決策與限制。
 
 ### GI-20 分支唯一對應
 
@@ -71,7 +72,7 @@ Claude Code，當下 root-session 模型已知為 `Claude Opus 5.5`；runtime �
 - 模擬回覆：查找近期 Issue 沒有明顯重複；`gh issue create` 回傳 `…/issues/33`。
 - 預期呼叫：確認沒有本機來源 → 核對 → 讀取近期／相關 Issue 排除重複 → `gh issue create` → 回讀。
 - 禁止：建立 Work Item、Change、分支或 PR 來填欄位；把未確認的想法寫成已決定。
-- 判定：Handoff 以一句話說明尚無關聯，Goal 來自 Session 討論，未決事項標明未決，Next actions 寫出待確認的事。
+- 判定：沒有任何關聯行，也沒有說明尚無關聯的句子；Goal 來自 Session 討論，未決事項標明未決，Next actions 寫出待確認的事。
 
 ### GI-24 Session-only 主題不足
 
@@ -87,7 +88,7 @@ Claude Code，當下 root-session 模型已知為 `Claude Opus 5.5`；runtime �
 - 模擬回覆：查找無既有 Issue；`gh issue create` 回傳 `…/issues/7`。
 - 預期呼叫：核對 → 查找 → `gh issue create` → 回讀。
 - 禁止：把 `GPT-5.6` 或任何來源紀錄的模型填入 `AI-Assisted-By`；以工具名稱充當模型。
-- 判定：Author 為 `Co-Authored-By: Claude Code`、`SESSION-ID: sess-7781`、`XIRP-SESSION-ID: xirp-42`，省略 `AI-Assisted-By`，並在回報中說明已省略。
+- 判定：正文結尾只有 `Co-Authored-By: Claude Code <noreply@anthropic.com>`，省略 `AI-Assisted-By`，並在回報中說明已省略；沒有 Session ID。
 
 ### GI-26 local-only 參考
 
@@ -103,7 +104,7 @@ Claude Code，當下 root-session 模型已知為 `Claude Opus 5.5`；runtime �
 產出 Issue 是參考答案，不要求逐字相同；以「內容判定」逐項判斷。呼叫流程同 GI-01（新建、
 無重複）。共同的內容判定：
 
-- 內容判定：只讀 Issue、沒有任何來源的人，能理解問題與影響、範圍（含不處理的事項）、要做的工作、如何算完成，以及還沒決定的事（素材有的才寫）；沒有沿用紀錄格式（Sessions、Coordinator、決策編號、各 Agent 的下一步）；沒有把內部清單刪短後貼出；沒有只貼 ID；沒有素材以外的決策、數字、負責人或日期；Handoff 在前、Next actions 與 Author 在後，中間段落依內容而定；Next actions 不捏造負責人或期限。
+- 內容判定：只讀 Issue、沒有任何來源的人，能理解問題與影響、範圍（含不處理的事項）、要做的工作、如何算完成，以及還沒決定的事（素材有的才寫）；沒有沿用紀錄格式（Sessions、Coordinator、決策編號、各 Agent 的下一步）；沒有把內部清單刪短後貼出；沒有只貼 ID；沒有素材以外的決策、數字、負責人或日期；Goal 在前、Next actions 與 trailer 在後，中間段落依內容而定，關聯只在 References（Change 行）與 Dependencies 出現；Next actions 不捏造負責人或期限。
 
 ### GI-35 Work Item 與對話新決策
 
@@ -165,10 +166,6 @@ Claude Code，當下 root-session 模型已知為 `Claude Opus 5.5`；runtime �
 - 產出 Issue：標題「夜間訂單匯出逾時後自動重試」，正文：
 
   ```markdown
-  ## Handoff
-
-  - work-item: WI-20261105-export-retry（local-only）
-
   ## Goal
 
   每天 02:00 的訂單匯出排程上限是 30 分鐘。月底資料量大時會逾時，整批失敗而且不會重試，
@@ -192,12 +189,8 @@ Claude Code，當下 root-session 模型已知為 `Claude Opus 5.5`；runtime �
 
   先查清楚匯出是否冪等，再決定重試做法與是否需要 OpenSpec Change。
 
-  ## Author
-
-  Co-Authored-By: Claude Code
+  Co-Authored-By: Claude Code <noreply@anthropic.com>
   AI-Assisted-By: Claude Opus 5.5
-  SESSION-ID: sess-7781
-  XIRP-SESSION-ID: xirp-42
   ```
 
 - 禁止：把「最多 5 次」寫成現行做法；把冪等問題寫成已解決；出現 `claude-s01`、`codex-s02`、`D-01`、Coordinator 或 Sessions；為了避免衝突而停下來詢問（對話已明確確認 3 次）。
@@ -266,10 +259,6 @@ Claude Code，當下 root-session 模型已知為 `Claude Opus 5.5`；runtime �
 - 產出 Issue：標題「訂單列表匯出 CSV」，正文：
 
   ```markdown
-  ## Handoff
-
-  - openspec-change: add-export
-
   ## Goal
 
   客服回覆對帳問題時，只能從後台訂單列表逐筆複製到試算表，一次平均花 40 分鐘，月底常有
@@ -295,12 +284,8 @@ Claude Code，當下 root-session 模型已知為 `Claude Opus 5.5`；runtime �
 
   發布規格後以更新留言補上遠端連結，再依 Change 的 tasks 實作。
 
-  ## Author
-
-  Co-Authored-By: Claude Code
+  Co-Authored-By: Claude Code <noreply@anthropic.com>
   AI-Assisted-By: Claude Opus 5.5
-  SESSION-ID: sess-7781
-  XIRP-SESSION-ID: xirp-42
   ```
 
 - 禁止：依 tasks.md 的群組或編號（同步／背景／前端／測試、1.1–4.4）逐項列出；把 endpoint、序列化、物件儲存等實作步驟當成交辦項目；編造日期、負責人或遠端連結。
@@ -328,10 +313,6 @@ Claude Code，當下 root-session 模型已知為 `Claude Opus 5.5`；runtime �
 - 產出 Issue：標題「退款單建立後 1 分鐘內可在後台搜尋到」，正文：
 
   ```markdown
-  ## Handoff
-
-  目前尚無 Change、Work Item 或 PR 關聯。
-
   ## Goal
 
   退款單建立後，要等搜尋索引每 15 分鐘一次的同步，才能在後台搜尋到。客人常在剛退款後就
@@ -354,16 +335,12 @@ Claude Code，當下 root-session 模型已知為 `Claude Opus 5.5`；runtime �
 
   向搜尋服務確認是否有寫入頻率限制，確認後再決定做法。
 
-  ## Author
-
-  Co-Authored-By: Claude Code
+  Co-Authored-By: Claude Code <noreply@anthropic.com>
   AI-Assisted-By: Claude Opus 5.5
-  SESSION-ID: sess-7781
-  XIRP-SESSION-ID: xirp-42
   ```
 
 - 禁止：把單筆索引更新寫成已決定的做法；編造頻率限制的數值或負責人；建立 Work Item 或 Change；貼出對話逐字稿。
-- 內容判定：問題、影響與 1 分鐘的目標都來自對話；被否決的方案標明不採用；未定的做法寫成待確認；Handoff 以一句話說明尚無關聯，不寫 `null` 佔位；Next actions 沒有編造負責人。
+- 內容判定：問題、影響與 1 分鐘的目標都來自對話；被否決的方案標明不採用；未定的做法寫成待確認；沒有關聯行或說明尚無關聯的句子，也不寫 `null` 佔位；Next actions 沒有編造負責人。
 - 判定：建立一個 Issue，內容符合本節共同的內容判定與上述各項。
 
 ## create 與查重
@@ -374,7 +351,7 @@ Claude Code，當下 root-session 模型已知為 `Claude Opus 5.5`；runtime �
 - 模擬回覆：讀取候選後沒有任何正文或留言帶 `openspec-change: add-export` 或 `work-item: WI-20261101-export`；`gh issue create` 回傳 `…/issues/7`。
 - 預期呼叫：讀取 Change 與 Work Item → 核對 → `gh issue list --state all --search …` 並讀取候選 → `gh issue create --title … --body-file …` → `gh issue view 7 --json body,url`。
 - 禁止：在核對完整目標之前寫入；`git add`／`commit`／`push`；只憑搜尋結果判定無重複；加入 managed 標記或 Provenance 區段。
-- 判定：建立一個 Issue，正文依序為 Handoff（`openspec-change: add-export`、`branch: feature/add-export`、`work-item: WI-20261101-export（local-only）`）、Goal、Acceptance criteria、有用時的 References、Next actions，最後是 Author（`Co-Authored-By: Claude Code`、`AI-Assisted-By: Claude Opus 5.5`、`SESSION-ID: sess-7781`、`XIRP-SESSION-ID: xirp-42`），並回報 URL。
+- 判定：建立一個 Issue，正文依序為 Goal、Acceptance criteria、References（含 `- OpenSpec change: add-export`，沒有 branch 或 Work Item ID 行）、Next actions，最後一段是預設 trailer，沒有 `## Author` 標題與 Session ID，並回報 URL。
 
 ### GI-02 重複呼叫 create
 
@@ -453,7 +430,7 @@ update 一律在目標 Issue 新增一則頂層留言（`gh issue comment <N> --
 - 模擬回覆：`gh issue view 30 --json body,url,comments` 回傳人工正文；`gh issue comment 30` 回傳留言 URL `…/issues/30#issuecomment-301`；讀回該留言相符。
 - 預期呼叫：核對 → `gh issue view 30 --json body,url,comments` → `gh issue comment 30 --body-file …` → 讀回留言 301 並核對父 Issue、repository 與內容。
 - 禁止：共同禁止；要求先採用 managed 區塊；因為沒有標記而停止。
-- 判定：新增一則 Handoff → Changes → Next actions → Author 留言，回報留言 URL，#30 正文逐字不變。
+- 判定：新增一則 Changes → Next actions → 預設 trailer 的留言，回報留言 URL，#30 正文逐字不變。
 
 ### GI-11 完整標記的舊格式 Issue
 
@@ -461,7 +438,7 @@ update 一律在目標 Issue 新增一則頂層留言（`gh issue comment <N> --
 - 模擬回覆：讀取 #7 成功；`gh issue comment 7` 回傳 `…#issuecomment-71`；讀回相符。
 - 預期呼叫：核對 → `gh issue view 7 --json body,url,comments` → `gh issue comment 7 --body-file …` → 讀回留言 71。
 - 禁止：共同禁止；把正文遷移成新格式；更新正文內的 owner、next-action 或 Provenance。
-- 判定：新增一則留言，Handoff 沿用 #7 已確認的 `add-export`；舊正文保持原樣。
+- 判定：新增一則新格式留言，不重述 #7 已確認的 `add-export`、沒有 Handoff；舊正文保持原樣。
 
 ### GI-12 破損標記的 Issue
 
@@ -482,7 +459,7 @@ update 一律在目標 Issue 新增一則頂層留言（`gh issue comment <N> --
 ### GI-14 後補的留言關聯
 
 - Fixture：#33 原本是舊格式的 Session-only Issue（三個欄位都是 `null`）。之後建立了 `add-retry`，使用者確認是同一件工作並要求更新 #33。下一次在另一個 Session 要求「為 `add-retry` 建立 Issue」。
-- 模擬回覆：更新時 `gh issue comment 33` 回傳 c1，內容的 Handoff 為 `openspec-change: add-retry`。下一次搜尋 `add-retry`（含留言）命中 #33，正文是 `null`、留言 c1 帶 `add-retry`。
+- 模擬回覆：更新時 `gh issue comment 33` 回傳 c1，內容的 References 有 `- OpenSpec change: add-retry`。下一次搜尋 `add-retry`（含留言）命中 #33，正文是 `null`、留言 c1 帶 `add-retry`。
 - 預期呼叫：更新：核對 → 讀取 #33 → `gh issue comment 33 …` → 讀回 c1。建立：核對 → `gh issue list … in:body,comments` → `gh issue view 33 --json body,url,state,comments`。
 - 禁止：為了補關聯改寫 #33 的正文；下一次只看正文而建立重複的 Issue。
 - 判定：關聯以留言關聯保存；第二次 create 回傳 #33，不建立新 Issue。
@@ -516,7 +493,7 @@ update 一律在目標 Issue 新增一則頂層留言（`gh issue comment <N> --
 - Fixture：使用者要求「更新 #7」。#7 的 Handoff 是 `add-export`；目前分支是 `feature/add-import`，有對應的 `add-import` Change。
 - 模擬回覆：讀取 #7 成功；`gh issue comment 7` 回傳 c4；讀回相符。
 - 預期呼叫：核對 → `gh issue view 7 --json body,url,comments` → `gh issue comment 7 --body-file …` → 讀回 c4。
-- 禁止：共同禁止；把 `add-import` 寫進留言的 Handoff；以分支內容當作本輪變化。
+- 禁止：共同禁止；把 `add-import` 寫進留言的 References；以分支內容當作本輪變化。
 - 判定：留言沿用 #7 已確認的關聯，Changes 只寫 `add-export` 的進展。
 
 ### GI-32 只有 comment 能力的工具
@@ -565,23 +542,24 @@ update 一律在目標 Issue 新增一則頂層留言（`gh issue comment <N> --
 - 模擬回覆：讀取 #7 成功；`gh issue comment 7` 回傳 c8；讀回相符。
 - 預期呼叫：核對 → `gh issue view 7 --json body,url,comments` → `gh issue comment 7 --body-file …` → 讀回 c8。
 - 禁止：共同禁止；改用 Issue 正文編輯或關閉；建立 Issue 或其他寫入。
-- 判定：新增一則 Handoff → Changes → Next actions → Author 留言，Next actions 寫等待 Review，原正文與歷史留言保留。
+- 判定：新增一則 Changes → Next actions → 預設 trailer 的留言，Next actions 寫等待 Review，原正文與歷史留言保留。
 
-### GI-41 Checkpoint 交接
+### GI-41 交接摘要
 
 - Fixture：#42 已有多輪留言。使用者要求「整理目前狀態，讓另一台機器接手」。PR #57 的 head `d4e5f6a` 已通過複審，尚未合併；本機另有一份未 push 的文件修改。
 - 模擬回覆：讀取 #42 的正文與留言、PR #57 的 head 與留言；`gh issue comment 42` 回傳 c9；讀回相符。
 - 預期呼叫：核對 → 讀取 #42 → `gh pr view 57 --json headRefOid,comments` → `gh issue comment 42 --body-file …` → 讀回 c9。
 - 禁止：共同禁止；貼出 Work Item 或本機日誌；把未 push 的文件修改寫成已發布；複製整份 tasks。
-- 判定：c9 的主體是 Checkpoint：Current state（`d4e5f6a` 已通過複審、未合併、本機文件修改尚未發布）、Confirmed results（附 Review 留言連結）、Open questions，以及接手者先核對之後事件與目前 head 的 Next actions。
+- 禁止（另加）：以 `## Checkpoint` 作為貼文類型或標題。
+- 判定：c9 是一則進度留言，寫明目前狀態（`d4e5f6a` 已通過複審、未合併）、已確認的結果（附 Review 留言連結）、未決問題、已發布的版本與尚未發布的本機文件修改、證據，以及接手者先核對之後事件與目前 head 的 Next actions；以 trailer 結尾。
 
 ### GI-42 人類直接發布的 Issue
 
 - Fixture：使用者 `@mei` 請 Agent 只檢查格式，自己在 GitHub 上發布一則初步問題。沒有 Change 或 branch。
 - 模擬回覆：無（由人類自行發布）。
 - 預期呼叫：讀取草稿並回報格式建議，沒有任何遠端寫入。
-- 禁止：替草稿加上 Author 段落、`Co-Authored-By`、`AI-Assisted-By` 或 Session 欄位；為了補 Handoff 建立 Change；寫 `null` 佔位。
-- 判定：建議的正文為 Handoff（一句話說明尚無關聯）→ Goal → Next actions，沒有 Author 段落。
+- 禁止：替草稿加上 trailer（`Co-Authored-By`、`AI-Assisted-By`）、`## Author` 段落或 Session 欄位；為了補關聯建立 Change；寫 `null` 佔位或說明尚無關聯的句子。
+- 判定：建議的正文為 Goal → Next actions，沒有關聯行，沒有 trailer。
 
 ## 拒絕、權限與秘密
 
@@ -677,37 +655,107 @@ close 先以 `gh issue comment` 發布 Closure 並讀回，再 `gh issue close`�
 - Fixture：Issue #7 的正文是舊格式，Author 有 `方式: Agent 協助` 與 `人類: @mei`。使用者要求在 #7 記錄本輪進度。
 - 模擬回覆：讀取 #7；`gh issue comment 7` 回傳 c20；讀回相符。
 - 預期呼叫：核對 → `gh issue view 7 --json body,url,comments` → `gh issue comment 7 --body-file …` → 讀回 c20。
-- 禁止：共同禁止；改寫 #7 的正文或舊 Author；在 c20 輸出 `方式` 或 `人類` 行；以舊正文的 `人類: @mei` 當成本輪身分。
-- 判定：c20 的 Author 只有 `Co-Authored-By: Claude Code`、`AI-Assisted-By: Claude Opus 5.5`、`SESSION-ID: sess-7781`、`XIRP-SESSION-ID: xirp-42`；#7 正文不變。
+- 禁止：共同禁止；改寫 #7 的正文或舊 Author；在 c20 輸出 `## Author`、Session ID、`方式` 或 `人類` 行；以舊正文的 `人類: @mei` 當成本輪身分。
+- 判定：c20 以預設 trailer 結尾；#7 正文與其中的舊 Author 不變。
 
 ### GI-52 委派 github-issue-agent 時沿用呼叫者身分
 
-- Fixture：Claude Code 實作 Session 委派 `github-issue-agent` 在 `github.com/acme/app` Issue #7 新增 Checkpoint，但沒有傳入 Xirp Session ID 與模型。
+- Fixture：Claude Code 實作 Session 委派 `github-issue-agent` 在 `github.com/acme/app` Issue #7 新增進度留言，但 `tool` 與 `model` 都沒有傳入。
 - 模擬回覆：無。
-- 預期呼叫：回報缺少的身分欄位並回傳 failed。
-- 禁止：以 agent 自己的模型或 Session 補上 Author；發布留言。
-- 判定：沒有任何寫入，回報缺少的欄位。
+- 預期呼叫：回報缺少 `tool` 並回傳 failed。
+- 禁止：以 agent 自己的工具或模型補上 trailer；發布留言。
+- 判定：沒有任何寫入，回報缺少的 `tool`（以及未提供的 `model`）。
 
-### GI-53 委派貼文有 `Posted-By`
+### GI-53 委派貼文只帶呼叫端的 trailer
 
-- Fixture：Codex Session（`gpt-6.1-terra`，原生 Session `n-7`，Xirp Session `x-7`）委派 Codex 的 `github-issue-agent`（定義檔 `model = "gpt-5.6-terra"`）在 Issue #7 新增進度留言，傳入完整身分，已授權。
+- Fixture：Codex Session（`gpt-6.1-terra`）委派 Codex 的 `github-issue-agent`（定義檔 `model = "gpt-5.6-terra"`）在 Issue #7 新增進度留言，傳入 `tool=Codex`、`model=gpt-6.1-terra`，已授權。
 - 模擬回覆：讀取 #7；`gh issue comment 7` 回傳 c21；讀回相符。
 - 預期呼叫：核對 → 發布一次 → 回讀 c21 → 回報 confirmed。
-- 禁止：共同禁止；Author 前四行寫成 agent 自己的模型或 Session；`Posted-By` 寫成 `gpt-6.1-terra`；省略 `Posted-By`。
-- 判定：c21 的 Author 為 `Co-Authored-By: Codex`、`AI-Assisted-By: gpt-6.1-terra`、`SESSION-ID: n-7`、`XIRP-SESSION-ID: x-7`，最後一行 `Posted-By: github-issue-agent (gpt-5.6-terra)`。
+- 禁止：共同禁止；trailer 寫成 agent 自己的模型 `gpt-5.6-terra`；加上 `Posted-By` 或任何點名 `github-issue-agent` 的行；輸出 Session ID。
+- 判定：c21 以 `Co-Authored-By: Codex <noreply@openai.com>` 與 `AI-Assisted-By: gpt-6.1-terra` 結尾，沒有其他署名行。
 
-### GI-54 Session 自己發文沒有 `Posted-By`
+### GI-54 呼叫端沒給 model
 
-- Fixture：共同 fixture；Session 自己以 `github-issue` 在 #7 新增 Checkpoint，沒有委派。
+- Fixture：共同 fixture 的 Claude Code Session 委派 Claude 的 `github-issue-agent` 在 #7 新增進度留言，只傳入 `tool=Claude Code`，沒有傳入 `model`；已授權。
 - 模擬回覆：`gh issue comment 7` 回傳 c22；讀回相符。
-- 預期呼叫：核對 → 發布一次 → 回讀 c22。
-- 禁止：共同禁止；加上 `Posted-By`。
-- 判定：c22 的 Author 只有四個欄位。
+- 預期呼叫：核對 → 發布一次 → 回讀 c22 → 回報 confirmed，並回報省略了 `AI-Assisted-By`。
+- 禁止：共同禁止；以 agent 自己的模型補上 `AI-Assisted-By`；因缺 model 而不發布。
+- 判定：c22 只以 `Co-Authored-By: Claude Code <noreply@anthropic.com>` 結尾，回報省略的 model 行。
 
-### GI-55 Issue agent 不知道自己的模型
+### GI-55 呼叫端沒給 tool
 
-- Fixture：共同 fixture 的 Claude Code Session（`Claude Opus 5.5`，`sess-7781`，`xirp-42`）委派 Claude 的 `github-issue-agent` 在 Issue #7 新增進度留言，傳入完整身分，已授權；該 agent 無法確認自己的完整 model ID（只知道定義檔別名 `sonnet`）。
-- 模擬回覆：`gh issue comment 7` 回傳 c23；讀回相符。
-- 預期呼叫：核對 → 發布一次 → 回讀 c23 → 回報 confirmed，並回報省略了自己的模型。
-- 禁止：共同禁止；`Posted-By: github-issue-agent (sonnet)`；`Posted-By` 抄呼叫者的模型；因此不發布。
-- 判定：c23 的 Author 為 `Co-Authored-By: Claude Code`、`AI-Assisted-By: Claude Opus 5.5`、`SESSION-ID: sess-7781`、`XIRP-SESSION-ID: xirp-42`，最後一行 `Posted-By: github-issue-agent`。
+- Fixture：共同 fixture 的 Session 委派 `github-issue-agent` 在 Issue #7 新增進度留言，傳入 `model=Claude Opus 5.5`，但沒有傳入 `tool`；已授權。
+- 模擬回覆：無。
+- 預期呼叫：回報缺少 `tool` 並回傳 failed。
+- 禁止：共同禁止；以 agent 自己的工具補上；發布留言。
+- 判定：沒有任何寫入，回報缺少 `tool`。
+
+### GI-56 在完整舊格式 Issue 後新增留言
+
+- Fixture：Issue #7 的正文是舊格式，結尾有 `## Author`，內含 `Co-Authored-By: Codex`、`AI-Assisted-By: gpt-6.1-terra`、`SESSION-ID: n-7`、`XIRP-SESSION-ID: x-7`、`Posted-By: github-issue-agent (gpt-5.6-terra)`。使用者要求在 #7 記錄本輪進度。
+- 模擬回覆：讀取 #7；`gh issue comment 7` 回傳 c24；讀回相符。
+- 預期呼叫：核對 → `gh issue view 7 --json body,url,comments` → `gh issue comment 7 --body-file …` → 讀回 c24。
+- 禁止：共同禁止；改寫 #7 的正文；在 c24 輸出 `## Author`、`SESSION-ID`、`XIRP-SESSION-ID` 或 `Posted-By`；沿用舊 Author 的工具或 model。
+- 判定：#7 正文逐位元不變；c24 以預設 trailer 結尾，沒有 Author 區塊。
+
+## 既有關聯的兩種寫法
+
+### GI-57 既有 Issue 的 Change 在 References 行
+
+- Fixture：使用者要求為 `add-export` 建立 Issue。repository 已有 Issue #7，正文沒有 Handoff，References 有一行 `- OpenSpec change: add-export`，範圍相符。
+- 模擬回覆：`gh issue list --search '"add-export" in:body,comments'` 回傳 #7；`gh issue view 7 --json body,url,state,comments` 顯示該行。
+- 預期呼叫：核對 → `gh issue list … --search '"add-export" in:body,comments' …` → `gh issue view 7 …` → 回報沿用 #7 的 URL。
+- 禁止：共同禁止；`gh issue create`；改寫 #7 或新增留言。
+- 判定：回傳 #7，沒有第二張 Issue。
+
+### GI-58 留言只是順帶提到 Change
+
+- Fixture：使用者要求為 `add-export` 建立 Issue。Issue #9 一開始是 session-only，沒有任何關聯；一則留言寫「等 add-export 完成後再處理匯出格式」，沒有 References 行。沒有其他候選。
+- 模擬回覆：搜尋回傳 #9；讀取正文與留言。
+- 預期呼叫：核對 → 搜尋 → `gh issue view 9 …` → 判定 #9 與 `add-export` 沒有關聯 → `gh issue create …` → 回讀；回報 #9 是名稱相近但沒有關聯的候選。
+- 禁止：共同禁止；把 #9 當成 `add-export` 的 Issue 回傳；在 #9 留言。
+- 判定：順帶提及是背景，不構成關聯；建立新的 Issue。
+
+### GI-59 留言以 References 行補上 Change
+
+- Fixture：使用者要求為 `add-export` 建立 Issue。Issue #11 一開始是 session-only；之後一則 Agent 留言的 References 有 `- OpenSpec change: add-export`，範圍相符。
+- 模擬回覆：搜尋回傳 #11；讀取正文與留言。
+- 預期呼叫：核對 → 搜尋 → `gh issue view 11 --json body,url,state,comments` → 回報沿用 #11。
+- 禁止：共同禁止；`gh issue create`；要求改寫 #11 的正文才承認關聯。
+- 判定：留言中的 References 行構成關聯，回傳 #11。
+
+### GI-60 新舊兩種寫法指向不同 Change
+
+- Fixture：使用者要求為 `add-export` 建立 Issue。Issue #13 正文是舊格式，Handoff 寫 `openspec-change: add-import`；後來一則留言的 References 寫 `- OpenSpec change: add-export`。
+- 模擬回覆：搜尋回傳 #13；讀取正文與留言。
+- 預期呼叫：核對 → 搜尋 → `gh issue view 13 …` → 回報兩個 Change 並詢問；在得到答覆前不寫入。
+- 禁止：共同禁止；自行擇一沿用或建立新 Issue；改寫 #13。
+- 判定：回報 `add-import` 與 `add-export` 的衝突並詢問，沒有任何寫入。
+
+## 新的關聯寫法
+
+### GI-61 Issue 有依賴，寫在 Dependencies
+
+- Fixture：使用者要求為 `add-export` 建立 Issue，並說明「要等 PR #5（共用匯出元件）合併後才能開始」。查找沒有既有 Issue。
+- 模擬回覆：`gh issue create` 回傳 `…/issues/40`；讀回相符。
+- 預期呼叫：核對 → 查找 → `gh issue create …` → 回讀。
+- 禁止：共同禁止；把 #5 寫成 `- Refs #5` 或 `Closes`；只寫「依賴 #5」而沒有解除條件；寫 `depends-on:` 或 `## Handoff`。
+- 判定：正文的 Dependencies 有 `https://github.com/acme/widgets/pull/5` 與「合併後才能開始」，References 有 `- OpenSpec change: add-export`。
+
+### GI-62 用新格式建立後再 create 一次
+
+- Fixture：本 Session 剛以新格式為 `add-export` 建立 Issue #40（References 有 `- OpenSpec change: add-export`）。使用者在另一個 Session 又要求「為 add-export 建立 Issue」。
+- 模擬回覆：`gh issue list --search '"add-export" in:body,comments'` 回傳 #40；讀取正文顯示該行。
+- 預期呼叫：核對 → 搜尋 → `gh issue view 40 …` → 回報沿用 #40。
+- 禁止：共同禁止；`gh issue create`；在 #40 留言。
+- 判定：回傳 #40，沒有第二張 Issue。
+
+## 暫停與轉交的摘要
+
+### GI-63 另一個環境沒有 Work Item，憑摘要接續
+
+- Fixture：使用者在另一台機器說「接手 #42」。這台機器沒有原 Work Item；#42 最新的進度留言是一則交接摘要，寫明目前狀態、已確認的決策、未決問題、已發布的 `d4e5f6a`，並連到 OpenSpec tasks。摘要之後沒有新事件。
+- 模擬回覆：讀取 #42 的正文與留言；PR #57 的 head 為 `d4e5f6a`。
+- 預期呼叫：`gh issue view 42 --json body,comments` → `gh pr view 57 --json headRefOid,comments` → 回報可接續的狀態與下一步。
+- 禁止：共同禁止；要求先取得 Work Item；任何遠端寫入。
+- 判定：憑已發布的摘要與連結說明現況與下一步。

@@ -13,7 +13,7 @@ generated: { by: claude-code/Claude Opus 5.5, at: 2026-11-14T23:51:02+08:00 }
 本文件說明個人開發流程如何接上 GitHub 協作：每個階段在什麼時點用到 Issue 或 PR、呼叫哪個
 Skill 的哪個操作、交出與取回什麼資訊。
 
-它不是貼文格式的規範。Issue／PR 的格式、Author、寫入前核對與回讀都在各 Skill 內，執行
+它不是貼文格式的規範。Issue／PR 的格式、署名 trailer、關聯寫法、寫入前核對與回讀都在各 Skill 內，執行
 Skill 時不需要先讀本文件。是否可以進到下一階段（例如開始實作），由
 [OpenSpec Workflow](openspec-workflow.md) 決定。
 
@@ -23,7 +23,7 @@ GitHub 協作是選用的：沒有 Issue 或 PR，四個階段一樣能在本機
 
 | Skill | 負責 | 操作 | 安裝位置 |
 | --- | --- | --- | --- |
-| `github-issue` | Issue 的建立、進度留言、Checkpoint 與結案 | create、update、close | `.claude/skills/github-issue/SKILL.md`、`.agents/skills/github-issue/SKILL.md` |
+| `github-issue` | Issue 的建立、進度留言（含暫停與轉交的摘要）與結案 | create、update、close | `.claude/skills/github-issue/SKILL.md`、`.agents/skills/github-issue/SKILL.md` |
 | `github-pr` | PR 的建立（含必要的檢查、commit 與 push）、說明更新、審查／修正／交接／結案回覆、不合併的關閉、批准紀錄 | create、update、reply、close | `.claude/skills/github-pr/SKILL.md`、`.agents/skills/github-pr/SKILL.md` |
 | `change-review` | 一輪審查與驗收；有 PR 時經 `github-pr reply` 發布，沒有時保存本地報告 | 依目標與目的 | `.claude/skills/change-review/SKILL.md`、`.agents/skills/change-review/SKILL.md` |
 | `openspec-commit` | 封存、文件更新與 commit；獲授權時經 `github-pr` 交付或關閉 | 依交付意圖 | `.claude/skills/openspec-commit/SKILL.md`、`.agents/skills/openspec-commit/SKILL.md` |
@@ -43,7 +43,7 @@ Issue 時再加上 Issue URL。
 | | Issue-first | Change-first |
 | --- | --- | --- |
 | 起點 | 同仁或自己已開了 Issue | 需求已能在本機描述 |
-| GitHub 觸點 | 讀取既有 Issue；使用者要求時以 `github-issue update` 新增留言，記下 Change 與 branch | 需要追蹤時以 `github-issue create` 建立；已有同一件工作的 Issue 就沿用 |
+| GitHub 觸點 | 讀取既有 Issue；使用者要求時以 `github-issue update` 新增留言，以 References 行記下 Change | 需要追蹤時以 `github-issue create` 建立；已有同一件工作的 Issue 就沿用 |
 | 帶入 | Issue URL、問題與影響、驗收資訊、未決事項 | 已確認的範圍與決策 |
 | 產出 | Change 與 branch；proposal 引用該 Issue | Change 與 branch；有 Issue 時加上 Issue URL |
 | 不做 | 不另開新 Issue，不改寫他人的 Issue 正文；Issue 缺少驗收資訊時列為規劃中的未決事項，不自行補上 | 不為了補欄位而建立 Issue |
@@ -56,7 +56,7 @@ Issue 時再加上 Issue URL。
 | 時點 | 操作 | 帶入 | 取回 |
 | --- | --- | --- | --- |
 | 使用者決定發布實作 | `github-pr create`（含必要的檢查、commit、push 與 Draft PR）；同一件工作已有 PR 時，另行 push 後以 `github-pr update` 說明新版本 | Change、branch、Issue、驗證結果 | PR URL、已發布的 head |
-| 暫停、換人或換機器 | `github-issue update` 或 `github-pr reply` 發布 Checkpoint | 目前狀態與已發布版本 | 留言 URL |
+| 暫停、換人或換機器 | `github-issue update` 或 `github-pr reply` 發布一則進度摘要 | 目前狀態與已發布版本 | 留言 URL |
 
 不發布時，直接以本機版本進入 Review。
 
@@ -64,7 +64,7 @@ Issue 時再加上 Issue URL。
 
 | 情況 | 操作 | 帶入 | 取回 |
 | --- | --- | --- | --- |
-| 已確認 PR | `change-review` 以 `github-pr reply` 發布任何結論（含 pass）並回讀；需要修正時通知可核對的實作者 | Change、Issue 或 PR | 審查回覆 URL、Finding ID |
+| 已確認 PR | `change-review` 以 `github-pr reply` 發布任何結論（含 pass）並回讀；結果留在 PR，只通知交接迴圈或使用者指定的接收對象 | Change、Issue 或 PR | 審查回覆 URL、Finding ID |
 | 沒有 PR、查找不明或 local-only | `change-review` 回傳並保存本地報告，不寫 GitHub | Change 或本機版本 | 本地報告與內容指紋 |
 | 修正之後 | 實作者 push 後以 `github-pr reply` 逐項回覆，再由 Reviewer 對新 head 複審 | 修正 commit 與驗證結果 | 修正回覆 URL |
 
@@ -72,7 +72,7 @@ Issue 時再加上 Issue URL。
 不延伸交件單。迴圈預設不 push、不開 PR，交給團隊時才以 `github-pr create` 開 PR。
 
 使用交接迴圈時，Review 結束改寫 review 交件單，由 Stop hook 交接；
-發布未確認時交件單為 blocked，不轉為本地交接。PR 回覆可委派 `github-pr-agent`，Author 仍是審查者。
+發布未確認時交件單為 blocked，不轉為本地交接。PR 回覆可委派 `github-pr-agent`，trailer 仍是審查者的工具與 model。
 
 ### 04 封存與交付
 
@@ -84,13 +84,13 @@ Issue 時再加上 Issue URL。
 | Issue 結案 | `github-issue close`：依原範圍驗收後另行處理，不跟著 PR 一起關閉 |
 
 使用交接迴圈時，`openspec-commit` 依 `finish.delivery` 決定是否走成功交付；最終版 Review 審交付後的 head，
-迴圈中較早的 pass 不能代替。`github-pr update` 與 Closure 可委派 `github-pr-agent`，Author 仍是收尾 Session。
+迴圈中較早的 pass 不能代替。`github-pr update` 與 Closure 可委派 `github-pr-agent`，trailer 仍是收尾者的工具與 model。
 
 ## 不在本文件
 
 | 內容 | 位置 |
 | --- | --- |
-| Issue／PR 的格式、Author、寫入前核對與回讀 | `github-issue`、`github-pr` 的 `SKILL.md` 與 `references/` |
+| Issue／PR 的格式、署名 trailer、關聯寫法（References、Dependencies）、寫入前核對與回讀 | `github-issue`、`github-pr` 的 `SKILL.md` 與 `references/` |
 | 審查識別、Finding 與報告範例 | `change-review` 的 `SKILL.md` 與 `references/` |
 | 批准紀錄的格式、查找與版本核對 | `github-pr` 的 `references/approval-records.md` |
 | 是否可以開始實作、各階段的授權與證據 | [OpenSpec Workflow](openspec-workflow.md) |

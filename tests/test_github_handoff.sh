@@ -45,8 +45,10 @@ new_target() {
 run_install() { bash "$ROOT/scripts/skills/install.sh" --target "$1" > "$1/../install.log" 2>&1; }
 log_of() { cat "$1/../install.log" 2>/dev/null; }
 sum1() { shasum "$1" 2>/dev/null | awk '{print $1}'; }
-# The shared Handoff / Next actions / Author block, identical in both entry skills.
+# The shared content / Next actions / trailer block, identical in both entry skills.
 frame_of() { awk '/<!-- shared-frame:start/{f=1} f; /<!-- shared-frame:end/{f=0}' "$1" 2>/dev/null; }
+# The attribution trailer block, identical in git-commit-writer, github-issue and github-pr.
+trailer_of() { awk '/<!-- attribution-trailers:start/{f=1} f; /<!-- attribution-trailers:end/{f=0}' "$1" 2>/dev/null; }
 
 # ── 1.1 Shared contract: target, operation, authorization, readback ──────────
 echo "1.1 shared contract"
@@ -66,7 +68,7 @@ fi
 # and the approval-record reference (separate-github-contract-from-workflow).
 want "$PR_SKILL/SKILL.md" '<!-- wk-agent-ops:handoff:start -->' "legacy managed block start marker stays readable"
 want "$PR_SKILL/SKILL.md" '<!-- wk-agent-ops:handoff:end -->'   "legacy managed block end marker stays readable"
-frame_of "$ISSUE_SKILL/SKILL.md" | grep -qF 'openspec-change:' && ok "exact Change association key defined" || bad "exact Change association key defined"
+frame_of "$ISSUE_SKILL/SKILL.md" | grep -qF -- '- OpenSpec change: <' && ok "exact Change association line defined" || bad "exact Change association line defined"
 want "$ISSUE_SKILL/SKILL.md" 'repository:'      "exact repository association key defined"
 want "$ISSUE_SKILL/SKILL.md" 'host, owner, and repository' "full repository target is the unit of comparison"
 want "$ISSUE_SKILL/SKILL.md" 'GitHub MCP'        "entry skill allows a configured GitHub MCP"
@@ -81,7 +83,8 @@ want "$APPROVAL" 'agent-attested-user-instruction' "attested approval source kin
 want "$APPROVAL" 'superseded'                      "superseded approval state defined"
 want "$PR_SKILL/SKILL.md" 'changes-required' "review verdict vocabulary defined"
 want "$PR_SKILL/SKILL.md" 'review-id'        "review identifier defined"
-frame_of "$ISSUE_SKILL/SKILL.md" | grep -qF 'withheld' && ok "withheld provenance state defined" || bad "withheld provenance state defined"
+# simplify-post-format-and-trailers 2.1: posts carry no session field, so there is no withheld state.
+frame_of "$ISSUE_SKILL/SKILL.md" | grep -qF 'withheld' && bad "frame defines no withheld session state" || ok "frame defines no withheld session state"
 frame_of "$ISSUE_SKILL/SKILL.md" | grep -qF 'Refs #' && ok "issue reference uses a non-closing keyword" || bad "issue reference uses a non-closing keyword"
 want "$BANK/README.md" 'github-pr reply' "replay results go to the Work Item or the PR"
 deny "$BANK/README.md" 'docs/verification/' "replay results are not kept under docs/"
@@ -143,7 +146,11 @@ CR_EXAMPLES="$COMMON/skills/change-review/references/examples.md"
 for heading in '## Scope and Baseline' '## Findings' '## Summary and Limitations'; do
   want "$CR_EXAMPLES" "$heading" "review template has '$heading'"
 done
-for field in 'Session-ID：' 'Session-ID source：' 'Session-Alias：' 'Machine-Alias：' \
+# simplify-post-format-and-trailers 5.1: the baseline records no session or machine identifiers.
+for field in 'Session-ID' 'Session-Alias' 'Machine-Alias'; do
+  deny "$CR_EXAMPLES" "$field" "baseline has no '$field' field"
+done
+for field in 'Reviewer：' '版本依據：' \
              'AI-Assisted-By：' 'Git branches：' 'PR base SHA：' 'reviewed head SHA' \
              'Checkout HEAD：' '未提交內容：' '文件快照：' '實際執行的檢查與結果：'; do
   want "$CR_EXAMPLES" "$field" "baseline field '$field'"
@@ -248,17 +255,29 @@ echo "SGI-1 Issue sources and initial body"
 ISSUE_CASES="$BANK/github-issue.md"
 # The Issue layouts live in the github-issue skill (separate-github-contract-from-workflow).
 issue_section() { cat "$ISSUE_SKILL/SKILL.md" 2>/dev/null; }
+# fence_tail <file> <heading>: the last two non-blank lines of each markdown layout holding <heading>.
+fence_tail() {
+  awk -v want="$2" '/^```markdown/{f=1; a=""; b=""; has=0; next}
+    f && /^```/{f=0; if (has) printf "%s|%s|\n", a, b; next}
+    f && NF {a=b; b=$0} f && $0 == want {has=1}' "$1" 2>/dev/null
+}
+TRAILER2='Co-Authored-By: <tool> <email>|AI-Assisted-By: <model>|'
 fence_with() {                     # $1 file, $2 heading → "## " headings of the markdown layout containing it
   awk -v want="$2" '/^```markdown/{f=1; buf=""; has=0; next}
     f && /^```/{f=0; if (has) printf "%s", buf; next}
     f && /^## /{buf = buf $0 "\n"; if ($0 == want) has = 1}' "$1" 2>/dev/null
 }
 initial="$(fence_with "$ISSUE_SKILL/SKILL.md" '## Goal' | tr '\n' '|')"
-[[ "$initial" == '## Handoff|'*'## Goal|'*'## Author|' ]] \
-  && ok "initial Issue body starts with Handoff, has Goal, ends with Author" \
-  || bad "initial Issue body starts with Handoff, has Goal, ends with Author ($initial)"
-for field in '- openspec-change:' '- work-item:' '- pull-request:' 'Co-Authored-By:' 'AI-Assisted-By:'; do
+[[ "$initial" == '## Goal|'*'## References|'*'## Next actions|' ]] \
+  && ok "initial Issue body starts with Goal and ends with Next actions" \
+  || bad "initial Issue body starts with Goal and ends with Next actions ($initial)"
+[[ "$(fence_tail "$ISSUE_SKILL/SKILL.md" '## Goal')" == "$TRAILER2" ]] && ok "initial Issue body ends with the two trailer lines" \
+  || bad "initial Issue body ends with the two trailer lines ($(fence_tail "$ISSUE_SKILL/SKILL.md" '## Goal'))"
+for field in '- OpenSpec change: <' 'Co-Authored-By:' 'AI-Assisted-By:'; do
   issue_section | grep -qF -- "$field" && ok "Issue template has '$field'" || bad "Issue template has '$field'"
+done
+for field in '## Handoff' '- work-item:' '- pull-request:' '- branch:' '- depends-on:'; do
+  awk '/^```markdown/{f=1;next} f&&/^```/{f=0} f' "$ISSUE_SKILL/SKILL.md" | grep -qF -- "$field" && bad "Issue layouts drop '$field'" || ok "Issue layouts drop '$field'"
 done
 for field in 'wk-agent-ops:handoff:start' '- repository:' '### Provenance' 'Machine-Alias' 'Session:' '- owner:' '- next-action:'; do
   issue_section | grep -qF -- "$field" && bad "Issue template drops '$field'" || ok "Issue template drops '$field'"
@@ -279,9 +298,9 @@ done
 echo "SGI-2 Issue update appends a comment"
 comment="$(fence_with "$ISSUE_SKILL/SKILL.md" '## Changes' | tr '\n' '|')"
 # standardize-github-collaboration-records: every post carries Next actions before Author.
-[[ "$comment" == '## Handoff|## Changes|## Next actions|## Author|' ]] \
-  && ok "update comment is Handoff → Changes → Next actions → Author" \
-  || bad "update comment is Handoff → Changes → Next actions → Author ($comment)"
+[[ "$comment" == '## Changes|'*'## Next actions|' && "$(fence_tail "$ISSUE_SKILL/SKILL.md" '## Changes')" == "$TRAILER2" ]] \
+  && ok "update comment is Changes → Next actions → trailer" \
+  || bad "update comment is Changes → Next actions → trailer ($comment)"
 update_part() { sed -n '/^## Operation: update/,/^## Reporting/p' "$ISSUE_SKILL/SKILL.md" 2>/dev/null; }
 update_part | grep -qF 'gh issue comment' && ok "github-issue update posts a comment" || bad "github-issue update posts a comment"
 update_part | grep -qF 'comments' && ok "github-issue update reads existing comments" || bad "github-issue update reads existing comments"
@@ -306,8 +325,8 @@ echo "SGI-3 shared contract scopes managed-body rules to PR"
 doc_section() { awk -v s="^## $1\\\\." -v e="^## $2\\\\." '$0~s{f=1} $0~e{f=0} f' "$DOC" 2>/dev/null; }
 grep -qF '已知明確的 Issue／PR URL' "$PR_SKILL/SKILL.md" \
   && bad "PR lookup does not cover Issues" || ok "PR lookup does not cover Issues"
-frame_of "$ISSUE_SKILL/SKILL.md" | grep -qF 'Issue and PR posts record no role' \
-  && ok "frame keeps Issue and PR Authors to the four fields" || bad "frame keeps Issue and PR Authors to the four fields"
+frame_of "$ISSUE_SKILL/SKILL.md" | grep -qF 'A post records no session identifier' \
+  && ok "frame keeps Issue and PR attribution to the trailer" || bad "frame keeps Issue and PR attribution to the trailer"
 grep -qF 'Issue updates are new comments' "$PR_SKILL/SKILL.md" \
   && ok "PR body-update rules exclude Issues" || bad "PR body-update rules exclude Issues"
 deny "$ISSUE_SKILL/SKILL.md" '## Waiting' "github-issue relies on no Issue Waiting block"
@@ -357,9 +376,10 @@ PR_CASES="$BANK/github-pr.md"
 # PR layouts: the markdown layouts held by the github-pr skill.
 pr_section() { awk '/^```markdown/{f=1;next} f&&/^```/{f=0} f' "$PR_SKILL/SKILL.md" 2>/dev/null; }
 body="$(fence_with "$PR_SKILL/SKILL.md" '## Summary' | tr '\n' '|')"
-[[ "$body" == '## Handoff|'*'## Author|' ]] \
-  && ok "PR body starts with Handoff and ends with Author" || bad "PR body starts with Handoff and ends with Author ($body)"
-for field in '- branch:' 'Co-Authored-By:' 'AI-Assisted-By:' 'SESSION-ID:'; do
+[[ "$body" == '## Summary|'*'## References|'*'## Next actions|' && "$(fence_tail "$PR_SKILL/SKILL.md" '## Summary')" == "$TRAILER2" ]] \
+  && ok "PR body starts with Summary and ends with the trailer" || bad "PR body starts with Summary and ends with the trailer ($body)"
+pr_section | grep -qE '^- branch:|^## Handoff|^- work-item:' && bad "PR layouts have no Handoff, branch or Work Item line" || ok "PR layouts have no Handoff, branch or Work Item line"
+for field in '- OpenSpec change: <' '- Refs #' '## Dependencies' 'Co-Authored-By:' 'AI-Assisted-By:'; do
   pr_section | grep -qF -- "$field" && ok "PR template has '$field'" || bad "PR template has '$field'"
 done
 for field in '- brach:' 'wk-agent-ops:handoff:start' '### Provenance' '### design-approval' '### Reviews' '- phase:' '- owner:'; do
@@ -375,14 +395,14 @@ fi
 want "$PR_SKILL/SKILL.md" 'publish` operation is removed' "github-pr keeps publish removed"
 want "$PR_SKILL/SKILL.md" 'Always merge the relevant current-session discussion' "github-pr merges session decisions into named sources"
 want "$PR_SKILL/SKILL.md" 'work-items/WI-*/README.md' "github-pr reads Work Items directly"
-want "$PR_SKILL/SKILL.md" 'SESSION-ID' "github-pr fills the Author Session ID"
+pr_section | grep -qE '^(XIRP-)?SESSION-ID:|^Posted-By:|^## Author' && bad "PR layouts carry no Author block or session line" || ok "PR layouts carry no Author block or session line"
 for label in '來源實文：' '產出 PR：' '內容判定：'; do
   n="$(grep -cF -- "- $label" "$PR_CASES" 2>/dev/null | tr -d ' ')"
   [[ "${n:-0}" -ge 3 ]] && ok "at least 3 PR source-to-content cases state '$label' (${n:-0})" \
     || bad "at least 3 PR source-to-content cases state '$label' (${n:-0})"
 done
 for t in '對話新決策' '未發布' '設計 PR' '沒有追蹤資料' '唯一既有 PR' '多個 PR' '缺少遠端分支' '空 diff' \
-         'dirty checkout' 'plain body' 'legacy markers' '並行' '後補 Issue' '舊 publish' '未知 Session'; do
+         'dirty checkout' 'plain body' 'legacy markers' '並行' '後補 Issue' '舊 publish' '未知模型'; do
   grep -E '^### GP-[0-9]+' "$PR_CASES" 2>/dev/null | grep -qF -- "$t" \
     && ok "github-pr has a case for '$t'" || bad "github-pr has a case for '$t'"
 done
@@ -398,13 +418,13 @@ want "$PR_SKILL/SKILL.md" 'already merged or closed counts as ended' "close trea
 echo "SGP-2 PR replies and approval events"
 review="$(fence_with "$PR_SKILL/SKILL.md" '## Review' | tr '\n' '|')"
 changes="$(awk '/^Fix reply:/{f=1} f' "$PR_SKILL/SKILL.md" | fence_with /dev/stdin '## Changes' | head -4 | tr '\n' '|')"
-[[ "$review" == '## Handoff|## Review|## Verification|## Next actions|## Author|' ]] \
-  && ok "reviewer reply is Handoff → Review → Verification → Next actions → Author" \
-  || bad "reviewer reply is Handoff → Review → Verification → Next actions → Author ($review)"
-[[ "$changes" == '## Handoff|## Changes|## Next actions|## Author|' ]] \
-  && ok "implementer reply is Handoff → Changes → Next actions → Author" \
-  || bad "implementer reply is Handoff → Changes → Next actions → Author ($changes)"
-pr_section | grep -qF -- '- pull-request:' && ok "reply Handoff names the PR" || bad "reply Handoff names the PR"
+[[ "$review" == '## Review|## Verification|## Next actions|' && "$(fence_tail "$PR_SKILL/SKILL.md" '## Review')" == "$TRAILER2" ]] \
+  && ok "reviewer reply is Review → Verification → Next actions → trailer" \
+  || bad "reviewer reply is Review → Verification → Next actions → trailer ($review)"
+[[ "$changes" == '## Changes|## Next actions|' ]] \
+  && ok "implementer reply is Changes → Next actions → trailer" \
+  || bad "implementer reply is Changes → Next actions → trailer ($changes)"
+pr_section | grep -qF -- '- pull-request:' && bad "replies do not restate the PR" || ok "replies do not restate the PR"
 reply_part() { sed -n '/^## Operation: reply/,/^## Operation: close/p' "$PR_SKILL/SKILL.md" 2>/dev/null; }
 reply_part | grep -qF 'gh pr comment' && ok "reply posts a top-level comment" || bad "reply posts a top-level comment"
 reply_part | grep -qF 'reviewed head' && ok "reply binds review content to the reviewed head" || bad "reply binds review content to the reviewed head"
@@ -497,57 +517,55 @@ for t in '未 commit' '已 commit 未 push' '已發布的分支' '前置 base' '
     && ok "github-pr has a publication case for '$t'" || bad "github-pr has a publication case for '$t'"
 done
 
-echo "SPP-2 dual session Author"
-n="$(pr_section | grep -c '^XIRP-SESSION-ID:')"; m="$(pr_section | grep -c '^SESSION-ID:')"
-[[ "${n:-0}" -ge 3 && "$n" == "$m" ]] && ok "every §6.2 Author has SESSION-ID and XIRP-SESSION-ID ($m/$n)" \
-  || bad "every §6.2 Author has SESSION-ID and XIRP-SESSION-ID ($m/$n)"
-want "$PR_SKILL/SKILL.md" 'XIRP-SESSION-ID' "github-pr fills the Xirp session field"
-want "$PR_SKILL/SKILL.md" 'look up both IDs before' "github-pr checks the runtime before writing null"
-want "$PR_SKILL/SKILL.md" 'never dump the environment' "session discovery reads only the needed keys"
-if grep -hvE '^- (禁止|Forbidden)：' "$PR_CASES" "$PR_SKILL/references/examples.md" "$PR_SKILL/SKILL.md" 2>/dev/null \
-   | grep -qE '^SESSION-ID: .*\(xirp\)'; then
-  bad "new Author examples no longer put a Xirp ID in SESSION-ID"
-else
-  ok "new Author examples no longer put a Xirp ID in SESSION-ID"
-fi
-for t in '漏查' '兩者都有' '只有原生' '只有 Xirp' '兩者皆無' 'ID 衝突'; do
+echo "SPP-2 posts carry no session identifiers (simplify-post-format-and-trailers 2.1)"
+n="$(pr_section | grep -cE '^(XIRP-)?SESSION-ID:')"
+[[ "$n" == 0 ]] && ok "no PR layout has a session line" || bad "no PR layout has a session line ($n)"
+deny "$PR_SKILL/SKILL.md" 'look up both IDs before' "github-pr no longer looks up session IDs"
+deny "$PR_SKILL/SKILL.md" 'CHIRP_SESSION_ID' "github-pr reads no session environment key"
+for t in 'Session ID 也不寫' 'Reviewer 回覆只帶自己的' '沒有已驗證 email' 'Codex 發文帶' '未知模型'; do
   grep -E '^### GP-[0-9]+' "$PR_CASES" 2>/dev/null | grep -qF -- "$t" \
-    && ok "github-pr has a session case for '$t'" || bad "github-pr has a session case for '$t'"
+    && ok "github-pr has a trailer case for '$t'" || bad "github-pr has a trailer case for '$t'"
 done
 
 # ── standardize-github-collaboration-records ─────────────────────────────────
 # Maps to openspec/changes/standardize-github-collaboration-records specs.
 # Static presence only; source-to-output replays are recorded separately.
-echo "SCR-1 shared frame: Handoff, Next actions, Author"
+echo "SCR-1 shared frame: content, Next actions, trailer"
 frame_part() { frame_of "$ISSUE_SKILL/SKILL.md"; }
-# simplify-github-author-format: the mode and human-account lines are gone (SAF-1).
-for term in '## Next actions' '原報告作者:' \
-            'SESSION-ID:' 'XIRP-SESSION-ID:' '（local-only）'; do
+for term in '## Next actions' 'local-only' '"Attribution trailer"'; do
   frame_part | grep -qF -- "$term" && ok "shared frame defines '$term'" || bad "shared frame defines '$term'"
 done
-frame_part | grep -qF 'Older posts with `null` fields' && ok "frame keeps legacy null fields readable" || bad "frame keeps legacy null fields readable"
-[[ "$initial" == '## Handoff|'*'## Goal|'*'## Next actions|## Author|' ]] \
-  && ok "initial Issue body ends with Next actions → Author" || bad "initial Issue body ends with Next actions → Author ($initial)"
-[[ "$body" == '## Handoff|'*'## Next actions|## Author|' ]] \
-  && ok "PR body ends with Next actions → Author" || bad "PR body ends with Next actions → Author ($body)"
-n="$(issue_section | grep -c '^XIRP-SESSION-ID:')"; m="$(issue_section | grep -c '^SESSION-ID:')"
-[[ "${n:-0}" -ge 2 && "$n" == "$m" ]] && ok "every github-issue Author layout has both Session IDs ($m/$n)" \
-  || bad "every github-issue Author layout has both Session IDs ($m/$n)"
+for term in '## Author' '原報告作者:' 'SESSION-ID:' 'XIRP-SESSION-ID:' 'Posted-By:'; do
+  frame_part | grep -qF -- "$term" && bad "shared frame no longer writes '$term'" || ok "shared frame no longer writes '$term'"
+done
+for t in 'Direct associations' 'Dependencies' 'background' '`branch`, `work-item`, and `depends-on`' 'left as written'; do
+  frame_part | grep -qF -- "$t" && ok "frame states association rule '$t'" || bad "frame states association rule '$t'"
+done
+frame_part | grep -qF 'Older posts with `null` fields' && bad "frame drops the legacy null-field reading rules" || ok "frame drops the legacy null-field reading rules"
+n="$(issue_section | grep -cE '^(XIRP-)?SESSION-ID:|^## Author')"
+[[ "$n" == 0 ]] && ok "no github-issue layout has an Author block or session line" \
+  || bad "no github-issue layout has an Author block or session line ($n)"
 issue_section | grep -qF 'Acceptance criteria' && ok "Issue body names Acceptance criteria" || bad "Issue body names Acceptance criteria"
 frame_part | grep -qF '（貼文工具與已知模型）' && bad "frame does not exempt Issues from Session IDs" \
   || ok "frame does not exempt Issues from Session IDs"
 pr_section | grep -qF 'close 時一起關閉的 Issue' && bad "PR Handoff issue no longer implies closure" \
   || ok "PR Handoff issue no longer implies closure"
 
-echo "SCR-2 Checkpoint and Closure"
-cp_part() { cat "$ISSUE_SKILL/SKILL.md" 2>/dev/null; }
+echo "SCR-2 pause summaries and Closure"
+cp_part() { frame_of "$ISSUE_SKILL/SKILL.md"; }
 cl_part() { cat "$ISSUE_SKILL/SKILL.md" "$PR_SKILL/SKILL.md" 2>/dev/null; }
-[[ -n "$(fence_with "$ISSUE_SKILL/SKILL.md" '## Checkpoint')" ]] && ok "github-issue defines the Checkpoint layout" || bad "github-issue defines the Checkpoint layout"
-[[ -n "$(fence_with "$ISSUE_SKILL/SKILL.md" '## Closure')" ]] && ok "github-issue defines the Closure layout" || bad "github-issue defines the Closure layout"
-for h in '### Current state' '### Open questions' '## Next actions'; do
-  cp_part | grep -qF -- "$h" && ok "Checkpoint has '$h'" || bad "Checkpoint has '$h'"
+# simplify-post-format-and-trailers 4.1: no Checkpoint post type; pause summaries are progress comments.
+for s in "$ISSUE_SKILL" "$PR_SKILL"; do
+  [[ -z "$(fence_with "$s/SKILL.md" '## Checkpoint')" ]] && ok "$(basename "$s") has no Checkpoint layout" || bad "$(basename "$s") has no Checkpoint layout"
 done
-cp_part | grep -qF 'checks the events after it' && ok "receivers reconcile events after a Checkpoint" || bad "receivers reconcile events after a Checkpoint"
+[[ -n "$(fence_with "$ISSUE_SKILL/SKILL.md" '## Closure')" ]] && ok "github-issue defines the Closure layout" || bad "github-issue defines the Closure layout"
+for h in 'the current state' 'confirmed decisions or results' 'open questions' 'the published version or the work not yet published' \
+         'the evidence' 'Next actions' 'Link the formal tasks instead of copying them' 'Routine progress stays short'; do
+  cp_part | grep -qF -- "$h" && ok "pause summary states '$h'" || bad "pause summary states '$h'"
+done
+cp_part | grep -qF 'checks the events after it and the current version' && ok "receivers reconcile events after a summary" || bad "receivers reconcile events after a summary"
+cp_part | grep -qF 'never settle it by timestamp' && ok "conflicting summaries are raised, not settled by timestamp" || bad "conflicting summaries are raised, not settled by timestamp"
+cp_part | grep -qF 'An earlier Checkpoint post is read as a summary' && ok "earlier Checkpoint posts read as summaries" || bad "earlier Checkpoint posts read as summaries"
 for h in '### Outcome' '### Remaining work' '## Next actions'; do
   cl_part | grep -qF -- "$h" && ok "Closure has '$h'" || bad "Closure has '$h'"
 done
@@ -572,40 +590,44 @@ icp="$(issue_close_part | grep -nE 'gh issue comment|gh issue close' | head -2 |
   || bad "Issue close posts Closure before closing ($icp)"
 issue_close_part | grep -vE '^- (禁止|Forbidden)：' | grep -qF 'gh pr close' \
   && bad "Issue close never closes a PR" || ok "Issue close never closes a PR"
-want "$ISSUE_SKILL/SKILL.md" 'XIRP-SESSION-ID' "github-issue Author carries the Xirp session field"
+deny "$ISSUE_SKILL/SKILL.md" 'XIRP-SESSION-ID: <' "github-issue writes no Xirp session field"
 want "$ISSUE_SKILL/SKILL.md" 'source hint' "local Work Item IDs are source hints"
 want "$ISSUE_SKILL/SKILL.md" 'reply to an Issue' "an Issue reply is an append-only update"
 sed -n '/^description:/,/^[a-z]*:/p' "$ISSUE_SKILL/SKILL.md" | grep -qw 'close' \
   && ok "github-issue description names close" || bad "github-issue description names close"
 for t in 'close 完成' 'close 取消' '驗收未完成' '已關閉' '理由不符' 'close 逾時' '摘要成功但 close 失敗' \
-         '不同 WI 同一工作' '相同本地 ID' 'Issue 回覆' '人類直接發布' 'Checkpoint'; do
+         '不同 WI 同一工作' '相同本地 ID' 'Issue 回覆' '人類直接發布' '交接摘要'; do
   grep -E '^### GI-[0-9]+' "$ISSUE_CASES" 2>/dev/null | grep -qF -- "$t" \
     && ok "github-issue has a case for '$t'" || bad "github-issue has a case for '$t'"
 done
 EX="$ISSUE_SKILL/references/examples.md"
-for term in '## Next actions' '## Checkpoint' '## Closure' 'XIRP-SESSION-ID: null' '虛構' '（local-only）'; do
+for term in '## Next actions' '## Closure' 'Co-Authored-By: Claude Code <noreply@anthropic.com>' '虛構' 'local-only'; do
   want "$EX" "$term" "Issue examples show '$term'"
 done
+deny "$EX" '## Checkpoint' "Issue examples have no Checkpoint post"
 
-echo "SCR-4 github-pr Closure, Checkpoint and close scope"
+echo "SCR-4 github-pr Closure, pause summary and close scope"
 cpp="$(close_part | grep -nE 'gh pr comment|gh pr close' | head -2 | cut -d: -f2- | tr '\n' '|')"
 [[ "$cpp" == *'gh pr comment'*'|'*'gh pr close'* ]] && ok "PR close posts Closure before closing" \
   || bad "PR close posts Closure before closing ($cpp)"
-reply_part | grep -qF 'Checkpoint' && ok "reply covers Checkpoint" || bad "reply covers Checkpoint"
+reply_part | grep -qF 'Progress' && ok "reply covers progress and pause summaries" || bad "reply covers progress and pause summaries"
+reply_part | grep -qF 'Review, Changes, progress, or Closure' && ok "reply types are Review, Changes, progress, Closure" || bad "reply types are Review, Changes, progress, Closure"
 reply_part | grep -qF 'Closure' && ok "reply covers a Closure summary" || bad "reply covers a Closure summary"
-want "$PR_SKILL/SKILL.md" 'original author' "relayed reports keep the original author"
+want "$PR_SKILL/SKILL.md" 'links the verified source of the report' "relayed reports link their source instead of naming an original author"
 sed -n '/^description:/,/^[a-z]*:/p' "$PR_SKILL/SKILL.md" | grep -qF 'corresponding Issues' \
   && bad "github-pr description no longer closes Issues" || ok "github-pr description no longer closes Issues"
 if grep -E '^- 預期呼叫：' "$PR_CASES" 2>/dev/null | grep -qF 'gh issue close'; then
   bad "no PR case expects an Issue close"; else ok "no PR case expects an Issue close"; fi
-for t in '準備合併' '被取代' 'Closure 已發布' 'Checkpoint' '代發' '人類直接發布'; do
+for t in '準備合併' '被取代' 'Closure 已發布' '交接摘要' '代發' '人類直接發布'; do
   grep -E '^### GP-[0-9]+' "$PR_CASES" 2>/dev/null | grep -qF -- "$t" \
     && ok "github-pr has a case for '$t'" || bad "github-pr has a case for '$t'"
 done
 PEX="$PR_SKILL/references/examples.md"
-for term in '## Closure' '## Checkpoint' 'reviewer-b-r01/F-01' 'result: pass' '原報告作者:' '虛構'; do
+for term in '## Closure' 'reviewer-b-r01/F-01' 'result: pass' '虛構'; do
   want "$PEX" "$term" "PR examples show '$term'"
 done
+deny "$PEX" '## Checkpoint' "PR examples have no Checkpoint post"
+deny "$PEX" '原報告作者:' "PR examples have no original-author line"
 
 # ── simplify-github-design-approval (Issue #17) ──────────────────────────────
 # Maps to openspec/changes/simplify-github-design-approval specs. Static checks
@@ -734,12 +756,12 @@ n="$(sec6_all | in_fences | grep -cE '^[[:space:]]*(方式|人類):')"
 [[ "$n" == 0 ]] && ok "no entry layout writes a mode or human-account line" || bad "no entry layout writes a mode or human-account line ($n)"
 if sec6_all | in_fences | grep -qE '^[[:space:]]*(mode|Mode|publisher-human|發布方式|委託者|Human):'; then
   bad "no synonymous replacement label"; else ok "no synonymous replacement label"; fi
-n="$(sec6_all | in_fences | grep -c '^SESSION-ID:')"; m="$(sec6_all | in_fences | grep -c '^XIRP-SESSION-ID:')"
-[[ "${n:-0}" -ge 6 && "$n" == "$m" ]] && ok "Agent templates keep both Session fields ($n/$m)" || bad "Agent templates keep both Session fields ($n/$m)"
-frame_part | grep -qF 'with no Agent involved, has' && ok "pure human-direct posts omit Author" \
-  || bad "pure human-direct posts omit Author"
+n="$(sec6_all | in_fences | grep -cE '^(XIRP-)?SESSION-ID:')"
+[[ "$n" == 0 ]] && ok "Agent templates carry no session field" || bad "Agent templates carry no session field ($n)"
+frame_part | grep -qF 'with no Agent involved, has no trailer' && ok "pure human-direct posts omit the trailer" \
+  || bad "pure human-direct posts omit the trailer"
 frame_part | grep -qF 'Content an Agent composes or posts' && ok "agent-on-behalf posts keep Agent metadata" || bad "agent-on-behalf posts keep Agent metadata"
-frame_part | grep -qF 'Older Authors stay readable' && ok "legacy mode/human lines stay readable" || bad "legacy mode/human lines stay readable"
+frame_part | grep -qF 'are left as written' && ok "legacy Author blocks stay readable" || bad "legacy Author blocks stay readable"
 sec63 | grep -qF 'approved_by' && ok "approval event keeps approved_by (Issue #17 untouched)" || bad "approval event keeps approved_by (Issue #17 untouched)"
 for t in 'Agent 代人類發布' '新格式代發' '舊格式後追加新內容'; do
   grep -E '^### C-[0-9]+' "$SHARED" | grep -qF -- "$t" && ok "shared case for '$t'" || bad "shared case for '$t'"
@@ -748,7 +770,7 @@ done
 # codex-author-r01/F-01: prose rules and inline expectations, not only template fences.
 awk '/^## recorded_by/{f=1} f' "$APPROVAL" | grep -qE '方式|人類' && bad "provenance table names no mode/human Author line" || ok "provenance table names no mode/human Author line"
 deny "$ISSUE_SKILL/SKILL.md" 'Goal, Next actions, and Author are always' "github-issue does not require Author unconditionally"
-issue_section | grep -qF 'is left out of a human-direct post' && ok "github-issue requires Author only when an Agent posts" || bad "github-issue requires Author only when an Agent posts"
+issue_section | grep -qF 'is left out of a human-direct post' && ok "github-issue requires the trailer only when an Agent posts" || bad "github-issue requires the trailer only when an Agent posts"
 inline_old() { grep -hE '^- (判定|預期呼叫|產出[^：]*)：' "$@" 2>/dev/null | grep -E '`(方式|人類): '; }
 if inline_old "$DOC" "$ISSUE_SKILL"/references/*.md "$PR_SKILL"/references/*.md \
      "$COMMON"/skills/change-review/references/*.md "$COMMON"/skills/openspec-commit/references/*.md >/dev/null; then
@@ -763,10 +785,9 @@ CRS="$COMMON/skills/change-review/SKILL.md"
 for f in "$ISSUE_SKILL/SKILL.md" "$PR_SKILL/SKILL.md"; do
   if grep -qE '方式: Agent 協助`|方式: 人類直接發布|`人類` only' "$f"; then bad "${f#"$ROOT"/} no longer instructs mode/human lines"
   else ok "${f#"$ROOT"/} no longer instructs mode/human lines"; fi
-  want "$f" 'no Author section' "${f#"$ROOT"/} states the human-direct exception"
+  want "$f" 'no agent involved carries no trailer' "${f#"$ROOT"/} states the human-direct exception"
 done
-want "$CRS" 'older `方式: Agent 協助代發`' "change-review still reads the legacy relay marker"
-want "$CRS" 'identified by `原報告作者`' "change-review identifies relays by the original-author line"
+deny "$CRS" '原報告作者' "change-review no longer identifies an implementer from relay lines"
 for f in "$ISSUE_SKILL/references/examples.md" "$ISSUE_CASES" "$PR_SKILL/references/examples.md" "$PR_CASES" \
          "$BANK/change-review.md" "$COMMON/skills/openspec-commit/references/examples.md"; do
   n="$(grep -cE '^[[:space:]]*(方式|人類): ' "$f")"
@@ -903,13 +924,13 @@ self_sufficient() {               # $1 = skill dir, $2 = name
     fi
   done
   [[ -n "$(frame_of "$s/SKILL.md")" ]] && ok "$n holds the shared frame" || bad "$n holds the shared frame"
-  for term in '## Handoff' '## Next actions' '## Author' 'Co-Authored-By:' 'AI-Assisted-By:' 'SESSION-ID:' \
-              'XIRP-SESSION-ID:' '（local-only）' '`null` in its own field' 'no Author section' \
-              'SESSION-ID: <id> (xirp)' '原報告作者' 'Refs #N'; do
+  for term in '## References' '## Next actions' 'Co-Authored-By:' 'AI-Assisted-By:' '"Attribution trailer"' \
+              'local-only' 'with no Agent involved, has no trailer' 'Refs #N'; do
     frame_of "$s/SKILL.md" | grep -qF -- "$term" && ok "$n frame states '$term'" || bad "$n frame states '$term'"
   done
+  [[ -n "$(trailer_of "$s/SKILL.md")" ]] && ok "$n holds the attribution trailer block" || bad "$n holds the attribution trailer block"
   for term in 'Fix the full target' 'authoriz' 'Account restriction' 'credential' 'before any retry' \
-              '## Checkpoint' '## Closure' 'read back'; do
+              'Pause and transfer summaries' '## Closure' 'read back'; do
     grep -qiF -- "$term" "$s/SKILL.md" && ok "$n states '$term'" || bad "$n states '$term'"
   done
 }
@@ -979,9 +1000,9 @@ done <<'MAP'
 §6.3 approval event|template/common/skills/github-pr/references/approval-records.md|<!-- wk-agent-ops:design-approval -->
 §6.4 review baseline|template/common/skills/change-review/references/examples.md|## Scope and Baseline
 §6.5 transferable message|template/common/skills/change-review/SKILL.md|Delivery:
-§6.6 Checkpoint|template/common/skills/github-issue/SKILL.md|### Current state
+§6.6 pause summary|template/common/skills/github-issue/SKILL.md|**Pause and transfer summaries**
 §6.7 Closure|template/common/skills/github-pr/SKILL.md|### Remaining work
-§7 provenance|template/common/skills/github-pr/references/approval-records.md|`Machine-Alias`
+§7 provenance|template/common/skills/github-pr/references/approval-records.md|## recorded_by 與完整 provenance 欄位
 §8 review identity|template/common/skills/change-review/SKILL.md|<!-- review-identity:start
 §9 authorization|template/common/docs/openspec-workflow.md|traceable handoff
 §9 record check|template/common/skills/github-pr/references/approval-records.md|git ls-files --others
@@ -1019,8 +1040,8 @@ done
 # GP-92 replay: the commit step must also state the trailer order and attribution format.
 pr_commit_step | grep -qF 'End the message with one `Refs:` line' \
   && bad "Refs is not placed after the attribution trailers" || ok "Refs is not placed after the attribution trailers"
-for t in 'first trailer' 'Co-Authored-By: Claude Code <noreply@anthropic.com>' 'Co-Authored-By: Codex <noreply@openai.com>' \
-         'without an email' 'omit the whole `AI-Assisted-By` line'; do
+# simplify-post-format-and-trailers 1.4: the format itself now lives in the skill's "Attribution trailer" block.
+for t in 'first trailer' '"Attribution trailer"'; do
   pr_commit_step | grep -qF -- "$t" && ok "github-pr commit step states '$t'" || bad "github-pr commit step states '$t'"
 done
 frame_of "$PR_SKILL/SKILL.md" | grep -qF 'Commit trailers follow `git-commit-writer`' \
@@ -1039,21 +1060,128 @@ grep -q '^### GI-52 ' "$ISSUE_CASES" && ok "acceptance case GI-52 exists" || bad
 
 # ── record-delegated-agent-attribution ───────────────────────────────────────
 # Maps to openspec/changes/record-delegated-agent-attribution specs/github-{issue,pr}.
-echo "RDA-2 delegated posts add Posted-By; readers skip it"
-frame_of "$ISSUE_SKILL/SKILL.md" | grep -qF 'Posted-By: <' && ok "shared frame shows the optional Posted-By line" \
-  || bad "shared frame shows the optional Posted-By line"
-frame_of "$ISSUE_SKILL/SKILL.md" | grep -qF 'only when a dedicated agent posts for a caller' \
-  && ok "shared frame limits Posted-By to delegated posts" || bad "shared frame limits Posted-By to delegated posts"
+echo "RDA-2 delegated posts carry only the caller's trailer (simplify-post-format-and-trailers 2.1)"
+frame_of "$ISSUE_SKILL/SKILL.md" | grep -qF 'Posted-By: <' && bad "shared frame shows no Posted-By line" || ok "shared frame shows no Posted-By line"
 for s in "$ISSUE_SKILL" "$PR_SKILL"; do
-  sed -n '/^## Dedicated agent/,/^## /p' "$s/SKILL.md" | grep -qF 'adds its own `Posted-By`' \
-    && ok "$(basename "$s") delegation paragraph names Posted-By" || bad "$(basename "$s") delegation paragraph names Posted-By"
+  dp="$(sed -n '/^## Dedicated agent/,/^## [A-Z]/p' "$s/SKILL.md")"
+  grep -qF '`tool` and `model`' <<<"$dp" && ok "$(basename "$s") delegation passes the caller's tool and model" || bad "$(basename "$s") delegation passes the caller's tool and model"
+  grep -qE 'Posted-By|author_file|session ID' <<<"$dp" && bad "$(basename "$s") delegation names no Posted-By, author_file or session ID" \
+    || ok "$(basename "$s") delegation names no Posted-By, author_file or session ID"
+  grep -qF 'missing `tool`' <<<"$dp" && grep -qF 'missing `model`' <<<"$dp" && ok "$(basename "$s") delegation handles a missing tool and model" \
+    || bad "$(basename "$s") delegation handles a missing tool and model"
 done
-sed -n '/^## Step 6 — Hand off to the implementer/,/^## /p' "$CR_SKILL" | grep -qF 'Skip `Posted-By`' \
-  && ok "change-review skips Posted-By when finding the implementer" || bad "change-review skips Posted-By when finding the implementer"
-sed -n '/^## Step 6 — Hand off to the implementer/,/^## /p' "$CR_SKILL" | grep -qF 'never the implementer or a handoff target' \
-  && ok "change-review never notifies the posting agent" || bad "change-review never notifies the posting agent"
-for id in GI-53 GI-54 GI-55; do grep -q "^### $id " "$ISSUE_CASES" && ok "acceptance case $id exists" || bad "acceptance case $id exists"; done
-grep -q '^### GP-94 ' "$PR_CASES" && ok "acceptance case GP-94 exists" || bad "acceptance case GP-94 exists"
+for id in GI-52 GI-53 GI-54 GI-55 GI-56; do grep -q "^### $id " "$ISSUE_CASES" && ok "acceptance case $id exists" || bad "acceptance case $id exists"; done
+for id in GP-93 GP-94 GP-96 GP-97 GP-98; do grep -q "^### $id " "$PR_CASES" && ok "acceptance case $id exists" || bad "acceptance case $id exists"; done
+for f in "$ISSUE_SKILL/references/examples.md" "$PR_SKILL/references/examples.md"; do
+  for t in '## Author' 'SESSION-ID' 'Posted-By' '原報告作者'; do
+    grep -qF -- "$t" "$f" && bad "${f#"$ROOT"/} has no '$t'" || ok "${f#"$ROOT"/} has no '$t'"
+  done
+  grep -qF 'Team: platform' "$f" && ok "${f#"$ROOT"/} shows a trailer override" || bad "${f#"$ROOT"/} shows a trailer override"
+done
+for f in "$ISSUE_SKILL/SKILL.md" "$PR_SKILL/SKILL.md"; do
+  for t in '原報告作者' 'Posted-By:' 'XIRP-SESSION-ID: <' 'CLAUDE_CODE_SESSION_ID'; do
+    grep -qF -- "$t" "$f" && bad "${f#"$ROOT"/} has no '$t'" || ok "${f#"$ROOT"/} has no '$t'"
+  done
+done
+sed -n '/^### Approval events/,/^## Operation: close/p' "$PR_SKILL/SKILL.md" | grep -qF "ending with the recorder's trailer" \
+  && ok "approval events end with the recorder's trailer" || bad "approval events end with the recorder's trailer"
+grep -qF '結尾是本輪記錄者的 trailer' "$APPROVAL" && ok "approval-records outer frame ends with the trailer" || bad "approval-records outer frame ends with the trailer"
+echo "SPT-9 integration guide drops Author, Session and Checkpoint (7.1)"
+for f in "$DOC" "$SVG"; do
+  for t in 'SESSION-ID' 'Checkpoint' '## Author' 'Author' 'Session'; do
+    grep -qF -- "$t" "$f" && bad "${f#"$ROOT"/} has no '$t'" || ok "${f#"$ROOT"/} has no '$t'"
+  done
+done
+want "$DOC" '結果留在 PR' "review stage keeps the result on the PR"
+grep -qF '指定的接收對象' "$DOC" && ok "review stage notifies only the loop or a named recipient" || bad "review stage notifies only the loop or a named recipient"
+want "$DOC" 'References' "the guide points to the association forms in the entry skills"
+echo "SPT-8 Checkpoint folded into progress comments (4.1)"
+for s in "$ISSUE_SKILL" "$PR_SKILL"; do
+  sed -n '/^description:/,/^[a-z]*:/p' "$s/SKILL.md" | grep -q 'Checkpoint' && bad "$(basename "$s") description names no Checkpoint" || ok "$(basename "$s") description names no Checkpoint"
+done
+for id in GI-63 GP-115 C-74 C-75; do grep -qh "^### $id " "$ISSUE_CASES" "$PR_CASES" "$SHARED" && ok "summary case $id exists" || bad "summary case $id exists"; done
+echo "SPT-7 PR update classifies the description (3.5)"
+upd="$(sed -n '/^## Operation: update/,/^## Operation: reply/p' "$PR_SKILL/SKILL.md")"
+for t in 'Earlier format' 'Current format' 'Plain' 'only ever replaces an existing trailing trailer, never adds one' \
+         'byte-identical' 'Where a new References section goes' 'inside the markers' \
+         'a `## Next actions` heading, an `## Author` heading, or the trailing trailer' 'at the end of the region' \
+         'never replace the whole body' 'name one writer'; do
+  grep -qF -- "$t" <<<"$upd" && ok "PR update states '$t'" || bad "PR update states '$t'"
+done
+for id in GP-110 GP-111 GP-112 GP-113 GP-114; do grep -q "^### $id " "$PR_CASES" && ok "update case $id exists" || bad "update case $id exists"; done
+grep -q '^### OC-47 ' "$BANK/openspec-commit.md" && ok "update case OC-47 exists" || bad "update case OC-47 exists"
+echo "SPT-6 posts use the two association forms (3.4)"
+for f in "$ISSUE_SKILL/references/examples.md" "$PR_SKILL/references/examples.md"; do
+  for t in '## Handoff' '- branch:' '- work-item:' '- depends-on:' 'WI-'; do
+    grep -qF -- "$t" "$f" && bad "${f#"$ROOT"/} has no '$t'" || ok "${f#"$ROOT"/} has no '$t'"
+  done
+  grep -qF -- '- OpenSpec change:' "$f" && ok "${f#"$ROOT"/} shows the Change line" || bad "${f#"$ROOT"/} shows the Change line"
+done
+grep -qF -- '- Refs #' "$PR_SKILL/references/examples.md" && ok "PR examples show '- Refs #'" || bad "PR examples show '- Refs #'"
+for id in GI-61 GI-62; do grep -q "^### $id " "$ISSUE_CASES" && ok "case $id exists" || bad "case $id exists"; done
+for id in GP-107 GP-108 GP-109; do grep -q "^### $id " "$PR_CASES" && ok "case $id exists" || bad "case $id exists"; done
+grep -q '^### C-73 ' "$SHARED" && ok "case C-73 exists" || bad "case C-73 exists"
+echo "SPT-5 Issue association reads both forms (3.1)"
+cstep="$(awk '/^## Operation: create/{f=1} f&&/^### Step 5/{exit} f' "$ISSUE_SKILL/SKILL.md")"
+for t in '- OpenSpec change: <change-id>' 'openspec-change: <change-id>' 'background' 'does not mean the same work' 'report both and ask'; do
+  grep -qF -- "$t" <<<"$cstep" && ok "Issue association step states '$t'" || bad "Issue association step states '$t'"
+done
+for id in GI-57 GI-58 GI-59 GI-60; do grep -q "^### $id " "$ISSUE_CASES" && ok "association case $id exists" || bad "association case $id exists"; done
+echo "SPT-4 approval records carry no session reference (2.2)"
+ev="$(awk '/^```markdown/{f=1;next} f&&/^```/{exit} f' "$APPROVAL")"
+grep -qF -- '- recorded_by: Agent-Tool <工具>' <<<"$ev" && ! grep -qE 'Session|Machine-Alias|（<type>）' <<<"$ev" \
+  && ok "the event layout records only the recording tool" || bad "the event layout records only the recording tool"
+for f in status approved_scope artifact_revision source_kind source_ref recorded_at supersedes; do
+  grep -qF -- "- $f:" <<<"$ev" && ok "the event layout keeps '$f'" || bad "the event layout keeps '$f'"
+done
+awk '/^## recorded_by/{f=1} f' "$APPROVAL" | grep -qE 'Session reference|Machine-Alias' \
+  && bad "the provenance table has no Session reference or Machine-Alias row" || ok "the provenance table has no Session reference or Machine-Alias row"
+grep -qF '舊事件（`recorded_by` 帶 Session reference）照原樣有效' "$APPROVAL" && ok "earlier events with a session reference stay valid" \
+  || bad "earlier events with a session reference stay valid"
+for id in C-71 C-72; do grep -q "^### $id " "$SHARED" && ok "approval case $id exists" || bad "approval case $id exists"; done
+grep -q '^### GP-99 ' "$PR_CASES" && ok "approval case GP-99 exists" || bad "approval case GP-99 exists"
+
+# ── simplify-post-format-and-trailers ────────────────────────────────────────
+# Maps to openspec/changes/simplify-post-format-and-trailers specs/attribution-trailers.
+COMMIT_WRITER="$COMMON/skills/git-commit-writer/SKILL.md"
+echo "SPT-1 one shared attribution trailer block"
+ref_block="$(trailer_of "$COMMIT_WRITER")"
+[[ -n "$ref_block" ]] && ok "git-commit-writer holds the trailer block" || bad "git-commit-writer holds the trailer block"
+for s in "$ISSUE_SKILL/SKILL.md" "$PR_SKILL/SKILL.md"; do
+  b="$(trailer_of "$s")"
+  if [[ -n "$b" && "$b" == "$ref_block" ]]; then ok "${s#"$ROOT"/} trailer block matches git-commit-writer"
+  else bad "${s#"$ROOT"/} trailer block differs from ${COMMIT_WRITER#"$ROOT"/}"; fi
+done
+for t in 'Co-Authored-By: <tool> <email>' 'AI-Assisted-By: <model>' 'Co-Authored-By: Codex <noreply@openai.com>' \
+         'Co-Authored-By: Claude Code <noreply@anthropic.com>' 'including Pi' 'never guessed' \
+         'omit the whole `AI-Assisted-By` line' 'launcher stated' 'no agent involved carries no trailer' \
+         'never accumulates earlier'; do
+  grep -qF -- "$t" <<<"$ref_block" && ok "trailer block states '$t'" || bad "trailer block states '$t'"
+done
+for t in 'Committed-By:' 'PI_MODEL' 'assisting_model'; do
+  grep -qF -- "$t" <<<"$ref_block" && bad "commit-only rule '$t' stays outside the block" || ok "commit-only rule '$t' stays outside the block"
+done
+echo "SPT-2 repository override template"
+for t in 'docs/agent-trailers.md' 'exactly one fenced code block' 'exactly one `Co-Authored-By` line' '`{tool} {email}` or `{tool}`' \
+         'exactly one `AI-Assisted-By` line' 'literal `Key: value`' \
+         '`Committed-By`, `Refs`, `Closes`, `Fixes`, `Resolves`, `SESSION-ID`, `XIRP-SESSION-ID`, `Posted-By`' \
+         'without regard to letter case' 'absolute local path, a hostname, a credential, or a session identifier' \
+         'closing keyword' 'falls back to the default' 'still completes the write' 'reports the reason' \
+         "that checkout's own repository" 'never fetched over the network' 'base or the head'; do
+  grep -qF -- "$t" <<<"$ref_block" && ok "override rules state '$t'" || bad "override rules state '$t'"
+done
+for id in 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67; do
+  grep -q "^### C-$id " "$SHARED" && ok "override case C-$id exists" || bad "override case C-$id exists"
+done
+
+echo "SPT-3 installer never writes the override file (behavior already present)"
+OT="$(new_target)"
+run_install "$OT"
+[[ ! -e "$OT/docs/agent-trailers.md" ]] && ok "first install creates no docs/agent-trailers.md" || bad "first install creates no docs/agent-trailers.md"
+printf '%s\n' '# Trailers' '' '```text' 'Co-Authored-By: {tool}' 'AI-Assisted-By: {model}' 'Team: platform' '```' > "$OT/docs/agent-trailers.md"
+before="$(sum1 "$OT/docs/agent-trailers.md")"
+run_install "$OT"
+[[ "$(sum1 "$OT/docs/agent-trailers.md")" == "$before" ]] && ok "reinstall leaves an existing override unchanged" || bad "reinstall leaves an existing override unchanged"
 
 echo
 [[ $fail -eq 0 ]] && { echo "PASS"; exit 0; } || { echo "FAIL"; exit 1; }

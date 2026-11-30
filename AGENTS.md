@@ -195,7 +195,11 @@ Codex 版本：`.codex/agents/git-commit-writer-agent.toml`（`gpt-5.6-luna`、m
 - Pi：在 Pi root session（`PI_CODING_AGENT=true` 且沒有 `PI_SUBAGENT_PARENT_SESSION`）中，可攜 Skill
   讀 commit 當下的 `PI_MODEL` 原樣記錄模型 ID，trailer 為 `Co-Authored-By: Pi`（無 email）；
   Pi subagent 與其他工具不使用 `PI_MODEL` 作為 root 模型，provider-native agent 定義不變
-- 委派紀錄：本 agent（Claude、Codex）一律在 `AI-Assisted-By` 後加 `Committed-By: git-commit-writer-agent (<model>)`，
+- 署名：commit、Issue、PR 共用同一份 trailer 規則（三個 skill 的 `attribution-trailers` 區塊逐位元相同）。預設兩行
+  `Co-Authored-By: <工具> <email>`、`AI-Assisted-By: <model>`；repo 可用自己維護的 `docs/agent-trailers.md`
+  覆寫（只能調整行序、決定帶不帶 email、加固定文字行；不合格時退回預設並回報，不阻擋 commit）。順序為
+  `Refs:` → 署名各行 → `Committed-By`（僅委派）
+- 委派紀錄：本 agent（Claude、Codex）一律在署名最後一行之後加 `Committed-By: git-commit-writer-agent (<model>)`，
   model 取自自己的 runtime（Claude 用完整 model ID，不用別名 `haiku`；Codex 可退回定義檔的 `model`），不取自
   caller 的 `assisting_model`；不知道時只寫名稱並回報。可攜 Skill 只在 Pi subagent 加
   `Committed-By: git-commit-writer (<PI_MODEL>)`，root 自己提交時不加
@@ -252,17 +256,19 @@ Codex 版本：`.codex/agents/doc-updater-agent.toml`（`gpt-5.6-terra`、medium
 
 **用途：** 以 GitHub Issue／PR 交接工作的兩個薄入口。`github-issue` 提供 create／update／close：
 來源可為指定的 Work Item、OpenSpec Change、兩者、目前分支的關聯，或沒有本機紀錄時的
-目前 Session；create 寫 Handoff／Goal／Acceptance criteria／Next actions／Author 正文，update
-（含「回覆 Issue」）只新增進度或 Checkpoint 留言、不改寫正文，close 先發布並回讀 Closure，
-再以 completed 或 not planned 只關閉該 Issue。`github-pr` 提供 create／update／reply／close：
-create 會做必要的檢查、只含本次工作的 commit 與正常 push，再開 Draft PR；reply 新增審查、修正、
-Checkpoint 或 Closure 回覆（也用來代記人類的設計批准），close 先發布 Closure，再不 merge 地只
-關閉該 PR，關聯 Issue 保持原狀。只有 create 會寫 Git；Agent Author 同時記錄 `SESSION-ID` 與
-`XIRP-SESSION-ID`，不再寫「方式／人類」行；人類直接發文不加 Author，代發另列原報告作者。Work Item 只是 local-only 的
-來源線索，不同本地 ID 不構成衝突、相同本地 ID 也不證明是同一件工作。
+目前 Session；create 寫 Goal／Acceptance criteria／Next actions 正文，update（含「回覆 Issue」）只新增
+一則進度留言（暫停或轉交時寫成完整摘要）、不改寫正文，close 先發布並回讀 Closure，再以 completed 或
+not planned 只關閉該 Issue。`github-pr` 提供 create／update／reply／close：create 會做必要的檢查、只含
+本次工作的 commit 與正常 push，再開 Draft PR；update 先分辨舊格式、新格式與一般說明，只替換既有的結尾
+trailer、從不新增；reply 新增 Review、Changes、進度或 Closure 回覆（也用來代記人類的設計批准），close
+先發布 Closure，再不 merge 地只關閉該 PR，關聯 Issue 保持原狀。只有 create 會寫 Git。
+貼文沒有 Handoff 與 Author 區塊：已確認的 Change 寫成 References 的 `- OpenSpec change: <id>`，直接處理的
+Issue 寫 `- Refs #N`，依賴寫在 Dependencies；Agent 貼文結尾是兩行 trailer（與 commit 共用規則，可被 repo 的
+`docs/agent-trailers.md` 覆寫），不記錄 Session ID；人類直接發文沒有 trailer。舊貼文的 Handoff 與 Author 照原樣
+讀取，不改寫。Work Item 只是本機素材，不寫進貼文。
 
 - 每個入口 Skill 自足：`github-issue`、`github-pr` 各自持有範本、共同外框（兩份逐位元相同，
-  測試會比對）、關聯鍵、Checkpoint、Closure 與寫入前核對；`github-pr` 另有
+  測試會比對）、署名 trailer（與 `git-commit-writer` 三份相同）、關聯寫法、Closure 與寫入前核對；`github-pr` 另有
   `references/approval-records.md` 管批准紀錄；審查識別規則在 `github-pr` 與 `change-review`
   各一份相同的區塊。各 Skill 的 `references/examples.md` 示範同一件工作的完整生命週期。
 - managed `docs/github-handoff.md` 只是整合說明：開發流程的各階段在哪些時點接上 GitHub、呼叫
@@ -277,9 +283,12 @@ Checkpoint 或 Closure 回覆（也用來代記人類的設計批准），close 
 
 **位置：** `template/common/skills/agent-handoff/`
 
-**用途：** 交接迴圈中每個 Agent 結束一輪時，以 `handoff-write` 寫入 `.agent-handoff/<change-id>/NN-<role>.yaml` 交件單，作者欄位由 `handoff-author` 產生。迴圈本身（`handoff-start`／`handoff-role`／`handoff-finish`／`handoff-cleanup`／`handoff-doctor`）在 `scripts/handoff/`，為選用，支援 `xirp`、`herdr`（Terminal UI agent session manager）與 `herdr-app`（Herdr 桌面 app）三種宿主，見 `scripts/handoff/README.md`。
+**用途：** 交接迴圈中每個 Agent 結束一輪時，以 `handoff-write` 寫入 `.agent-handoff/<change-id>/NN-<role>.yaml` 交件單。角色 prompt 的 `{author}` 只告知啟動時的工具與範本 model，貼文署名依所用 skill 的 trailer 規則；
+`handoff-author` 已不再提供（已安裝的舊副本保留但不再被呼叫）。runtime（`scripts/handoff/install.sh`）與專案
+skill（`scripts/skills/install.sh`）要一起升級，專案 installer 偵測到 runtime 過舊或有進行中的迴圈時會警告。迴圈本身（`handoff-start`／`handoff-role`／`handoff-finish`／`handoff-cleanup`／`handoff-doctor`）在 `scripts/handoff/`，為選用，支援 `xirp`、`herdr`（Terminal UI agent session manager）與 `herdr-app`（Herdr 桌面 app）三種宿主，見 `scripts/handoff/README.md`。
 
-`github-pr-agent`、`github-issue-agent`（Claude `.md` 與 Codex `.toml`）讓呼叫端 Session 把 PR／Issue 文案與寫入委派給較輕量的模型；仍遵循對應 Skill，並寫入呼叫端提供的 Author，最後加一行自己的 `Posted-By: <agent 名稱> (<model>)`。讀取 Author 找實作者或通知對象時略過 `Posted-By`。
+`github-pr-agent`、`github-issue-agent`（Claude `.md` 與 Codex `.toml`）讓呼叫端 Session 把 PR／Issue 文案與寫入委派給較輕量的模型；仍遵循對應 Skill，以呼叫端提供的 `tool` 與 `model` 寫 trailer，
+不加自己的任何紀錄；缺 `tool` 不寫入，缺 `model` 省略 model 行並回報。
 
 ### testland/qa mutation runner + survivor triage
 
@@ -351,8 +360,8 @@ Skill 和 Agent 應該遵循相同的邏輯和步驟，差異只在：
   不要求完整 variant；完全未知時省略模型 trailer 並回報；
   接手既有變更或只負責提交的 root session 也記錄當下已知模型，不追查原始實作者；
   commit-only subagent 必須沿用 caller 傳來的 root-session 模型，不可改填自己的模型；
-  另外加一行 `Committed-By: <agent 名稱> (<自己的 model>)` 記錄自己（GitHub 委派貼文則是 Author 最後的
-  `Posted-By`），root 自己執行時不加；
+  另外加一行 `Committed-By: <agent 名稱> (<自己的 model>)` 記錄自己（GitHub 委派貼文不記錄委派 agent），
+  root 自己執行時不加；
   此 attribution metadata 不得覆寫 agent 自身的 runtime model 或 reasoning effort。
 - 兩者在 Step 5 均加入 archive guard：archive 目錄不存在則停止
 

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1400" height="2090" viewBox="0 0 1400 2090" role="img" aria-labelledby="title desc">
-<title id="title">change-review：一輪審查、驗收與修正交接</title><desc id="desc">從 Change、Issue 或 PR 固定受審版本。無 PR、PR 不明或 local-only 只在本地回報；已確認 PR 時三種結論都 reply 並回讀。只有結果要求實作者處理且未排除通知時，核對原實作者而非代發者的工具、專案與雙 Session ID 後通知。一次只做一輪，舊 pass 不涵蓋新 head。</desc>
+<title id="title">change-review：一輪審查、驗收與修正交接</title><desc id="desc">從 Change、Issue 或 PR 固定受審版本。無 PR、PR 不明或 local-only 只在本地回報；已確認 PR 時三種結論都 reply 並回讀，結果留在 PR。不在交接迴圈時，只有使用者指定接收結果的 Session 才送一則訊息；迴圈中由 hook 轉交。一次只做一輪，舊 pass 不涵蓋新 head。</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#52708c"/></marker></defs>
 <style>text{font-family:"PingFang TC","Noto Sans CJK TC",sans-serif;fill:#17324d} .title{font-size:36px;font-weight:700}.h{font-size:26px;font-weight:650}.p{font-size:21px}.small{font-size:19px;fill:#526b83}.tag{font-size:19px;font-weight:650;fill:#285f9f}.line{fill:none;stroke:#52708c;stroke-width:2.5;marker-end:url(#arrow);stroke-linejoin:round}.label{font-size:20px;fill:#385b79;font-weight:600}.box{stroke-width:1.8} </style>
 <rect width="1400" height="2090" fill="#f5f8fc"/>
@@ -26,7 +26,7 @@
 <rect class="box" x="100" y="605" width="760" height="145" rx="16" fill="#fff" stroke="#9bb1c8"/>
 <text x="126" y="643" class="h">03  讀 PR 的實作與後續修正</text>
 <text x="126" y="681" class="p">讀 diff、更新與 Review／Changes 留言；固定審查 head</text>
-<text x="126" y="712" class="p">讀實作 Author：Co-Authored-By 與兩個 Session ID</text>
+<text x="126" y="712" class="p">不從貼文找實作者或讀 Session ID</text>
 <path d="M480 750 V825" class="line"/>
 <path d="M230 515 H45 V900 H100" class="line"/>
 <text x="63" y="795" class="label">無 PR／不明</text>
@@ -49,33 +49,32 @@
 <text x="976" y="1113" class="h">回傳審查結果</text>
 <text x="976" y="1151" class="p">無 PR、PR 不明或 local-only：</text>
 <text x="976" y="1182" class="p">回報並保存本地報告與快照；</text>
-<text x="976" y="1213" class="p">不通知，明確要求才交接</text>
-<text x="976" y="1244" class="p">給已核對的實作者。</text>
+<text x="976" y="1213" class="p">不通知；使用者指定 Session</text>
+<text x="976" y="1244" class="p">時才送一則。</text>
 <path d="M480 1165 V1240" class="line"/>
 <text x="503" y="1208" class="label">是</text>
 <rect class="box" x="100" y="1240" width="760" height="155" rx="16" fill="#eaf2ff" stroke="#6c96ce"/>
 <text x="126" y="1278" class="h">05  用 github-pr reply 發布結果（含 pass）</text>
 <text x="126" y="1316" class="p">回報版本、結論、問題、證據、測試與未驗證事項</text>
 <text x="126" y="1347" class="p">回讀未確認就停止；保留原 PR 正文與歷史回覆</text>
-<text x="126" y="1378" class="p">pass 到此結束，不通知修正</text>
+<text x="126" y="1378" class="p">pass 不要求修正</text>
 <path d="M480 1395 V1450" class="line"/>
 <rect class="box" x="130" y="1450" width="700" height="95" rx="16" fill="#fff6df" stroke="#c19a40"/>
-<text x="156" y="1488" class="h">需實作者處理，且未排除通知？</text>
-<text x="156" y="1522" class="p">Reviewer 自身環境造成的 blocked 不送修正通知</text>
+<text x="156" y="1488" class="h">使用者指定了接收的 Session？</text>
+<text x="156" y="1522" class="p">迴圈中不自己送；衝突或未確認時不送</text>
 <path d="M830 1497 H950" class="line"/>
 <text x="895" y="1480" class="label">否</text>
 <rect class="box" x="950" y="1450" width="360" height="145" rx="16" fill="#fff" stroke="#9bb1c8"/>
-<text x="976" y="1488" class="h">不送修正通知</text>
+<text x="976" y="1488" class="h">不送；回報回覆 URL</text>
 <text x="976" y="1526" class="p">保留已回報的本輪結果</text>
 <text x="976" y="1557" class="p">與下一步，到此結束。</text>
 <path d="M480 1545 V1640" class="line"/>
-<text x="503" y="1590" class="label">是，核對原實作者</text>
-<text x="503" y="1621" class="label">代發報告追原作者</text>
+<text x="503" y="1590" class="label">是，且報告位置已確認</text>
 <rect class="box" x="100" y="1640" width="760" height="145" rx="16" fill="#eaf8ef" stroke="#76a68a"/>
-<text x="126" y="1678" class="h">06  核對 Session 後通知原實作者</text>
-<text x="126" y="1712" class="p">工具／專案／原生 SESSION-ID／XIRP-SESSION-ID 均須相符</text>
-<text x="126" y="1742" class="p">附報告連結、PR、受審版本、Finding ID 與需處理事項</text>
-<text x="126" y="1772" class="p">送出不代表已讀或開始修正；無法確認則提供可轉交訊息</text>
+<text x="126" y="1678" class="h">06  送一則結果給指定的 Session</text>
+<text x="126" y="1712" class="p">識別碼照使用者給的原樣使用，不轉換種類</text>
+<text x="126" y="1742" class="p">附結論、報告位置、受審版本、Finding ID 與下一步</text>
+<text x="126" y="1772" class="p">送出不代表已讀；無法對應單一 Session 則回傳訊息</text>
 <path d="M860 1712 H950" class="line"/>
 <rect class="box" x="950" y="1640" width="360" height="145" rx="16" fill="#fff" stroke="#9bb1c8"/>
 <text x="976" y="1678" class="h">核對失敗／無法送達</text>

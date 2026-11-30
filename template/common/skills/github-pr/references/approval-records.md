@@ -8,7 +8,7 @@
 
 ## 批准事件
 
-批准事件是一則**獨立的 PR 回覆**（經 `github-pr reply` 發布），不依賴 PR 正文中的批准區塊，新的 Session 可直接從 PR 的留言找到它。外層依 `SKILL.md` 的共用外框（Every post）：Handoff 在前，Next actions 與本輪發布者的 Author 在後，中間是下列 marker 與欄位。
+批准事件是一則**獨立的 PR 回覆**（經 `github-pr reply` 發布），不依賴 PR 正文中的批准區塊，新的 Session 可直接從 PR 的留言找到它。外層依 `SKILL.md` 的共用外框（Every post）：Next actions 在後，結尾是本輪記錄者的 trailer（依 `SKILL.md` 的 Attribution trailer），中間是下列 marker 與欄位。
 
 ```markdown
 <!-- wk-agent-ops:design-approval -->
@@ -21,7 +21,7 @@
 - artifact_revision: <被批准的設計 commit｜unpublished-snapshot sha256:<digest>（base <HEAD SHA>）>
 - source_kind: agent-attested-user-instruction
 - source_ref: <來源類型的描述，例如「使用者在對話中的明確批准」>
-- recorded_by: Agent-Tool <工具> · Session <reference>（<type>）
+- recorded_by: Agent-Tool <工具>
 - recorded_at: <含時區>
 - supersedes: <前一個批准事件 URL｜none>
 ```
@@ -58,6 +58,8 @@
 - 設計有實質改變或使用者撤回授權時，不編輯舊事件：新增一則 `status: superseded` 的事件，
   以 `supersedes` 指向它取代的事件；取得新的指示後，再新增一則 `status: approved` 的事件。
 - 舊事件的 `approved_by`、marker 與來源種類照原樣可讀，不要求補欄位或再確認帳號。
+- 舊事件（`recorded_by` 帶 Session reference）照原樣有效，不改寫也不補發；判定哪一則有效只看來源、範圍、
+  版本與取代關係，不看 Session。新的批准與取代事件的 `recorded_by` 只寫記錄的工具。
 
 ## 讀取與核對已發布的紀錄
 
@@ -103,19 +105,17 @@
 
 ## recorded_by 與完整 provenance 欄位
 
-PR 正文與一般回覆的 Author 只有 `SKILL.md` 共用外框的四個欄位。下表的完整欄位用於批准事件的 `recorded_by`，以及審查完整基線。
+PR 正文、一般回覆與批准事件的署名只有 `SKILL.md` 的 trailer；批准事件的 `recorded_by` 只寫記錄的工具。下表的完整欄位只用於審查報告的完整基線（Scope and Baseline）。
 
 | 欄位 | 規則 |
 | --- | --- |
-| role | planner、implementer、publisher、reviewer 等；代發時分別寫作者與 publisher |
+| role | planner、implementer、publisher、reviewer 等 |
 | `Agent-Tool` | 實際執行的工具。用於批准事件與完整基線；commit 仍使用既有的 `Co-Authored-By` trailer |
 | `AI-Assisted-By` | 當次已知的 root-session model。未知時省略並回報，不猜更細的版本；已知就不省略 |
-| Session reference 與 type | 原生 ID 須已知且允許發布，type 為 `runtime` 或 `user-provided`；否則用明示的 alias，或 `unavailable`／`withheld` |
-| `Machine-Alias` | 只用已設定的中性別名；沒有就 `null`。不讀取也不發布原始 hostname |
 | 時間 | 含時區 |
 | revision | 已發布的 commit，或明確的 `unpublished` |
 
-預設揭露範圍：Issue、PR 與 Review 保留實際工具、已知模型與已知的原生與 Xirp Session ID。專案或使用者另有明確的不公開要求時，把該值標為 `withheld` 並保留可用的 alias。
+預設揭露範圍：Issue、PR 與 Review 貼文的署名只有 trailer 的實際工具與已知模型，不記錄 Session ID。
 未知的值不從歷史、環境變數或他人紀錄推測。不發布本機絕對路徑、credential，或自行編造
-的 provider email。後來的 publisher 或 implementer 不改寫原作者；轉發他人撰寫的報告時
-標明原作者。
+的 provider email。後來的 publisher 或 implementer 不改寫既有紀錄；轉發他人撰寫的報告時
+連結已核對的來源。

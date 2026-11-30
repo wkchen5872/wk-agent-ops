@@ -7,7 +7,7 @@ description: >
   someone who missed the conversation understands it. create does what opening
   the PR needs — checks, a commit scoped to this work, a normal push — then opens
   a Draft PR (or returns the existing one); update edits the authorized parts of
-  its description; reply adds a Review, Changes, Checkpoint, Closure, or other
+  its description; reply adds a Review, Changes, progress, Closure, or other
   report as a new top-level comment; close posts and reads back a Closure
   summary, then closes only that PR without merging — linked Issues stay as they
   are. Only create publishes Git. Every write checks the full
@@ -30,8 +30,8 @@ work and the version that is published; replies keep each round of review,
 repair, handoff, or closure; close ends a PR that will not be merged.
 
 This skill holds everything these operations need: the write checks, the
-shared Handoff / Next actions / Author frame, and the layouts for the
-description, review and fix replies, Checkpoints, and Closures. Take layouts
+shared content / Next actions / trailer frame, the attribution trailer rules,
+and the layouts for the description, review and fix replies, and Closures. Take layouts
 from here rather than from memory; the references below show them filled in.
 
 ## Dedicated agent
@@ -40,12 +40,12 @@ A session may delegate one operation to the `github-pr-agent` (Claude Code
 `.claude/agents/`, Codex `.codex/agents/`). The agent follows this skill
 unchanged and posts with the caller's identity: the caller passes the
 operation, the full repository and PR target, the content or report path, and
-its own tool, model, native session ID, and Xirp session ID. The Author's four fields are the
-caller's, never the agent's own model or session; without that identity the
-agent posts nothing. The agent adds its own `Posted-By` line last
-(`Posted-By: github-pr-agent (<model>)`), so the post shows which agent and
-model sent it. The caller keeps the authorization and gets back
-`confirmed`, `unconfirmed`, or `failed` with the URL or reason.
+its own `tool` and `model`. The trailer uses the caller's `tool` and `model`,
+never the agent's own, and the agent adds no line of its own. With a missing `tool`
+the agent posts nothing and reports it; with a missing `model` it omits the
+`AI-Assisted-By` line, reports that, and still posts. The caller keeps the
+authorization and gets back `confirmed`, `unconfirmed`, or `failed` with the URL
+or reason.
 
 ## What each operation may change
 
@@ -53,7 +53,7 @@ model sent it. The caller keeps the authorization and gets back
 |---|---|---|
 | `create` | The work to open as a PR (local or already pushed); material to describe | Checks, a scoped commit and a normal push when needed, then one Draft PR — or returns the existing open one |
 | `update` | The PR, what to change | Rewrites the authorized parts of its description |
-| `reply` | The PR, this round's review, fixes, Checkpoint, Closure, or report | Adds one top-level comment |
+| `reply` | The PR, this round's review, fixes, progress, Closure, or report | Adds one top-level comment |
 | `close` | The PR, and why it ends without a merge | Adds one Closure comment, then closes only that PR without merging |
 
 A request to create a PR is the authorization for everything opening it needs:
@@ -196,8 +196,9 @@ An explicit PR URL wins. `--head` filters by branch name only, so a same-named
 branch in another fork shows up too: confirm a candidate by
 `headRepositoryOwner.login`, `headRepository.name`, `baseRefName`, and
 `isCrossRepository` (true exactly when head and base repositories differ). A
-branch name, SHA, or title alone proves nothing; Handoff identifiers are only
-supporting evidence.
+branch name, SHA, or title alone proves nothing. A post's text is only supporting evidence:
+a References line `- OpenSpec change:` or an earlier post's Handoff `openspec-change`
+or `issue` can support the work association, never replace the base and head checks.
 
 - One confirmed **open** PR — the target for update, reply, and close; `create`
   returns its URL and stops, without rewriting it.
@@ -221,51 +222,56 @@ local checkout does not block the write, but it is not evidence of what is
 published.
 
 <!-- shared-frame:start — keep identical in github-issue and github-pr -->
-### Every post — Handoff, Next actions, Author
+### Every post — content, Next actions, trailer
 
 Every new Issue body, Issue comment, PR description, and PR reply contains, in
 order:
 
-1. **Handoff** first — which work this post belongs to.
-2. **The body for its purpose** — Goal, Changes, Review, Checkpoint, Closure,
-   and so on.
-3. **Next actions** — what can happen next.
-4. **Author** last — the posting tool, model, and sessions when an Agent takes
-   part.
+1. **The body for its purpose** — Goal, Changes, Review, progress, Closure,
+   and so on, with References and Dependencies when they carry content.
+2. **Next actions** — what can happen next.
+3. **Trailer** last — when an Agent composes or posts it, the attribution
+   trailer from "Attribution trailer" below.
 
 Write only what you have read and checked. Never create a Work Item, Change,
 branch, Issue, or PR to fill a field, and leave out empty sections. Placeholders
 in the layouts below are in angle brackets; drop a section that does not apply
 and an optional value that is unknown.
 
-**Handoff**
+**Associations**
 
 ```markdown
-## Handoff
+## References
 
-- issue: <已確認的 Issue URL>
-- pull-request: <已確認的 PR URL>
-- branch: <已核對的 branch；fork 時寫 <head-owner>:<branch>>
-- openspec-change: <已確認的 Change ID>
-- work-item: <已確認的 Work Item ID>（local-only）
-- depends-on: <依賴的 Issue／PR URL>（<解除條件>）
+- OpenSpec change: <已確認的 Change ID>
+- Refs #<這則貼文直接處理的 Issue 或 PR 編號；跨 repo 時寫 Refs <完整 URL>>
+
+## Dependencies
+
+- <依賴的 Issue／PR URL>：<解除條件>
 ```
 
-- List only confirmed associations that matter to this post; leave unknown
-  optional ones out. A PR description always has `branch`, and a fork keeps the
-  head owner. With no association at all, one sentence says so (for example
-  「目前尚無 Change、branch 或 PR 關聯。」) — never a `null` placeholder.
-- Prefer verified remote URLs. A Work Item is always marked `（local-only）`: it
-  exists only where it was written, so the post must be understandable without
-  it, and the same work can be picked up from another environment's local record.
-- Keep the work this post handles directly, reference-only links
-  (`references`), and dependencies (`depends-on`, with the condition that
-  releases them) apart. Never write `Closes` or `Fixes`; use `Refs #N` when a
-  reference is needed. Commit trailers use `Refs: #N` too; the step that makes
-  the commit states how they are formatted.
-- Older posts with `null` fields (such as `- work-item: null`) or managed blocks
-  stay readable as "not confirmed at the time" and are not migrated; new posts
-  never write `null` placeholders.
+- Direct associations have exactly two forms, written only when confirmed: a
+  Change as `- OpenSpec change: <change-id>`, and work the post directly
+  addresses as `- Refs #N` (`- Refs <full URL>` in another repository). Both go
+  under References, next to any other useful links.
+- Work the post waits on goes under Dependencies, with the condition that
+  releases it (which Issue or PR must be approved, merged, deployed, or accepted).
+- Any other mention of a Change, Issue, or PR — in prose or in a comment — is
+  background: it is not an association or a dependency, and no workflow reads it
+  as one.
+- No association at all: write nothing — no sentence saying there is none and no
+  `null` placeholder. A post names no branch (the PR page shows its head), no
+  Work Item (a local record others cannot read), and no PR URL in a reply (GitHub
+  shows the cross-references).
+- Never write `Closes` or `Fixes`; use `Refs`. Commit trailers use `Refs: #N` too;
+  the step that makes the commit states how they are formatted.
+- **Earlier posts** may carry a `## Handoff` block. Its `openspec-change`,
+  `issue`, and `pull-request` lines still count as confirmed associations; its
+  `branch`, `work-item`, and `depends-on` lines are not relied on by any
+  workflow. When an earlier block and a later References line name different
+  Changes or Issues for the same post, report both and ask before writing.
+  Existing posts are left as written and never converted.
 
 **Next actions**
 
@@ -282,78 +288,129 @@ and an optional value that is unknown.
 - No owner or next step in the material: say what needs confirming. Never invent
   an owner, a deadline, or a date.
 
-**Author**
+**Pause and transfer summaries**
+
+There is no separate Checkpoint post type. When the work pauses, changes hands,
+or many rounds need consolidating, the ordinary progress comment (Issue update
+or PR reply) carries the summary. It states the current state, the confirmed decisions or results,
+the open questions, the published version or the work not yet published
+(unpushed work cannot be read from the remote), the evidence
+(links to published comments, verification documents, or specs), and Next actions:
+what the receiver checks first and who does what next. Link the formal tasks instead of copying them,
+do not repost every round's findings, and do not dump local logs. Routine progress stays short; a
+full summary is never forced.
+
+- Whoever reads a summary checks the events after it and the current version: a newer fix,
+  decision, or review replaces what it said, and "the latest summary" does not
+  prove it is still current.
+- When overlapping summaries disagree about the same state, show the difference
+  and agree on one person to consolidate; never settle it by timestamp, and do
+  not claim that reading before writing gives you a lock.
+- An earlier Checkpoint post is read as a summary, the same way.
+
+**Trailer**
 
 ```markdown
-## Author
-
-Co-Authored-By: <本次發布的工具>
-AI-Assisted-By: <已知的當下 root-session model>
-SESSION-ID: <本次原生 Session ID｜null>
-XIRP-SESSION-ID: <本次 Xirp 管理 Session ID｜null>
-Posted-By: <委派發文的 agent 名稱> (<該 agent 的 model>)
+Co-Authored-By: <tool> <email>
+AI-Assisted-By: <model>
 ```
 
-- `Posted-By` is optional and appears only when a dedicated agent posts for a caller
-  (`github-issue-agent` or `github-pr-agent`): the agent adds it last, with its own
-  model, and the four fields above stay the caller's. A post a session writes for
-  itself has no `Posted-By`. Readers looking for the author, the implementer, or
-  the session to notify use only the four fields and skip `Posted-By`.
-- Author has only these four fields (plus `Posted-By` on a delegated post): no
-  mode or human line, and no synonym such as `mode` or a publisher account — the
-  tool and model show where help came from, and GitHub shows the posting account. Never infer the delegating person
-  from the API account. Issue and PR posts record no role, machine alias, time,
-  or revision, and do not accumulate earlier rounds' provenance.
-- Content a human writes and posts directly, with no Agent involved, has
-  no Author section and no Agent fields; Handoff, the body, and Next actions
-  stay.
+- The post ends with the attribution trailer of the session writing now, as
+  "Attribution trailer" below defines it: the default two lines, or a valid
+  repository override's lines (read `docs/agent-trailers.md` before composing).
+  It is the last block of the post, after Next actions and a blank line, with
+  no heading.
+- Content a human writes and posts directly, with no Agent involved, has no trailer
+  and no Agent fields; the body and Next actions stay.
   Content an Agent composes or posts — even at a human's request — carries the
-  posting Agent's Author. When an Agent only checked the format of text a human
+  posting Agent's trailer. When an Agent only checked the format of text a human
   wrote and posted, it is still a human-direct post.
-- The fields describe **this** posting session — never the previous reply, a
-  source record, or another Agent:
-  - `Co-Authored-By` — the tool posting now, name only, with no provider email
-    (commit-trailer email rules do not apply here).
-  - `AI-Assisted-By` — the model the current root session knows, at the
-    precision it is known. Unknown: omit the line and say so in your report;
-    never guess it from source records, environment variables, or another Agent.
-  - `SESSION-ID` — the native ID the current tool's runtime exposes for this
-    session (for example `CLAUDE_CODE_SESSION_ID` in Claude Code, or
-    `CODEX_THREAD_ID`／`CODEX_SESSION_ID` in Codex).
-  - `XIRP-SESSION-ID` — this session's Xirp management ID, from the runtime (on
-    this kind of setup `CHIRP_SESSION_ID`) or the configured local session tool.
-    Do not assume an `XIRP_SESSION_ID` variable exists.
-  - Both Session fields always appear when an Agent posts. Always
-    look up both IDs before writing either one as `null`, reading only those
-    keys — never dump the environment, the transcript, or anything
-    credential-like. A value that cannot be tied to
-    this posting session, or is absent, unregistered, or explicitly withheld, is
-    `null` in its own field with the reason in your report; the other field is
-    unaffected and the post goes ahead. Never copy one ID into the other field,
-    never write a local alias as an ID, and never ask the user to copy one by
-    hand.
-- **Relayed report.** Posting a review or implementation report someone else
-  wrote adds a first line `原報告作者: @<作者>，來源為 <已核對的報告連結，或標明
-  local-only 的紀錄>`, with the original author's explicitly provided, publishable
-  tool, model, and Session in parentheses on the same line (for example `（工具
-  <工具>，模型 <模型>；未提供 Session ID）`). The four fields below it are still
-  this posting session. A relay is recognized by `原報告作者` and its source
-  alone. The body must let a reader understand the result without unreadable
-  local paths. A summary combining several sources does not claim one author
-  did it all; it links each source under References. A later notification to the
-  original author (for example asking the implementer to fix) goes to
-  `原報告作者` and its verified source, never to the relaying publisher; when the
-  original author cannot be verified, return a transferable message instead.
+- A post records no session identifier, posting agent, or mode or human-account
+  line, and its attribution carries no role, machine alias, time, or revision —
+  the tool and model show where help came from, and GitHub shows the posting
+  account. Never infer the
+  delegating person from the API account.
+- **Relayed report.** Posting a review or implementation report another session
+  wrote carries the posting session's trailer and links the verified source of the report
+  when one is published (or names it as a local-only record); it adds no
+  original-author line. The body must let a reader understand the result
+  without unreadable local paths. A summary combining several sources does not
+  claim one author did it all; it links each source under References.
 - Never write absolute local paths, hostnames, credentials, or invented provider
-  emails. Session IDs are lookup hints: verify the tool, project, and native ID
-  mapping before notifying or taking over.
-- Older Authors stay readable with the source and namespace they state: `方式`
-  (including `Agent 協助代發`) and `人類` lines, only `Co-Authored-By`／
-  `AI-Assisted-By`, only `SESSION-ID`, or `SESSION-ID: <id> (xirp)` for a
-  management ID. They are never rewritten, and new posts never output the
-  removed lines. An old `方式: Agent 協助代發` shows only that a relay happened;
-  it does not prove the original author's Session.
+  emails.
+- Earlier posts with an Author block — including `SESSION-ID`, `XIRP-SESSION-ID`,
+  `Posted-By`, original-author, `方式`, or `人類` lines — are left as written;
+  none of those fields is copied into new output.
 <!-- shared-frame:end -->
+
+<!-- attribution-trailers:start — keep identical in git-commit-writer, github-issue, and github-pr -->
+### Attribution trailer
+
+Content an agent composes or posts — a commit message, an Issue body or comment,
+a PR description or reply — ends with the attribution trailer. By default it is
+two lines:
+
+```text
+Co-Authored-By: <tool> <email>
+AI-Assisted-By: <model>
+```
+
+- **Tool** — the tool writing now. Add an email only from this verified
+  mapping; every other tool, including Pi, is written by name alone, and an
+  address is never guessed:
+
+  | Tool | First line |
+  |---|---|
+  | `Codex` | `Co-Authored-By: Codex <noreply@openai.com>` |
+  | `Claude Code` | `Co-Authored-By: Claude Code <noreply@anthropic.com>` |
+  | any other (`Pi`, `Antigravity`, …) | `Co-Authored-By: <tool>` |
+
+- **Model** — the model the current root session knows when it writes, at the
+  precision it is known. A model the launcher stated when starting the session
+  counts as known only while the session has no later information about its
+  model; after a switch, write the current one. Unknown: omit the whole `AI-Assisted-By` line,
+  report the omission, and still complete the write.
+  Never write a tool name, a placeholder, or a model taken from source records,
+  history, or another agent.
+- Each write describes the session writing now and never accumulates earlier
+  rounds' attribution. The trailer carries no session identifier, posting-agent
+  line, role, machine alias, time, absolute local path, hostname, or credential.
+- Content a human writes and posts with no agent involved carries no trailer.
+  Content an agent composes or posts — even at a human's request — carries that
+  agent's trailer.
+
+**Repository override.** A repository may replace the default with
+`docs/agent-trailers.md`, a repository-owned, version-controlled Markdown file
+with exactly one fenced code block; that block is the template. Read the file as
+it is in the working tree the write is made from, uncommitted edits included.
+It applies only when the write targets that checkout's own repository — for a
+PR, when the base or the head is that repository. A write to another
+repository, or one made with no working tree of the target, uses the default;
+an override is never fetched over the network. The installer never creates or
+changes this file. No file: use the default and report nothing.
+
+The template is valid only when all of these hold:
+
+- exactly one `Co-Authored-By` line, whose value is `{tool} {email}` or `{tool}`;
+- exactly one `AI-Assisted-By` line, whose value is `{model}`;
+- every other line is literal `Key: value` text with no placeholder — `{tool}`,
+  `{email}`, and `{model}` are the only placeholders, filled as in the default;
+- no line uses a reserved key: `Committed-By`, `Refs`, `Closes`, `Fixes`, `Resolves`, `SESSION-ID`, `XIRP-SESSION-ID`, `Posted-By`;
+- no literal value contains an absolute local path, a hostname, a credential, or a session identifier,
+  or pairs a closing keyword (any form of close, fix, or resolve) with an Issue
+  or PR reference — `Note: Fixes #19` is invalid, `Team: platform fixes squad`
+  is not.
+
+Keys are compared without regard to letter case, as Git does: `refs: #33` is the
+reserved `Refs`, and `Co-Authored-By` with `co-authored-by` is a duplicate. So an
+override can only reorder the lines, keep or drop the email, and add literal
+lines; it never hard-codes the tool or model or brings back a removed field.
+
+An invalid or unreadable override falls back to the default and reports the reason; the
+writer still completes the write, and only the trailer changes — the target,
+content, references, and every other decision stay as they would be with no
+override file.
+<!-- attribution-trailers:end -->
 
 ## Operation: create
 
@@ -401,32 +458,30 @@ Do only the stages that are missing, without asking again for routine work.
 
    ```text
    Refs: <references>
-   Co-Authored-By: <tool trailer>
-   AI-Assisted-By: <known current root-session model>
+   <attribution lines from "Attribution trailer">
    ```
 
-   - `Refs:` is the first trailer, right before the attribution trailers, and
+   - `Refs:` is the first trailer, right before the attribution lines, and
      is left out when no reference is confirmed — never an empty value.
-   - The co-author trailer uses this verified mapping:
-     `Co-Authored-By: Claude Code <noreply@anthropic.com>` for Claude Code and
-     `Co-Authored-By: Codex <noreply@openai.com>` for Codex; any other tool is
-     `Co-Authored-By: <tool name>` without an email, and no address is guessed.
-   - `AI-Assisted-By` is the model the current root session knows. When it is
-     unknown, omit the whole `AI-Assisted-By` line and say so in your report.
+   - The attribution lines follow "Attribution trailer" above: the default two
+     lines, or a valid repository override's lines in its order. You commit as
+     the root session, so the commit adds no `Committed-By`.
 
    The `Refs:` line lists the Issues and PRs this work
-   directly addresses, each confirmed by this session's user instruction, a
-   Handoff `issue` or `pull-request` line that was read, or a read Issue or PR
-   that names this work — for example the Handoff `issue`, or an existing PR
-   being reused. Never scan GitHub for more, and never infer one from a branch
-   name or from a number a proposal merely mentions.
+   directly addresses, each confirmed by this session's user instruction or by a
+   post already read: the References lines `- OpenSpec change: <id>` (an Issue
+   that names this Change) and `- Refs #N`, or an earlier post's Handoff `openspec-change`, `issue`, or `pull-request` field — for example an
+   existing PR being reused. Never scan GitHub for more, and never infer one from
+   a branch name or from a number a proposal merely mentions.
 
-   - Only directly addressed work counts. Links that are background (such as
-     completed Issues a proposal cites for context), `references`, and
-     `depends-on` targets are left out unless separately confirmed as directly
-     addressed.
-   - Unknown, ambiguous, or conflicting targets are omitted and reported; they
-     never block the commit and are never a reason to ask again.
+   - Only directly addressed work counts. Dependencies entries, earlier
+     `depends-on` lines, passing mentions, background links (such as completed
+     Issues a proposal cites for context), and `references` are left out unless
+     separately confirmed as directly addressed.
+   - Unknown, ambiguous, or conflicting targets — including posts that disagree
+     about the direct Issue, or several Issues whose References name this Change
+     when the user named none — are omitted and reported; they never block the
+     commit and are never a reason to ask again.
    - The commit repository is the confirmed push target from the remote. A
      target in that repository on the same host is `#N`; anything else is its
      full HTTPS URL (`https://<host>/<owner>/<repo>/issues/<N>` or `/pull/<N>`).
@@ -472,14 +527,6 @@ credentials, or by resending through another tool.
 Write it from what Step 5 actually published, with this layout:
 
 ```markdown
-## Handoff
-
-- branch: <已核對的 head branch；fork 時寫 <head-owner>:<branch>>
-- openspec-change: <已確認的 Change ID>
-- issue: <這張 PR 直接處理的 Issue URL>
-- work-item: <已確認的 Work Item ID>（local-only）
-- depends-on: <依賴的 Issue／PR URL>（<解除條件>）
-
 ## Summary
 
 <問題、影響與預期結果>
@@ -492,22 +539,27 @@ Write it from what Step 5 actually published, with this layout:
 
 <發布版本與實際執行的檢查、結果與尚未驗證的部分>
 
+## References
+
+- OpenSpec change: <已確認的 Change ID>
+- Refs #<這張 PR 直接處理的 Issue 編號；跨 repo 時寫 Refs <完整 URL>>
+
+## Dependencies
+
+- <依賴的 Issue／PR URL>：<解除條件>
+
 ## Next actions
 
 <下一步與負責方>
 
-## Author
-
-Co-Authored-By: <本次發布的工具>
-AI-Assisted-By: <已知的當下 root-session model>
-SESSION-ID: <本次原生 Session ID｜null>
-XIRP-SESSION-ID: <本次 Xirp 管理 Session ID｜null>
+Co-Authored-By: <tool> <email>
+AI-Assisted-By: <model>
 ```
 
-Handoff first, with `branch` always (spelled `branch`) and other associations
-only when confirmed — no empty fields; later confirmations are added with
-`update`. A Work Item is marked `（local-only）`, and `issue` names work this PR
-addresses without authorizing its closure — the Issue's state is a separate
+Associations follow "Every post": References and Dependencies only when
+confirmed — no branch line (the PR page shows the head), no Work Item, no empty
+fields; later confirmations are added with `update`. `- Refs #N` names work this
+PR addresses without authorizing its closure — the Issue's state is a separate
 `github-issue close`. The title says what the work is for, with no required
 Change ID prefix; a design-stage PR may say it is the design. Then the work: what the problem is and whom it affects,
 what is in and out of scope, the design or the published changes, how the
@@ -523,8 +575,7 @@ result.
 
 **Next actions** says what happens next to this published version — usually who
 reviews which head — with the owner and condition when known, or what still
-needs confirming. **Author** follows "Every post" above. A reader who sees
-`XIRP-SESSION-ID` uses it only as a lookup hint for the local session tool.
+needs confirming. The trailer follows "Every post" above.
 
 ### Step 7 — Create, then verify
 
@@ -557,19 +608,35 @@ create a second PR; if the state stays unclear, report that instead.
 1. Confirm the PR (Step 4) and that the tool can edit it. Read the latest
    description from the structured response (`--json body`), not `--jq .body`,
    which appends a newline every round trip.
-2. Change only what was authorized: Handoff associations confirmed since (an
-   Issue, a Change, a Work Item, a dependency with its release condition), the
+2. Change only what was authorized: associations confirmed since (a Change or
+   an Issue as a References line, a dependency with its release condition), the
    work sections, Verification, and Next actions — all for the same currently
-   published head — or this posting's Author.
-   Changes, Verification, and Next actions must all describe the same published
-   version. Unrelated human text, legacy approval evidence, and every comment
-   stay as they are. New PRs need no HTML markers. A legacy body with exactly one
-   `<!-- wk-agent-ops:handoff:start -->` and one
-   `<!-- wk-agent-ops:handoff:end -->` marker is updated inside them, text
-   outside untouched; its `openspec-change:` and `repository:` keys stay
-   readable evidence and need no migration. Broken or
-   duplicate markers, repeated headings, or unclear boundaries: ask — never
-   replace the whole body to "move it to the new format".
+   published head. Changes, Verification, and Next actions must all describe the
+   same published version. Unrelated human text, approval evidence, and every
+   comment stay as they are. First classify the description; the first match wins:
+
+   | Class | How to recognize it | What update does |
+   |---|---|---|
+   | Earlier format | A `## Handoff` heading, an `## Author` heading, or the legacy `<!-- wk-agent-ops:handoff:start -->` and `<!-- wk-agent-ops:handoff:end -->` markers — any one | Edit the authorized work sections where they are (inside the markers when there are markers); add a newly confirmed association as a References line; the Handoff block, the Author block, human notes, and approval evidence stay byte-identical; append no trailer |
+   | Current format | None of those, and the body ends with an attribution trailer | Edit the authorized sections and References lines; replace the trailing trailer with this updating session's |
+   | Plain | None of those, and no trailing trailer (for example a description a human wrote) | Edit the authorized sections; add a newly confirmed association as a References line; append no trailer |
+
+   In short, update only ever replaces an existing trailing trailer, never adds one,
+   and never touches an earlier block. A description with only the markers and
+   neither heading is Earlier format. Its `openspec-change:` and `repository:`
+   keys stay readable evidence and need no migration.
+
+   **Where a new References section goes.** The editable region is the text
+   inside the markers when they exist, otherwise the whole body. An existing
+   `## References` in the region is extended; never add a second one. Otherwise
+   add the section immediately before whichever comes first in the region:
+   a `## Next actions` heading, an `## Author` heading, or the trailing trailer;
+   with none of them, at the end of the region. So a marker-only body gets
+   References inside the markers at their end and nothing outside them, and a
+   handwritten body with only a Goal gets it at the end, with no trailer.
+
+   Broken or duplicate markers, repeated headings, or an Author block with no
+   clear end: ask — never replace the whole body to "move it to the new format".
 3. If another writer is known to be updating the same description, stop and ask
    the user to name one writer; you may suggest a reply for your content, but post
    one only if the user asks.
@@ -598,10 +665,11 @@ needs its own authorization.
 
 1. Confirm the PR (Step 4) and that the tool can comment. Read the existing
    comments that matter so the reply does not repeat an earlier round.
-2. Compose one comment in the shared frame ("Every post" above): Handoff with
-   `pull-request` and `branch`, then the body, then Next actions, then Author
-   (including `原報告作者` for a relayed report). The body heading is Review or
-   Changes by default, or Checkpoint, Closure, Report, or Fix when that fits
+2. Compose one comment in the shared frame ("Every post" above): the body, then
+   Next actions, then the trailer. The reply does not restate the PR, its
+   branch, or its Change, and a relayed report links its source instead of
+   naming an author. The body heading is Review or
+   Changes by default; the reply types are Review, Changes, progress, or Closure, with Report or Fix when that fits
    better; the frame stays the same. The layouts are below.
    - **Review** — `reviewed-head`, `review-id`, and `result`, a design review
      marked as such, then each finding under its stable ID: the problem and its
@@ -616,10 +684,10 @@ needs its own authorization.
      actually run and their results, or an evidenced disagreement; whatever is
      still open stays open. Never report a test that was not run, and never mark
      a finding Resolved — that is the reviewer's call after re-checking.
-   - **Checkpoint** (layout below) — when the work pauses or changes
-     hands: current state and published head, confirmed results with links to
-     the replies that prove them, open questions, and what the receiver checks
-     first. It links the earlier rounds instead of reposting every finding.
+   - **Progress** — what moved since the last reply. When the work pauses or
+     changes hands it is the summary that "Pause and transfer summaries" above
+     defines, naming the published head; it links earlier rounds instead of
+     reposting every finding.
    - **Closure** (layout below) — when the reviewed head is ready to
      merge, or after a merge the user asks to summarize: Outcome, Delivered,
      Verification, Remaining work, and Next actions pointing at the authorized
@@ -650,11 +718,6 @@ needs its own authorization.
 Review reply:
 
 ```markdown
-## Handoff
-
-- pull-request: <已確認的 PR URL>
-- branch: <head branch>
-
 ## Review
 
 - reviewed-head: <reviewed head SHA>
@@ -674,22 +737,13 @@ Review reply:
 
 下一步：<誰做什麼，以及完成或解除的條件>
 
-## Author
-
-Co-Authored-By: <本次發布的工具>
-AI-Assisted-By: <已知的當下 root-session model>
-SESSION-ID: <本次原生 Session ID｜null>
-XIRP-SESSION-ID: <本次 Xirp 管理 Session ID｜null>
+Co-Authored-By: <tool> <email>
+AI-Assisted-By: <model>
 ```
 
 Fix reply:
 
 ```markdown
-## Handoff
-
-- pull-request: <已確認的 PR URL>
-- branch: <head branch>
-
 ## Changes
 
 ### <review-id>/F-01
@@ -704,12 +758,8 @@ Fix reply:
 
 <下一步與負責方，通常是 Reviewer 對新 head 複審>
 
-## Author
-
-Co-Authored-By: <本次發布的工具>
-AI-Assisted-By: <已知的當下 root-session model>
-SESSION-ID: <本次原生 Session ID｜null>
-XIRP-SESSION-ID: <本次 Xirp 管理 Session ID｜null>
+Co-Authored-By: <tool> <email>
+AI-Assisted-By: <model>
 ```
 
 <!-- review-identity:start — keep identical in github-pr and change-review -->
@@ -732,52 +782,9 @@ XIRP-SESSION-ID: <本次 Xirp 管理 Session ID｜null>
   account, version, or tool, or a failed send, is stated as a limit.
 <!-- review-identity:end -->
 
-Checkpoint:
-
-```markdown
-## Handoff
-
-- issue: <Issue URL>
-- pull-request: <PR URL>
-- openspec-change: <已確認的 Change ID>
-
-## Checkpoint
-
-### Current state
-<目前狀態與已發布版本；尚未 push 的實作寫明無法從遠端取得>
-
-### Confirmed decisions
-<已確認的決策，或 Confirmed results：已確認的結果與證據連結>
-
-### Open questions
-<未決事項與阻礙；沒有就寫明原範圍內無未決事項>
-
-## Next actions
-
-<接手者先做什麼，以及之後由誰做什麼>
-
-## Author
-
-<依共用外框>
-```
-
-`Confirmed decisions` and `Confirmed results` may both appear or either one, and
-blockers may go under `Blockers`. Link the formal spec, tasks, and earlier
-rounds instead of copying them. Whoever reads a Checkpoint checks the events
-after it and the current head: a newer fix, decision, or review replaces the
-summary, and "the latest Checkpoint" does not prove it is current. Checkpoints
-that disagree are shown side by side and one person consolidates them.
-
 Closure (ready to merge with `reply`, or ending the PR with `close`):
 
 ```markdown
-## Handoff
-
-- issue: <Issue URL>
-- pull-request: <PR URL>
-- branch: <PR 的 head branch；只結 Issue 時省略>
-- openspec-change: <已確認的 Change ID>
-
 ## Closure
 
 ### Outcome
@@ -796,9 +803,8 @@ Closure (ready to merge with `reply`, or ending the PR with `close`):
 
 <結案後由誰接續什麼>
 
-## Author
-
-<依共用外框>
+Co-Authored-By: <tool> <email>
+AI-Assisted-By: <model>
 ```
 
 The Outcome states an expected result — about to merge, about to close — and
@@ -827,8 +833,8 @@ withdrawn. Permission to implement does not include permission to post.
 
 1. Read the PR's earlier approval events first, so `supersedes` points at the
    one being replaced (or `none`). Post the approval event from
-   `references/approval-records.md` as a reply, inside the shared Handoff / Next
-   actions / Author frame: source kind and source description, scope, approved
+   `references/approval-records.md` as a reply, inside the shared frame and
+   ending with the recorder's trailer: source kind and source description, scope, approved
    design revision (the design commit, or, for a design that exists only
    locally, an unpublished snapshot fingerprint with its base — never a made-up
    commit, and no commit or push to get one), recorder, and times — a date-only
@@ -862,7 +868,7 @@ authorized flow.
    layouts": Outcome (about to close, and why — never "closed" yet), Result, Verification
    (what the existing reviews covered, and that nothing was merged), Remaining
    work (for example "Issue #42 stays open; continued in PR #61"), Next actions,
-   Author.
+   trailer.
 
    ```bash
    gh pr comment <number> -R <host>/<owner>/<repo> --body-file <file>
@@ -894,8 +900,8 @@ authorized flow.
 
 Keep apart: what was read, what was written and confirmed by readback, what was
 written but unconfirmed, and what failed. Report the PR or comment URL, the
-published head the description refers to, the tool used, the Author values
-(and why `SESSION-ID` is `null` or the model omitted), and anything not yet
+published head the description refers to, the tool used, the trailer values
+(and why the model was omitted or an override ignored), and anything not yet
 published. After a partial failure, say exactly which targets completed so a
 rerun does not repeat them. A simulated or replayed run is never reported as a
 real write.
@@ -903,8 +909,8 @@ real write.
 ## References
 
 - Read [references/examples.md](references/examples.md) when writing a kind of description or reply you have
-  not written in this session, or for a relayed report, a human author, missing
-  Agent metadata, or a legacy body: it follows one piece of work from create
+  not written in this session, or for a relayed report, a human author, an
+  unknown model, a repository trailer override, or a legacy body: it follows one piece of work from create
   through review, repair, handoff, and closure.
 - Read [references/approval-records.md](references/approval-records.md) when recording an approval on the PR or looking one up:
   it holds the event layout, discovery, version comparison, and supersession.

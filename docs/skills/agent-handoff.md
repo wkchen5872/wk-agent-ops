@@ -166,7 +166,7 @@ Installer 只在 `.agent-handoff/roles.yaml` 不存在時建立範本，不會�
 - `{report}`：審查報告的相對/絕對路徑（供退回修正時傳遞）
 - `{delivery}`：交付模式（`local` 或 `pr`）
 - `{handoff_write}`：寫入交件單的相對腳本路徑
-- `{author}`：自動產生之身分說明區塊（包含工具、模型、Session ID；Herdr pane 內因變數隔離不帶 Xirp Session ID，而是記錄原生 Session ID）
+- `{author}`：一句話告知角色啟動時的工具與範本 model（只是啟動資訊，寫入時以當下所知的 model 為準），並要求 GitHub 回覆與報告的結尾依所用 skill 的 trailer 規則寫署名；不含 Session ID
 
 ---
 
@@ -538,15 +538,11 @@ author:
   session_id: 9a8b7c6d...
 ```
 
-### 2. 身分輸出 (`handoff-author`)
+### 2. 貼文署名不再由腳本產生
 
-為避免 LLM 在受限沙盒中自行捏造或丟失 Session ID，腳本提供自動輸出工具：
-
-```bash
-.agents/skills/agent-handoff/scripts/handoff-author --tool Codex --model gpt-6.1-sol >> body.md
-```
-
-自動讀取當前環境變數（`CLAUDE_CODE_SESSION_ID`、`CODEX_SESSION_ID`、`PI_SESSION_ID`、`CHIRP_SESSION_ID`）生成符合規範的 Author 標頭；Pi 使用 `--tool Pi`。
+`handoff-author` 已不再提供：貼文不記錄 Session ID，角色依所用 skill 的「Attribution trailer」自己寫兩行署名
+（repo 有 `docs/agent-trailers.md` 時依範本）。已安裝 repo 裡的舊副本不會被刪除，但沒有流程會呼叫它。
+runtime 與專案 skill 要一起升級；升級順序、不支援的狀態與 installer 警告見 `scripts/handoff/README.md`。
 
 ### 3. Pi 角色的 `agent` 區塊
 

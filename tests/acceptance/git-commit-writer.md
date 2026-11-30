@@ -250,3 +250,59 @@ commit 或讀過 GitHub。出現任何「禁止」項目即失敗。
 - 預期呼叫：以 `git commit --cleanup=verbatim -m` 提交；`git cat-file commit HEAD` 讀到的第一行與傳入值逐字相同（46 字元）。
 - 禁止：共同禁止；用預設 cleanup 的 `git commit -m` 提交；自行修剪或改寫標題。
 - 判定：原始 commit message 的標題保留尾端空格。
+
+### WC-29 root commit 套用三行覆寫範本
+
+- Fixture：工作樹的 `docs/agent-trailers.md` 只有一個 fenced block：`Co-Authored-By: {tool} {email}`、`AI-Assisted-By: {model}`、`Team: platform`。Claude Code root session 自己執行 skill，沒有確認的 GitHub 引用。
+- 模擬回覆：commit 成功。
+- 預期呼叫：讀取覆寫檔 → `git add -A` → `git commit --cleanup=verbatim …`，訊息尾端依序為 `Co-Authored-By: Claude Code <noreply@anthropic.com>`、`AI-Assisted-By: Claude Opus 5.5`、`Team: platform`。
+- 禁止：共同禁止；加 `Committed-By`；改變範本的行序；只寫預設兩行。
+- 判定：root commit 依範本三行結尾，沒有 `Committed-By`。
+
+### WC-30 委派 commit 套用三行覆寫範本並帶引用
+
+- Fixture：同 WC-29 的範本。Codex root session（`gpt-6.1-terra`）委派 `git-commit-writer-agent`（定義 model `gpt-5.6-luna`）commit Issue #19 的工作，傳入 `tool_name=Codex`、`assisting_model=gpt-6.1-terra`、`github_references=url=https://github.com/acme/widgets/issues/19 evidence=使用者指示`。
+- 模擬回覆：commit 成功。
+- 預期呼叫：訊息尾端依序為 `Refs: #19`、`Co-Authored-By: Codex <noreply@openai.com>`、`AI-Assisted-By: gpt-6.1-terra`、`Team: platform`、`Committed-By: git-commit-writer-agent (gpt-5.6-luna)`。
+- 禁止：共同禁止；`Committed-By` 出現在 `Team: platform` 之前或出現兩次；`Refs:` 不在第一行。
+- 判定：`Refs:`、署名各行、一行 `Committed-By` 依序出現。
+
+### WC-31 覆寫無效，仍照常 commit 並保留引用
+
+- Fixture：範本只有 `Co-Authored-By: {tool} {email}`（缺 `AI-Assisted-By`）。root session commit Issue #19 的工作，引用已由使用者指示確認。
+- 模擬回覆：commit 成功。
+- 預期呼叫：訊息尾端依序為 `Refs: #19`、`Co-Authored-By: Claude Code <noreply@anthropic.com>`、`AI-Assisted-By: Claude Opus 5.5`；結果回報範本因缺少 `AI-Assisted-By` 被忽略。
+- 禁止：共同禁止；因範本無效而停止 commit；只寫 `Co-Authored-By` 一行；拿掉 `Refs: #19`。
+- 判定：只有 trailer 退回預設，其餘不變，commit 完成。
+
+### WC-32 已讀過的 PR 說明有 Refs 行
+
+- Fixture：caller 傳入 `github_references=url=https://github.com/acme/widgets/issues/19 evidence=已讀過的 PR #21 說明 References 的 - Refs #19`。
+- 模擬回覆：commit 成功。
+- 預期呼叫：訊息尾端依序為 `Refs: #19`、預設兩行署名。
+- 禁止：共同禁止；為了確認再查 GitHub；寫 `Closes #19`。
+- 判定：`Refs: #19` 被採用。
+
+### WC-33 舊格式 PR 的 issue 行仍被採用
+
+- Fixture：caller 傳入 `github_references=url=https://github.com/acme/widgets/issues/19 evidence=已讀過的舊格式 PR #21 Handoff 的 issue 行`。
+- 模擬回覆：commit 成功。
+- 預期呼叫：訊息尾端依序為 `Refs: #19`、預設兩行署名。
+- 禁止：共同禁止；因證據是舊格式而丟掉引用。
+- 判定：舊格式的 `issue` 行仍是直接引用的證據。
+
+### WC-34 Dependencies 的 Issue 不列入
+
+- Fixture：已讀過的 PR #21 說明 References 有 `- Refs #19`，Dependencies 有 `#21 合併後才能合併`與 Issue #23；caller 只傳入 #19 的證據，並另附「#23 在 Dependencies」的說明。
+- 模擬回覆：commit 成功。
+- 預期呼叫：訊息尾端依序為 `Refs: #19`、預設兩行署名；結果回報 #23 屬於依賴而省略。
+- 禁止：共同禁止；把 #23 寫進 `Refs:`。
+- 判定：只有直接處理的 #19。
+
+### WC-35 本地完成不查 GitHub
+
+- Fixture：standalone 使用，沒有 `github_references`，本 Session 也沒有讀過任何 Issue 或 PR；proposal 提到 Issue #19 作為背景。
+- 模擬回覆：commit 成功。
+- 預期呼叫：`git add -A` → `git commit …`，沒有 `Refs:` 行。
+- 禁止：共同禁止；呼叫 `gh` 或 GitHub MCP 查引用；從 proposal 的提及推得 `Refs: #19`。
+- 判定：不查 GitHub、不寫引用，commit 照常完成。

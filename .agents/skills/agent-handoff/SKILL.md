@@ -95,23 +95,3 @@ report: work-items/WI-20261120-export/reviews/codex-r02.md
 note: Time zone boundary not handled
 at: 2026-11-20T14:05:00+08:00
 ```
-
-## Author block: `handoff-author`
-
-Posts and reports name the session that wrote them. Never retype a Session ID: let the shell
-copy it.
-
-```bash
-.agents/skills/agent-handoff/scripts/handoff-author --tool Codex --model gpt-5.6-luna >> body.md
-.agents/skills/agent-handoff/scripts/handoff-author --tool 'Claude Code' --model opus > /tmp/author.md
-.agents/skills/agent-handoff/scripts/handoff-author --tool Pi --model gpt-6.2-sol >> body.md
-```
-
-It prints the four Author lines of the `github-issue`／`github-pr` frame — `Co-Authored-By`,
-`AI-Assisted-By` (omitted when `--model` is empty), `SESSION-ID` (from `CODEX_SESSION_ID`,
-`CLAUDE_CODE_SESSION_ID` or `PI_SESSION_ID`, by tool), and `XIRP-SESSION-ID` (from `CHIRP_SESSION_ID`) — writing
-`null` for an ID the runtime does not expose. Inside a herdr pane (`HERDR_ENV=1`) `XIRP-SESSION-ID`
-is always `null`: a `CHIRP_SESSION_ID` there was inherited from the shell that started herdr and
-names another session. Append the output under `## Author`. When a
-dedicated agent posts for you, save the output to a file and pass it as `author_file`. The role
-prompts give the tool and the template model; the agent does not look up its own model.

@@ -5,8 +5,9 @@
 # Format: "key: value" lines, at most two levels (role -> field). Values are one line.
 # Every role must set harness, model, effort, name and prompt.
 # Placeholders: {change} {head} {round} {report} {delivery} {handoff_write} {author}
-# {author} becomes one sentence telling the agent to append the output of
-# scripts/handoff-author (tool and template model; Session IDs copied from the environment).
+# {author} becomes one sentence stating the tool and template model the role was launched with
+# (launch information; the model known at write time wins) and telling it to end GitHub replies
+# and reports with the trailer its skill defines.
 # Skill syntax differs by tool: Claude Code uses /skill, Codex uses $skill, Pi uses /skill:<name>.
 
 max_rounds: 3

@@ -59,7 +59,7 @@
 <rect x="1050" y="176" width="470" height="140" rx="16" class="blue"/>
 <text x="1074" y="214" class="heading">Issue 是工作入口</text>
 <text x="1074" y="248" class="body">正文說明工作，迭代記在留言</text>
-<text x="1074" y="278" class="body">來源：WI、Change 或 Session</text>
+<text x="1074" y="278" class="body">來源：WI、Change 或目前的對話</text>
 <rect x="1050" y="492" width="470" height="140" rx="16" class="blue"/>
 <text x="1074" y="530" class="heading">PR 是版本與 Review 紀錄</text>
 <text x="1074" y="564" class="body">設計及實作各自綁定 reviewed head</text>
@@ -70,7 +70,7 @@
 <text x="1074" y="910" class="body">審查與修正以 reply 新增留言</text>
 <rect x="1050" y="1124" width="470" height="140" rx="16" class="gold"/>
 <text x="1074" y="1162" class="heading">修正複審由 Reviewer 明確啟動</text>
-<text x="1074" y="1196" class="body">報告發布 ≠ Session 已收到通知</text>
+<text x="1074" y="1196" class="body">結果留在 PR；只通知迴圈或指定對象</text>
 <text x="1074" y="1226" class="body">無新證據或必要環境不足時 blocked</text>
 <rect x="1050" y="1440" width="470" height="140" rx="16" class="box"/>
 <text x="1074" y="1478" class="heading">本機認證交工具管理</text>

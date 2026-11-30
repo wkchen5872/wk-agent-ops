@@ -120,7 +120,32 @@ Committed-By: git-commit-writer-agent (gpt-5.6-luna)
 - **Refs**：直接處理的 Issue 或 PR 編號（同 repo 寫 `#N`，跨 repo 寫完整網址）。
 - **Co-Authored-By**：目前已驗證支援 `Claude Code <noreply@anthropic.com>` 與 `Codex <noreply@openai.com>`；Pi 寫成 `Co-Authored-By: Pi`，不附 email。
 - **AI-Assisted-By**：記錄本次協作的核心模型名稱（如 `GPT-6` 或 `Claude 3.7 Sonnet`）。模型名稱不從環境變數推定，唯一例外是 Pi root session（`PI_CODING_AGENT=true` 且沒有 `PI_SUBAGENT_PARENT_SESSION`）：Pi 不在 prompt 中寫出模型，而是在每個 shell 指令注入 `PI_MODEL`，所以沒有使用者或呼叫端提供的名稱時，writer 讀 commit 當下的 `PI_MODEL`，原樣記錄模型 ID、不加 provider；`/model` 換模型後記錄新模型，空值視為未知。Pi subagent 的 `PI_MODEL` 是 subagent 自己的模型，不使用；Claude Code、Codex 等其他工具即使環境中有 `PI_MODEL` 也不使用。
-- **Committed-By**：只出現在委派提交；模型取提交 agent 自己的 runtime 或定義，絕不取 root session 的 `assisting_model`。不知道模型時只保留 agent 名稱並回報，不阻擋提交。[^commit-skill]
+- **Committed-By**：只出現在委派提交，位在署名各行之後；模型取提交 agent 自己的 runtime 或定義，絕不取 root session 的 `assisting_model`。不知道模型時只保留 agent 名稱並回報，不阻擋提交。[^commit-skill]
+
+順序固定為 `Refs:`（有確認的引用才寫）、署名各行、`Committed-By`（只有委派時，一行）。commit、Issue、PR 用同一份署名規則，
+`git-commit-writer`、`github-issue`、`github-pr` 三個 Skill 各有一份逐位元相同的「Attribution trailer」區塊。
+
+### 用 `docs/agent-trailers.md` 調整署名
+
+repo 可以新增並自行維護 `docs/agent-trailers.md`（進 git；installer 不建立也不覆寫它）。檔案是一般 Markdown，只能有一個
+fenced code block，該區塊就是範本，例如：
+
+````markdown
+```text
+Co-Authored-By: {tool} {email}
+AI-Assisted-By: {model}
+Team: platform
+```
+````
+
+限制：
+
+- 只能調整行序、決定 `Co-Authored-By` 帶不帶 email（`{tool} {email}` 或 `{tool}`）、加固定文字的 `Key: value` 行。
+- `Co-Authored-By` 與 `AI-Assisted-By` 各恰好一行，值不能寫死；佔位符只有 `{tool}`、`{email}`、`{model}`。
+- 不能用保留的 key（不分大小寫）：`Committed-By`、`Refs`、`Closes`、`Fixes`、`Resolves`、`SESSION-ID`、`XIRP-SESSION-ID`、`Posted-By`。
+- 固定文字不能含本機絕對路徑、hostname、credential、Session 識別碼，也不能把關閉用語和 Issue／PR 引用寫在一起（例如 `Note: Fixes #19`）。
+- 只對這個 checkout 自己的 repo 生效（PR 的 base 或 head 是它就算）；對別的 repo 寫入時用預設，也不透過網路讀別的 repo 的範本。
+- 範本不合格或讀不到時，只有署名退回預設兩行並回報原因，commit 或貼文照常完成。
 
 ---
 

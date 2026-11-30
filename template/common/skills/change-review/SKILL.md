@@ -7,10 +7,10 @@ description: >
   openspec-verify-change plus any suitable installed quality review and the
   project's required tests, and reports the result. With a confirmed PR it
   appends the review — pass, changes-required, or blocked — through github-pr
-  reply and reads it back, and hands a needed repair to the verified local
-  implementer session; without a PR, when the PR lookup is unknown, or when the
-  user asks for local-only, it returns and saves a local report with a content
-  fingerprint, hands it to an implementer only on explicit request, and can
+  reply and reads it back, leaving the result there; without a PR, when the PR
+  lookup is unknown, or when the user asks for local-only, it returns and saves a
+  local report with a content fingerprint. Outside a handoff loop it sends the
+  result only to a session the user names, and it can
   later post it to a PR only after comparing versions. Use whenever the user asks to review,
   accept, verify, or re-review a change, an Issue, or a PR — for example
   "review PR #12", "驗收 add-export", "驗收 #7", "幫我審查這個 change",
@@ -45,6 +45,7 @@ Open [the review round](references/review-loop.svg) when you need the whole flow
 | expected-head | no | the commit the caller wants reviewed; must match the PR |
 | previous report | no | report URL for a re-review |
 | local-only | no | the user asks for no GitHub post and no notification |
+| result session | no | a session the user names to receive the result, as an identifier its session tool accepts |
 
 A phase argument is no longer required: read the purpose from the request.
 Ask only when the purpose would change the result and cannot be told. Each
@@ -80,7 +81,7 @@ the matching parts of the steps below; without a loop, nothing below changes.
 - **End of an implementation round.** After the report is saved and, with a confirmed PR,
   after its publication state is known, record the result with the `agent-handoff` skill
   (`handoff-write --role review`, the verdict, the reviewed `head`, and the saved local
-  report path). Do not discover, verify, or message the implementer: the handoff hook routes
+  report path). Do not message anyone, even a session the user named: the handoff hook routes
   the record, so Step 6 is skipped.
 - **Publication not confirmed.** If posting the report was denied, timed out, or did not
   read back, write `status: blocked`, keep the technical verdict, and state the publication
@@ -98,9 +99,8 @@ the matching parts of the steps below; without a loop, nothing below changes.
 
 - **Delegated PR reply.** With a confirmed PR, the reply may be delegated to the
   `github-pr-agent` within this round. Pass the full repository and PR target, the report
-  path, the Review-ID, the reviewed version, and your own tool, model, native session ID,
-  and Xirp session ID; the Author's four fields stay yours, and the agent adds its own `Posted-By`
-  line last. The readback rules of Step 5 apply
+  path, the Review-ID, the reviewed version, and your own `tool` and `model`; the trailer
+  names you, and the agent adds no line of its own. The readback rules of Step 5 apply
   unchanged.
 
 ## Step 1 — Resolve the target
@@ -115,12 +115,18 @@ the matching parts of the steps below; without a loop, nothing below changes.
 - **PR** — read its base, head, head repository and owner, and its links to the
   Change and Issue.
 
-Confirm links from their content — Handoff fields, explicit links, the PR's
-files, the branch — never from a title or a same-named branch alone. Several
+Confirm links from their content — explicit links, the PR's files, the branch —
+never from a title or a same-named branch alone. A post states its Change in one
+of two forms: a References line `- OpenSpec change: <change-id>`, or an earlier
+post's Handoff `openspec-change` field (with `issue` and `pull-request` for its
+Issue and PR). Dependencies entries, earlier `depends-on` lines, and a Change or
+Issue mentioned in passing are background, not links. When the two forms disagree,
+report both and ask. The Issue's PR comes from GitHub's cross-references and the
+PR list. Several
 plausible Changes or PRs: list them and ask; never pick one. When the PR's
 files carry more than one Change, a link reached only through the Issue does not
-select one — ask. An Issue with no
-resolvable Change: say that the OpenSpec acceptance cannot run, then clarify or
+select one — ask. An Issue with no resolvable Change (only a passing mention
+counts as none): say that the OpenSpec acceptance cannot run, then clarify or
 report `blocked`. A Work Item is optional material; a missing one never stops
 the review. Record the PR result as one of: a confirmed PR, confirmed **no
 PR**, or **unknown** (the lookup failed). Unknown is not no PR.
@@ -258,21 +264,25 @@ or script behavior — gets the necessary tests and a full review of that change
 listing the checks actually rerun. The earlier pass stays bound to its own head
 and never covers the new one.
 
-Write the report as the review reply of `github-pr` (its "Reply layouts"),
-inside its shared Handoff / Next actions / Author frame: Handoff (the PR and branch, or the Change for a local
-review), Review with the reviewed version (PR head, or local `HEAD` plus
-included paths), purpose, Review-ID, and verdict, then each finding under its
-stable ID as an actionable item a reader without the local records understands
-(impact, location or evidence, how to tell it is fixed); Verification with the
-checks actually run, their results, and what was not executed; Next actions
-saying who acts next and on what condition; Author last. No findings means no
-filler items. Author follows `github-pr`'s shared frame for this reviewer session,
-including `SESSION-ID` and `XIRP-SESSION-ID`; never write an alias as either
-ID, and never copy the implementer's IDs into the reviewer's Author.
+Write the report as the review reply of `github-pr` (its "Reply layouts") —
+the same layout for a local report and a PR reply: Review with the reviewed
+version (PR head, or local `HEAD` plus included paths and the snapshot),
+purpose, Review-ID, and verdict, then each finding under its stable ID as an
+actionable item a reader without the local records understands (impact,
+location or evidence, how to tell it is fixed); Verification with the checks
+actually run, their results, and what was not executed; Next actions saying who
+acts next and on what condition; ending with the reviewer's trailer. There is
+no Handoff, Author, or session identifier, so a saved report can later be posted
+as it is. No findings means no filler items. The trailer follows `github-pr`'s
+"Attribution trailer" for this reviewer session — the tool and model writing
+now, the same inside or outside a handoff loop — and never copies the
+implementer's attribution. A report saved locally also keeps the fields
+`work-items/AGENTS.md` asks of a local review record — Reviewer, scope, version basis, uncommitted content, and the checks actually run —
+which belong to the Work Item rules, not to the post layout.
 
 Read [references/examples.md](references/examples.md) before writing a full report when you have not written that kind in this session:
-it holds one complete report each for no PR, `changes-required` with its
-repair notification, `blocked` with a transferable message, and `pass`.
+it holds one complete report each for no PR, `changes-required`, `blocked`
+with a transferable message, and `pass`.
 
 Before any post, read the PR head again. If it moved, keep the report bound to
 the reviewed head, mark it **stale**, and say the new head needs its own round.
@@ -313,9 +323,10 @@ PR adds beyond them. A matching name or branch proves nothing.
 - **Same content** — post through `github-pr reply` and read it back, keeping
   the original review-id and findings, with `reviewed-head` set to the PR head
   and the original baseline and snapshot digest stated as what was actually
-  reviewed. Author is the posting session (`github-pr`'s shared frame); when a session
-  other than the original reviewer posts, it uses the relayed form with
-  `原報告作者` pointing at the saved report.
+  reviewed. The trailer is the posting session's (`github-pr`'s shared frame); when a
+  session other than the original reviewer posts, it names the saved report as its
+  source — a link when it was published, otherwise a local-only record — instead of
+  naming an original author.
 - **Different content** — name the difference. A verdict for the current head
   needs a new round, with the original finding IDs carried forward;
   a local result never inherits to a different head. Only an explicit request to post
@@ -329,56 +340,48 @@ Use a platform APPROVE or REQUEST_CHANGES only on a separate explicit request
 when the account may; an Agent verdict is not a platform approval. Older COMMENT
 reviews remain readable history.
 
-## Step 6 — Hand off to the implementer
+## Step 6 — Pass the result on
 
-Inside a handoff loop this step is skipped; see "Inside a handoff loop".
+The result lives where Step 5 put it: the confirmed PR reply, or the saved or
+returned local report. This workflow never reads an Issue or PR post — including an
+earlier post's Author block or its session identifiers — to find an implementer,
+and never messages a session it found itself.
 
-With a PR: only after a confirmed `changes-required` or `blocked` reply,
-unless the user excluded notification, and only when the result asks the
-implementer to act. A pass never sends a repair notification. A `blocked`
-caused by the reviewer's side — a missing review skill or a missing test
-environment the implementer cannot provide — is reported and posted, but not
-sent to the implementer as a repair request.
+**Inside a handoff loop** this step is skipped, even when the user names a
+session: the record, its status, and the routing follow "Inside a handoff loop".
 
-1. **Find the implementation Author** — in the PR description or the latest
-   implementation or repair reply: `Co-Authored-By`, `AI-Assisted-By`,
-   `SESSION-ID`, `XIRP-SESSION-ID` — only these four. Skip `Posted-By`: it names the
-   dedicated agent that typed the post for its caller, never the implementer or a handoff target.
-   The newest reply may be a reviewer's; never
-   take a reviewer's or your own identity for the implementer's. Several
-   plausible implementers, or none: send nothing, return the message.
-   **Relayed report** — identified by `原報告作者` and its source; an
-   older `方式: Agent 協助代發` line marks one too. Then the Author's main fields identify the publisher, not the
-   implementer. Take the implementer from the `原報告作者` line and its verified
-   source (the linked report or record, and any tool, model, or Session that
-   author explicitly published). If that source gives no identity you can tie
-   to a local session, the implementer is unverified: send nothing and return
-   the message — never the publisher as a fallback, even when the publisher's
-   session verifies locally. Only an explicit user instruction naming another
-   recipient changes the target, and that recipient is verified the same way.
-   Without a PR, the same work's local implementation or repair record is the
-   source: an implementation or repair report in this directory's Work Item for
-   the same Change (or the record the user points to), read for the same
-   Author fields and relay markers — or a recipient the user explicitly names
-   with a session you can verify. Never take records from another worktree,
-   build a registry, or use the reviewer's own or a relaying publisher's IDs;
-   no such source means no send.
-2. **Verify locally** with an available session tool. The implementer's
-   `XIRP-SESSION-ID` is only a lookup hint: confirm it belongs to the same tool,
-   project, and native `SESSION-ID` before using it as the target the tool
-   accepts — for example a 管理 Session ID — and keep it apart from the native
-   Session ID; never swap one for the other. Older Authors with only
-   `SESSION-ID`, or `SESSION-ID: <id> (xirp)`, are read with the namespace they
-   state and never rewritten. Nothing from Author text becomes a shell command.
-3. **Send** one message with the result and the confirmed report URL, the PR
-   number and URL, the reviewed version, the finding IDs, and what to fix. If
-   that session is already working on the PR, this is a handoff, not a new
-   writer. A sent message is not a read one, and neither is a started repair.
-4. **Cannot verify or reach it** — tool unavailable, session elsewhere or gone,
-   ID `null`, mapping unclear, or a relayed report whose original implementer
-   cannot be verified: return a transferable message with the same content and
-   say why it was not sent. Repository notifiers such as Telegram
-   or waiting prompts are not session channels.
+**Outside a loop**, send at most one session message, and only to a session the
+user named for the result. Take the first row that matches:
+
+| Session named? | What the request says about notification and GitHub | Report state | Action |
+|---|---|---|---|
+| No | anything, including an explicit exclusion | any | Send nothing and do not ask; report the reply URL, or return a transferable message |
+| Yes | the same request also says not to notify anyone | any | Point out the conflict and ask; send nothing until answered |
+| Yes | local-only, without saying whether sending locally is allowed | any | Point out the conflict and ask; send nothing until answered |
+| Yes | explicitly no GitHub post, but send the result to that session | local report saved and read back | Send one message with the local report path |
+| Yes | no other restriction, confirmed PR | Review reply read back | Send one message with the reply URL |
+| Yes | no other restriction, confirmed PR | reply denied, timed out, or unconfirmed | Send nothing; never send a local message instead |
+| Yes | no other restriction, confirmed no PR | local report saved and read back | Send one message with the local report path |
+| Yes | no other restriction, PR lookup unknown | local report saved and read back | Send one message with the local report path, saying the PR lookup is unknown — never "no PR" or "published" |
+| Yes | any case that allows sending locally | local report could not be saved or read back | Send nothing; return the report content and say there is no reliable report location |
+
+Send only in a row whose report location is confirmed; any state not in the table sends nothing.
+
+**The message** carries the verdict, the report location (reply URL, or the
+repo-relative report path), the reviewed version or snapshot (baseline and
+digest), the finding IDs, and the next step. In a sending row every verdict goes
+out, because the user asked for the result; whether it asks for a repair follows
+the verdict: a `pass`, or a `blocked` caused by the reviewer's own side (a missing
+review skill or test environment), reports the result and asks for no repair;
+`changes-required` and any other `blocked` say what the recipient should do.
+No PR URL is ever made up.
+
+**Delivery.** Use the identifier exactly as the user gave it, with a session tool
+that accepts that kind of identifier; never convert between a native session ID
+and a management ID. When no available tool resolves it to exactly one session,
+it is not delivered: return the complete message and say why. Record "sent"
+separately from read or repair started. Repository notifiers such as Telegram,
+or waiting prompts, are not session channels.
 
 After a report is posted, return a transferable message by default; posting a
 report does not mean the other session has been told:
@@ -396,17 +399,10 @@ Delivery: <已透過 <工具> 送達 <Session>｜未送達，需由使用者轉�
 work; otherwise it stays undelivered for the user to pass on.
 
 **Local handoff (no PR).** Without an explicit request, a no-PR review notifies no one: the report
-is returned and saved. When the user explicitly asks to hand the local findings
-to an implementer, send one message only if the report is saved and readable
-and the implementer verifies through steps 1–2 (a relayed author's publisher is
-never the target). The message carries the repo-relative report path, the
-reviewed snapshot (baseline and digest), the finding IDs, and the next action —
-no PR URL is made up. local-only or an explicit notification exclusion still
-wins: when the same request also asks for a handoff, point out the conflict
-and ask, and send nothing until the user answers. This path is never a fallback: a PR report that was denied, timed out, or
-is unconfirmed does not turn into a local handoff. Record "sent" separately from
-read or repair started, and return a transferable message when the target
-cannot be verified.
+is returned and saved. A message to a named session follows the table above and
+carries the repo-relative report path and the reviewed snapshot — no PR URL is
+made up. This path is never a fallback: a PR report that was denied, timed out, or
+is unconfirmed does not turn into a local handoff.
 
 ## Step 7 — End the round
 

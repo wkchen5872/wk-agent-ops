@@ -194,27 +194,32 @@ for agent in github-pr-agent github-issue-agent; do
   else
     bad "Codex $agent uses Terra with medium effort"
   fi
+  # simplify-post-format-and-trailers 2.1: the agent writes only the caller's two-line trailer.
   for f in "$claude" "$codex"; do
-    grep -q 'assisting_model' "$f" 2>/dev/null && grep -qi 'caller' "$f" 2>/dev/null \
-      && ok "$(basename "$f") requires the caller's identity" || bad "$(basename "$f") requires the caller's identity"
-    grep -q 'author_file' "$f" 2>/dev/null && grep -qi 'verbatim' "$f" 2>/dev/null \
-      && ok "$(basename "$f") appends a caller's author_file verbatim" || bad "$(basename "$f") appends a caller's author_file verbatim"
-    # record-delegated-agent-attribution 2.1: the posting agent names itself last.
-    grep -qF "Posted-By: $agent (<model>)" "$f" 2>/dev/null \
-      && ok "$(basename "$f") ends the Author with Posted-By" || bad "$(basename "$f") ends the Author with Posted-By"
-    grep -qF 'never the caller'"'"'s `assisting_model`' "$f" 2>/dev/null \
-      && ok "$(basename "$f") takes the Posted-By model from itself" || bad "$(basename "$f") takes the Posted-By model from itself"
-    grep -qF "write \`Posted-By: $agent\` and report the omission" "$f" 2>/dev/null \
-      && ok "$(basename "$f") keeps the name when its model is unknown" || bad "$(basename "$f") keeps the name when its model is unknown"
+    grep -qF 'tool=<' "$f" 2>/dev/null && grep -qF 'model=<' "$f" 2>/dev/null && grep -qi 'caller' "$f" 2>/dev/null \
+      && ok "$(basename "$f") takes the caller's tool and model" || bad "$(basename "$f") takes the caller's tool and model"
+    for t in author_file Posted-By SESSION-ID session_id; do
+      grep -qF -- "$t" "$f" 2>/dev/null && bad "$(basename "$f") has no '$t'" || ok "$(basename "$f") has no '$t'"
+    done
+    grep -qF 'missing `tool`: post nothing' "$f" 2>/dev/null \
+      && ok "$(basename "$f") writes nothing without the caller's tool" || bad "$(basename "$f") writes nothing without the caller's tool"
+    grep -qF 'missing `model`: omit the `AI-Assisted-By` line' "$f" 2>/dev/null \
+      && ok "$(basename "$f") omits the model line without the caller's model" || bad "$(basename "$f") omits the model line without the caller's model"
+    grep -qF 'adds no line of its own' "$f" 2>/dev/null && ok "$(basename "$f") adds no record of itself" || bad "$(basename "$f") adds no record of itself"
   done
-  grep -qF 'never the definition alias `sonnet`' "$claude" 2>/dev/null \
-    && ok "Claude $agent uses its full model ID, not the alias" || bad "Claude $agent uses its full model ID, not the alias"
   cmp -s "$claude" "$GH_T/.claude/agents/$agent.md" && ok "installer copies Claude $agent" || bad "installer copies Claude $agent"
   cmp -s "$codex" "$GH_T/.codex/agents/$agent.toml" && ok "installer copies Codex $agent" || bad "installer copies Codex $agent"
   cmp -s "$claude" "$ROOT/.claude/agents/$agent.md" && ok "repository Claude $agent synchronized" || bad "repository Claude $agent synchronized"
   cmp -s "$codex" "$ROOT/.codex/agents/$agent.toml" && ok "repository Codex $agent synchronized" || bad "repository Codex $agent synchronized"
 done
 rm -rf "$GH_T"
+
+# simplify-post-format-and-trailers 1.3: commit agents apply the repository trailer override.
+for f in "$CLAUDE_COMMIT_AGENT" "$CODEX_COMMIT_AGENT"; do
+  for t in 'docs/agent-trailers.md' 'Trailer order: `Refs:`, the attribution lines' 'an invalid override never blocks the commit'; do
+    grep -qF -- "$t" "$f" && ok "$(basename "$f") states '$t'" || bad "$(basename "$f") states '$t'"
+  done
+done
 
 echo
 [[ $fail -eq 0 ]] && { echo "PASS"; exit 0; } || { echo "FAIL"; exit 1; }

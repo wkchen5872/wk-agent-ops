@@ -8,7 +8,6 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   source "$KV"
   LIB="$ROOT/scripts/handoff/lib/handoff.sh"
   TRUST="$ROOT/scripts/handoff/handoff-pi-trust"
-  AUTH="$SKILL/scripts/handoff-author"
   pi_auth() { printf '{"status":"%s","provider":"%s","authType":"%s","token":"tok-SECRET-1"}\n' "$2" "$1" "$3" > "$FAKE_PI_DIR/auth-$1.json"; }
   pi_state() {
     export FAKE_PI_DIR="$tmp/fakepi-$1"; rm -rf "$FAKE_PI_DIR"; mkdir -p "$FAKE_PI_DIR"
@@ -156,7 +155,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   [[ "$(jq -c . "$PW/.pi/settings.json" 2>/dev/null)" == '{"defaultModel":"gpt-6.2-sol","defaultProvider":"openai-codex","defaultThinkingLevel":"high"}' && -z "$(git -C "$PW" status --porcelain)" ]]; check "the implementer worktree gets the Pi settings and stays clean"
   [[ "$(kv_get "$pl" implement_template.harness)" == pi && "$(kv_get "$pl" implement_template.provider)" == openai-codex && "$(kv_get "$pl" implement_template.model)" == gpt-6.2-sol \
     && "$(kv_get "$pl" implement_template.effort)" == high && "$(kv_get "$pl" implement_template.billing)" == subscription ]]; check "loop.yaml records the implement template's harness, provider, model, effort and billing"
-  jq -r .goal "$FAKE_XIRP_DIR/create-1.json" | grep -qF 'handoff-author --tool Pi --model gpt-6.2-sol'; check "a Pi role's prompt asks for the Author block with --tool Pi"
+  jq -r .goal "$FAKE_XIRP_DIR/create-1.json" | grep -qF '啟動時的工具是 Pi、範本 model 是 gpt-6.2-sol' \
+    && ! jq -r .goal "$FAKE_XIRP_DIR/create-1.json" | grep -qE 'handoff-author|SESSION-ID|## Author'; check "a Pi role's prompt names Pi and its template model, not handoff-author"
   pi_project "$PI_IMPL" "$CX_REV" "$CX_FIN"; git -C "$PD" switch -q feature/add-export; mkdir -p "$PD/.pi"; printf '{"defaultModel":"x"}\n' > "$PD/.pi/settings.json"
   git -C "$PD" add .pi; git -C "$PD" commit -qm pi; git -C "$PD" switch -q main
   out="$(pstart "$PD" add-export 2>&1)"; rc=$?
@@ -230,11 +230,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   [[ "$w5" != "$w4" ]] && ! grep -q '^agent:' "$w5"; check "a record written outside Pi has no agent section"
   ! (cd "$W1" && env PATH="$FAKES:$PATH" "${PIENV[@]}" "$WRITE" --change add-export --role implement --status done --head HEAD --provider openai) >/dev/null 2>&1; check "handoff-write takes no agent arguments"
 
-  # 4.2 handoff-author --tool Pi
-  a1="$(env -i PATH="$PATH" PI_SESSION_ID=p-1 CHIRP_SESSION_ID=x-1 CLAUDE_CODE_SESSION_ID=wrong CODEX_SESSION_ID=wrong "$AUTH" --tool Pi --model gpt-6.2-sol 2>/dev/null)"
-  [[ "$a1" == $'Co-Authored-By: Pi\nAI-Assisted-By: gpt-6.2-sol\nSESSION-ID: p-1\nXIRP-SESSION-ID: x-1' ]]; check "handoff-author reads the Pi session ID" || printf '       %s\n' "($a1)"
-  a2="$(env -i PATH="$PATH" "$AUTH" --tool Pi --model gpt-6.2-sol 2>/dev/null)"
-  [[ "$a2" == $'Co-Authored-By: Pi\nAI-Assisted-By: gpt-6.2-sol\nSESSION-ID: null\nXIRP-SESSION-ID: null' ]]; check "handoff-author writes null for missing Pi and Xirp IDs" || printf '       %s\n' "($a2)"
+  # 4.2 (simplify-post-format-and-trailers 6.2): no handoff-author script for Pi either
+  [[ ! -e "$SKILL/scripts/handoff-author" ]]; check "no handoff-author is shipped for a Pi role"
 
   # 5.1 routing compares Pi records with the template
   pi_impl_template() { local l="$1/.agent-handoff/add-export/loop.yaml" kv; for kv in harness=pi provider=openai-codex model=gpt-6.2-sol effort=high billing=subscription name=pi-impl prompt=x; do lset "$l" "implement_template.${kv%%=*}" "${kv#*=}"; done; }

@@ -542,7 +542,7 @@ done
 require_text "$COMMIT_SKILL" 'You MUST NOT guess attribution from environment variables' "writer keeps the environment-variable prohibition"
 require_text "$ORCHESTRATOR" 'MUST NOT use documentation lookup, environment variables, or Git history' "coordinator keeps the environment-variable prohibition"
 require_text "$COMMIT_SKILL" 'such as `Codex`, `Claude Code`, or `Pi`' "writer names Pi as a tool_name"
-require_text "$COMMIT_SKILL" '| `Pi` | `Co-Authored-By: Pi` (no email) |' "writer maps Pi without an email"
+require_text "$COMMIT_SKILL" "every other tool, including Pi, is written by name alone" "writer maps Pi without an email"
 require_text "$COMMIT_SKILL" 'In any Pi session, `tool_name` is `Pi`' "standalone writer in Pi resolves tool_name itself"
 require_text "$ORCHESTRATOR" '`Antigravity`, or `Pi`' "coordinator lists Pi as a root-session tool"
 forbid_text "$COMMIT_AGENT" 'PI_MODEL' "Claude commit agent does not read PI_MODEL"
@@ -604,13 +604,55 @@ rm -rf "$RT"
 wc20="$(sed -n '/^### WC-20 /,/^### /p' "$ROOT/tests/acceptance/git-commit-writer.md")"
 grep -qF 'Committed-By: git-commit-writer (gpt-6-luna)' <<<"$wc20" && ! grep -qF '訊息尾端只有 `Co-Authored-By: Pi`' <<<"$wc20" \
   && ok "WC-20 expects Committed-By with the subagent's model" || bad "WC-20 expects Committed-By with the subagent's model"
-for t in 'Issue agent 不知道自己的模型'; do
+for t in '呼叫端沒給 model'; do
   grep -E '^### GI-[0-9]+' "$ROOT/tests/acceptance/github-issue.md" | grep -qF -- "$t" && ok "github-issue case for '$t'" || bad "github-issue case for '$t'"
 done
 
-printf '\ndelegated PR writes add Posted-By (2.5)\n'
-require_text "$ORCHESTRATOR" '`Posted-By`' "openspec-commit says the PR agent adds its own Posted-By"
-require_text "$ROOT/template/common/skills/change-review/SKILL.md" 'adds its own `Posted-By`' "change-review says the PR agent adds its own Posted-By"
+printf '\ndelegated PR writes carry the caller tool and model (simplify-post-format-and-trailers 2.1)\n'
+for f in "$ORCHESTRATOR" "$ROOT/template/common/skills/change-review/SKILL.md"; do
+  dp="$(grep -A4 -F 'github-pr-agent`' "$f")"
+  grep -qF 'own `tool` and `model`' <<<"$dp" && ok "$(basename "$(dirname "$f")") passes its own tool and model" \
+    || bad "$(basename "$(dirname "$f")") passes its own tool and model"
+  grep -qE 'Posted-By|session ID|Author' <<<"$dp" && bad "$(basename "$(dirname "$f")") delegation names no Posted-By, session ID or Author" \
+    || ok "$(basename "$(dirname "$f")") delegation names no Posted-By, session ID or Author"
+done
+for t in 'OC-37' 'OC-42'; do
+  sed -n "/^### $t /,/^### /p" "$ROOT/tests/acceptance/openspec-commit.md" | grep -qF '`tool`' && ok "$t passes the finish session's tool" || bad "$t passes the finish session's tool"
+done
+fi
+
+# ── simplify-post-format-and-trailers ────────────────────────────────────────
+# Maps to openspec/changes/simplify-post-format-and-trailers specs/git-commit-writer.
+if run_section trailers; then
+printf '\ncommit path uses the repository trailer override (1.3)\n'
+for f in "$COMMIT_SKILL" "$COMMIT_AGENT" "$CODEX_COMMIT_AGENT"; do
+  b="$(basename "$f")"
+  require_text "$f" 'docs/agent-trailers.md' "$b names the override file"
+  require_text "$f" 'Trailer order: `Refs:`' "$b states the trailer order"
+  require_text "$f" 'an invalid override never blocks the commit' "$b never blocks on an invalid override"
+done
+for f in "$COMMIT_AGENT" "$CODEX_COMMIT_AGENT"; do
+  b="$(basename "$f")"
+  for t in 'exactly one `Co-Authored-By` line' 'exactly one `AI-Assisted-By` line' 'literal `Key: value`' \
+           'in any letter case' 'falls back to the default two lines' 'one `Committed-By` line after the last of them'; do
+    require_text "$f" "$t" "$b states override rule '$t'"
+  done
+done
+require_text "$COMMIT_SKILL" 'A root-session commit adds no `Committed-By`' "portable skill: root commit has no Committed-By with an override"
+printf '\nreference evidence reads both post formats (3.3)\n'
+for f in "$COMMIT_SKILL" "$COMMIT_AGENT" "$CODEX_COMMIT_AGENT" "$ORCHESTRATOR"; do
+  b="$(basename "$(dirname "$f")")/$(basename "$f")"
+  for t in '`- Refs #N`' 'Handoff `openspec-change`, `issue`, or `pull-request`' 'Dependencies entries'; do
+    require_text "$f" "$t" "$b names reference evidence '$t'"
+  done
+done
+for t in 'Refs 行' '舊格式 PR 的 issue' 'Dependencies 的 Issue' '本地完成不查 GitHub'; do
+  grep -E '^### WC-[0-9]+' "$ROOT/tests/acceptance/git-commit-writer.md" | grep -qF -- "$t" && ok "writer case for '$t'" || bad "writer case for '$t'"
+  grep -E '^### OC-[0-9]+' "$ROOT/tests/acceptance/openspec-commit.md" | grep -qF -- "$t" && ok "openspec-commit case for '$t'" || bad "openspec-commit case for '$t'"
+done
+for id in WC-29 WC-30 WC-31; do
+  grep -q "^### $id " "$ROOT/tests/acceptance/git-commit-writer.md" && ok "writer case $id exists" || bad "writer case $id exists"
+done
 fi
 
 printf '\n'

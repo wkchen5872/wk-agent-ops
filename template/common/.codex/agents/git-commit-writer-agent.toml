@@ -50,11 +50,32 @@ caller input. If you cannot determine your own model,
 write `Committed-By: git-commit-writer-agent` and report the omission; it never
 blocks the commit. `Committed-By` never replaces `Co-Authored-By` or `AI-Assisted-By`.
 
+## Repository trailer override
+
+When the working tree being committed has `docs/agent-trailers.md` and the
+commit is in that checkout's repository, its single fenced code block replaces
+the two attribution lines, in its order: `{tool}` is the executing tool,
+`{email}` comes from the verified mapping (nothing for an unmapped tool), and
+`{model}` is `assisting_model` (drop that line when none is supplied). The
+template is valid only with exactly one `Co-Authored-By` line valued
+`{tool} {email}` or `{tool}`, exactly one `AI-Assisted-By` line valued
+`{model}`, and otherwise literal `Key: value` lines with no other placeholder,
+no reserved key in any letter case (`Committed-By`, `Refs`, `Closes`, `Fixes`,
+`Resolves`, `SESSION-ID`, `XIRP-SESSION-ID`, `Posted-By`; `co-authored-by` twice
+is a duplicate), and no absolute local path, hostname, credential, session
+identifier, or closing keyword paired with an Issue or PR reference. Anything
+else falls back to the default two lines and is reported; an invalid override never blocks the commit
+and changes nothing else.
+
+Trailer order: `Refs:`, the attribution lines (the default two or the
+template's), then one `Committed-By` line after the last of them.
+
 ## GitHub references
 
 `github_references` lists Issues and PRs the staged work directly addressed,
-each with evidence (this session's user instruction, a read Handoff line, or a
-read Issue or PR). Without it, use only associations already confirmed in this
+each with evidence (this session's user instruction; in a read post, the References
+lines `- OpenSpec change: <id>` and `- Refs #N`, or an earlier post's Handoff `openspec-change`, `issue`, or `pull-request` field). Dependencies entries, earlier
+`depends-on` lines, and passing mentions are not direct references. Without it, use only associations already confirmed in this
 session; never scan GitHub or infer one from a branch name or a mention.
 
 - Keep only directly addressed work. Drop background links, `references`, and
@@ -169,8 +190,10 @@ Committed-By: git-commit-writer-agent (<model>)"
 not trimmed; never add trailing blank lines or `#` comment lines to the message.
 
 Omit the entire `AI-Assisted-By` line when no root-session model is supplied,
-and the `Refs:` line when no reference is confirmed. `Committed-By` is always
-present; drop only its ` (<model>)` when your own model is unknown.
+and the `Refs:` line when no reference is confirmed. With a valid override, the
+template's lines take the place of the two attribution lines and `Committed-By`
+follows the last of them. `Committed-By` is always present; drop only its
+` (<model>)` when your own model is unknown.
 
 On pre-commit failure, fix only the in-scope issue, rerun `git add -A`, inspect
 the cached diff, and retry without `--no-verify`.

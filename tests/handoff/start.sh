@@ -39,7 +39,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   [[ "$(created)" == 1 ]] && jq -e --arg w "$WT" '.worktreePath==$w and .customName=="claude - impl - add-export" and .agent.agentName=="claude" and .agent.options.model=="opus" and .agent.options.effort=="high"' "$FAKE_XIRP_DIR/create-1.json" >/dev/null; check "only the implementer is opened, with explicit model, effort and pinned name"
   jq -r .goal "$FAKE_XIRP_DIR/create-1.json" 2>/dev/null | grep -q 'openspec-apply-change add-export' && jq -r .goal "$FAKE_XIRP_DIR/create-1.json" | grep -q '.agents/skills/agent-handoff/scripts/handoff-write'; check "implementer prompt is rendered from the template"
   g="$(jq -r .goal "$FAKE_XIRP_DIR/create-1.json" 2>/dev/null)"
-  grep -qF "agent-handoff/scripts/handoff-author --tool 'Claude Code' --model opus" <<<"$g"; check "implementer prompt has it attach the Author block from handoff-author with its tool and template model"
+  grep -qF '啟動時的工具是 Claude Code、範本 model 是 opus' <<<"$g" && grep -qF '依所用 skill 的 trailer 規則' <<<"$g" \
+    && ! grep -qE 'handoff-author|SESSION-ID|## Author|author_file' <<<"$g"; check "implementer prompt names its launch tool and template model and points to the skill's trailer rules" || printf '       %s\n' "($g)"
   [[ -f "$loop" && "$(kv_get "$loop" change)" == add-export && "$(kv_get "$loop" max_rounds)" == 3 && "$(kv_get "$loop" implementer.session)" == sess-1 \
     && "$(kv_get "$loop" implementer.worktree)" == "$WT" && -z "$(kv_get "$loop" reviewer.session)" && "$(kv_get "$loop" finish.trigger)" == ask \
     && "$(kv_get "$loop" finish.delivery)" == local && "$(kv_get "$loop" review_template.model)" == gpt-6.1-sol && "$(kv_get "$loop" finish_template.harness)" == codex \

@@ -12,13 +12,6 @@ Issue #42、Change `add-order-export`。實作初版為 `b2c3d4e`，修正後為
 初版已 commit 與 push，標題為「新增訂單 CSV 匯出」。
 
 ```markdown
-## Handoff
-
-- branch: feature/add-order-export
-- openspec-change: add-order-export
-- issue: https://github.com/acme/widgets/issues/42
-- work-item: WI-20261114-order-export（local-only）
-
 ## Summary
 
 客服逐筆複製資料容易漏項，本次提供依日期區間下載訂單 CSV 的功能。
@@ -33,16 +26,17 @@ Issue #42、Change `add-order-export`。實作初版為 `b2c3d4e`，修正後為
 
 發布版本為 b2c3d4e。日期篩選、空資料與上限測試通過。尚待 Reviewer 獨立檢查權限與實作。
 
+## References
+
+- OpenSpec change: add-order-export
+- Refs #42
+
 ## Next actions
 
 Reviewer 對 b2c3d4e 檢查權限與上述驗收條件。
 
-## Author
-
-Co-Authored-By: Codex
+Co-Authored-By: Codex <noreply@openai.com>
 AI-Assisted-By: gpt-6.1-sol
-SESSION-ID: example-impl-session
-XIRP-SESSION-ID: example-xirp-impl
 ```
 
 ## Review 發現問題
@@ -50,11 +44,6 @@ XIRP-SESSION-ID: example-xirp-impl
 github-pr reply 新增一則 Review 留言。
 
 ```markdown
-## Handoff
-
-- pull-request: https://github.com/acme/widgets/pull/57
-- branch: feature/add-order-export
-
 ## Review
 
 - reviewed-head: b2c3d4e
@@ -74,12 +63,8 @@ github-pr reply 新增一則 Review 留言。
 
 實作者修正 F-01，Push 後回覆修正版本與測試證據，再交回 Reviewer。
 
-## Author
-
-Co-Authored-By: Codex
+Co-Authored-By: Codex <noreply@openai.com>
 AI-Assisted-By: gpt-6.1-sol
-SESSION-ID: example-review-session
-XIRP-SESSION-ID: example-xirp-review
 ```
 
 ## 實作者回覆修正
@@ -87,11 +72,6 @@ XIRP-SESSION-ID: example-xirp-review
 修正版本已 push，既有 Review 留言保留。
 
 ```markdown
-## Handoff
-
-- pull-request: https://github.com/acme/widgets/pull/57
-- branch: feature/add-order-export
-
 ## Changes
 
 ### reviewer-b-r01/F-01
@@ -104,12 +84,8 @@ XIRP-SESSION-ID: example-xirp-review
 
 Reviewer 對 d4e5f6a 複審 F-01 與受影響行為。
 
-## Author
-
-Co-Authored-By: Codex
+Co-Authored-By: Codex <noreply@openai.com>
 AI-Assisted-By: gpt-6.1-sol
-SESSION-ID: example-impl-session
-XIRP-SESSION-ID: example-xirp-impl
 ```
 
 ## 複審通過
@@ -117,11 +93,6 @@ XIRP-SESSION-ID: example-xirp-impl
 遠端 pass 也發到同一 PR。這個結果只涵蓋所列版本與範圍。
 
 ```markdown
-## Handoff
-
-- pull-request: https://github.com/acme/widgets/pull/57
-- branch: feature/add-order-export
-
 ## Review
 
 - reviewed-head: d4e5f6a
@@ -140,12 +111,8 @@ XIRP-SESSION-ID: example-xirp-impl
 
 交由負責人進行交付整理。產生新版本時補上對應差異複審。
 
-## Author
-
-Co-Authored-By: Codex
+Co-Authored-By: Codex <noreply@openai.com>
 AI-Assisted-By: gpt-6.1-sol
-SESSION-ID: example-review-session
-XIRP-SESSION-ID: example-xirp-review
 ```
 
 ## 更新 PR 說明
@@ -153,12 +120,6 @@ XIRP-SESSION-ID: example-xirp-review
 update 修改已授權的正文段落，保留無關人類註記與所有歷史留言。以下為完整的精簡正文。
 
 ```markdown
-## Handoff
-
-- branch: feature/add-order-export
-- openspec-change: add-order-export
-- issue: https://github.com/acme/widgets/issues/42
-
 ## Summary
 
 提供指定日期區間、最多 5,000 筆訂單 CSV 匯出。
@@ -171,50 +132,36 @@ update 修改已授權的正文段落，保留無關人類註記與所有歷史�
 
 發布版本為 d4e5f6a，日期、權限、空資料及上限測試通過。Reviewer 已在 reviewer-b-r02 對該版本回覆 pass。
 
+## References
+
+- OpenSpec change: add-order-export
+- Refs #42
+
 ## Next actions
 
 完成交付整理與最終版本確認後，交由負責人依授權合併。
 
-## Author
-
-Co-Authored-By: Codex
+Co-Authored-By: Codex <noreply@openai.com>
 AI-Assisted-By: gpt-6.1-sol
-SESSION-ID: example-impl-session
-XIRP-SESSION-ID: example-xirp-impl
 ```
 
-## 暫停時的 Checkpoint
+## 暫停時的交接摘要
 
-進行接手摘要，不重貼每輪 Findings 全文。
+以一般的進度回覆寫接手摘要，不重貼每輪 Findings 全文，也沒有另一種回覆類型。
 
 ```markdown
-## Handoff
+## Progress
 
-- pull-request: https://github.com/acme/widgets/pull/57
-- branch: feature/add-order-export
-- openspec-change: add-order-export
-
-## Checkpoint
-
-### Current state
-發布版本為 d4e5f6a，實作複審通過，尚未完成交付整理及合併。
-
-### Confirmed results
-F-01 已複審為 Resolved，證據見 reviewer-b-r02。
-
-### Open questions
-原範圍內無未決事項，額外背景匯出提案見 Issue #63。
+目前狀態：已發布的 head 為 d4e5f6a，實作複審通過，尚未完成交付整理及合併；本機另有尚未 push 的文件修正，遠端讀不到。
+已確認的結果：F-01 已複審為 Resolved，證據見 reviewer-b-r02。
+未決問題：原範圍內無未決事項，額外背景匯出提案見 Issue #63。
 
 ## Next actions
 
 接手者確認目前 head 及後續留言，再完成交付整理。新增 commit 後安排差異複審。
 
-## Author
-
-Co-Authored-By: Codex
+Co-Authored-By: Codex <noreply@openai.com>
 AI-Assisted-By: gpt-6.1-sol
-SESSION-ID: example-impl-session
-XIRP-SESSION-ID: example-xirp-impl
 ```
 
 ## 成功交付的 Closure 回覆
@@ -222,12 +169,6 @@ XIRP-SESSION-ID: example-xirp-impl
 假設 d4e5f6a 已是完成交付整理後的最終受審版本。以 reply 發布摘要，merge 由既有授權流程處理。
 
 ```markdown
-## Handoff
-
-- pull-request: https://github.com/acme/widgets/pull/57
-- branch: feature/add-order-export
-- issue: https://github.com/acme/widgets/issues/42
-
 ## Closure
 
 ### Outcome
@@ -246,12 +187,8 @@ XIRP-SESSION-ID: example-xirp-impl
 
 負責人依授權合併 PR，並核對 Issue #42 的完成條件後另行結案。
 
-## Author
-
-Co-Authored-By: Codex
+Co-Authored-By: Codex <noreply@openai.com>
 AI-Assisted-By: gpt-6.1-sol
-SESSION-ID: example-impl-session
-XIRP-SESSION-ID: example-xirp-impl
 ```
 
 ## 放棄方案的 Closure 回覆
@@ -259,12 +196,6 @@ XIRP-SESSION-ID: example-xirp-impl
 這是與成功合併互斥的替代案例。使用者已授權關閉 PR #57。先發布及回讀摘要，再 close PR。
 
 ```markdown
-## Handoff
-
-- pull-request: https://github.com/acme/widgets/pull/57
-- branch: feature/add-order-export
-- issue: https://github.com/acme/widgets/issues/42
-
 ## Closure
 
 ### Outcome
@@ -283,26 +214,46 @@ Issue #42 仍需完成，由 PR #61 接續。此次不關閉 Issue。
 
 關閉 PR #57，後續 Review 接續於 PR #61。
 
-## Author
-
-Co-Authored-By: Codex
+Co-Authored-By: Codex <noreply@openai.com>
 AI-Assisted-By: gpt-6.1-sol
-SESSION-ID: example-impl-session
-XIRP-SESSION-ID: example-xirp-impl
 ```
 
-## 代發報告的作者來源
+## 代發報告的來源
 
-保留原報告的作者及可公開來源，另列本輪發布者。原作者的工具、模型與 Session 只能取自其明確提供的紀錄。摘要整合多份來源時，以 References 指向來源，避免宣稱單一來源作者完成所有內容。
+轉貼他人撰寫的報告時，連結已核對的來源，trailer 是本輪發布者；不另列原作者，也不寫任何 Session ID。
+原報告的 verdict 與 Finding ID 照原樣。摘要整合多份來源時，以 References 指向來源，避免宣稱單一來源作者完成所有內容。
 
 ```markdown
-## Author
+## Review
 
-原報告作者: @kai，來源為已核對的 Review 報告連結
-Co-Authored-By: Codex
+- reviewed-head: d4e5f6a
+- review-id: reviewer-b-r01
+- result: pass
+
+來源：已核對的 Review 報告連結
+
+## Next actions
+
+等待有權限者決定是否合併。
+
+Co-Authored-By: Codex <noreply@openai.com>
 AI-Assisted-By: gpt-6.1-sol
-SESSION-ID: example-publisher-session
-XIRP-SESSION-ID: null
+```
+
+## 人類、未知 model 與覆寫範本
+
+人類直接發布的回覆沒有 trailer；Agent 只幫忙檢查格式時仍算人類直接發布。Agent 無法確認 model 時只寫
+`Co-Authored-By` 一行。repository 有合格的 `docs/agent-trailers.md`（例如兩行署名加 `Team: platform`）時，
+說明與回覆依範本的順序結尾：
+
+```markdown
+## Next actions
+
+Reviewer 對 `c4d5e6f` 複審。
+
+Co-Authored-By: Claude Code <noreply@anthropic.com>
+AI-Assisted-By: Claude Opus 5.5
+Team: platform
 ```
 
 ## 結案讀回與部分失敗
@@ -312,38 +263,30 @@ XIRP-SESSION-ID: null
 - PR close 成功並回讀 CLOSED，回報摘要 URL 與實際狀態。Issue 仍維持原狀。
 - close 遭拒或結果不明，回報摘要已確認、PR 狀態未確認或仍為 OPEN，查清楚後再接續。
 - 目標已 MERGED，保留實際狀態。若使用者要求補摘要，記錄已合併的證據，不再次 close。
-- 模型未知時省略 `AI-Assisted-By`。原生與 Xirp 管理 ID 各自未知則各自 `null`，回報實際查詢限制。
+- 模型未知時省略 `AI-Assisted-By`，回報省略的行；覆寫範本不合格時回報原因並改用預設兩行。
 
-## Handoff 的其他寫法
+## 關聯的其他寫法
 
-剛建立、只有已發布分支與對話時，Handoff 只有 `branch`，不寫空欄位：
-
-```markdown
-## Handoff
-
-- branch: fix/refund-search
-```
+剛建立、只有已發布分支與對話時，沒有任何關聯行，也不寫「目前尚無關聯」之類的句子。
 
 之後確認了直接處理的 Issue、對應的 Change，以及要等另一張 PR 合併：
 
 ```markdown
-## Handoff
+## References
 
-- branch: fix/refund-search
-- openspec-change: refund-search-latency
-- issue: https://github.com/acme/widgets/issues/44
-- depends-on: https://github.com/acme/widgets/pull/12（合併後才能合併本 PR：需要它引入的 `index_one` 介面）
+- OpenSpec change: refund-search-latency
+- Refs #44
+
+## Dependencies
+
+- https://github.com/acme/widgets/pull/12：合併後才能合併本 PR（需要它引入的 `index_one` 介面）
 ```
 
-`issue` 表示這張 PR 直接處理的工作，不代表 close 時會一起關閉；Issue 的結案由
-`github-issue close` 另行處理。`depends-on` 必須寫出解除條件；只供參考的連結用 `references`。
+`- Refs #44` 表示這張 PR 直接處理的工作，不代表 close 時會一起關閉；Issue 的結案由
+`github-issue close` 另行處理。依賴必須寫出解除條件；只供參考的連結也放 References，但不是直接關聯。
+直接處理的 Issue 在別的 repository 時寫完整 URL：`- Refs https://github.com/acme/platform/issues/3`。
 
-head 在 fork 時保留 owner：
+說明不寫 branch，head 在 fork 時也一樣，PR 頁面會顯示 head 的 owner 與分支。舊說明的 Handoff 區塊
+照原樣保留：其中的 `openspec-change`、`issue`、`pull-request` 仍是已確認的關聯，`branch` 與 `depends-on` 不再被讀取。
 
-```markdown
-## Handoff
-
-- branch: dev1:feature/add-export
-```
-
-舊紀錄的 `SESSION-ID: <id> (xirp)` 與只有工具、模型的 Author 仍可讀，但新的 Author 不再這樣寫。
+舊紀錄的 Author 區塊（含 Session ID、代發或委派紀錄行）照原樣保留，但新貼文只以 trailer 結尾。

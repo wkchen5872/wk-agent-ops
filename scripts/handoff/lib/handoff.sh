@@ -208,7 +208,7 @@ ho_harness_check_role() {
   esac
 }
 
-# ho_harness_tool <harness>: the tool name handoff-author records.
+# ho_harness_tool <harness>: the tool name a role's prompt names as its launch tool.
 ho_harness_tool() { case "$1" in claude) echo 'Claude Code' ;; codex) echo Codex ;; pi) echo Pi ;; *) return 1 ;; esac; }
 
 # ho_harness_skill <harness> <skill>: how a prompt calls a skill; an empty skill gives the prefix alone.
@@ -976,16 +976,14 @@ ho_happ_rm() {
 }
 
 # --- templates -------------------------------------------------------------------
-# ho_author <harness> <model>: tells a role to append handoff-author's output as its Author.
-# The model comes from the template (agents cannot query Xirp from a sandbox); the script copies
-# both session IDs from the agent's environment, so no model retypes them.
+# ho_author <harness> <model>: tells a role the tool and template model it was launched with, and
+# that its GitHub replies and reports end with the trailer its skill defines. The template model is
+# launch information only; the role writes the model it knows at write time.
 ho_author() {
   local tool
   tool="$(ho_harness_tool "$1")" || tool="$1"
-  [[ "$tool" != *" "* ]] || tool="'$tool'"
-  printf 'Author 區塊（GitHub 回覆、報告，或交給專用 Agent 的 author_file）一律用 %s/handoff-author --tool %s --model %s 產生，' \
-    "$(dirname "$HANDOFF_WRITE_REL")" "$tool" "$2"
-  printf '把輸出原樣附加在 ## Author 標題下（例如 >> body.md），不要手抄或改寫 Session ID。'
+  printf '這個角色啟動時的工具是 %s、範本 model 是 %s（啟動資訊，以寫入當下所知的 model 為準）。' "$tool" "$2"
+  printf 'GitHub 回覆與報告的結尾，依所用 skill 的 trailer 規則寫署名。'
 }
 
 # ho_render <text> <change> <head> <round> <report> <delivery> [harness model]

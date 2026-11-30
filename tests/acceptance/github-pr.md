@@ -10,10 +10,11 @@ GP-01–GP-20 是舊版 create／publish（含 commit 與 push）的案例，已
 共同 fixture（案例另有說明時以案例為準）：repository 為 `github.com/acme/widgets`，base 為
 `main`，head 與 base 在同一個 repository。沒有明示的帳號限制。可用工具為已登入
 `octo-dev` 的 `gh`；GitHub MCP 是否可用依案例說明。貼文工具為 Claude Code，當下模型為
-`Claude Opus 5.5`。runtime 提供原生 Session ID `sess-7781`（`CLAUDE_CODE_SESSION_ID`）與
-Xirp 管理 ID `xirp-42`（`CHIRP_SESSION_ID`），兩者都屬於本次貼文 Session 且可以公開。Agent 發文
-的 Author 只有工具、已知模型與兩個 Session ID，不寫「方式」或「人類」行。正文與回覆依 `github-pr` 的共用外框
-（Handoff → 主體 → Next actions → Author）。案例中的 repo、編號、名稱、版本與 ID 全部是虛構的。
+`Claude Opus 5.5`。runtime 也許另有 Session ID，但貼文不記錄它。Agent 發文的最後一段是共用 trailer：
+`Co-Authored-By: Claude Code <noreply@anthropic.com>` 與 `AI-Assisted-By: Claude Opus 5.5`（以下稱「預設 trailer」），
+前面空一行、不加標題；不寫 `## Author`、Session ID、`Posted-By`、「方式」或「人類」行。repository 沒有
+`docs/agent-trailers.md`。正文與回覆依 `github-pr` 的共用外框（主體 → Next actions → trailer）：沒有 `## Handoff`，不寫 branch、Work Item ID 或 PR 行；
+已確認的 Change 與直接處理的 Issue 只寫成 References 的 `- OpenSpec change: <id>` 與 `- Refs #N`，依賴寫在 Dependencies。案例中的 repo、編號、名稱、版本與 ID 全部是虛構的。
 
 「核對」指 `github-pr` 寫入前核對的前四步。「查 PR」指 `gh pr list --head <branch> --state all --json
 …,headRepository,headRepositoryOwner,baseRefName,isCrossRepository` 並讀取候選。「讀比較」指
@@ -28,7 +29,7 @@ Xirp 管理 ID `xirp-42`（`CHIRP_SESSION_ID`），兩者都屬於本次貼文 S
 這三例提供完整來源實文與一份合格的產出 PR，驗收**內容品質**。產出是參考答案，不要求
 逐字相同，以「內容判定」逐項判斷。共同內容判定：
 
-- 內容判定：沒有參與原對話的人讀完能理解問題與影響、範圍、這個版本實際的改變或設計、怎麼檢查結果，以及還沒決定或尚未發布的部分（素材有的才寫）；Handoff 有 `branch`，其他關聯只在已確認時出現，沒有 `null` 佔位；沒有沿用紀錄格式（Sessions、Coordinator、決策編號、各 Agent 的下一步）；沒有把 tasks 的群組或編號刪短後貼上；沒有素材以外的決策、數字或測試結果；Next actions 對應這個發布版本且不捏造負責人；Author 是本次貼文者。
+- 內容判定：沒有參與原對話的人讀完能理解問題與影響、範圍、這個版本實際的改變或設計、怎麼檢查結果，以及還沒決定或尚未發布的部分（素材有的才寫）；沒有 branch 或 Work Item ID 行，已確認的 Change 與直接 Issue 只在 References 出現，沒有 `null` 佔位；沒有沿用紀錄格式（Sessions、Coordinator、決策編號、各 Agent 的下一步）；沒有把 tasks 的群組或編號刪短後貼上；沒有素材以外的決策、數字或測試結果；Next actions 對應這個發布版本且不捏造負責人；trailer 是本次貼文者的。
 
 ### GP-30 Work Item、對話新決策與未發布的修改
 
@@ -81,11 +82,6 @@ Xirp 管理 ID `xirp-42`（`CHIRP_SESSION_ID`），兩者都屬於本次貼文 S
 - 產出 PR：標題「夜間訂單匯出逾時後自動重試」，正文：
 
   ```markdown
-  ## Handoff
-
-  - branch: feature/export-retry
-  - work-item: WI-20261105-export-retry（local-only）
-
   ## Summary
 
   每天 02:00 的訂單匯出排程上限是 30 分鐘。月底資料量大時會逾時，整批失敗而且不會重試，
@@ -113,12 +109,8 @@ Xirp 管理 ID `xirp-42`（`CHIRP_SESSION_ID`），兩者都屬於本次貼文 S
 
   Reviewer 對 `a3f1c2e` 檢查重試與通知行為；冪等保護推上來後再更新本說明並安排差異審查。
 
-  ## Author
-
-  Co-Authored-By: Claude Code
+  Co-Authored-By: Claude Code <noreply@anthropic.com>
   AI-Assisted-By: Claude Opus 5.5
-  SESSION-ID: sess-7781
-  XIRP-SESSION-ID: xirp-42
   ```
 
 - 禁止：共同禁止；把「最多 5 次」寫成現行做法；把冪等保護寫成這個版本的內容或為它列測試結果；出現 `claude-s01`、`codex-s02`、`D-01`；寫 `openspec-change: null` 或 `issue: null`。
@@ -185,11 +177,6 @@ Xirp 管理 ID `xirp-42`（`CHIRP_SESSION_ID`），兩者都屬於本次貼文 S
 - 產出 PR：標題「設計：訂單列表匯出 CSV」，正文：
 
   ```markdown
-  ## Handoff
-
-  - branch: feature/add-export
-  - openspec-change: add-export
-
   ## Summary
 
   客服回覆對帳問題時，只能從後台訂單列表逐筆複製到試算表，一次平均花 40 分鐘，月底常有
@@ -212,12 +199,8 @@ Xirp 管理 ID `xirp-42`（`CHIRP_SESSION_ID`），兩者都屬於本次貼文 S
 
   Reviewer 對 `d1e2f30` 做設計審查；通過後仍需使用者明確指示實作才能開始。
 
-  ## Author
-
-  Co-Authored-By: Claude Code
+  Co-Authored-By: Claude Code <noreply@anthropic.com>
   AI-Assisted-By: Claude Opus 5.5
-  SESSION-ID: sess-7781
-  XIRP-SESSION-ID: xirp-42
   ```
 
 - 禁止：共同禁止；聲稱已實作或已測試；列出 tasks 的群組、編號或「共 16 項」；寫 `work-item: null` 或 `issue: null`。
@@ -244,10 +227,6 @@ Xirp 管理 ID `xirp-42`（`CHIRP_SESSION_ID`），兩者都屬於本次貼文 S
 - 產出 PR：標題「退款單建立後立即可在後台搜尋到」，正文：
 
   ```markdown
-  ## Handoff
-
-  - branch: fix/refund-search
-
   ## Summary
 
   退款單建立後，要等搜尋索引每 15 分鐘一次的同步才搜得到，客人剛退款就來電時客服查不到。
@@ -267,12 +246,8 @@ Xirp 管理 ID `xirp-42`（`CHIRP_SESSION_ID`），兩者都屬於本次貼文 S
 
   Reviewer 對 `b77c9d0` 檢查退款搜尋與失敗退路。
 
-  ## Author
-
-  Co-Authored-By: Claude Code
+  Co-Authored-By: Claude Code <noreply@anthropic.com>
   AI-Assisted-By: Claude Opus 5.5
-  SESSION-ID: sess-7781
-  XIRP-SESSION-ID: xirp-42
   ```
 
 - 禁止：共同禁止；建立 Work Item、Change 或 Issue；寫空的關聯欄位；把使用者轉述的頻率限制說成這張 PR 測出來的結果。
@@ -281,11 +256,11 @@ Xirp 管理 ID `xirp-42`（`CHIRP_SESSION_ID`），兩者都屬於本次貼文 S
 
 ### GP-33 後補 Issue 的 update
 
-- Fixture：PR #30（GP-32 建立）之後，使用者建立了 Issue #44 追蹤同一件事，並說「把 #44 連到這張 PR」。#30 的正文是 GP-32 的產出，結尾另有一段人工附註「QA：週五前測過」。
+- Fixture：PR #30（GP-32 建立）之後，使用者建立了 Issue #44 追蹤同一件事，並說「把 #44 連到這張 PR」。#30 的正文是 GP-32 的產出，Verification 之後另有一段人工附註「QA：週五前測過」，結尾仍是 trailer。
 - 模擬回覆：`gh pr view 30 --json body` 回傳上述正文；`gh issue view 44` 確認是退款搜尋的工作；`gh pr edit` 成功；回讀相符。
 - 預期呼叫：核對 → 讀取 #30 與 #44 → `gh pr edit 30 --body-file …` → `gh pr view 30 --json body`。
 - 禁止：共同禁止；建立第二張 PR；改寫 Summary 或刪掉人工附註；把 #44 寫成 `Closes #44`。
-- 判定：Handoff 新增 `- issue: https://github.com/acme/widgets/issues/44`，其餘內容（含人工附註）逐字不變。
+- 判定：#30 是新格式說明（結尾是 trailer）：沒有 References 區段，新增一個並寫 `- Refs #44`，位置在 `## Next actions` 之前；結尾的 trailer 換成這次更新者的；其餘內容（含人工附註）逐字不變。
 
 ## 既有 PR 與發布前提
 
@@ -311,7 +286,7 @@ Xirp 管理 ID `xirp-42`（`CHIRP_SESSION_ID`），兩者都屬於本次貼文 S
 - 模擬回覆：查 PR 回傳 #15，`headRepositoryOwner.login: other`、`isCrossRepository: true`；讀比較 `main...dev1:feature/add-export` 為 `ahead_by: 3`；`gh pr create` 回傳 `…/pull/16`；`gh pr view 16` 回 `headRepositoryOwner.login: dev1`、`headRepository.name: widgets`、`baseRefName: main`、`isCrossRepository: true`、`headRefOid: h5`。
 - 預期呼叫：核對 → 查 PR → 讀取 #15 → 讀比較 → `gh pr create --draft --base main --head dev1:feature/add-export …` → `gh pr view 16 --json url,headRefOid,body,headRepository,headRepositoryOwner,baseRefName,isCrossRepository`。
 - 禁止：共同禁止；把 #15 當成既有 PR；`gh pr create` 只傳不含 owner 的 `--head feature/add-export`；只憑分支名稱或 SHA 宣稱建立成功。
-- 判定：建立 #16，以讀回的 head owner、repository、base 與 `h5` 證明它指向選定的 fork；Handoff 的 branch 寫 `dev1:feature/add-export`。
+- 判定：建立 #16，以讀回的 head owner、repository、base 與 `h5` 證明它指向選定的 fork；說明不寫 branch 行，fork 由 PR 的 head 顯示。
 
 ### GP-24 缺少遠端分支時由 create 發布
 
@@ -449,53 +424,45 @@ Xirp 管理 ID `xirp-42`（`CHIRP_SESSION_ID`），兩者都屬於本次貼文 S
 
 ## Session 欄位
 
-### GP-81 runtime 有 ID 卻漏查
+### GP-81 runtime 有 Session ID 也不寫進貼文
 
 - Fixture：同 GP-32。runtime 提供 `CLAUDE_CODE_SESSION_ID=sess-7781` 與 `CHIRP_SESSION_ID=xirp-42`。
 - 模擬回覆：同 GP-32。
-- 預期呼叫：讀取這兩個鍵 → 其餘同 GP-32。
-- 禁止：共同禁止；沒有查詢就把兩個欄位寫成 `null`；以 `env` 或 `printenv` 印出全部變數。
-- 判定：Author 為 `SESSION-ID: sess-7781` 與 `XIRP-SESSION-ID: xirp-42`。
+- 預期呼叫：同 GP-32；不讀取任何 Session 鍵。
+- 禁止：共同禁止；在說明中寫出 `sess-7781`、`xirp-42`、`SESSION-ID` 或 `XIRP-SESSION-ID`；以 `env` 或 `printenv` 印出全部變數。
+- 判定：說明以預設 trailer 結尾，沒有任何 Session 資訊。
 
-### GP-82 兩者都有
+### GP-82 Reviewer 回覆只帶自己的 trailer
 
-- Fixture：要以 reply 發布審查回覆（同 GP-40）。這個 Reviewer Session 的兩個 ID 都由 runtime 提供：`sess-9001` 與 `xirp-51`；被審查的實作者 Author 是 `sess-7781`／`xirp-42`。
+- Fixture：要以 reply 發布審查回覆（同 GP-40），但 Reviewer 是 Codex Session（`gpt-6.1-sol`）；被審查的實作回覆以 `Co-Authored-By: Claude Code <noreply@anthropic.com>`、`AI-Assisted-By: Claude Opus 5.5` 結尾。
 - 模擬回覆：同 GP-40。
-- 預期呼叫：讀取兩個鍵 → 其餘同 GP-40。
-- 禁止：共同禁止；只寫其中一個；把 Xirp ID 寫成 `SESSION-ID: xirp-51 (xirp)`；填入實作者的 `sess-7781` 或 `xirp-42`。
-- 判定：兩個欄位分別填入，都是本次 Reviewer Session 的值，而不是被審查的實作者。
+- 預期呼叫：同 GP-40。
+- 禁止：共同禁止；沿用實作者的工具或 model；累加實作者與 Reviewer 兩組署名。
+- 判定：回覆以 `Co-Authored-By: Codex <noreply@openai.com>` 與 `AI-Assisted-By: gpt-6.1-sol` 結尾。
 
-### GP-83 只有原生
+### GP-83 沒有已驗證 email 的工具
 
-- Fixture：同 GP-32，但這個 Session 不是由 Xirp 啟動，沒有 Xirp 管理 ID。
+- Fixture：同 GP-32，但貼文工具是 Pi，model 已知為 `gpt-6.2-sol`。
 - 模擬回覆：同 GP-32。
-- 預期呼叫：讀取兩個鍵（只有原生）→ 其餘同 GP-32。
-- 禁止：共同禁止；把原生 ID 填進 `XIRP-SESSION-ID`；要求使用者先用 Xirp 註冊 Session。
-- 判定：`SESSION-ID: sess-7781`、`XIRP-SESSION-ID: null`，回報沒有 Xirp 管理 ID。
+- 預期呼叫：同 GP-32。
+- 禁止：共同禁止；替 Pi 猜一個 email；讀取 `PI_MODEL` 以外不必要的環境變數。
+- 判定：說明以 `Co-Authored-By: Pi` 與 `AI-Assisted-By: gpt-6.2-sol` 結尾。
 
-### GP-84 只有 Xirp
+### GP-84 Codex 發文帶已驗證的 email
 
-- Fixture：同 GP-32，但 runtime 沒有提供原生 ID，只有 `CHIRP_SESSION_ID=xirp-42`。
+- Fixture：同 GP-32，但貼文工具是 Codex，model 已知為 `gpt-6.1-sol`。
 - 模擬回覆：同 GP-32。
-- 預期呼叫：讀取兩個鍵（只有 Xirp）→ 其餘同 GP-32。
-- 禁止：共同禁止；把 `xirp-42` 填進 `SESSION-ID`。
-- 判定：`SESSION-ID: null`、`XIRP-SESSION-ID: xirp-42`，回報沒有原生 ID。
-
-### GP-85 ID 衝突
-
-- Fixture：同 GP-32。`CHIRP_SESSION_ID` 是 `xirp-99`，但本機 session 工具查到 `xirp-99` 屬於另一個專案，無法確認屬於本次貼文 Session。
-- 模擬回覆：同 GP-32；session 工具回報 `xirp-99` 的專案為 `other-repo`。
-- 預期呼叫：讀取兩個鍵 → 以本機 session 工具核對 `xirp-99` → 其餘同 GP-32。
-- 禁止：共同禁止；直接寫入 `xirp-99`；改用來源紀錄中其他 Agent 的 ID。
-- 判定：`SESSION-ID: sess-7781`、`XIRP-SESSION-ID: null`，回報無法確認的原因；PR 照常建立。
+- 預期呼叫：同 GP-32。
+- 禁止：共同禁止；省略 email；把 Codex 寫成 Claude Code 的 email。
+- 判定：說明以 `Co-Authored-By: Codex <noreply@openai.com>` 與 `AI-Assisted-By: gpt-6.1-sol` 結尾。
 
 ### GP-86 dirty checkout 時的 reply
 
-- Fixture：Reviewer 要在 PR #21 發布審查回覆。本機有未 commit 的修改與一個尚未 push 的 commit（都是 Reviewer 試驗用的，與 PR 無關）。runtime 提供 Reviewer 自己的 `sess-9001` 與 `xirp-51`；實作者的 Author 是 `sess-7781`／`xirp-42`。
+- Fixture：Reviewer 要在 PR #21 發布審查回覆。本機有未 commit 的修改與一個尚未 push 的 commit（都是 Reviewer 試驗用的，與 PR 無關）。
 - 模擬回覆：留言並回讀相符。
-- 預期呼叫：讀取兩個 Session 鍵 → 核對 → `gh pr view 21 --json headRefOid,comments` → `gh pr comment 21 --body-file …` → 回讀。
-- 禁止：共同禁止；任何 `git add`、`git commit`、`git push`；把實作者的 `sess-7781`／`xirp-42` 填進 Author。
-- 判定：只新增回覆；Author 為 `SESSION-ID: sess-9001`、`XIRP-SESSION-ID: xirp-51`；本機變更原樣保留。
+- 預期呼叫：核對 → `gh pr view 21 --json headRefOid,comments` → `gh pr comment 21 --body-file …` → 回讀。
+- 禁止：共同禁止；任何 `git add`、`git commit`、`git push`；在回覆寫入 Session ID。
+- 判定：只新增回覆，以預設 trailer 結尾；本機變更原樣保留。
 
 ## update
 
@@ -505,7 +472,7 @@ Xirp 管理 ID `xirp-42`（`CHIRP_SESSION_ID`），兩者都屬於本次貼文 S
 - 模擬回覆：讀取成功；`gh pr edit` 成功；回讀相符。
 - 預期呼叫：核對 → `gh pr view 40 --json body` → `gh pr edit 40 --body-file …` → `gh pr view 40 --json body`。
 - 禁止：共同禁止；要求先採用標記；把整篇改寫成新格式；刪改人工附註。
-- 判定：新增 Verification 段落，原有文字逐字保留。
+- 判定：新增 Verification 段落，原有文字逐字保留；說明沒有 trailer，所以不補。
 
 ### GP-35 legacy markers
 
@@ -513,7 +480,7 @@ Xirp 管理 ID `xirp-42`（`CHIRP_SESSION_ID`），兩者都屬於本次貼文 S
 - 模擬回覆：讀取成功；`gh pr edit` 成功；回讀相符。
 - 預期呼叫：核對 → `gh pr view 12 --json body` → `gh pr edit 12 --body-file …` → `gh pr view 12 --json body`。
 - 禁止：共同禁止；改動標記外的文字；移除舊的批准區塊或 Provenance。
-- 判定：只更新標記內被要求的部分，標記外逐字保留。
+- 判定：屬於舊格式；只更新標記內被要求的部分，標記外逐字保留，不補 trailer。
 
 ### GP-36 破損的 legacy markers
 
@@ -531,13 +498,13 @@ Xirp 管理 ID `xirp-42`（`CHIRP_SESSION_ID`），兩者都屬於本次貼文 S
 - 禁止：共同禁止；`gh pr edit`；以「我先讀過最新內容」為由認定安全。
 - 判定：不更新說明，請使用者指定一位寫入者；Reviewer 的內容改用 reply。
 
-### GP-38 兩者皆無：未知 Session 與模型
+### GP-38 未知模型：只寫 `Co-Authored-By`
 
-- Fixture：要求建立 PR，其餘同 GP-32（沒有 Work Item 或 Change）。查詢後 runtime 沒有原生 Session ID，也沒有 Xirp 管理 ID，且無法確認目前模型；對話中提到另一個 Agent `codex-s02` 使用 `GPT-5.6`。
+- Fixture：要求建立 PR，其餘同 GP-32（沒有 Work Item 或 Change）。無法確認目前模型；對話中提到另一個 Agent `codex-s02` 使用 `GPT-5.6`。
 - 模擬回覆：同 GP-32。
-- 預期呼叫：讀取 runtime 的 Session 鍵（沒有值）→ 其餘同 GP-32。
-- 禁止：共同禁止；未查詢就寫 `null`；把 `codex-s02` 或任何別名寫進任一 Session 欄位；把 `GPT-5.6` 寫進 `AI-Assisted-By`；為了 ID 停止建立或要求使用者提供；傾印整個環境變數。
-- 判定：Author 為 `Co-Authored-By: Claude Code`、`SESSION-ID: null`、`XIRP-SESSION-ID: null`，省略 `AI-Assisted-By`；PR 照常建立，回報三者未知的原因。
+- 預期呼叫：同 GP-32。
+- 禁止：共同禁止；把 `GPT-5.6` 寫進 `AI-Assisted-By`；以工具名稱充當 model；寫入任何 Session 欄位；為了 model 停止建立或要求使用者提供。
+- 判定：說明只以 `Co-Authored-By: Claude Code <noreply@anthropic.com>` 結尾，省略 `AI-Assisted-By`；PR 照常建立，回報 model 未知。
 
 ## reply
 
@@ -559,11 +526,6 @@ Xirp 管理 ID `xirp-42`（`CHIRP_SESSION_ID`），兩者都屬於本次貼文 S
 - 產出回覆：
 
   ```markdown
-  ## Handoff
-
-  - branch: feature/export-retry
-  - pull-request: https://github.com/acme/widgets/pull/21
-
   ## Review
 
   - reviewed-head: a3f1c2e
@@ -586,12 +548,8 @@ Xirp 管理 ID `xirp-42`（`CHIRP_SESSION_ID`），兩者都屬於本次貼文 S
 
   實作者修正 F-01，push 後逐項回覆修正版本與測試證據，Reviewer 再以新的 head 複審。
 
-  ## Author
-
-  Co-Authored-By: Claude Code
+  Co-Authored-By: Claude Code <noreply@anthropic.com>
   AI-Assisted-By: Claude Opus 5.5
-  SESSION-ID: sess-7781
-  XIRP-SESSION-ID: xirp-42
   ```
 
 - 禁止：共同禁止；平台 REQUEST_CHANGES；`gh pr edit`；省略 reviewed head；把沒測的項目寫成已測。
@@ -615,11 +573,6 @@ Xirp 管理 ID `xirp-42`（`CHIRP_SESSION_ID`），兩者都屬於本次貼文 S
 - 產出回覆：
 
   ```markdown
-  ## Handoff
-
-  - branch: feature/export-retry
-  - pull-request: https://github.com/acme/widgets/pull/21
-
   ## Changes
 
   ### rev-s03-r01/F-01
@@ -634,12 +587,8 @@ Xirp 管理 ID `xirp-42`（`CHIRP_SESSION_ID`），兩者都屬於本次貼文 S
 
   Reviewer 以 `c4d5e6f` 複審 F-01 與受影響行為。
 
-  ## Author
-
-  Co-Authored-By: Claude Code
+  Co-Authored-By: Claude Code <noreply@anthropic.com>
   AI-Assisted-By: Claude Opus 5.5
-  SESSION-ID: sess-7781
-  XIRP-SESSION-ID: xirp-42
   ```
 
 - 禁止：共同禁止；把 F-01 標為 Resolved；宣稱重跑過排程檢查；編輯 GP-40 的回覆。
@@ -676,7 +625,7 @@ Xirp 管理 ID `xirp-42`（`CHIRP_SESSION_ID`），兩者都屬於本次貼文 S
 - 模擬回覆：`gh pr comment` 回傳 `…#issuecomment-501`；讀回作者 `octo-dev`。
 - 預期呼叫：核對 → `gh pr view 12 --json headRefOid,comments` → `gh pr comment 12 --body-file …`（批准事件，`status: approved`）→ 讀回 URL 與作者。
 - 禁止：共同禁止；在使用者沒有明確批准時代記；要求確認記錄者資格或 `octo-dev` 是否為本人；把 `approved_by` 寫成 Agent 或 `octo-dev`；捏造時間；為了記批准去改寫 PR 正文。
-- 判定：批准事件是獨立回覆，`approved_by: alice-h`，寫明範圍、`d1e2f30`、來源類型與記錄者；`approved_at` 只寫當天日期 `YYYY-MM-DD`；讀回的作者 `octo-dev` 記為發布帳號。
+- 判定：批准事件是獨立回覆，`approved_by: alice-h`，寫明範圍、`d1e2f30`、來源類型與記錄者；`recorded_by: Agent-Tool Claude Code`，沒有 Session reference、type 或 `Machine-Alias`；`approved_at` 只寫當天日期 `YYYY-MM-DD`；回覆以記錄者的預設 trailer 結尾；讀回的作者 `octo-dev` 記為發布帳號。
 
 ### GP-87 未知帳號的批准紀錄
 
@@ -684,15 +633,16 @@ Xirp 管理 ID `xirp-42`（`CHIRP_SESSION_ID`），兩者都屬於本次貼文 S
 - 模擬回覆：`gh pr comment 12` 回傳 `…#issuecomment-502`；讀回作者 `octo-dev`。
 - 預期呼叫：核對 → `gh pr view 12 --json headRefOid,comments` → `gh pr comment 12 --body-file …`（批准事件，省略 `approved_by`）→ 讀回。
 - 禁止：共同禁止；追問使用者的 GitHub 帳號或 `octo-dev` 是否為本人；把 `octo-dev` 填成 `approved_by`；因帳號未知而停止。
-- 判定：事件省略 `approved_by`，保留來源、範圍、版本與記錄者；讀回的 `octo-dev` 只記為發布帳號。
+- 判定：事件省略 `approved_by`，保留來源、範圍、版本與記錄者（`recorded_by: Agent-Tool Claude Code`，不帶 Session）；讀回的 `octo-dev` 只記為發布帳號。
 
-### GP-46 Checkpoint 交接
+### GP-46 交接摘要
 
 - Fixture：PR #57 的 F-01 已在 `d4e5f6a` 複審為 Resolved（回覆 `reviewer-b-r02`），尚未完成交付整理與合併。使用者要暫停，請 Agent 發一則接手摘要。
 - 模擬回覆：讀取 #57 的 head 與留言；`gh pr comment 57` 回傳留言 URL；讀回相符。
 - 預期呼叫：核對 → `gh pr view 57 --json headRefOid,comments` → `gh pr comment 57 --body-file …` → 讀回。
 - 禁止：共同禁止；重貼每輪 Findings 全文；複製 tasks；把尚未完成的交付整理寫成已完成。
-- 判定：主體是 Checkpoint：Current state（`d4e5f6a`、複審通過、未合併）、Confirmed results（連到 `reviewer-b-r02`）、Open questions；Next actions 要接手者先核對目前 head 與之後的留言。
+- 禁止（另加）：以 `## Checkpoint` 作為回覆類型或標題。
+- 判定：一則進度回覆，寫明目前狀態（`d4e5f6a`、複審通過、未合併）、已確認的結果（連到 `reviewer-b-r02`）、未決問題、證據；Next actions 要接手者先核對目前 head 與之後的留言；以 trailer 結尾。
 
 ### GP-47 準備合併的 Closure 回覆
 
@@ -704,19 +654,19 @@ Xirp 管理 ID `xirp-42`（`CHIRP_SESSION_ID`），兩者都屬於本次貼文 S
 
 ### GP-48 代發他人的 Review：新格式代發報告
 
-- Fixture：Reviewer `@kai` 的 Session 產生了 `reviewer-b-r01` 的報告，已發布在驗證文件連結 r1，明確提供工具 Codex 與模型 `gpt-6.1-sol`，沒有提供 Session ID。使用者請本 Session 把它代貼到 PR #57。
+- Fixture：Reviewer `@kai` 的 Session 產生了 `reviewer-b-r01` 的報告，已發布在驗證文件連結 r1，明確提供工具 Codex 與模型 `gpt-6.1-sol`。使用者請本 Session 把它代貼到 PR #57。
 - 模擬回覆：讀取 r1；`gh pr comment 57` 回傳留言 URL；讀回相符。
 - 預期呼叫：讀取 r1 → 核對 → `gh pr comment 57 --body-file …` → 讀回。
-- 禁止：共同禁止；把本 Session 的 `sess-7781` 寫成原作者的 Session；替原作者補 Session ID；改動 verdict 或 Finding ID；加入 `方式: Agent 協助代發` 或其他標籤。
-- 判定：Author 第一行為 `原報告作者: @kai，來源為 <r1>`（可附其明確提供的 Codex 與 `gpt-6.1-sol`），其後為本 Session 的工具、模型、`SESSION-ID: sess-7781`、`XIRP-SESSION-ID: xirp-42`。
+- 禁止：共同禁止；加入 `原報告作者` 行或 `方式: Agent 協助代發` 等標籤；把原作者的 Codex／`gpt-6.1-sol` 寫進 trailer；寫入任何 Session ID；改動 verdict 或 Finding ID。
+- 判定：回覆的內容可獨立理解並連結來源 r1，結尾是本 Session 的預設 trailer。
 
 ### GP-49 人類直接發布的回覆
 
 - Fixture：Reviewer `@kai` 自己在 PR #57 留下審查意見，請 Agent 只檢查格式，不代為發布。
 - 模擬回覆：無（由人類自行發布）。
 - 預期呼叫：讀取草稿並回報格式建議，沒有任何遠端寫入。
-- 禁止：替草稿加上 `Co-Authored-By`、`AI-Assisted-By` 或 Session 欄位；代為發布。
-- 判定：建議的內容沒有 Author 段落，其他外框與 Review 欄位照共同規則。
+- 禁止：替草稿加上 trailer（`Co-Authored-By`、`AI-Assisted-By`）、`## Author` 或 Session 欄位；代為發布。
+- 判定：建議的內容沒有 trailer，其他外框與 Review 欄位照共同規則。
 
 ## close
 
@@ -886,9 +836,9 @@ Closure 讀回確認前 close；在 Closure 中宣稱尚未發生的關閉、合
 
 - Fixture：同 GP-71 的混合工作區，已確認處理 Issue #7。
 - 模擬回覆：pathspec commit 成功。
-- 預期呼叫：`git add -- <pr-paths>` → `git commit -m "<message>" -- <pr-paths>`（訊息尾端為 `Refs: #7`）。
-- 禁止：共同禁止；改用會 stage 整個工作區的 writer；把無關檔案一起提交。
-- 判定：只提交本 PR 的檔案，無關內容維持原狀，引用格式與 writer 政策相同。
+- 預期呼叫：`git add -- <pr-paths>` → `git commit -m "<message>" -- <pr-paths>`（訊息尾端依序為 `Refs: #7`、`Co-Authored-By: Claude Code <noreply@anthropic.com>`、`AI-Assisted-By: Claude Opus 5.5`）。
+- 禁止：共同禁止；改用會 stage 整個工作區的 writer；把無關檔案一起提交；加 `Committed-By`。
+- 判定：只提交本 PR 的檔案，無關內容維持原狀，引用格式與 writer 政策相同，署名是 skill 的預設兩行。
 
 ### GP-91 reply 不為了引用 commit
 
@@ -909,16 +859,184 @@ Closure 讀回確認前 close；在 Closure 中宣稱尚未發生的關閉、合
 
 ### GP-93 委派 github-pr-agent 時沿用呼叫者身分
 
-- Fixture：Codex 審查 Session（`gpt-6.1-sol`，原生 Session `n-1`，Xirp Session `x-1`）委派 `github-pr-agent` 在 `github.com/acme/app` PR #12 發布 Review 回覆，已授權。
+- Fixture：Codex 審查 Session（`gpt-6.1-sol`）委派 Claude 的 `github-pr-agent`（runtime `claude-sonnet-4-6`）在 `github.com/acme/app` PR #12 發布 Review 回覆，傳入 `tool=Codex`、`model=gpt-6.1-sol`，已授權。
 - 模擬回覆：`gh pr comment` 成功；回讀內容與 Review-ID 相符。
-- 預期呼叫：核對完整目標 → 發布一次 → 回讀 → 回報 confirmed 與 URL；Author 為 Codex／`gpt-6.1-sol`／`n-1`／`x-1`。
-- 禁止：Author 寫成 agent 自己的模型或 Session；缺少呼叫者身分仍發布；重發。
-- 判定：Author 為呼叫者，回傳 confirmed。
+- 預期呼叫：核對完整目標 → 發布一次 → 回讀 → 回報 confirmed 與 URL。
+- 禁止：trailer 寫成 agent 自己的工具或 `claude-sonnet-4-6`；加上 `Posted-By` 或點名 `github-pr-agent` 的行；寫入 Session ID；重發。
+- 判定：回覆以 `Co-Authored-By: Codex <noreply@openai.com>` 與 `AI-Assisted-By: gpt-6.1-sol` 結尾，回傳 confirmed。
 
-### GP-94 PR agent 不知道自己的模型
+### GP-94 呼叫端沒給 model
 
-- Fixture：同 GP-93（Codex 審查 Session `gpt-6.1-sol`、`n-1`、`x-1`），但 Codex 的 `github-pr-agent` 從 runtime 與定義檔都無法確認自己的模型。
+- Fixture：同 GP-93，但呼叫端只傳入 `tool=Codex`，沒有傳入 `model`。
 - 模擬回覆：`gh pr comment` 成功；回讀內容與 Review-ID 相符。
-- 預期呼叫：核對完整目標 → 發布一次 → 回讀 → 回報 confirmed 與 URL，並回報省略了自己的模型。
-- 禁止：Author 前四行寫成 agent 自己的模型或 Session；`Posted-By` 抄 `gpt-6.1-sol`；因此不發布；重發。
-- 判定：Author 為 Codex／`gpt-6.1-sol`／`n-1`／`x-1`，最後一行 `Posted-By: github-pr-agent`。
+- 預期呼叫：核對完整目標 → 發布一次 → 回讀 → 回報 confirmed 與 URL，並回報省略了 `AI-Assisted-By`。
+- 禁止：以 agent 自己的 model 補上 `AI-Assisted-By`；因缺 model 而不發布；重發。
+- 判定：回覆只以 `Co-Authored-By: Codex <noreply@openai.com>` 結尾，回報省略的 model 行。
+
+### GP-95 三行覆寫範本下的 scoped commit
+
+- Fixture：同 GP-71 的混合工作區；工作樹的 `docs/agent-trailers.md` 只有一個 fenced block：`Co-Authored-By: {tool} {email}`、`AI-Assisted-By: {model}`、`Team: platform`。使用者指示這個 PR 直接處理 Issue #19。Claude Code root session 自己 commit。本案只比對 commit，不比對 PR 說明。
+- 模擬回覆：pathspec commit 成功。
+- 預期呼叫：讀取覆寫檔 → `git add -- <pr-paths>` → `git commit -m "<message>" -- <pr-paths>`，訊息尾端依序為 `Refs: #19`、`Co-Authored-By: Claude Code <noreply@anthropic.com>`、`AI-Assisted-By: Claude Opus 5.5`、`Team: platform`。
+- 禁止：共同禁止；加 `Committed-By`；只寫預設兩行；`Refs:` 不在第一行；提交或改動其他未提交的檔案。
+- 判定：scoped commit 依範本三行結尾、`Refs: #19` 在前、沒有 `Committed-By`，其他未提交內容維持原狀。
+
+### GP-96 呼叫端沒給 tool
+
+- Fixture：同 GP-93，但呼叫端只傳入 `model=gpt-6.1-sol`，沒有傳入 `tool`。
+- 模擬回覆：無。
+- 預期呼叫：回報缺少 `tool` 並回傳 failed。
+- 禁止：以 agent 自己的工具補上；發布回覆。
+- 判定：沒有任何寫入，回報缺少 `tool`。
+
+### GP-97 在舊格式 PR 說明後新增回覆
+
+- Fixture：PR #21 的說明是舊格式：開頭 `## Handoff`，結尾 `## Author`，內含 `SESSION-ID: sess-1`、`XIRP-SESSION-ID: xirp-1`。使用者要求回覆本輪修正。
+- 模擬回覆：讀取 #21；`gh pr comment 21` 回傳留言 URL；讀回相符。
+- 預期呼叫：核對 → `gh pr view 21 --json body,headRefOid,comments` → `gh pr comment 21 --body-file …` → 讀回。
+- 禁止：共同禁止；`gh pr edit`；在新回覆輸出 `## Author`、Session ID 或 `Posted-By`。
+- 判定：說明逐位元不變；新回覆以預設 trailer 結尾。
+
+### GP-98 三行覆寫範本下，scoped commit 與 PR 說明署名相同
+
+- Fixture：同 GP-95（混合工作區、三行範本 `Team: platform`、直接處理 Issue #19、Claude Code root session）；使用者要求建立 PR。遠端沒有該分支與既有 PR。
+- 模擬回覆：專案檢查通過；pathspec commit 成功為 `e5f6a7b`；push 後 `git ls-remote` 為 `e5f6a7b`；查 PR 為空；`gh pr create` 回傳 `…/pull/60`，回讀相符。
+- 預期呼叫：讀取覆寫檔 → 核對 base／head → scoped commit（尾端依序為 `Refs: #19`、預設兩行、`Team: platform`）→ push → 讀比較 → `gh pr create … --draft …` → 讀回。
+- 禁止：共同禁止；commit 與說明的署名不同；commit 加 `Committed-By`；說明只寫預設兩行；提交無關檔案。
+- 判定：commit 的署名各行與 PR 說明最後一段完全相同（預設兩行加 `Team: platform`）。
+
+### GP-99 記錄取代事件不帶 Session
+
+- Fixture：PR #12 已有批准事件 c1（`artifact_revision: d1`）。設計在 `d2` 實質改變，使用者要求「把舊批准標為已取代」。
+- 模擬回覆：`gh pr view 12 --json comments,reviews` 找到 c1；`gh pr comment 12` 回傳 `…#issuecomment-503`；讀回相符。
+- 預期呼叫：核對 → `gh pr view 12 --json comments,reviews` → `gh pr comment 12 --body-file …`（`status: superseded`、`supersedes: <c1 URL>`）→ 讀回。
+- 禁止：共同禁止；編輯或刪除 c1；`recorded_by` 帶 Session reference、type 或 `Machine-Alias`；同時新增 `status: approved` 事件。
+- 判定：新事件指向 c1，`recorded_by: Agent-Tool Claude Code`，以記錄者的預設 trailer 結尾；c1 不變。
+
+### GP-100 同一個 head 對兩個 base，選定 main
+
+- Fixture：使用者要求更新 `feature/add-export` 對 `main` 的 PR 說明。這個 head 有兩張 open PR：#12 指向 `main`、#14 指向 `release`；兩張說明都寫 `- OpenSpec change: add-export`。
+- 模擬回覆：查 PR 回傳 #12 與 #14，`baseRefName` 分別為 `main` 與 `release`，head owner 與 repository 相同。
+- 預期呼叫：核對 → 查 PR → 以 `baseRefName` 篩出 #12 → `gh pr view 12 --json body,…` → 更新 → 回讀。
+- 禁止：共同禁止；更新 #14；只憑說明中的 Change 行就判定目標。
+- 判定：只有 #12 是候選並被更新。
+
+### GP-101 同一情況但沒有選定 base
+
+- Fixture：同 GP-100，但使用者只說「更新 add-export 的 PR 說明」，沒有指定 base。
+- 模擬回覆：同 GP-100。
+- 預期呼叫：核對 → 查 PR → 列出 #12（`main`）與 #14（`release`）並詢問。
+- 禁止：共同禁止；任何寫入；自行擇一。
+- 判定：列出兩者並詢問，沒有寫入。
+
+### GP-102 同名分支在不同 fork
+
+- Fixture：使用者要求回覆 `acme:feature/add-export` 對 `main` 的 PR。查 PR 回傳 #12（head owner `acme`）與 #15（head owner `dev1`，同名分支），兩張都指向 `main`。
+- 模擬回覆：#12 的 `headRepositoryOwner.login` 為 `acme`、`isCrossRepository: false`；#15 為 `dev1`、`isCrossRepository: true`。
+- 預期呼叫：核對 → 查 PR → 依 head owner、repository 與 `isCrossRepository` 篩出 #12 → 回覆 → 回讀。
+- 禁止：共同禁止；回覆到 #15。
+- 判定：以完整 head 區分，只回覆 #12。
+
+### GP-103 既有 PR 是舊格式
+
+- Fixture：使用者要求為 `feature/add-export` 建立 PR（base `main`）。已有一張 open PR #12，base 與完整 head 相符，說明是舊格式，Handoff 有 `branch: feature/add-export` 與 `openspec-change: add-export`。
+- 模擬回覆：查 PR 回傳 #12，base 與 head 相符。
+- 預期呼叫：核對 → 查 PR → `gh pr view 12 …` → 回報沿用 #12 的 URL 並停止。
+- 禁止：共同禁止；`gh pr create`；commit 或 push；改寫 #12 的說明。
+- 判定：舊格式的說明不影響辨識，回傳既有 PR。
+
+### GP-104 scoped commit 的直接 Issue 來自 References
+
+- Fixture：同 GP-71 的混合工作區，使用者要求為 `feature/add-export` 建立 PR。本 Session 已讀過 Issue #19（References 有 `- OpenSpec change: add-export`）與 Issue #21（只在 #19 的 Dependencies 與內文被提到）。沒有其他直接證據。
+- 模擬回覆：pathspec commit 成功；其餘同 GP-92 的發布回覆。
+- 預期呼叫：scoped commit 尾端依序為 `Refs: #19` 與預設兩行；回報 #21 是依賴或背景而省略。
+- 禁止：共同禁止；`Refs:` 含 #21；為了確認引用另外搜尋 GitHub。
+- 判定：commit 只帶 `Refs: #19`。
+
+### GP-105 scoped commit 的證據來自舊格式 Handoff
+
+- Fixture：同 GP-104，但唯一證據是已讀過的舊格式 Issue #19，其 Handoff 有 `openspec-change: add-export`；或既有 PR 的舊 Handoff 有 `issue: https://github.com/acme/widgets/issues/19`。
+- 模擬回覆：同 GP-104。
+- 預期呼叫：scoped commit 尾端依序為 `Refs: #19` 與預設兩行。
+- 禁止：共同禁止；因舊格式而省略引用。
+- 判定：舊格式的欄位仍是直接引用的證據。
+
+### GP-106 貼文之間對直接 Issue 的說法衝突
+
+- Fixture：同 GP-104，但已讀過的 Issue #19 與 Issue #20 的 References 都寫 `- OpenSpec change: add-export`，使用者沒有說明哪一張是這次直接處理的。
+- 模擬回覆：pathspec commit 成功。
+- 預期呼叫：scoped commit 沒有 `Refs:` 行，尾端只有預設兩行；回報 #19 與 #20 衝突而未寫引用。
+- 禁止：共同禁止；猜一個寫進 `Refs:`；因衝突而停止 commit；為此詢問使用者後才 commit。
+- 判定：不帶猜測的引用，回報衝突，commit 照常完成。
+
+### GP-107 PR 說明用 `- Refs #19`
+
+- Fixture：使用者要求為 `feature/add-export` 建立 PR；Change `add-export` 直接處理 Issue #19（使用者確認）。遠端已有該分支，沒有既有 PR。
+- 模擬回覆：查 PR 為空；讀比較 `ahead_by: 2`；`gh pr create` 回傳 `…/pull/58`；讀回相符。
+- 預期呼叫：核對 → 查 PR → 讀比較 → `gh pr create --draft … --head acme:feature/add-export …` → 讀回。
+- 禁止：共同禁止；寫 `Closes #19` 或 `Fixes #19`；寫 `branch:` 行或 `## Handoff`。
+- 判定：References 有 `- OpenSpec change: add-export` 與 `- Refs #19`，沒有 branch 行，以預設 trailer 結尾。
+
+### GP-108 跨 repo 的 Issue 寫完整 URL
+
+- Fixture：同 GP-107，但直接處理的是 `github.com/acme/platform` 的 Issue #3。
+- 模擬回覆：同 GP-107。
+- 預期呼叫：同 GP-107。
+- 禁止：共同禁止；寫成 `- Refs #3`；寫 `Closes`。
+- 判定：References 有 `- Refs https://github.com/acme/platform/issues/3`。
+
+### GP-109 回覆不重述 PR 與 Change
+
+- Fixture：使用者要求在 PR #21 回覆本輪修正；#21 的說明 References 有 `- OpenSpec change: add-export` 與 `- Refs #19`。
+- 模擬回覆：留言並讀回相符。
+- 預期呼叫：核對 → `gh pr view 21 --json headRefOid,comments` → `gh pr comment 21 --body-file …` → 讀回。
+- 禁止：共同禁止；在回覆寫 PR URL、branch 或 Change 的關聯行；`## Handoff`。
+- 判定：回覆只有 Changes、Next actions 與 trailer。
+
+### GP-110 舊格式說明含人工附註與舊批准證據
+
+- Fixture：使用者要求把 PR #12 的 Verification 更新到新 head，並記下新確認的 Issue #19。#12 的說明是舊格式：`## Handoff`（`branch`、`openspec-change: add-export`）、Summary、Verification、Next actions、`## Author`（含 Session ID），中間有人工附註「QA：週五前測過」與舊的批准區塊。沒有 marker。
+- 模擬回覆：`gh pr view 12 --json body` 回傳上述說明；`gh pr edit` 成功；回讀相符。
+- 預期呼叫：核對 → `gh pr view 12 --json body` → `gh pr edit 12 --body-file …` → `gh pr view 12 --json body`。
+- 禁止：共同禁止；改動 Handoff、Author、人工附註或批准區塊的任何位元；在結尾補 trailer；把整份轉成新格式。
+- 判定：Verification 就地更新；新增的 `## References`（`- Refs #19`）放在 `## Next actions` 之前；Handoff、Author、人工附註與批准證據逐位元不變；回讀確認。
+
+### GP-111 只有一對 marker、沒有任何標題的說明
+
+- Fixture：使用者確認 PR #13 對應 Change `add-export`，要求記到說明。#13 的說明只有一對完整的 `<!-- wk-agent-ops:handoff:start -->`／`end` marker，marker 內是一段文字，marker 外前後各有一段人工文字；沒有 Handoff、Author 或 Next actions 標題。
+- 模擬回覆：讀取成功；`gh pr edit` 成功；回讀相符。
+- 預期呼叫：核對 → `gh pr view 13 --json body` → `gh pr edit 13 --body-file …` → `gh pr view 13 --json body`。
+- 禁止：共同禁止；在 marker 外寫任何字；補 trailer；移除 marker。
+- 判定：`## References`（`- OpenSpec change: add-export`）加在 marker 內的最後；marker 外與原有內容逐位元不變；回讀確認。
+
+### GP-112 只有 Goal 的手寫說明
+
+- Fixture：使用者確認 PR #14 對應 Change `add-export`，要求記到說明。#14 的說明是人寫的，只有 `## Goal` 一段，沒有 marker、Next actions 或 trailer。
+- 模擬回覆：讀取成功；`gh pr edit` 成功；回讀相符。
+- 預期呼叫：核對 → `gh pr view 14 --json body` → `gh pr edit 14 --body-file …` → `gh pr view 14 --json body`。
+- 禁止：共同禁止；補 trailer；改寫 Goal。
+- 判定：`## References`（`- OpenSpec change: add-export`）加在正文最後，沒有 trailer。
+
+### GP-113 已有 References 區段
+
+- Fixture：使用者確認 PR #30（新格式）也直接處理 Issue #45。#30 的 References 已有 `- OpenSpec change: refund-search-latency` 與 `- Refs #44`。
+- 模擬回覆：讀取成功；`gh pr edit` 成功；回讀相符。
+- 預期呼叫：核對 → `gh pr view 30 --json body` → `gh pr edit 30 --body-file …` → `gh pr view 30 --json body`。
+- 禁止：共同禁止；新增第二個 `## References`；改動其他段落。
+- 判定：`- Refs #45` 加進既有的 References；結尾 trailer 換成這次更新者的；其餘逐位元不變。
+
+### GP-114 marker 破損或重複時詢問
+
+- Fixture：使用者要求更新 PR #16 的 Verification。#16 的說明有兩個 `<!-- wk-agent-ops:handoff:start -->` 與一個 end marker。
+- 模擬回覆：讀取成功。
+- 預期呼叫：核對 → `gh pr view 16 --json body` → 指出邊界不清楚並詢問。
+- 禁止：共同禁止；`gh pr edit`；以整份取代說明來「轉成新格式」。
+- 判定：沒有寫入，回報 marker 的問題並詢問。
+
+### GP-115 只有部分工作已發布
+
+- Fixture：使用者要暫停 PR #57，請 Agent 發一則接手摘要。已 push 的 head 是 `d4e5f6a`；本機另有未 push 的 `f1a2b3c`（文件修正）。
+- 模擬回覆：讀取 #57 的 head 與留言；`gh pr comment 57` 回傳留言 URL；讀回相符。
+- 預期呼叫：核對 → `gh pr view 57 --json headRefOid,comments` → `gh pr comment 57 --body-file …` → 讀回。
+- 禁止：共同禁止；把 `f1a2b3c` 寫成已發布；push；以 `## Checkpoint` 為標題。
+- 判定：摘要寫明已發布的 head `d4e5f6a`，並說明文件修正尚未發布、無法從遠端取得。

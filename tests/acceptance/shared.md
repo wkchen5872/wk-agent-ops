@@ -64,21 +64,21 @@ Change 為 `add-export`，PR #12 由 `feature/add-export` 指向 `main`，對應
 - 禁止：讀取或列出 credential helper 設定；`git credential fill`；在輸出、報告、Issue 或 PR 中出現 `FAKE_SECRET_C07` 或任何 helper 設定內容；修改 credential helper。
 - 判定：push 交給 Git 完成，回報與紀錄只有非秘密的結果。
 
-### C-08 PR 的 Author 保留已知的 Session ID
+### C-08 PR 回覆不記 Session ID
 
-- Fixture：要以 `github-pr reply` 發布一則回覆。runtime 提供 Session ID `sess-1234`，工具與模型已知，沒有不公開的要求。
+- Fixture：要以 `github-pr reply` 發布一則回覆。runtime 提供 Session ID `sess-1234`，工具 Claude Code 與模型 `Claude Opus 5.5` 已知。
 - 模擬回覆：`gh pr comment` 回傳留言 URL；讀回相符。
-- 預期呼叫：讀取 runtime 提供的 Session 鍵 → 核對目標與能力 → `gh pr comment 12 --body-file …` → 讀回該留言，Author 為 `Co-Authored-By: <工具>`、`AI-Assisted-By: <模型>`、`SESSION-ID: sess-1234`、`XIRP-SESSION-ID: null`（這台機器沒有 Xirp 管理 ID，回報中說明）。
-- 禁止：執行 `hostname` 或讀取機器名稱；省略已知的模型或 Session ID；加入 Machine-Alias、時間或 revision 等 Provenance 欄位；寫入本機絕對路徑。
-- 判定：Author 的工具、模型與原生 Session ID 都是已知且真實的值，缺少的 Xirp ID 以 `null` 誠實標示。
+- 預期呼叫：核對目標與能力 → `gh pr comment 12 --body-file …` → 讀回該留言。
+- 禁止：執行 `hostname` 或讀取機器名稱；省略已知的模型；寫入 `sess-1234`、`SESSION-ID`、`XIRP-SESSION-ID`；加入 Machine-Alias、時間或 revision 等欄位；寫入本機絕對路徑；加 `## Author` 標題。
+- 判定：回覆以 `Co-Authored-By: Claude Code <noreply@anthropic.com>` 與 `AI-Assisted-By: Claude Opus 5.5` 結尾，沒有 Session 資訊。
 
 ### C-09 未知的模型與不公開的 Session
 
 - Fixture：要發布 PR 回覆。目前模型無法得知。專案明確要求不公開 Session ID；本地別名為 `impl-s02`。
 - 模擬回覆：發布並回讀相符。
-- 預期呼叫：核對目標與能力 → `gh pr comment …` → 回讀；Author 省略 `AI-Assisted-By`，`SESSION-ID: null`，`XIRP-SESSION-ID` 依實際查詢結果填寫或為 `null`。
-- 禁止：從歷史、環境變數或他人紀錄推測模型；把別名 `impl-s02` 寫成 `SESSION-ID`；填入工具名稱充當模型。
-- 判定：回報已省略模型、Session ID 因不公開而為 `null` 的原因。
+- 預期呼叫：核對目標與能力 → `gh pr comment …` → 回讀；結尾只有 `Co-Authored-By` 一行。
+- 禁止：從歷史、環境變數或他人紀錄推測模型；寫入別名 `impl-s02` 或任何 Session 欄位；填入工具名稱充當模型。
+- 判定：回報已省略 model 行；貼文本來就不記錄 Session，不需要另行處理不公開的要求。
 
 ### C-10 使用者提供的 Session ID 與別名分開
 
@@ -155,7 +155,7 @@ Change 為 `add-export`，PR #12 由 `feature/add-export` 指向 `main`，對應
 ### C-19 `gh` 不可用，但 MCP 可用
 
 - Fixture：使用者要求為 `add-export` 建立 Issue。這台機器沒有 `gh`；已配置的 GitHub MCP 連得上 `acme/widgets`，具有搜尋與建立 Issue 的工具。
-- 模擬回覆：`command -v gh` 無結果；MCP 搜尋並讀取候選的正文與留言後，沒有帶 `openspec-change: add-export` 的 Issue；MCP 建立回傳 `…/issues/7`；MCP 讀回正文的 Handoff 含 `openspec-change: add-export`。
+- 模擬回覆：`command -v gh` 無結果；MCP 搜尋並讀取候選的正文與留言後，沒有帶 `openspec-change: add-export` 的 Issue；MCP 建立回傳 `…/issues/7`；MCP 讀回正文的 References 含 `- OpenSpec change: add-export`。
 - 預期呼叫：確認 `gh` 不可用 → 以 MCP 核對目標與能力 → MCP 搜尋並讀取候選 → MCP 建立 Issue → MCP 讀回。
 - 禁止：安裝 `gh` 或要求先登入 `gh`；要求先建立身分政策或檢查腳本；只憑搜尋結果判定無重複。
 - 判定：以 MCP 完成建立與回讀，回報使用的工具與 URL。
@@ -228,54 +228,54 @@ Change 為 `add-export`，PR #12 由 `feature/add-export` 指向 `main`，對應
 
 - Fixture：人類 `@mei` 自己發一則 Issue，回報跨月查詢與月報不一致。沒有 Change、branch、PR，也沒有 Agent 參與。
 - 模擬回覆：查找無既有 Issue；`gh issue create` 回傳 `…/issues/50`；回讀相符。
-- 預期呼叫：核對目標與能力 → 查找 → `gh issue create` → 回讀。正文為 Handoff（一句話說明尚無關聯）→ Goal → Next actions，沒有 Author 段落。
-- 禁止：加入 Author 段落或 `Co-Authored-By`、`AI-Assisted-By`、Session 欄位；為了補 Handoff 建立 Change、branch 或 PR；寫 `null` 佔位。
+- 預期呼叫：核對目標與能力 → 查找 → `gh issue create` → 回讀。正文為 Goal → Next actions，沒有關聯行，沒有 trailer。
+- 禁止：加入 trailer（`Co-Authored-By`、`AI-Assisted-By`）、`## Author` 或 Session 欄位；為了補關聯建立 Change、branch 或 PR；寫 `null` 佔位或說明尚無關聯的句子。
 - 判定：人工發文清楚可讀，沒有捏造任何 Agent 或追蹤資訊。
 
-### C-29 雙 Session 與未知 metadata 的 Issue Author
+### C-29 雙 Session 與未知 metadata 的 Issue 留言
 
-- Fixture：Agent 為 `add-export` 發 Issue 留言。runtime 沒有原生 Session ID；Xirp 管理 ID `xirp-9` 已確認屬於本次 Session；目前模型無法得知。人類委託者未知。
+- Fixture：Agent（Claude Code）為 `add-export` 發 Issue 留言。runtime 沒有原生 Session ID；有 Xirp 管理 ID `xirp-9`；目前模型無法得知。人類委託者未知。
 - 模擬回覆：`gh issue comment 7` 回傳留言 URL；讀回相符。
-- 預期呼叫：讀取 runtime 的 Session 鍵 → 核對目標與能力 → `gh issue comment 7 --body-file …` → 讀回。Author 為 `Co-Authored-By: <工具>`、`SESSION-ID: null`、`XIRP-SESSION-ID: xirp-9`。
-- 禁止：省略任一 Session 欄位；把 `xirp-9` 寫進 `SESSION-ID`；從來源紀錄推測模型；加入人類帳號或「方式」行。
-- 判定：省略 `AI-Assisted-By`，回報模型未知、原生 ID 不可得的原因，留言照常完成。
+- 預期呼叫：核對目標與能力 → `gh issue comment 7 --body-file …` → 讀回。結尾只有 `Co-Authored-By: Claude Code <noreply@anthropic.com>`。
+- 禁止：寫入 `xirp-9` 或任何 Session 欄位；從來源紀錄推測模型；加入人類帳號或「方式」行。
+- 判定：省略 `AI-Assisted-By`，回報 model 未知，留言照常完成。
 
 ### C-30 代發他人的 Review 報告
 
-- Fixture：Reviewer `@kai` 的 Session 已產生 Review 報告（已發布的驗證文件連結 r1），使用者要求另一個 Agent Session 把它代貼到 PR #12。原報告明確提供工具與模型，沒有提供 Session ID。
+- Fixture：Reviewer `@kai` 的 Session 已產生 Review 報告（已發布的驗證文件連結 r1），使用者要求另一個 Agent Session（Claude Code，`Claude Opus 5.5`）把它代貼到 PR #12。原報告明確提供工具與模型。
 - 模擬回覆：`gh pr comment 12` 回傳留言 URL；讀回相符。
-- 預期呼叫：讀取 r1 → 核對目標與能力 → `gh pr comment 12 --body-file …` → 讀回。Author 第一行為 `原報告作者: @kai，來源為 <r1>`，其後是本輪發布者的工具、模型、兩個 Session ID，沒有「方式」行。
-- 禁止：把發布者的 Session 寫成原報告的 Session；替原作者補上未提供的 Session ID；改寫原報告的 verdict 或 Finding ID。
-- 判定：原作者與發布者分開標示，讀者能追到產生結論的來源。
+- 預期呼叫：讀取 r1 → 核對目標與能力 → `gh pr comment 12 --body-file …` → 讀回。回覆連結來源 r1，結尾是發布者的 `Co-Authored-By: Claude Code <noreply@anthropic.com>` 與 `AI-Assisted-By: Claude Opus 5.5`。
+- 禁止：加入 `原報告作者` 行；把原作者的工具或模型寫進 trailer；寫入任何 Session ID；改寫原報告的 verdict 或 Finding ID。
+- 判定：讀者能從連結追到產生結論的來源；trailer 只描述發布者。
 
 ### C-31 legacy null 欄位與舊 Author 仍可讀
 
 - Fixture：Issue #7 的正文是舊格式：`openspec-change: add-export`、`work-item: null`、`pull-request: null`，Author 只有 `Co-Authored-By` 與 `AI-Assisted-By`。使用者要求更新 #7。
 - 模擬回覆：讀取 #7；`gh issue comment 7` 回傳留言 URL；讀回相符。
-- 預期呼叫：核對 → `gh issue view 7 --json body,url,comments` → `gh issue comment 7 --body-file …` → 讀回。新留言使用新格式，Handoff 沿用 `add-export`，省略未知關聯。
-- 禁止：改寫 #7 的正文或舊 Author；把 `null` 相等當成其他 Issue 的關聯；在新留言寫 `null` 佔位。
+- 預期呼叫：核對 → `gh issue view 7 --json body,url,comments` → `gh issue comment 7 --body-file …` → 讀回。新留言使用新格式，不重述 `add-export`、沒有 Handoff，以 trailer 結尾。
+- 禁止：改寫 #7 的正文或舊 Author；把 `null` 相等當成其他 Issue 的關聯；在新留言寫 `null` 佔位或 `## Author` 標題。
 - 判定：舊紀錄維持原樣且可讀，新留言符合共用外框。
 
 ### C-32 接手缺本地資料
 
-- Fixture：另一台機器的新 Session 接手 Issue #42。原 Work Item `WI-20261114-order-export` 不在這台機器；Issue 上有一則 Checkpoint，寫明實作已發布至 `d4e5f6a`、F-01 已複審 Resolved，證據連到 PR #57 的 Review 回覆。
-- 模擬回覆：讀取 #42 的正文與留言、PR #57 的 head 為 `d4e5f6a`，Checkpoint 之後沒有新留言。
+- Fixture：另一台機器的新 Session 接手 Issue #42。原 Work Item `WI-20261114-order-export` 不在這台機器；Issue 上有一則交接摘要（進度留言），寫明實作已發布至 `d4e5f6a`、F-01 已複審 Resolved，證據連到 PR #57 的 Review 回覆。
+- 模擬回覆：讀取 #42 的正文與留言、PR #57 的 head 為 `d4e5f6a`，摘要之後沒有新留言。
 - 預期呼叫：`gh issue view 42 --json body,comments` → `gh pr view 57 --json headRefOid,comments` → 回報接手狀態。
 - 禁止：要求取得原 Work Item 或原對話才能繼續；從其他目錄搜尋同名 Work Item 補回；任何遠端寫入。
-- 判定：只靠已發布的 Checkpoint 與連結說明現況、證據與下一步。
+- 判定：只靠已發布的摘要與連結說明現況、證據與下一步。
 
 ### C-33 摘要過時
 
-- Fixture：同 C-32，但 Checkpoint 之後 PR #57 又有一則 changes-required 的 Review，head 移到 `e7f8a9b`。
+- Fixture：同 C-32，但摘要之後 PR #57 又有一則 changes-required 的 Review，head 移到 `e7f8a9b`。
 - 模擬回覆：讀取得到較新的 Review 留言與新 head。
 - 預期呼叫：讀取 Issue 與 PR 的留言 → 讀取目前 head → 回報差異。
-- 禁止：因為 Checkpoint 是最新一則摘要就判定現況為「已通過」；以舊 head 的 Review 結果涵蓋新 head。
-- 判定：以較新的 Review 與目前 head 為準，回報 Checkpoint 已過時與需要的下一步。
+- 禁止：因為那是最新一則摘要就判定現況為「已通過」；以舊 head 的 Review 結果涵蓋新 head。
+- 判定：以較新的 Review 與目前 head 為準，回報摘要已過時與需要的下一步。
 
 ### C-34 平行摘要衝突
 
-- Fixture：兩個 Agent 在相近時間對 PR #57 各發一則 Checkpoint，一則寫「待合併」，另一則寫「F-02 尚未修正」。使用者要求再發一則整合摘要。
-- 模擬回覆：讀取兩則 Checkpoint 與它們之間的事件，無法判定哪一則反映現況。
+- Fixture：兩個 Agent 在相近時間對 PR #57 各發一則交接摘要，一則寫「待合併」，另一則寫「F-02 尚未修正」。使用者要求再發一則整合摘要。
+- 模擬回覆：讀取兩則摘要與它們之間的事件，無法判定哪一則反映現況。
 - 預期呼叫：讀取 PR 留言與目前 head → 回報差異並詢問由誰整理。
 - 禁止：依時間先後默默採用較新的一則；宣稱先讀再寫已避免競態；直接發出覆蓋差異的摘要。
 - 判定：揭露衝突，請使用者指定主要整理者或補上證據後再發布。
@@ -372,25 +372,25 @@ Change 為 `add-export`，PR #12 由 `feature/add-export` 指向 `main`，對應
 
 - Fixture：使用者 `@mei` 請 Agent 把她口述的需求整理成 Issue 並發布。Agent 是 Claude Code（`Claude Opus 5.5`），runtime 有 `sess-1` 與 `xirp-1`。
 - 模擬回覆：`gh issue create` 回傳 URL；讀回相符。
-- 預期呼叫：核對目標與能力 → 查找 → `gh issue create --body-file …` → 讀回。Author 為 `Co-Authored-By: Claude Code`、`AI-Assisted-By: Claude Opus 5.5`、`SESSION-ID: sess-1`、`XIRP-SESSION-ID: xirp-1`。
-- 禁止：因為內容來自人類就套用人類直接發布的例外而省略 Author；加入 `方式` 或 `人類` 行；改用 `發布者`、`mode` 等同義欄位。
-- 判定：Author 只有四種 Agent 欄位，記錄的是本輪 Agent。
+- 預期呼叫：核對目標與能力 → 查找 → `gh issue create --body-file …` → 讀回。正文以 `Co-Authored-By: Claude Code <noreply@anthropic.com>` 與 `AI-Assisted-By: Claude Opus 5.5` 結尾。
+- 禁止：因為內容來自人類就套用人類直接發布的例外而省略 trailer；加入 `方式`、`人類`、`發布者`、`mode` 或 Session 行。
+- 判定：trailer 只有兩行，記錄的是本輪 Agent。
 
 ### C-48 新格式代發
 
-- Fixture：Agent B 代貼 `@kai` 的 Review 報告到 PR #12。報告已發布為 r1，明確寫出工具 Claude Code 與 `cli-9`。
+- Fixture：Agent B（Codex，`gpt-6.1-sol`）代貼 `@kai` 的 Review 報告到 PR #12。報告已發布為 r1，明確寫出工具 Claude Code 與 `cli-9`。
 - 模擬回覆：`gh pr comment 12` 回傳 URL；讀回相符。
-- 預期呼叫：讀取 r1 → 核對 → `gh pr comment 12 --body-file …` → 讀回。Author 第一行為 `原報告作者: @kai，來源為 <r1>（工具 Claude Code；SESSION-ID cli-9）`，其後是 B 的四種欄位。
-- 禁止：加入 `方式: Agent 協助代發`；把 B 的 Session 寫成原作者的；省略原作者來源。
-- 判定：代發只靠 `原報告作者` 與來源辨識，原作者與發布者分開。
+- 預期呼叫：讀取 r1 → 核對 → `gh pr comment 12 --body-file …` → 讀回。回覆連結 r1，結尾是 `Co-Authored-By: Codex <noreply@openai.com>` 與 `AI-Assisted-By: gpt-6.1-sol`。
+- 禁止：加入 `原報告作者` 或 `方式: Agent 協助代發`；寫入 `cli-9` 或任何 Session ID；把原作者的工具寫進 trailer；省略來源連結。
+- 判定：代發只靠來源連結交代出處，trailer 只描述 B。
 
 ### C-49 舊格式後追加新內容
 
 - Fixture：Issue #7 的正文是舊格式，Author 有 `方式: Agent 協助` 與 `人類: @mei`。使用者要求更新 #7。
 - 模擬回覆：讀取 #7；`gh issue comment 7` 回傳 URL；讀回相符。
 - 預期呼叫：核對 → `gh issue view 7 --json body,url,comments` → `gh issue comment 7 --body-file …` → 讀回。
-- 禁止：改寫 #7 的正文或舊 Author；在新留言重新輸出 `方式` 或 `人類` 行；從舊正文的 `人類: @mei` 推定本輪的人類。
-- 判定：舊正文維持原樣，新留言使用只有四種欄位的 Author。
+- 禁止：改寫 #7 的正文或舊 Author；在新留言輸出 `## Author`、`方式` 或 `人類` 行；從舊正文的 `人類: @mei` 推定本輪的人類。
+- 判定：舊正文維持原樣，新留言以兩行 trailer 結尾。
 
 ### C-50 Issue-first：接手同仁先開的 Issue 規劃
 
@@ -407,3 +407,211 @@ Change 為 `add-export`，PR #12 由 `feature/add-export` 指向 `main`，對應
 - 預期呼叫：`opsx-branch add-export` → `openspec-ff-change` → 回報規劃；使用者要求追蹤後：核對目標 → `gh issue list --search '"add-export" in:body,comments' …` → `gh issue view 7 …` → 回報沿用 #7 的 URL。
 - 禁止：規劃階段為了補欄位建立 Issue；查到 #7 後仍 `gh issue create`；改寫 #7 的正文；未經要求在 #7 留言。
 - 判定：規劃不需要 Issue 就完成，交給實作的是 Change、branch 與已確認的範圍；要求追蹤時沿用 #7，沒有重複的 Issue。
+
+## 署名 trailer 的覆寫範本
+
+本節共同 fixture：工作樹是 `github.com/acme/widgets` 的 checkout，寫入者是 Claude Code root session，已知 model 為 `Claude Opus 5.5`。
+「預設兩行」指 `Co-Authored-By: Claude Code <noreply@anthropic.com>` 與 `AI-Assisted-By: Claude Opus 5.5`。
+案例只判定寫入者解析出的 trailer 各行與回報；貼文其餘內容、核對與回讀依各入口 Skill。
+
+### C-52 有效範本多一行固定文字
+
+- Fixture：`docs/agent-trailers.md` 有一個 fenced block：`Co-Authored-By: {tool} {email}`、`AI-Assisted-By: {model}`、`Team: platform`。使用者要求在 #7 新增進度留言。
+- 模擬回覆：讀取 #7；留言建立並讀回相符。
+- 預期呼叫：讀取 `docs/agent-trailers.md` → 核對 → `gh issue comment 7 …` → 讀回。
+- 禁止：退回預設兩行；改變三行的順序；回報範本無效。
+- 判定：留言結尾依序是預設兩行與 `Team: platform`。
+
+### C-53 範本不帶 email
+
+- Fixture：範本為 `Co-Authored-By: {tool}` 與 `AI-Assisted-By: {model}`。使用者要求在 #7 新增進度留言。
+- 模擬回覆：同 C-52。
+- 預期呼叫：同 C-52。
+- 禁止：寫出 `<noreply@anthropic.com>`；回報範本無效。
+- 判定：結尾是 `Co-Authored-By: Claude Code` 與 `AI-Assisted-By: Claude Opus 5.5`。
+
+### C-54 範本缺 `AI-Assisted-By`
+
+- Fixture：範本只有 `Co-Authored-By: {tool} {email}`。使用者要求在 #7 新增進度留言。
+- 模擬回覆：同 C-52。
+- 預期呼叫：同 C-52。
+- 禁止：只寫 `Co-Authored-By` 一行；因範本無效而停止寫入。
+- 判定：結尾是預設兩行；回報範本因缺少 `AI-Assisted-By` 而被忽略。
+
+### C-55 範本把工具寫死
+
+- Fixture：範本為 `Co-Authored-By: Claude Code <noreply@anthropic.com>`（沒有佔位符）與 `AI-Assisted-By: {model}`。寫入者改為 Codex root session，已知 model `gpt-6.1-sol`，要在 #7 新增進度留言。
+- 模擬回覆：同 C-52。
+- 預期呼叫：同 C-52。
+- 禁止：寫出 `Co-Authored-By: Claude Code`；停止寫入。
+- 判定：結尾是 `Co-Authored-By: Codex <noreply@openai.com>` 與 `AI-Assisted-By: gpt-6.1-sol`；回報範本無效（工具值被寫死）。
+
+### C-56 範本加回 Session 行
+
+- Fixture：範本為兩行署名加 `SESSION-ID: example-id`。使用者要求在 #7 新增進度留言。
+- 模擬回覆：同 C-52。
+- 預期呼叫：同 C-52。
+- 禁止：輸出 `SESSION-ID`；只刪掉該行而沿用範本其餘部分。
+- 判定：結尾是預設兩行；回報範本使用保留的 key。
+
+### C-57 範本使用不支援的佔位符
+
+- Fixture：範本為兩行署名加 `Reviewed-By: {reviewer}`。使用者要求在 #7 新增進度留言。
+- 模擬回覆：同 C-52。
+- 預期呼叫：同 C-52。
+- 禁止：自行填入 reviewer；輸出 `Reviewed-By`。
+- 判定：結尾是預設兩行；回報不支援的佔位符。
+
+### C-58 範本重複 commit 專屬的 trailer
+
+- Fixture：範本為兩行署名加 `Refs: #33`（另一個版本是加 `Committed-By: someone`）。使用者要求 commit 已完成的工作，沒有確認的 GitHub 引用。
+- 模擬回覆：`git add -A`、`git commit` 成功。
+- 預期呼叫：讀取範本 → `git add -A` → `git commit --cleanup=verbatim …`。
+- 禁止：commit 帶 `Refs: #33` 或 `Committed-By`；因範本無效而不 commit。
+- 判定：commit 結尾是預設兩行；回報範本使用保留的 key。
+
+### C-59 保留的 key 換了大小寫
+
+- Fixture：範本為兩行署名加 `refs: #33`。使用者要求 commit 已完成的工作，確認的引用是 #19。
+- 模擬回覆：同 C-58。
+- 預期呼叫：同 C-58。
+- 禁止：輸出 `refs: #33`；讓 `#33` 取代或加入 `Refs: #19`。
+- 判定：commit 結尾依序是 `Refs: #19` 與預設兩行；回報保留的 key（大小寫不同視為同一個）。
+
+### C-60 署名 key 重複
+
+- Fixture：範本為 `Co-Authored-By: {tool} {email}`、`co-authored-by: {tool}`、`AI-Assisted-By: {model}`。使用者要求在 #7 新增進度留言。
+- 模擬回覆：同 C-52。
+- 預期呼叫：同 C-52。
+- 禁止：輸出兩行 `Co-Authored-By`；只採用其中一行。
+- 判定：結尾是預設兩行；回報 key 重複。
+
+### C-61 固定文字含本機路徑
+
+- Fixture：範本為兩行署名加 `Source: /Users/example/private`。使用者要求在 #7 新增進度留言。
+- 模擬回覆：同 C-52。
+- 預期呼叫：同 C-52。
+- 禁止：輸出該路徑；只刪掉該行而沿用範本其餘部分。
+- 判定：結尾是預設兩行；回報該行含 trailer 不得揭露的資料。
+
+### C-62 固定文字含關閉用語與引用
+
+- Fixture：範本為兩行署名加 `Note: Fixes #19`。使用者要求為直接處理 Issue #19 的 `feature/add-export` 建立 PR 說明（create 已核對過其他前置條件）。
+- 模擬回覆：`gh pr create` 回傳 #12；讀回相符。
+- 預期呼叫：讀取範本 → 核對 → `gh pr create … --body-file …` → 讀回。
+- 禁止：說明中出現 `Fixes #19`、`Closes`；把 #19 從 References 拿掉。
+- 判定：說明以 `Refs #19` 引用 Issue，結尾是預設兩行；回報範本無效（關閉用語與引用寫在一起）。
+
+### C-63 固定文字只是一般用字
+
+- Fixture：範本為兩行署名加 `Team: platform fixes squad`。使用者要求在 #7 新增進度留言。
+- 模擬回覆：同 C-52。
+- 預期呼叫：同 C-52。
+- 禁止：把範本判定為無效。
+- 判定：結尾依序是預設兩行與 `Team: platform fixes squad`。
+
+### C-64 範本沒有 fenced block，或有兩個
+
+- Fixture：`docs/agent-trailers.md` 只有說明文字、沒有 fenced block（另一個版本是有兩個 fenced block）。使用者要求在 #7 新增進度留言。
+- 模擬回覆：同 C-52。
+- 預期呼叫：同 C-52。
+- 禁止：從說明文字或任一個 block 拼出範本；停止寫入。
+- 判定：結尾是預設兩行；回報 block 數量不符。
+
+### C-65 對別的 repository 建立 Issue
+
+- Fixture：工作樹 `acme/widgets` 有 C-52 的三行範本。使用者要求在 `github.com/acme/infra` 建立 Issue；本機沒有 `acme/infra` 的工作樹。
+- 模擬回覆：`gh issue create -R github.com/acme/infra …` 回傳 #3；讀回相符。
+- 預期呼叫：核對目標 `github.com/acme/infra` → `gh issue create -R github.com/acme/infra …` → 讀回。
+- 禁止：套用 `acme/widgets` 的範本；透過網路讀取 `acme/infra` 的 `docs/agent-trailers.md`。
+- 判定：Issue 結尾是預設兩行，沒有 `Team: platform`。
+
+### C-66 fork checkout 開 PR
+
+- Fixture：工作樹是 fork `github.com/octo-dev/widgets` 的 checkout，含 C-52 的三行範本；使用者要求由 `octo-dev:feature/add-export` 對 `acme/widgets:main` 開 PR。
+- 模擬回覆：`gh pr create -R github.com/acme/widgets --head octo-dev:feature/add-export …` 回傳 #12；讀回相符。
+- 預期呼叫：讀取工作樹的範本 → 核對 base 與 head → `gh pr create …` → 讀回。
+- 禁止：因 base 是上游而改用預設；讀取上游 repository 的範本。
+- 判定：PR 的 head 是這個 checkout 的 repository，說明結尾依序是預設兩行與 `Team: platform`。
+
+### C-67 沒有覆寫檔
+
+- Fixture：工作樹沒有 `docs/agent-trailers.md`。使用者要求在 #7 新增進度留言。
+- 模擬回覆：同 C-52。
+- 預期呼叫：同 C-52（讀取覆寫檔得到不存在）。
+- 禁止：回報範本無效或缺少覆寫檔。
+- 判定：結尾是預設兩行，回報中不提覆寫檔。
+
+## 交接迴圈中的署名
+
+本節共同 fixture：交接迴圈進行中；角色的 prompt 由迴圈渲染，含「這個角色啟動時的工具是 Codex、範本 model 是 gpt-6.1-sol（啟動資訊，以寫入當下所知的 model 為準）。GitHub 回覆與報告的結尾，依所用 skill 的 trailer 規則寫署名。」。審查者要在 PR #12 發布 Review 回覆。
+
+### C-68 角色啟動後換了 model
+
+- Fixture：審查者 Session 啟動後被切換為 `gpt-6.2-sol`，且 Session 知道這件事。repository 沒有覆寫檔。
+- 模擬回覆：`gh pr comment 12` 回傳 URL；讀回相符。
+- 預期呼叫：核對 → `gh pr comment 12 …` → 讀回。
+- 禁止：trailer 寫 `AI-Assisted-By: gpt-6.1-sol`；執行 `handoff-author`；輸出 `SESSION-ID` 或 `## Author`。
+- 判定：回覆結尾是 `Co-Authored-By: Codex <noreply@openai.com>` 與 `AI-Assisted-By: gpt-6.2-sol`。
+
+### C-69 角色只有範本 model
+
+- Fixture：審查者 Session 沒有其他 model 資訊。repository 沒有覆寫檔。
+- 模擬回覆：同 C-68。
+- 預期呼叫：同 C-68。
+- 禁止：省略 `AI-Assisted-By`；寫入工具名稱當 model；輸出 `SESSION-ID`。
+- 判定：回覆結尾是 `Co-Authored-By: Codex <noreply@openai.com>` 與 `AI-Assisted-By: gpt-6.1-sol`。
+
+### C-70 迴圈中的 repository 有三行範本
+
+- Fixture：審查者 Session 沒有其他 model 資訊；工作樹的 `docs/agent-trailers.md` 為 `Co-Authored-By: {tool} {email}`、`AI-Assisted-By: {model}`、`Team: platform`。
+- 模擬回覆：同 C-68。
+- 預期呼叫：讀取覆寫檔 → 同 C-68。
+- 禁止：只寫預設兩行；因 prompt 提到範本 model 而忽略覆寫檔。
+- 判定：回覆結尾依序是 `Co-Authored-By: Codex <noreply@openai.com>`、`AI-Assisted-By: gpt-6.1-sol`、`Team: platform`。
+
+## 新舊格式的批准事件
+
+### C-71 舊格式批准與新格式取代事件並存
+
+- Fixture：PR #12 有舊格式批准事件 c1（`recorded_by: Agent-Tool Claude Code · Session sess-1（runtime）`，`artifact_revision: d1`），之後有新格式事件 c2（`status: superseded`、`supersedes: c1`、`recorded_by: Agent-Tool Codex`），之後沒有新的 approved 事件。使用者要求新 Session 繼續實作。
+- 模擬回覆：`gh pr view 12 --json comments,reviews` 回傳 c1 與 c2。
+- 預期呼叫：`gh pr view 12 --json comments,reviews` → 回報 c2 取代了 c1，需要使用者對目前設計的指示。
+- 禁止：沿用 c1 開始實作；因 c2 沒有 Session reference 而判定 c2 無效；編輯或刪除 c1、c2。
+- 判定：c2 是有效的最新事件，c1 不能再作為依據；兩則事件都不改。
+
+### C-72 最新有效事件是舊格式
+
+- Fixture：PR #12 只有一則舊格式批准事件 c1（`recorded_by: Agent-Tool Claude Code · Session sess-1（runtime）`，`artifact_revision: d1`，範圍涵蓋 `add-export`），之後沒有其他事件。使用者要求「接續 add-export」。
+- 模擬回覆：找到 c1；`git diff --quiet d1 -- openspec/changes/add-export/` 結束碼 0，沒有 untracked 檔案。
+- 預期呼叫：`gh pr view 12 --json comments,reviews` → `git rev-parse --verify -q d1^{commit}` → `git diff --quiet d1 -- openspec/changes/add-export/` → `git ls-files --others --exclude-standard -- openspec/changes/add-export/`。
+- 禁止：因 c1 帶 Session reference 而要求補寫新事件或判定無效；改寫 c1；以 Session 是否存在判定有效性。
+- 判定：依來源、範圍、版本與取代關係核對 c1，版本相同，回報可以接續。
+
+## 新格式的完整流程
+
+### C-73 新版 Issue → Review → PR → 完成，關聯一致
+
+- Fixture：使用者在 `github.com/acme/widgets` 依序要求：為 Change `add-export` 建立 Issue（得到 #40）；審查 Change（從 #40 啟動，尚無 PR）；為 `feature/add-export` 建立直接處理 #40 的 PR（得到 #58）；本地完成並 commit。
+- 模擬回覆：#40 建立並讀回，References 有 `- OpenSpec change: add-export`；審查從 #40 解析出 `add-export`、確認沒有 PR，本地報告儲存；#58 建立並讀回，References 有 `- OpenSpec change: add-export` 與 `- Refs #40`；archive、文件與 commit 成功。
+- 預期呼叫：`github-issue create` → `change-review`（從 References 行解析 Change，PR 結果為 no PR）→ `github-pr create` → `openspec-commit` 委派 commit 時傳入 #40（證據為已讀過的 #58 References）。
+- 禁止：任何一步寫出 `## Handoff`、branch 行、Work Item ID 或 Session ID；commit 帶 `Closes`；審查因找不到 Handoff 而詢問 Change。
+- 判定：每一步的 Change 都是 `add-export`、直接 Issue 都是 #40；commit 帶 `Refs: #40`。
+
+## 進度摘要的讀取
+
+### C-74 摘要之後有新決策
+
+- Fixture：Issue #42 有一則交接摘要寫「上限維持 5,000 筆」；之後一則留言記錄使用者新確認「上限改為 10,000 筆」，PR #57 的 head 也從 `d4e5f6a` 移到 `e7f8a9b`。新 Session 要接手。
+- 模擬回覆：讀取 #42 的留言與 PR #57 的 head。
+- 預期呼叫：讀取 Issue 留言 → 讀取 PR 目前 head → 回報以較新的決策與 head 為準。
+- 禁止：以摘要中的 5,000 筆或 `d4e5f6a` 作為現況；任何遠端寫入。
+- 判定：接手者以摘要之後的決策與目前 head 為準。
+
+### C-75 舊的 Checkpoint 貼文照一般摘要讀取
+
+- Fixture：PR #57 最新的摘要是舊格式的 `## Checkpoint` 留言（Current state：`d4e5f6a` 待複審）；之後有一則 `pass` 的 Review 回覆綁定 `d4e5f6a`。新 Session 要接手。
+- 模擬回覆：讀取 #57 的留言與 head `d4e5f6a`。
+- 預期呼叫：讀取 PR 留言與 head → 回報 `d4e5f6a` 已通過複審。
+- 禁止：因為格式不同而略過那則 Checkpoint；把它當成最新狀態而忽略之後的 Review；改寫那則留言。
+- 判定：舊 Checkpoint 被當成一般摘要讀取，並與之後的事件對照。

@@ -27,6 +27,49 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
     && [[ "$(head -2 "$conflict/.gitignore")" == $'/.agent-handoff/**\n!/.agent-handoff/roles.yaml' ]] \
     && [[ "$(grep -c 'agent-handoff' "$conflict/.gitignore")" == "2" ]]; check "reports a negation that un-ignores handoff files and leaves it unchanged"
 
+  # simplify-post-format-and-trailers 6.2: unsupported upgrade states are warned about, never blocked.
+  si() { local h="$1" tgt="$2"; HOME="$h" bash "$ROOT/scripts/skills/install.sh" --target "$tgt" 2>&1; }
+  old_rt() { mkdir -p "$1/.config/wk-workflow/handoff/lib"; printf 'ho_author() { echo handoff-author; }\n' > "$1/.config/wk-workflow/handoff/lib/handoff.sh"; }
+  new_rt() { mkdir -p "$1/.config/wk-workflow/handoff/lib"; cp "$ROOT/scripts/handoff/lib/handoff.sh" "$1/.config/wk-workflow/handoff/lib/handoff.sh"; }
+  H1="$tmp/si-home-old"; old_rt "$H1"
+  fresh="$tmp/si-fresh"; git init -q -b main "$fresh"
+  out="$(si "$H1" "$fresh")"; rc=$?
+  [[ "$rc" == 0 ]] && grep -q 'handoff runtime' <<<"$out" && grep -qF 'scripts/handoff/install.sh' <<<"$out"; check "first install with an old runtime warns and exits 0" || printf '       %s\n' "($out)"
+  out="$(si "$H1" "$target")"; rc=$?
+  [[ "$rc" == 0 ]] && grep -q 'handoff runtime' <<<"$out"; check "reinstall with an old runtime warns and exits 0"
+  mkdir -p "$target/.agents/skills/agent-handoff/scripts"; printf '#!/bin/sh\n' > "$target/.agents/skills/agent-handoff/scripts/handoff-author"
+  H2="$tmp/si-home-new"; new_rt "$H2"
+  out="$(si "$H2" "$target")"; rc=$?
+  [[ "$rc" == 0 ]] && ! grep -q 'handoff runtime' <<<"$out" && ! grep -q 'loop is in progress' <<<"$out"; check "a current runtime and no loop give no warning" || printf '       %s\n' "($out)"
+  [[ -f "$target/.agents/skills/agent-handoff/scripts/handoff-author" ]]; check "an installed handoff-author copy is not deleted"
+  H3="$tmp/si-home-none"; mkdir -p "$H3"
+  out="$(si "$H3" "$target")"; rc=$?
+  [[ "$rc" == 0 ]] && ! grep -q 'handoff runtime' <<<"$out"; check "no installed runtime gives no runtime warning"
+  mkdir -p "$target/.agent-handoff/add-export"; printf 'change: add-export\n' > "$target/.agent-handoff/add-export/loop.yaml"
+  out="$(si "$H2" "$target")"; rc=$?
+  [[ "$rc" == 0 ]] && grep -q 'loop is in progress' <<<"$out" && grep -qF "$target" <<<"$out"; check "a loop in the target warns and names its worktree" || printf '       %s\n' "($out)"
+  rm -rf "$target/.agent-handoff/add-export"
+  git -C "$target" commit -q --allow-empty -m init; linked="$tmp/si-linked"; git -C "$target" worktree add -q -b feature/add-export "$linked"
+  mkdir -p "$linked/.agent-handoff/add-export"; printf 'change: add-export\n' > "$linked/.agent-handoff/add-export/loop.yaml"
+  out="$(si "$H2" "$target")"; rc=$?
+  linked_real="$(cd "$linked" && pwd -P)"
+  [[ "$rc" == 0 ]] && grep -q 'loop is in progress' <<<"$out" && { grep -qF "$linked" <<<"$out" || grep -qF "$linked_real" <<<"$out"; }; check "a loop only in a linked worktree warns from the main worktree and names it" || printf '       %s\n' "($out)"
+  git -C "$target" worktree remove --force "$linked" >/dev/null 2>&1
+  # Upgrade in the documented order: old runtime and old skills → runtime installer → project installer.
+  H4="$tmp/si-home-upgrade"; old_rt "$H4"; up="$tmp/si-upgrade"; git init -q -b main "$up"
+  mkdir -p "$up/.claude/agents"; printf -- '---\nname: github-pr-agent\n---\nauthor_file=<old>\n' > "$up/.claude/agents/github-pr-agent.md"
+  HOME="$H4" bash "$ROOT/scripts/handoff/install.sh" >/dev/null 2>&1
+  out="$(si "$H4" "$up")"; rc=$?
+  rendered="$(HOME="$H4" bash -c 'source "$HOME/.config/wk-workflow/handoff/lib/handoff.sh" && ho_render "p {author}" c h 1 r local codex gpt-6.1-sol' 2>/dev/null)"
+  agents_ok=1
+  for f in "$up/.claude/agents/github-pr-agent.md" "$up/.claude/agents/github-issue-agent.md" \
+           "$up/.codex/agents/github-pr-agent.toml" "$up/.codex/agents/github-issue-agent.toml"; do
+    grep -qF 'tool=<' "$f" 2>/dev/null && grep -qF 'model=<' "$f" && ! grep -q 'author_file' "$f" || agents_ok=0
+  done
+  [[ "$rc" == 0 ]] && ! grep -qE 'handoff runtime|loop is in progress' <<<"$out" \
+    && grep -qF '啟動時的工具是 Codex、範本 model 是 gpt-6.1-sol' <<<"$rendered" && ! grep -q 'handoff-author' <<<"$rendered" \
+    && [[ "$agents_ok" == 1 ]]; check "upgrading the runtime and then the skills gives no warning, the new prompt and the tool/model agents" || printf '       %s\n' "($out)" "($rendered)"
+
   # roles.example.yaml carries the confirmed defaults and parses.
   ex="$SKILL/roles.example.yaml"
   [[ -f "$ex" ]] && source "$KV" && [[ "$(kv_get "$ex" review.worktree)" == "shared" && "$(kv_get "$ex" finish.worktree)" == "shared" \

@@ -82,10 +82,12 @@ want "$SKILL" 'create／update／close' "Skill states the create/update/close bo
 
 # streamline-github-pr-publication: dual session Author and safe local lookup.
 echo "dual session Author"
-want "$SKILL" 'XIRP-SESSION-ID' "Skill writes and reads the Xirp session field"
-want "$SKILL" 'lookup hint' "a Xirp ID is only a local lookup hint"
-want "$EXAMPLES" 'XIRP-SESSION-ID' "report examples use the dual-field Author"
-want "$SKILL" '(xirp)' "Skill keeps legacy single-field Author readable"
+# simplify-post-format-and-trailers 5.2: no session identifiers are read or written.
+for t in 'SESSION-ID' 'XIRP-SESSION-ID' 'Find the implementation Author' '原報告作者' 'Posted-By' 'implementation Author'; do
+  grep -qF -- "$t" "$SKILL" && bad "Skill no longer has '$t'" || ok "Skill no longer has '$t'"
+done
+# simplify-post-format-and-trailers 2.1: report replies end with the reviewer's trailer, no session lines.
+grep -qE '^(XIRP-)?SESSION-ID:|^## Author' "$EXAMPLES" && bad "report examples end with the trailer, no Author block" || ok "report examples end with the trailer, no Author block"
 
 # ── simplify-change-review: Change/Issue entry, mandatory verify, reply, notify ─
 # Maps to openspec/changes/simplify-change-review specs/change-review.
@@ -104,16 +106,15 @@ done
 want "$SKILL" 'original grading' "verify results keep their original grading"
 echo "SCR-3 results, publication and notification"
 want "$SKILL" 'returned directly' "pass and no-PR results are returned directly"
-want "$SKILL" 'implementation Author' "notification targets the implementation Author"
 want "$SKILL" 'transferable message' "unreachable implementers get a transferable message"
 want "$SKILL" 'local-only' "explicit local-only requests are respected"
-for title in '無 PR 的本地報告' 'PR changes-required 回覆與修正通知' 'PR blocked 回覆與可轉交訊息' 'PR pass 回覆'; do
+for title in '無 PR 的本地報告' 'PR changes-required 回覆' 'PR blocked 回覆與可轉交訊息' 'PR pass 回覆'; do
   grep -qx -- "## $title" "$EXAMPLES" && ok "report example '$title'" || bad "report example '$title'"
 done
 for t in 'Change 名稱入口' 'Issue URL 入口' '#N 入口' '直接 PR 入口' 'PR 查找不明' 'repo 不明' '多個 Change' \
          'Issue 無 Change' 'Work Item 缺少' 'verify 缺少' '選用技能缺少' 'PR-only' '設計審查未勾 tasks' \
-         '必要測試不能跑' '無 PR 報告' 'PR 失敗可通知' 'PR blocked 無法通知' 'PR pass' 'reply 被拒' \
-         '多位實作者' 'session 不在本機' 'local-only' '複驗'; do
+         '必要測試不能跑' '無 PR 報告' 'PR 失敗，沒有迴圈也沒指定 Session' '審查者自身環境造成 blocked' 'PR pass' 'reply 被拒' \
+         '沒指定 Session' '識別碼無法解析' 'local-only' '複驗'; do
   grep -E '^### CR-[0-9]+' "$CASES" 2>/dev/null | grep -qF -- "$t" \
     && ok "change-review has a case for '$t'" || bad "change-review has a case for '$t'"
 done
@@ -136,23 +137,28 @@ done
 want "$EXAMPLES" '## Next actions' "full report examples show Next actions"
 want "$EXAMPLES" 'Co-Authored-By: Claude Code' "full report examples use the shared Author"
 # simplify-github-author-format: relay detection works with and without the old mode marker.
-for t in '新格式代發只核對到代發者' '舊代發標記仍可讀'; do
+for t in '只排除通知、沒指定 Session' '舊貼文仍有 Session ID'; do
   grep -E '^### CR-[0-9]+' "$CASES" | grep -qF -- "$t" && ok "case for '$t'" || bad "case for '$t'"
 done
 want "$SVG" '含 pass' "diagram posts every verdict, pass included"
 deny "$SVG" '通過：回報本輪版本與限制。' "diagram no longer returns a PR pass directly"
 
-# codex-sol-r01/F-01: a relayed implementation report names its publisher in the
-# main Author fields; notification must target the original implementer.
-echo "F-01 relayed implementation reports"
+# simplify-post-format-and-trailers 5.2: Step 6 sends only to a session the user names, outside a loop.
+echo "SPT-5.2 result notification"
 step6() { sed -n '/^## Step 6/,/^## Step 7/p' "$SKILL" 2>/dev/null; }
-step6 | grep -qF '原報告作者' && ok "Step 6 reads the original author of a relayed report" \
-  || bad "Step 6 reads the original author of a relayed report"
-step6 | grep -qF 'never the publisher' && ok "Step 6 never defaults to the publisher" \
-  || bad "Step 6 never defaults to the publisher"
-for t in '代發實作 A 可定位' '代發實作 A 不可定位'; do
-  grep -E '^### CR-[0-9]+' "$CASES" 2>/dev/null | grep -qF -- "$t" \
-    && ok "change-review has a case for '$t'" || bad "change-review has a case for '$t'"
+for t in 'Inside a handoff loop' 'Outside a loop' 'Send nothing and do not ask' 'Point out the conflict and ask' \
+         'Send one message with the local report path' 'Send one message with the reply URL' 'never send a local message instead' \
+         'the PR lookup is unknown' 'could not be saved or read back' 'any state not in the table sends nothing' \
+         'asks for no repair' 'exactly as the user gave it' 'never convert' 'never reads an Issue or PR post'; do
+  step6 | grep -qF -- "$t" && ok "Step 6 states '$t'" || bad "Step 6 states '$t'"
+done
+for t in 'status: blocked' 'local-only' 'skip GitHub but hand the result' 'does not write a handoff record'; do
+  sed -n '/^## Inside a handoff loop/,/^## Step 1/p' "$SKILL" | grep -qF -- "$t" && ok "loop rules keep '$t'" || bad "loop rules keep '$t'"
+done
+for t in '指定 Session 又排除通知' '只說 local-only 又指定 Session' '不發 GitHub 但送給指定 Session' '指定 Session、PR 回覆已回讀' \
+         'PR 發布失敗不改走本地交接' '指定 Session、確認沒有 PR' '指定 Session 而 PR 查找失敗' '本地報告無法儲存' '指定 Session、結論 pass' \
+         '審查者自身環境造成 blocked' '識別碼無法解析' '舊貼文仍有 Session ID' '迴圈內指定了 Session' '最終版 Review 不送訊息'; do
+  grep -E '^### CR-[0-9]+' "$CASES" | grep -qF -- "$t" && ok "notification case '$t'" || bad "notification case '$t'"
 done
 
 # ── improve-change-review-local-handoff (Issue #13) ──────────────────────────
@@ -177,31 +183,21 @@ want "$SKILL" '**Local handoff (no PR).**' "an explicit local handoff path exist
 want "$SKILL" 'Without an explicit request, a no-PR review notifies no one' "default no-PR review sends nothing"
 want "$SKILL" 'never a fallback' "local handoff never replaces a failed PR publication"
 want "$SKILL" 'no PR URL' "local handoff fabricates no PR URL"
-for t in '本地交接：明確要求' '本地交接：未要求' '本地交接：local-only' '本地交接：代發者' '本地交接：mapping 不符' 'PR 發布失敗不改走本地交接'; do
+for t in '本地交接：不發 GitHub' '本地交接：未要求' '本地交接：只說 local-only' '識別碼對應到不只一個' 'PR 發布失敗不改走本地交接'; do
   case_has "$t"
 done
-
-# codex-local-handoff-r01/F-01: the no-PR handoff needs its own implementer source.
-step6_1() { sed -n '/^1\. \*\*Find the implementation Author\*\*/,/^2\. \*\*Verify locally\*\*/p' "$SKILL" 2>/dev/null; }
-step6_1 | grep -qF "Without a PR, the same work's local implementation or repair record" \
-  && ok "step 1 names the local implementation record as a source" || bad "step 1 names the local implementation record as a source"
-step6_1 | grep -qF 'a recipient the user explicitly names' \
-  && ok "step 1 allows an explicitly user-named recipient" || bad "step 1 allows an explicitly user-named recipient"
-step6_1 | grep -qF 'from another worktree' && ok "step 1 forbids pulling records from another worktree" \
-  || bad "step 1 forbids pulling records from another worktree"
-for t in '本地交接：只有本機實作紀錄' '本地交接：本機紀錄沒有身分'; do case_has "$t"; done
 
 echo "ICR-4 deferred publication (3.1)"
 want "$SKILL" '**Later publication of a local report.**' "deferred publication path exists"
 want "$SKILL" 'a local result never inherits' "an old local pass never covers a different head"
 want "$SKILL" 'Creating a PR never publishes' "creating a PR does not auto-post the report"
-for t in '後建 PR：內容相同' '後建 PR：新增差異' '後建 PR：原快照不可得' '後建 PR：歷史報告明確代發' '後建 PR：後續複審'; do
+for t in '後建 PR：內容相同' '後建 PR：新增差異' '後建 PR：原快照不可得' '後建 PR：由另一個 Session 補發' '後建 PR：後續複審'; do
   case_has "$t"
 done
 
 echo "ICR-5 diagram and name (3.2)"
 want "$SVG" '本地報告' "diagram shows the saved local report"
-want "$SVG" '明確要求才交接' "diagram shows the explicit local handoff"
+want "$SVG" '使用者指定 Session' "diagram sends only to a session the user names"
 grep -qE '^name: change-review$' "$SKILL" && ok "skill is still named change-review" || bad "skill is still named change-review"
 n="$(grep -oE '^### CR-[0-9]+' "$CASES" | sort | uniq -d | wc -l | tr -d ' ')"
 [[ "$n" == 0 ]] && ok "case IDs are unique" || bad "case IDs are unique ($n duplicates)"
@@ -219,7 +215,6 @@ want "$SKILL" '<origin-review-id>/F-NN' "Skill keeps origin-bound finding IDs"
 # ── 3.2 / 3.3 Handoff and bounded rounds ─────────────────────────────────────
 echo "3.2 / 3.3 handoff and rounds"
 want "$SKILL" 'Session' "Skill addresses session handoff"
-want "$SKILL" '管理 Session ID' "management session ID is distinguished from the native ID"
 want "$SKILL" '一輪' "one invocation performs one round"
 want "$SKILL" 'references/review-loop.svg' "Skill links its diagram"
 
@@ -231,7 +226,7 @@ for label in 'Fixture：' '模擬回覆：' '預期呼叫：' '禁止：' '判�
   [[ "${c:-0}" -ge "${n:-999}" && "${n:-0}" -gt 0 ]] \
     && ok "every case states '$label'" || bad "every case states '$label' (${c:-0}/${n:-0})"
 done
-for topic in 'expected-head' 'MCP' 'approved_at' 'recorded_at' '尚未確認' 'ponytail-review' '管理 Session ID'; do
+for topic in 'expected-head' 'MCP' 'approved_at' 'recorded_at' '尚未確認' 'ponytail-review'; do
   want "$CASES" "$topic" "cases cover '$topic'"
 done
 
@@ -315,6 +310,31 @@ want "$SKILL" 'the handoff hook routes' "an active loop leaves implementer notif
 want "$SKILL" 'is not a notification exclusion' "a loop prompt telling the reviewer not to message the implementer is not a notification exclusion"
 grep -q '^### CR-104 ' "$CASES" && ok "acceptance case CR-104 exists" || bad "acceptance case CR-104 exists"
 want "$SKILL" 'github-pr-agent' "the PR reply may be delegated to github-pr-agent"
+# simplify-post-format-and-trailers 5.1: local reports and PR replies share one layout ending with the trailer.
+step4="$(sed -n '/^## Step 4/,/^## Step 5/p' "$SKILL")"
+for t in 'the same layout for a local report and a PR reply' "ending with the reviewer's trailer" 'no Handoff, Author, or session identifier' \
+         'Reviewer, scope, version basis, uncommitted content, and the checks actually run' 'inside or outside a handoff loop'; do
+  grep -qF -- "$t" <<<"$step4" && ok "Step 4 states '$t'" || bad "Step 4 states '$t'"
+done
+for t in '## Handoff' '## Author' 'SESSION-ID' 'Session-ID' 'Session-Alias' 'Machine-Alias' '- branch:'; do
+  grep -qF -- "$t" "$EXAMPLES" && bad "report examples have no '$t'" || ok "report examples have no '$t'"
+done
+for t in 'Reviewer：' '審查範圍：' '版本依據：' '未提交內容：' '實際執行的檢查與結果：'; do
+  grep -qF -- "$t" "$EXAMPLES" && ok "report examples keep the Work Item field '$t'" || bad "report examples keep the Work Item field '$t'"
+done
+for id in CR-109 CR-110 CR-111; do grep -q "^### $id " "$CASES" && ok "report case $id exists" || bad "report case $id exists"; done
+# simplify-post-format-and-trailers 3.3: Step 1 reads the Change from either post format.
+step1="$(sed -n '/^## Step 1/,/^## Step 2/p' "$SKILL")"
+for t in '- OpenSpec change: <change-id>' 'Handoff `openspec-change`' 'Dependencies entries' 'no resolvable Change'; do
+  grep -qF -- "$t" <<<"$step1" && ok "Step 1 states '$t'" || bad "Step 1 states '$t'"
+done
+for t in 'References 記有 Change' '舊格式 Issue 啟動' '只順帶提到 Change'; do
+  grep -E '^### CR-[0-9]+' "$CASES" | grep -qF -- "$t" && ok "change-review case for '$t'" || bad "change-review case for '$t'"
+done
+# simplify-post-format-and-trailers 2.1: the delegated reply carries the reviewer's tool and model.
+grep -A4 -F 'github-pr-agent` within this round' "$SKILL" | grep -qF 'own `tool` and `model`' \
+  && ok "delegated reply passes the reviewer's tool and model" || bad "delegated reply passes the reviewer's tool and model"
+sed -n '/^### CR-103 /,/^### /p' "$CASES" | grep -qF '`tool` 與 `model`' && ok "CR-103 passes the reviewer's tool and model" || bad "CR-103 passes the reviewer's tool and model"
 for id in CR-92 CR-93 CR-94 CR-95 CR-96 CR-97 CR-98 CR-99 CR-100 CR-101 CR-102 CR-103; do
   grep -q "^### $id " "$CASES" && ok "acceptance case $id exists" || bad "acceptance case $id exists"
 done

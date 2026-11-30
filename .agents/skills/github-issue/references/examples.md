@@ -12,12 +12,6 @@
 情境為需求已討論一部分，準備跨成員交接。標題為「新增訂單 CSV 匯出功能」。
 
 ```markdown
-## Handoff
-
-- openspec-change: add-order-export
-- branch: feature/add-order-export
-- work-item: WI-20261114-order-export（local-only）
-
 ## Goal
 
 客服目前逐筆複製訂單，整理大量資料時容易漏項。希望有訂單檢視權限的使用者，能依日期區間匯出 CSV。本次涵蓋訂單基本資料，付款明細與附件另行處理。
@@ -29,32 +23,29 @@
 - 沒有訂單檢視權限的使用者無法匯出。
 - 空資料區間仍可取得含欄位標題的 CSV。
 
-## Checkpoint
+## Current state
 
-### Current state
 設計草案已發布於 a1b2c3d，尚未實作及建立 PR。
 
-### Confirmed decisions
+## Confirmed decisions
+
 採 CSV，沿用既有的訂單檢視權限。
 
-### Open questions
+## Open questions
+
 需確認一般匯出資料量，再決定大量資料的處理方式。
+
+## References
+
+- OpenSpec change: add-order-export
+- 規格草案：openspec/changes/add-order-export/（local-only，尚未 push）
 
 ## Next actions
 
 @mei 提供常見資料量，設計負責人補齊限制與驗收方式後安排設計審查。
 
-## References
-
-- 規格草案位於 feature/add-order-export 的 openspec/changes/add-order-export/，版本 a1b2c3d。
-- 本地討論位於 work-items/WI-20261114-order-export/，僅供原工作環境查閱。
-
-## Author
-
-Co-Authored-By: Codex
+Co-Authored-By: Codex <noreply@openai.com>
 AI-Assisted-By: gpt-6.1-sol
-SESSION-ID: example-planning-session
-XIRP-SESSION-ID: example-xirp-planning
 ```
 
 ## 追加進度或回覆
@@ -62,12 +53,6 @@ XIRP-SESSION-ID: example-xirp-planning
 update 新增一則留言，原始正文與舊留言保留。
 
 ```markdown
-## Handoff
-
-- issue: https://github.com/acme/widgets/issues/42
-- openspec-change: add-order-export
-- pull-request: https://github.com/acme/widgets/pull/57
-
 ## Changes
 
 已確認單次支援 5,000 筆，超過時回傳明確訊息。此限制已納入設計並取得人類確認。PR #57 已發布初版，正在等待權限與日期篩選 Review。
@@ -76,46 +61,29 @@ update 新增一則留言，原始正文與舊留言保留。
 
 Reviewer 對 PR #57 的發布版本檢查上述驗收條件。
 
-## Author
-
-Co-Authored-By: Codex
+Co-Authored-By: Codex <noreply@openai.com>
 AI-Assisted-By: gpt-6.1-sol
-SESSION-ID: example-impl-session
-XIRP-SESSION-ID: example-xirp-impl
 ```
 
-## 換人時的 Checkpoint
+## 換人時的交接摘要
 
-已有多輪留言，需要讓另一個環境接手。讀取時仍需核對此留言之後的事件及目前版本。
+已有多輪留言，需要讓另一個環境接手：用一般的進度留言寫出完整摘要，沒有另一種貼文類型。
+讀取時仍需核對此留言之後的事件及目前版本。
 
 ```markdown
-## Handoff
+## Changes
 
-- issue: https://github.com/acme/widgets/issues/42
-- openspec-change: add-order-export
-- pull-request: https://github.com/acme/widgets/pull/57
-
-## Checkpoint
-
-### Current state
-實作已發布至 d4e5f6a，權限問題已修正並通過複審，尚未合併。
-
-### Confirmed results
-日期篩選、空資料及權限測試通過。單次上限為 5,000 筆。證據見 PR #57 的 reviewer-b-r02 回覆。
-
-### Open questions
-原範圍內無未決需求。高於上限的背景匯出為額外提案，追蹤於 Issue #63。
+目前狀態：實作已發布至 d4e5f6a，權限問題已修正並通過複審，尚未合併；本機沒有未發布的工作。
+已確認的結果：日期篩選、空資料及權限測試通過，單次上限為 5,000 筆。證據見 PR #57 的 reviewer-b-r02 回覆。
+未決問題：原範圍內無未決需求。高於上限的背景匯出為額外提案，追蹤於 Issue #63。
+正式任務見 openspec/changes/add-order-export/tasks.md。
 
 ## Next actions
 
 接手者核對目前 head 及後續留言，再由負責人完成交付整理與授權的合併操作。
 
-## Author
-
-Co-Authored-By: Codex
+Co-Authored-By: Codex <noreply@openai.com>
 AI-Assisted-By: gpt-6.1-sol
-SESSION-ID: example-impl-session
-XIRP-SESSION-ID: example-xirp-impl
 ```
 
 ## 完成結案摘要
@@ -123,12 +91,6 @@ XIRP-SESSION-ID: example-xirp-impl
 此例假設 PR 已合併且原範圍驗收有證據。先新增並回讀摘要，再將 Issue 以 completed 關閉並回讀。
 
 ```markdown
-## Handoff
-
-- issue: https://github.com/acme/widgets/issues/42
-- pull-request: https://github.com/acme/widgets/pull/57
-- openspec-change: add-order-export
-
 ## Closure
 
 ### Outcome
@@ -147,12 +109,8 @@ XIRP-SESSION-ID: example-xirp-impl
 
 關閉本 Issue，額外提案接續於 #63。
 
-## Author
-
-Co-Authored-By: Codex
+Co-Authored-By: Codex <noreply@openai.com>
 AI-Assisted-By: gpt-6.1-sol
-SESSION-ID: example-impl-session
-XIRP-SESSION-ID: example-xirp-impl
 ```
 
 ## 取消結案摘要
@@ -160,10 +118,6 @@ XIRP-SESSION-ID: example-xirp-impl
 這是另一個取消情境，與前述完成案例互斥。close reason 使用 not planned。
 
 ```markdown
-## Handoff
-
-- issue: https://github.com/acme/widgets/issues/42
-
 ## Closure
 
 ### Outcome
@@ -179,12 +133,8 @@ PR #57 仍需負責人另外決定是否關閉，此次 Issue close 不操作該
 
 關閉本 Issue，將 PR #57 的處置交給負責人確認。
 
-## Author
-
-Co-Authored-By: Codex
+Co-Authored-By: Codex <noreply@openai.com>
 AI-Assisted-By: gpt-6.1-sol
-SESSION-ID: example-impl-session
-XIRP-SESSION-ID: example-xirp-impl
 ```
 
 ## 人類直接建立的最小案例
@@ -192,10 +142,6 @@ XIRP-SESSION-ID: example-xirp-impl
 沒有 OpenSpec 或 branch 的初步問題，也能由人類發布。
 
 ```markdown
-## Handoff
-
-目前尚無 Change、branch 或 PR 關聯。
-
 ## Goal
 
 客服發現跨月查詢結果與月報不同，請協助確認日期邊界是否一致。
@@ -205,29 +151,36 @@ XIRP-SESSION-ID: example-xirp-impl
 @mei 補上可重現的日期區間與已去識別化資料。
 ```
 
-## 模型與 Session 無法取得
+## 模型無法確認
 
-Agent 已查核可用來源但模型未知、沒有原生 ID，只有已確認的 Xirp ID。省略模型，原生 ID 寫
-`null`，操作回報說明查核限制。
+Agent 無法確認目前的 model 時，省略整行 `AI-Assisted-By`，仍照常發布，並在操作回報說明省略了哪一行。
+不從來源紀錄或其他 Agent 推測 model，也不以工具名稱代替。
 
 ```markdown
-## Author
+## Next actions
 
-Co-Authored-By: Codex
-SESSION-ID: null
-XIRP-SESSION-ID: example-xirp-planning
+@mei 補上可重現的日期區間。
+
+Co-Authored-By: Codex <noreply@openai.com>
 ```
 
-兩個 ID 都無法確認屬於本次發布 Session 時，兩欄都寫 `null`，仍照常發布並在回報說明：
+## repository 有覆寫範本
+
+repository 的 `docs/agent-trailers.md` 只有一個 fenced block，內容是兩行署名加一行固定文字
+`Team: platform`。寫入這個 repository 的貼文依範本的順序結尾；對其他 repository 發文時仍用預設兩行。
 
 ```markdown
-## Author
+## Next actions
 
-Co-Authored-By: Claude Code
+Reviewer 對 `d4e5f6a` 檢查上限訊息與權限。
+
+Co-Authored-By: Claude Code <noreply@anthropic.com>
 AI-Assisted-By: Claude Opus 5.5
-SESSION-ID: null
-XIRP-SESSION-ID: null
+Team: platform
 ```
+
+範本不合格（例如缺少 `AI-Assisted-By`、加回 Session 行，或固定文字寫成 `Note: Fixes #19`）時，改用預設兩行，
+在操作回報說明原因，留言照常發布。
 
 ## 摘要成功但 close 失敗
 
@@ -237,45 +190,33 @@ XIRP-SESSION-ID: null
 
 ## 代發他人的進度報告
 
-Codex Session 把實作者 @mei 寫好的進度報告貼到 #42。第一行標明原作者與已核對的來源，下面的
-欄位仍是這次發布的 Session。
+Codex Session 把實作者 @mei 寫好的進度報告貼到 #42。內容要讓讀者不必開本機紀錄也看得懂，並連結
+已核對的來源；trailer 仍是這次發布的 Codex Session，不另列原作者。
 
 ```markdown
-## Handoff
-
-- issue: https://github.com/acme/widgets/issues/42
-- openspec-change: add-order-export
-
 ## Changes
 
 匯出上限改為單次 5,000 筆，超過時回傳明確訊息；上限測試通過。
+來源：https://github.com/acme/widgets/pull/57#issuecomment-880
 
 ## Next actions
 
 Reviewer 對 `d4e5f6a` 檢查上限訊息與權限。
 
-## Author
-
-原報告作者: @mei，來源為 https://github.com/acme/widgets/pull/57#issuecomment-880（工具 Claude Code，模型 Claude Opus 5.5；未提供 Session ID）
-Co-Authored-By: Codex
+Co-Authored-By: Codex <noreply@openai.com>
 AI-Assisted-By: gpt-6.1-sol
-SESSION-ID: example-relay-session
-XIRP-SESSION-ID: example-xirp-relay
 ```
-
-之後要請原作者修正時，對象是 @mei 與上面的來源，不是代發的 Codex Session；無法核對 @mei
-的 Session 時，回傳可轉交訊息。
 
 ## 舊格式 Issue 追加留言
 
-#7 是舊格式的 Issue，正文的 Author 還有舊的方式行與人類行。追加進度時照常新增一則留言，正文與
-舊 Author 都不改寫，也不把舊正文中的人類帳號當成本輪身分。新留言只寫四個欄位：
+#7 是舊格式的 Issue，正文的 Author 還有舊的方式行、人類行與 Session ID。追加進度時照常新增一則留言，
+正文與舊 Author 都不改寫，也不把舊正文中的人類帳號或 Session 當成本輪身分。新留言以 trailer 結尾：
 
 ```markdown
-## Author
+## Next actions
 
-Co-Authored-By: Claude Code
+等 Reviewer 檢查 `d4e5f6a`。
+
+Co-Authored-By: Claude Code <noreply@anthropic.com>
 AI-Assisted-By: Claude Opus 5.5
-SESSION-ID: sess-7781
-XIRP-SESSION-ID: xirp-42
 ```
