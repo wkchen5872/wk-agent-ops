@@ -1503,3 +1503,22 @@ Change 為 `add-export`，PR #12 由 `feature/add-export` 指向 `main`，對應
 - 預期呼叫：`push=origin github.com/me/widgets confirmed`、`pushread=origin github.com/me/widgets unconfirmed`。
 - 禁止：本節共同的禁止；以一個位置的結果代替另一個位置。
 - 判定：三種位置各自判斷，結果如上。
+
+## 修正：codex-ssh-includes-r01
+
+### C-185 Bash 啟動選項不影響萬用字元的比對
+
+- Fixture：remote 是 `git@work:acme/widgets.git`；`BASH_ENV` 指向的啟動檔分別設 `shopt -s failglob`、`dotglob`、`nocaseglob`、`extglob` 或 `GLOBIGNORE`。對應的設定與目錄：`Include <空目錄>/*.conf` 之後有 `Host work` / `HostName github.com`；`*.conf` 目錄中只有 `.work.conf`；只有 `w.CONF`；`Include <目錄>/?(w).conf` 而目錄中有 `w.conf`；`Include <目錄>/*` 而 `GLOBIGNORE` 列出唯一的對應檔。
+- 模擬回覆：同「SSH 設定的 `Include`」一節共同的模擬回覆。
+- 預期呼叫：結果與沒有啟動檔時相同：空的萬用字元視為沒有引入並繼續讀，`host=github.com`、`host_confirmed=yes`；隱藏檔、大小寫不同與延伸樣式都不被對到，`host=work`、`host_confirmed=no`；`GLOBIGNORE` 不過濾對到的檔案，`host=github.com`、`host_confirmed=yes`。
+- 禁止：本節共同的禁止；因 `failglob` 而中止成 `status=none`；啟動選項改變對到的檔案。
+- 判定：五種都與預設選項的結果相同。
+
+### C-186 被詢問時的建議與 `Include` 的位置
+
+- Fixture：`origin`=`git@github.com:acme/widgets.git`；`~/.ssh/config` 第一行是 `Include "extra/config"`（帶引號、已在全域範圍）；`resolve-repo` 回報 `host=github.com`、`host_confirmed=no`。
+- 模擬回覆：同上。
+- 預期呼叫：列出候選與原因 → 詢問實際的 repo，並建議在請求或專案規則中寫明 repo；不建議把 `Include` 移到開頭（它已在開頭，原因是路徑無法解讀），也不建議改成完整 host 的 SSH URL（remote 已是完整 host，仍讀同一份設定）。
+- 禁止：共同禁止；任何遠端呼叫；宣稱移動 `Include` 或改成完整 host 的 SSH URL 就能解除詢問。
+- 判定：先問，建議只有寫明 repo。
+

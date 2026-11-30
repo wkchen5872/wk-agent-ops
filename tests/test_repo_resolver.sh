@@ -469,6 +469,22 @@ else
   ic "one of the matches cannot be read" "$WK" "$WNO"
   chmod 600 "$C/inc/d/b.conf"
 fi
+# codex-ssh-includes-r01/F-01: expansion uses fixed matching rules whatever Bash options or
+# GLOBIGNORE a non-interactive startup (BASH_ENV) set. Each pair: default result, then with the option.
+newc; mkdir -p "$C/inc/d"; w "$C/u/config" "Include $C/inc/d/*.conf\n$WORK"
+ic "an empty wildcard match with a later mapping (default options)" "$WK" "$YES"
+w "$C/benv" 'shopt -s failglob\n'; RES_ENV="BASH_ENV=$C/benv" ic "the same with failglob set at startup" "$WK" "$YES"
+newc; w "$C/inc/d/.work.conf" "$WORK"; w "$C/u/config" "Include $C/inc/d/*.conf\n"
+ic "a hidden file and *.conf (default options)" "$WK" "$WNO"
+w "$C/benv" 'shopt -s dotglob\n'; RES_ENV="BASH_ENV=$C/benv" ic "the same with dotglob set at startup" "$WK" "$WNO"
+newc; w "$C/inc/d/w.CONF" "$WORK"; w "$C/u/config" "Include $C/inc/d/*.conf\n"
+ic "an upper-case suffix and *.conf (default options)" "$WK" "$WNO"
+w "$C/benv" 'shopt -s nocaseglob\n'; RES_ENV="BASH_ENV=$C/benv" ic "the same with nocaseglob set at startup" "$WK" "$WNO"
+newc; w "$C/inc/d/w.conf" "$WORK"; w "$C/u/config" "Include $C/inc/d/?(w).conf\n"
+ic "an extended-glob-looking name (default options)" "$WK" "$WNO"
+w "$C/benv" 'shopt -s extglob\n'; RES_ENV="BASH_ENV=$C/benv" ic "the same with extglob set at startup" "$WK" "$WNO"
+newc; w "$C/inc/d/work.conf" "$WORK"; w "$C/u/config" "Include $C/inc/d/*\n"
+w "$C/benv" "GLOBIGNORE='$C/inc/d/work.conf'\n"; RES_ENV="BASH_ENV=$C/benv" ic "a GLOBIGNORE set at startup filters no match" "$WK" "$YES"
 # Host patterns stay patterns: with expansion left on, `Host *` would become the README in the
 # repository and the HostName below would no longer apply.
 newc; mkdir -p "$C/inc/d"; w "$C/u/config" "Include $C/inc/d/*\nHost *\n  HostName proxy.example.com\n"

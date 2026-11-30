@@ -169,11 +169,23 @@ follow_include() {
 # expand_glob <dir> <last component>: sets G_FILES to the matching paths, one element each, using
 # Bash pathname expansion only. Expansion is on solely inside this function (the script runs with
 # set -f so Host patterns are never expanded); no match gives an empty list, and no word splitting.
+# The matching rules are fixed whatever a startup file (BASH_ENV) set: * and ? skip hidden names,
+# case counts, no extended patterns, no GLOBIGNORE. The caller's options and GLOBIGNORE are restored.
 expand_glob() {
-  local ifs="$IFS"
-  IFS=''; set +f; shopt -s nullglob
+  local ifs="$IFS" noglob=0 gi_set=0 gi="" o on=""
+  [[ $- == *f* ]] && noglob=1
+  [[ -n "${GLOBIGNORE+x}" ]] && { gi_set=1; gi="$GLOBIGNORE"; }
+  for o in nullglob failglob dotglob nocaseglob extglob; do shopt -q "$o" && on="$on $o"; done
+  unset GLOBIGNORE
+  shopt -u failglob dotglob nocaseglob extglob; shopt -s nullglob
+  IFS=''; set +f
   G_FILES=("$1"/$2)
-  shopt -u nullglob; set -f; IFS="$ifs"
+  [[ $noglob -eq 1 ]] && set -f
+  IFS="$ifs"
+  [[ $gi_set -eq 1 ]] && GLOBIGNORE="$gi"   # setting it may turn dotglob on; the loop below decides
+  for o in nullglob failglob dotglob nocaseglob extglob; do
+    if [[ " $on " == *" $o "* ]]; then shopt -s "$o"; else shopt -u "$o"; fi
+  done
 }
 
 # dir_state <dir>: 0 when every component is a directory that can be entered, 2 when one is provably

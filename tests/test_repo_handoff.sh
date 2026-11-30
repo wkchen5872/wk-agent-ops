@@ -1723,6 +1723,17 @@ for f in "$ISSUE_SKILL/SKILL.md" "$PR_SKILL/SKILL.md"; do
   grep -qF 'move the `Include` to the top of the file' "$f" && grep -qF 'which makes it global' "$f" \
     && ok "$n warns that moving the Include to the top makes it global" || bad "$n warns that moving the Include to the top makes it global"
 done
+# codex-ssh-includes-r01/F-02: moving the Include helps only for a statically readable Include placed
+# after a Host line, and a full-host SSH URL still reads the SSH configuration.
+for f in "$ISSUE_SKILL/SKILL.md" "$PR_SKILL/SKILL.md"; do
+  n="${f#"$COMMON"/skills/}"
+  grep -qF 'Only when the sole cause is an `Include` after a `Host` line' "$f" && ok "$n limits moving the Include to an Include after a Host line" || bad "$n limits moving the Include to an Include after a Host line"
+  grep -qF 'does not help with a path the resolver cannot read' "$f" && ok "$n says moving does not help with an unreadable path" || bad "$n says moving does not help with an unreadable path"
+done
+grep -qF '把 remote 改成完整 host 的 URL（例如 `git@github.com:owner/repo.git`）。' "$DOC" && bad "repo-handoff.md does not offer a full-host SSH URL as a general remedy" || ok "repo-handoff.md does not offer a full-host SSH URL as a general remedy"
+grep -qF '完整 host 的 SSH URL 仍會讀 SSH 設定' "$DOC" && ok "repo-handoff.md says a full-host SSH URL still reads the SSH configuration" || bad "repo-handoff.md says a full-host SSH URL still reads the SSH configuration"
+grep -qF '路徑能靜態解讀' "$DOC" && grep -qF '移動 `Include` 也不會解除' "$DOC" \
+  && ok "repo-handoff.md limits moving the Include to a readable Include after a Host line" || bad "repo-handoff.md limits moving the Include to a readable Include after a Host line"
 grep -qF '`Match`、`Include`' "$DOC" && bad "repo-handoff.md no longer says any Include leaves the host unconfirmed" || ok "repo-handoff.md no longer says any Include leaves the host unconfirmed"
 grep -qF '全域範圍的 `Include`' "$DOC" && ok "repo-handoff.md says a global-scope Include is followed" || bad "repo-handoff.md says a global-scope Include is followed"
 grep -qF '專案規則中寫明 repo' "$DOC" && ok "repo-handoff.md names the project-rules way" || bad "repo-handoff.md names the project-rules way"

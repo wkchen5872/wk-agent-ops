@@ -56,3 +56,12 @@
   `rc=0; for t in tests/test_*.sh; do if [ "$t" = tests/test_agent_handoff.sh ]; then bash "$t" all || rc=1; else bash "$t" || rc=1; fi; done; exit $rc`
   測試要求：記錄每個測試檔的結果與整體 exit code，必須為 0。
 - [x] 3.4 `openspec validate follow-ssh-config-includes` 與 `--strict` 都必須 exit 0 且沒有 ERROR 與 WARNING。
+
+## 4. 修正：第 1 輪審查（codex-ssh-includes-r01）
+
+- [x] 4.1 F-01：萬用字元的比對規則固定，不受 Bash 啟動檔（`BASH_ENV`）設定的 `failglob`、`dotglob`、`nocaseglob`、`extglob` 或 `GLOBIGNORE` 影響；離開展開時恢復外層的選項、`GLOBIGNORE`、`IFS` 與 `set -f`。
+  測試要求：`tests/test_repo_resolver.sh` 對每一種選項各有預設與啟動時設定的成對案例（C-185）；Red 為修改前啟動時設定的五案失敗；兩份 resolver 與安裝副本逐位元相同。
+- [x] 4.2 F-02：兩份 `SKILL.md` 的共用區塊與 `docs/repo-handoff.md` 寫明：移到開頭只適用於原因是 `Host` 行之後、路徑能靜態解讀且確實要全域引入的 `Include`；路徑無法解讀或其他原因時寫明 repo；完整 host 的 SSH URL 仍讀 SSH 設定，只在原因是沒有對應的別名時有用（C-186）。
+  測試要求：`tests/test_repo_handoff.sh` 新增對應斷言，Red 為修改前失敗；共用區塊仍逐位元相同；`bash tests/test_documentation_authoring.sh` 通過。
+- [x] 4.3 重跑 `bash scripts/skills/install.sh`、3.3 的完整檢查與 3.4 的 `openspec validate`（含 `--strict`）。
+

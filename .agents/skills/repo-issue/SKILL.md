@@ -114,10 +114,13 @@ Stop and ask before any remote call, commit, or push — listing every `candidat
   or cannot be parsed;
 - `host_confirmed=no` for the target — an SSH alias, `Match`, an `Include` the resolver does not
   follow, or a replaced SSH command that cannot be read statically. A global-scope `Include` (before
-  any `Host` line) whose paths can be settled is followed. To stop the question, either
-  name the repository in the project rules, or
+  any `Host` line) whose paths can be settled is followed. To stop the question,
+  name the repository in the project rules.
+  Only when the sole cause is an `Include` after a `Host` line whose paths can be read statically,
+  and it really should apply to every host, may the user
   move the `Include` to the top of the file — which makes it global: content meant for one `Host`
-  block then applies to every host, so do this only when that is intended.
+  block then applies to every host. Moving it does not help with a path the resolver cannot read
+  (quotes, `#`, variables, and the like) or with any other cause.
 
 Mention that recording a default repository — `gh repo set-default`, or
 `git config remote.<name>.gh-resolved base` — removes the question next time.
