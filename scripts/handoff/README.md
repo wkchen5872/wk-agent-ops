@@ -86,14 +86,13 @@ fall back to whatever `/model` last saved as the tool's default.
 | `max_rounds` | Repair rounds before the hook stops and asks you (default 3) |
 | `review.worktree`, `finish.worktree` | `shared` (default): the implementer's worktree; `new`: a separate worktree |
 | `finish.trigger` | `ask` (default): notify you after a passing review; `auto`: open the finish session |
-| `finish.delivery` | `local` (default): archive, docs, commit only; `pr`: authorized PR delivery |
-| `<role>.profile` | Codex only: a Codex configuration profile for that session. Use `handoff-net` for a Codex finish role with `delivery: pr`; Codex's default sandbox has no network |
+| `<role>.profile` | Codex only: a Codex configuration profile for that session. Use `handoff-net` for a role that needs network access |
 | `<role>.provider` | Pi only, required: the Pi provider that owns the model, for example `openai-codex` |
 | `<role>.billing` | Pi only, required: `subscription` (OAuth login) or `api` (API key) |
 | `host`, `<role>.host` | Where the sessions run: `xirp` (default), `herdr` (the terminal UI) or `herdr-app` (the Herdr desktop app); a role's `host` overrides the top-level one. See [Session hosts](#session-hosts) |
 | `herdr_session` | The herdr session for herdr roles started outside herdr (default: herdr's default session) |
 
-Prompt placeholders: `{change}`, `{head}`, `{round}`, `{report}`, `{delivery}`, `{handoff_write}`, `{author}`.
+Prompt placeholders: `{change}`, `{head}`, `{round}`, `{report}`, `{handoff_write}`, `{author}`.
 `{author}` tells the agent the tool and the template model it was launched with, and that its GitHub
 replies and reports end with the attribution trailer its skill defines. Agents cannot ask Xirp from
 inside a sandbox, so the model comes from the template; it is launch information only, and a role
@@ -290,8 +289,14 @@ implementer's worktree is not supported. It runs the `handoff-doctor` checks for
 one-Pi-role-per-worktree check first, and changes nothing unless all of them pass. It never changes
 `roles.yaml` or the implementer: only `review` and `finish` can be changed.
 
-A role whose session is open is refused unless `--replace` is given. Make sure the old session has
-stopped first. `--replace` then:
+If the newest record is `finish/blocked` and the Change is archived in the recorded finish worktree,
+`handoff-role` refuses all changes to the finish role before any session, worktree, loop, or retry
+claim mutation. The refusal applies with or without `--replace` and with or without a recorded finish
+session. Complete the remaining steps by hand, then run `handoff-cleanup <change-id> --abandon`
+once the worktrees are clean. See the stop and recovery steps under [handoff-finish](#handoff-finish-change-id).
+
+For eligible roles, a recorded session requires `--replace`. Make sure the old session has stopped
+before running the command. `--replace` does the following.
 
 1. Ends the old session through its host, and changes nothing unless the host confirms it. Xirp
    must delete the session, or answer that it no longer lists it. herdr closes only the role's tab,
@@ -311,9 +316,9 @@ stopped first. `--replace` then:
      host did not confirm the prompt, or its session ID or the result could not be recorded), it is
      never sent again: find or check that session as the message says. If the record's mark cannot be cleared, the
      command names the line to remove from `.routed` before you run the retry.
-   - finish: when the newest record is a blocked finish, or a passing review whose finish session
-     had opened, a new finish session opens as `handoff-finish` would open it; if it cannot, you get
-     an attention notice and `handoff-finish` retries it. A blocked finish that ran in the
+   - finish: a new session opens when the newest record is a blocked finish with an unarchived
+     Change or a passing review whose finish session had opened. If the session fails to open,
+     an attention notice points to `handoff-finish` for retry. A blocked finish that ran in the
      implementer's worktree and is given `--worktree new` moves to `<worktree>-finish` with the
      feature branch, as `handoff-finish` does for a new finish worktree. That worktree must still hold
      the blocked finish's commit, the branch must be at its `HEAD`, and the new worktree is opened only
@@ -336,15 +341,44 @@ Running it again before the finish session writes its record opens nothing: it r
 finish session already open. If that session died without a record, delete it in Xirp and
 run `handoff-finish` again to open a new one.
 
-After a blocked finish (for example a rejected push), fix the cause and run `handoff-finish`
-again. It retries when the finish worktree is clean and builds on the passing review: the
-finish session resumes from the stopped stage, or a new one opens if it is gone. The retry is sent
-once per blocked record (recorded as `finish.retried_for` in `loop.yaml`), whether or not herdr
-confirmed it: running `handoff-finish` again before the finish session writes a new record — even
-while the first run is still sending — reports that the retry was already sent and sends nothing.
-Only a retry the host reports as not sent (for example a dialog in the way), or one whose
-claim in the loop directory could not be created (the command fails and names the error), can be
-run again.
+#### Recover from a blocked finish
+
+The finish session runs the [six local steps of `openspec-commit`](../../docs/workflow/commit.md).
+It writes `finish/done` when the flow completes, or `finish/blocked` with the step where it stopped.
+Run `handoff-finish <change-id>` from a loop worktree after fixing the cause, while the Change is still
+unarchived and the finish worktree is clean. The command asks the finish session to rerun
+`openspec-commit <change-id>` and opens a new session if the previous one is gone.
+
+The command sends one retry per blocked record, recorded as `finish.retried_for` in `loop.yaml`.
+A second call before a new record reports that the retry was already sent, even during a send.
+You can try again if the host reports that it did not send the retry, or if the command could
+not create its claim in the loop directory.
+
+| Stopped at | Finish worktree | Change | Can retry | Manual steps |
+| --- | --- | --- | --- | --- |
+| 1–2. Change selection or worktree check | Clean or has changes to handle | Unarchived | Once clean | Fix the cause and run `handoff-finish <change-id>`. |
+| 3. Before the archive move, for example a spec sync failure | May have main spec changes | Unarchived | Once clean | Fix the cause and inspect the spec changes as described below, then run `handoff-finish <change-id>`. |
+| 3–4. Archive moved, archive commit pending | Has uncommitted archive changes | Archived | Refused | Inspect and commit the archive. Run `doc-updater`, commit any document changes, then run `handoff-cleanup <change-id> --abandon`. |
+| 5. Document update stopped and left no changes | Clean | Archived | Refused | Keep the archive commit. Run `doc-updater` with an explicit range, commit any document changes, then clean up with `--abandon`. |
+| 5. Document update stopped with partial changes | Has uncommitted document changes | Archived | Refused | Keep the archive commit. Review the partial changes and finish and commit them, or revert the changes you have confirmed you want to discard. Clean up with `--abandon` once the worktree is clean. |
+| 6. Document commit failed | Has uncommitted document changes | Archived | Refused | Review and commit the documents manually, then clean up with `--abandon`. |
+
+If step 3 failed before the move, run `git status` and `git diff -- openspec/specs` from the finish
+worktree root. Use `git diff --cached -- openspec/specs` for staged changes. Inspect any untracked
+files listed by `git status` separately.
+
+- **Only the spec sync wrote changes.** Restore individual tracked files or remove individual files
+  created by the sync once you confirm their source and decide to discard them.
+- **You made later edits.** Keep your tracked and untracked edits. If the sync and your edits changed
+  the same file, keep it while you inspect the diff and decide how to preserve or commit your work.
+- **The source is unclear.** Keep the changes until you can identify them and decide what to commit
+  or discard.
+
+Run `git status --short` and confirm it prints nothing before retrying. To update documents manually,
+run `doc-updater --range <A>..<B>` in the finish worktree with Git refs that cover the implementation
+and archive. Review the result and commit document changes. Every loop worktree must be clean before
+`handoff-cleanup <change-id> --abandon`. The cleanup records the loop as abandoned, even if you
+finished the remaining work manually.
 
 ### `handoff-cleanup <change-id> [--abandon] [--yes]`
 
@@ -373,7 +407,7 @@ file it would remove from a kept main worktree. With `--yes` it:
 The branch `feature/<change-id>` is kept: the work is not merged yet. Merge and delete the
 branch separately.
 
-For a loop that will not finish (for example a blocked finish whose PR was closed), add
+For a loop that will not finish through the handoff workflow, add
 `--abandon`: the finish record is not required, and every other check and step stays the same.
 
 ### `handoff-doctor [change-id]`
@@ -463,7 +497,7 @@ on its own.
   and the user carries it out. A manual step that a later task depends on does keep the review from
   passing: do that step, record the evidence in the change's Work Item (cleanup archives the Work
   Items of removed worktrees), and ask the implementer to tick the task, commit, and hand over.
-- Blocked `finish`: run `handoff-finish <change-id>` again (see [handoff-finish](#handoff-finish-change-id)).
+- Blocked `finish`: follow the stop and recovery steps under [handoff-finish](#handoff-finish-change-id).
 
 Each record ends in one of three outcomes:
 
@@ -627,10 +661,26 @@ unaffected; only usage moves.
   `pi --list-models <model>` and `pi auth check --provider <provider> --json` to compare, run
   `scripts/handoff/install.sh` for a missing trigger, or `/trust` in Pi in the main worktree.
 
+## Upgrade finish settings
+
+Finish or end active loops before upgrading. From this repository, run
+`bash scripts/handoff/install.sh`. Then run `bash <wk-agent-ops>/scripts/skills/install.sh` in
+each project, replacing `<wk-agent-ops>` with the path to this repository.
+
+1. In the main worktree's `.agent-handoff/roles.yaml`, remove `finish.delivery` and any
+   `{delivery}` in the finish `name` and `prompt`. Remove the whole prompt sentence that sets the
+   delivery mode. Compare with [roles.example.yaml](../../template/common/skills/agent-handoff/roles.example.yaml).
+2. If you upgraded with an active loop, stop its sessions from writing first. In each loop worktree's
+   `.agent-handoff/<change-id>/loop.yaml`, remove `finish.delivery` and any `{delivery}` in the
+   saved `finish_template.name` and `finish_template.prompt`, including the delivery-mode sentence.
+3. Run `handoff-doctor` from the main worktree and confirm the template check passes.
+   `handoff-start`, `handoff-role`, and `handoff-doctor` reject outdated templates. Manual finish
+   (including retry), automatic finish, and finish role replacement reject outdated loop records.
+
 ## Upgrading from the earlier entry names
 
 The Issue and pull request skills are now `repo-issue` and `repo-pr` (formerly `github-issue` and
-`github-pr`), and the finish prompt's PR delivery names `repo-pr update`. Upgrade both layers
+`github-pr`). Upgrade both layers
 together, with no loop in progress: first `bash scripts/handoff/install.sh` (this runtime), then
 `bash scripts/skills/install.sh` in each project. Until the runtime is upgraded, the project
 installer warns that the runtime still names `github-pr`. It also warns, without editing it, when

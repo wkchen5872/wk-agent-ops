@@ -119,9 +119,13 @@ SHIM
   out="$(TMPDIR="$tmp/does-not-exist" PATH="$nomk:$PATH" si "$H2" "$notmp")"; rc=$?
   [[ "$rc" == 0 ]] && grep -q 'were not checked' <<<"$out" && grep -q 'Done. Installed profiles' <<<"$out"; check "an unusable temporary directory reports the loop check as skipped and the install still completes" || printf '       %s\n' "(rc=$rc) ($out)"
   # neutralize-repo-skills 2.3: earlier entry names in roles.yaml and in the runtime are warned about, never edited.
-  rt_oldname() { new_rt "$1"; sed -i.bak 's/repo-pr update/github-pr update/' "$1/.config/wk-workflow/handoff/lib/handoff.sh"; rm -f "$1/.config/wk-workflow/handoff/lib/handoff.sh.bak"; }
+  rt_oldname() {
+    new_rt "$1"
+    printf '\nfinish_prompt="github-pr update"\n' >> "$1/.config/wk-workflow/handoff/lib/handoff.sh"
+  }
   rp="$tmp/si-roles"; git init -q -b main "$rp"; mkdir -p "$rp/.agent-handoff"
-  sed 's/repo-pr update/github-pr update/' "$SKILL/roles.example.yaml" > "$rp/.agent-handoff/roles.yaml"
+  cp "$SKILL/roles.example.yaml" "$rp/.agent-handoff/roles.yaml"
+  lset "$rp/.agent-handoff/roles.yaml" finish.prompt '"$openspec-commit {change}。github-pr update"'
   grep -q 'github-pr update' "$rp/.agent-handoff/roles.yaml"; check "fixture: roles.yaml names github-pr update"
   rsum="$(shasum "$rp/.agent-handoff/roles.yaml")"
   out="$(si "$H2" "$rp")"; rc=$?
@@ -140,7 +144,7 @@ SHIM
   [[ "$rc" == 0 ]] && grep -q 'handoff runtime' <<<"$out" && grep -qF 'github-pr' <<<"$out" && grep -qF 'scripts/handoff/install.sh' <<<"$out"
   check "a runtime still naming github-pr warns and names the upgrade command" || printf '       %s\n' "(rc=$rc) ($out)"
   out="$(si "$H2" "$nr")"; rc=$?
-  [[ "$rc" == 0 ]] && ! grep -q 'handoff runtime' <<<"$out"; check "a runtime naming repo-pr gives no runtime warning" || printf '       %s\n' "($out)"
+  [[ "$rc" == 0 ]] && ! grep -q 'handoff runtime' <<<"$out"; check "a current runtime gives no runtime warning" || printf '       %s\n' "($out)"
   out="$(si "$H3" "$nr")"; rc=$?
   [[ "$rc" == 0 ]] && ! grep -q 'handoff runtime' <<<"$out"; check "no installed runtime still gives no runtime warning" || printf '       %s\n' "($out)"
 
@@ -149,7 +153,7 @@ SHIM
   mkdir -p "$up/.claude/agents"; printf -- '---\nname: github-pr-agent\n---\nauthor_file=<old>\n' > "$up/.claude/agents/github-pr-agent.md"
   HOME="$H4" bash "$ROOT/scripts/handoff/install.sh" >/dev/null 2>&1
   out="$(si "$H4" "$up")"; rc=$?
-  rendered="$(HOME="$H4" bash -c 'source "$HOME/.config/wk-workflow/handoff/lib/handoff.sh" && ho_render "p {author}" c h 1 r local codex gpt-6.1-sol' 2>/dev/null)"
+  rendered="$(HOME="$H4" bash -c 'source "$HOME/.config/wk-workflow/handoff/lib/handoff.sh" && ho_render "p {author}" c h 1 r codex gpt-6.1-sol' 2>/dev/null)"
   agents_ok=1
   for f in "$up/.claude/agents/repo-pr-agent.md" "$up/.claude/agents/repo-issue-agent.md" \
            "$up/.codex/agents/repo-pr-agent.toml" "$up/.codex/agents/repo-issue-agent.toml"; do
@@ -162,7 +166,7 @@ SHIM
   # roles.example.yaml carries the confirmed defaults and parses.
   ex="$SKILL/roles.example.yaml"
   [[ -f "$ex" ]] && source "$KV" && [[ "$(kv_get "$ex" review.worktree)" == "shared" && "$(kv_get "$ex" finish.worktree)" == "shared" \
-    && "$(kv_get "$ex" finish.trigger)" == "ask" && "$(kv_get "$ex" finish.delivery)" == "local" && "$(kv_get "$ex" max_rounds)" == "3" ]]; check "example templates default to shared worktrees, ask, local and 3 rounds"
+    && "$(kv_get "$ex" finish.trigger)" == "ask" && "$(kv_get "$ex" max_rounds)" == "3" ]]; check "example templates default to shared worktrees, ask and 3 rounds"
   missing=""
   for role in implement review finish; do
     for k in harness model effort name prompt; do kv_get "$ex" "$role.$k" >/dev/null 2>&1 || missing="$missing $role.$k"; done
@@ -170,8 +174,6 @@ SHIM
   [[ -z "$missing" ]]; check "every role template sets harness, model, effort, name and prompt" || printf '       %s\n' "(missing:$missing)"
   n_author="$(grep -c '^  prompt: .*{author}' "$SKILL/roles.example.yaml")"
   [[ "$n_author" == 3 ]]; check "every example role prompt asks for the Author identity" || printf '       %s\n' "($n_author/3)"
-  grep -q 'profile: handoff-net' "$SKILL/roles.example.yaml" && grep -q 'delivery: pr' "$SKILL/roles.example.yaml"; check "the example explains the Codex network profile for PR delivery"
-  grep -q '^  prompt: .*最終版 Review' "$SKILL/roles.example.yaml" && grep -q '^  prompt: .*Closure' "$SKILL/roles.example.yaml"; check "the example finish prompt says PR delivery covers the final-version review and the Closure"
   grep -q '^  prompt: "\$openspec-commit.*直接同步主規格' "$SKILL/roles.example.yaml"; check "the example finish prompt says to sync main specs without asking"
   rp="$(grep '^  prompt: "\$change-impl-review' "$SKILL/roles.example.yaml")"
   grep -qF '交接迴圈第 {round} 輪' <<<"$rp" && grep -qF 'commit {head}' <<<"$rp" && grep -qF '.agent-handoff/{change}/reviews/' <<<"$rp" \

@@ -3,65 +3,21 @@ type: Playbook
 title: OpenSpec Commit Workflow
 description: Archive, documentation, and commit orchestration across Claude, Codex, and Antigravity.
 tags: [workflow, openspec, agents]
-generated: { by: Codex/GPT-6.1-Sol, at: 2026-11-14T13:48:40+08:00 }
+generated: { by: codex/GPT-6, at: 2026-12-01T23:24:53+08:00 }
 sources:
   - id: commit-skill
     resource: /template/common/skills/openspec-commit/SKILL.md
     title: OpenSpec Commit
-  - id: handoff-contract
-    resource: /template/common/skills/repo-pr/SKILL.md
-    title: GitHub PR
-  - id: delivery-design
-    resource: /openspec/changes/archive/2026-11-14-extend-openspec-commit-delivery/design.md
-    title: Commit 交付擴充設計
+  - id: doc-updater
+    resource: /template/common/skills/doc-updater/SKILL.md
+    title: Doc Updater
 ---
 
 # OpenSpec Commit Workflow
 
-`openspec-commit` 是 `openspec-apply-change` 實作完成之後、Git 整合（merge）與 cleanup 之前的薄協調層。它不重做
-archive、文件判斷或 commit 邏輯，只依序呼叫三個能力：
+`openspec-commit` 在實作已提交且工作區乾淨時，於本機收尾一個未封存的 Change。這是[本機開發四階段流程](local-development.md)第 04 階段的本地步驟。收尾期間每個 worktree 只由一個寫入者操作。需要 GitHub 協作時，另按 [GitHub 協作整合](../repo-handoff.md) 執行。[^commit-skill]
 
-1. `openspec-archive-change`
-2. `doc-updater`
-3. `git-commit-writer`
-
-本地三步與 provider routing 由現有 Skill 管理。[^commit-skill]
-
-只有使用者授權時，它才在本地完成後，把結果交付到 Change 既有的 PR（見下方「遠端交付」）。這是[本機開發四階段流程](local-development.md)的第 04 階段。
-
-## 協調運作架構
-
-```text
-                  ┌────────────────────────┐
-                  │ 呼叫 /opsx:commit      │
-                  └───────────┬────────────┘
-                              │
-                              ▼
-               ┌──────────────────────────────┐
-               │ 1. openspec-archive-change   │
-               │    搬移變更至 archive/       │
-               └──────────────┬───────────────┘
-                              │
-                              ▼
-               ┌──────────────────────────────┐
-               │ 2. doc-updater               │
-               │    分析 diff 並更新文件      │
-               └──────────────┬───────────────┘
-                              │
-                              ▼
-               ┌──────────────────────────────┐
-               │ 3. git-commit-writer         │
-               │    暫存並建立標準 commit     │
-               └──────────────┬───────────────┘
-                              │
-                ┌─────────────┴─────────────┐
-                ▼                           ▼
-          [本地完成 (預設)]             [授權遠端交付]
-          停止於 commit                 1. 正常 push 至遠端分支
-          不推送、不改動 PR             2. repo-pr update 更新說明
-                                        3. 檢查最終 Review 證據
-                                        4. repo-pr reply 發布 Closure
-```
+[六步收尾流程圖（SVG）](../diagrams/local-development-finish.svg)
 
 ## 進入方式
 
@@ -84,110 +40,31 @@ Claude Code 與 Codex 在文件及 commit 階段分別呼叫
 
 ## 執行順序
 
-```text
-active change / resumable archive
-               |
-               v
-openspec-archive-change
-  -> change_id
-  -> archive_path
-  -> spec_sync_status
-  -> warnings
-               |
-               v
-git add -A
-  -> 新檔、spec sync、archive move 都進入 git diff HEAD
-               |
-               v
-doc-updater-agent 或 doc-updater skill(change_id, archive_path)
-  -> archived proposal/specs + git status + git diff HEAD
-               |
-               v
-resolve commit attribution
-  -> tool_name
-  -> assisting_model (Git trailer metadata only)
-               |
-               v
-git-commit-writer-agent 或 git-commit-writer skill
-  (change_id, archive_path, tool_name, assisting_model)
-  -> final staging + empty-diff guard + commit
-```
+| 步驟 | 行為 |
+| --- | --- |
+| 1. 選定 Change | `scripts/select-change` 從未封存的 Change 選定一個。未指定且有多個時列出候選，等待使用者指定。找不到未封存的候選時停止。 |
+| 2. 檢查工作區 | 同一支腳本檢查後續封存及提交使用的 worktree。若 `CLAUDE_PROJECT_DIR` 無法解析或指向另一個 worktree，先停止。排除被 Git 忽略的檔案後，有未提交內容就列出路徑並停止。需要執行 Git clean filter 或因其他原因無法確認乾淨時，停在封存前並回報原因。 |
+| 3. 同步規格並封存 | `openspec-archive-change` 將 delta specs 同步至主規格，再搬移 Change。同步失敗就停下。 |
+| 4. 提交封存 | `git-commit-writer` 驗證 `archive_path` 並提交封存及規格變更。 |
+| 5. 更新文件 | 以 `git symbolic-ref -q HEAD` 取得目前分支，去掉 `refs/heads/`，傳入 `doc-updater --branch <分支>` 與 `archive_path`。分支含斜線或有同名 tag 時，仍傳完整分支名。 |
+| 6. 提交文件 | 有文件變更時，再以 `git-commit-writer` 建立文件 commit。 |
 
-### 1. 找出 active 或 resumable context
+兩次提交都傳相同的 `change_id`、`archive_path`、執行工具、已知的 root session 模型與已有的 GitHub 引用。writer 以 `git add -A` 暫存整個工作區。回報透過 `git show --name-status --format= <sha>` 列出每個 commit 的完整 repo 相對路徑。[^commit-skill]
 
-協調層同時讀取：
+署名使用當下可確認的 root session 模型。Pi root session 在使用者未提供模型名稱時，原樣取用 commit 當下的 `PI_MODEL`。模型未知時省略 `AI-Assisted-By` 並回報。GitHub 引用沿用已確認的資料，以 `Refs:` 寫入 commit。[^commit-skill]
 
-```bash
-openspec list --json
-git status --short
-```
+### 讀取文件更新結果
 
-Git status 中尚未 commit 的 `openspec/changes/archive/<date>-<change>/`
-可作為中斷後的 resume 起點。多個候選時必須由使用者選擇，不可用目錄時間或
-第一筆結果猜測。
+`doc-updater` 檢視目前分支相對預設 base `main` 的提交範圍，使用非 merge commit，涵蓋標題未帶 Change ID 的實作提交。[^doc-updater]
 
-### 2. Archive 或 resume
+| 文件步驟結果 | 收尾結果 |
+| --- | --- |
+| 完成且有文件變更 | 提交文件，回報 SHA 與路徑。 |
+| 已檢視且沒有文件影響 | 跳過文件 commit，回報分支、base 與檢視的 commit 數。 |
+| 有受影響的文件且全部被略過 | 跳過文件 commit，回報「有文件需要更新但未更新」，列出被略過的文件和原因。 |
+| 無法判定範圍或更新停下 | 保留封存 commit，回報「文件未更新」、原因、封存 SHA 及手動續作方式。有殘留變更時列出路徑。 |
 
-Active change 只呼叫一個 provider entry point 執行
-`openspec-archive-change`，並等待 spec sync 決策與 archive 完成。下游收到
-精確 hand-off：
-
-```text
-change_id=<change name>
-archive_path=<exact archived directory>
-spec_sync_status=<synced|skipped|no_delta_specs>
-warnings=<list>
-```
-
-若 archive 已存在於未 commit 的 Git 狀態，直接沿用精確 `archive_path`，不再
-執行 archive。路徑不存在時立即停止。
-
-### 3. 文件更新
-
-Archive 後先執行 `git add -A`，再把同一組 `change_id` 與 `archive_path`
-交給依 provider 選定的 `doc-updater-agent` 或 `doc-updater` skill。它會讀取：
-
-- `<archive_path>/proposal.md`
-- `<archive_path>/specs/**/*.md`
-- `git status --short`
-- `git diff HEAD`
-
-Archive 檔案描述意圖，Git diff 描述實際完成內容；兩者不一致時，以 diff
-作為文件聲明的依據。文件只留在工作區，交由同一次 feature commit 收納。
-
-### 4. Commit
-
-文件處理完成後，協調層才解析 attribution。`git-commit-writer-agent` 或
-portable `git-commit-writer` skill 接收相同的精確 archive context，以及不可拆分的
-attribution context：
-
-```text
-tool_name=<executing agent tool>
-assisting_model=<current root-session model>
-```
-
-`tool_name` 是擁有 root session 的 agent tool；`assisting_model` 是當下協作的 AI 模型，只用於 commit 的 `AI-Assisted-By` trailer。協調層會自動使用目前確認的執行工具與模型，並寫入符合規範的 attribution 標籤。
-在 Pi root session 中（`PI_CODING_AGENT=true` 且沒有 `PI_SUBAGENT_PARENT_SESSION`），`tool_name` 為 `Pi`；使用者沒有提供模型名稱時，`assisting_model` 取 commit 步驟當下的 `PI_MODEL`（原樣記錄模型 ID，不加 provider），trailer 為 `Co-Authored-By: Pi` 與 `AI-Assisted-By: <PI_MODEL>`；`PI_MODEL` 為空時視為未知，省略 `AI-Assisted-By` 並回報。這個例外不適用於 Pi subagent 與其他工具。
-驗證 context 後執行 final `git add -A`；若 staged diff 為空則停止；pre-commit hook 修正檔案後會重新 staging，再重試 commit。
-
-## 遠端交付
-
-開始時先決定交付路徑：
-
-| 路徑 | 何時 | 結果 |
-|---|---|---|
-| 本地完成（預設） | 只要求封存與 commit，或沒有 PR | archive、docs、commit；不 push、不建立 PR、不 merge、不 close |
-| 成功交付 | 授權發布到既有 PR | 正常 push 並讀回 remote head → `repo-pr update` → 確認最終 head 的 pass → `repo-pr reply` Closure，等待另外授權的 merge |
-| 取消或被取代 | 明確授權關閉 PR 並給理由 | 委派 `repo-pr close`（先 Closure 再關閉）；不 push 放棄的成果，Issue 與分支不動 |
-
-PR 或目標不明、或缺少授權時，本地結果照常完成，遠端步驟回報為 pending 或 blocked。
-最終 head 已有相符的 pass 時可沿用；需要新一輪 Review 時，必須另有審查／驗收授權。
-沒有該授權就停在 Closure 前，不因授權發布而自動開啟審查。[^delivery-design]
-封存與文件 commit 會產生新 head，先前的 pass 不涵蓋它。推送被拒、head 移動或最終 Review
-未通過時，停在 Closure 之前，不 force、不自動修正或重跑。各段結果（archive、docs、commit、
-push、PR update、最終 Review、Closure、close）分開回報；merge、部署與 Issue 驗收不由本流程
-宣稱完成。PR 留言的格式、Closure 的發布與回讀由 `repo-pr` Skill 管理，Issue 的獨立結案由
-`repo-issue close` 處理。[^handoff-contract]
+各結果都保留 `doc-updater` 回報的被排除 merge commit 與被略過的文件。merge commit 帶進來的變更不在檢視範圍內。[^commit-skill][^doc-updater]
 
 ## Provider 邊界
 
@@ -222,23 +99,16 @@ OpenSpec CLI 產生的原生 action 與 wk-agent-ops 安裝的 portable workflow
 Installer 對 `.codex/` 的管理只限於 project-owned `.codex/agents/`；不產生
 單數 `.agent/`，也不修改 OpenSpec provider setup 管理的 `.codex/skills/`。
 
-## 失敗與續跑
+## 停點與手動續作
 
-| 狀況 | 行為 |
-|---|---|
-| 多個 active / archive 候選 | 詢問使用者，不猜測 |
-| Archive 失敗或回傳路徑不存在 | 停在 docs 與 commit 之前 |
-| Archive 已完成、docs 或 commit 中斷 | 從 Git status 的精確 archive path resume |
-| Doc update 衝突 | 顯示衝突檔案並停止 |
-| Claude Code／Codex 缺少必要 subagent | 顯示 provider 配置錯誤並停止，不改走 skill |
-| Commit hook 失敗 | 修正、重新 `git add -A`、檢查 cached diff、重試 |
-| 工作區混有其他工作 | archive 前停止並列出路徑，不 stash、不刪除 |
-| commit 已完成、push 失敗 | 以 `git log -1 --format=%H -- openspec/changes/archive/<archive-dir>/` 找回 commit，只補已授權的 push |
-| push 已確認、PR update 失敗 | 保留 push，只補 `repo-pr update` |
-| Closure 已確認、close 失敗 | 由 `repo-pr close` 沿用既有摘要，只補 close |
-| 任一寫入結果不明 | 先讀現況；查不清就回報 uncertain，不重送 |
+| 停點 | 接手方式 |
+| --- | --- |
+| 尚未封存 | 排除原因。以 `git status` 確認工作區乾淨後，重新執行 `openspec-commit <change-id>`。 |
+| 已搬移封存，尚未提交 | 檢視封存路徑與規格變更，手動提交封存，再處理文件。 |
+| 封存已提交，步驟 5 停下 | 保留封存 commit。detached HEAD、在 base 分支執行或 `doc-updater` 回傳 `status=none` 都是可能的停點。先處理殘留文件變更，再用明確範圍更新文件。 |
+| 文件 commit 失敗 | 檢視工作區，手動提交文件。 |
 
-這些接續都靠現有證據判斷，不另建狀態檔；同一個 Change 有多個已提交的 archive 時，詢問使用者。
+寫入結果不明時，先用 `git status` 與 `git log -1` 查證，依實際狀態回報停點。封存後由使用者接手。手動更新文件時，在同一 worktree 執行 `doc-updater --range <A>..<B>`，將 `<A>`、`<B>` 換成涵蓋實作和封存的 Git refs。檢視差異後提交文件變更。這個範圍也會排除 merge commit。[^commit-skill][^doc-updater]
 
 ## 相關文件
 
@@ -247,14 +117,5 @@ Installer 對 `.codex/` 的管理只限於 project-owned `.codex/agents/`；不�
 - [Doc Updater](/docs/skills/doc-updater.md)
 - [Git Commit Writer](/docs/skills/git-commit-writer.md)
 
-## 來源與外部參考
-
-本地與遠端交付行為以目前 Skill 為準；archive 保留設計意圖與驗證範圍。下列既有外部入口參考保留供查閱，未在本輪重新核對版本。
-
-[^commit-skill]: [OpenSpec Commit 來源](../../template/common/skills/openspec-commit/SKILL.md)，本地三步、遠端交付與 commit 後恢復。
-[^handoff-contract]: [GitHub PR 來源](../../template/common/skills/repo-pr/SKILL.md)，Reply layouts 的 Closure 與 Operation: close；各階段觸點見 [GitHub 協作整合](../repo-handoff.md)。
-[^delivery-design]: [Commit 交付擴充設計](../../openspec/changes/archive/2026-11-14-extend-openspec-commit-delivery/design.md)。
-
-[1] [OpenSpec supported tools](https://github.com/Fission-AI/OpenSpec/blob/main/docs/supported-tools.md)
-
-[2] [How OpenSpec commands work](https://github.com/Fission-AI/OpenSpec/blob/main/docs/how-commands-work.md)
+[^commit-skill]: [OpenSpec Commit 來源](../../template/common/skills/openspec-commit/SKILL.md)。
+[^doc-updater]: [Doc Updater 來源](../../template/common/skills/doc-updater/SKILL.md)。

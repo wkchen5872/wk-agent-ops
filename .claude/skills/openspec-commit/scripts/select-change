@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export LC_ALL=C GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=
+
+none() {
+  printf 'status=none\nreason=%s\n' "$1"
+  exit 3
+}
+
+if [[ $# -gt 1 || "${1:-}" == *$'\n'* ]]; then
+  printf 'usage: select-change [<change-id>]\n' >&2
+  exit 64
+fi
+
+root="$(git rev-parse --show-toplevel 2>/dev/null)" || none not-git-worktree
+if [[ -n "${CLAUDE_PROJECT_DIR:-}" ]]; then
+  project_root="$(git -C "$CLAUDE_PROJECT_DIR" rev-parse --show-toplevel 2>/dev/null)" || none invalid-project-directory
+  [[ "$root" -ef "$project_root" ]] || none worktree-mismatch
+fi
+changes="$root/openspec/changes"
+[[ -d "$changes" ]] || none no-changes-directory
+[[ -r "$changes" && -x "$changes" ]] || none unreadable-changes-directory
+
+shopt -s nullglob dotglob
+candidates=()
+selected=""
+for directory in "$changes"/*; do
+  name="${directory##*/}"
+  [[ "$name" != archive && -d "$directory" && ! -L "$directory" ]] || continue
+  [[ "$name" != *$'\n'* ]] || none unsupported-change-name
+  candidates+=("$name")
+  if [[ "$name" == "${1:-}" ]]; then
+    selected="$name"
+  fi
+done
+
+if [[ $# -eq 1 ]]; then
+  if [[ -z "$selected" ]]; then
+    printf 'status=none\nreason=not-unarchived\nchange=%s\n' "$1"
+    exit 3
+  fi
+else
+  case "${#candidates[@]}" in
+    0) none no-unarchived-change ;;
+    1) selected="${candidates[0]}" ;;
+    *)
+      printf 'status=choose\n'
+      printf 'candidate=%s\n' "${candidates[@]}"
+      exit 3 ;;
+  esac
+fi
+
+require_attribute_blob() {
+  local checkout="$1" path="$2" oid="$3"
+  if ! git -C "$checkout" cat-file -e "$oid^{blob}" 2>/dev/null; then
+    printf 'Cannot verify Git attributes in %s: %s is unavailable locally\n' "$checkout" "$path" >&2
+    return 1
+  fi
+}
+
+check_attribute_tree() {
+  local checkout="$1" source="${GIT_ATTR_SOURCE:-}" source_oid entry path header
+  if [[ -z "$source" ]]; then
+    source="$(git -C "$checkout" config --get attr.tree)" || [[ $? == 1 ]] || return 1
+  fi
+  [[ -n "$source" ]] || return 0
+  source_oid="$(git -C "$checkout" rev-parse --verify --end-of-options "$source")" || return 1
+  while IFS= read -r -d '' entry; do
+    [[ -n "$entry" ]] || return 0
+    path="${entry#*$'\t'}"
+    header="${entry%%$'\t'*}"
+    [[ "${path##*/}" == .gitattributes && "$header" == *" blob "* ]] || continue
+    require_attribute_blob "$checkout" "$path" "${header##* }" || return 1
+  done < <(git -C "$checkout" ls-tree -rz --full-tree "$source_oid" && printf '\0')
+  return 1
+}
+
+filter_keys() {
+  local checkout="$1" entry path attributes_oid child child_root
+  git -C "$checkout" config --null --name-only --get-regexp '^filter\..*\.(clean|process)$' ||
+    [[ $? == 1 ]] || return 1
+  check_attribute_tree "$checkout" || return 1
+  # Status also checks populated gitlinks, including those without a .gitmodules entry.
+  while IFS= read -r -d '' entry; do
+    [[ -n "$entry" ]] || return 0
+    path="${entry#*$'\t'}"
+    if [[ "${path##*/}" == .gitattributes && ( "$entry" == "100"* || "$entry" == "120000 "* ) ]]; then
+      # Git status can fall back to no attributes if the indexed blob is missing.
+      attributes_oid="${entry#* }"
+      attributes_oid="${attributes_oid%% *}"
+      require_attribute_blob "$checkout" "$path" "$attributes_oid" || return 1
+    fi
+    [[ "$entry" == "160000 "* ]] || continue
+    child="$checkout/$path"
+    [[ ! -L "$child" && -e "$child/.git" ]] || continue
+    child_root="$(git -C "$child" rev-parse --show-toplevel)" || return 1
+    [[ "$child_root" == "$checkout/"* && "$child_root" -ef "$child" ]] || return 1
+    filter_keys "$child_root" || return 1
+  done < <(git -C "$checkout" --no-optional-locks -c core.fsmonitor=false ls-files --stage -z && printf '\0')
+  return 1
+}
+
+readonly_status() {
+  local key driver seen=$'\n' complete=0
+  local args=(-c core.fsmonitor=false)
+  while IFS= read -r -d '' key; do
+    if [[ -z "$key" ]]; then
+      complete=1
+      break
+    fi
+    driver="${key%.*}"
+    [[ "$driver" != *=* && "$driver" != *$'\n'* ]] || return 1
+    [[ "$seen" != *$'\n'"$driver"$'\n'* ]] || continue
+    seen+="$driver"$'\n'
+    # If Git needs the filter, a required empty driver makes verification fail closed.
+    args+=(-c "$driver.clean=" -c "$driver.process=" -c "$driver.required=true")
+  done < <(filter_keys "$root" && printf '\0')
+  [[ "$complete" == 1 ]] || return 1
+  git -C "$root" --no-optional-locks "${args[@]}" status --porcelain \
+    --untracked-files=all --ignore-submodules=none --no-renames
+}
+
+dirty="$(readonly_status)" || none git-status-failed
+if [[ -n "$dirty" ]]; then
+  printf 'status=dirty\nchange=%s\n' "$selected"
+  while IFS= read -r entry; do
+    printf 'path=%s\n' "${entry:3}"
+  done <<< "$dirty"
+  exit 3
+fi
+
+printf 'status=ok\nchange=%s\n' "$selected"

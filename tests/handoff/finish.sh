@@ -56,24 +56,78 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   F7="$tmp/fin-done"; passing_loop "$F7"; use_project "$F7"; fresh_state f7; hw "$F7" --role finish --status done --head HEAD
   refuse "refuses when the loop already finished" "$F7" "finish"
 
-  # Retry after a blocked finish: the finish session committed the archive, then stopped.
+  # Retry after a blocked finish that stopped before the archive.
   retry_loop() {  # retry_loop <dir> <finish-session>
-    passing_loop "$1"; commit_in "$1" archive
+    passing_loop "$1"; commit_in "$1" before-archive
     awk -v s="$2" '/^finish:/{f=1} f&&/^  session:/{print "  session: " s; f=0; next} {print}' "$1/.agent-handoff/add-export/loop.yaml" > "$1/l.tmp" && mv "$1/l.tmp" "$1/.agent-handoff/add-export/loop.yaml"
-    hw "$1" --role finish --status blocked --head HEAD --note "push rejected"
+    hw "$1" --role finish --status blocked --head HEAD --note "step 3: spec sync failed"
   }
   R1="$tmp/fin-retry"; retry_loop "$R1" fin-9; use_project "$R1"; fresh_state f11
   out="$(finish_in "$R1" add-export 2>&1)"; rc=$?
-  [[ "$rc" == 0 && "$(created)" == 0 ]] && msgs | grep -q '^fin-9' && msgs | grep 'fin-9' | grep -q -- '--role finish' && msgs | grep 'fin-9' | grep -q '交付方式：local'; check "a blocked finish is retried by messaging the existing finish session" || { printf '       %s\n' "$out"; }
+  [[ "$rc" == 0 && "$(created)" == 0 ]] && msgs | grep -q '^fin-9' && msgs | grep 'fin-9' | grep -q -- '--role finish'; check "a blocked finish is retried by messaging the existing finish session" || { printf '       %s\n' "$out"; }
   msgs | grep 'fin-9' | grep -q '尚待最後驗收' && msgs | grep 'fin-9' | grep -q '保持未勾選'; check "the finish retry message keeps tasks pending final acceptance unticked without asking"
+  msgs | grep '^fin-9' | grep -qF '重新執行 openspec-commit add-export'; check "an unarchived blocked finish asks to run openspec-commit again"
   R2="$tmp/fin-retry-gone"; retry_loop "$R2" missing-7; use_project "$R2"; fresh_state f12
   out="$(finish_in "$R2" add-export 2>&1)"; rc=$?
   [[ "$rc" == 0 && "$(created)" == 1 && "$(kv_get "$R2/.agent-handoff/add-export/loop.yaml" finish.session)" == sess-1 ]]; check "a blocked finish whose session is gone opens a new finish session" || { printf '       %s\n' "$out"; }
-  R6="$tmp/fin-retry-pr"; retry_loop "$R6" fin-9; use_project "$R6"; fresh_state f16
-  sed -i '' 's/^  delivery: local$/  delivery: pr/' "$R6/.agent-handoff/add-export/loop.yaml"
+
+  R6="$tmp/fin-retry-archived"; passing_loop "$R6"; use_project "$R6"; fresh_state f16
+  archived_loop="$R6/.agent-handoff/add-export/loop.yaml"
+  lset "$archived_loop" finish_template.worktree new
   finish_in "$R6" add-export >/dev/null 2>&1
-  msgs | grep 'fin-9' | grep -q '最終版 Review' && msgs | grep 'fin-9' | grep -q 'Closure'; check "a PR delivery retry states that it covers the final-version review and the Closure"
-  msgs | grep 'fin-9' | grep -q '直接同步主規格'; check "a retry message says to sync main specs without asking"
+  archive_wt="$R6-finish"
+  mkdir -p "$archive_wt/openspec/changes/archive"
+  git -C "$archive_wt" mv openspec/changes/add-export openspec/changes/archive/add-export
+  git -C "$archive_wt" commit -qm archive
+  hw "$archive_wt" --role finish --status blocked --head HEAD --note "step 5: doc-updater stopped"
+  before="$(cat "$archived_loop")"
+  out="$(finish_in "$R6" add-export 2>&1)"; rc=$?
+  [[ "$rc" != 0 && "$(created)" == 1 && -z "$(msgs)" && "$(cat "$archived_loop")" == "$before" ]] \
+    && grep -qF 'handoff-cleanup add-export --abandon' <<<"$out"; check "a clean archived finish worktree refuses retry and directs the user to manual completion" || printf '       %s\n' "$out"
+
+  archive_loop_copy="$archive_wt/.agent-handoff/add-export/loop.yaml"
+  claim="$(dirname "$archived_loop")/.finish-retry-03-finish.yaml"
+  mkdir "$claim" && [[ -d "$R6/openspec/changes/add-export" && -d "$archive_wt/openspec/changes/archive/add-export" ]] \
+    && [[ "$(kv_get "$archive_loop_copy" finish.session)" == sess-1 && -z "$(git -C "$archive_wt" status --porcelain)" ]] \
+    && cp "$archived_loop" "$tmp/f03-implementer.yaml" && cp "$archive_loop_copy" "$tmp/f03-finish.yaml" \
+    && cp -R "$FAKE_XIRP_DIR" "$tmp/f03-host" \
+    && git -C "$R6" worktree list --porcelain > "$tmp/f03-worktrees"; check "the archived replacement fixture has a clean separate finish worktree, open session and retry claim"
+  out="$(role_in "$R6" add-export finish claude:sonnet:high --worktree new --replace 2>&1)"; rc=$?
+  [[ "$rc" == 1 ]] && grep -qF 'Complete the remaining steps by hand' <<<"$out" \
+    && grep -qF 'handoff-cleanup add-export --abandon' <<<"$out" \
+    && ! grep -qF 'retry with: handoff-finish' <<<"$out"; check "an archived finish replacement refuses and directs the user to manual completion" || printf '       %s\n' "$out"
+  diff -qr "$tmp/f03-host" "$FAKE_XIRP_DIR"; check "an archived finish replacement leaves the fake host state unchanged"
+  cmp -s "$tmp/f03-implementer.yaml" "$archived_loop" && cmp -s "$tmp/f03-finish.yaml" "$archive_loop_copy"; check "an archived finish replacement leaves both loop copies unchanged"
+  [[ -d "$claim" ]]; check "an archived finish replacement leaves the retry claim in place"
+  git -C "$R6" worktree list --porcelain | cmp -s "$tmp/f03-worktrees" -; check "an archived finish replacement leaves the worktrees in place"
+
+  out="$(role_in "$R6" add-export finish claude:sonnet:high 2>&1)"; rc=$?
+  [[ "$rc" == 1 ]] && grep -qF 'handoff-cleanup add-export --abandon' <<<"$out"; check "an archived finish with a recorded session gives manual guidance even without --replace" || printf '       %s\n' "$out"
+
+  lset "$archived_loop" finish.session "" && lset "$archive_loop_copy" finish.session "" \
+    && cp "$archived_loop" "$tmp/f03-implementer.yaml" && cp "$archive_loop_copy" "$tmp/f03-finish.yaml"; check "the archived fixture also supports a finish with no recorded session"
+  out="$(role_in "$R6" add-export finish claude:sonnet:high 2>&1)"; rc=$?
+  [[ "$rc" == 1 ]] && grep -qF 'handoff-cleanup add-export --abandon' <<<"$out"; check "an archived finish with no recorded session refuses a template change" || printf '       %s\n' "$out"
+  cmp -s "$tmp/f03-implementer.yaml" "$archived_loop" && cmp -s "$tmp/f03-finish.yaml" "$archive_loop_copy"; check "an archived finish with no recorded session leaves both loop copies unchanged"
+
+  for phase in first retry; do
+    for field in delivery prompt; do
+      L="$tmp/fin-legacy-$phase-$field"
+      if [[ "$phase" == retry ]]; then retry_loop "$L" fin-9; else passing_loop "$L"; fi
+      use_project "$L"; fresh_state "f-legacy-$phase-$field"
+      legacy_loop="$L/.agent-handoff/add-export/loop.yaml"
+      lset "$legacy_loop" finish_template.worktree new
+      case "$field" in
+        delivery) lset "$legacy_loop" finish.delivery local; expected=finish.delivery ;;
+        prompt) lset "$legacy_loop" finish_template.prompt '$openspec-commit {change} {delivery}'; expected='{delivery}' ;;
+      esac
+      before="$(cat "$legacy_loop")"
+      out="$(finish_in "$L" add-export 2>&1)"; rc=$?
+      [[ "$rc" != 0 && "$(created)" == 0 && -z "$(msgs)" && ! -d "$L-finish" && "$(cat "$legacy_loop")" == "$before" \
+        && "$(git -C "$L" branch --show-current)" == feature/add-export ]] \
+        && grep -qF "$legacy_loop" <<<"$out" && grep -qF "$expected" <<<"$out"; check "$phase finish refuses legacy $field before touching the session, loop or worktree" || printf '       %s\n' "$out"
+    done
+  done
   R3="$tmp/fin-retry-dirty"; retry_loop "$R3" fin-9; use_project "$R3"; fresh_state f13; printf 'x\n' > "$R3/dirty.txt"
   refuse "a blocked finish is not retried with uncommitted changes" "$R3" "uncommitted"
   R4="$tmp/fin-retry-done"; retry_loop "$R4" fin-9; use_project "$R4"; fresh_state f14; hw "$R4" --role finish --status done --head HEAD
@@ -85,6 +139,20 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
   # handoff-role --replace on the finish role (replace-open-handoff-roles)
   flog() { cat "$1/.agent-handoff/add-export/routing.log" 2>/dev/null; }
+  for field in template delivery prompt; do
+    L="$tmp/fin-replace-legacy-$field"; passing_loop "$L"; use_project "$L"; fresh_state "f-replace-legacy-$field"
+    legacy_loop="$L/.agent-handoff/add-export/loop.yaml"
+    finish_in "$L" add-export >/dev/null 2>&1
+    case "$field" in
+      template) lset "$legacy_loop" finish_template.delivery local; expected=finish.delivery ;;
+      delivery) lset "$legacy_loop" finish.delivery local; expected=finish.delivery ;;
+      prompt) lset "$legacy_loop" finish_template.prompt '$openspec-commit {change} {delivery}'; expected='{delivery}' ;;
+    esac
+    before="$(cat "$legacy_loop")"
+    out="$(role_in "$L" add-export finish claude:sonnet:high --worktree new --replace 2>&1)"; rc=$?
+    [[ "$rc" != 0 && "$(created)" == 1 && -z "$(deleted)" && -z "$(msgs)" && ! -d "$L-finish" && "$(cat "$legacy_loop")" == "$before" ]] \
+      && grep -qF "$expected" <<<"$out"; check "finish replacement refuses legacy $field without closing the old session or rewriting loop.yaml" || printf '       %s\n' "$out"
+  done
   RB="$tmp/fin-replace-blocked"; retry_loop "$RB" fin-9; use_project "$RB"; fresh_state f17
   finish_in "$RB" add-export >/dev/null 2>&1   # the retry went to fin-9 before its quota ran out
   out="$(role_in "$RB" add-export finish claude:sonnet:high --replace 2>&1)"; rc=$?

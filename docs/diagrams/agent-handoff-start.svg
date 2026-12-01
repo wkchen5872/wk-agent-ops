@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1760" viewBox="0 0 1400 1760" role="img" aria-labelledby="title desc">
 <title id="title">啟動一個交接迴圈：誰開什麼</title>
-<desc id="desc">上方是三份角色範本：implement 由使用者的指令觸發，review 與 finish 由 Stop hook 觸發；每份範本定義工具、模型、effort、Session 名稱與 prompt，prompt 最後都要求執行 handoff-write 寫交件單。下方四欄：使用者下 handoff-start 指令；啟動腳本確認 Change 與分支、準備實作者 worktree、依 Xirp、herdr 或 Herdr 桌面 app host 用核心加 implement 範本開實作者 Session 並送出 prompt、寫 loop.yaml；實作者第一次停下時，Stop hook 用核心加 review 範本開審查 Session（review 的 worktree 預設 shared，設為 new 時先開停在交件單 head 的審查 worktree），或沿用該 host 的指定 Session；之後每輪只通知切到新 head 或退回修正；pass 後通知使用者執行 handoff-finish，或在 trigger 為 auto 時由 hook 用 finish 範本開收尾 Session。腳本遇到分支問題時停下說明，hook 遇到卡住或超過三輪時透過 Telegram 找使用者。</desc>
+<desc id="desc">上方是三份角色範本：implement 由使用者的指令觸發，review 與 finish 由 Stop hook 觸發；每份範本定義工具、模型、effort、Session 名稱與 prompt，prompt 最後都要求執行 handoff-write 寫交件單。下方四欄：使用者下 handoff-start 指令；啟動腳本確認 Change 與分支、準備實作者 worktree、依 Xirp、herdr 或 Herdr 桌面 app host 用核心加 implement 範本開實作者 Session 並送出 prompt、寫 loop.yaml；實作者第一次停下時，Stop hook 用核心加 review 範本開審查 Session（review 的 worktree 預設 shared，設為 new 時先開停在交件單 head 的審查 worktree），或沿用該 host 的指定 Session；之後每輪只通知切到新 head 或退回修正；pass 後通知使用者執行 handoff-finish，或在 trigger 為 auto 時由 hook 用 finish 範本開收尾 Session，執行本地 openspec-commit 並寫收尾交件單。腳本遇到分支問題時停下說明，hook 遇到卡住或超過三輪時透過 Telegram 找使用者。</desc>
 <defs>
 <marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0 0 L14 7 L0 14 Z" fill="#647a94"/></marker>
 <marker id="arrow-red" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0 0 L14 7 L0 14 Z" fill="#b42318"/></marker>
@@ -36,7 +36,7 @@
 <text x="952" y="258" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">名稱：codex - finish - {change}</text>
 <rect x="948" y="272" width="398" height="30" rx="6" fill="#f3f6fa"/>
 <text x="958" y="293" font-size="14" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">$openspec-commit {change}</text>
-<text x="952" y="324" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">最後：handoff-write --role finish</text>
+<text x="952" y="324" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">本地收尾後寫 finish 交件單（done／blocked）</text>
 <rect x="40" y="352" width="1320" height="112" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
 <text x="58" y="386" font-size="19" fill="#19344c" font-weight="650" text-anchor="start">啟動指令</text>
 <text x="58" y="418" font-size="14" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">handoff-start add-export</text>
@@ -108,10 +108,10 @@
 <text x="1102" y="1124" font-size="17" fill="#19344c" font-weight="650" text-anchor="start">worktree A 或 B</text>
 <text x="1102" y="1152" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">new 時 B 停在 head</text>
 <rect x="1084" y="1196" width="262" height="82" rx="14" fill="#eef6f0" stroke="#7fb08f" stroke-width="2"/>
-<text x="1102" y="1230" font-size="17" fill="#19344c" font-weight="650" text-anchor="start">codex - review - add-export</text>
+<text x="1102" y="1230" font-size="15" fill="#19344c" font-weight="650" text-anchor="start">codex - review - add-export</text>
 <text x="1102" y="1258" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">Sol · high（預設）</text>
 <rect x="1084" y="1408" width="262" height="82" rx="14" fill="#eef6f0" stroke="#7fb08f" stroke-width="2"/>
-<text x="1102" y="1442" font-size="17" fill="#19344c" font-weight="650" text-anchor="start">codex - finish - add-export</text>
+<text x="1102" y="1442" font-size="15" fill="#19344c" font-weight="650" text-anchor="start">codex - finish - add-export</text>
 <text x="1102" y="1470" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">Terra · A，或 new 另開</text>
 <path d="M 276 601.0 H 316" fill="none" stroke="#647a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
 <path d="M 490.0 644 V 658" fill="none" stroke="#647a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>

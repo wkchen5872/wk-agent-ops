@@ -3,7 +3,7 @@ type: Playbook
 title: Agent Handoff 交接迴圈指南
 description: 使用 handoff-start、handoff-role、handoff-finish、handoff-cleanup 與 handoff-doctor 協調多 Agent 自動化實作、審查與收尾。
 tags: [skills, handoff, workflow, xirp, herdr, herdr-app, agents, notify]
-generated: { by: codex/GPT-5, at: 2026-11-22T23:23:18+08:00 }
+generated: { by: codex/GPT-6, at: 2026-12-01T23:25:53+08:00 }
 sources:
   - id: handoff-scripts
     resource: /scripts/handoff/README.md
@@ -144,8 +144,7 @@ sources:
 | `review.worktree` | `shared`（預設）：審查者與實作者共用同一個 worktree；`new`：另開獨立 detached worktree 停在該 commit |
 | `finish.worktree` | `shared`（預設）：收尾者沿用實作者 worktree；`new`：實作者 worktree 脫鉤，另開新 worktree 接手分支 |
 | `finish.trigger` | `ask`（預設）：審查通過後發送 Telegram 通知，等待人工下達 `handoff-finish`；`auto`：通過後自動開啟收尾 Session |
-| `finish.delivery` | `local`（預設）：僅執行本地封存、文件更新與 commit；`pr`：包含 push、`repo-pr update` 與發布 Closure |
-| `<role>.profile` | Codex 專用：指定設定檔名稱。如需執行遠端 PR 交付，請設為 `profile: handoff-net` 啟用網路存取 |
+| `<role>.profile` | Codex 專用：指定設定檔名稱。需要網路的角色可選用 `profile: handoff-net` |
 | `<role>.provider` | Pi 專用、必填：擁有該模型的 Pi provider，例如 `openai-codex` |
 | `<role>.billing` | Pi 專用、必填：`subscription`（OAuth 登入）或 `api`（API key） |
 
@@ -156,6 +155,14 @@ Installer 只在 `.agent-handoff/roles.yaml` 不存在時建立範本，不會�
 `subject`：第一輪為 `feat({change}): <摘要>`，修正輪為
 `fix({change}): address <review-id>`。Claude Code 使用 `/git-commit-writer`、Codex 使用
 `$git-commit-writer`、Pi 使用 `/skill:git-commit-writer`；`handoff-start --impl` 切換工具時，只會改寫這些 skill 呼叫，不會改寫一般文字或路徑。[^handoff-scripts]
+
+### 升級既有收尾設定
+
+先完成或結束進行中的迴圈。從本 repo 根目錄執行 `bash scripts/handoff/install.sh` 更新 runtime，再到各專案根目錄執行 `bash <wk-agent-ops>/scripts/skills/install.sh`，以本 repo 路徑取代 `<wk-agent-ops>`。兩層一起升級。
+
+1. 在主 worktree 的 `.agent-handoff/roles.yaml` 刪除 `finish.delivery`，並移除 finish 的 `name`、`prompt` 裡的 `{delivery}`，含「交付方式」整句。可對照 [roles.example.yaml](../../template/common/skills/agent-handoff/roles.example.yaml)。
+2. 若升級時仍有進行中的迴圈，先讓相關 Session 停止寫入。在該迴圈各 worktree 的 `.agent-handoff/<change-id>/loop.yaml` 刪除 `finish.delivery`，並移除 `finish_template.name`、`finish_template.prompt` 裡的 `{delivery}`，含「交付方式」整句。
+3. 從主 worktree 執行 `handoff-doctor` 檢查角色範本，確認檢查通過。舊範本會被啟動、置換及預檢拒絕。舊迴圈會被手動收尾（含重試）、自動收尾及 finish 置換拒絕。
 
 ### Prompt 支援的動態佔位符
 
@@ -170,7 +177,6 @@ Installer 只在 `.agent-handoff/roles.yaml` 不存在時建立範本，不會�
 > `review:` `prompt:` 行整行覆蓋到自己的 `roles.yaml`，其他設定保留：Codex 原樣；Claude Code 把開頭的 `$` 改成 `/`；
 > Pi 用註解中的 `/skill:` 行，去掉 `# ` 並保留兩格縮排（不去掉時 `handoff-doctor` 會回報 `review template is missing: prompt`）。安裝程式在審查範本仍呼叫
 > `change-review`，或呼叫 `change-impl-review` 卻缺這三項時會警告，不會修改檔案。
-- `{delivery}`：交付模式（`local` 或 `pr`）
 - `{handoff_write}`：寫入交件單的相對腳本路徑
 - `{author}`：一句話告知角色啟動時的工具與範本 model（只是啟動資訊，寫入時以當下所知的 model 為準），並要求 GitHub 回覆與報告的結尾依所用 skill 的 trailer 規則寫署名；不含 Session ID
 
@@ -365,6 +371,8 @@ handoff-role <change-id> finish codex:gpt-6.1-sol:high
 handoff-role <change-id> review pi:openai/gpt-6.2-sol:medium:api --worktree new --replace
 ```
 
+若最新交件單是 `finish/blocked`，且 Change 已在迴圈記錄的 finish worktree 封存，`handoff-role` 會拒絕變更收尾角色，即使省略 `--replace` 或迴圈沒有記錄 Session。拒絕發生在任何 Session、worktree、`loop.yaml` 或重試 claim 變更之前。依[收尾停點與重試](#收尾停點與重試)手動補完，確認各 worktree 乾淨後執行 `handoff-cleanup <change-id> --abandon`。
+
 **角色更換決策與處理流程：**
 
 ```text
@@ -404,7 +412,7 @@ handoff-role <change-id> review pi:openai/gpt-6.2-sol:medium:api --worktree new 
                        ┌──────────────────────────────────────────────┐
                        │ 4. 自動改送等待中的交件單                    │
                        │    - 審查角色：重新派送等待中的 implement 單 │
-                       │    - 收尾角色：若為 blocked/pass 則重啟收尾  │
+                       │    - 收尾角色：符合接續條件時重啟收尾        │
                        └──────────────────────────────────────────────┘
 ```
 
@@ -417,7 +425,7 @@ handoff-role <change-id> review pi:openai/gpt-6.2-sol:medium:api --worktree new 
   2. 清空 `loop.yaml` 舊 Session 記錄並寫入新範本（既有歷史交件單結論依然有效）。
 - **自動改送交件單**：
   - 審查角色：若舊審查者有未處理的 `implement:done` 交件單，自動在新 Session 重新派送。
-  - 收尾角色：若收尾處於 `blocked` 或審查通過已開 Session，自動重啟新收尾流程。
+  - 收尾角色：透過 `handoff-finish` 開啟新 Session。若最新交件單是 `finish/blocked`，適用[收尾停點與重試](#收尾停點與重試)的條件。
 - **不可更換邊界**：實作者不可更換，主庫原始 `roles.yaml` 永不修改。詳細啟動拓撲請見 [啟動流程圖（SVG）](/docs/diagrams/agent-handoff-start.svg)。
 
 ### 3. `handoff-finish <change-id>`
@@ -430,12 +438,32 @@ handoff-finish <change-id>
 
 **執行條件與行為：**
 - 檢查最新交件單必須為 `review` / `done` / `pass`。
-- 檢查實作者 worktree 的 HEAD 與交件單記載之 `head` 一致且乾淨（無未暫存修改）。
+- 檢查實作者 worktree 的 HEAD 與交件單記載之 `head` 一致，且沒有未提交的變更。
 - 若設定 `finish.worktree: new`，實作者 worktree 會切換至 detached HEAD，新建立的 `../<repo>-<change-id>-finish` 接手 `feature/<change-id>` 分支進行收尾。
-- **失敗重試（Retry）**：若收尾過程因網路中斷或遠端拒絕而停下（交件單為 `finish` / `blocked`），排解問題後再次執行 `handoff-finish`，系統會直接自中斷點接續或重開收尾 Session。每筆 blocked 交件單只送一次重試（記在 `loop.yaml` 的 `finish.retried_for`）；收尾 Session 寫出新交件單之前再執行（即使與前一次同時執行），只會回報已送過，不會重送；只有 host 明確回報沒送出（例如被對話框擋住）時才能再試。
 - **有待最後驗收的 task 時**：需要人工或真實環境驗收的 task，`change-impl-review` 會在通過的報告列為「尚待最後驗收」。收尾時照常封存，這些 task 保持未勾選並記在收尾交件單的 note；合併後由使用者驗收，再到封存的 `tasks.md` 補勾並提交。預設的收尾指令已寫明這一點，收尾者不會為此停下來詢問；其他未完成的 task 仍會讓收尾停下。
-- **已知限制**：以下情況目前沒有規則處理，使用前請留意。它們只在 PR 交付（`finish.delivery: pr`）時出現：封存後的最終版本複審沒有完成度的依據；通過的審查報告不一定涵蓋被比對的 commit；以 Git 的改名狀態判斷差異是否只是封存搬移並不可靠；skill、規則、範本的 Markdown 變更可能改變行為；經授權略過規格同步時無法判定同步結果；複審通過但報告發布失敗時不會擋住 ready-to-merge 的 Closure。另一項只在 `finish.trigger: auto` 時出現：審查通過就會開始收尾，即使報告列出還有待最後驗收的 task；要自己決定收尾時機的專案請維持預設的 `ask`。背景見 [Issue #24](https://github.com/wkchen5872/wk-agent-ops/issues/24)。
+- **自動收尾的時機**。`finish.trigger: auto` 會在審查 pass 後開啟收尾，即使還有待最後驗收的 task。若要自己決定收尾時機，維持預設的 `ask`。背景見 [Issue #24](https://github.com/wkchen5872/wk-agent-ops/issues/24)。
 - **實作或審查 blocked 後接續**：迴圈不會自行恢復。排除原因後，請實作者在乾淨且已 commit 的 `HEAD` 寫一筆新的 `implement` / `done` 交件單，hook 會把它當成下一輪交給審查者（計入 `max_rounds`）。排在最後驗收的人工或真實環境 task 不會讓審查 blocked：`change-impl-review` 結論為 pass 並列出待驗收的 task，由使用者驗收。後面的 task 依賴的人工步驟仍會讓審查無法通過：由人完成該步驟、把證據記在該 change 的 Work Item（cleanup 會歸檔被移除 worktree 的 Work Item），再請實作者勾選 task、commit 並交件。
+
+#### 收尾停點與重試
+
+收尾 Session 執行 [openspec-commit 六步流程](../workflow/commit.md)。走完寫 `finish/done`；停下寫 `finish/blocked` 並指出停點。Change 尚未封存且 finish worktree 乾淨時，在迴圈工作區執行 `handoff-finish <change-id>`。它會通知既有 Session 重新執行 `openspec-commit <change-id>`，或在原 Session 已消失時重開。每筆 blocked 交件單只送一次重試（記在 `finish.retried_for`）。重複執行只回報已送過。若 host 明確回報未送出，或無法建立重試 claim，排除原因後可再試。[^handoff-scripts]
+
+| 停點 | Finish worktree | Change | 可重試 | 手動步驟 |
+| --- | --- | --- | --- | --- |
+| 1–2。選定或檢查工作區 | 乾淨，或有待處理變更 | 未封存 | 乾淨後可 | 排除原因，執行 `handoff-finish <change-id>`。 |
+| 3。搬移前失敗，例如規格同步失敗 | 可能留有主規格變更 | 未封存 | 乾淨後可 | 排除原因，按下方規格變更檢查處理，再執行 `handoff-finish <change-id>`。 |
+| 3–4。封存已搬移，尚未提交 | 有未提交的封存變更 | 已封存 | 拒絕 | 檢查並提交封存，手動執行 `doc-updater`，提交文件變更，再執行 `handoff-cleanup <change-id> --abandon`。 |
+| 5。文件步驟停下，沒有留下變更 | 乾淨 | 已封存 | 拒絕 | 保留封存 commit，以明確範圍執行 `doc-updater`，有變更時提交，再以 `--abandon` 清理。 |
+| 5。文件步驟停下，留下部分變更 | 有未提交的文件變更 | 已封存 | 拒絕 | 保留封存 commit。檢視部分變更，補完後提交，或逐檔處理確定要撤回的變更。工作區乾淨後以 `--abandon` 清理。 |
+| 6。文件 commit 失敗 | 有未提交的文件變更 | 已封存 | 拒絕 | 檢視並手動提交文件，再以 `--abandon` 清理。 |
+
+步驟 3 若在搬移前失敗，在 finish worktree 根目錄執行 `git status` 與 `git diff -- openspec/specs`。有已暫存內容時，也用 `git diff --cached -- openspec/specs` 檢視。用 `git status` 找到未追蹤的檔案並逐一確認內容。
+
+- **只有同步留下的變更**。確認來源及確定要撤回後，逐檔還原已追蹤檔案，或刪除這次同步新增的檔案。
+- **另有使用者後來的編輯**。保留已追蹤與未追蹤的編輯。同一檔案混有同步與使用者編輯時，先保留，檢視各處差異後由使用者決定如何保存或提交。
+- **來源分不清楚**。先保留。確認來源後，再由使用者決定要提交或撤回的變更。
+
+逐檔處理後，以 `git status --short` 確認沒有輸出，才可重試。手動更新文件可在 finish worktree 使用 `doc-updater --range <A>..<B>`，以涵蓋實作與封存的 Git refs 代入 `A`、`B`。執行 `handoff-cleanup <change-id> --abandon` 前，每個迴圈 worktree 都必須乾淨。該次迴圈記為放棄，即使已手動完成收尾。
 
 ### 4. `handoff-cleanup <change-id> [--abandon] [--yes]`
 
@@ -691,15 +719,14 @@ runtime 與專案 skill 要一起升級；升級順序、不支援的狀態與 i
 ### Q3: 提示「有未提交的變更，未交接」？
 為確保代碼安全與交接可重現，在交接前工作區必須乾淨（clean）。請檢查 `git status`，將暫存或未暫存的修改提交或清理後，重新執行 `handoff-write` 寫單。
 
-### Q4: 收尾角色執行 PR 交付時被阻擋（網路權限不足）？
-Codex 預設的 `workspace-write` 沙盒禁止對外網路存取。若收尾角色需執行 `git push` 或呼叫 GitHub API，請確保：
-1. 執行過 `bash scripts/handoff/install.sh` 生成 `~/.codex/handoff-net.config.toml`。
-2. `.agent-handoff/roles.yaml` 中的 `finish` 角色加上 `profile: handoff-net`。
+### Q4: 升級後收尾被拒絕，訊息指出有舊交付設定？
+
+依[升級既有收尾設定](#升級既有收尾設定)檢查角色範本與該迴圈已存下的範本，再執行預檢。
 
 ### Q5: 迴圈因 `blocked` 停下後，該如何恢復與接續？
 `blocked` 的交件單會暫停迴圈，系統不會自行重啟：
 - **實作或審查 blocked**：排除阻礙原因後，由實作者在乾淨且已 commit 的 `HEAD` 產生一筆新的 `implement` / `done` 交件單。Stop hook 會將其作為新一輪轉交給審查者（計入 `max_rounds`）。排在最後驗收的人工 task 不會讓審查 blocked（結論為 pass 並列出待驗收的 task）；若後面的 task 依賴某個人工步驟而無法通過，請人工完成該步驟並將證據記錄在該 Change 的 Work Item 中，再請實作者勾選 Task、commit 並交件。
-- **收尾 blocked**：若因網路或權限問題導致 `finish` 失敗，排解問題後再次執行 `handoff-finish <change-id>` 即可重試或重開收尾 Session。
+- **收尾 blocked**。依[收尾停點與重試](#收尾停點與重試)判斷。Change 已封存時手動補完，確認各 worktree 乾淨後以 `handoff-cleanup <change-id> --abandon` 結束。
 
 ### Q6: 審查者額度用完，迴圈中途要換人？
 先確認舊審查者已停止（或已閒置），再以 `--replace` 更換。若收尾是共用實作者 worktree 的 Pi，Pi 審查者需要自己的 worktree：

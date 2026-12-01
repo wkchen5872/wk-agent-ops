@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1690" viewBox="0 0 1400 1690" role="img" aria-labelledby="title desc">
 <title id="title">實作、Review、收尾：交接流程</title>
-<desc id="desc">三個直欄：左邊是實作者，在 worktree A 的 feature branch 上用 openspec-apply-change 實作，完成後本機 commit 並執行 handoff-write 寫交件單；中間是 Agent 停下時自動執行的 Stop hook，不輪詢、不用模型、不寫 GitHub，讀交件單，透過接收角色的 host（Xirp、herdr 或 Herdr 桌面 app）通知下一個 Agent；右邊是審查者，預設與實作者共用 worktree A，設為 new 時在另開的 worktree B 停在交件單指定的 commit；先確認 HEAD 等於交件單的 head 且乾淨，再用 change-impl-review 審查，報告存到 .agent-handoff/&lt;change-id&gt;/reviews/，不讀取也不發布到 PR，最後執行 handoff-write。結論是 changes-required 時 hook 把報告路徑轉給實作者；pass 時 hook 通知使用者執行 handoff-finish（trigger 設為 auto 時由 hook 直接開），收尾 Session 執行 openspec-commit：封存、文件、commit，選做且需授權的 PR 交付包含 push、repo-pr update、最終版 Review 與 Closure，最後寫交件單由 hook 通知使用者。merge、關 Issue、刪 worktree 不在本流程。</desc>
+<desc id="desc">三個直欄：左邊是實作者，在 worktree A 的 feature branch 上用 openspec-apply-change 實作，完成後本機 commit 並執行 handoff-write 寫交件單；中間是 Agent 停下時自動執行的 Stop hook，不輪詢、不用模型、不寫 GitHub，讀交件單，透過接收角色的 host（Xirp、herdr 或 Herdr 桌面 app）通知下一個 Agent；右邊是審查者，預設與實作者共用 worktree A，設為 new 時在另開的 worktree B 停在交件單指定的 commit；先確認 HEAD 等於交件單的 head 且乾淨，再用 change-impl-review 審查，報告存到 .agent-handoff/&lt;change-id&gt;/reviews/，不讀取也不發布到 PR，最後執行 handoff-write。結論是 changes-required 時 hook 把報告路徑轉給實作者；pass 時 hook 通知使用者執行 handoff-finish（trigger 設為 auto 時由 hook 直接開），收尾 Session 執行 openspec-commit：選定 Change 並確認工作區乾淨，同步規格並提交封存，更新文件，有變更時另建 commit。完成或停下都寫交件單，由 hook 通知使用者。GitHub 交付、merge、關 Issue、刪 worktree 各自另行處理。</desc>
 <defs>
 <marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0 0 L14 7 L0 14 Z" fill="#647a94"/></marker>
 <marker id="arrow-red" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0 0 L14 7 L0 14 Z" fill="#b42318"/></marker>
@@ -90,36 +90,33 @@
 <text x="62" y="1136" font-size="21" fill="#19344c" font-weight="700" text-anchor="start">收尾 · 你執行 handoff-finish（auto 時由 hook）開 Session：$openspec-commit {change}</text>
 <text x="62" y="1164" font-size="17" fill="#42556d" font-weight="400" text-anchor="start">先確認 pass 對應 A 目前乾淨的 HEAD；預設在 A 進行，new 時 A 分離在同一 commit、新 worktree 接手分支</text>
 <rect x="60" y="1188" width="236" height="172" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
-<text x="78" y="1222" font-size="21" fill="#19344c" font-weight="650" text-anchor="start">⑥ 封存</text>
-<text x="78" y="1252" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">openspec-archive-change</text>
-<text x="78" y="1278" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">同步規格</text>
+<text x="78" y="1222" font-size="21" fill="#19344c" font-weight="650" text-anchor="start">⑥ 選定並檢查</text>
+<text x="78" y="1252" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">選定未封存的 Change</text>
+<text x="78" y="1278" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">確認工作區乾淨</text>
 <rect x="322" y="1188" width="236" height="172" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
-<text x="340" y="1222" font-size="21" fill="#19344c" font-weight="650" text-anchor="start">⑦ 文件</text>
-<text x="340" y="1252" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">doc-updater</text>
-<text x="340" y="1278" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">更新受影響的文件</text>
+<text x="340" y="1222" font-size="21" fill="#19344c" font-weight="650" text-anchor="start">⑦ 封存並提交</text>
+<text x="340" y="1252" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">同步規格並封存</text>
+<text x="340" y="1278" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">建立封存 commit</text>
 <rect x="584" y="1188" width="236" height="172" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
-<text x="602" y="1222" font-size="21" fill="#19344c" font-weight="650" text-anchor="start">⑧ commit</text>
-<text x="602" y="1252" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">git-commit-writer</text>
-<text x="602" y="1278" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">產生新的 commit</text>
-<rect x="846" y="1188" width="236" height="172" rx="14" fill="#fffaf0" stroke="#d2a14a" stroke-width="2" stroke-dasharray="8 5"/>
-<text x="864" y="1222" font-size="21" fill="#19344c" font-weight="650" text-anchor="start">⑨ PR 交付（選做）</text>
-<text x="864" y="1250" font-size="16" fill="#9a3412" font-weight="600" text-anchor="start">需授權；有 PR 才做</text>
-<text x="864" y="1274" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">push 並回讀 head</text>
-<text x="864" y="1298" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">repo-pr update</text>
-<text x="864" y="1322" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">最終版 Review（交付 head）</text>
-<text x="864" y="1346" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">Closure：可交付合併</text>
+<text x="602" y="1222" font-size="21" fill="#19344c" font-weight="650" text-anchor="start">⑧ 更新文件</text>
+<text x="602" y="1252" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">doc-updater --branch</text>
+<text x="602" y="1278" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">檢視目前分支的提交</text>
+<rect x="846" y="1188" width="236" height="172" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
+<text x="864" y="1222" font-size="21" fill="#19344c" font-weight="650" text-anchor="start">⑨ 提交文件</text>
+<text x="864" y="1250" font-size="16" fill="#9a3412" font-weight="600" text-anchor="start">有文件變更時</text>
+<text x="864" y="1274" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">另建文件 commit</text>
 <rect x="1108" y="1188" width="236" height="172" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
 <text x="1126" y="1222" font-size="21" fill="#19344c" font-weight="650" text-anchor="start">⑩ 交件、通知你</text>
 <text x="1126" y="1252" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">執行 handoff-write</text>
-<text x="1126" y="1278" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">--role finish</text>
-<text x="1126" y="1304" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">hook 通知你結果</text>
+<text x="1126" y="1278" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">finish：done 或 blocked</text>
+<text x="1126" y="1304" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">blocked 時寫明停點</text>
+<text x="1126" y="1330" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">hook 通知你結果</text>
 <path d="M 296 1274 H 312" fill="none" stroke="#647a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
 <path d="M 558 1274 H 574" fill="none" stroke="#647a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
-<path d="M 820 1274 H 836" fill="none" stroke="#647a94" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
-<path d="M 1082 1274 H 1098" fill="none" stroke="#647a94" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
-<path d="M 702 1360 V 1378 H 1226 V 1366" fill="none" stroke="#647a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M 820 1274 H 836" fill="none" stroke="#647a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M 1082 1274 H 1098" fill="none" stroke="#647a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
 <rect x="40" y="1412" width="1320" height="52" rx="14" fill="#f1f2f6" stroke="#9a9db3" stroke-width="2" stroke-dasharray="8 5"/>
-<text x="58" y="1446" font-size="17" fill="#19344c" font-weight="650" text-anchor="start">不在本流程，各自另行授權：merge 回 main、關 Issue（repo-issue close）、刪 worktree 與分支</text>
+<text x="58" y="1446" font-size="17" fill="#19344c" font-weight="650" text-anchor="start">不在本流程，各自另行授權：PR 交付、merge、關 Issue、刪 worktree 與分支</text>
 <text x="40" y="1504" font-size="17" fill="#42556d" font-weight="400" text-anchor="start">• worktree 決定看到哪些檔案，Session 決定記得什麼：每輪只換 commit，不換 Agent。</text>
 <text x="40" y="1532" font-size="17" fill="#42556d" font-weight="400" text-anchor="start">• 達 3 輪上限時 hook 停止自動修正並通知你；新 Session 靠交件單與報告路徑接手。</text>
 <text x="40" y="1560" font-size="17" fill="#42556d" font-weight="400" text-anchor="start">• 交件單由 handoff-write 寫入 .agent-handoff/&lt;change&gt;/，每輪一個檔案；hook 在 Agent 自己的工作目錄執行，直接讀得到。</text>

@@ -49,7 +49,7 @@ herdr_prompts() { cat "$FAKE_XIRP_DIR/herdr/prompts" 2>/dev/null; }
 # new_loop <dir> [review-mode] [finish-trigger] [max] : repo with a loop for change add-export
 new_loop() {
   local d="$1" mode="${2:-shared}" trig="${3:-ask}" max="${4:-3}"
-  new_repo "$d"; git -C "$d" switch -q -c feature/add-export
+  new_repo "$d"; add_change "$d"; git -C "$d" switch -q -c feature/add-export
   mkdir -p "$d/.agent-handoff/add-export"
   cat > "$d/.agent-handoff/add-export/loop.yaml" <<YAML
 change: add-export
@@ -64,7 +64,6 @@ finish:
   session:
   worktree:
   trigger: $trig
-  delivery: local
 review_template:
   worktree: $mode
   harness: codex
@@ -78,7 +77,7 @@ finish_template:
   model: gpt-5.6-terra
   effort: medium
   name: "codex - finish - {change}"
-  prompt: "\$openspec-commit {change} delivery {delivery}"
+  prompt: "\$openspec-commit {change}"
 YAML
 }
 fresh_state() { export FAKE_XIRP_DIR="$tmp/state-$1"; rm -rf "$FAKE_XIRP_DIR"; mkdir -p "$FAKE_XIRP_DIR/herdr" "$FAKE_XIRP_DIR/happ" "$FAKE_XIRP_DIR/hc"; }
@@ -105,11 +104,13 @@ one_record() { local d="$1" s="$2"; shift 2; new_loop "$d"; use_project "$d"; fr
 # ---------------------------------------------------------------- launcher (handoff-start)
 START="$ROOT/scripts/handoff/handoff-start"
 FINISH="$ROOT/scripts/handoff/handoff-finish"
+add_change() {
+  mkdir -p "$1/openspec/changes/add-export"; printf 'p\n' > "$1/openspec/changes/add-export/proposal.md"
+  git -C "$1" add openspec; git -C "$1" commit -qm change
+}
 # new_project <dir>: main worktree on main, with an active change, its branch and role templates
 new_project() {
-  local d="$1"; new_repo "$d"
-  mkdir -p "$d/openspec/changes/add-export"; printf 'p\n' > "$d/openspec/changes/add-export/proposal.md"
-  git -C "$d" add openspec; git -C "$d" commit -qm change; git -C "$d" branch feature/add-export
+  local d="$1"; new_repo "$d"; add_change "$d"; git -C "$d" branch feature/add-export
   mkdir -p "$d/.agent-handoff"; cp "$SKILL/roles.example.yaml" "$d/.agent-handoff/roles.yaml"
 }
 start_in() { local d="$1"; shift; (cd "$d" && HOME="$(thome)" PATH="${PF_PATH:-$FAKES:$PATH}" HANDOFF_CREATE_WAIT=2 "$START" "$@" </dev/null); }

@@ -8,18 +8,21 @@ while preserving change context, provider routing, and available model attributi
 ## Requirements
 
 ### Requirement: Coordinate the completion workflow in order
-`openspec-commit` SHALL invoke exactly one archive action, followed by
-`doc-updater`, followed by `git-commit-writer`. It MUST stop before downstream
-steps when archive fails. Optional authorized PR delivery SHALL follow successful local completion and SHALL NOT change this core order or provider routing.
+`openspec-commit` SHALL run, in this order: select the change, check the working tree, invoke exactly one archive action, invoke `git-commit-writer` for the archive, invoke `doc-updater`, and invoke `git-commit-writer` again when documentation changed. A step that fails or stops SHALL prevent every later step.
 
 #### Scenario: Successful ordered completion
 - **WHEN** a selected OpenSpec change archives successfully
-- **THEN** the workflow invokes `doc-updater` after archive
-- **AND** invokes `git-commit-writer` only after documentation handling completes
+- **THEN** the workflow invokes `git-commit-writer` for the archive before `doc-updater`
+- **AND** invokes `git-commit-writer` a second time only after `doc-updater` left documentation changes
 
 #### Scenario: Archive failure
 - **WHEN** `openspec-archive-change` fails or does not return an archive path
-- **THEN** the workflow stops without invoking `doc-updater` or `git-commit-writer`
+- **THEN** the workflow stops without invoking `git-commit-writer` or `doc-updater`
+
+#### Scenario: Archive commit fails
+- **WHEN** the archive commit cannot be created
+- **THEN** the workflow stops without invoking `doc-updater`
+- **AND** the report states that the archive exists in the working tree and is not committed
 
 ### Requirement: Preserve exact archive context
 The workflow SHALL retain `change_id`, `archive_path`, spec sync status, and
@@ -32,34 +35,6 @@ archive by newest modification time.
   `openspec/changes/archive/YYYY-MM-DD-<change>/`
 - **THEN** documentation and commit steps use that exact path
 - **AND** no `ls -t` or equivalent newest-directory heuristic is used
-
-### Requirement: Resume an interrupted completion workflow
-`openspec-commit` SHALL detect an uncommitted archived change and resume from
-documentation update when archive has already completed. It SHALL also recover an explicitly identified completed commit and remote delivery progress from verified Git and PR evidence, including a committed archive. Only missing authorized steps SHALL run; ambiguous or uncertain states MUST NOT be guessed or blindly repeated.
-
-#### Scenario: Retry after documentation failure
-- **WHEN** no matching active change exists
-- **AND** Git status contains exactly one uncommitted archive candidate
-- **THEN** the workflow reuses that archive and skips the archive action
-
-#### Scenario: Multiple resume candidates
-- **WHEN** Git status contains multiple uncommitted archive candidates
-- **THEN** the workflow asks the user to select one and MUST NOT guess
-
-#### Scenario: Retry after committed archive and failed push
-- **WHEN** the selected Change has a verified archive and completion commit but its authorized push failed
-- **THEN** the workflow reuses that commit and exact archive context, performing only the missing authorized delivery
-- **AND** it does not re-archive, repeat docs unnecessarily or create a duplicate completion commit
-
-#### Scenario: Retry after Closure but failed close
-- **WHEN** the PR Closure was confirmed but its close failed
-- **THEN** the workflow delegates recovery using the existing summary and actual PR state
-- **AND** it does not post a duplicate Closure or reopen ended work
-
-#### Scenario: Uncertain or conflicting recovery evidence
-- **WHEN** local history, remote head or PR comments do not identify one consistent completion state
-- **THEN** the workflow reports the known partial results and uncertainty or asks for the missing selection
-- **AND** it does not select the newest archive, fabricate success or resend writes blindly
 
 ### Requirement: Use provider-neutral OpenSpec actions
 The workflow SHALL use `openspec-archive-change` as the portable archive
@@ -83,54 +58,12 @@ same action. It MUST invoke only one entry point.
   `.agent/workflows/opsx-archive.md` alias
 - **AND** performs the archive action once
 
-### Requirement: Stage the complete implementation before documentation analysis
-After archive succeeds, `openspec-commit` SHALL run `git add -A` before invoking
-`doc-updater`, so `git diff HEAD` includes tracked, newly created, synced, and
-archived content.
-
-#### Scenario: Feature contains an untracked source file
-- **WHEN** archive completes and the feature includes a new untracked file
-- **THEN** the coordinator stages the worktree before documentation analysis
-- **AND** `doc-updater` can inspect the new file through `git diff HEAD`
-
 ### Requirement: Execute git commit step
-After archiving the change and updating docs, `openspec-commit` SHALL resolve
-the executing `tool_name` and optional root-session `assisting_model` immediately
-before delegating final staging and commit execution. It MUST NOT request or
-require `assisting_model` before archive or documentation handling.
-
-The coordinator SHALL preserve a user-supplied model name for this work verbatim.
-Otherwise, when the current root session exposes a model
-name, it MUST use that name automatically and MUST NOT ask for greater precision
-or reconfirmation. It SHALL continue using the known current root-session
-identity for later commits in the same session while the root model remains
-unchanged. Provider-native documentation and commit subagents MUST NOT replace
-or make the root-session attribution ambiguous.
-
-Known family versions such as `GPT-5`, `GPT-5.6`, or `GPT-6` SHALL be accepted without
-inventing a variant, version, or context size. Attribution records current
-collaboration, not original code authorship. Existing changes from another
-session MUST NOT cause omission of a known current model. After a root model
-switch, use the currently known model rather than stale attribution.
-Only if no current root-session model name is known, omit the
-model from delegation and report the omitted trailer without blocking commit.
-Tool names are not model names. Environment inference, documentation lookup,
-session-log parsing, Git history, or commit-only agent identity MUST NOT be used
-to guess a model name unavailable in the current context.
-In a Pi root session (`PI_CODING_AGENT=true` with no `PI_SUBAGENT_PARENT_SESSION`)
-the tool name SHALL be `Pi`, and the value of `PI_MODEL` read at the commit step
-SHALL count as the model name available in the current context, recorded as the
-model ID without the provider; this exception MUST NOT apply in any other tool
-or in a Pi subagent.
-
-In Claude Code and Codex the coordinator SHALL invoke the provider-native
-`git-commit-writer-agent` by its exact agent name without supplying a spawn
-model or reasoning-effort override; in every other provider it SHALL invoke the
-portable `git-commit-writer` skill. It SHALL pass the exact `archive_path`,
-`change_id`, `tool_name`, and any known `assisting_model` as task input.
-`assisting_model` is Git attribution metadata only and MUST NOT configure a
-subagent runtime. If Claude Code or Codex cannot invoke the required subagent,
-the workflow MUST stop without falling back to the portable skill.
+`openspec-commit` SHALL resolve the executing `tool_name` and optional
+root-session `assisting_model` immediately before delegating final staging and
+commit execution of the archive commit, and SHALL reuse them for the
+documentation commit. It MUST NOT request or require `assisting_model` before
+archive.
 
 #### Scenario: Codex or Antigravity environment
 - **WHEN** `openspec-commit` reaches the commit step in Codex or Antigravity
@@ -179,13 +112,17 @@ the workflow MUST stop without falling back to the portable skill.
 - **AND** reports the missing provider configuration without invoking `git-commit-writer`
 
 #### Scenario: Commit succeeds
-- **WHEN** `git-commit-writer` returns a commit hash
-- **THEN** `openspec-commit` reports the exact archive, documentation result, and commit hash
+- **WHEN** `git-commit-writer` returns a commit hash for the archive
+- **THEN** `openspec-commit` continues to the documentation update and reports the exact archive and that commit hash
+
+#### Scenario: Both commits carry the same attribution
+- **WHEN** the documentation update left changes, so the archive commit and the documentation commit are both created in one run
+- **THEN** both are delegated with the same `tool_name` and `assisting_model`
 
 #### Scenario: Documentation runs before attribution is known
-- **WHEN** the root-session model is unavailable before documentation handling
-- **THEN** `openspec-commit` still completes archive and invokes `doc-updater-agent` or the portable `doc-updater` skill
-- **AND** it delegates commit with any known model name, omitting and reporting unknown model attribution
+- **WHEN** the root-session model is unavailable when the run starts
+- **THEN** `openspec-commit` still archives, and each commit this run creates is delegated with any known model name, omitting and reporting unknown model attribution
+- **AND** it still invokes `doc-updater-agent` or the portable `doc-updater` skill after the archive commit
 
 #### Scenario: Primary and commit-writer models differ
 - **WHEN** the root-session model is `gpt-5.6-sol` and the configured commit writer uses another model
@@ -224,8 +161,8 @@ unavailable and MUST NOT silently fall back to the portable skill.
 
 #### Scenario: Required documentation subagent is missing
 - **WHEN** Claude Code or Codex cannot invoke `doc-updater-agent`
-- **THEN** the workflow stops before documentation editing or commit execution
-- **AND** reports the missing provider configuration without invoking `doc-updater`
+- **THEN** the workflow stops before documentation editing and keeps the archive commit
+- **AND** reports the missing provider configuration and that documentation was not updated, without invoking `doc-updater`
 
 ### Requirement: Project-owned provider entrypoints delegate exactly once
 The project-owned Claude Code `/opsx:commit` command and Antigravity
@@ -250,75 +187,6 @@ OpenSpec change name and pass it unchanged to `openspec-commit`.
 - **WHEN** the Antigravity host cannot activate `openspec-commit` as a nested skill
 - **THEN** the workflow follows the project-owned skill instructions in the current context
 - **AND** still performs the completion workflow exactly once
-
-### Requirement: Completion resolves local and remote delivery authority separately
-The workflow SHALL distinguish local completion, successful PR handoff and explicitly requested abandoned-PR closure. A local commit request SHALL NOT authorize push, PR creation, merge or close. An absent PR MUST NOT prevent local completion. Unknown PR discovery or missing authority SHALL be reported separately from completed local work. The workflow MUST NOT close linked Issues or delete branches.
-
-#### Scenario: Local completion without a PR
-- **WHEN** the request is local-only or no corresponding PR exists
-- **THEN** archive, documentation and commit can complete with their actual results reported
-- **AND** the workflow does not create a PR, push or mutate GitHub state
-
-#### Scenario: PR exists without remote authorization
-- **WHEN** a corresponding PR is known but publishing or closing it was not authorized
-- **THEN** the workflow reports the local completion and pending remote action without performing that action
-
-#### Scenario: Remote target is unknown
-- **WHEN** remote delivery was requested but the repository, PR or required authority cannot be confirmed
-- **THEN** the workflow reports remote delivery as pending or blocked while preserving confirmed local results
-- **AND** unknown discovery is not treated as permission for another target
-
-### Requirement: Successful PR handoff uses the verified final published version
-Authorized successful PR delivery SHALL confirm the intended head repository and ref, publish through normal Git push when needed, and read back the actual head before describing it. A ready-to-merge Closure SHALL require sufficient review evidence for the final published content. New content MUST NOT inherit an earlier pass. A missing or failed final review SHALL stop the ready-to-merge claim without undoing local completion.
-
-#### Scenario: Final reviewed head is published
-- **WHEN** authorized publication is confirmed and valid review evidence covers the actual PR head
-- **THEN** the workflow updates the authorized PR description and posts a version-bound Closure through repo-pr reply with readback
-- **AND** it leaves merge, deployment and independent Issue acceptance unperformed
-
-#### Scenario: Archive or documentation changes the head
-- **WHEN** completion creates content not covered by the prior review
-- **THEN** the workflow obtains one authorized review round or reports that the final revision needs review before claiming ready to merge
-- **AND** it does not auto-repair, poll or copy the old pass to the new head
-
-#### Scenario: Push fails or head moves
-- **WHEN** push is rejected or the observed PR head differs from the intended reviewed version
-- **THEN** the workflow reports the confirmed commit and the publication or version limit
-- **AND** it does not force push, describe unpushed content as published or attest readiness for a different head
-
-#### Scenario: Original PR is already merged
-- **WHEN** completion creates new commits after the original PR was merged
-- **THEN** the workflow reports the PR's actual state and that the new commits need a separately authorized follow-up PR, or reports them as pending handoff
-- **AND** pushing to the old branch is not reported as a completed review or merge, and the merged PR is not reopened
-
-### Requirement: Abandoned PR closure delegates the existing close capability
-For explicitly authorized cancellation or replacement, the workflow SHALL delegate repo-pr close for the confirmed selected PR and evidenced reason. That capability SHALL own Closure publication, readback and state mutation without a duplicate preliminary summary. Successful handoff MUST NOT use close. Closing SHALL NOT require or fabricate a successful implementation review, nor implicitly publish abandoned local work or close Issues.
-
-#### Scenario: Cancelled or superseded PR
-- **WHEN** local completion has succeeded and the user explicitly requests closing its cancelled or superseded PR
-- **THEN** repo-pr close posts and verifies Closure before closing and reading the selected PR state
-- **AND** linked Issues, dependencies and branches remain untouched and no unrequested push occurs
-
-#### Scenario: Closure authorization is missing
-- **WHEN** closing was not authorized or the reason is unsupported
-- **THEN** the workflow retains the local result and reports what prevents closure without closing or merging
-
-#### Scenario: PR is already merged or closed
-- **WHEN** the selected PR has already ended
-- **THEN** the workflow reports its actual state and only performs explicitly requested missing summary work allowed by repo-pr
-- **AND** it does not reopen, close again or turn that state into acceptance evidence
-
-### Requirement: Completion reports stage outcomes independently
-The workflow SHALL report local archive and sync status, documentation, commit, remote publication, PR description or final review, Closure and close as distinct applicable outcomes with their evidence. A failure at one stage SHALL preserve earlier successful outcomes and leave later dependent actions unperformed. Unknown results SHALL stay uncertain until reconciled; generated URLs or implied atomic rollback are forbidden.
-
-#### Scenario: Commit succeeds but remote update fails
-- **WHEN** the completion commit and push are confirmed but the PR description update fails
-- **THEN** the report retains the commit and published head and states that the update is incomplete
-- **AND** it does not claim completed PR handoff or repeat a confirmed commit on retry
-
-#### Scenario: Summary readback fails
-- **WHEN** Closure may have been posted but cannot be confirmed
-- **THEN** the workflow preserves the uncertainty and reconciles PR comments before any retry or dependent close
 
 ### Requirement: Confirmed local workflows are available outside Work Items
 This repository SHALL document the four confirmed local development stages in tracked docs with independently viewable diagrams and mobile previews. The documents SHALL show human publication checkpoints in the first two stages, existing Review, and completion outcome branches. They MUST NOT depend on ignored Work Item contents or impose these personal workflow choices on every managed installation target.
@@ -350,46 +218,233 @@ Before commit delegation, the coordinator SHALL retain confirmed directly addres
 - **AND** those URLs do not authorize publication or state changes
 
 #### Scenario: Recovery finds an existing completion commit
-- **WHEN** the completion workflow resumes after its commit already exists
-- **THEN** it reuses that commit without amending or duplicating it to add a subsequently discovered reference
+- **WHEN** the workflow is run again after its commits for the Change already exist
+- **THEN** it does not amend or duplicate those commits to add a subsequently discovered reference
 
 #### Scenario: Pull request names its Issue with Closes
-- **WHEN** completion has read the selected Change's pull request and its References contain `- Closes #19`
+- **WHEN** the session has already read the selected Change's pull request and its References contain `- Closes #19`
 - **THEN** Issue 19 of the pull request's base repository is passed to the commit writer as directly addressed work, once
 - **AND** completion performs no extra GitHub lookup, amend, or commit to obtain it
 
 ### Requirement: Loop completion ends with a finish record
-When the Change has an active handoff loop, the completion workflow SHALL record a `finish` handoff with `handoff-write` after its final stage outcome is known, with `status: done` when the requested delivery completed and `status: blocked` with the stopping stage otherwise. The record's `head` SHALL be the resulting local commit, or the current `HEAD` when no commit was made.
+When the Change has an active handoff loop, the completion workflow SHALL record a `finish` handoff with `handoff-write` after its outcome is known, with `status: done` when every step completed and `status: blocked` naming the step that stopped otherwise. The record's `head` SHALL be the last commit this run created, or the current `HEAD` when it created none.
 
 #### Scenario: Local completion succeeds
-- **WHEN** archive, documentation, and commit succeed for a loop with `finish.delivery: local`
-- **THEN** a `finish` record with `status: done` and the new commit as `head` is written
+- **WHEN** archive, the archive commit, the documentation update and the documentation commit succeed for a loop Change
+- **THEN** a `finish` record with `status: done` and the documentation commit as `head` is written
 
 #### Scenario: Completion stops early
 - **WHEN** the commit gate fails during completion of a loop Change
 - **THEN** a `finish` record with `status: blocked` names the failed stage
 
-### Requirement: Loop delivery follows the configured delivery setting
-For a Change with an active loop, the completion workflow SHALL treat `finish.delivery: pr` in `loop.yaml` as the request for PR delivery and `local` as local completion only. Remote steps SHALL keep their existing authorization, readback, and final-version review requirements.
+#### Scenario: Documentation update stops
+- **WHEN** the archive commit succeeded and the documentation update stopped for a loop Change
+- **THEN** a `finish` record with `status: blocked` names the documentation update and has the archive commit as `head`
 
-#### Scenario: Default delivery stays local
-- **WHEN** a loop Change completes with `finish.delivery: local`
-- **THEN** no push, PR update, or Closure is attempted
+### Requirement: Select exactly one unarchived change
+`openspec-commit` SHALL complete exactly one unarchived OpenSpec change per run. A named change SHALL be used only when it is unarchived. Without a name, the only unarchived change SHALL be selected; with several, the workflow SHALL list them and ask the user to choose. With no unarchived change, or a name that matches none, it MUST stop before archiving, committing or editing anything. An archived change whose archive is not yet committed MUST NOT be selected or resumed.
 
-### Requirement: Loop PR delivery requires a passing final-version review of the delivered head
-For a loop Change with `finish.delivery: pr`, the Closure SHALL be posted only after the final-version review of the delivered head returns `pass`. The loop review that passed the earlier implement head MUST NOT substitute for it. A final-version result other than `pass` SHALL stop before the Closure and produce a `finish` record with `status: blocked` naming the final-version review.
+#### Scenario: One unarchived change and no name
+- **WHEN** the request names no change and exactly one unarchived change exists
+- **THEN** that change is selected without asking
 
-#### Scenario: Final version passes
-- **WHEN** X passed its loop review, completion pushes Y, and the final-version review of Y passes
-- **THEN** the Closure is posted and read back, and the finish record is `status: done` with `head: Y`
+#### Scenario: Several unarchived changes and no name
+- **WHEN** the request names no change and two unarchived changes exist
+- **THEN** the workflow lists both and asks the user to choose
+- **AND** nothing is archived or committed until the user answers
 
-#### Scenario: Final version needs changes
-- **WHEN** the final-version review of Y returns `changes-required` or `blocked`
-- **THEN** no Closure is posted and the finish record is `status: blocked` naming the final-version review
+#### Scenario: Named change is not unarchived
+- **WHEN** the request names a change that is already archived or does not exist
+- **THEN** the workflow stops and reports that the change is not an unarchived change
+- **AND** it does not select another change in its place
 
-### Requirement: PR delivery writes may be delegated to the PR agent
-During authorized PR delivery, the completion workflow SHALL be allowed to delegate `repo-pr update` and the Closure reply to the dedicated PR agent, passing the target, the delivered head, and the caller's own tool and model; readback and final-head rules SHALL apply unchanged.
+#### Scenario: No unarchived change
+- **WHEN** no unarchived change exists
+- **THEN** the workflow stops and reports that there is nothing to complete
+- **AND** it runs no documentation update and creates no commit
 
-#### Scenario: Delegated Closure keeps the caller as Author
-- **WHEN** the finish session delegates the Closure reply
-- **THEN** the Closure's trailer names the finish session's tool and model, not the PR agent's
+#### Scenario: Archived but uncommitted leftover
+- **WHEN** an earlier run archived a change and stopped before committing, and the workflow is run again
+- **THEN** the leftover archive is not treated as a change to resume
+- **AND** the workflow stops, naming the uncommitted paths or the absence of an unarchived change
+
+### Requirement: Use the same worktree throughout local completion
+The selector MUST check the same worktree used for archive, commit and documentation. If supplied project context cannot be resolved to that worktree, the workflow MUST stop before archive.
+
+#### Scenario: Project context points to a different worktree
+- **WHEN** the current worktree and the configured project directory resolve to distinct linked worktrees with the same active Change
+- **THEN** the workflow stops before archive with a worktree-mismatch reason
+- **AND** neither worktree's status can authorize work in the other
+
+### Requirement: Require a clean working tree before archive
+After selecting the change and before archiving, `openspec-commit` SHALL check the working tree for staged, unstaged and untracked content, without writing to the repository, its index included. When any exists, it MUST stop, list those paths, and leave the change unarchived. It MUST NOT stash, reset, delete, stage or commit that content to continue.
+
+#### Scenario: Working tree is clean
+- **WHEN** the read-only check confirms the selected change's working tree is clean
+- **THEN** the workflow continues to the archive step
+
+#### Scenario: Index statistics are stale
+- **WHEN** an ordinary tracked file's modification time changed, its content did not, and Git can compare it without a configured filter
+- **THEN** the check reports a clean working tree and the index file is byte-identical before and after the check
+
+#### Scenario: Uncommitted implementation
+- **WHEN** the working tree holds modified or untracked files
+- **THEN** the workflow stops before archive and lists the paths
+- **AND** the change is still unarchived and no commit is created
+
+### Requirement: Verify cleanliness without running configured clean filters
+The selector MUST NOT execute configured Git clean or filter-process commands, including in populated submodules. When a read-only check cannot establish cleanliness, completion MUST stop before archive and report that the worktree status could not be verified.
+
+#### Scenario: Filtered file needs comparison
+- **WHEN** a tracked file's changed modification time requires Git to compare it through a configured clean filter
+- **THEN** the workflow stops before archive without running the filter or changing the worktree or Git metadata
+
+#### Scenario: Same-size Git LFS change
+- **WHEN** tracked Git LFS content changes without changing size and Git needs its filter to compare it
+- **THEN** the workflow stops before archive and the LFS object set and index remain unchanged
+
+#### Scenario: Configured filter has an empty name
+- **WHEN** a file in the worktree or an initialized submodule needs a configured clean or process driver whose name is empty
+- **THEN** the workflow stops without running that driver or changing the worktree or Git metadata
+
+#### Scenario: Cached status confirms a filtered file is clean
+- **WHEN** Git can establish that a filtered file is unchanged without invoking its filter and finds no other changes
+- **THEN** the workflow continues to archive
+
+### Requirement: Verify Git status using local objects only
+The selector MUST prevent lazy fetching and Git transport throughout the check. If Git attributes recorded in the index or supplied through an explicit attributes tree are unavailable locally, the selector MUST stop before archive and report that status could not be verified.
+
+#### Scenario: Attribute blob is missing in a partial clone
+- **WHEN** an indexed or explicitly selected Git attributes blob is missing in a partial clone
+- **THEN** the selector reports that status could not be verified, even if Git could otherwise appear to report a clean worktree
+- **AND** Git starts no fetch or transport, and the object store, index, and worktree remain unchanged
+
+### Requirement: Archive always synchronizes specs
+`openspec-commit` SHALL archive the selected change with its delta specs synchronized into the main specs, without asking whether to synchronize. A synchronization that is blocked or fails SHALL stop the workflow before any commit.
+
+#### Scenario: Change has delta specs
+- **WHEN** the selected change has delta specs and the archive capability offers to skip synchronization
+- **THEN** the workflow chooses synchronization without asking the user
+
+#### Scenario: Synchronization fails
+- **WHEN** spec synchronization is blocked or fails
+- **THEN** the workflow stops and reports the reason
+- **AND** it creates no commit and runs no documentation update
+
+### Requirement: Documentation is updated from the branch's commits and committed separately
+After the archive commit exists, `openspec-commit` SHALL request the documentation update for the commits of the current branch, together with the exact `archive_path`, so the scope does not depend on commit subjects. When the update leaves changes in the working tree, the workflow SHALL commit them as a second commit without asking. When the update reports no documentation impact, the workflow SHALL finish without a second commit.
+
+#### Scenario: Documentation changes are produced
+- **WHEN** the archive commit exists and the documentation update edits `README.md`
+- **THEN** a second commit is created from the working tree and the report names both commits
+
+#### Scenario: Implementation commits do not carry the change name
+- **WHEN** the branch's implementation commits have subjects without the change name
+- **THEN** the documentation update still covers those commits, because the scope is the branch
+
+#### Scenario: No documentation impact
+- **WHEN** the documentation update examined the branch's commits, skipped no affected document, and reports that nothing needs to change
+- **THEN** the workflow finishes with the archive commit only
+- **AND** the report states which scope was examined and that no documentation change was needed
+
+#### Scenario: Branch has a tag of the same name
+- **WHEN** the current branch is `feature/example` and a tag named `feature/example` also exists
+- **THEN** the documentation update is requested for the branch `feature/example`, not for a qualified or tag name
+
+### Requirement: A stopped documentation update keeps the archive commit
+When the documentation update stops without completing — it cannot resolve a scope for the current branch, its required provider entry point is unavailable, or it reports an error — `openspec-commit` SHALL keep the archive commit, SHALL NOT create a documentation commit, and SHALL report that documentation was not updated together with the archive commit and what the user can run to update it.
+
+#### Scenario: Run on the base branch
+- **WHEN** the workflow runs on the base branch, so the current branch has no commits of its own to examine
+- **THEN** the archive commit is kept and no second commit is created
+- **AND** the report says documentation was not updated, names the archive commit, and names the documentation update with a commit range as the user's next step
+
+#### Scenario: A stop is not reported as no impact
+- **WHEN** the documentation update stopped before examining any commit
+- **THEN** the report says documentation was not updated and does not say that no documentation change was needed
+
+### Requirement: The report keeps the documentation update's limits
+The report SHALL repeat the limits the documentation update reported: merge commits excluded from the examined scope, and affected documents it skipped. When every affected document was skipped, the report SHALL say that documentation needs an update that was not made, and MUST NOT say that no documentation change was needed.
+
+#### Scenario: Scope contains a merge commit
+- **WHEN** the documentation update reports a merge commit whose changes it did not examine
+- **THEN** the completion report names that merge commit as not examined
+
+#### Scenario: Every affected document was skipped
+- **WHEN** the documentation update found affected documents and skipped all of them as managed files
+- **THEN** no documentation commit is created and the report lists the skipped documents as not updated
+
+### Requirement: The working tree has a single writer during completion
+`openspec-commit` SHALL assume that nothing else writes to its working tree while it runs, and SHALL NOT add checks of its own for content that appears after the working-tree check. Both commits are created by the commit writer from the whole working tree; the report SHALL list the full repository-relative path of every file in each commit so that unrelated content is visible.
+
+#### Scenario: Report lists what each commit contains
+- **WHEN** the archive commit and the documentation commit are created
+- **THEN** the report lists the paths in each commit
+
+#### Scenario: Two files share a name
+- **WHEN** the documentation commit contains `docs/a/guide.md` and `docs/b/very/long/path/guide.md`
+- **THEN** the report shows both full paths, neither abbreviated
+
+### Requirement: Completion stays local
+`openspec-commit` SHALL NOT push, and SHALL NOT read, create, update, reply to, or close a pull request or an Issue. A request that also asks for publication SHALL be completed locally and SHALL be told which separate capability performs the publication.
+
+#### Scenario: Request also asks to update the pull request
+- **WHEN** the user asks to complete the change and update its pull request
+- **THEN** the workflow completes the local steps and performs no push and no pull request call
+- **AND** the report names the pull request capability as a separate step for the user
+
+### Requirement: Completion reports each local stage separately
+The workflow SHALL report change selection, the working-tree check, archive and spec synchronization, the archive commit, the documentation update, and the documentation commit as distinct outcomes with their evidence. A stage that stopped SHALL be named, earlier successful outcomes SHALL be preserved, and later stages SHALL be reported as not performed together with the steps left for the user.
+
+#### Scenario: Stop after the archive commit
+- **WHEN** the archive commit succeeded and the documentation update stopped
+- **THEN** the report keeps the archive path and commit hash, names the documentation update as the stopped stage, and lists the documentation commit as not performed
+
+#### Scenario: Stop after archive and before its commit
+- **WHEN** the archive succeeded and the archive commit failed
+- **THEN** the report states that the archive is in the working tree uncommitted and names the commit and the documentation update as the user's remaining steps
+- **AND** it does not claim that a later run will resume them
+
+### Requirement: Root-session model attribution is resolved without asking
+The coordinator SHALL preserve a user-supplied model name for this work verbatim. Otherwise, when the current root session exposes a model name, it MUST use that name automatically and MUST NOT ask for greater precision or reconfirmation. It SHALL keep using the known root-session identity for later commits in the same session while the root model is unchanged. Provider-native documentation and commit subagents MUST NOT replace or make the root-session attribution ambiguous.
+
+#### Scenario: User supplies the model name
+- **WHEN** the user states the model name for this work before the commit step
+- **THEN** that name is passed to the writer verbatim and no other source replaces it
+
+### Requirement: Attribution uses the available precision and is never guessed
+Known family versions such as `GPT-5`, `GPT-5.6`, or `GPT-6` SHALL be accepted without inventing a variant, version, or context size. Attribution records current collaboration, not original code authorship, so existing changes from another session MUST NOT cause omission of a known current model, and after a root model switch the currently known model SHALL be used.
+
+#### Scenario: Only a family version is known
+- **WHEN** the current root session exposes only `GPT-6`
+- **THEN** `GPT-6` is recorded as the model and no variant is added
+
+### Requirement: An unknown model is omitted, not inferred
+Only when no current root-session model name is known SHALL the coordinator omit the model from delegation, reporting the omitted trailer without blocking the commit. Tool names are not model names. Environment inference, documentation lookup, session-log parsing, Git history, or commit-only agent identity MUST NOT be used to guess a model name unavailable in the current context.
+
+#### Scenario: No model name is available
+- **WHEN** the current root session exposes no model name and the user supplied none
+- **THEN** every commit this run creates has no model trailer and the report states the omission
+- **AND** no session log, Git history or environment variable is read to find one
+
+### Requirement: A Pi root session reads its model from the runtime
+In a Pi root session (`PI_CODING_AGENT=true` with no `PI_SUBAGENT_PARENT_SESSION`) the tool name SHALL be `Pi`, and the value of `PI_MODEL` read at the commit step SHALL count as the model name available in the current context, recorded as the model ID without the provider. This exception MUST NOT apply in any other tool or in a Pi subagent.
+
+#### Scenario: Pi subagent
+- **WHEN** `openspec-commit` runs in a Pi session that has `PI_SUBAGENT_PARENT_SESSION` set
+- **THEN** `PI_MODEL` is not used as the root-session model
+
+### Requirement: Commit delegation is routed by provider
+In Claude Code and Codex the coordinator SHALL invoke the provider-native `git-commit-writer-agent` by its exact name without a spawn model or reasoning-effort override; in every other provider it SHALL invoke the portable `git-commit-writer` skill. If Claude Code or Codex cannot invoke the required subagent, the workflow MUST stop without falling back to the portable skill.
+
+#### Scenario: Claude Code delegates both commits
+- **WHEN** `openspec-commit` creates the archive commit and, after documentation changed, the documentation commit in Claude Code
+- **THEN** each is delegated to `git-commit-writer-agent` by exact name with the same archive context
+- **AND** neither delegation sets a spawn model or reasoning effort
+
+### Requirement: Commit delegation carries the archive and attribution context
+The coordinator SHALL pass the exact `archive_path`, `change_id`, `tool_name`, and any known `assisting_model` to the commit writer as task input. `assisting_model` is Git attribution metadata only and MUST NOT configure a subagent runtime.
+
+#### Scenario: Documentation commit keeps the archive context
+- **WHEN** the documentation commit is delegated after the archive commit
+- **THEN** it receives the same `archive_path` and `change_id` as the archive commit

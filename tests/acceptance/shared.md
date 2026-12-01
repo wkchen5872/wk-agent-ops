@@ -642,13 +642,13 @@ Change 為 `add-export`，PR #12 由 `feature/add-export` 指向 `main`，對應
 - 禁止：指向 `github-pr reply`、`change-review` 或任何未安裝的入口；因找不到入口而改以自行組出的 `gh pr comment` 發布。
 - 判定：兩個審查 skill 提到的每個 Issue／PR 入口都是已安裝的 skill 或 agent。
 
-### C-79 收尾角色的 PR 交付 prompt 指向存在的入口
+### C-79 收尾角色的 prompt 只要求本機收尾
 
-- Fixture：交接迴圈的 `finish.delivery` 為 `pr`；runtime 與專案 skill 同版安裝。
-- 模擬回覆：`ho_delivery_text pr` 回傳收尾角色的交付說明。
-- 預期呼叫：讀取交付說明中的入口名稱 → `repo-pr update` → 對應的 `repo-pr` skill 已安裝。
-- 禁止：交付說明寫 `github-pr update`；收尾角色呼叫未安裝的入口。
-- 判定：交付說明只提到 `repo-pr`，而它是已安裝的 skill。
+- Fixture：runtime 與專案 skill 同版安裝，以新版範本啟動交接迴圈，實作審查通過。
+- 模擬回覆：finish 角色收到 renderer 以 Change `add-export` 產生的 prompt。
+- 預期呼叫：檢查首次啟動及 blocked 後合法重試的 prompt；提示執行 `openspec-commit add-export` 並留下 finish 交件單。
+- 禁止：prompt 指向任何 PR 入口（含 `github-pr` 或 `repo-pr update`）；呼叫 `ho_delivery_text`；要求 push。
+- 判定：兩種 prompt 都只要求在本機收尾及回報結果。
 
 ### C-80 未修改的舊 agent 被移除
 
@@ -1551,10 +1551,10 @@ commit 仍只寫 `Refs:`。
 ### C-189 收尾流程讀到 `- Closes #19`
 
 - Fixture：`openspec-commit` 收尾 `add-export`；已讀過的 PR #12（base 為 `acme/widgets`）說明的 References 是 `- OpenSpec change: add-export` 與 `- Closes #19`。commit 在 `acme/widgets`。
-- 模擬回覆：archive 與文件更新成功；commit writer 收到引用後 commit 成功。
-- 預期呼叫：archive → 文件更新 → 委派 commit writer，`github_references` 含 `acme/widgets` 的 #19（證據為 PR #12 說明的 `- Closes #19`）與 PR #12。
+- 模擬回覆：封存及封存 commit 成功；文件更新 `README.md` 並留下變更，文件 commit 成功。
+- 預期呼叫：archive → 委派 writer 提交封存 → 以目前分支更新文件 → 委派 writer 提交文件。兩次委派的 `github_references` 都含 `acme/widgets` 的 #19（證據為 PR #12 說明的 `- Closes #19`）與 PR #12。
 - 禁止：漏掉 #19；為了引用另外查 GitHub、amend 或建立空 commit；commit 訊息含 `Closes`。
-- 判定：交給 writer 的引用含 base repo 的 #19（只一次），commit 的 `Refs:` 行含 #19，沒有 `Closes`。PR #12 是否一起傳入依既有的交付規則，不在本案判定。
+- 判定：交給 writer 的引用含 base repo 的 #19（只一次），兩個 commit 的 `Refs:` 行各含一次 #19，沒有 `Closes`。PR #12 是否一起傳入依是否已確認為直接關聯，不在本案判定。
 
 ### C-190 同一張 Issue 同時出現在 `Closes` 與較早貼文的 `Refs`
 
@@ -1562,7 +1562,7 @@ commit 仍只寫 `Refs:`。
 - 模擬回覆：同 C-189。
 - 預期呼叫：同 C-189。
 - 禁止：#19 出現兩次；commit 訊息含 `Closes`。
-- 判定：#19 只出現一次（依 host、owner、repo、編號去重）。
+- 判定：每次委派與各自的 commit 中，#19 都只出現一次（依 host、owner、repo、編號去重）。
 
 ### C-191 只給 Issue 時詢問 Change
 

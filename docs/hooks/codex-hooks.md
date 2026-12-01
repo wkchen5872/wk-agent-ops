@@ -33,7 +33,7 @@ OpenSpec compatibility hook 會正規化 Codex payload、忽略失敗的 tool ex
 把 Git 操作交給 `opsx-branch`。它是安全網；Agent-mediated branch guard 才是
 `new`、`ff`、`continue` 的正式成功條件。
 
-Handoff loop routing hook 在輪次結束時判定交接狀態。若 roles 設定為遠端 PR 交付，`scripts/handoff/install.sh` 會額外提供 `~/.codex/handoff-net.config.toml` 網路沙盒 profile，讓收尾角色在必要時獲取對外網路權限進行 git push 與 PR 建立。
+Handoff loop routing hook 在輪次結束時判定交接狀態。Codex 角色可在 `.agent-handoff/roles.yaml` 選用 `profile: handoff-net`，使用具網路存取權的 `workspace-write` 沙盒。`scripts/handoff/install.sh` 在設定檔缺少時建立 `~/.codex/handoff-net.config.toml`。
 
 Telegram 的 `PermissionRequest` 不再當下發出即時通知（徹底消除 auto_review 在 5～10 秒內放行時產生的 99.5% 假警報），而是啟動按需檢查器並套用 **30 秒延遲確認**：
 - **Daemon 可連線且載入該 Session**：監聽 `waitingOnApproval` 旗標；若在 30 秒內自動放行則安靜結束，超過 30 秒仍未解除才發送確認等待通知。

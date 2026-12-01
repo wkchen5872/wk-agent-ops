@@ -4,8 +4,8 @@
 # Requirements: the newest record of the loop is review/done/pass, its head equals the
 # implementer worktree's HEAD, that worktree is clean, and no finish record exists.
 # Run again before the finish session writes a record, it reports that session instead of opening another.
-# After a blocked finish, it retries instead: the finish worktree must be clean and build on
-# the passing review; the existing finish session resumes, or a new one opens.
+# After a blocked finish, it retries if the Change is unarchived and the finish worktree is clean
+# and builds on the passing review. The existing session retries, or a new one opens.
 # With finish worktree "new", the implementer worktree is detached at the same commit
 # and a new worktree takes over feature/<change-id>; nothing is deleted.
 set -u
@@ -23,6 +23,7 @@ esac
 change="$1"
 [[ "$change" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || { echo "handoff-finish: change must be a kebab-case id" >&2; exit 1; }
 dir="$(ho_find_loop_dir "$change")" || { echo "handoff-finish: no loop for '$change' in this repository's worktrees" >&2; exit 1; }
+why="$(ho_legacy_delivery_check "$dir/loop.yaml" 2>&1)" || { printf 'handoff-finish: %s\n' "$why" >&2; exit 1; }
 ho_preflight_or_refuse handoff-finish "$dir/loop.yaml" finish_template || exit 1
 rec="$(ho_newest_in_loop "$dir")"
 if [[ -n "$rec" && "$(kv_get "$rec" role)" == finish && "$(kv_get "$rec" status)" == blocked ]]; then

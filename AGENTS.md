@@ -299,6 +299,7 @@ Issue 寫 `- Refs #N`——PR 說明在資格成立時（完成全部範圍的�
 **用途：** 交接迴圈中每個 Agent 結束一輪時，以 `handoff-write` 寫入 `.agent-handoff/<change-id>/NN-<role>.yaml` 交件單。角色 prompt 的 `{author}` 只告知啟動時的工具與範本 model，貼文署名依所用 skill 的 trailer 規則；
 `handoff-author` 已不再提供（已安裝的舊副本保留但不再被呼叫）。runtime（`scripts/handoff/install.sh`）與專案
 skill（`scripts/skills/install.sh`）要一起升級，專案 installer 偵測到 runtime 過舊或有進行中的迴圈時會警告。迴圈本身（`handoff-start`／`handoff-role`／`handoff-finish`／`handoff-cleanup`／`handoff-doctor`）在 `scripts/handoff/`，為選用，支援 `xirp`、`herdr`（Terminal UI agent session manager）與 `herdr-app`（Herdr 桌面 app）三種宿主，見 `scripts/handoff/README.md`。
+收尾角色執行本機的 `openspec-commit`，先提交封存，再依文件變更另行提交。走完寫 `finish/done`，停下寫 `finish/blocked` 並交代停點。PR 與 Issue 操作另依授權使用對應 Skill。
 
 `repo-pr-agent`、`repo-issue-agent`（Claude `.md` 與 Codex `.toml`）讓呼叫端 Session 把 PR／Issue 文案與寫入委派給較輕量的模型；仍遵循對應 Skill，以呼叫端提供的 `tool` 與 `model` 寫 trailer，
 不加自己的任何紀錄；缺 `tool` 不寫入，缺 `model` 省略 model 行並回報。
