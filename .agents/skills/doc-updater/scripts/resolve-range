@@ -1,0 +1,221 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  printf 'usage: resolve-range --change <id> | --branch <name> [--base <ref>] | --range <A>..<B>\n' >&2
+  exit 64
+}
+
+none() {
+  printf 'status=none\nreason=%s\nsource=%s\n' "$1" "$source"
+  exit 3
+}
+
+source=""
+scope=""
+base_ref=""
+while [[ $# -gt 0 ]]; do
+  [[ $# -ge 2 && -n "$2" && "$2" != --* ]] || usage
+  case "$1" in
+    --change|--branch|--range)
+      [[ -z "$source" ]] || usage
+      source="${1#--}"
+      scope="$2"
+      ;;
+    --base)
+      [[ -z "$base_ref" ]] || usage
+      base_ref="$2"
+      ;;
+    *) usage ;;
+  esac
+  shift 2
+done
+[[ -n "$source" && ( -z "$base_ref" || "$source" == branch ) ]] || usage
+
+export LC_ALL=C GIT_OPTIONAL_LOCKS=0 GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=
+root="$(git rev-parse --show-toplevel 2>/dev/null)" || none not-a-repository
+cd "$root" || none not-a-repository
+checkout="$(git rev-parse --verify 'HEAD^{commit}' 2>/dev/null)" || none no-head
+
+resolve_commit() {
+  git rev-parse --verify --end-of-options "$1^{commit}" 2>/dev/null
+}
+
+ancestor() {
+  git merge-base --is-ancestor "$1" "$2" || {
+    [[ $? == 1 ]] || none git-error
+    return 1
+  }
+}
+
+base=""
+head=""
+landing=""
+revision="$checkout"
+pattern=""
+case "$source" in
+  change)
+    [[ "$scope" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || none invalid-change
+    pattern="^[a-zA-Z0-9-]+\\($scope\\)!?:"
+    ;;
+  branch)
+    git check-ref-format "refs/heads/$scope" || none branch-not-found
+    if ! head="$(git show-ref --verify --hash "refs/heads/$scope" 2>/dev/null)"; then
+      remotes="$(git for-each-ref --format='%(refname) %(objectname) %(symref)' refs/remotes/)" || none git-error
+      while read -r ref sha symref; do
+        remote_branch="${ref#refs/remotes/}"
+        [[ "$remote_branch" == */* && "${remote_branch#*/}" == "$scope" && -z "$symref" ]] || continue
+        [[ -z "$head" || "$head" == "$sha" ]] || none ambiguous-branch
+        head="$sha"
+      done < <(printf '%s\n' "$remotes")
+      [[ -n "$head" ]] || none branch-not-found
+    fi
+    ancestor "$head" "$checkout" || none head-not-reachable
+    if [[ -n "$base_ref" ]]; then
+      compare="$(resolve_commit "$base_ref")" || none base-not-found
+    else
+      compare="$(git show-ref --verify --hash refs/heads/main 2>/dev/null)" || none base-not-found
+    fi
+    if ancestor "$head" "$compare"; then
+      candidates="$(git log --no-notes --no-show-signature --first-parent --merges \
+        --format='%H %P' "$compare" --)" || none git-error
+      while read -r merge first_parent other_parents; do
+        [[ " $other_parents " == *" $head "* ]] || continue
+        [[ -z "$landing" ]] || none ambiguous-merge
+        landing="$merge"
+        landing_parent="$first_parent"
+      done < <(printf '%s\n' "$candidates")
+      [[ -n "$landing" ]] || none no-commits
+      compare="$landing_parent"
+    fi
+    base="$(git merge-base --all "$compare" "$head")" || {
+      [[ $? == 1 ]] && none no-merge-base
+      none git-error
+    }
+    [[ "$base" != *$'\n'* ]] || none ambiguous-merge-base
+    revision="$base..$head"
+    ;;
+  range)
+    start_ref="${scope%%..*}"
+    end_ref="${scope#*..}"
+    [[ "$scope" == *..* && "$scope" != *...* && "$end_ref" != *..* &&
+      -n "$start_ref" && -n "$end_ref" ]] || none invalid-range
+    base="$(resolve_commit "$start_ref")" || none range-start-not-found
+    head="$(resolve_commit "$end_ref")" || none range-end-not-found
+    ancestor "$base" "$head" || none range-not-ancestral
+    ancestor "$head" "$checkout" || none head-not-reachable
+    revision="$base..$head"
+    ;;
+esac
+
+history="$(git log --no-notes --no-show-signature --reverse --topo-order \
+  --format='%H %P%x09%s' "$revision" --)" || none git-error
+commits=()
+commit_ids=()
+merges=()
+while IFS= read -r line; do
+  [[ -n "$line" ]] || continue
+  header="${line%%$'\t'*}"
+  subject="${line#*$'\t'}"
+  sha="${header%% *}"
+  if [[ "${header#* }" == *' '* ]]; then
+    [[ "$source" != change ]] && merges+=("$sha $subject")
+  elif [[ -z "$pattern" || "$subject" =~ $pattern ]]; then
+    commits+=("$sha $subject")
+    commit_ids+=("$sha")
+  fi
+done < <(printf '%s\n' "$history")
+if [[ "${#commit_ids[@]}" == 0 ]]; then
+  [[ "${#merges[@]}" == 0 ]] || none merge-only
+  none no-commits
+fi
+if [[ -n "$landing" ]]; then
+  landing_line="$(git log -1 --no-notes --no-show-signature --format='%H %s' "$landing" --)" || none git-error
+  merges+=("$landing_line")
+fi
+
+one_line_paths() {
+  local path unsupported=0
+  while IFS= read -r -d '' path; do
+    if [[ "$path" == *$'\n'* ]]; then
+      unsupported=1
+    else
+      printf '%s\n' "$path"
+    fi
+  done
+  [[ "$unsupported" == 0 ]] || return 3
+}
+
+paths="$(
+  printf '%s\n' "${commit_ids[@]}" |
+    git diff-tree --stdin --root --no-commit-id --no-renames --name-only -r -z |
+    one_line_paths
+)" || {
+  [[ $? == 3 ]] && none unsupported-path
+  none git-error
+}
+paths="$(printf '%s\n' "$paths" | sort -u)"
+
+status_paths() {
+  local entry
+  while IFS= read -r -d '' entry; do
+    printf '%s\0' "${entry:3}"
+  done
+}
+
+# Git status can execute repository-configured clean filters and filesystem monitors.
+# shortcut: filtered copies may appear dirty, revisit if exact filter equivalence is needed.
+git_status() {
+  local key value index="${GIT_CONFIG_COUNT:-0}" finished=0
+  while IFS= read -r -d '' key; do
+    if [[ -z "$key" ]]; then
+      finished=1
+      break
+    fi
+    value=""
+    [[ "$key" == *.required ]] && value=false
+    export "GIT_CONFIG_KEY_$index=$key" "GIT_CONFIG_VALUE_$index=$value"
+    index=$((index + 1))
+  done < <(
+    { git config --null --name-only --get-regexp '^filter\..+\.(clean|process|required)$' ||
+      [[ $? == 1 ]]; } && printf '\0'
+  )
+  [[ "$finished" == 1 ]] || return 1
+  export GIT_CONFIG_COUNT="$index"
+  git -c core.fsmonitor=false status --porcelain=v1 --no-renames --untracked-files=all \
+    --ignore-submodules=dirty -z
+}
+
+dirty_paths="$(
+  git_status |
+    status_paths |
+    # Unrelated dirty paths containing newlines cannot match the scope.
+    { one_line_paths || [[ $? == 3 ]]; }
+)" || none git-error
+
+path_lines=()
+dirty_lines=()
+while IFS= read -r path; do
+  [[ -n "$path" ]] || continue
+  entry="$(git --literal-pathspecs ls-tree --full-tree "$checkout" -- "$path")" || none git-error
+  if [[ -n "$entry" && "$entry" != '040000 tree '* ]]; then
+    path_lines+=("path=present $path")
+  else
+    path_lines+=("path=absent $path")
+  fi
+  if [[ $'\n'"$dirty_paths"$'\n' == *$'\n'"$path"$'\n'* ]]; then
+    dirty_lines+=("dirty=$path")
+  fi
+done < <(printf '%s\n' "$paths")
+
+printf 'status=resolved\nsource=%s\n' "$source"
+if [[ "$source" != change ]]; then
+  printf 'base=%s\nhead=%s\n' "$base" "$head"
+fi
+printf 'commit=%s\n' "${commits[@]}"
+for line in "${merges[@]+"${merges[@]}"}"; do
+  printf 'merge=%s\n' "$line"
+done
+for line in "${path_lines[@]+"${path_lines[@]}"}" "${dirty_lines[@]+"${dirty_lines[@]}"}"; do
+  printf '%s\n' "$line"
+done

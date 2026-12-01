@@ -1,208 +1,85 @@
 ---
 type: Playbook
 title: Doc Updater
-description: Update project documentation from current Git changes or recent commits.
+description: Update repository documentation for an explicit committed Git scope.
 tags: [skills, documentation, git]
 timestamp: 2026-07-30T00:00:00+08:00
 ---
 
 # doc-updater
 
-分析當前的 git 變更或最近的 commit 內容，並自動同步更新 `docs/`、`README.md`、`AGENTS.md` 等說明文件。不依賴 OpenSpec 工作流程，適用於所有類型的變更。
+`doc-updater` 從指定的 Git commit 範圍找出受影響的文件，再依已提交的
+`HEAD` 更新內容。預設盤點 `docs/` 以及根目錄的 `README.md`、`AGENTS.md`。
+文件變更留在工作區供你審閱。
 
----
+## 1. 確認安裝與工作目錄
 
-## 快速開始
+在要更新文件的 Git repository 根目錄執行。若是從舊版升級，用
+[wk-agent-ops 安裝腳本](../../scripts/skills/install.sh) 指定該 repository 重跑
+common profile。各入口使用同一份 skill 流程。
 
-### Claude Code 中
+| 工具 | 入口 |
+| --- | --- |
+| Claude Code | `/doc-updater` 或 `@"doc-updater-agent"` |
+| Codex | `$doc-updater` 或委派 `doc-updater-agent` |
+| Antigravity 及其他支援 project skill 的工具 | 呼叫已安裝的 `doc-updater` skill |
 
-```
-@"doc-updater-agent"
-```
+## 2. 指定一種範圍
 
-### Skill 呼叫
+先提交要寫入文件的程式變更。用適合目前歷史的一種範圍呼叫 skill。
 
-```
-/doc-updater
-```
+| 輸入 | 範圍 |
+| --- | --- |
+| `--change add-export` | 從 `HEAD` 可達、Conventional Commit scope 恰為 `add-export` 的非 merge commit。適合分散於多個 commit 的變更。 |
+| `--branch feature/add-export` | 以 `main` 為預設 base，從分岔點取至分支頂端。可加 `--base release`。 |
+| `--range A..B` | 從 A 之後到 B。A 必須是 B 的祖先。可用 SHA 或可解析的 Git ref。 |
 
----
+例如，在 Claude Code 以 `/doc-updater --change add-export` 呼叫，或在 Codex
+用 `$doc-updater --range HEAD~3..HEAD`。文件放在其他目錄時加上
+`docs_dir=documentation/`，根目錄的兩個入口文件仍會一起盤點。
 
-## 架構
+branch 與 range 的終點必須已在當前 `HEAD` 的歷史中。未合併的分支可在自己的
+checkout 上執行。以 merge commit 合併且分支仍存在時，resolver 會從指定 base 的
+first-parent 歷史找合併點，並列出該 merge。範圍內的 merge 也會列出，其整合改動
+不參與文件影響分析。分支以 fast-forward 或 squash 合併、已刪除，或存在多個可能
+的合併點時，可以改給明確的 commit range。
 
-doc-updater 同時以 **sub-agent** 和 **skill** 兩種形式提供：
+### 先預覽 Git 範圍
 
-| 形式 | 路徑 | 使用方式 |
-|------|------|---------|
-| Sub-agent | `.claude/agents/doc-updater-agent.md` | `@"doc-updater-agent"` |
-| Codex subagent | `.codex/agents/doc-updater-agent.toml` | Codex custom agent（`gpt-5.6-terra`、medium） |
-| Skill | `.claude/skills/doc-updater/SKILL.md` | `/doc-updater` |
-| Portable skill | `.agents/skills/doc-updater/SKILL.md` | 由支援 project skill 的 host 呼叫 |
-
-Template 來源位於 `template/common/`，透過 `install.sh` 同步到 `.claude/`、
-`.agents/` 與受管理的 `.codex/agents/`。
-
-## OpenSpec archive context
-
-`openspec-commit` 呼叫時會傳入：
-
-```text
-change_id=<archived change id>
-archive_path=<exact archived change directory>
-```
-
-doc-updater 先驗證路徑，再讀取 `<archive_path>/proposal.md` 與
-`<archive_path>/specs/**/*.md`。這些檔案描述意圖；`git status --short` 和
-`git diff HEAD` 描述實際完成內容。兩者不同時，只記錄 Git diff 能證明的能力。
-
----
-
-## 兩種運作模式
-
-```text
-               ┌────────────────────────┐
-               │    呼叫 doc-updater    │
-               └───────────┬────────────┘
-                           │
-                           ▼
-                  檢查工作區 git status
-                           │
-             ┌─────────────┴─────────────┐
-             ▼                           ▼
-    [工作區有未提交變更]            [工作區完全乾淨]
-         Mode A                      Mode B
-             │                           │
-             ▼                           ▼
-      掃描 git diff HEAD           掃描最近 N 個 commits
-             │                           │
-             └─────────────┬─────────────┘
-                           ▼
-                 分析受影響的文件清單
-               （docs/, README, AGENTS）
-                           │
-                           ▼
-                    更新文件內容
-                           │
-                           ▼
-                   變更保留在工作區
-                 （不自動建立 commit）
-```
-
-doc-updater 會先偵測 `git status`，自動選擇模式：
-
-### Mode A — 有未 commit 的變更
-
-**觸發時機**：工作區有 staged 或 unstaged 的檔案
-
-**行為**：
-1. 掃描 `git status --short` 與 `git diff HEAD`（全部未 commit 的變更）
-2. 分析哪些文件需要更新
-3. 直接更新文件（留在工作區）
-4. **不建立獨立的 docs commit**——文件變更會與 feature 一起 commit
-
-### Mode B — 工作區乾淨
-
-**觸發時機**：工作區無任何變更（所有變更都已 commit）
-
-**行為**：
-1. 使用 caller 提供的 N；可互動的 host 才詢問，否則預設 1（範圍 1-10）
-2. 掃描最近 N 個 commit 的 diff
-3. 分析哪些文件需要更新
-4. 更新文件並**留在工作區**，由用戶 review 後手動 commit
-
----
-
-## 使用情境
-
-### 情境 1：commit 前補充文件（Mode A）
+從目標 repository 根目錄執行以下命令。Claude Code 安裝位置可改用
+`.claude/skills/doc-updater/scripts/resolve-range`。
 
 ```bash
-# 你做了一些修改，還沒 commit
-git add .
-/doc-updater          # → 掃描 staged 變更，更新文件到工作區
-git commit -m "feat: add doc-updater"   # 文件更新一起進這個 commit
+.agents/skills/doc-updater/scripts/resolve-range --range 'HEAD~3..HEAD'
 ```
 
-### 情境 2：commit 後補充文件（Mode B）
+成功時會看到 `status=resolved`、來源、適用的 base 與 head、`commit=` 清單和
+`path=`。每個 `path=` 會標明在 `HEAD` 存在或已移除。`dirty=` 表示該路徑另有
+未提交修改，skill 仍以 `HEAD` 為準。這支腳本只預覽範圍，退出碼為 `0`（已解析）、
+`3`（`status=none`，請查看 `reason=`）或 `64`（參數錯誤）。
+預覽時停用 Git 自訂 clean filter。若工作區使用 filter 轉換過的檔案，resolver 可能
+回報 `dirty=`，文件仍以 `HEAD` 的內容為準。
 
-```bash
-# 你已經 commit 了
-git commit -m "feat: add doc-updater"
-/doc-updater          # → resolve N（預設 1），更新文件留在工作區
-# review 後自行 commit
-git add docs/ README.md AGENTS.md
-git commit -m "docs: update documentation"
-```
+## 3. 檢查文件變更與回報
 
-### 情境 3：補充多個 commit 的文件（Mode B）
+Skill 會先找 repository 的文件規範，再按既有的文件結構找候選項目。它可以新增
+文件、更新過時的章節與圖稿、刪除主題已移除的文件，並修正可編輯的索引與連結。
+若沒有明文規範，沿用同類文件的格式。
 
-```bash
-# 你做了好幾個 commit 都沒更新文件
-/doc-updater          # → 可互動 host 輸入 3，掃描最近 3 個 commits
-```
+若任何合格的目標文件有未提交修改，skill 會列出目標並在編輯前停止。請先整理
+這些修改，再用同個範圍重跑。若是受管理或解析後越界的路徑，skill 會跳過該路徑，
+並列出仍指向搬移或已刪除文件的連結。
 
----
+完成後看 `git status --short`，再用 `git diff` 檢視已追蹤文件並開啟新建的文件。
+回報會列出範圍與 commit、採用的規範、各檔案及理由、剩餘連結，以及執行與未執行
+的檢查。確認後由你決定何時提交。
 
-## 更新目標對照
+## 選填的封存上下文
 
-| 偵測到的變更 | 更新哪些文件 |
-|------------|------------|
-| 新增 agent 或 skill | `AGENTS.md` |
-| 新增 template profile 或修改 install.sh | `template-profiles.md`、`../../README.md` |
-| 修改 workflow scripts | `../workflow/guide.md`、`../../README.md` |
-| 新增相依套件或 env var | `README.md`（相依套件區段） |
-| 重大新功能或使用者可見能力 | `README.md` 及/或 `docs/<feature>.md` |
-| 純內部實作、無使用者影響 | 不更新 |
+工作流可傳入 `change_id` 與 `archive_path`。沒有別種範圍時，
+`change_id` 用作 change 名稱。Skill 會在挑選文件前驗證封存路徑並讀取 proposal
+與可用的 delta specs，實作敘述則以範圍內的 commit 和 `HEAD` 為依據。
 
----
-
-## Skip 邏輯（Mode B 限定）
-
-| 條件 | 跳過原因 |
-|------|---------|
-| 所有 N 個 commits 都是 `docs:` | 已是文件 commit，避免無限循環 |
-| 所有 N 個 commits 都是 `test:` 或 `style:` | 無使用者可見影響 |
-
-Mode A 不套用 skip 邏輯（無 commit type 可判斷）。
-
----
-
-## 常見問答
-
-**Q: Mode A 和 Mode B 怎麼選？**
-
-A: 不需要選，doc-updater 自動偵測。有未 commit 的檔案就是 Mode A，工作區乾淨就是 Mode B。
-
-**Q: doc-updater 會自動 commit 嗎？**
-
-A: 不會。兩種模式都只更新文件並留在工作區，由你 review 和調整後自行 commit。
-
-**Q: Mode A 的文件更新會不會污染我的 feature commit？**
-
-A: 刻意設計如此。文件和 feature 是同一次變更的一部分，合在一個 commit 語意更清晰。若你不想包含，可在 doc-updater 跑完後 `git restore docs/ README.md AGENTS.md`。
-
-**Q: Mode B 支援最多幾個 commit？**
-
-A: 最多 10 個。超過建議分批執行，或者直接手動補充文件。
-
-**Q: doc-updater 和 openspec-commit 的文件更新有什麼不同？**
-
-A: `openspec-commit` 不另外實作文件邏輯，而是把精確的 OpenSpec archive
-context 傳給 doc-updater。獨立呼叫時，doc-updater 仍可只依 Git diff 運作。
-
-**Q: README.md 是繁體中文，doc-updater 會不會寫成英文？**
-
-A: 不會。skill 指令中明確規定更新 README.md 時必須使用繁體中文。
-
----
-
-## 相關檔案
-
-- `.claude/agents/doc-updater-agent.md` — Agent 定義
-- `.claude/skills/doc-updater/SKILL.md` — Skill 定義
-- `.agents/skills/doc-updater/SKILL.md` — Portable skill 安裝位置
-- `template/common/.claude/agents/doc-updater-agent.md` — Template 來源（agent）
-- `template/common/.codex/agents/doc-updater-agent.toml` — Codex agent template
-- `template/common/skills/doc-updater/SKILL.md` — Template 來源（skill）
-- [Git Commit Writer](/docs/skills/git-commit-writer.md)
-- [OpenSpec commit 工作流程](/docs/workflow/commit.md)
+[Skill 範本](../../template/common/skills/doc-updater/SKILL.md) ·
+[Claude Code agent 範本](../../template/common/.claude/agents/doc-updater-agent.md) ·
+[Codex agent 範本](../../template/common/.codex/agents/doc-updater-agent.toml)

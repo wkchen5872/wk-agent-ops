@@ -30,11 +30,4 @@ if grep -Eq '圖檔.*Work Item|Work Item.*`diagrams/`' "$POLICY"; then
 fi
 require "$ROOT/template/common/docs/agent-protocol.md" 'nested module docs' 'nested documentation activation'
 require "$ROOT/template/common/docs/agent-protocol.md" 'Work Item diagrams' 'standalone diagram activation'
-for entry in \
-  skills/doc-updater/SKILL.md \
-  .claude/agents/doc-updater-agent.md \
-  .codex/agents/doc-updater-agent.toml; do
-  require "$ROOT/template/common/$entry" 'docs/okf-conventions.md' "$entry shared policy"
-  require "$ROOT/template/common/$entry" 'diagrams' "$entry diagram discovery"
-done
 exit "$fail"

@@ -174,6 +174,14 @@ cmp -s "$CODEX_COMMIT_AGENT" "$ROOT/.codex/agents/git-commit-writer-agent.toml" 
   && ok "repository Codex commit agent synchronized" || bad "repository Codex commit agent synchronized"
 cmp -s "$CODEX_DOC_AGENT" "$ROOT/.codex/agents/doc-updater-agent.toml" \
   && ok "repository Codex doc agent synchronized" || bad "repository Codex doc agent synchronized"
+DOC_SKILL="$ROOT/template/common/skills/doc-updater"
+[[ -f "$DOC_SKILL/scripts/resolve-range" && -x "$DOC_SKILL/scripts/resolve-range" ]] \
+  && ok "doc-updater has an executable resolver" || bad "doc-updater has an executable resolver"
+for installed in "$ROOT"/{.claude,.agents}/skills/doc-updater; do
+  diff -qr "$DOC_SKILL" "$installed" && [[ -x "$installed/scripts/resolve-range" ]] \
+    && ok "$installed synchronized with executable resolver" \
+    || bad "$installed synchronized with executable resolver"
+done
 
 # GitHub copy agents (add-agent-handoff-loop): Claude uses Sonnet, Codex uses Terra/medium,
 # both keep the caller's identity, and installed copies match their templates.

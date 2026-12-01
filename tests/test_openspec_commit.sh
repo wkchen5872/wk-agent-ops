@@ -6,8 +6,6 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ORCHESTRATOR="$ROOT/template/common/skills/openspec-commit/SKILL.md"
 CLAUDE_ENTRYPOINT="$ROOT/template/common/.claude/commands/opsx/commit.md"
 ANTIGRAVITY_ENTRYPOINT="$ROOT/template/common/.agents/workflows/opsx-commit.md"
-DOC_SKILL="$ROOT/template/common/skills/doc-updater/SKILL.md"
-DOC_AGENT="$ROOT/template/common/.claude/agents/doc-updater-agent.md"
 COMMIT_SKILL="$ROOT/template/common/skills/git-commit-writer/SKILL.md"
 COMMIT_AGENT="$ROOT/template/common/.claude/agents/git-commit-writer-agent.md"
 CODEX_COMMIT_AGENT="$ROOT/template/common/.codex/agents/git-commit-writer-agent.toml"
@@ -110,18 +108,6 @@ require_text "$ANTIGRAVITY_ENTRYPOINT" '.agents/skills/openspec-commit/SKILL.md'
 require_text "$ANTIGRAVITY_ENTRYPOINT" 'current context' "Antigravity fallback stays in context"
 forbid_text "$ANTIGRAVITY_ENTRYPOINT" 'Skill tool' "Antigravity avoids Claude Skill tool terminology"
 forbid_text "$ANTIGRAVITY_ENTRYPOINT" 'opsx:apply' "Antigravity avoids Claude command syntax"
-fi
-
-if run_section doc-updater; then
-printf '\ndoc-updater context\n'
-for file in "$DOC_SKILL" "$DOC_AGENT"; do
-  require_text "$file" 'archive_path' "$(basename "$file") accepts archive_path"
-  require_text "$file" '<archive_path>/proposal.md' "$(basename "$file") reads proposal"
-  require_text "$file" '<archive_path>/specs/**/*.md' "$(basename "$file") reads delta specs"
-  require_text "$file" 'git status --short' "$(basename "$file") reads status"
-  require_text "$file" 'git diff HEAD' "$(basename "$file") reads actual diff"
-  forbid_text "$file" '建立獨立的 `docs:` commit' "$(basename "$file") Mode B does not claim auto-commit"
-done
 fi
 
 if run_section commit-writer; then
