@@ -64,7 +64,7 @@ The `agent-handoff` skill SHALL ship `handoff-write` so that it is installed at 
 - **AND** the same script exists under `.claude/skills/agent-handoff/`
 
 ### Requirement: Loop configuration identifies the crew
-A loop configuration file `loop.yaml` in the change directory SHALL record the change ID, the round limit, the implementer session and worktree, the reviewer session and worktree once known, the finish worktree once known, the finish trigger and delivery settings, the host of each role with its host-specific session details, and the implement, review, and finish templates in effect for this loop. Each record stays in the worktree where its role works.
+A loop configuration file `loop.yaml` in the change directory SHALL record the change ID, the round limit, the implementer session and worktree, the reviewer session and worktree once known, the finish worktree once known, the finish trigger setting, the host of each role with its host-specific session details, and the implement, review, and finish templates in effect for this loop. Each record stays in the worktree where its role works.
 
 #### Scenario: Reviewer is filled in later
 - **WHEN** a loop has just started and no review has happened yet
@@ -81,6 +81,10 @@ A loop configuration file `loop.yaml` in the change directory SHALL record the c
 #### Scenario: Host of each role is recorded
 - **WHEN** a loop starts with the implementer on `host: xirp` and the reviewer on `host: herdr`
 - **THEN** `loop.yaml` records `xirp` for the implementer and `herdr` with its herdr session for the reviewer
+
+#### Scenario: New loop records no delivery setting
+- **WHEN** `handoff-start` creates a loop
+- **THEN** the `finish` section of `loop.yaml` holds the trigger and no `delivery` key
 
 ### Requirement: Records written in a Pi session carry the session's agent identity
 When `handoff-write` runs inside a Pi session, the record SHALL contain an `agent` section with `harness: pi` and the session's current `provider`, `model`, `effort`, `billing`, and `session`, taken from the Pi runtime and from the credential check, never from arguments the agent types. A value that cannot be determined SHALL be written as `unknown` and SHALL NOT prevent the record from being written. Records written outside Pi SHALL be unchanged.
@@ -156,5 +160,5 @@ Both layers at the same version SHALL be the only supported state. When the proj
 - **THEN** it warns that the runtime predates the renamed entries, names the upgrade command, and exits successfully
 
 #### Scenario: Finish prompt after the upgrade
-- **WHEN** the runtime is upgraded and a finish role is rendered for PR delivery
-- **THEN** its prompt names `repo-pr update` and does not name `github-pr`
+- **WHEN** the runtime is upgraded and a finish role is rendered
+- **THEN** its prompt names no pull request entry, neither `github-pr` nor `repo-pr update`
