@@ -124,8 +124,8 @@ review pass, a merge, or a date arriving is not acceptance.
 A project may use GitHub Issues and pull requests to hand work between sessions
 or machines. This is optional: no Change requires an Issue or PR. When it is
 used, [GitHub 協作整合](repo-handoff.md) explains where each stage touches
-GitHub and which skill to invoke; the `repo-issue`, `repo-pr`, and
-`change-review` skills hold the post formats, write-time checks, and approval
+GitHub and which skill to invoke; the `repo-issue`, `repo-pr`,
+`change-design-review`, and `change-impl-review` skills hold the post formats, write-time checks, and approval
 records. OpenSpec remains the authority for requirements; an Issue or PR edit
 alone approves nothing, and each stage in section 5 still needs its own evidence
 and authorization. `repo-issue` also runs the Issue work queue: `next` lists the

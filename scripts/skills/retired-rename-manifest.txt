@@ -1,4 +1,5 @@
-# Shipped versions of the entries retired by the github-* -> repo-* rename (neutralize-repo-skills D8).
+# Shipped versions of the entries retired by the github-* -> repo-* rename (neutralize-repo-skills D8)
+# and of the change-review skill split in two (split-change-review D7).
 # Generated; do not edit. Regenerate with:
 #   bash scripts/skills/gen-retired-rename-manifest.sh main > scripts/skills/retired-rename-manifest.txt
 # F <target path> <mode> <blob> | S <skill> <version> <relative path> <mode> <blob> | X <skill> <relative path> <mode> <blob>
@@ -49,6 +50,82 @@ F docs/github-handoff.md 100644 e73e77a2eebfa3a4c5a216593a771afeba6b38be
 F docs/github-handoff.md 100644 e834662163f065a9ea5c1b331310aae10456249e
 F docs/github-handoff.md 100644 eb90fe8d7669230ae70f29399557df0d45e14812
 F docs/github-handoff.md 100644 f290e1573d3921ab11275497967c0991de14fdda
+S change-review 0636cb400324 SKILL.md 100644 cd87a299b93d36badc875a2c0d2098b20cf5d89d
+S change-review 0636cb400324 references/checklists.md 100644 c68519d389213c39df09dae9fa16874f324437a7
+S change-review 0636cb400324 references/examples.md 100644 b0cfcbe2e0438a99d5da82768af79d36b97eca24
+S change-review 0636cb400324 references/review-loop.svg 100644 6eff86f9cba6af33fd11b10f2c0316b545299a5d
+S change-review 107ebfd23bb1 SKILL.md 100644 3de955ab784d09f09d59ef75317d61e9bedce76f
+S change-review 107ebfd23bb1 references/acceptance-cases.md 100644 7283fb6085ca9240c5e1491d3a1137c8963c0918
+S change-review 107ebfd23bb1 references/checklists.md 100644 8d18a155d900fa2923116e489e0b2088ea3e85e1
+S change-review 107ebfd23bb1 references/review-loop.svg 100644 57a49b4ab4a2da9c77d6cd6bdf4df5dbb69df55a
+S change-review 173c7440edce SKILL.md 100644 4a857efb1ac22063d8a159f7834861f8fa8cfa1d
+S change-review 173c7440edce references/checklists.md 100644 c93471225932047cb3eeeb8df52869347fff9884
+S change-review 173c7440edce references/examples.md 100644 7acf4ce7d99bee98c8b9add2abe52eee64a27647
+S change-review 173c7440edce references/review-loop.svg 100644 c3459ea257226680f9e9355d653d2ed5df1a4682
+S change-review 2af1b396b4ac SKILL.md 100644 e7b6104918ad07c7e6577a246457b4e5da0b0ac4
+S change-review 2af1b396b4ac references/checklists.md 100644 c68519d389213c39df09dae9fa16874f324437a7
+S change-review 2af1b396b4ac references/examples.md 100644 b0cfcbe2e0438a99d5da82768af79d36b97eca24
+S change-review 2af1b396b4ac references/review-loop.svg 100644 6eff86f9cba6af33fd11b10f2c0316b545299a5d
+S change-review 33d7c80a6e06 SKILL.md 100644 f4d8183a7f6002c6d4780248a0907428c59f4043
+S change-review 33d7c80a6e06 references/checklists.md 100644 c93471225932047cb3eeeb8df52869347fff9884
+S change-review 33d7c80a6e06 references/examples.md 100644 7acf4ce7d99bee98c8b9add2abe52eee64a27647
+S change-review 33d7c80a6e06 references/review-loop.svg 100644 c3459ea257226680f9e9355d653d2ed5df1a4682
+S change-review 4b8b8643241f SKILL.md 100644 1fa5d7a728af73f4cb70a71565e2f292f3c29036
+S change-review 4b8b8643241f references/checklists.md 100644 c93471225932047cb3eeeb8df52869347fff9884
+S change-review 4b8b8643241f references/examples.md 100644 7acf4ce7d99bee98c8b9add2abe52eee64a27647
+S change-review 4b8b8643241f references/review-loop.svg 100644 c3459ea257226680f9e9355d653d2ed5df1a4682
+S change-review 4bf001396ce7 SKILL.md 100644 a10be04b094104a276ab0a6ba7363e02e11ef369
+S change-review 4bf001396ce7 references/acceptance-cases.md 100644 4bdda84e14fe78cb34e091427275c48c5b4da8d5
+S change-review 4bf001396ce7 references/checklists.md 100644 b0cf8ef307c57bab062107b8c197f573a377ae45
+S change-review 4bf001396ce7 references/review-loop.svg 100644 6eff86f9cba6af33fd11b10f2c0316b545299a5d
+S change-review 4e08c97a2709 SKILL.md 100644 2b787772082304255e332fa5dd208d7c78e4e371
+S change-review 4e08c97a2709 references/acceptance-cases.md 100644 2d0da52e0550e88de9c3c9ae70be9c82435ad728
+S change-review 4e08c97a2709 references/checklists.md 100644 bfe2b16ec65bdeee11f3a22f293bd439844d182c
+S change-review 4e08c97a2709 references/review-loop.svg 100644 addb7ad97a7597ef238c54ada9ebc3cb0cb1758e
+S change-review 6459035ee086 SKILL.md 100644 6eb4de6b906de6d10e6b5b030370d3d27201f5c5
+S change-review 6459035ee086 references/checklists.md 100644 c68519d389213c39df09dae9fa16874f324437a7
+S change-review 6459035ee086 references/examples.md 100644 b0cfcbe2e0438a99d5da82768af79d36b97eca24
+S change-review 6459035ee086 references/review-loop.svg 100644 6eff86f9cba6af33fd11b10f2c0316b545299a5d
+S change-review 77d815cfb3d9 SKILL.md 100644 5f55fe26c9ed0c878cecb491acf74ca979291abe
+S change-review 77d815cfb3d9 references/checklists.md 100644 c68519d389213c39df09dae9fa16874f324437a7
+S change-review 77d815cfb3d9 references/examples.md 100644 62afdd3149ac29fefb56f1091405fecd996f53e5
+S change-review 77d815cfb3d9 references/review-loop.svg 100644 4c2edc4f40363de62c13fc9f934a70f340f307c1
+S change-review 8e4b63f33bc0 SKILL.md 100644 f3d3a9594f77c0adc3625cae54bb0268be4a5ece
+S change-review 8e4b63f33bc0 references/acceptance-cases.md 100644 a5f38584ca99d0d9afae91873ed0925e9c57eeec
+S change-review 8e4b63f33bc0 references/checklists.md 100644 76fa805328213ae421190c701782adccf3292bcf
+S change-review 8e4b63f33bc0 references/review-loop.svg 100644 2dcce202e2321f54f4d9c8cc391245f7a9183925
+S change-review 90d3e5bb457b SKILL.md 100644 5ae67b96133d4229a291547832a4d42418287cb0
+S change-review 90d3e5bb457b references/acceptance-cases.md 100644 69f590f39cc12a3927d54b7b689b9eb9ac60f25c
+S change-review 90d3e5bb457b references/checklists.md 100644 76fa805328213ae421190c701782adccf3292bcf
+S change-review 90d3e5bb457b references/review-loop.svg 100644 2dcce202e2321f54f4d9c8cc391245f7a9183925
+S change-review 983c1d16c597 SKILL.md 100644 5ae67b96133d4229a291547832a4d42418287cb0
+S change-review 983c1d16c597 references/acceptance-cases.md 100644 1fdb0d07fa5122969a6ca331308451e7e5bb4cbe
+S change-review 983c1d16c597 references/checklists.md 100644 76fa805328213ae421190c701782adccf3292bcf
+S change-review 983c1d16c597 references/review-loop.svg 100644 2dcce202e2321f54f4d9c8cc391245f7a9183925
+S change-review 9ac1d793e422 SKILL.md 100644 5d0bf0ff0c40179cc82ad99a88208ed79ee3bfea
+S change-review 9ac1d793e422 references/acceptance-cases.md 100644 d20139d817986d8d0de59caacfc02aef99de7dfb
+S change-review 9ac1d793e422 references/checklists.md 100644 bfe2b16ec65bdeee11f3a22f293bd439844d182c
+S change-review 9ac1d793e422 references/review-loop.svg 100644 7eabe700ea88927fb76f86ace2edc950da1defe3
+S change-review a42a599bd6e1 SKILL.md 100644 17542a77448b58ee2e04aeeebe4878d9db6f64d6
+S change-review a42a599bd6e1 references/acceptance-cases.md 100644 09550fa9e2d4e71ec31f831c5e43b003b69323c6
+S change-review a42a599bd6e1 references/checklists.md 100644 265680b762cf6430f1dafcaabdcdbd1a7594a3bf
+S change-review a42a599bd6e1 references/review-loop.svg 100644 0b9a4dbe5a4c6754dd32d762ce3c88c7db468e45
+S change-review a8fcc033e073 SKILL.md 100644 2b787772082304255e332fa5dd208d7c78e4e371
+S change-review a8fcc033e073 references/acceptance-cases.md 100644 2d0da52e0550e88de9c3c9ae70be9c82435ad728
+S change-review a8fcc033e073 references/checklists.md 100644 bfe2b16ec65bdeee11f3a22f293bd439844d182c
+S change-review a8fcc033e073 references/review-loop.svg 100644 57a49b4ab4a2da9c77d6cd6bdf4df5dbb69df55a
+S change-review ee09415386d3 SKILL.md 100644 17542a77448b58ee2e04aeeebe4878d9db6f64d6
+S change-review ee09415386d3 references/acceptance-cases.md 100644 68f8f8b3fc09a1ad129c797787e17e440bb672a9
+S change-review ee09415386d3 references/checklists.md 100644 265680b762cf6430f1dafcaabdcdbd1a7594a3bf
+S change-review ee09415386d3 references/review-loop.svg 100644 0b9a4dbe5a4c6754dd32d762ce3c88c7db468e45
+S change-review f1f1917da716 SKILL.md 100644 014254bac5e479931b58266b07bf46157fac6566
+S change-review f1f1917da716 references/checklists.md 100644 c68519d389213c39df09dae9fa16874f324437a7
+S change-review f1f1917da716 references/examples.md 100644 b0cfcbe2e0438a99d5da82768af79d36b97eca24
+S change-review f1f1917da716 references/review-loop.svg 100644 6eff86f9cba6af33fd11b10f2c0316b545299a5d
+S change-review f39ad08525a8 SKILL.md 100644 4669a08eb87dd1cbcab7e600211e931c919e6805
+S change-review f39ad08525a8 references/acceptance-cases.md 100644 748b2a0865c17dec27d4e202350d6b524166e8e0
+S change-review f39ad08525a8 references/checklists.md 100644 b0cf8ef307c57bab062107b8c197f573a377ae45
+S change-review f39ad08525a8 references/review-loop.svg 100644 6eff86f9cba6af33fd11b10f2c0316b545299a5d
 S github-issue 0636cb400324 SKILL.md 100644 d5ac192a7f38e579a147b3518e67766fb4076d3c
 S github-issue 0636cb400324 references/examples.md 100644 2f1a41480eb6504ff96e3662febe560833051587
 S github-issue 2af1b396b4ac SKILL.md 100644 fe322aea6368f9cf2d367ac6c1fc355d6f141a8c
@@ -117,6 +194,16 @@ S github-pr 983c1d16c597 references/examples.md 100644 3dac4d613023535c6cfbe1b08
 S github-pr f1f1917da716 SKILL.md 100644 1611b37bd7b3ca026ccc647de6e18c314be81729
 S github-pr f1f1917da716 references/approval-records.md 100644 0102b5c3fc48b7f21946e588a22da6dabb654082
 S github-pr f1f1917da716 references/examples.md 100644 68bc21124d6cbe798bf31ce8ad719831857f514f
+X change-review references/acceptance-cases.md 100644 09550fa9e2d4e71ec31f831c5e43b003b69323c6
+X change-review references/acceptance-cases.md 100644 1fdb0d07fa5122969a6ca331308451e7e5bb4cbe
+X change-review references/acceptance-cases.md 100644 2d0da52e0550e88de9c3c9ae70be9c82435ad728
+X change-review references/acceptance-cases.md 100644 4bdda84e14fe78cb34e091427275c48c5b4da8d5
+X change-review references/acceptance-cases.md 100644 68f8f8b3fc09a1ad129c797787e17e440bb672a9
+X change-review references/acceptance-cases.md 100644 69f590f39cc12a3927d54b7b689b9eb9ac60f25c
+X change-review references/acceptance-cases.md 100644 7283fb6085ca9240c5e1491d3a1137c8963c0918
+X change-review references/acceptance-cases.md 100644 748b2a0865c17dec27d4e202350d6b524166e8e0
+X change-review references/acceptance-cases.md 100644 a5f38584ca99d0d9afae91873ed0925e9c57eeec
+X change-review references/acceptance-cases.md 100644 d20139d817986d8d0de59caacfc02aef99de7dfb
 X github-issue references/acceptance-cases.md 100644 3b62629fd8f50021da7bbcbe1bdc5f4a14376a0a
 X github-issue references/acceptance-cases.md 100644 eab279350c1ff7bf3bafb6af0c60d341407c20e5
 X github-issue references/acceptance-cases.md 100644 f548757e3f71c6063eee5d96deeffb67992c3006

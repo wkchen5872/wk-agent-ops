@@ -71,7 +71,7 @@ review_template:
   model: gpt-6.1-sol
   effort: high
   name: "codex - review - {change}"
-  prompt: "\$change-review {change} commit {head} round {round} {author}"
+  prompt: "\$change-impl-review {change} commit {head} round {round} reports .agent-handoff/{change}/reviews/ previous {report} {author}"
 finish_template:
   worktree: shared
   harness: codex

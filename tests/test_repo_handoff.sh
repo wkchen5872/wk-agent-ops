@@ -155,7 +155,7 @@ want "$ISSUE_SKILL/SKILL.md" 'unavailable' "unknown actors are recorded honestly
 
 # ── 1.3 / 1.4 Review report baseline ─────────────────────────────────────────
 echo "1.4 review baseline"
-CR_EXAMPLES="$COMMON/skills/change-review/references/examples.md"
+CR_EXAMPLES="$COMMON/skills/change-impl-review/references/examples.md"
 for heading in '## Scope and Baseline' '## Findings' '## Summary and Limitations'; do
   want "$CR_EXAMPLES" "$heading" "review template has '$heading'"
 done
@@ -216,7 +216,7 @@ proto_gh | grep -qF 'the shared handoff contract' && bad "protocol no longer cal
   || ok "protocol no longer calls the guide the shared contract"
 deny "$COMMON/AGENTS.md" '先讀 `docs/repo-handoff.md`' "seed AGENTS no longer requires reading the guide first"
 want "$COMMON/AGENTS.md" 'repo-pr' "seed AGENTS points at the entry skills"
-grep -qE '^\| Version \| 2\.10\.0' "$PROTO" 2>/dev/null \
+grep -qE '^\| Version \| 2\.11\.0' "$PROTO" 2>/dev/null \
   && ok "protocol version bumped" || bad "protocol version bumped"
 want "$WORKFLOW" 'repo-handoff.md' "OpenSpec workflow links the contract"
 want "$WORKFLOW" 'optional' "OpenSpec workflow keeps GitHub handoff optional"
@@ -349,8 +349,8 @@ grep -qF 'Issue updates are new comments' "$PR_SKILL/SKILL.md" \
 deny "$ISSUE_SKILL/SKILL.md" '## Waiting' "repo-issue relies on no Issue Waiting block"
 deny "$ISSUE_SKILL/SKILL.md" 'artifacts:' "repo-issue uses References, not an artifacts field"
 for f in "$DOC" "$PR_SKILL/SKILL.md" "$BANK/repo-pr.md" \
-         "$COMMON/skills/change-review/SKILL.md" "$BANK/change-review.md" \
-         "$COMMON/skills/change-review/references/checklists.md" "$RULE"; do
+         "$COMMON/skills/change-design-review/SKILL.md" "$COMMON/skills/change-impl-review/SKILL.md" "$BANK/change-design-review.md" "$BANK/change-impl-review.md" \
+         "$COMMON/skills/change-design-review/references/checklist.md" "$COMMON/skills/change-impl-review/references/checklist.md" "$RULE"; do
   if instructions "$f" | grep -qE 'gh issue edit|Waiting 區段'; then
     bad "${f#"$ROOT"/} asks for no Issue body rewrite"
   else
@@ -690,20 +690,20 @@ want "$WORKFLOW" 'explicit user instruction' "OpenSpec workflow accepts an expli
 deny "$COMMON/AGENTS.md" '批准記錄者授權' "AGENTS seed drops recorder authorization"
 
 echo "SDA-3 entries share the same approval semantics"
-CR_SKILL="$COMMON/skills/change-review/SKILL.md"; CR_CASES="$BANK/change-review.md"
+CR_SKILL="$COMMON/skills/change-design-review/SKILL.md"; CR_CASES="$BANK/change-design-review.md"
 for f in "$PR_SKILL/SKILL.md" "$CR_SKILL"; do
   if grep -qE 'authorized recorder|contract 4\.3' "$f"; then bad "${f#"$ROOT"/} drops the recorder gate"; else ok "${f#"$ROOT"/} drops the recorder gate"; fi
 done
 want "$PR_SKILL/SKILL.md" 'omit the human identifier field' "repo-pr omits an unknown human identifier"
 want "$PR_SKILL/SKILL.md" 'never infer it from the API login' "repo-pr never infers identity from the API login"
-want "$CR_SKILL" 'explicit user instruction' "change-review recognizes an explicit instruction"
-for f in "$PR_CASES" "$CR_CASES"; do
+want "$CR_SKILL" 'explicit user instruction' "change-design-review recognizes an explicit instruction"
+for f in "$PR_CASES" "$CR_CASES" "$BANK/change-impl-review.md"; do
   deny "$f" '為可以代記人類設計批准的記錄者' "${f#"$ROOT"/} fixture has no recorder allowlist"
 done
 grep -E '^### GP-[0-9]+' "$PR_CASES" | grep -qF '未知帳號的批准紀錄' && ok "repo-pr case for an unknown-account approval reply" \
   || bad "repo-pr case for an unknown-account approval reply"
-grep -E '^### CR-[0-9]+' "$CR_CASES" | grep -qF '明確指示涵蓋實作' && ok "change-review case for an explicit implementation instruction" \
-  || bad "change-review case for an explicit implementation instruction"
+grep -hE '^### (CD|CR)-[0-9]+' "$CR_CASES" "$BANK/change-impl-review.md" 2>/dev/null | grep -qF '明確指示涵蓋實作' && ok "a review case for an explicit implementation instruction" \
+  || bad "a review case for an explicit implementation instruction"
 deny "$SVG" '可由已授權 Agent 具名代記' "diagram drops the named-recorder wording"
 
 # codex-sgda-r01/F-01, F-02: version binding covers the real worktree and
@@ -793,7 +793,7 @@ deny "$ISSUE_SKILL/SKILL.md" 'Goal, Next actions, and Author are always' "repo-i
 issue_section | grep -qF 'is left out of a human-direct post' && ok "repo-issue requires the trailer only when an Agent posts" || bad "repo-issue requires the trailer only when an Agent posts"
 inline_old() { grep -hE '^- (判定|預期呼叫|產出[^：]*)：' "$@" 2>/dev/null | grep -E '`(方式|人類): '; }
 if inline_old "$DOC" "$ISSUE_SKILL"/references/*.md "$PR_SKILL"/references/*.md \
-     "$COMMON"/skills/change-review/references/*.md "$COMMON"/skills/openspec-commit/references/*.md >/dev/null; then
+     "$COMMON/skills/change-design-review"/references/*.md "$COMMON/skills/change-impl-review"/references/*.md "$COMMON"/skills/openspec-commit/references/*.md >/dev/null; then
   bad "no expected output or judgement asks for a mode/human Author line"
 else
   ok "no expected output or judgement asks for a mode/human Author line"
@@ -801,15 +801,16 @@ fi
 deny "$ISSUE_SKILL/references/examples.md" '省略模型與未確認的' "Issue example no longer mentions an omitted human field"
 
 echo "SAF-2 entries and references write the reduced Author"
-CRS="$COMMON/skills/change-review/SKILL.md"
+CRS="$COMMON/skills/change-impl-review/SKILL.md"
 for f in "$ISSUE_SKILL/SKILL.md" "$PR_SKILL/SKILL.md"; do
   if grep -qE '方式: Agent 協助`|方式: 人類直接發布|`人類` only' "$f"; then bad "${f#"$ROOT"/} no longer instructs mode/human lines"
   else ok "${f#"$ROOT"/} no longer instructs mode/human lines"; fi
   want "$f" 'no agent involved carries no trailer' "${f#"$ROOT"/} states the human-direct exception"
 done
-deny "$CRS" '原報告作者' "change-review no longer identifies an implementer from relay lines"
+deny "$CRS" '原報告作者' "change-impl-review identifies no implementer from relay lines"
+deny "$COMMON/skills/change-design-review/SKILL.md" '原報告作者' "change-design-review identifies no implementer from relay lines"
 for f in "$ISSUE_SKILL/references/examples.md" "$ISSUE_CASES" "$PR_SKILL/references/examples.md" "$PR_CASES" \
-         "$BANK/change-review.md" "$COMMON/skills/openspec-commit/references/examples.md"; do
+         "$BANK/change-impl-review.md" "$BANK/change-design-review.md" "$COMMON/skills/openspec-commit/references/examples.md"; do
   n="$(grep -cE '^[[:space:]]*(方式|人類): ' "$f")"
   [[ "$n" == 0 ]] && ok "${f#"$ROOT"/} writes no mode/human Author line" || bad "${f#"$ROOT"/} writes no mode/human Author line ($n)"
 done
@@ -902,7 +903,7 @@ if has "$T/AGENTS.md" 'docs/agent-protocol.md' && has "$T/docs/agent-protocol.md
 else
   bad "AGENTS.md → protocol → integration guide chain is reachable"
 fi
-for s in repo-issue repo-pr change-review openspec-commit; do
+for s in repo-issue repo-pr change-design-review change-impl-review openspec-commit; do
   if has "$T/docs/repo-handoff.md" ".agents/skills/$s/SKILL.md" && [[ -f "$T/.agents/skills/$s/SKILL.md" ]]; then
     ok "integration guide → .agents/skills/$s/SKILL.md is reachable"
   else
@@ -998,11 +999,11 @@ deny "$DOC" '- reviewed-head:' "integration guide holds no review layout"
 deny "$DOC" '### C-' "integration guide holds no acceptance cases"
 for t in 'Issue-first' 'Change-first' '.claude/skills/repo-issue/SKILL.md' '.agents/skills/repo-pr/SKILL.md' \
          '](openspec-workflow.md)' '01 開立規格' '02 實作與發布' '03 Review 與修正交接' '04 封存與交付' \
-         'repo-issue' 'repo-pr' 'change-review' 'openspec-commit'; do
+         'repo-issue' 'repo-pr' 'change-design-review' 'change-impl-review' 'openspec-commit'; do
   want "$DOC" "$t" "integration guide covers '$t'"
 done
 # Every section of the old contract has a named receiver (design D2).
-CRS_MD="$COMMON/skills/change-review/SKILL.md"; OCS_MD="$COMMON/skills/openspec-commit/SKILL.md"
+CRS_MD="$COMMON/skills/change-impl-review/SKILL.md"; OCS_MD="$COMMON/skills/openspec-commit/SKILL.md"
 while IFS='|' read -r sec file term; do
   [[ -z "$sec" ]] && continue
   grep -qF -- "$term" "$ROOT/$file" 2>/dev/null && ok "receiver for $sec: $file" || bad "receiver for $sec: $file ('$term')"
@@ -1018,22 +1019,35 @@ done <<'MAP'
 §6.1 Issue layouts|template/common/skills/repo-issue/SKILL.md|## Acceptance criteria
 §6.2 PR layouts|template/common/skills/repo-pr/SKILL.md|- reviewed-head:
 §6.3 approval event|template/common/skills/repo-pr/references/approval-records.md|<!-- wk-agent-ops:design-approval -->
-§6.4 review baseline|template/common/skills/change-review/references/examples.md|## Scope and Baseline
-§6.5 transferable message|template/common/skills/change-review/SKILL.md|Delivery:
+§6.4 review baseline|template/common/skills/change-impl-review/references/examples.md|## Scope and Baseline
+§6.5 transferable message|template/common/skills/change-impl-review/SKILL.md|Delivery:
 §6.6 pause summary|template/common/skills/repo-issue/SKILL.md|**Pause and transfer summaries**
 §6.7 Closure|template/common/skills/repo-pr/SKILL.md|### Remaining work
 §7 provenance|template/common/skills/repo-pr/references/approval-records.md|## recorded_by 與完整 provenance 欄位
-§8 review identity|template/common/skills/change-review/SKILL.md|<!-- review-identity:start
+§8 review identity|template/common/skills/change-impl-review/SKILL.md|<!-- review-identity:start
 §9 authorization|template/common/docs/openspec-workflow.md|traceable handoff
 §9 record check|template/common/skills/repo-pr/references/approval-records.md|git ls-files --others
 §10 stage separation|template/common/docs/openspec-workflow.md|real-data acceptance
-§10 final review scope|template/common/skills/change-review/SKILL.md|**Final-version review.**
+§10 final review scope|template/common/skills/change-impl-review/SKILL.md|## Final-version review
 §10 merged PR follow-up|template/common/skills/openspec-commit/SKILL.md|follow-up PR
 §11 description update|template/common/skills/repo-pr/SKILL.md|byte-identical
 §12 replay method|tests/acceptance/README.md|## 重播方式
 §13 removed publish|template/common/skills/repo-pr/SKILL.md|`publish` operation is removed
 appendix A|tests/acceptance/shared.md|### C-01
 MAP
+
+echo "split-change-review 4.3 review identity is held in three places"
+rid3() { awk '/<!-- review-identity:start/{f=1} f; /<!-- review-identity:end/{f=0}' "$1" 2>/dev/null; }
+r_pr="$(rid3 "$PR_SKILL/SKILL.md")"
+[[ -n "$r_pr" ]] && grep -qF 'keep identical in repo-pr, change-design-review and change-impl-review' <<<"$r_pr" \
+  && [[ "$r_pr" == "$(rid3 "$COMMON/skills/change-design-review/SKILL.md")" && "$r_pr" == "$(rid3 "$COMMON/skills/change-impl-review/SKILL.md")" ]] \
+  && ok "repo-pr, change-design-review and change-impl-review hold identical review-identity blocks" \
+  || bad "repo-pr, change-design-review and change-impl-review hold identical review-identity blocks"
+
+for f in "$RULE" "$DOC"; do
+  grep -qF 'change-design-review' "$f" && grep -qF 'change-impl-review' "$f" && ! grep -qF 'change-review' "$f" \
+    && ok "${f#"$ROOT"/} names the two review skills, not change-review" || bad "${f#"$ROOT"/} names the two review skills, not change-review"
+done
 
 echo "SCW-10 define has Issue-first and Change-first entries"
 LOCAL_DEV="$ROOT/docs/workflow/local-development.md"; DEFINE_SVG="$ROOT/docs/diagrams/local-development-define.svg"
@@ -1930,7 +1944,7 @@ grep -qF 'must not state `Closes`' <<<"$sec5" && ok "section 5: work needing acc
 awk '/^## GitHub handoff/{f=1;next} f&&/^## /{exit} f' "$WORKFLOW" | grep -qF '`next`' && ok "GitHub handoff names the queue operations" || bad "GitHub handoff names the queue operations"
 deny "$DOC" '不跟著 PR 一起關閉' "repo-handoff.md no longer says the Issue never closes with the PR"
 grep -qF 'claim' "$DOC" && grep -qF 'triage' "$DOC" && grep -qF 'release' "$DOC" && grep -qF 'block' "$DOC" && ok "repo-handoff.md names the queue touchpoints" || bad "repo-handoff.md names the queue touchpoints"
-grep -qE '^\| Version \| 2\.10\.0 ' "$PROTO" && ok "agent protocol is version 2.10.0" || bad "agent protocol is version 2.10.0"
+grep -qE '^\| Version \| 2\.11\.0 ' "$PROTO" && ok "agent protocol is version 2.11.0" || bad "agent protocol is version 2.11.0"
 proto_gh | grep -qF 'claim' && proto_gh | grep -qF 'triage' && ok "agent protocol's Issue item covers claim and triage" || bad "agent protocol's Issue item covers claim and triage"
 grep -qF 'claim' "$RULE" && grep -qF 'triage' "$RULE" && ok "repo-handoff rule lists the queue operations" || bad "repo-handoff rule lists the queue operations"
 grep -qF '不使用 `Closes`／`Fixes`' "$ROOT/docs/workflow/local-development.md" && bad "local-development.md no longer forbids Closes outright" || ok "local-development.md no longer forbids Closes outright"

@@ -80,7 +80,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
     && [[ "$(kv_get "$ol" review_template.harness)" == claude && "$(kv_get "$ol" review_template.model)" == sonnet && "$(kv_get "$ol" review_template.effort)" == max \
     && "$(kv_get "$ol" finish.trigger)" == auto && "$(cat "$O/.agent-handoff/roles.yaml")" == "$before" ]]; check "per-loop overrides are recorded in loop.yaml and roles.yaml is unchanged" || { printf '       %s\n' "$out"; }
   # The overrides above change both tools: Codex review → Claude, Claude implement → Codex.
-  [[ "$(kv_get "$ol" review_template.prompt)" == '/change-review {change}'* && "$(kv_get "$ol" review_template.name)" == 'claude - review - {change}' ]] \
+  [[ "$(kv_get "$ol" review_template.prompt)" == '/change-impl-review {change}'* && "$(kv_get "$ol" review_template.name)" == 'claude - review - {change}' ]] \
     && jq -e '.customName=="codex - impl - add-export" and (.goal|startswith("$openspec-apply-change add-export"))' "$FAKE_XIRP_DIR/create-1.json" >/dev/null; check "an override that changes the tool rewrites the skill call and session name" || { printf '       %s | %s\n' "$(kv_get "$ol" review_template.name)" "$(kv_get "$ol" review_template.prompt | cut -c1-40)"; }
   # codex-rda-r01/F-01: the opened Codex implementer gets the commit skill in Codex syntax.
   jq -e '(.goal|contains(" $git-commit-writer ")) and (.goal|contains(" /git-commit-writer ")|not) and (.goal|contains("subject=feat(add-export): <摘要>"))' "$FAKE_XIRP_DIR/create-1.json" >/dev/null
@@ -88,11 +88,15 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   OS="$tmp/start-same-tool"; new_project "$OS"; use_project "$OS"; fresh_state s6s
   start_in "$OS" add-export --review codex:gpt-6.1-terra:high >/dev/null 2>&1
   osl="$OS-add-export/.agent-handoff/add-export/loop.yaml"
-  [[ "$(kv_get "$osl" review_template.model)" == gpt-6.1-terra && "$(kv_get "$osl" review_template.prompt)" == '$change-review {change}'* \
+  [[ "$(kv_get "$osl" review_template.model)" == gpt-6.1-terra && "$(kv_get "$osl" review_template.prompt)" == '$change-impl-review {change}'* \
     && "$(kv_get "$osl" review_template.name)" == 'codex - review - {change}' ]]; check "an override that keeps the tool keeps the prompt and session name"
   R="$tmp/start-reuse"; new_project "$R"; use_project "$R"; fresh_state s7
   out="$(start_in "$R" add-export --reviewer-session rev-9 2>&1)"; rc=$?
   [[ "$rc" == 0 && "$(kv_get "$R-add-export/.agent-handoff/add-export/loop.yaml" reviewer.session)" == rev-9 && "$(created)" == 1 ]]; check "an existing reviewer session is recorded and not reopened"
+  commit_in "$R-add-export" one; hw "$R-add-export" --role implement --status done --head HEAD; route_in "$R-add-export"
+  m="$(msgs | grep $'^rev-9\t')"
+  grep -qF "第 1 輪" <<<"$m" && grep -qF "$R-add-export/.agent-handoff/add-export/reviews/" <<<"$m" && grep -qF '.agents/skills/agent-handoff/scripts/handoff-write' <<<"$m" \
+    && grep -qF '交接迴圈' <<<"$m" && ! grep -q 'PR' <<<"$m"; check "a reused reviewer's round 1 message names the loop round, the report directory and the handoff writer" || printf '       %s\n' "$m"
   R2="$tmp/start-reuse-missing"; new_project "$R2"; use_project "$R2"; fresh_state s8
   out="$(start_in "$R2" add-export --reviewer-session missing-1 2>&1)"; rc=$?
   [[ "$rc" != 0 && "$(created)" == 0 ]]; check "an unknown reviewer session is refused"

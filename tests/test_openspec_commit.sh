@@ -256,10 +256,14 @@ for cmd in 'git remote get-url --push <remote>' 'git push <remote> HEAD:refs/hea
            'git ls-remote <remote> refs/heads/<head-branch>'; do
   require_text "$ORCHESTRATOR" "$cmd" "documents '$cmd'"
 done
-for cap in 'repo-pr update' 'repo-pr reply' 'change-review'; do
+for cap in 'repo-pr update' 'repo-pr reply' 'change-impl-review'; do
   require_text "$ORCHESTRATOR" "$cap" "delegates to $cap"
 done
 require_text "$ORCHESTRATOR" 'An earlier pass never covers a new head' "old pass does not cover a new head"
+fvr="$(grep -A3 -F 'invoke `change-impl-review` once for that head' "$ORCHESTRATOR")"
+grep -qF 'naming the Change, the delivered head and the PR' <<<"$fvr" && ok "the final-version review request names the Change, the delivered head and the PR" \
+  || bad "the final-version review request names the Change, the delivered head and the PR"
+grep -qE '(^|[^-])change-review' "$ORCHESTRATOR" && bad "openspec-commit no longer calls change-review" || ok "openspec-commit no longer calls change-review"
 require_text "$ORCHESTRATOR" 'ready for an authorized merge' "success ends at ready-to-merge Closure"
 # codex-sol-commit-r01/F-03: pin the intended completion SHA before update.
 require_text "$ORCHESTRATOR" 'intended_sha=<completion commit>' "intended completion SHA is pinned"
@@ -609,7 +613,7 @@ for t in '呼叫端沒給 model'; do
 done
 
 printf '\ndelegated PR writes carry the caller tool and model (simplify-post-format-and-trailers 2.1)\n'
-for f in "$ORCHESTRATOR" "$ROOT/template/common/skills/change-review/SKILL.md"; do
+for f in "$ORCHESTRATOR" "$ROOT/template/common/skills/change-impl-review/SKILL.md"; do
   dp="$(grep -A4 -F 'repo-pr-agent`' "$f")"
   grep -qF 'own `tool` and `model`' <<<"$dp" && ok "$(basename "$(dirname "$f")") passes its own tool and model" \
     || bad "$(basename "$(dirname "$f")") passes its own tool and model"

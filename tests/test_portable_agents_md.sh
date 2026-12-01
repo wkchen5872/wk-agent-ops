@@ -86,5 +86,12 @@ for s in architecture.md conventions.md; do
   if grep -q "$BANNER" "$DOCS/$s" 2>/dev/null; then bad "B2 seed $s has no banner"; else ok "B2 seed $s has no banner"; fi
 done
 
+echo "split-change-review 6.1 review entry names"
+for f in "$PROTO" "$WORKFLOW" "$AGENTS"; do
+  if grep -qF 'change-design-review' "$f" && grep -qF 'change-impl-review' "$f" && ! grep -qF 'change-review' "$f"; then
+    ok "${f#"$ROOT"/} names change-design-review and change-impl-review, not change-review"
+  else bad "${f#"$ROOT"/} names change-design-review and change-impl-review, not change-review"; fi
+done
+
 echo
 [[ $fail -eq 0 ]] && { echo "PASS"; exit 0; } || { echo "FAIL"; exit 1; }

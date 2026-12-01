@@ -209,24 +209,14 @@ fi
 # live in the wk-agent-ops repository's tests/acceptance/. Only a byte-identical
 # copy of a version this installer shipped is removed; a modified or unknown file,
 # or a symlink, may hold local work, so it is left in place and reported. The blob
-# list is every version of these files in Git history (2 + 1 + 10). The banks of the
-# earlier github-pr and github-issue skills are judged with their whole directory by
-# the rename retirement step below, never on their own.
-RETIRED_CASE_SKILLS="openspec-commit git-commit-writer change-review"
+# list is every version of these files in Git history (2 + 1). The banks of the
+# earlier github-pr, github-issue and change-review skills are judged with their whole
+# directory by the retirement step below, never on their own.
+RETIRED_CASE_SKILLS="openspec-commit git-commit-writer"
 RETIRED_CASE_BLOBS=(
-  09550fa9e2d4e71ec31f831c5e43b003b69323c6
   149b06563d173c56456ea9001a77391406d90f2d
-  1fdb0d07fa5122969a6ca331308451e7e5bb4cbe
-  2d0da52e0550e88de9c3c9ae70be9c82435ad728
-  4bdda84e14fe78cb34e091427275c48c5b4da8d5
   666de00a99bfd8f1c37bd0a1907b9826a5b1e029
-  68f8f8b3fc09a1ad129c797787e17e440bb672a9
-  69f590f39cc12a3927d54b7b689b9eb9ac60f25c
-  7283fb6085ca9240c5e1491d3a1137c8963c0918
-  748b2a0865c17dec27d4e202350d6b524166e8e0
   893e863b4c9abf3fcd085a8e1db390b4d6d4cb65
-  a5f38584ca99d0d9afae91873ed0925e9c57eeec
-  d20139d817986d8d0de59caacfc02aef99de7dfb
 )
 # Every path component below the target root is checked, not only the file: a
 # symlinked .claude, skills root, skill, or references directory could point the
@@ -260,13 +250,19 @@ for case_root in .claude/skills .agents/skills; do
   done
 done
 
-# Retire the entries renamed from github-* to repo-* (neutralize-repo-skills D8). A copy is removed
-# only when it matches a version this installer shipped at that same path, content and executable
-# bit both, as recorded in retired-rename-manifest.txt. A skill directory is judged as a whole
-# against one shipped version. Anything that cannot be shown to match may hold local work, so it
-# is left in place and reported with the name that replaces it.
+# Retire the entries renamed from github-* to repo-* (neutralize-repo-skills D8) and the change-review
+# skill split into change-design-review and change-impl-review (split-change-review D7). A copy is
+# removed only when it matches a version this installer shipped at that same path, content and
+# executable bit both, as recorded in retired-rename-manifest.txt. A skill directory is judged as a
+# whole against one shipped version. Anything that cannot be shown to match may hold local work, so
+# it is left in place and reported with the names that replace it.
 RETIRED_RENAME_MANIFEST="$SOURCE_REPO/scripts/skills/retired-rename-manifest.txt"
-rr_new_name() { local b="${1##*/}"; printf '%s' "${b/github-/repo-}"; }
+rr_new_name() {
+  local b="${1##*/}"
+  if [[ "$b" == change-review ]]; then printf 'change-design-review and change-impl-review'; else printf '%s' "${b/github-/repo-}"; fi
+}
+# rr_replaces <rel>: "<new name> replaces it", or "<a> and <b> replace it".
+rr_replaces() { local n; n="$(rr_new_name "$1")"; if [[ "$n" == *" and "* ]]; then printf '%s replace it' "$n"; else printf '%s replaces it' "$n"; fi; }
 rr_mode() { if [[ -x "$1" ]]; then echo 100755; else echo 100644; fi; }
 rr_sig() { printf '%s %s' "$(rr_mode "$1")" "$(git hash-object --no-filters -- "$1" 2>/dev/null)"; }
 # rr_link <rel>: the first symlinked path component at or above <rel>, inside the target.
@@ -277,7 +273,7 @@ rr_link() {
     if [[ -L "$walk" ]]; then printf '%s' "${walk#"$TARGET"/}"; return; fi
   done
 }
-rr_keep() { echo "⚠️  left $1 in place: $2. $(rr_new_name "$1") replaces it; delete it yourself if it is not needed.${3:+ $3}"; }
+rr_keep() { echo "⚠️  left $1 in place: $2. $(rr_replaces "$1"); delete it yourself if it is not needed.${3:+ $3}"; }
 # rr_skill_matches <skill> <dir>: success when the directory equals one shipped version, plus only
 # files once shipped at the same path and later dropped, and no subdirectory of its own.
 rr_skill_matches() {
@@ -316,13 +312,13 @@ if [[ -f "$RETIRED_RENAME_MANIFEST" ]]; then
       rr_keep "$rr_rel" "$rr_l is a symlink"
     elif [[ -f "$rr_path" ]] && grep -qxF "F $rr_rel $(rr_sig "$rr_path")" "$RETIRED_RENAME_MANIFEST"; then
       rm -f "$rr_path"
-      echo "ℹ️  removed retired $rr_rel (unmodified shipped copy; $(rr_new_name "$rr_rel") replaces it)"
+      echo "ℹ️  removed retired $rr_rel (unmodified shipped copy; $(rr_replaces "$rr_rel"))"
     else
       rr_keep "$rr_rel" "it differs from every shipped version"
     fi
   done
   for rr_root in .claude/skills .agents/skills; do
-    for rr_skill in github-issue github-pr; do
+    for rr_skill in github-issue github-pr change-review; do
       rr_rel="$rr_root/$rr_skill"
       rr_path="$TARGET/$rr_rel"
       [[ -e "$rr_path" || -L "$rr_path" ]] || continue
@@ -332,7 +328,7 @@ if [[ -f "$RETIRED_RENAME_MANIFEST" ]]; then
         rr_keep "$rr_rel" "$rr_l is a symlink" "$rr_trig"
       elif [[ -d "$rr_path" ]] && rr_skill_matches "$rr_skill" "$rr_path"; then
         rm -rf "$rr_path"
-        echo "ℹ️  removed retired $rr_rel (unmodified shipped copy; $(rr_new_name "$rr_rel") replaces it)"
+        echo "ℹ️  removed retired $rr_rel (unmodified shipped copy; $(rr_replaces "$rr_rel"))"
       else
         rr_keep "$rr_rel" "it differs from every shipped version" "$rr_trig"
       fi
@@ -622,6 +618,7 @@ fi
 # Both layers must be at the same version: the user-level handoff runtime and these project
 # skills. Neither state below blocks the install; installed handoff-author copies are kept.
 HANDOFF_RUNTIME_LIB="${HOME:-}/.config/wk-workflow/handoff/lib/handoff.sh"
+HANDOFF_RUNTIME_ROUTE="${HOME:-}/.config/wk-workflow/handoff/handoff-route"
 if [[ -n "${HOME:-}" && -f "$HANDOFF_RUNTIME_LIB" ]] && grep -q 'handoff-author' "$HANDOFF_RUNTIME_LIB" 2>/dev/null; then
   echo ""
   echo "⚠️  The installed handoff runtime predates these skills: its role prompts still ask for handoff-author."
@@ -630,12 +627,23 @@ elif [[ -n "${HOME:-}" && -f "$HANDOFF_RUNTIME_LIB" ]] && grep -qE 'github-(pr|i
   echo ""
   echo "⚠️  The installed handoff runtime predates the renamed entries: its finish prompt still names github-pr, now repo-pr."
   echo "   Do not start a handoff loop until it is upgraded: bash $SOURCE_REPO/scripts/handoff/install.sh"
+elif [[ -n "${HOME:-}" && -f "$HANDOFF_RUNTIME_ROUTE" ]] && grep -qE '請以 change-review 審查' "$HANDOFF_RUNTIME_ROUTE" 2>/dev/null; then
+  echo ""
+  echo "⚠️  The installed handoff runtime predates the split review skills: its review message still names change-review, now change-impl-review."
+  echo "   Do not start a handoff loop until it is upgraded: bash $SOURCE_REPO/scripts/handoff/install.sh"
 fi
 # The project's own role prompts are never edited here; earlier entry names are only reported.
 if [[ -f "$HO_MAIN/.agent-handoff/roles.yaml" ]] && grep -qE 'github-(pr|issue)' "$HO_MAIN/.agent-handoff/roles.yaml" 2>/dev/null; then
   echo ""
   echo "⚠️  .agent-handoff/roles.yaml names an earlier entry: github-pr is now repo-pr and github-issue is now repo-issue."
   echo "   The installer does not edit this file; update its prompts yourself."
+fi
+# A skill call to the earlier review skill ($change-review, /change-review, /skill:change-review); the new
+# names do not contain the string change-review.
+if [[ -f "$HO_MAIN/.agent-handoff/roles.yaml" ]] && grep -qE '(\$|/)change-review([^[:alnum:]_-]|$)' "$HO_MAIN/.agent-handoff/roles.yaml" 2>/dev/null; then
+  echo ""
+  echo "⚠️  .agent-handoff/roles.yaml calls change-review, which is now split: the review role must call change-impl-review."
+  echo "   The installer does not edit this file; update its review prompt yourself before starting a loop."
 fi
 warn_loops_in() {
   local wt="$1" loop_file

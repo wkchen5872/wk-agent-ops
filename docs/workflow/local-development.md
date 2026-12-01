@@ -6,8 +6,11 @@ tags: [workflow, openspec, github, local-development]
 generated: { by: Codex/GPT-6.1-Sol, at: 2026-11-14T17:10:35+08:00 }
 sources:
   - id: review-skill
-    resource: /template/common/skills/change-review/SKILL.md
-    title: Change Review
+    resource: /template/common/skills/change-impl-review/SKILL.md
+    title: Change Impl Review
+  - id: design-review-skill
+    resource: /template/common/skills/change-design-review/SKILL.md
+    title: Change Design Review
   - id: commit-skill
     resource: /template/common/skills/openspec-commit/SKILL.md
     title: OpenSpec Commit
@@ -43,7 +46,7 @@ GitHub Issue／PR 的格式、寫入前核對與結案規則在 `repo-issue`、`
 | --- | --- | --- | --- |
 | **01 開立規格** | 釐清需求，建立分支與規格 | `opsx-branch`, `openspec-ff-change` | 規格 artifacts, `feature/<change-id>` |
 | **02 實作與發布** | 依規格 TDD 實作並驗證功能 | `openspec-apply-change`, `openspec-verify-change`, `repo-pr create` | 完成之代碼、測試通過證據、Draft PR（選用） |
-| **03 Review 與修正交接** | 驗收功能品質，產出結論 | `change-review`, `repo-pr reply` | 審查結論（pass / changes-required / blocked） |
+| **03 Review 與修正交接** | 驗收功能品質，產出結論 | `change-impl-review`, `repo-pr reply` | 審查結論（pass / changes-required / blocked） |
 | **04 封存與交付** | 封存規格、同步文件、提交並交付 | `openspec-commit` | 封存目錄、同步文件、Conventional Commit、交付 PR（選用） |
 
 每張圖只保留 SVG 原稿。
@@ -90,14 +93,15 @@ GitHub Issue／PR 的格式、寫入前核對與結案規則在 `repo-issue`、`
 
 | 項目 | 內容 |
 | --- | --- |
-| 入口 | `change-review` 指定 Change、Issue 或 PR；沒有 PR 也能做本地 Review |
-| 主路徑 | 固定受審版本 → `openspec-verify-change`、適用的品質審查與必要測試 → 作出結論 → 保存報告 |
-| 回報 | 已確認 PR 時，以 `repo-pr reply` 發布任何結論（含 pass）並回讀；沒有 PR、查找不明或 local-only 時，依 Work Item 規範保存含快照與內容指紋的本地報告 |
-| 結論 | pass 進入 04；changes-required 交回 02，實作者修正並回覆後，再明確啟動新一輪；blocked 先補齊證據。無 PR 預設不通知，使用者明確要求且原實作者身分與 Session 可核對時才本機交接 |
+| 入口 | `change-impl-review`；請求寫明 Change、要審的版本或 PR，以及報告的去向。沒寫 Change 時只在只有一個進行中的 change 或分支同名時自動採用。實作前的規劃審查用 `change-design-review` |
+| 主路徑 | 固定受審版本 → 完成度檢查（`openspec-verify-change`）→ 完整測試 → 五種手法 → 作出結論 → 依指定的去向交付；前兩項未通過時本輪提早結束 |
+| 回報 | 請求指定 PR 時審該 PR 的版本，以 `repo-pr reply` 發布任何結論（含 pass）並回讀；指定 Work Item 或路徑才寫檔，指定 session 才傳訊；都沒指定時只在回覆中交付。審查 skill 不查找 PR |
+| 結論 | pass 進入 04，報告列出尚待最後驗收的 task，由使用者驗收；changes-required 交回 02，實作者修正並回覆後，再明確啟動新一輪；blocked 先補齊證據。問題出在設計本身時標為設計缺口，由使用者決定處理方式 |
 | 邊界 | 舊 pass 不涵蓋新 head；後補 PR 前須核對其 head 與本地快照，差異未驗證不得當成當前 PR 的 pass；Review 不修改產品，也不 merge |
 
 **交接迴圈（選用）**：以 `handoff-start` 啟動時，02 與 03 之間的交接由交件單與 Stop hook 完成：實作者 commit 後寫
-implement 交件單，hook 開或通知審查者；審查者以交件單的 head 固定版本，結束時寫 review 交件單，不自行通知實作者；
+implement 交件單，hook 開或通知審查者；審查者以交件單的 head 固定版本，把報告存到 `.agent-handoff/<change-id>/reviews/`
+後寫 review 交件單，不讀取也不發布到 PR，不自行通知實作者；第 2 輪起訊息帶上一輪報告的路徑；
 changes-required 由 hook 把報告路徑轉給實作者，達輪數上限或 blocked 時通知你。hook 對每張交件單發一則進度通知
 （實作完成、審查退回或通過、收尾完成，可用 `NOTIFY_HANDOFF_IMPLEMENT`、`NOTIFY_HANDOFF_REVIEW`、`NOTIFY_HANDOFF_FINISH` 關閉），
 迴圈停下等你時發「需要你處理」，這一則不能關閉；訊息附 Agent 的工具／模型／effort 與下一步。傳給審查者或實作者失敗時不算交付，
@@ -115,9 +119,9 @@ changes-required 由 hook 把報告路徑轉給實作者，達輪數上限或 bl
 | 用途 | 免去轉貼訊息、加快本機的實作與 Review | 留下別人看得懂的紀錄，做正式審核 |
 
 - 交件單不跨人：別人讀不到你的 `.agent-handoff/`，你的 hook 也通知不到他。跨人交接一律走 PR，
-  使用 `repo-pr`、`change-review` 的 Review 回覆、修正回覆、進度摘要與 Closure（關聯寫在 References，結尾是署名 trailer）。
-- 你實作、別人審：先用迴圈在本機跑到內部 Review 通過，再開 PR 交給對方；對方以 `change-review` 在 PR 上回覆，你再修正。
-- 別人實作、你審：直接以 `change-review` 審 PR 並發布結論，不需要交件單。
+  使用 `repo-pr`、`change-impl-review` 的 Review 回覆、修正回覆、進度摘要與 Closure（關聯寫在 References，結尾是署名 trailer）。
+- 你實作、別人審：先用迴圈在本機跑到內部 Review 通過，再開 PR 交給對方；對方以 `change-impl-review` 審該 PR 並回覆，你再修正。
+- 別人實作、你審：直接以 `change-impl-review` 審 PR（請求中指定 PR）並發布結論，不需要交件單。
 - 因此迴圈預設不 push、不開 PR，審查結論也只存本地；PR 是交給團隊的時點，不是迴圈的一部分。
 
 > **備註：Session 宿主只看得到自己開啟的 Session。** 迴圈中的實作者、審查者與收尾 Session 由 `handoff-start`、hook 或
@@ -165,11 +169,11 @@ changes-required 由 hook 把報告路徑轉給實作者，達輪數上限或 bl
 
 ## 來源與驗收範圍
 
-- Review 的現行規則見 `change-review`；本地報告、明確交接與後補 PR 的版本核對以該 Skill 及對應 archive 為準。
+- Review 的現行規則見 `change-design-review` 與 `change-impl-review`；報告去向、迴圈輪次與後補 PR 的版本核對以這兩個 Skill 為準。
 - Commit 交付擴充的完成 tasks 與驗收範圍見 [archive tasks](../../openspec/changes/archive/2026-11-14-extend-openspec-commit-delivery/tasks.md)。
 - 圖稿索引與維護位置見 [正式圖稿索引](../diagrams/README.md)。
 
-[^review-skill]: [Change Review 來源](../../template/common/skills/change-review/SKILL.md)。
+[^review-skill]: [Change Impl Review 來源](../../template/common/skills/change-impl-review/SKILL.md)；設計審查見 [Change Design Review 來源](../../template/common/skills/change-design-review/SKILL.md)。
 [^commit-skill]: [OpenSpec Commit 來源](../../template/common/skills/openspec-commit/SKILL.md)。
 [^github-contract]: [GitHub 協作整合](../repo-handoff.md)；貼文格式與關聯規則在 `repo-issue`、`repo-pr` Skill。
 [^delivery-design]: [Commit 交付擴充設計](../../openspec/changes/archive/2026-11-14-extend-openspec-commit-delivery/design.md)；實作與本地驗證狀態以對應 archive 與驗證紀錄為準。

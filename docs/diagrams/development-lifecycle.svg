@@ -30,7 +30,7 @@
   <rect x="220" y="835" width="760" height="155" rx="18" fill="#fff5dc" stroke="#d2a14a" stroke-width="2"/>
   <text x="248" y="875" class="h">05　人工發布檢核，再進入一輪 Review</text>
   <text x="248" y="913" class="p">留在本地，或依授權 commit／push／建立或更新既有 PR</text>
-  <text x="248" y="945" class="p">change-review 固定版本；三種結論依 PR／local-only 決定回報去向</text>
+  <text x="248" y="945" class="p">change-impl-review 固定版本；結論只送到請求指定的去向</text>
   <text x="248" y="976" class="note">changes-required 回實作；blocked 先補證據；新 head 不沿用舊 pass。</text>
   <path d="M220 915 H65 V735 H220" class="line" stroke-dasharray="7 6"/>
   <text x="77" y="824" class="note">需修正</text>

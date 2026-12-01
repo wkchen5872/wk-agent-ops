@@ -1,0 +1,79 @@
+---
+type: Playbook
+title: Change Impl Review 實作審查指南
+description: 使用 change-impl-review 對一個 OpenSpec Change 的實作做 OpenSpec 驗收與程式碼品質審查。
+tags: [skills, review, openspec, quality]
+timestamp: 2026-12-01T00:00:00+08:00
+---
+
+# Change Impl Review 實作審查指南
+
+`change-impl-review` 審查一個 OpenSpec Change 實作完成後的版本，包含 OpenSpec 驗收與程式碼品質。
+一次呼叫是一輪審查，結論是 `pass`、`changes-required` 或 `blocked`。實作前的規劃審查請用
+[`change-design-review`](/docs/skills/change-design-review.md)。
+
+流程圖：[實作審查流程](/template/common/skills/change-impl-review/references/implementation-review-flow.svg)。
+
+## 你要在請求裡寫什麼
+
+審查 skill 只負責審查與寫報告。受審的 Change、要讀的 PR、報告的去向都由請求指定，skill 不自行查找
+PR、Work Item 或 session，也不從 Issue 或 PR 貼文推斷 Change。
+
+| 輸入 | 沒有寫時 |
+|---|---|
+| Change | 只有一個進行中的 change，或目前分支是該 change 的分支（`feature/<change-id>`）時自動採用；否則詢問 |
+| 受審版本 | 目前工作區；未 commit 的內容記錄快照與每個檔案的指紋 |
+| PR | 不讀也不發布到 PR。迴圈外指定 PR 就是審該 PR 的版本，報告用 `repo-pr reply` 寫回並回讀 |
+| 報告位置（Work Item、目錄或檔案） | 不寫檔，只在回覆中交付 |
+| 接收結果的 session | 不傳訊 |
+
+範例：
+
+```text
+實作審查 add-export，報告寫到 work-items/WI-20261201-add-export/reviews/
+實作審查 add-export，審 PR #21，報告回覆到 PR
+```
+
+同一個請求同時指定 PR 與另一個 commit 時，skill 會指出兩者不相符並詢問。指定的去向失敗時如實回報，
+完整報告留在回覆中，不改走其他去向。
+
+## 一輪做什麼
+
+1. **固定版本**：交接迴圈輪次是交件的 commit（核對 `HEAD` 與工作區乾淨，不算 diff 指紋）；迴圈外
+   指定 PR 時是 PR head；其他情況是 commit 或未 commit 的快照。
+2. **依序檢查**，前兩項未通過時本輪提早結束：
+   1. 完成度檢查：實際調用 `openspec-verify-change`，原始分級照錄。只適用於封存前。
+   2. 完整測試：每個新版本都重跑專案要求的測試。
+   3. 五種手法：實跑受影響的指令或工具、反例與邊界輸入、故障注入、把產品改回舊版確認新測試會失敗、
+      追修改介面的呼叫端。
+3. **最後驗收的 task**：需要人工或真實環境、沒有被後面的 task 依賴、不是實作缺漏的 task，不影響結論。
+   其他都通過時結論為 `pass`，報告列出尚待最後驗收的 task，由使用者進行驗收。報告不寫收尾何時開始。
+4. **設計缺口**：問題出在已核准的設計本身時，Finding 標為設計缺口；屬於細節或方向由使用者決定。
+5. **Finding 與交付**：一類問題列出所有受影響的位置，完成條件寫成可逐項核對的清單，依指定的去向交付。
+
+## 交接迴圈中
+
+迴圈輪次不讀取、不發布到 PR，即使分支有開啟的 PR 或指令帶了 PR。審查者把報告存到指令指定的目錄
+（`.agent-handoff/<change-id>/reviews/`），再以 `handoff-write` 寫 review 交件單；不自己傳訊，由
+handoff hook 通知實作者。報告寫入失敗時不寫交件單。第 2 輪以後指令帶上一輪報告的路徑，審查者沿用原本的
+Finding ID 逐項重驗。詳見 [交接迴圈 README](/scripts/handoff/README.md)。
+
+結論為 `pass` 時，收尾何時開始照迴圈的 `finish.trigger`：預設 `ask` 通知使用者，`auto` 直接開始收尾。
+
+## 封存後的最終版本複審
+
+`openspec-commit` 以 PR 交付時，會在請求中寫明 Change、交付後的 head 與 PR，呼叫本 skill 做最終版本複審。
+這不是迴圈輪次：讀取並回覆到該 PR，不寫交件單；Change 已封存，不執行完成度檢查。
+
+## 使用建議：一個 change 用一個審查 session
+
+一個 change 用一個審查 session，換 change 就換 session。同一個 session 累積的對話會讓後面的輪次沿用
+前一個 change 的脈絡，也讓輸入量變大。skill 不檢查也不拒絕，這是安排 session 的方式；交接迴圈已經
+這樣安排。
+
+## 相關文件
+
+- [Change Design Review 設計審查指南](/docs/skills/change-design-review.md)
+- [GitHub PR 操作指南](/docs/skills/repo-pr.md)
+- [OpenSpec Commit 操作指南](/docs/skills/openspec-commit.md)
+- [本機開發四階段流程](/docs/workflow/local-development.md)

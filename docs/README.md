@@ -31,7 +31,8 @@ docs/
 │   ├── agent-handoff.md    ← 多 Agent 自動化實作、審查與收尾交接迴圈（支援 Xirp、Herdr TUI 與 Herdr App）
 │   ├── repo-issue.md       ← 建立、更新與關閉 GitHub Issue
 │   ├── repo-pr.md          ← 開立 Draft PR、更新說明、回覆審查與結案
-│   ├── change-review.md    ← 發起代碼審查、三種結論判定與報告產出
+│   ├── change-design-review.md ← 實作前的設計審查：輸入確認與六種手法
+│   ├── change-impl-review.md   ← 實作審查：OpenSpec 驗收、完整測試與五種手法
 │   ├── openspec-commit.md  ← 一鍵串接封存、文件更新、commit 與遠端交付
 │   ├── git-commit-writer.md← 依 diff 自動產生 Conventional Commit
 │   ├── doc-updater.md      ← 自動同步更新 docs/、README 與 AGENTS 文件
@@ -76,7 +77,7 @@ docs/
 閱讀 [本機開發四階段流程](workflow/local-development.md)：
 1. **01 開立規格**：使用 `openspec-ff-change` 快速產出規格與任務。
 2. **02 實作與驗證**：使用 `openspec-apply-change` 循序實作並執行 TDD 測試。
-3. **03 審查與驗收**：使用 `change-review` 執行嚴格檢驗，取得 `pass` 結論。
+3. **03 審查與驗收**：實作前可用 `change-design-review` 審規劃文件；實作後用 `change-impl-review` 驗收，取得 `pass` 結論。
 4. **04 封存與交付**：使用 `openspec-commit` 一鍵完成封存、文件同步並產生 commit。
 
 ### 第三步：查閱常用 Skills 工具箱（按需查閱）
@@ -89,7 +90,7 @@ docs/
 
 > [!TIP]
 > **v0.14.0 重點變化**：
-> - `github-issue`／`github-pr` 已更名為 `repo-issue`／`repo-pr`（目標 repo 會從 `git remote` 自動推斷，不再強制手填）。
+> - GitHub Issue／PR 入口改名為 `repo-issue`／`repo-pr`（目標 repo 會從 `git remote` 自動推斷，不再強制手填）。
 > - `repo-issue` 新增工作佇列（`next`、`claim`、`release`、`triage`、`block`），方便在多人／多 Agent 間分流與認領任務。
 > - `repo-pr` 在滿足全部 7 項資格時支援寫入 `- Closes #N` 隨合併自動關票。
 > - GitHub 貼文移除舊的 `Handoff`／`Author` 區塊與 Session ID，改與 commit 共用同一套精簡的兩行署名 trailer。

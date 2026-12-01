@@ -9,7 +9,8 @@
 | [shared.md](shared.md) | 跨入口的共同案例：寫入核對、工具與帳號、批准紀錄、Author、交接與結案 | `C-NN` |
 | [repo-issue.md](repo-issue.md) | `repo-issue` 的 create、update、close | `GI-NN` |
 | [repo-pr.md](repo-pr.md) | `repo-pr` 的 create、update、reply、close | `GP-NN` |
-| [change-review.md](change-review.md) | `change-review` 的入口、版本、檢查、發布與交接 | `CR-NN` |
+| [change-design-review.md](change-design-review.md) | `change-design-review` 的輸入確認、六種手法、結論與批准、來源與去向 | `CD-NN` |
+| [change-impl-review.md](change-impl-review.md) | `change-impl-review` 的版本、依序檢查、最後驗收、設計缺口、發布、交接與迴圈輪次 | `CR-NN` |
 | [openspec-commit.md](openspec-commit.md) | `openspec-commit` 的本地完成、交付、放棄與恢復 | `OC-NN` |
 | [git-commit-writer.md](git-commit-writer.md) | `git-commit-writer` 的 commit 範圍與 GitHub 引用 | `WC-NN` |
 
@@ -72,3 +73,12 @@
 | 案例 | 移除的需求 | 依據 |
 | --- | --- | --- |
 | GP-85 | 本機核對 Xirp Session ID 是否屬於本次貼文（simplify-post-format-and-trailers 移除貼文的 Session ID） | 沒有案例以「同 GP-85」沿用；同組的 GP-81～GP-84 保留代號並改寫為 trailer 案例 |
+| CR-01 | 審查目的決定證據解讀（split-change-review：審查種類由呼叫的 skill 決定） | 沒有案例沿用 |
+| CR-12、CR-91 | 通知排除作為審查輸入（split-change-review） | 沒有案例沿用 |
+| CR-47、CR-48、CR-52、CR-66、CR-69、CR-72 | 查找 PR 與「確認沒有 PR」「查找不明」（split-change-review：PR 由請求指定） | CR-55、CR-56 原本「同 CR-48」，已改寫為自己的 Fixture |
+| CR-49、CR-50、CR-51、CR-53、CR-54、CR-106、CR-107、CR-108 | 從 Issue 或 PR 貼文解析 Change（split-change-review：Change 由請求指定或自動採用） | CR-50 原本「同 CR-49」，兩者一起刪除 |
+| CR-64、CR-78、CR-79、CR-80、CR-83、CR-89 | local-only 與本機交接的組合（split-change-review：只送到請求指定的去向） | CR-79 原本「同 CR-78」，兩者一起刪除 |
+| CR-92、CR-93、CR-94、CR-95 | 迴圈輪次發布到 PR、發布未確認時擋住路由（split-change-review） | CR-93～CR-95、CR-101～CR-103 原本「同 CR-92」，保留的已改寫為迴圈共同 Fixture |
+| CR-96、CR-97、CR-98、CR-99、CR-104 | 迴圈中的 local-only 與通知排除（split-change-review） | 沒有案例沿用 |
+
+設計審查的案例在 split-change-review 移到 `change-design-review.md`，標題不變、改用新代號：CR-13 → CD-14、CR-19 → CD-12、CR-20 → CD-13、CR-21 → CD-15、CR-44 → CD-29、CR-57 → CD-04。CR-142 未使用。

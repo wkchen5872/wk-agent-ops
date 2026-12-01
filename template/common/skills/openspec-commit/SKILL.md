@@ -33,7 +33,7 @@ does not duplicate their logic.
 current OpenSpec and Git state. Never guess when multiple candidates exist.
 
 GitHub formats, write-time checks, and readback rules come from the
-`repo-pr` and `change-review` skills that the remote steps invoke; this skill
+`repo-pr` and `change-impl-review` skills that the remote steps invoke; this skill
 does not restate them.
 
 ---
@@ -102,8 +102,8 @@ steps below:
   role covers it. A sync-blocked capability or a failed sync stops with `status: blocked` and
   the reason in the note.
 - **The final-version review is bound to the delivered head.** In 7a step 3, call
-  `change-review` as a final-version review and pass it the delivered head; it reviews that
-  head and writes no handoff record. The loop review that passed the earlier implement head
+  `change-impl-review` as a final-version review, naming the Change, the delivered head and the PR;
+  it reviews that head and writes no handoff record. The loop review that passed the earlier implement head
   MUST NOT stand in for it. A result other than `pass` stops before the Closure.
 - **End with a finish record.** When the final stage outcome is known, record it with the
   `agent-handoff` skill: `handoff-write --role finish --status done` when the requested delivery
@@ -423,7 +423,7 @@ under separate authorization.
 Runs after a confirmed commit, and only for `delivery=handoff` or
 `delivery=abandon` with a confirmed PR. A failure here never undoes the archive
 or the commit; report what completed and stop at the failed stage. Invoke
-`repo-pr` and `change-review` through exactly one provider entry point each,
+`repo-pr` and `change-impl-review` through exactly one provider entry point each,
 as for the other capabilities.
 
 ### 7a — Successful PR handoff
@@ -470,7 +470,8 @@ as for the other capabilities.
 3. **Final-version review.** An earlier pass never covers a new head: the
    archive move, spec sync, and documentation commit are new content. Reuse a
    review only when its reviewed head equals the published head. Otherwise,
-   when the authorization covers it, invoke `change-review` once for that head;
+   when the authorization covers it, invoke `change-impl-review` once for that head,
+   naming the Change, the delivered head and the PR in the request;
    if it does not, stop and report that the final head needs review. A
    `changes-required` or `blocked` result, or a head that moved during the
    review, stops the handoff: report it and the next step, with no automatic

@@ -175,10 +175,35 @@ unconfirmed() {
   next="到該 Session 確認是否收到；沒收到就把檔案裡的訊息貼給它，再刪掉該檔案。刪除前不會再傳訊給這個角色。"
 }
 
+# prev_report <dir>: the absolute path of the report named by the newest review record of the loop, in
+# whichever loop worktree it was written; fails when the loop has no review record yet.
+prev_report() {
+  local d f best="" bn=-1 n
+  while IFS= read -r d; do
+    for f in "$d"/[0-9][0-9]-review.yaml; do
+      [[ -e "$f" ]] || continue
+      n=$((10#$(basename "$f" | cut -c1-2)))
+      (( n > bn )) && { bn=$n; best="$f"; }
+    done
+  done < <(ho_loop_dirs "$1")
+  [[ -n "$best" ]] || return 1
+  printf '%s/%s\n' "${best%/.agent-handoff/*}" "$(kv_get "$best" report 2>/dev/null)"
+}
+
+# prev_text <dir>: what a reviewer is told about the previous round's report: its absolute path, that it is
+# unavailable (review the round as a first round and say so), or nothing before the first review.
+prev_text() {
+  local p
+  p="$(prev_report "$1")" || return 0
+  if [[ -f "$p" ]]; then printf '%s' "$p"
+  else printf '無法取得（%s 已不存在；把這一輪當成首輪審查，並在報告中註明）' "$p"; fi
+}
+
 # to_reviewer and to_implementer set the caller's action, outcome, kind, next and detail.
 to_reviewer() {
-  local dir="$1" root="$2" change="$3" head="$4" round="$5" loop="$1/loop.yaml" sess wt mode id out rc
+  local dir="$1" root="$2" change="$3" head="$4" round="$5" loop="$1/loop.yaml" sess wt mode id out rc prev
   host_missing "$loop" reviewer && { action="skip"; return; }
+  prev="$(prev_text "$dir")"
   outcome="retry"; next="$(retry_next "$root")"
   sess="$(kv_get "$loop" reviewer.session 2>/dev/null || true)"
   wt="$(kv_get "$loop" reviewer.worktree 2>/dev/null || true)"
@@ -207,7 +232,7 @@ to_reviewer() {
       kv_set "$loop" reviewer.worktree "$wt" \
         || { action="reviewer:open-failed"; detail="無法把審查 worktree 記入 loop.yaml，第 $round 輪未交給審查者，迴圈已停住。"; return; }
     fi
-    if out="$(ho_open_role "$dir" review_template "$wt" "$head" "$round" "" 2>&1)"; then
+    if out="$(ho_open_role "$dir" review_template "$wt" "$head" "$round" "$prev" 2>&1)"; then
       id="${out##*$'\n'}"
       if ho_loop_set "$dir" reviewer.session "$id"; then
         action="reviewer:opened:$id"; outcome="delivered"; kind="implement"
@@ -236,7 +261,7 @@ to_reviewer() {
     git -C "$wt" checkout -q --detach "$head" 2>/dev/null \
       || { action="user:review-move-failed"; detail="無法把審查 worktree $wt 移到 ${head:0:7}，第 $round 輪未交給審查者，迴圈已停住。"; return; }
   fi
-  out="$(ho_host_message "$(ho_role_host "$loop" reviewer)" "$dir" reviewer "$sess" "[agent-handoff] $change 第 $round 輪：請以 change-review 審查 commit ${head}（worktree ${wt}）。完成後依 agent-handoff Skill 寫 review 交件單。" 2>&1)"; rc=$?
+  out="$(ho_host_message "$(ho_role_host "$loop" reviewer)" "$dir" reviewer "$sess" "[agent-handoff] $change 第 $round 輪：這是交接迴圈第 $round 輪的實作審查，請以 change-impl-review 審查 commit ${head}（worktree ${wt}）。報告存到 ${wt}/.agent-handoff/${change}/reviews/，完成後依 agent-handoff Skill 以 $HANDOFF_WRITE_REL --change $change --role review 記錄結果（--report 指向該報告）；實作者由 handoff hook 通知，你不要自己傳訊。${prev:+上一輪報告：${prev}。}" 2>&1)"; rc=$?
   if (( rc == 0 )); then
     action="reviewer:messaged:$sess"; outcome="delivered"; kind="implement"
     next="已請審查者審查第 $round 輪。"

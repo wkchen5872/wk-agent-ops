@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="2265" viewBox="0 0 1240 2265" role="img" aria-labelledby="title desc">
+  <title id="title">設計審查流程</title>
+  <desc id="desc">設計審查一輪的流程：找到 Change，固定受審版本，確認輸入齊全，依首輪或複審套用六種手法，寫出可一次修完的 Finding，作出 pass、changes-required 或 blocked 的結論，依指定的去向交付報告。指定 PR 就是審該 PR 的版本並寫回；與另外指定的版本不相符時先詢問。</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#647a94" /></marker>
+    <marker id="arrowr" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#a04848" /></marker>
+    <marker id="arrowg" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#3f7d5a" /></marker>
+  </defs>
+  <rect width="1240" height="2295" fill="#f5f7fb" />
+  <g font-family="PingFang TC, Noto Sans CJK TC, sans-serif">
+    <text x="65" y="78" font-size="38" fill="#19344c" font-weight="700">設計審查流程</text>
+    <text x="65" y="120" font-size="21" fill="#42556d">審查 proposal、design、specs、tasks </text>
+    <rect x="170" y="170" width="720" height="188" rx="18" fill="#ffffff" stroke="#b4c6d8" stroke-width="2" />
+    <circle cx="126" cy="206" r="23" fill="#dce7f2" />
+    <text x="114.8" y="213" font-size="20" fill="#294761" font-weight="600">01</text>
+    <text x="194" y="212" font-size="26" fill="#19344c" font-weight="650">找到 Change，讀取規劃文件</text>
+    <text x="194" y="248" font-size="20" fill="#42556d" font-weight="400">指定的 Change：proposal、design、specs、tasks</text>
+    <text x="194" y="277" font-size="20" fill="#42556d" font-weight="400">指定了 PR 才讀取 PR；指定 PR 就是審該 PR 的版本</text>
+    <text x="194" y="306" font-size="20" fill="#42556d" font-weight="400">未指定 Change：只有一個進行中的 change 時直接使用</text>
+    <text x="194" y="335" font-size="20" fill="#42556d" font-weight="400">無法確定是哪一個：停下來詢問</text>
+    <path d="M 530.0 361 V 392" fill="none" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)" />
+    <rect x="170" y="404" width="720" height="130" rx="18" fill="#ffffff" stroke="#b4c6d8" stroke-width="2" />
+    <circle cx="126" cy="440" r="23" fill="#dce7f2" />
+    <text x="114.8" y="447" font-size="20" fill="#294761" font-weight="600">02</text>
+    <text x="194" y="446" font-size="26" fill="#19344c" font-weight="650">固定受審版本</text>
+    <text x="194" y="482" font-size="20" fill="#42556d" font-weight="400">已 commit：記錄 commit</text>
+    <text x="194" y="511" font-size="20" fill="#42556d" font-weight="400">未 commit：記錄基準 HEAD 與每個檔案的 SHA-256</text>
+    <path d="M 530.0 537 V 568" fill="none" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)" />
+    <rect x="170" y="580" width="720" height="130" rx="18" fill="#ffffff" stroke="#b4c6d8" stroke-width="2" />
+    <circle cx="126" cy="616" r="23" fill="#dce7f2" />
+    <text x="114.8" y="623" font-size="20" fill="#294761" font-weight="600">03</text>
+    <text x="194" y="622" font-size="26" fill="#19344c" font-weight="650">確認輸入齊全</text>
+    <text x="194" y="658" font-size="20" fill="#42556d" font-weight="400">Change 找得到、artifacts 齊全、格式驗證通過、tasks 進度</text>
+    <text x="194" y="687" font-size="20" fill="#42556d" font-weight="400">不執行完整的 openspec-verify-change</text>
+    <path d="M 893 645.0 H 908" fill="none" stroke="#a04848" stroke-width="2.5" marker-end="url(#arrowr)" />
+    <rect x="920" y="592.0" width="250" height="106" rx="14" fill="#fdeeee" stroke="#c98a8a" stroke-width="2" />
+    <text x="934" y="622.0" font-size="18" fill="#7a2e2e" font-weight="600">有缺少的項目</text>
+    <text x="934" y="648.0" font-size="18" fill="#7a2e2e" font-weight="400">結論 blocked</text>
+    <text x="934" y="674.0" font-size="18" fill="#7a2e2e" font-weight="400">本輪結束</text>
+    <path d="M 530.0 713 V 744" fill="none" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)" />
+    <rect x="170" y="756" width="720" height="159" rx="18" fill="#fff5dc" stroke="#d2a14a" stroke-width="2" />
+    <circle cx="126" cy="792" r="23" fill="#dce7f2" />
+    <text x="114.8" y="799" font-size="20" fill="#294761" font-weight="600">04</text>
+    <text x="194" y="798" font-size="26" fill="#19344c" font-weight="650">判斷輪次</text>
+    <text x="194" y="834" font-size="20" fill="#42556d" font-weight="400">首輪：審查全部內容</text>
+    <text x="194" y="863" font-size="20" fill="#42556d" font-weight="400">複審：比對上一輪版本，逐項重驗舊 Finding</text>
+    <text x="194" y="892" font-size="20" fill="#42556d" font-weight="400">複審：新增或改寫的文字當成首輪來審</text>
+    <path d="M 530.0 918 V 949" fill="none" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)" />
+    <rect x="170" y="961" width="720" height="246" rx="18" fill="#e6f0fb" stroke="#7fa3cc" stroke-width="2" />
+    <circle cx="126" cy="997" r="23" fill="#dce7f2" />
+    <text x="114.8" y="1004" font-size="20" fill="#294761" font-weight="600">05</text>
+    <text x="194" y="1003" font-size="26" fill="#19344c" font-weight="650">六種手法</text>
+    <text x="194" y="1039" font-size="20" fill="#42556d" font-weight="400">1  把這次的規格變更併入現有規格，檢查新舊條文有沒有矛盾</text>
+    <text x="194" y="1068" font-size="20" fill="#42556d" font-weight="400">2  呼叫端與讀取端是否使用同一套規則</text>
+    <text x="194" y="1097" font-size="20" fill="#42556d" font-weight="400">3  走過並行寫入、部分成功、回讀失敗、重跑</text>
+    <text x="194" y="1126" font-size="20" fill="#42556d" font-weight="400">4  相鄰反例</text>
+    <text x="194" y="1155" font-size="20" fill="#42556d" font-weight="400">5  task 的 Red 是否有效</text>
+    <text x="194" y="1184" font-size="20" fill="#42556d" font-weight="400">6  查證外部工具的實際行為</text>
+    <path d="M 530.0 1210 V 1241" fill="none" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)" />
+    <rect x="170" y="1253" width="720" height="159" rx="18" fill="#ffffff" stroke="#b4c6d8" stroke-width="2" />
+    <circle cx="126" cy="1289" r="23" fill="#dce7f2" />
+    <text x="114.8" y="1296" font-size="20" fill="#294761" font-weight="600">06</text>
+    <text x="194" y="1295" font-size="26" fill="#19344c" font-weight="650">寫 Finding</text>
+    <text x="194" y="1331" font-size="20" fill="#42556d" font-weight="400">一類問題：列出所有受影響的位置</text>
+    <text x="194" y="1360" font-size="20" fill="#42556d" font-weight="400">完成條件：可逐項核對的清單</text>
+    <text x="194" y="1389" font-size="20" fill="#42556d" font-weight="400">修訂建議：只寫要達到的結果</text>
+    <path d="M 530.0 1415 V 1446" fill="none" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)" />
+    <rect x="170" y="1458" width="720" height="130" rx="18" fill="#ffffff" stroke="#b4c6d8" stroke-width="2" />
+    <circle cx="126" cy="1494" r="23" fill="#dce7f2" />
+    <text x="114.8" y="1501" font-size="20" fill="#294761" font-weight="600">07</text>
+    <text x="194" y="1500" font-size="26" fill="#19344c" font-weight="650">作出結論</text>
+    <text x="194" y="1536" font-size="20" fill="#42556d" font-weight="400">pass／changes-required／blocked</text>
+    <text x="194" y="1565" font-size="20" fill="#42556d" font-weight="400">設計審查 pass 不等於人類批准，也不代表可以開始實作</text>
+    <path d="M 530.0 1591 V 1622" fill="none" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)" />
+    <rect x="170" y="1634" width="720" height="246" rx="18" fill="#ffffff" stroke="#b4c6d8" stroke-width="2" />
+    <circle cx="126" cy="1670" r="23" fill="#dce7f2" />
+    <text x="114.8" y="1677" font-size="20" fill="#294761" font-weight="600">08</text>
+    <text x="194" y="1676" font-size="26" fill="#19344c" font-weight="650">依指定的去向交付報告</text>
+    <text x="194" y="1712" font-size="20" fill="#42556d" font-weight="400">指定 PR：審該 PR 的版本，報告用 repo-pr reply 寫回並回讀</text>
+    <text x="194" y="1741" font-size="20" fill="#42556d" font-weight="400">PR 與另外指定的版本不相符：先詢問要審哪一個</text>
+    <text x="194" y="1770" font-size="20" fill="#42556d" font-weight="400">指定 Work Item 或路徑：報告寫入該位置</text>
+    <text x="194" y="1799" font-size="20" fill="#42556d" font-weight="400">指定 session：把報告回傳給該 session</text>
+    <text x="194" y="1828" font-size="20" fill="#42556d" font-weight="400">沒有指定：只在回覆中交付報告，不自行查找去向</text>
+    <text x="194" y="1857" font-size="20" fill="#42556d" font-weight="400">指定的去向失敗：如實回報，不改走其他去向</text>
+    <path d="M 530.0 1883 V 1914" fill="none" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)" />
+    <rect x="170" y="1926" width="720" height="101" rx="18" fill="#dcf2e5" stroke="#7fb596" stroke-width="2" />
+    <text x="194" y="1968" font-size="26" fill="#19344c" font-weight="650">本輪結束</text>
+    <text x="194" y="2004" font-size="20" fill="#42556d" font-weight="400">修訂後由使用者啟動下一輪</text>
+    <path d="M 893 1976.5 H 1205 V 512 H 902" fill="none" stroke="#3f7d5a" stroke-width="2.5" stroke-dasharray="4 5" stroke-linejoin="round" marker-end="url(#arrowg)" />
+    <rect x="1050.76" y="1930.5" width="144.24" height="32" rx="8" fill="#f5f7fb" stroke="#7fb596" stroke-width="1.5" />
+    <text x="1062.76" y="1952.5" font-size="18" fill="#2c6044" font-weight="600">下一輪回到 02</text>
+    <rect x="60" y="2067" width="1120" height="148" rx="14" fill="#eef2f7" stroke="#c7d3df" stroke-width="1.5" />
+    <text x="84" y="2103" font-size="21" fill="#19344c" font-weight="650">圖例與說明</text>
+    <text x="84" y="2137" font-size="19" fill="#42556d" font-weight="400">編號框依序執行；紅色側框是提前結束的分支；綠色虛線是下一輪。</text>
+    <text x="84" y="2167" font-size="19" fill="#42556d" font-weight="400">黃色框是判斷；藍色框是必做的審查手法。</text>
+    <text x="84" y="2197" font-size="19" fill="#42556d" font-weight="400">審查 skill 只負責審查與寫報告；報告去向由啟動的指令指定，不自行判斷。</text>
+  </g>
+</svg>

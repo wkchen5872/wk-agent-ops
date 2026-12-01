@@ -42,6 +42,14 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   out="$(si "$H2" "$target")"; rc=$?
   [[ "$rc" == 0 ]] && ! grep -q 'handoff runtime' <<<"$out" && ! grep -q 'loop is in progress' <<<"$out"; check "a current runtime and no loop give no warning" || printf '       %s\n' "($out)"
   [[ -f "$target/.agents/skills/agent-handoff/scripts/handoff-author" ]]; check "an installed handoff-author copy is not deleted"
+  # split-change-review 5.2: a runtime whose review message still names change-review is too old.
+  H5="$tmp/si-home-oldroute"; new_rt "$H5"
+  printf 'msg="請以 change-review 審查 commit"\n' > "$H5/.config/wk-workflow/handoff/handoff-route"
+  out="$(si "$H5" "$target")"; rc=$?
+  [[ "$rc" == 0 ]] && grep -q 'handoff runtime' <<<"$out" && grep -qF 'change-impl-review' <<<"$out"; check "a runtime whose review message names change-review warns" || printf '       %s\n' "($out)"
+  H6="$tmp/si-home-newroute"; new_rt "$H6"; cp "$ROOT/scripts/handoff/handoff-route" "$H6/.config/wk-workflow/handoff/handoff-route"
+  out="$(si "$H6" "$target")"; rc=$?
+  [[ "$rc" == 0 ]] && ! grep -q 'handoff runtime' <<<"$out"; check "a runtime whose review message names change-impl-review gives no warning" || printf '       %s\n' "($out)"
   H3="$tmp/si-home-none"; mkdir -p "$H3"
   out="$(si "$H3" "$target")"; rc=$?
   [[ "$rc" == 0 ]] && ! grep -q 'handoff runtime' <<<"$out"; check "no installed runtime gives no runtime warning"
@@ -165,8 +173,12 @@ SHIM
   grep -q 'profile: handoff-net' "$SKILL/roles.example.yaml" && grep -q 'delivery: pr' "$SKILL/roles.example.yaml"; check "the example explains the Codex network profile for PR delivery"
   grep -q '^  prompt: .*最終版 Review' "$SKILL/roles.example.yaml" && grep -q '^  prompt: .*Closure' "$SKILL/roles.example.yaml"; check "the example finish prompt says PR delivery covers the final-version review and the Closure"
   grep -q '^  prompt: "\$openspec-commit.*直接同步主規格' "$SKILL/roles.example.yaml"; check "the example finish prompt says to sync main specs without asking"
-  rp="$(grep '^  prompt: "\$change-review' "$SKILL/roles.example.yaml")"
-  grep -q '由 handoff hook 通知' <<<"$rp" && grep -q '不是排除通知' <<<"$rp"; check "the example review prompt says the hook notifies the implementer and this is not a notification exclusion"
+  rp="$(grep '^  prompt: "\$change-impl-review' "$SKILL/roles.example.yaml")"
+  grep -qF '交接迴圈第 {round} 輪' <<<"$rp" && grep -qF 'commit {head}' <<<"$rp" && grep -qF '.agent-handoff/{change}/reviews/' <<<"$rp" \
+    && grep -qF '{report}' <<<"$rp" && grep -qF '{handoff_write} --change {change} --role review' <<<"$rp" && grep -q '由 handoff hook 通知' <<<"$rp" \
+    && grep -q '不要自己傳訊' <<<"$rp" && ! grep -q 'PR' <<<"$rp"; check "the example review prompt names the loop round, commit, report directory, previous report and writer, sends no message and names no PR"
+  prp="$(grep '^#   prompt: "/skill:change-impl-review' "$SKILL/roles.example.yaml")"
+  [[ -n "$prp" && "${prp#'#   prompt: "/skill:'}" == "${rp#'  prompt: "$'}" ]]; check "the Pi review example says the same as the Codex one"
   # record-delegated-agent-attribution 3.1: implementers commit through git-commit-writer.
   ip="$(grep '^  prompt: "/openspec-apply-change' "$SKILL/roles.example.yaml")"
   grep -qF '/git-commit-writer' <<<"$ip" && grep -qF 'subject=feat({change}): <摘要>' <<<"$ip" \
@@ -190,8 +202,8 @@ SHIM
   out="$(rt claude codex prompt '/openspec-apply-change {change}。請先讀 /tmp 的報告與 /workspace，再用 /git-commit-writer 提交。')"
   [[ "$out" == '$openspec-apply-change {change}。請先讀 /tmp 的報告與 /workspace，再用 $git-commit-writer 提交。' ]]
   check "a tool switch keeps /tmp and /workspace and switches only the embedded commit skill" || printf '       %s\n' "($out)"
-  out="$(rt codex claude prompt '$change-review {change}：比對 $branch 與 $HOME 後，用 $git-commit-writer 提交。')"
-  [[ "$out" == '/change-review {change}：比對 $branch 與 $HOME 後，用 /git-commit-writer 提交。' ]]
+  out="$(rt codex claude prompt '$change-impl-review {change}：比對 $branch 與 $HOME 後，用 $git-commit-writer 提交。')"
+  [[ "$out" == '/change-impl-review {change}：比對 $branch 與 $HOME 後，用 /git-commit-writer 提交。' ]]
   check "a tool switch keeps \$branch and switches only the embedded commit skill" || printf '       %s\n' "($out)"
 
 finish_section install

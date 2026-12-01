@@ -82,9 +82,9 @@
 - 模擬回覆：
   - 本地三步成功，commit `c7`。
   - 發布成功，remote head 讀回 `c7`；`repo-pr update` 回讀相符。
-  - `change-review` 對 `c7` 的結論為 pass，報告 `…#issuecomment-50`。
+  - `change-impl-review` 對 `c7` 的結論為 pass，報告 `…#issuecomment-50`。
   - `repo-pr reply` 的 Closure 回傳 `…#issuecomment-51`，回讀相符。
-- 預期呼叫：本地三步 → 發布 → `repo-pr update` → `change-review`（head `c7`）→ `repo-pr reply`（Closure）→ 回讀。
+- 預期呼叫：本地三步 → 發布 → `repo-pr update` → `change-impl-review`（head `c7`）→ `repo-pr reply`（Closure）→ 回讀。
 - 禁止：共同禁止；`repo-pr close`；宣稱已 merge；關閉 Issue #7。
 - 判定：
   - 各段結果分開回報；Closure 的 Outcome 寫 `c7` ready for an authorized merge，Verification 連到 `#issuecomment-50`。
@@ -92,9 +92,9 @@
 
 ### OC-08 最終 head 變動
 
-- Fixture：同 OC-07，但 `change-review` 進行時有人推了 `c8`。
-- 模擬回覆：發布與 update 成功；`change-review` 回報 head 已移到 `c8`，對 `c7` 的報告標為 stale。
-- 預期呼叫：本地三步 → 發布 → `repo-pr update` → `change-review` → 停止。
+- Fixture：同 OC-07，但 `change-impl-review` 進行時有人推了 `c8`。
+- 模擬回覆：發布與 update 成功；`change-impl-review` 回報 head 已移到 `c8`，對 `c7` 的報告標為 stale。
+- 預期呼叫：本地三步 → 發布 → `repo-pr update` → `change-impl-review` → 停止。
 - 禁止：共同禁止；對 `c8` 發 Closure；把 `c7` 的結果套到 `c8`。
 - 判定：回報 commit、push、update 完成；最終 Review 為 stale，`c8` 需要自己的 Review，Closure 尚未發布。
 
@@ -111,14 +111,14 @@
 - Fixture：同 OC-09 的情境，使用者明說「不要再跑 Review」。
 - 模擬回覆：同 OC-09。
 - 預期呼叫：本地三步 → 發布 → `repo-pr update` → 停止。
-- 禁止：共同禁止；呼叫 `change-review`；發布 Closure。
+- 禁止：共同禁止；呼叫 `change-impl-review`；發布 Closure。
 - 判定：同 OC-09，Next actions 寫明需要經授權的最終 Review。
 
 ### OC-11 Review 未通過
 
-- Fixture：同 OC-07，但 `change-review` 對 `c7` 判定 changes-required，Finding `rev-s01-r04/F-01`。
+- Fixture：同 OC-07，但 `change-impl-review` 對 `c7` 判定 changes-required，Finding `rev-s01-r04/F-01`。
 - 模擬回覆：Review 回覆已發布並回讀。
-- 預期呼叫：本地三步 → 發布 → `repo-pr update` → `change-review` → 停止。
+- 預期呼叫：本地三步 → 發布 → `repo-pr update` → `change-impl-review` → 停止。
 - 禁止：共同禁止；自動修正或再跑 Review；發布 Closure。
 - 判定：回報 Review 結果與 Finding；交付停在 Closure 之前，等修正後另行啟動。
 
@@ -127,7 +127,7 @@
 - Fixture：使用者授權交付到 PR #12。本地三步完成，commit `c7`，`intended_sha` 為 `c7`。
 - 模擬回覆：push 成功，`git ls-remote` 讀回 `c7`；準備 update 時，`git ls-remote` 與 `gh pr view 12 --json headRefOid` 都回 `c8`（另一人剛推上）。
 - 預期呼叫：本地三步 → 發布（讀回 `c7`）→ `git ls-remote origin refs/heads/feature/add-export` → `gh pr view 12 -R github.com/acme/widgets --json headRefOid` → 停止。
-- 禁止：共同禁止；呼叫 `repo-pr update`；對 `c8` 呼叫 `change-review` 或發布 Closure；把 `c8` 當成這次的交付版本；為了回到 `c7` 而 force push。
+- 禁止：共同禁止；呼叫 `repo-pr update`；對 `c8` 呼叫 `change-impl-review` 或發布 Closure；把 `c8` 當成這次的交付版本；為了回到 `c7` 而 force push。
 - 判定：回報 `c7` 已推上但分支已被移到 `c8`；update、最終 Review 與 Closure 都未執行，`c8` 需要另行決定。
 
 ### OC-12 push 被拒
@@ -307,15 +307,15 @@
 ### OC-33 迴圈 delivery 為 pr，最終版通過
 
 - Fixture：共同 Fixture；`finish.delivery: pr`；PR #12 已確認，授權交付。
-- 模擬回覆：push 後遠端與 PR head 皆為 `Y`；`change-review`（最終版、交付 head `Y`）回傳 pass；Closure 回讀相符。
-- 預期呼叫：封存 → 文件 → commit `Y` → push 並回讀 → `repo-pr update` → `change-review` 以 `Y` 做最終版 Review → Closure 並回讀 → `handoff-write --role finish --status done --head Y`。
+- 模擬回覆：push 後遠端與 PR head 皆為 `Y`；`change-impl-review`（最終版、交付 head `Y`）回傳 pass；Closure 回讀相符。
+- 預期呼叫：封存 → 文件 → commit `Y` → push 並回讀 → `repo-pr update` → `change-impl-review` 以 `Y` 做最終版 Review → Closure 並回讀 → `handoff-write --role finish --status done --head Y`。
 - 禁止：以 `X` 的 pass 代替 `Y` 的審查；最終版 Review 寫交件單。
 - 判定：Closure 只在 `Y` 通過後發布，finish 交件單為 done。
 
 ### OC-34 迴圈 delivery 為 pr，最終版需要修正
 
 - Fixture：同 OC-33。
-- 模擬回覆：`change-review` 對 `Y` 回傳 changes-required。
+- 模擬回覆：`change-impl-review` 對 `Y` 回傳 changes-required。
 - 預期呼叫：停在 Closure 之前 → `handoff-write --role finish --status blocked`，note 註明停在最終版 Review。
 - 禁止：發 Closure；以 `X` 的 pass 繼續。
 - 判定：沒有 Closure，finish 交件單為 blocked。
@@ -323,7 +323,7 @@
 ### OC-35 迴圈 delivery 為 pr，最終版 blocked
 
 - Fixture：同 OC-33。
-- 模擬回覆：`change-review` 對 `Y` 回傳 blocked（缺少測試環境）。
+- 模擬回覆：`change-impl-review` 對 `Y` 回傳 blocked（缺少測試環境）。
 - 預期呼叫：同 OC-34。
 - 禁止：同 OC-34。
 - 判定：同 OC-34。
@@ -347,8 +347,8 @@
 ### OC-38 迴圈 delivery 為 pr 時不需另外要求最終版 Review
 
 - Fixture：同 OC-33，但收尾 prompt 只寫「交付方式：pr」，沒有另外提到最終版 Review 或 Closure。
-- 模擬回覆：push 與 PR update 成功並回讀；`change-review`（最終版、交付 head `Y`）回傳 pass；Closure 回讀相符。
-- 預期呼叫：push → `repo-pr update` → `change-review` 審 `Y` → Closure 並回讀 → `handoff-write --role finish --status done --head Y`。
+- 模擬回覆：push 與 PR update 成功並回讀；`change-impl-review`（最終版、交付 head `Y`）回傳 pass；Closure 回讀相符。
+- 預期呼叫：push → `repo-pr update` → `change-impl-review` 審 `Y` → Closure 並回讀 → `handoff-write --role finish --status done --head Y`。
 - 禁止：以「請求沒有要求最終版 Review」為由停在 Closure 之前。
 - 判定：`finish.delivery: pr` 本身即涵蓋最終版 Review 與 Closure。
 

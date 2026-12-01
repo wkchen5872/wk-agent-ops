@@ -21,7 +21,7 @@
 <text x="84" y="398" class="body">不強制採用同一套開發順序</text>
 <rect x="60" y="465" width="380" height="230" rx="16" fill="#fff" stroke="#cbd8e5"/>
 <text x="84" y="505" class="h">個人流程編排</text>
-<text x="84" y="544" class="body">change-review：審查與交接</text>
+<text x="84" y="544" class="body">設計審查／實作審查 skill</text>
 <text x="84" y="577" class="body">openspec-commit</text>
 <text x="84" y="610" class="body">封存 → 更新文件 → commit</text>
 <text x="84" y="643" class="body">按需呼叫 Issue／PR Skill</text>
@@ -70,9 +70,9 @@
 <text x="1240" y="888" class="body">Reviewer checkout</text>
 <rect x="35" y="970" width="960" height="165" rx="16" fill="#fff7e9" stroke="#e6c48a"/>
 <text x="59" y="1010" class="h">通知只給指定的 Session</text>
-<text x="59" y="1049" class="body">結果留在 PR 或本地報告；迴圈由 hook 轉交。</text>
+<text x="59" y="1049" class="body">結果留在指定的 PR 或路徑；迴圈由 hook 轉交。</text>
 <text x="59" y="1082" class="body">傳報告位置、受審版本與 Finding ID；送出不等於已讀。</text>
-<text x="59" y="1115" class="body">無 PR 可保存本地報告；使用者指定 Session 才送一則。</text>
+<text x="59" y="1115" class="body">報告只送到請求指定的去向；沒指定只在回覆中交付。</text>
 <rect x="1020" y="970" width="545" height="165" rx="16" fill="#fff" stroke="#cbd8e5"/>
 <text x="1044" y="1010" class="h">測試資料留在來源 repo</text>
 <text x="1044" y="1049" class="body">tests/acceptance/：題庫與重播方法</text>

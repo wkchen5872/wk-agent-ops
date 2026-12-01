@@ -17,7 +17,7 @@ generated: { by: codex/GPT-6, at: 2026-11-11T12:07:41+08:00 }
 
 | Field   | Value                                                     |
 | ------- | --------------------------------------------------------- |
-| Version | 2.10.0                                                    |
+| Version | 2.11.0                                                    |
 | Scope   | Operational framework for all AI agent tasks in this repo |
 
 ---
@@ -40,7 +40,7 @@ generated: { by: codex/GPT-6, at: 2026-11-11T12:07:41+08:00 }
   request, publishes a review report, or works the Issue queue — lists the
   takeable Issues, claims or releases one, triages it, or records a dependency
   (`next`, `claim`, `release`, `triage`, `block`):** use the installed `repo-issue`,
-  `repo-pr`, or `change-review` skill; each holds its own post formats,
+  `repo-pr`, `change-design-review`, or `change-impl-review` skill; each holds its own post formats,
   write-time checks, and readback. Whatever the tool, before each write
   confirm the full repository target, the operation, and its authorization with
   the available gh or GitHub MCP, and afterward confirm the result at the level the skill defines; Git

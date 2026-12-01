@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # gen-retired-rename-manifest.sh [ref] — print the shipped-version record of the entries retired by
-# the github-* → repo-* rename (neutralize-repo-skills, design D8). Default ref: main.
+# the github-* → repo-* rename (neutralize-repo-skills, design D8) and of the change-review skill split
+# into change-design-review and change-impl-review (split-change-review, design D7). Default ref: main.
 #
 #   bash scripts/skills/gen-retired-rename-manifest.sh main > scripts/skills/retired-rename-manifest.txt
 #
@@ -22,7 +23,8 @@ single() {  # $1 target path, $2 source path
 }
 
 printf '%s\n' \
-  '# Shipped versions of the entries retired by the github-* -> repo-* rename (neutralize-repo-skills D8).' \
+  '# Shipped versions of the entries retired by the github-* -> repo-* rename (neutralize-repo-skills D8)' \
+  '# and of the change-review skill split in two (split-change-review D7).' \
   '# Generated; do not edit. Regenerate with:' \
   '#   bash scripts/skills/gen-retired-rename-manifest.sh main > scripts/skills/retired-rename-manifest.txt' \
   '# F <target path> <mode> <blob> | S <skill> <version> <relative path> <mode> <blob> | X <skill> <relative path> <mode> <blob>'
@@ -36,7 +38,7 @@ printf '%s\n' \
   single docs/github-handoff.md template/common/docs/github-handoff.md
   single docs/diagrams/github-handoff.svg template/common/docs/diagrams/github-handoff.svg
 
-  for s in github-issue github-pr; do
+  for s in github-issue github-pr change-review; do
     src="template/common/skills/$s/"
     snaps="$(for c in $(git log --format=%H "$ref" -- "$src"); do
       git ls-tree -r "$c" -- "$src" | awk -v s="$s" -v v="${c:0:12}" -v p="$src" \

@@ -1028,7 +1028,7 @@ Co-Authored-By: <tool> <email>
 AI-Assisted-By: <model>
 ```
 
-<!-- review-identity:start — keep identical in repo-pr and change-review -->
+<!-- review-identity:start — keep identical in repo-pr, change-design-review and change-impl-review -->
 **Review identity and finding states**
 
 - The verdict (`result`) is `pass`, `changes-required`, or `blocked`. The phase

@@ -8,7 +8,7 @@ through its session host — Xirp, herdr or the Herdr desktop app — or notifie
 Scope: one person's machine. Handoff records and the hook exist only locally, so the loop never
 spans people: it commits locally and does not push, open a PR, or post reviews by default. Work
 that another person implements or reviews goes through the GitHub PR instead (`repo-pr`,
-`change-review`), which is where the team boundary is. See
+`change-impl-review`), which is where the team boundary is. See
 [本機開發四階段流程](../../docs/workflow/local-development.md) for how the two fit together.
 
 Requirements: `git`, `jq`, and the CLI of each [session host](#session-hosts) in use for opening
@@ -260,8 +260,8 @@ Pi (verified like a Pi template). Overrides are written to `loop.yaml`; `roles.y
 changed. The [`handoff-doctor`](#handoff-doctor-change-id) checks run first for all three roles in
 effect, including every Pi role's model, credential, billing and trust; a failed check creates no
 worktree, session or `loop.yaml`.
-When an override changes the tool, the prompt's leading skill call follows it (`$change-review`
-becomes `/skill:change-review` for Pi or `/change-review` for Claude Code), and a session name
+When an override changes the tool, the prompt's leading skill call follows it (`$change-impl-review`
+becomes `/skill:change-impl-review` for Pi or `/change-impl-review` for Claude Code), and a session name
 that starts with the old tool's name starts with the new one; anything else stays as written.
 
 ### `handoff-role <change-id> <review|finish> [<override>] [--worktree new] [--replace]`
@@ -418,6 +418,20 @@ finish role) run the same checks before they open a session or write `loop.yaml`
 | any `blocked` | Notify you only |
 | `finish` | Notify you only |
 
+**What the reviewer is told.** Every review round is a loop round: the reviewer saves its report in
+`.agent-handoff/<change-id>/reviews/` of its own worktree (ignored by Git, archived by
+`handoff-cleanup` with the records) and records the result with the handoff writer; it reads and posts
+to no pull request, and it messages no one. The first reviewer opens from the review template, whose
+`{round}`, `{head}` and `{report}` are filled in; `{report}` is the previous round's report. Every later
+round, and round 1 for a reviewer reused with `--reviewer-session`, is a message from the hook that
+names the change, the round, the commit, the worktree, the report directory (absolute), the writer and,
+from round 2 on, the absolute path of the previous report — the `report` of the newest review record,
+in whichever loop worktree it lies. A reviewer replaced with `handoff-role --replace` opens from the
+template again with the round, the commit and that path. When that report no longer exists, the text
+says it is unavailable, and the reviewer reviews the round as a first round and says so in its report.
+Neither the message nor the bundled template mentions a pull request. Keep `{report}` and the report
+directory in a custom review prompt, or a replaced reviewer will not know the previous report.
+
 Before routing, the worktree holding the record must be clean at the record's `head`;
 otherwise you are notified. Each record is logged in `.agent-handoff/<change-id>/routing.log`
 with the stopping session's model: the model Xirp reports for Claude Code and Codex (for example
@@ -435,10 +449,11 @@ on its own.
 
 - Blocked `implement` or `review`: fix the cause, then have the implementer write a new
   `implement`/`done` record at a clean, committed `HEAD`. The hook hands it to the reviewer as
-  the next round, so it counts toward `max_rounds`. Use this when a review is blocked only on a
-  step a person must do, such as a real-environment acceptance check: do that step, record the
-  evidence in the change's Work Item (cleanup archives the Work Items of removed worktrees), and
-  ask the implementer to tick the task, commit, and hand over.
+  the next round, so it counts toward `max_rounds`. A task left for final manual or
+  real-environment acceptance does not block a review: `change-impl-review` passes and lists it,
+  and the user carries it out. A manual step that a later task depends on does keep the review from
+  passing: do that step, record the evidence in the change's Work Item (cleanup archives the Work
+  Items of removed worktrees), and ask the implementer to tick the task, commit, and hand over.
 - Blocked `finish`: run `handoff-finish <change-id>` again (see [handoff-finish](#handoff-finish-change-id)).
 
 Each record ends in one of three outcomes:
@@ -509,7 +524,7 @@ review:
   effort: high
   billing: subscription
   name: "pi - review - {change}"
-  prompt: "/skill:change-review {change} commit {head} round {round} {author}"
+  prompt: "/skill:change-impl-review {change} commit {head} round {round} reports .agent-handoff/{change}/reviews/ previous {report} {author}"
 ```
 
 The loop stops instead of running a Pi role on the wrong provider, model or billing. It checks

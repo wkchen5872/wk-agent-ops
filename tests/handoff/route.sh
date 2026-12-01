@@ -129,6 +129,34 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   for _ in 1 2 3 4 5 6 7 8 9 10; do [[ -s "$AH/.agent-handoff/add-export/.routed" ]] && break; sleep 0.5; done
   [[ "$rc" == 0 && "$quick" -le 1 && "$(created)" == 1 ]]; check "hook mode returns at once and routes in the background"
 
+  # Reviewer messages carry the report directory and the previous report; a replaced reviewer gets them from the template.
+  RR="$tmp/route-reports"; new_loop "$RR"; use_project "$RR"; fresh_state r13; RD="$RR/.agent-handoff/add-export/reviews"
+  commit_in "$RR" one; hw "$RR" --role implement --status done --head HEAD; route_in "$RR"
+  g1="$(jq -r .goal "$FAKE_XIRP_DIR/create-1.json" 2>/dev/null)"
+  mkdir -p "$RD"; printf 'R1-FINDING\n' > "$RD/r1.md"
+  hw "$RR" --role review --status done --verdict changes-required --head HEAD --report .agent-handoff/add-export/reviews/r1.md; route_in "$RR"
+  commit_in "$RR" two; Y="$(git -C "$RR" rev-parse HEAD)"; hw "$RR" --role implement --status done --head HEAD; route_in "$RR"
+  m2="$(msgs | grep $'^sess-1\t' | tail -1)"
+  grep -qF '.agent-handoff/add-export/reviews/' <<<"$g1" && grep -qF "第 2 輪" <<<"$m2" && grep -qF "$Y" <<<"$m2" && grep -qF "$RD/" <<<"$m2" \
+    && grep -qF "$RD/r1.md" <<<"$m2" && grep -qF '.agents/skills/agent-handoff/scripts/handoff-write' <<<"$m2" && grep -qF '交接迴圈' <<<"$m2"; check "round 2 to the open reviewer names the report directory of round 1, the writer and the round 1 report's absolute path" || printf '       %s\n' "$m2"
+  ! grep -q 'R1-FINDING' <<<"$m2" && ! grep -q 'PR' <<<"$m2"; check "the reviewer message copies no report content and does not mention a PR"
+  grep -qF 'change-impl-review' <<<"$m2" && ! grep -qE '(^|[^-])change-review' <<<"$m2"; check "the reviewer message names change-impl-review"
+  printf 'r2\n' > "$RD/r2.md"
+  hw "$RR" --role review --status done --verdict changes-required --head HEAD --report .agent-handoff/add-export/reviews/r2.md; route_in "$RR"
+  commit_in "$RR" three; Z="$(git -C "$RR" rev-parse HEAD)"; hw "$RR" --role implement --status done --head HEAD; route_in "$RR"
+  out="$(role_in "$RR" add-export review claude:opus:high --worktree new --replace 2>&1)"; rc=$?
+  g3="$(jq -r .goal "$FAKE_XIRP_DIR/create-2.json" 2>/dev/null)"
+  [[ "$rc" == 0 ]] && jq -e --arg w "$RR-review" '.worktreePath==$w and .agent.agentName=="claude"' "$FAKE_XIRP_DIR/create-2.json" >/dev/null 2>&1 \
+    && grep -qF "commit $Z round 3" <<<"$g3" && grep -qF "previous $RD/r2.md" <<<"$g3" && [[ -r "$RD/r2.md" ]] && ! grep -q 'PR' <<<"$g3"; check "a reviewer replaced with another tool opens from the template with round 3, its commit and the round 2 report in another worktree" || { printf '       %s\n' "$out" "$g3"; }
+  RM="$tmp/route-report-gone"; new_loop "$RM"; use_project "$RM"; fresh_state r14; RMD="$RM/.agent-handoff/add-export/reviews"
+  commit_in "$RM" one; hw "$RM" --role implement --status done --head HEAD; route_in "$RM"
+  mkdir -p "$RMD"; printf 'r1\n' > "$RMD/r1.md"
+  hw "$RM" --role review --status done --verdict changes-required --head HEAD --report .agent-handoff/add-export/reviews/r1.md; route_in "$RM"
+  commit_in "$RM" two; hw "$RM" --role implement --status done --head HEAD; route_in "$RM"; rm -f "$RMD/r1.md"
+  out="$(role_in "$RM" add-export review claude:opus:high --replace 2>&1)"; rc=$?
+  g="$(jq -r .goal "$FAKE_XIRP_DIR/create-2.json" 2>/dev/null)"
+  [[ "$rc" == 0 ]] && grep -qF 'round 2' <<<"$g" && grep -qF "$RMD/r1.md" <<<"$g" && grep -qF '無法取得' <<<"$g"; check "when the previous report no longer exists the prompt says it is unavailable" || { printf '       %s\n' "$out" "$g"; }
+
   [[ ! -e "$tmp/state-r1/gh-called" && ! -e "$tmp/state-r9/gh-called" ]] && ! compgen -G "$tmp/state-*/gh-called" >/dev/null; check "routing never calls gh"
 
 finish_section route

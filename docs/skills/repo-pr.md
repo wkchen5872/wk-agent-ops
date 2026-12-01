@@ -181,7 +181,8 @@ PR 說明的 `## References` 可以用 `- Closes #N` 列出這張 PR 完成的 I
 ## 相關文件
 
 - [GitHub Issue 操作指南](/docs/skills/repo-issue.md)
-- [Change Review 審查指南](/docs/skills/change-review.md)
+- [Change Design Review 設計審查指南](/docs/skills/change-design-review.md)
+- [Change Impl Review 實作審查指南](/docs/skills/change-impl-review.md)
 - [GitHub 協作整合](/docs/repo-handoff.md)
 - [本機開發四階段流程](/docs/workflow/local-development.md)
 

@@ -126,9 +126,11 @@ bash scripts/skills/install.sh --target <project-path>
 - Mirror `.claude/rules/` → `.agents/rules/`
 - 更新 managed `docs/agent-protocol.md`
 - 更新 managed `docs/repo-handoff.md` 與其流程圖；移除未修改的舊版 `scripts/github/check-identity.sh`
-- 移除三個 Skill（`openspec-commit`、`git-commit-writer`、`change-review`）未修改的舊 `references/acceptance-cases.md` 副本（題庫已移到 `tests/acceptance/`）；改過的副本與 symlink 保留並回報
-- 移除改名前的 `github-issue`／`github-pr` skill 目錄、`github-*-agent`、`github-handoff` 規則與文件中，與同一路徑出貨版本（內容與執行權限）相符的副本
-  （出貨紀錄 `scripts/skills/retired-rename-manifest.txt`）；其餘保留並回報新名稱。`roles.yaml` 或 runtime 仍寫舊名稱時只警告
+- 移除兩個 Skill（`openspec-commit`、`git-commit-writer`）未修改的舊 `references/acceptance-cases.md` 副本（題庫已移到 `tests/acceptance/`）；改過的副本與 symlink 保留並回報
+- 移除改名前的 `github-issue`／`github-pr` skill 目錄、`github-*-agent`、`github-handoff` 規則與文件，以及拆分前的 `change-review`
+  skill 目錄（含其舊題庫參考檔）中，與同一路徑出貨版本（內容與執行權限）相符的副本
+  （出貨紀錄 `scripts/skills/retired-rename-manifest.txt`）；其餘保留並回報新名稱（`change-review` 回報
+  `change-design-review` 與 `change-impl-review`）。`roles.yaml` 或 runtime 仍寫舊名稱時只警告
 
 ### 4. 本地測試（可選）
 
@@ -275,8 +277,8 @@ Issue 寫 `- Refs #N`——PR 說明在資格成立時（完成全部範圍的�
 
 - 每個入口 Skill 自足：`repo-issue`、`repo-pr` 各自持有範本、共同外框（兩份逐位元相同，
   測試會比對）、署名 trailer（與 `git-commit-writer` 三份相同）、關聯寫法、Closure 與寫入前核對；`repo-pr` 另有
-  `references/approval-records.md` 管批准紀錄；審查識別規則在 `repo-pr` 與 `change-review`
-  各一份相同的區塊。各 Skill 的 `references/examples.md` 示範同一件工作的完整生命週期。
+  `references/approval-records.md` 管批准紀錄；審查識別規則在 `repo-pr`、`change-design-review` 與
+  `change-impl-review` 各一份相同的區塊，兩個審查 skill 另有一段逐位元相同的共用區塊（`review-common`）。各 Skill 的 `references/examples.md` 示範同一件工作的完整生命週期。
 - managed `docs/repo-handoff.md` 只是整合說明：開發流程的各階段在哪些時點接上 GitHub、呼叫
   哪個 Skill；執行 Skill 不需要先讀它。是否可以開始實作由 `docs/openspec-workflow.md` 決定。
 - 目標 repo 不必指明：兩個 skill 各附一份逐位元相同的 `scripts/resolve-repo`，每次從 `git remote` 推斷

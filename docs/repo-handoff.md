@@ -25,7 +25,8 @@ GitHub 協作是選用的：沒有 Issue 或 PR，四個階段一樣能在本機
 | --- | --- | --- | --- |
 | `repo-issue` | Issue 的建立、進度留言（含暫停與轉交的摘要）與結案；工作佇列：找下一張、認領、放棄、分流、相依 | create、update、close、next、claim、release、triage、block | `.claude/skills/repo-issue/SKILL.md`、`.agents/skills/repo-issue/SKILL.md` |
 | `repo-pr` | PR 的建立（含必要的檢查、commit 與 push）、說明更新、審查／修正／交接／結案回覆、不合併的關閉、批准紀錄 | create、update、reply、close | `.claude/skills/repo-pr/SKILL.md`、`.agents/skills/repo-pr/SKILL.md` |
-| `change-review` | 一輪審查與驗收；有 PR 時經 `repo-pr reply` 發布，沒有時保存本地報告 | 依目標與目的 | `.claude/skills/change-review/SKILL.md`、`.agents/skills/change-review/SKILL.md` |
+| `change-design-review` | 實作前一輪設計審查；請求指定 PR 時審該 PR 的版本並經 `repo-pr reply` 寫回 | 依請求指定的 Change 與去向 | `.claude/skills/change-design-review/SKILL.md`、`.agents/skills/change-design-review/SKILL.md` |
+| `change-impl-review` | 實作完成後一輪 OpenSpec 驗收與程式碼品質審查；請求指定 PR 時審該 PR 的版本並經 `repo-pr reply` 寫回 | 依請求指定的 Change 與去向 | `.claude/skills/change-impl-review/SKILL.md`、`.agents/skills/change-impl-review/SKILL.md` |
 | `openspec-commit` | 封存、文件更新與 commit；獲授權時經 `repo-pr` 交付或關閉 | 依交付意圖 | `.claude/skills/openspec-commit/SKILL.md`、`.agents/skills/openspec-commit/SKILL.md` |
 
 不會自動載入 Skill 的工具，直接開啟上表的 `SKILL.md`。既有專案的 `AGENTS.md` 若仍寫著
@@ -64,8 +65,9 @@ Issue 時再加上 Issue URL。
 
 | 情況 | 操作 | 帶入 | 取回 |
 | --- | --- | --- | --- |
-| 已確認 PR | `change-review` 以 `repo-pr reply` 發布任何結論（含 pass）並回讀；結果留在 PR，只通知交接迴圈或使用者指定的接收對象 | Change、Issue 或 PR | 審查回覆 URL、Finding ID |
-| 沒有 PR、查找不明或 local-only | `change-review` 回傳並保存本地報告，不寫 GitHub | Change 或本機版本 | 本地報告與內容指紋 |
+| 請求指定 PR | `change-design-review` 或 `change-impl-review` 審該 PR 的版本，以 `repo-pr reply` 發布任何結論（含 pass）並回讀；結果留在 PR，訊息只送到請求指定的接收對象 | Change 與 PR | 審查回覆 URL、Finding ID |
+| 沒有指定 PR | 審查 skill 不查找 PR、不寫 GitHub；報告寫到請求指定的 Work Item 或路徑，沒有指定時只在回覆中交付 | Change 與版本 | 報告與（未 commit 時的）內容指紋 |
+| 交接迴圈的審查輪次 | `change-impl-review` 不讀取、不發布到 PR，報告存到 `.agent-handoff/<change-id>/reviews/` 並寫交件單 | 迴圈指令 | 交件單與報告路徑 |
 | 修正之後 | 實作者 push 後以 `repo-pr reply` 逐項回覆，再由 Reviewer 對新 head 複審 | 修正 commit 與驗證結果 | 修正回覆 URL |
 
 交接迴圈（`agent-handoff` Skill 的交件單）只在單一機器上的個人流程中運作；跨人的實作與審核以 PR 為交接媒介，
@@ -89,7 +91,7 @@ Issue 時再加上 Issue URL。
 | 交付意圖 | 操作 |
 | --- | --- |
 | 本地完成 | `openspec-commit`：archive、文件更新、commit；不寫 GitHub |
-| 成功交付（獲授權） | push → `repo-pr update` → 對最終 head 審查（`change-review`）→ `repo-pr reply` 發布準備合併的 Closure；merge 另依授權 |
+| 成功交付（獲授權） | push → `repo-pr update` → 對最終 head 審查（`change-impl-review`，請求寫明 Change、交付後的 head 與 PR）→ `repo-pr reply` 發布準備合併的 Closure；merge 另依授權 |
 | 取消或被取代（獲授權） | `repo-pr close`：先發布並回讀 Closure，再只關閉該 PR，不合併 |
 | Issue 結案 | PR 說明以 `- Closes #N` 列出的 Issue（`repo-pr` 依資格決定：完成全部範圍、合併後不需再驗收、base 是預設分支），授權合併即授權平台在合併時關閉，不另補 Issue Closure；其餘（只有 `Refs`、只做一部分、合併後還要驗收、沒有 PR）以 `repo-issue close` 依原範圍驗收後另行處理 |
 
@@ -135,7 +137,7 @@ Issue 時再加上 Issue URL。
 | 內容 | 位置 |
 | --- | --- |
 | Issue／PR 的格式、署名 trailer、關聯寫法（References、Dependencies）、寫入前核對與回讀 | `repo-issue`、`repo-pr` 的 `SKILL.md` 與 `references/` |
-| 審查識別、Finding 與報告範例 | `change-review` 的 `SKILL.md` 與 `references/` |
+| 審查識別、Finding 與報告範例 | `change-design-review`、`change-impl-review` 的 `SKILL.md` 與 `references/` |
 | 批准紀錄的格式、查找與版本核對 | `repo-pr` 的 `references/approval-records.md` |
 | 是否可以開始實作、各階段的授權與證據 | [OpenSpec Workflow](openspec-workflow.md) |
 | 驗收案例與重播方法 | wk-agent-ops 來源 repo 的 `tests/acceptance/`，不隨安裝散布 |

@@ -35,7 +35,7 @@ exit means nothing was written — read the message, fix the input, and run it a
 | Role | When | `status` |
 | --- | --- | --- |
 | `implement` | After the round's changes pass their tests and are committed locally | `done`; `blocked` when you cannot finish and need the user |
-| `review` | After the verdict is decided, the report is saved, and any PR reply's publication state is known | `done` when the result may be routed; `blocked` when publication was denied, timed out or did not read back, when the user asked for local-only or no notification, or when a local-only request conflicts with a handoff request |
+| `review` | After the verdict is decided and the report is saved in the directory the instruction names (`.agent-handoff/<change-id>/reviews/`); a loop review reads and posts to no PR | `done` when the round reached a verdict; `blocked` when it could not finish and needs the user. When the report cannot be saved, write no record |
 | `finish` | After the completion workflow reports its final stage | `done` when the requested delivery completed; `blocked` naming the stage that stopped it |
 
 A final-version review run inside the completion workflow does not write a record; its
@@ -76,10 +76,10 @@ differ — and does not switch model, provider or thinking level before writing 
 ## Example
 
 ```bash
-# Reviewer, after saving its report and confirming the PR reply:
+# Reviewer, after saving its report:
 .agents/skills/agent-handoff/scripts/handoff-write --change add-export --role review \
   --status done --verdict changes-required --head HEAD \
-  --report work-items/WI-20261120-export/reviews/codex-r02.md --note "Time zone boundary not handled"
+  --report .agent-handoff/add-export/reviews/codex-add-export-r01.md --note "Time zone boundary not handled"
 ```
 
 Resulting record `.agent-handoff/add-export/02-review.yaml`:
@@ -91,7 +91,7 @@ role: review
 status: done
 verdict: changes-required
 head: 3f2a91c0d4…
-report: work-items/WI-20261120-export/reviews/codex-r02.md
+report: .agent-handoff/add-export/reviews/codex-add-export-r01.md
 note: Time zone boundary not handled
 at: 2026-11-20T14:05:00+08:00
 ```

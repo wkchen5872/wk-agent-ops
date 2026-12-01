@@ -5,6 +5,7 @@
 # Format: "key: value" lines, at most two levels (role -> field). Values are one line.
 # Every role must set harness, model, effort, name and prompt.
 # Placeholders: {change} {head} {round} {report} {delivery} {handoff_write} {author}
+# {report} is the review report to read: for implement, the round's review; for review, the previous round's report (empty in round 1).
 # {author} becomes one sentence stating the tool and template model the role was launched with
 # (launch information; the model known at write time wins) and telling it to end GitHub replies
 # and reports with the trailer its skill defines.
@@ -32,7 +33,7 @@ review:
   model: gpt-6.1-sol
   effort: high
   name: "codex - review - {change}"
-  prompt: "$change-review {change}：這是交接迴圈第 {round} 輪的實作審查，受審版本為 commit {head}。依 agent-handoff Skill，結束時以 {handoff_write} --change {change} --role review 記錄結果。實作者由 handoff hook 通知，你不需要也不要自己傳訊；這不是排除通知，結論照常以 --status done 記錄。{author}"
+  prompt: "$change-impl-review {change}：這是交接迴圈第 {round} 輪的實作審查，受審版本為 commit {head}。報告存到 .agent-handoff/{change}/reviews/；若有上一輪報告，先讀 {report}。結束時依 agent-handoff Skill 以 {handoff_write} --change {change} --role review 記錄結果（--report 指向該報告）。實作者由 handoff hook 通知，你不要自己傳訊。{author}"
 
 # finish.delivery: pr pushes and writes to GitHub. Codex's default sandbox has no network,
 # so give a Codex finish role the profile created by scripts/handoff/install.sh:
@@ -72,5 +73,5 @@ finish:
 #   effort: high
 #   billing: subscription
 #   name: "pi - review - {change}"
-#   prompt: "/skill:change-review {change}：這是交接迴圈第 {round} 輪的實作審查，受審版本為 commit {head}。依 agent-handoff Skill，結束時以 {handoff_write} --change {change} --role review 記錄結果。實作者由 handoff hook 通知，你不需要也不要自己傳訊；這不是排除通知，結論照常以 --status done 記錄。{author}"
+#   prompt: "/skill:change-impl-review {change}：這是交接迴圈第 {round} 輪的實作審查，受審版本為 commit {head}。報告存到 .agent-handoff/{change}/reviews/；若有上一輪報告，先讀 {report}。結束時依 agent-handoff Skill 以 {handoff_write} --change {change} --role review 記錄結果（--report 指向該報告）。實作者由 handoff hook 通知，你不要自己傳訊。{author}"
 # --- end of Pi role example ---

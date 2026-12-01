@@ -52,7 +52,7 @@ timestamp: 2026-11-14T00:00:00+08:00
 
 在執行 commit 之前，請確認：
 - 規格的所有任務已透過 `openspec-apply-change` 完成。
-- 專案測試與 `openspec-verify-change` 通過（或已完成 `change-review` 取得 pass）。
+- 專案測試與 `openspec-verify-change` 通過（或已完成 `change-impl-review` 取得 pass）。
 
 ### 步驟 2：呼叫指令進行提交
 

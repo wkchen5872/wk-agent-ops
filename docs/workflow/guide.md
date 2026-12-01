@@ -158,7 +158,7 @@ $openspec-verify-change <change-id>
     ↓
 人工發布檢核：可留在本地 Review，或依授權發布到 PR
     ↓
-$change-review <change-id>：修正後另啟一輪；pass 後依授權交付
+$change-impl-review <change-id>：修正後另啟一輪；pass 後依授權交付
     ↓
 $openspec-commit <change-id>
 ```

@@ -38,7 +38,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   wrpt "$AW"; commit_in "$AW" impl; hw "$AW" --role implement --status done --head HEAD; route_in "$AW"; c="$(happ_do tab.new)"
   [[ "$(happ_opt "$c" space)" == sp1 && "$(happ_opt "$c" name)" == "codex - review - add-export" && "$(happ_opt "$c" focus)" == false \
     && "$(happ_opt "$c" argv)" == '["codex","-m","gpt-6.1-sol","-c","model_reasoning_effort=high"]' && "$(kv_get "$avl" reviewer.session)" == t2 \
-    && "$(kv_get "$avl" herdr_app.spaces)" == sp1 && "$(happ_do space.new | wc -l | tr -d ' ')" == 1 ]] && happ_opt "$c" task | grep -q 'change-review add-export' && routed "$AW" 01-implement.yaml; check "a shared reviewer opens as a tab in the loop's space with Codex's argv" || { printf '       %s\n' "$c"; cat "$AW/.agent-handoff/add-export/routing.log"; }
+    && "$(kv_get "$avl" herdr_app.spaces)" == sp1 && "$(happ_do space.new | wc -l | tr -d ' ')" == 1 ]] && happ_opt "$c" task | grep -q 'change-impl-review add-export' && routed "$AW" 01-implement.yaml; check "a shared reviewer opens as a tab in the loop's space with Codex's argv" || { printf '       %s\n' "$c"; cat "$AW/.agent-handoff/add-export/routing.log"; }
   # 3.1 messages
   hw "$AW" --role review --status done --verdict changes-required --head HEAD --report r.md; route_in "$AW"
   hc_sends | grep -q $'^t1\t.*changes-required' && routed "$AW" 02-review.yaml; check "changes-required is sent to the implementer's idle terminal and the record is processed" || { hc_sends; tail -1 "$AW/.agent-handoff/add-export/routing.log"; }
@@ -73,7 +73,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   commit_in "$NW" impl; hw "$NW" --role implement --status done --head HEAD; touch "$(HC)/no-start"; nn="$(ncount)"
   route_in "$NW"; route_in "$NW"
   [[ "$(happ_do tab.new | wc -l | tr -d ' ')" == 1 && "$(ncount)" == $((nn + 1)) && "$(kv_get "$NW/.agent-handoff/add-export/loop.yaml" reviewer.session)" == t2 ]] \
-    && grep -q 'change-review add-export' "$NW/.agent-handoff/add-export/reviewer-unconfirmed.txt" 2>/dev/null && routed "$NW" 01-implement.yaml && jt '.kind=="attention"'; check "a first prompt with no started turn is kept unconfirmed with one notice and not resent" || { cat "$NW/.agent-handoff/add-export/routing.log"; }
+    && grep -q 'change-impl-review add-export' "$NW/.agent-handoff/add-export/reviewer-unconfirmed.txt" 2>/dev/null && routed "$NW" 01-implement.yaml && jt '.kind=="attention"'; check "a first prompt with no started turn is kept unconfirmed with one notice and not resent" || { cat "$NW/.agent-handoff/add-export/routing.log"; }
   # codex-herdr-app-r01/F-04: handoff-start whose implementer prompt is not observed sends one notice and never resends
   happ_project "$tmp/happ-nostart-impl"; fresh_state a3b; touch "$(HC)/no-start"
   out="$(HANDOFF_NOTIFY="$FAKES/notify.sh" start_in "$tmp/happ-nostart-impl" add-export 2>&1)"; rc=$?

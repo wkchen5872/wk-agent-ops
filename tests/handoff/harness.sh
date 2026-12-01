@@ -24,9 +24,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   each "codex shows as Codex" "Codex" ho_harness_tool codex
   each "pi shows as Pi" "Pi" ho_harness_tool pi
 
-  each "a Claude Code skill call is /skill" "/change-review" ho_harness_skill claude change-review
-  each "a Codex skill call is \$skill" "\$change-review" ho_harness_skill codex change-review
-  each "a Pi skill call is /skill:skill" "/skill:change-review" ho_harness_skill pi change-review
+  each "a Claude Code skill call is /skill" "/change-impl-review" ho_harness_skill claude change-impl-review
+  each "a Codex skill call is \$skill" "\$change-impl-review" ho_harness_skill codex change-impl-review
+  each "a Pi skill call is /skill:skill" "/skill:change-impl-review" ho_harness_skill pi change-impl-review
 
   each "xirp gets claude's effort as effort" effort ho_harness_xirp_effort_key claude
   each "xirp gets codex's effort as reasoning_effort" reasoning_effort ho_harness_xirp_effort_key codex

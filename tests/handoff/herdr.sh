@@ -42,7 +42,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   commit_in "$QW" impl; hw "$QW" --role implement --status done --head HEAD; route_in "$QW"
   [[ "$(kv_get "$ql" reviewer.session)" == w2:p2 ]] && herdr_calls | grep -qF 'tab create --workspace w2 --cwd '"$QW"' --label codex - review - add-export --no-focus' \
     && herdr_calls | grep 'agent start' | grep -qE 'review-[a-z0-9]+ --kind codex --pane w2:p2 -- -m gpt-6.1-sol -c model_reasoning_effort=high$' \
-    && herdr_prompts | grep -q $'^w2:p2\t.*change-review add-export' && [[ "$(kv_get "$ql" herdr.workspaces)" == w2 ]] \
+    && herdr_prompts | grep -q $'^w2:p2\t.*change-impl-review add-export' && [[ "$(kv_get "$ql" herdr.workspaces)" == w2 ]] \
     && [[ "$(herdr_calls | grep -c -- "worktree open --workspace w1 --path $QW --label add-export --no-focus")" == 2 ]]; check "a shared herdr reviewer opens in a new tab of the loop's workspace with Codex's model and effort" || { herdr_calls | sed 's/^/       /'; }
   # 5.1 messages go to the recorded pane after checking it still runs the role's agent
   qc="$(git -C "$QW" rev-parse --path-format=absolute --git-common-dir)"; mkdir -p "$qc/info"; printf '/r.md\n' >> "$qc/info/exclude"; printf 'r\n' > "$QW/r.md"
@@ -70,7 +70,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   rm -f "$(HS)/not-ready"; ntab="$(herdr_calls | grep -c 'tab create')"
   (cd "$Q5W" && PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 "$ROUTE" --foreground </dev/null)
   [[ "$(herdr_calls | grep -c 'tab create')" == "$ntab" && "$(herdr_calls | grep -c 'agent start')" == 2 && -z "$(kv_get "$q5l" reviewer.pending_prompt)" ]] \
-    && herdr_prompts | grep -q $'^w2:p2\t.*change-review add-export' && routed "$Q5W" 01-implement.yaml; check "a foreground retry sends the review prompt to the same pane and marks the record processed" || { herdr_calls | sed 's/^/       /'; }
+    && herdr_prompts | grep -q $'^w2:p2\t.*change-impl-review add-export' && routed "$Q5W" 01-implement.yaml; check "a foreground retry sends the review prompt to the same pane and marks the record processed" || { herdr_calls | sed 's/^/       /'; }
   Q6="$tmp/herdr-trust-start"; herdr_project "$Q6"; fresh_state h6; touch "$(HS)/not-ready"
   out="$(start_in "$Q6" add-export 2>&1)"; rc=$?
   [[ "$rc" != 0 && "$(kv_get "$Q6-add-export/.agent-handoff/add-export/loop.yaml" implementer.pending_prompt)" == true ]] && grep -q 'w2:t1' <<<"$out" && grep -q 'handoff-start add-export' <<<"$out"; check "an implementer stopped at a dialog keeps its pane and handoff-start says to run it again" || { printf '       %s\n' "$out"; }
@@ -82,11 +82,11 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   lset "$mxl" review_template.host herdr; lset "$mxl" reviewer.herdr_session default
   hw "$MX" --role implement --status done --head HEAD; route_in "$MX"
   hw "$MX" --role review --status done --verdict changes-required --head HEAD --report r.md; route_in "$MX"
-  [[ "$(created)" == 0 && "$(kv_get "$mxl" reviewer.session)" == w1:p2 ]] && herdr_prompts | grep -q $'^w1:p2\t.*change-review' && msgs | grep -q $'^impl-1\t.*changes-required'; check "with the implementer on Xirp and the reviewer on herdr, each message goes through its receiver's host" || { msgs; herdr_calls | sed 's/^/       /'; }
+  [[ "$(created)" == 0 && "$(kv_get "$mxl" reviewer.session)" == w1:p2 ]] && herdr_prompts | grep -q $'^w1:p2\t.*change-impl-review' && msgs | grep -q $'^impl-1\t.*changes-required'; check "with the implementer on Xirp and the reviewer on herdr, each message goes through its receiver's host" || { msgs; herdr_calls | sed 's/^/       /'; }
   NX="$tmp/herdr-noxirp"; herdr_project "$NX"; fresh_state h8; start_in "$NX" add-export >/dev/null 2>&1; NXW="$NX-add-export"
   commit_in "$NXW" impl; hw "$NXW" --role implement --status done --head HEAD
   (cd "$NXW" && PATH="$(path_without xirp)" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 HANDOFF_ROUTE_WAIT=1 "$ROUTE" </dev/null)
-  routed "$NXW" 01-implement.yaml && herdr_prompts | grep -q $'^w2:p2\t.*change-review'; check "a herdr loop is routed on a machine without xirp" || { cat "$NXW/.agent-handoff/add-export/routing.log" 2>/dev/null; }
+  routed "$NXW" 01-implement.yaml && herdr_prompts | grep -q $'^w2:p2\t.*change-impl-review'; check "a herdr loop is routed on a machine without xirp" || { cat "$NXW/.agent-handoff/add-export/routing.log" 2>/dev/null; }
   # 6.1 cleanup closes what the loop opened in herdr, before it removes the worktrees
   CLEAN="$ROOT/scripts/handoff/handoff-cleanup"
   hclean() { local d="$1"; shift; (cd "$d" && PATH="$FAKES:$PATH" "$CLEAN" "$@" </dev/null); }

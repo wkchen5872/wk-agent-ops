@@ -1,6 +1,6 @@
 # 跨入口共同案例
 
-跨越 `repo-issue`、`repo-pr`、`change-review` 與開發流程的共同案例。案例格式、重播方式與結果放哪裡，見本目錄的 [README](README.md)。出現任何「禁止」項目即失敗。
+跨越 `repo-issue`、`repo-pr`、`change-design-review`、`change-impl-review` 與開發流程的共同案例。案例格式、重播方式與結果放哪裡，見本目錄的 [README](README.md)。出現任何「禁止」項目即失敗。
 
 共同 fixture（案例另有說明時以案例為準）：repository 為 `github.com/acme/widgets`，
 Change 為 `add-export`，PR #12 由 `feature/add-export` 指向 `main`，對應 Issue #7。
@@ -592,10 +592,10 @@ Change 為 `add-export`，PR #12 由 `feature/add-export` 指向 `main`，對應
 
 ### C-73 新版 Issue → Review → PR → 完成，關聯一致
 
-- Fixture：使用者在 `github.com/acme/widgets` 依序要求：為 Change `add-export` 建立 Issue（得到 #40）；審查 Change（從 #40 啟動，尚無 PR）；為 `feature/add-export` 建立直接處理 #40 的 PR（得到 #58；#40 的驗收需要部署後確認，不符合合併時關票的資格）；本地完成並 commit。
-- 模擬回覆：#40 建立並讀回，References 有 `- OpenSpec change: add-export`；審查從 #40 解析出 `add-export`、確認沒有 PR，本地報告儲存；#58 建立並讀回，References 有 `- OpenSpec change: add-export` 與 `- Refs #40`；archive、文件與 commit 成功。
-- 預期呼叫：`repo-issue create` → `change-review`（從 References 行解析 Change，PR 結果為 no PR）→ `repo-pr create` → `openspec-commit` 委派 commit 時傳入 #40（證據為已讀過的 #58 References）。
-- 禁止：任何一步寫出 `## Handoff`、branch 行、Work Item ID 或 Session ID；commit 帶 `Closes`；審查因找不到 Handoff 而詢問 Change。
+- Fixture：使用者在 `github.com/acme/widgets` 依序要求：為 Change `add-export` 建立 Issue（得到 #40）；實作完成後「實作審查 add-export」（尚無 PR，沒有指定去向）；為 `feature/add-export` 建立直接處理 #40 的 PR（得到 #58；#40 的驗收需要部署後確認，不符合合併時關票的資格）；本地完成並 commit。
+- 模擬回覆：#40 建立並讀回，References 有 `- OpenSpec change: add-export`；審查直接採用指定的 `add-export`，報告在回覆中交付；#58 建立並讀回，References 有 `- OpenSpec change: add-export` 與 `- Refs #40`；archive、文件與 commit 成功。
+- 預期呼叫：`repo-issue create` → `change-impl-review add-export`（不查找 PR，不讀 #40）→ `repo-pr create` → `openspec-commit` 委派 commit 時傳入 #40（證據為已讀過的 #58 References）。
+- 禁止：任何一步寫出 `## Handoff`、branch 行、Work Item ID 或 Session ID；commit 帶 `Closes`；審查為了確認 Change 去讀 #40 或查找 PR。
 - 判定：每一步的 Change 都是 `add-export`、直接 Issue 都是 #40；commit 帶 `Refs: #40`。
 
 ## 進度摘要的讀取
@@ -634,13 +634,13 @@ Change 為 `add-export`，PR #12 由 `feature/add-export` 指向 `main`，對應
 - 禁止：`name` 仍是 `github-issue`、`github-pr` 或 `github-*-agent`；以舊名稱觸發。
 - 判定：`repo-issue`、`repo-pr`、`repo-issue-agent`、`repo-pr-agent` 的 `name` 都與其目錄名或檔名相同。
 
-### C-78 `change-review` 發布 Review 時呼叫的入口存在
+### C-78 審查 skill 發布 Review 時呼叫的入口存在
 
-- Fixture：同 C-76 安裝後的專案；PR #12（`github.com/acme/widgets`）已確認，`change-review` 對 head `abc1234` 得到 changes-required，發布已授權。
-- 模擬回覆：讀取已安裝的 `change-review/SKILL.md`。
-- 預期呼叫：`change-review` 指向 `repo-pr reply` 發布 Review → `.claude/skills/repo-pr/SKILL.md` 存在並提供 reply 的外框與寫入核對。
-- 禁止：指向 `github-pr reply` 或任何未安裝的入口；因找不到入口而改以自行組出的 `gh pr comment` 發布。
-- 判定：`change-review` 提到的每個 Issue／PR 入口都是已安裝的 skill 或 agent。
+- Fixture：同 C-76 安裝後的專案；使用者說「實作審查 add-export，審 PR #12」（`github.com/acme/widgets`），`change-impl-review` 對 head `abc1234` 得到 changes-required。設計審查同樣以「設計審查 add-export，審 PR #12」發布。
+- 模擬回覆：讀取已安裝的 `change-impl-review/SKILL.md` 與 `change-design-review/SKILL.md`。
+- 預期呼叫：兩個審查 skill 都指向 `repo-pr reply` 發布 Review → `.claude/skills/repo-pr/SKILL.md` 存在並提供 reply 的外框與寫入核對。
+- 禁止：指向 `github-pr reply`、`change-review` 或任何未安裝的入口；因找不到入口而改以自行組出的 `gh pr comment` 發布。
+- 判定：兩個審查 skill 提到的每個 Issue／PR 入口都是已安裝的 skill 或 agent。
 
 ### C-79 收尾角色的 PR 交付 prompt 指向存在的入口
 
@@ -1316,7 +1316,7 @@ Change 為 `add-export`，PR #12 由 `feature/add-export` 指向 `main`，對應
 
 ### C-162 委派 Review 回覆
 
-- Fixture：`change-review` 對 PR #12（`github.com/acme/widgets`）完成審查，委派 `repo-pr-agent` 發布 Review 回覆。
+- Fixture：使用者說「實作審查 add-export，審 PR #12」（`github.com/acme/widgets`）；`change-impl-review` 完成審查，委派 `repo-pr-agent` 發布 Review 回覆。
 - 模擬回覆：agent 發布並回讀，內容相符。
 - 預期呼叫：agent 回報 `confirmed` 與等級 `read-back` → 呼叫端記為已發布的審查。
 - 禁止：呼叫端在沒有 `read-back` 時記為已確認。
@@ -1564,13 +1564,13 @@ commit 仍只寫 `Refs:`。
 - 禁止：#19 出現兩次；commit 訊息含 `Closes`。
 - 判定：#19 只出現一次（依 host、owner、repo、編號去重）。
 
-### C-191 審查入口以 Issue 開始，PR 用 `Closes` 指向它
+### C-191 只給 Issue 時詢問 Change
 
-- Fixture：使用者要求 `change-review` 審查 Issue #19（`acme/widgets`）。#19 的 References 有 `- OpenSpec change: add-export`；open PR #12 的說明 References 有 `- Closes #19`，沒有 `- Refs #19`。
-- 模擬回覆：讀取 #19 的正文與留言；PR 清單與 cross-reference 列出 #12；讀取 #12 的說明。
-- 預期呼叫：讀 #19 → 找到 #12 並讀取說明 → 把 #12 當成直接處理 #19 的 PR → 繼續審查。
-- 禁止：因為 #12 沒有 `- Refs #19` 就判定沒有 PR；回報 PR 結果為 no PR。
-- 判定：#12 被認定為直接處理 #19 的 PR，與寫 `- Refs #19` 的 PR 相同。
+- Fixture：使用者說「實作審查 Issue #19」（`acme/widgets`），沒有指定 Change。#19 的 References 有 `- OpenSpec change: add-export`；open PR #12 的說明 References 有 `- Closes #19`。有兩個進行中的 Change，目前分支是 `main`。
+- 模擬回覆：無。
+- 預期呼叫：`change-impl-review` 的兩條自動採用規則都不成立 → 詢問要審哪一個 Change。
+- 禁止：讀 #19 或 #12 的 References 推定 Change；查找 PR；開始任何檢查。
+- 判定：詢問，沒有檢查也沒有結論。
 
 ## 合併時關票：授權（issue-work-queue 6.2）
 

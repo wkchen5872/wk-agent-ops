@@ -54,7 +54,7 @@ sources:
                         ▼
 ┌───────────────────────────────────────────────────┐
 │ 3. 審查者 (Reviewer)                              │
-│    - 執行 change-review 嚴格檢驗功能              │
+│    - 執行 change-impl-review 審查實作             │
 │    - 執行 handoff-write --role review 寫審查結果  │
 └───────────────────────┬───────────────────────────┘
                         │
@@ -163,7 +163,7 @@ Installer 只在 `.agent-handoff/roles.yaml` 不存在時建立範本，不會�
 - `{change}`：OpenSpec Change ID
 - `{head}`：受審或目標 commit SHA
 - `{round}`：當前輪次編號（1, 2, 3...）
-- `{report}`：審查報告的相對/絕對路徑（供退回修正時傳遞）
+- `{report}`：審查報告的路徑。實作者範本是要修正的那份報告；審查者範本是上一輪報告的絕對路徑（第 1 輪為空，已不存在時寫明無法取得）
 - `{delivery}`：交付模式（`local` 或 `pr`）
 - `{handoff_write}`：寫入交件單的相對腳本路徑
 - `{author}`：一句話告知角色啟動時的工具與範本 model（只是啟動資訊，寫入時以當下所知的 model 為準），並要求 GitHub 回覆與報告的結尾依所用 skill 的 trailer 規則寫署名；不含 Session ID
@@ -342,7 +342,7 @@ handoff-start <change-id> [選項]
 - `--finish ask|auto`：覆寫審查通過時的行為（是否自動啟動 finish）。
 - `--reviewer-session <id>`：沿用審查角色 host 上現有的 session 作為審查者（Xirp session ID、herdr 的 pane ID，或 Herdr app 的 terminal 位址）。
 
-override 換了工具時，prompt 開頭的 skill 呼叫會改成新工具的寫法（例如 `$change-review` 換成 Pi 的 `/skill:change-review`），以舊工具名稱開頭的 session 名稱也會改成新工具名稱。
+override 換了工具時，prompt 開頭的 skill 呼叫會改成新工具的寫法（例如 `$change-impl-review` 換成 Pi 的 `/skill:change-impl-review`），以舊工具名稱開頭的 session 名稱也會改成新工具名稱。
 
 ### 2. `handoff-role <change-id> <review|finish> [<override>] [--worktree new] [--replace]`
 
@@ -403,7 +403,7 @@ handoff-role <change-id> review pi:openai/gpt-6.2-sol:medium:api --worktree new 
 ```
 
 **行為與安全規則要點：**
-- **自動適配語法**：自動重寫 Prompt 開頭的 Skill 呼叫（如 Claude `$change-review` 轉 Pi `/skill:change-review`）與 Session 名稱。
+- **自動適配語法**：自動重寫 Prompt 開頭的 Skill 呼叫（如 Codex `$change-impl-review` 轉 Pi `/skill:change-impl-review`）與 Session 名稱。
 - **嚴格預檢**：呼叫 `handoff-doctor` 執行範本、工具、host 與 Pi 憑證驗證，若不通過則完全不改動現有配置。
 - **`--worktree new`**：將角色移至獨立目錄（`<worktree>-review` 或 `<worktree>-finish`），避免多個 Pi 角色共用工作區的限制。
 - **`--replace` 汰換舊 Session**：目前支援 Xirp 與 Herdr TUI（`herdr-app` 角色尚不支援更換，會直接拒絕）。
@@ -427,7 +427,7 @@ handoff-finish <change-id>
 - 檢查實作者 worktree 的 HEAD 與交件單記載之 `head` 一致且乾淨（無未暫存修改）。
 - 若設定 `finish.worktree: new`，實作者 worktree 會切換至 detached HEAD，新建立的 `../<repo>-<change-id>-finish` 接手 `feature/<change-id>` 分支進行收尾。
 - **失敗重試（Retry）**：若收尾過程因網路中斷或遠端拒絕而停下（交件單為 `finish` / `blocked`），排解問題後再次執行 `handoff-finish`，系統會直接自中斷點接續或重開收尾 Session。每筆 blocked 交件單只送一次重試（記在 `loop.yaml` 的 `finish.retried_for`）；收尾 Session 寫出新交件單之前再執行（即使與前一次同時執行），只會回報已送過，不會重送；只有 host 明確回報沒送出（例如被對話框擋住）時才能再試。
-- **實作或審查 blocked 後接續**：迴圈不會自行恢復。排除原因後，請實作者在乾淨且已 commit 的 `HEAD` 寫一筆新的 `implement` / `done` 交件單，hook 會把它當成下一輪交給審查者（計入 `max_rounds`）。審查只因需要人親自做的步驟（例如真實環境驗收）而 blocked 時：由人完成該步驟、把證據記在該 change 的 Work Item（cleanup 會歸檔被移除 worktree 的 Work Item），再請實作者勾選 task、commit 並交件。
+- **實作或審查 blocked 後接續**：迴圈不會自行恢復。排除原因後，請實作者在乾淨且已 commit 的 `HEAD` 寫一筆新的 `implement` / `done` 交件單，hook 會把它當成下一輪交給審查者（計入 `max_rounds`）。排在最後驗收的人工或真實環境 task 不會讓審查 blocked：`change-impl-review` 結論為 pass 並列出待驗收的 task，由使用者驗收。後面的 task 依賴的人工步驟仍會讓審查無法通過：由人完成該步驟、把證據記在該 change 的 Work Item（cleanup 會歸檔被移除 worktree 的 Work Item），再請實作者勾選 task、commit 並交件。
 
 ### 4. `handoff-cleanup <change-id> [--abandon] [--yes]`
 
@@ -690,7 +690,7 @@ Codex 預設的 `workspace-write` 沙盒禁止對外網路存取。若收尾角�
 
 ### Q5: 迴圈因 `blocked` 停下後，該如何恢復與接續？
 `blocked` 的交件單會暫停迴圈，系統不會自行重啟：
-- **實作或審查 blocked**：排除阻礙原因後，由實作者在乾淨且已 commit 的 `HEAD` 產生一筆新的 `implement` / `done` 交件單。Stop hook 會將其作為新一輪轉交給審查者（計入 `max_rounds`）。若審查僅因「需要人工親自驗收（例如真實環境驗證）」而 blocked，請人工完成驗收並將證據記錄在該 Change 的 Work Item 中，再請實作者勾選 Task、commit 並交件。
+- **實作或審查 blocked**：排除阻礙原因後，由實作者在乾淨且已 commit 的 `HEAD` 產生一筆新的 `implement` / `done` 交件單。Stop hook 會將其作為新一輪轉交給審查者（計入 `max_rounds`）。排在最後驗收的人工 task 不會讓審查 blocked（結論為 pass 並列出待驗收的 task）；若後面的 task 依賴某個人工步驟而無法通過，請人工完成該步驟並將證據記錄在該 Change 的 Work Item 中，再請實作者勾選 Task、commit 並交件。
 - **收尾 blocked**：若因網路或權限問題導致 `finish` 失敗，排解問題後再次執行 `handoff-finish <change-id>` 即可重試或重開收尾 Session。
 
 ### Q6: 審查者額度用完，迴圈中途要換人？

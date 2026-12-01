@@ -131,7 +131,8 @@ opsx-branch <change-id>              以自選工具開啟 Session／Worktree
 | `.gitignore` 的 `/work-items/WI-*/` | 讓臨時紀錄不被 `git add -A` 暫存 |
 | `docs/repo-handoff.md`、`docs/diagrams/repo-handoff.svg` | GitHub 協作整合與示例圖：各階段接上 Issue／PR 的時點（managed，重跑 installer 會更新） |
 | `.claude/skills/repo-issue/`、`.claude/skills/repo-pr/` | Issue／PR 交接入口 skill |
-| `.claude/skills/change-review/`、`.agents/skills/change-review/` | PR 審查、修正交接與複審 skill（含報告範例、檢查清單與流程圖） |
+| `.claude/skills/change-design-review/`、`.agents/skills/change-design-review/` | 實作前的設計審查 skill（含報告範例、檢查清單與流程圖） |
+| `.claude/skills/change-impl-review/`、`.agents/skills/change-impl-review/` | 實作審查 skill：OpenSpec 驗收與程式碼品質（含報告範例、檢查清單與流程圖） |
 | `.agents/skills/repo-issue/`、`.agents/skills/repo-pr/` | 同兩個入口的跨 Provider 副本 |
 | `.claude/skills/agent-handoff/`、`.agents/skills/agent-handoff/` | 交接單 Skill 與 `handoff-write` 腳本（交接迴圈用，支援 Xirp、Herdr TUI 與 Herdr 桌面 app） |
 | `.claude/agents/repo-pr-agent.md`、`.claude/agents/repo-issue-agent.md` | 代呼叫端執行一次 PR／Issue 操作的專用 Agent（Claude Sonnet）；以呼叫端提供的 `tool` 與 `model` 寫 trailer，不加自己的紀錄 |
@@ -190,23 +191,25 @@ repository 與分支），寫入後回讀結果。預設不限制帳號；只有
 與入口的行為，不是 hook，不會攔截手動執行的指令。Claude Code、Codex 與 Antigravity 使用同樣的 Skill：前者
 另有 rule 入口，只讀 `AGENTS.md` 的工具經由 `docs/agent-protocol.md` 與整合說明找到 Skill 檔案。
 
-審查與驗收使用 `change-review` Skill：給它 Change 名稱、Issue URL／`#N` 或 PR 即可，PR 不是
-必要條件，目的預設為實作驗收（明確要求時做設計審查）。它解析 Change 與 PR、固定受審版本，
-實際調用必用的 `openspec-verify-change`、已安裝且適合的選用品質技能與專案測試。沒有 PR、
-PR 查找不明或要求 local-only 時，會回傳並依 Work Item 規範保存含內容指紋的本地報告；本地報告與 PR 回覆用
-同一份版面，結尾是審查者的 trailer。稍後要把
-本地報告發到 PR，必須先比對已保存的快照與 PR head，未驗證的差異不得承接舊 pass。已確認 PR 時，任何結論
-（含 pass）都以 `repo-pr reply` 發布並回讀，結果留在 PR。它不從貼文找實作者：不在交接迴圈時，只有呼叫時
-指定接收結果的 Session 會收到一則訊息，其餘情況回傳可轉交訊息；pass 不要求修正。每次呼叫只做一輪，不改產品程式、不
-commit／push，也不走 PR 的 create／update／close。
+審查分成兩個 Skill：實作前用 `change-design-review` 審規劃文件，實作後用 `change-impl-review` 做 OpenSpec
+驗收與程式碼品質審查。審查 skill 只負責審查與寫報告：受審的 Change、要讀的 PR、報告的去向都寫在請求裡，
+skill 不查找 PR、Work Item 或 session。沒寫 Change 時，只在只有一個進行中的 change（實作審查另可依同名分支）
+時自動採用，否則詢問。指定 PR 就是審該 PR 的版本，任何結論（含 pass）以 `repo-pr reply` 寫回並回讀；指定
+Work Item 或路徑才寫檔；只有呼叫時指定的 session 會收到訊息，審查不從貼文找實作者；都沒指定時只在回覆中交付。指定的去向失敗時如實回報，不改走
+其他去向。
+
+設計審查先確認輸入（`openspec status`、`openspec validate --strict`），再套用六種手法；設計 pass 不是人類
+批准。實作審查依序做完成度檢查（實際調用 `openspec-verify-change`）、完整測試與五種手法；排在最後驗收的
+人工或真實環境 task 不影響結論，pass 時列出由使用者驗收。兩者的 Finding 都列出同類問題的所有位置，完成
+條件寫成可逐項核對的清單。每次呼叫只做一輪，不改產品程式、不 commit／push，也不走 PR 的 create／update／close。
 
 | 工具 | 呼叫方式 |
 | --- | --- |
-| Claude Code | `/change-review`，或以自然語言要求 review PR |
-| Codex | `$change-review`，或以自然語言要求 review PR |
-| Antigravity | 從 `.agents/skills/change-review/` 載入，或以自然語言要求 |
+| Claude Code | `/change-design-review`、`/change-impl-review`，或以自然語言要求設計審查／實作審查 |
+| Codex | `$change-design-review`、`$change-impl-review`，或以自然語言要求 |
+| Antigravity | 從 `.agents/skills/change-design-review/`、`.agents/skills/change-impl-review/` 載入，或以自然語言要求 |
 
-`openspec-verify-change` 是必要驗證；`ponytail-review` 等品質審查是可選加強，未安裝時使用 Skill 內建基線。
+`ponytail-review` 等品質審查是選用的，不是固定步驟。舊的 `change-review` 由安裝程式退役（只移除未修改的副本）。
 
 ### 交接迴圈（選用）
 
@@ -225,7 +228,7 @@ hook 不用模型、不輪詢、不寫 GitHub。Xirp 是預設 host；也可在 
   全新安裝不會有它，既有 repo 的舊副本保留但不再被呼叫。runtime（`scripts/handoff/install.sh`）與專案 skill
   （`scripts/skills/install.sh`）要一起升級，先完成或結束進行中的迴圈。Codex 角色可設 `profile`；`delivery: pr` 的 Codex 收尾角色用 `handoff-net`（網路可用），其設定檔 `~/.codex/handoff-net.config.toml` 由 `scripts/handoff/install.sh` 缺少時建立。
 - 每輪退回由 hook 把報告路徑轉給實作者；達 `max_rounds`（預設 3）時停下找你。
-- `change-review` 在迴圈中改寫交件單，不自行通知實作者；`openspec-commit` 依 `finish.delivery` 交付，PR 交付時最終版 Review 審交付後的 head。
+- `change-impl-review` 在迴圈中把報告存到 `.agent-handoff/<change-id>/reviews/` 並寫交件單，不讀取也不發布到 PR，不自行通知實作者；`openspec-commit` 依 `finish.delivery` 交付，PR 交付時最終版 Review 審交付後的 head。
 
 安裝、角色範本、指令選項與排錯見 [scripts/handoff/README.md](scripts/handoff/README.md)；
 流程圖見 [交接流程](docs/diagrams/agent-handoff-loop.svg) 與 [啟動流程](docs/diagrams/agent-handoff-start.svg)。

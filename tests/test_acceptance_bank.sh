@@ -10,15 +10,15 @@ set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COMMON="$ROOT/template/common"
 BANK="$ROOT/tests/acceptance"
-SKILLS="openspec-commit repo-pr repo-issue git-commit-writer change-review"
+SKILLS="openspec-commit repo-pr repo-issue git-commit-writer change-design-review change-impl-review"
 # Skills whose retired acceptance-cases.md this step still handles. The earlier github-pr and
 # github-issue directories are judged as a whole by the rename retirement step (neutralize-repo-skills D8).
-RETIRED_SKILLS="openspec-commit git-commit-writer change-review"
+RETIRED_SKILLS="openspec-commit git-commit-writer"
 fail=0
 ok()  { printf '  ok   %s\n' "$1"; }
 bad() { printf '  FAIL %s\n' "$1"; fail=1; }
 
-ID_RE='(C|GI|GP|CR|OC|WC)-[0-9]+'
+ID_RE='(C|GI|GP|CR|CD|OC|WC)-[0-9]+'
 bank_files() { local f; for f in "$BANK/shared.md" $(for s in $SKILLS; do printf '%s ' "$BANK/$s.md"; done); do [[ -f "$f" ]] && printf '%s\n' "$f"; done; }
 # Case identifiers that head a case anywhere in the bank.
 case_ids() { bank_files | xargs grep -hoE "^### $ID_RE " 2>/dev/null | awk '{print $2}'; }
@@ -31,6 +31,10 @@ done
 for s in $SKILLS; do
   [[ -f "$BANK/$s.md" ]] && ok "tests/acceptance/$s.md exists" || bad "tests/acceptance/$s.md exists"
 done
+[[ ! -e "$BANK/change-review.md" ]] && ok "the earlier change-review bank is renamed" || bad "the earlier change-review bank is renamed"
+grep -qE '^### CD-[0-9]+ ' "$BANK/change-design-review.md" 2>/dev/null && ok "design review cases use CD-NN" || bad "design review cases use CD-NN"
+grep -qE '^### CR-[0-9]+ ' "$BANK/change-impl-review.md" 2>/dev/null && ! grep -qE '^### CD-' "$BANK/change-impl-review.md" \
+  && ok "implementation review cases keep CR-NN" || bad "implementation review cases keep CR-NN"
 
 # ── 2 Every case is complete ──────────────────────────────────────────────────
 echo "2 case fields"
@@ -43,7 +47,7 @@ missing="$(bank_files | while read -r f; do
       for (i = 1; i <= 5; i++) if (!(lab[i] in seen)) printf "%s %s lacks %s\n", file, id, lab[i]
     }
     BEGIN { lab[1]="Fixture："; lab[2]="模擬回覆："; lab[3]="預期呼叫："; lab[4]="禁止："; lab[5]="判定：" }
-    /^### (C|GI|GP|CR|OC|WC)-[0-9]+ / { flush(); id = $2; delete seen; next }
+    /^### (C|GI|GP|CR|CD|OC|WC)-[0-9]+ / { flush(); id = $2; delete seen; next }
     /^## / { flush(); id = ""; next }
     id != "" { for (i = 1; i <= 5; i++) if (index($0, "- " lab[i]) == 1) seen[lab[i]] = 1 }
     END { flush() }' "$f"
@@ -73,7 +77,7 @@ fi
 
 # ── 5 Removals are recorded ───────────────────────────────────────────────────
 echo "5 removal record"
-table="$(awk '/^## 去重對照/{f=1;next} f&&/^## /{exit} f' "$BANK/README.md" 2>/dev/null | grep -E '^\| *(C|GI|GP|CR|OC|WC)-[0-9]+')"
+table="$(awk '/^## 去重對照/{f=1;next} f&&/^## /{exit} f' "$BANK/README.md" 2>/dev/null | grep -E '^\| *(C|GI|GP|CR|CD|OC|WC)-[0-9]+')"
 [[ -n "$table" ]] && ok "README records the duplicate review" || bad "README records the duplicate review"
 while IFS='|' read -r _ cand covered result _; do
   cand="$(echo $cand)"; covered="$(echo $covered)"; result="$(echo $result)"
@@ -136,8 +140,8 @@ shipped() {                        # $1 skill, $2 newest|oldest → file content
   return 1
 }
 step_skills="$(awk -F'"' '/^RETIRED_CASE_SKILLS=/{print $2}' "$ROOT/scripts/skills/install.sh")"
-[[ "$step_skills" == "$RETIRED_SKILLS" ]] && ok "the bank retirement step lists only openspec-commit, git-commit-writer and change-review" \
-  || bad "the bank retirement step lists only openspec-commit, git-commit-writer and change-review ($step_skills)"
+[[ "$step_skills" == "$RETIRED_SKILLS" ]] && ok "the bank retirement step lists only openspec-commit and git-commit-writer" \
+  || bad "the bank retirement step lists only openspec-commit and git-commit-writer ($step_skills)"
 RETIRED_LIST="$(awk '/^RETIRED_CASE_BLOBS=\(/{f=1;next} f&&/^\)/{exit} f{print $1}' "$ROOT/scripts/skills/install.sh")"
 for s in $RETIRED_SKILLS; do
   for v in newest oldest; do
@@ -160,8 +164,8 @@ T="$(new_target)"; run_install "$T"
 for r in .claude/skills .agents/skills; do for s in $RETIRED_SKILLS; do
   mkdir -p "$T/$r/$s/references"; cp "$TMPROOT/$s.newest" "$T/$r/$s/references/acceptance-cases.md"; done; done
 cp "$TMPROOT/openspec-commit.oldest" "$T/.claude/skills/openspec-commit/references/acceptance-cases.md"
-cp "$TMPROOT/change-review.oldest" "$T/.agents/skills/change-review/references/acceptance-cases.md"
-printf 'local\n' > "$T/.claude/skills/change-review/references/notes.md"
+cp "$TMPROOT/git-commit-writer.oldest" "$T/.agents/skills/git-commit-writer/references/acceptance-cases.md"
+printf 'local\n' > "$T/.claude/skills/openspec-commit/references/notes.md"
 mkdir -p "$T/.claude/skills/third-party/references"; printf 'third\n' > "$T/.claude/skills/third-party/references/acceptance-cases.md"
 run_install "$T"
 left=0; for r in .claude/skills .agents/skills; do for s in $RETIRED_SKILLS; do
@@ -169,9 +173,9 @@ left=0; for r in .claude/skills .agents/skills; do for s in $RETIRED_SKILLS; do
 [[ "$left" == 0 ]] && ok "reinstall removes every unmodified shipped copy, newest and oldest" || bad "reinstall removes every unmodified shipped copy ($left left)"
 log_of "$T" | grep -qF 'removed retired .claude/skills/openspec-commit/references/acceptance-cases.md' \
   && ok "the removal is reported" || bad "the removal is reported"
-[[ "$(cat "$T/.claude/skills/change-review/references/notes.md" 2>/dev/null)" == local ]] \
+[[ "$(cat "$T/.claude/skills/openspec-commit/references/notes.md" 2>/dev/null)" == local ]] \
   && ok "other files beside a retired copy are untouched" || bad "other files beside a retired copy are untouched"
-[[ -d "$T/.claude/skills/change-review/references" ]] && ok "a references directory with other files stays" || bad "a references directory with other files stays"
+[[ -d "$T/.claude/skills/openspec-commit/references" ]] && ok "a references directory with other files stays" || bad "a references directory with other files stays"
 [[ ! -e "$T/.claude/skills/git-commit-writer/references" ]] \
   && ok "a references directory left empty is removed" || bad "a references directory left empty is removed"
 [[ "$(cat "$T/.claude/skills/third-party/references/acceptance-cases.md" 2>/dev/null)" == third ]] \
@@ -183,14 +187,14 @@ T="$(new_target)"; run_install "$T"
 mkdir -p "$T/.claude/skills/openspec-commit/references"
 { cat "$TMPROOT/openspec-commit.newest"; printf '\n### OC-99 本地補充\n'; } > "$T/.claude/skills/openspec-commit/references/acceptance-cases.md"
 printf 'outside\n' > "$TMPROOT/outside.md"
-mkdir -p "$T/.agents/skills/change-review/references"; ln -s "$TMPROOT/outside.md" "$T/.agents/skills/change-review/references/acceptance-cases.md"
+mkdir -p "$T/.agents/skills/git-commit-writer/references"; ln -s "$TMPROOT/outside.md" "$T/.agents/skills/git-commit-writer/references/acceptance-cases.md"
 run_install "$T"
 grep -qF 'OC-99' "$T/.claude/skills/openspec-commit/references/acceptance-cases.md" 2>/dev/null \
   && ok "a modified copy is kept" || bad "a modified copy is kept"
 log_of "$T" | grep -qF 'left .claude/skills/openspec-commit/references/acceptance-cases.md in place' \
   && ok "a kept modified copy is reported" || bad "a kept modified copy is reported"
-[[ -L "$T/.agents/skills/change-review/references/acceptance-cases.md" ]] && ok "a symlink is kept" || bad "a symlink is kept"
-log_of "$T" | grep -qF 'left .agents/skills/change-review/references/acceptance-cases.md in place' \
+[[ -L "$T/.agents/skills/git-commit-writer/references/acceptance-cases.md" ]] && ok "a symlink is kept" || bad "a symlink is kept"
+log_of "$T" | grep -qF 'left .agents/skills/git-commit-writer/references/acceptance-cases.md in place' \
   && ok "a kept symlink is reported" || bad "a kept symlink is reported"
 [[ "$(cat "$TMPROOT/outside.md")" == outside ]] && ok "a symlink target is untouched" || bad "a symlink target is untouched"
 
