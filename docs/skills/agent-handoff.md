@@ -433,6 +433,8 @@ handoff-finish <change-id>
 - 檢查實作者 worktree 的 HEAD 與交件單記載之 `head` 一致且乾淨（無未暫存修改）。
 - 若設定 `finish.worktree: new`，實作者 worktree 會切換至 detached HEAD，新建立的 `../<repo>-<change-id>-finish` 接手 `feature/<change-id>` 分支進行收尾。
 - **失敗重試（Retry）**：若收尾過程因網路中斷或遠端拒絕而停下（交件單為 `finish` / `blocked`），排解問題後再次執行 `handoff-finish`，系統會直接自中斷點接續或重開收尾 Session。每筆 blocked 交件單只送一次重試（記在 `loop.yaml` 的 `finish.retried_for`）；收尾 Session 寫出新交件單之前再執行（即使與前一次同時執行），只會回報已送過，不會重送；只有 host 明確回報沒送出（例如被對話框擋住）時才能再試。
+- **有待最後驗收的 task 時**：需要人工或真實環境驗收的 task，`change-impl-review` 會在通過的報告列為「尚待最後驗收」。收尾時照常封存，這些 task 保持未勾選並記在收尾交件單的 note；合併後由使用者驗收，再到封存的 `tasks.md` 補勾並提交。預設的收尾指令已寫明這一點，收尾者不會為此停下來詢問；其他未完成的 task 仍會讓收尾停下。
+- **已知限制**：以下情況目前沒有規則處理，使用前請留意。它們只在 PR 交付（`finish.delivery: pr`）時出現：封存後的最終版本複審沒有完成度的依據；通過的審查報告不一定涵蓋被比對的 commit；以 Git 的改名狀態判斷差異是否只是封存搬移並不可靠；skill、規則、範本的 Markdown 變更可能改變行為；經授權略過規格同步時無法判定同步結果；複審通過但報告發布失敗時不會擋住 ready-to-merge 的 Closure。另一項只在 `finish.trigger: auto` 時出現：審查通過就會開始收尾，即使報告列出還有待最後驗收的 task；要自己決定收尾時機的專案請維持預設的 `ask`。背景見 [Issue #24](https://github.com/wkchen5872/wk-agent-ops/issues/24)。
 - **實作或審查 blocked 後接續**：迴圈不會自行恢復。排除原因後，請實作者在乾淨且已 commit 的 `HEAD` 寫一筆新的 `implement` / `done` 交件單，hook 會把它當成下一輪交給審查者（計入 `max_rounds`）。排在最後驗收的人工或真實環境 task 不會讓審查 blocked：`change-impl-review` 結論為 pass 並列出待驗收的 task，由使用者驗收。後面的 task 依賴的人工步驟仍會讓審查無法通過：由人完成該步驟、把證據記在該 change 的 Work Item（cleanup 會歸檔被移除 worktree 的 Work Item），再請實作者勾選 task、commit 並交件。
 
 ### 4. `handoff-cleanup <change-id> [--abandon] [--yes]`

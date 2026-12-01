@@ -65,6 +65,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   R1="$tmp/fin-retry"; retry_loop "$R1" fin-9; use_project "$R1"; fresh_state f11
   out="$(finish_in "$R1" add-export 2>&1)"; rc=$?
   [[ "$rc" == 0 && "$(created)" == 0 ]] && msgs | grep -q '^fin-9' && msgs | grep 'fin-9' | grep -q -- '--role finish' && msgs | grep 'fin-9' | grep -q '交付方式：local'; check "a blocked finish is retried by messaging the existing finish session" || { printf '       %s\n' "$out"; }
+  msgs | grep 'fin-9' | grep -q '尚待最後驗收' && msgs | grep 'fin-9' | grep -q '保持未勾選'; check "the finish retry message keeps tasks pending final acceptance unticked without asking"
   R2="$tmp/fin-retry-gone"; retry_loop "$R2" missing-7; use_project "$R2"; fresh_state f12
   out="$(finish_in "$R2" add-export 2>&1)"; rc=$?
   [[ "$rc" == 0 && "$(created)" == 1 && "$(kv_get "$R2/.agent-handoff/add-export/loop.yaml" finish.session)" == sess-1 ]]; check "a blocked finish whose session is gone opens a new finish session" || { printf '       %s\n' "$out"; }

@@ -48,7 +48,7 @@ finish:
   model: gpt-5.6-terra
   effort: medium
   name: "codex - finish - {change}"
-  prompt: "$openspec-commit {change}。封存時若有待同步的 delta spec，直接同步主規格後封存，不需詢問。交付方式：{delivery}（local 只做本地封存、文件與 commit；pr 已授權 push、repo-pr update、以交付後的 head 做最終版 Review，通過才發 ready-to-merge Closure）。完成或中斷時依 agent-handoff Skill 以 {handoff_write} --change {change} --role finish 記錄結果。{author}"
+  prompt: "$openspec-commit {change}。封存時若有待同步的 delta spec，直接同步主規格後封存，不需詢問。未完成的 task 若都列在最新一份通過的審查報告的「尚待最後驗收」，照常封存並讓它們保持未勾選，在交件單的 note 註明，不需詢問；有其他未完成的 task 時停下來回報。交付方式：{delivery}（local 只做本地封存、文件與 commit；pr 已授權 push、repo-pr update、以交付後的 head 做最終版 Review，通過才發 ready-to-merge Closure）。完成或中斷時依 agent-handoff Skill 以 {handoff_write} --change {change} --role finish 記錄結果。{author}"
 
 # --- Pi role example ---
 # A role can run in Pi (harness: pi). A Pi role also sets provider and billing:
