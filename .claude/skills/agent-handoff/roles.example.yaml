@@ -4,7 +4,7 @@
 #
 # Format: "key: value" lines, at most two levels (role -> field). Values are one line.
 # Every role must set harness, model, effort, name and prompt.
-# Placeholders: {change} {head} {round} {report} {delivery} {handoff_write} {author}
+# Placeholders: {change} {head} {round} {report} {handoff_write} {author}
 # {report} is the review report to read: for implement, the round's review; for review, the previous round's report (empty in round 1).
 # {author} becomes one sentence stating the tool and template model the role was launched with
 # (launch information; the model known at write time wins) and telling it to end GitHub replies
@@ -35,20 +35,17 @@ review:
   name: "codex - review - {change}"
   prompt: "$change-impl-review {change}：這是交接迴圈第 {round} 輪的實作審查，受審版本為 commit {head}。報告存到 .agent-handoff/{change}/reviews/；若有上一輪報告，先讀 {report}。結束時依 agent-handoff Skill 以 {handoff_write} --change {change} --role review 記錄結果（--report 指向該報告）。實作者由 handoff hook 通知，你不要自己傳訊。{author}"
 
-# finish.delivery: pr pushes and writes to GitHub. Codex's default sandbox has no network,
-# so give a Codex finish role the profile created by scripts/handoff/install.sh:
+# A Codex role that needs network access can use the profile created by scripts/handoff/install.sh:
 #   profile: handoff-net
 # (~/.codex/handoff-net.config.toml: workspace-write sandbox with network access).
-# SSH pushes still need Codex's approval to leave the sandbox; HTTPS remotes work inside it.
 finish:
   worktree: shared
   trigger: ask
-  delivery: local
   harness: codex
   model: gpt-5.6-terra
   effort: medium
   name: "codex - finish - {change}"
-  prompt: "$openspec-commit {change}。封存時若有待同步的 delta spec，直接同步主規格後封存，不需詢問。未完成的 task 若都列在最新一份通過的審查報告的「尚待最後驗收」，照常封存並讓它們保持未勾選，在交件單的 note 註明，不需詢問；有其他未完成的 task 時停下來回報。交付方式：{delivery}（local 只做本地封存、文件與 commit；pr 已授權 push、repo-pr update、以交付後的 head 做最終版 Review，通過才發 ready-to-merge Closure）。完成或中斷時依 agent-handoff Skill 以 {handoff_write} --change {change} --role finish 記錄結果。{author}"
+  prompt: "$openspec-commit {change}。封存時若有待同步的 delta spec，直接同步主規格後封存，不需詢問。未完成的 task 若都列在最新一份通過的審查報告的「尚待最後驗收」，照常封存並讓它們保持未勾選，在交件單的 note 註明，不需詢問；有其他未完成的 task 時停下來回報。完成或中斷時依 agent-handoff Skill 以 {handoff_write} --change {change} --role finish 記錄結果。{author}"
 
 # --- Pi role example ---
 # A role can run in Pi (harness: pi). A Pi role also sets provider and billing:

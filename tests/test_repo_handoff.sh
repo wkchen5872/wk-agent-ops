@@ -1003,7 +1003,6 @@ for t in 'Issue-first' 'Change-first' '.claude/skills/repo-issue/SKILL.md' '.age
   want "$DOC" "$t" "integration guide covers '$t'"
 done
 # Every section of the old contract has a named receiver (design D2).
-CRS_MD="$COMMON/skills/change-impl-review/SKILL.md"; OCS_MD="$COMMON/skills/openspec-commit/SKILL.md"
 while IFS='|' read -r sec file term; do
   [[ -z "$sec" ]] && continue
   grep -qF -- "$term" "$ROOT/$file" 2>/dev/null && ok "receiver for $sec: $file" || bad "receiver for $sec: $file ('$term')"
@@ -1029,7 +1028,6 @@ done <<'MAP'
 §9 record check|template/common/skills/repo-pr/references/approval-records.md|git ls-files --others
 §10 stage separation|template/common/docs/openspec-workflow.md|real-data acceptance
 §10 final review scope|template/common/skills/change-impl-review/SKILL.md|## Final-version review
-§10 merged PR follow-up|template/common/skills/openspec-commit/SKILL.md|follow-up PR
 §11 description update|template/common/skills/repo-pr/SKILL.md|byte-identical
 §12 replay method|tests/acceptance/README.md|## 重播方式
 §13 removed publish|template/common/skills/repo-pr/SKILL.md|`publish` operation is removed
@@ -1150,7 +1148,6 @@ for t in 'Earlier format' 'Current format' 'Plain' 'only ever replaces an existi
   grep -qF -- "$t" <<<"$upd" && ok "PR update states '$t'" || bad "PR update states '$t'"
 done
 for id in GP-110 GP-111 GP-112 GP-113 GP-114; do grep -q "^### $id " "$PR_CASES" && ok "update case $id exists" || bad "update case $id exists"; done
-grep -q '^### OC-47 ' "$BANK/openspec-commit.md" && ok "update case OC-47 exists" || bad "update case OC-47 exists"
 echo "SPT-6 posts use the two association forms (3.4)"
 for f in "$ISSUE_SKILL/references/examples.md" "$PR_SKILL/references/examples.md"; do
   for t in '## Handoff' '- branch:' '- work-item:' '- depends-on:' 'WI-'; do
@@ -1278,11 +1275,6 @@ while IFS= read -r f; do
     installed_entry "$e" || callers_bad="$callers_bad ${f#"$NT"/}→$e"
   done < <(entry_names < "$f")
 done < <(find "$NT/.claude/skills" "$NT/.agents/skills" "$NT/.claude/agents" "$NT/.codex/agents" -type f \( -name '*.md' -o -name '*.toml' -o -name '*.yaml' \))
-for mode in pr local; do
-  while IFS= read -r e; do
-    installed_entry "$e" || callers_bad="$callers_bad ho_delivery_text($mode)→$e"
-  done < <( (source "$ROOT/scripts/handoff/lib/handoff.sh" >/dev/null 2>&1; ho_delivery_text "$mode") | entry_names)
-done
 while IFS= read -r e; do
   installed_entry "$e" || callers_bad="$callers_bad roles.example.yaml→$e"
 done < <(entry_names < "$COMMON/skills/agent-handoff/roles.example.yaml")

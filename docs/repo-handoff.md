@@ -3,7 +3,7 @@ type: Reference
 title: GitHub 協作整合
 description: 個人開發流程的四個階段在哪些時點接上 GitHub Issue／PR、呼叫哪個 Skill 的哪個操作、交接什麼資訊；貼文格式與寫入規則由各 Skill 持有。
 tags: [agents, github, workflow, openspec]
-generated: { by: claude-code/Claude Opus 5.5, at: 2026-11-14T23:51:02+08:00 }
+generated: { by: OpenAI/GPT-6, at: 2026-12-01T23:26:56+08:00 }
 ---
 
 <!-- Managed by wk-agent-ops · do not edit here — re-running install.sh overwrites this file. -->
@@ -27,7 +27,7 @@ GitHub 協作是選用的：沒有 Issue 或 PR，四個階段一樣能在本機
 | `repo-pr` | PR 的建立（含必要的檢查、commit 與 push）、說明更新、審查／修正／交接／結案回覆、不合併的關閉、批准紀錄 | create、update、reply、close | `.claude/skills/repo-pr/SKILL.md`、`.agents/skills/repo-pr/SKILL.md` |
 | `change-design-review` | 實作前一輪設計審查；請求指定 PR 時審該 PR 的版本並經 `repo-pr reply` 寫回 | 依請求指定的 Change 與去向 | `.claude/skills/change-design-review/SKILL.md`、`.agents/skills/change-design-review/SKILL.md` |
 | `change-impl-review` | 實作完成後一輪 OpenSpec 驗收與程式碼品質審查；請求指定 PR 時審該 PR 的版本並經 `repo-pr reply` 寫回 | 依請求指定的 Change 與去向 | `.claude/skills/change-impl-review/SKILL.md`、`.agents/skills/change-impl-review/SKILL.md` |
-| `openspec-commit` | 封存、文件更新與 commit；獲授權時經 `repo-pr` 交付或關閉 | 依交付意圖 | `.claude/skills/openspec-commit/SKILL.md`、`.agents/skills/openspec-commit/SKILL.md` |
+| `openspec-commit` | 本地封存與文件更新，分開提交 | 收尾一個未封存的 Change | `.claude/skills/openspec-commit/SKILL.md`、`.agents/skills/openspec-commit/SKILL.md` |
 
 不會自動載入 Skill 的工具，直接開啟上表的 `SKILL.md`。既有專案的 `AGENTS.md` 若仍寫著
 「操作 Issue／PR 前先讀本文件」，讀完本節後依對應 Skill 執行即可。
@@ -71,7 +71,7 @@ Issue 時再加上 Issue URL。
 | 修正之後 | 實作者 push 後以 `repo-pr reply` 逐項回覆，再由 Reviewer 對新 head 複審 | 修正 commit 與驗證結果 | 修正回覆 URL |
 
 交接迴圈（`agent-handoff` Skill 的交件單）只在單一機器上的個人流程中運作；跨人的實作與審核以 PR 為交接媒介，
-不延伸交件單。迴圈預設不 push、不開 PR，交給團隊時才以 `repo-pr create` 開 PR。
+不延伸交件單。需要交給團隊時，另依授權使用 `repo-pr create` 開 PR。
 
 使用交接迴圈時，Review 結束改寫 review 交件單，由 Stop hook 交接；
 發布未確認時交件單為 blocked，不轉為本地交接。PR 回覆可委派 `repo-pr-agent`，trailer 仍是審查者的工具與 model。
@@ -88,15 +88,13 @@ Issue 時再加上 Issue URL。
 
 ### 04 封存與交付
 
-| 交付意圖 | 操作 |
+`openspec-commit` 在乾淨的工作區收尾一個未封存的 Change。它同步規格並提交封存，接著依目前分支的提交更新文件，有文件變更時另建 commit。交接迴圈的 finish 角色執行相同的本地流程。
+
+| GitHub 觸點 | 另行授權的操作 |
 | --- | --- |
-| 本地完成 | `openspec-commit`：archive、文件更新、commit；不寫 GitHub |
-| 成功交付（獲授權） | push → `repo-pr update` → 對最終 head 審查（`change-impl-review`，請求寫明 Change、交付後的 head 與 PR）→ `repo-pr reply` 發布準備合併的 Closure；merge 另依授權 |
+| 交付已有 PR 的變更 | 先正常 push，再以 `repo-pr update` 說明已發布的 head。需要審查新 head 時，指定 PR 執行一般的 `change-impl-review`。需要回覆或發 Closure 時，使用 `repo-pr reply`。merge 另依授權 |
 | 取消或被取代（獲授權） | `repo-pr close`：先發布並回讀 Closure，再只關閉該 PR，不合併 |
 | Issue 結案 | PR 說明以 `- Closes #N` 列出的 Issue（`repo-pr` 依資格決定：完成全部範圍、合併後不需再驗收、base 是預設分支），授權合併即授權平台在合併時關閉，不另補 Issue Closure；其餘（只有 `Refs`、只做一部分、合併後還要驗收、沒有 PR）以 `repo-issue close` 依原範圍驗收後另行處理 |
-
-使用交接迴圈時，`openspec-commit` 依 `finish.delivery` 決定是否走成功交付；最終版 Review 審交付後的 head，
-迴圈中較早的 pass 不能代替。`repo-pr update` 與 Closure 可委派 `repo-pr-agent`，trailer 仍是收尾者的工具與 model。
 
 ## 寫入的確認
 
@@ -115,7 +113,7 @@ Issue 時再加上 Issue URL。
 
 `github-issue`、`github-pr` 已改名為 `repo-issue`、`repo-pr`（委派 agent、規則檔、本文件與圖一併改名）。已安裝舊版的專案依序：
 
-1. 確認沒有進行中的交接迴圈，先升級交接迴圈 runtime：`bash <wk-agent-ops>/scripts/handoff/install.sh`（收尾 prompt 改用 `repo-pr update`），
+1. 確認沒有進行中的交接迴圈，先升級交接迴圈 runtime：`bash <wk-agent-ops>/scripts/handoff/install.sh`，
    再在每個專案執行 `bash <wk-agent-ops>/scripts/skills/install.sh`。兩層只支援同版一起升級；runtime 仍寫 `github-pr` 時專案 installer 會警告。
 2. installer 只移除與同一路徑某個出貨版本內容、執行權限都相同的舊副本：`.claude/skills/`、`.agents/skills/` 下的 `github-issue`、`github-pr`，
    `github-issue-agent`、`github-pr-agent`，`github-handoff.md` 規則檔，以及 `docs/github-handoff.md` 與其圖。skill 目錄整個一起判斷；

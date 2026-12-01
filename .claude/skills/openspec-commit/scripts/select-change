@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export LC_ALL=C
+
+none() {
+  printf 'status=none\nreason=%s\n' "$1"
+  exit 3
+}
+
+if [[ $# -gt 1 || "${1:-}" == *$'\n'* ]]; then
+  printf 'usage: select-change [<change-id>]\n' >&2
+  exit 64
+fi
+
+root="$(git -C "${CLAUDE_PROJECT_DIR:-.}" rev-parse --show-toplevel 2>/dev/null)" || none not-git-worktree
+changes="$root/openspec/changes"
+[[ -d "$changes" ]] || none no-changes-directory
+[[ -r "$changes" && -x "$changes" ]] || none unreadable-changes-directory
+
+shopt -s nullglob dotglob
+candidates=()
+selected=""
+for directory in "$changes"/*; do
+  name="${directory##*/}"
+  [[ "$name" != archive && -d "$directory" && ! -L "$directory" ]] || continue
+  [[ "$name" != *$'\n'* ]] || none unsupported-change-name
+  candidates+=("$name")
+  if [[ "$name" == "${1:-}" ]]; then
+    selected="$name"
+  fi
+done
+
+if [[ $# -eq 1 ]]; then
+  if [[ -z "$selected" ]]; then
+    printf 'status=none\nreason=not-unarchived\nchange=%s\n' "$1"
+    exit 3
+  fi
+else
+  case "${#candidates[@]}" in
+    0) none no-unarchived-change ;;
+    1) selected="${candidates[0]}" ;;
+    *)
+      printf 'status=choose\n'
+      printf 'candidate=%s\n' "${candidates[@]}"
+      exit 3 ;;
+  esac
+fi
+
+# Disable optional index refresh writes and honor all dirty paths.
+dirty="$(git -C "$root" --no-optional-locks -c core.fsmonitor=false status --porcelain \
+  --untracked-files=all --ignore-submodules=none --no-renames)" || none git-status-failed
+if [[ -n "$dirty" ]]; then
+  printf 'status=dirty\nchange=%s\n' "$selected"
+  while IFS= read -r entry; do
+    printf 'path=%s\n' "${entry:3}"
+  done <<< "$dirty"
+  exit 3
+fi
+
+printf 'status=ok\nchange=%s\n' "$selected"

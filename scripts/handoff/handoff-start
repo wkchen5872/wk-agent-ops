@@ -67,9 +67,7 @@ git -C "$main" cat-file -e "feature/$change:openspec/changes/$change" 2>/dev/nul
   || die "no active OpenSpec change '$change' on feature/$change (commit its artifacts on that branch first)"
 
 trigger="${finish_ov:-$(kv_get "$scratch" finish.trigger 2>/dev/null || true)}"; trigger="${trigger:-ask}"
-delivery="$(kv_get "$scratch" finish.delivery 2>/dev/null || true)"; delivery="${delivery:-local}"
 [[ "$trigger" == ask || "$trigger" == auto ]] || die "finish.trigger must be ask or auto"
-[[ "$delivery" == local || "$delivery" == pr ]] || die "finish.delivery must be local or pr"
 max="$(kv_get "$scratch" max_rounds 2>/dev/null || true)"; max="${max:-3}"
 
 if [[ -n "$reviewer" ]]; then
@@ -122,7 +120,7 @@ mkdir -p "$dir"
   printf 'change: %s\nmax_rounds: %s\n' "$change" "$max"
   printf 'implementer:\n  session:\n  worktree: %s\n' "$wt"
   printf 'reviewer:\n  session: %s\n  worktree:\n' "$reviewer"
-  printf 'finish:\n  session:\n  worktree:\n  trigger: %s\n  delivery: %s\n' "$trigger" "$delivery"
+  printf 'finish:\n  session:\n  worktree:\n  trigger: %s\n' "$trigger"
 } > "$loop" || die "cannot write $loop"
 [[ -n "$owned" ]] && kv_set "$loop" implementer.pi_settings "$owned"
 # A reused herdr reviewer is known by the native session it ran when checked; a later different one is not it.
@@ -138,8 +136,8 @@ impl_host="$(ho_role_host "$loop" implementer)"
 
 why="$(ho_harness_worktree_error "$scratch" implement "$wt" "$main")" || die "$why; the implementer was not opened"
 head="$(ho_head "$wt")"
-name="$(ho_render "$(kv_get "$scratch" implement.name)" "$change" "$head" 1 "（無）" "$delivery")"
-prompt="$(ho_render "$(kv_get "$scratch" implement.prompt)" "$change" "$head" 1 "（無）" "$delivery" \
+name="$(ho_render "$(kv_get "$scratch" implement.name)" "$change" "$head" 1 "（無）")"
+prompt="$(ho_render "$(kv_get "$scratch" implement.prompt)" "$change" "$head" 1 "（無）" \
   "$(kv_get "$scratch" implement.harness)" "$(kv_get "$scratch" implement.model)")"
 id="$(ho_host_open "$impl_host" "$dir" implementer "$wt" "$name" "$prompt" "$scratch" implement)"; rc=$?
 if (( rc == 2 )); then
@@ -150,5 +148,5 @@ elif (( rc != 0 )); then
 fi
 kv_set "$loop" implementer.session "$id"
 
-printf 'Loop started for %s\n  implementer: %s (%s)\n  worktree:    %s\n  loop:        %s\n  reviewer:    %s\n  finish:      trigger %s, delivery %s\n' \
-  "$change" "$name" "$id" "$wt" "$loop" "${reviewer:-opened by the hook on the first handoff}" "$trigger" "$delivery"
+printf 'Loop started for %s\n  implementer: %s (%s)\n  worktree:    %s\n  loop:        %s\n  reviewer:    %s\n  finish:      trigger %s\n' \
+  "$change" "$name" "$id" "$wt" "$loop" "${reviewer:-opened by the hook on the first handoff}" "$trigger"

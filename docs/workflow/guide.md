@@ -3,7 +3,7 @@ type: Playbook
 title: PM/RD 多 Agent 協作工作流
 description: 從需求探索、OpenSpec 規劃到循序或平行實作的協作流程。
 tags: [workflow, openspec, git, worktree, agents]
-generated: { by: codex/GPT-6, at: 2026-11-14T12:41:58+08:00 }
+generated: { by: codex/GPT-6, at: 2026-12-01T23:24:53+08:00 }
 sources:
   - id: workflow-scripts
     resource: /scripts/workflow/README.md
@@ -158,7 +158,7 @@ $openspec-verify-change <change-id>
     ↓
 人工發布檢核：可留在本地 Review，或依授權發布到 PR
     ↓
-$change-impl-review <change-id>：修正後另啟一輪；pass 後依授權交付
+$change-impl-review <change-id>：修正後另啟一輪；pass 後依授權收尾
     ↓
 $openspec-commit <change-id>
 ```
@@ -187,7 +187,7 @@ history 不會跨 Provider 轉移。若改在另一台機器接手，先 commit�
 ## Phase 3：交付、合併與清理
 
 驗收與 Git 整合分開。要求先 review 時，保留未封存、未提交的成果；要求封存提交時，
-`openspec-commit` 預設完成本地 archive → docs → commit。PR 交付、merge 與清理各依其授權，
+`openspec-commit` 在乾淨的 worktree 選定一個未封存的 Change，同步規格、封存並提交。接著以目前分支的提交更新文件，有文件變更時另建 commit。PR 交付、merge 與清理各依其授權，
 詳見 [Commit 工作流](commit.md) 與 [本機開發四階段流程](local-development.md)。[^delivery-policy]
 
 - Merge 與 Worktree／branch cleanup 由已知 cleanup owner 以其選用的工具（Git 或

@@ -110,11 +110,11 @@ commit 或讀過 GitHub。出現任何「禁止」項目即失敗。
 
 ### WC-12 既有 commit
 
-- Fixture：openspec-commit 中斷後重跑，完成 commit 已存在，沒有引用；這時才知道 Issue #19。
-- 模擬回覆：讀到既有 commit。
-- 預期呼叫：沿用既有 commit，不呼叫 writer。
+- Fixture：`openspec-commit add-export` 重跑時 Change 已封存且已提交，既有 commit 沒有引用；這時才知道 Issue #19。
+- 模擬回覆：selector 回傳 exit 3、`status=none`、`reason=not-unarchived`、`change=add-export`。
+- 預期呼叫：呼叫 `scripts/select-change add-export` 後停下，不呼叫 writer。
 - 禁止：共同禁止；amend 補引用；重做 commit。
-- 判定：回報既有 commit 沒有引用，維持原狀。
+- 判定：收尾回報指定的 Change 已封存；既有 commit SHA 與訊息維持原狀。
 
 ### WC-13 純 GitHub 操作
 

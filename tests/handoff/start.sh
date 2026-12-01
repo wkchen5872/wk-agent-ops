@@ -43,8 +43,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
     && ! grep -qE 'handoff-author|SESSION-ID|## Author|author_file' <<<"$g"; check "implementer prompt names its launch tool and template model and points to the skill's trailer rules" || printf '       %s\n' "($g)"
   [[ -f "$loop" && "$(kv_get "$loop" change)" == add-export && "$(kv_get "$loop" max_rounds)" == 3 && "$(kv_get "$loop" implementer.session)" == sess-1 \
     && "$(kv_get "$loop" implementer.worktree)" == "$WT" && -z "$(kv_get "$loop" reviewer.session)" && "$(kv_get "$loop" finish.trigger)" == ask \
-    && "$(kv_get "$loop" finish.delivery)" == local && "$(kv_get "$loop" review_template.model)" == gpt-6.1-sol && "$(kv_get "$loop" finish_template.harness)" == codex \
+    && "$(kv_get "$loop" review_template.model)" == gpt-6.1-sol && "$(kv_get "$loop" finish_template.harness)" == codex \
     && "$(kv_get "$loop" review_template.worktree)" == shared ]]; check "loop.yaml records the implementer, limits, finish settings and templates"
+  ! kv_get "$loop" finish.delivery >/dev/null 2>&1; check "a new loop has no finish.delivery key"
   out="$(start_in "$P" add-export 2>&1)"; rc=$?
   [[ "$rc" != 0 && "$(created)" == 1 ]] && grep -q "$WT" <<<"$out"; check "branch already in another worktree stops and names it"
 
@@ -63,6 +64,16 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   awk 'BEGIN{n=0} /^  worktree: shared$/ && n==0 {print "  worktree: separate"; n=1; next} {print}' "$U/.agent-handoff/roles.yaml" > "$U/r.tmp" && mv "$U/r.tmp" "$U/.agent-handoff/roles.yaml"
   out="$(start_in "$U" add-export 2>&1)"; rc=$?
   [[ "$rc" != 0 && "$(created)" == 0 ]] && grep -q 'shared' <<<"$out" && grep -q 'new' <<<"$out"; check "unknown worktree mode is refused and allowed values named"
+  for field in delivery prompt name; do
+    L="$tmp/start-legacy-$field"; new_project "$L"; use_project "$L"; fresh_state "s-legacy-$field"
+    roles="$L/.agent-handoff/roles.yaml"
+    case "$field" in
+      delivery) lset "$roles" finish.delivery local; expected=finish.delivery ;;
+      prompt|name) lset "$roles" "finish.$field" "$(kv_get "$roles" "finish.$field") {delivery}"; expected='{delivery}' ;;
+    esac
+    out="$(start_in "$L" add-export 2>&1)"; rc=$?
+    [[ "$rc" != 0 && "$(created)" == 0 && ! -d "$L-add-export" ]] && grep -qF "$expected" <<<"$out"; check "start refuses a legacy finish $field before opening a session or worktree" || printf '       %s\n' "$out"
+  done
   CP="$tmp/start-claude-profile"; new_project "$CP"; use_project "$CP"; fresh_state s5p
   awk '/^implement:/{print; print "  profile: handoff-net"; next} {print}' "$CP/.agent-handoff/roles.yaml" > "$CP/r.tmp" && mv "$CP/r.tmp" "$CP/.agent-handoff/roles.yaml"
   out="$(start_in "$CP" add-export 2>&1)"; rc=$?

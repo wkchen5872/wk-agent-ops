@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1780" viewBox="0 0 1600 1780" role="img" aria-labelledby="title desc">
-<title id="title">OpenSpec × GitHub 協作整合（組合示例）</title><desc id="desc">搭配 OpenSpec 流程時的一種組合示例：開立規格有 Issue-first 與 Change-first 兩個入口，各階段由人明確啟動；貼文格式與寫入核對由各 Skill 持有，GitHub 使用可用的 gh 或 MCP。</desc>
+<title id="title">OpenSpec × GitHub 協作整合（組合示例）</title><desc id="desc">搭配 OpenSpec 流程時的一種組合示例：開立規格有 Issue-first 與 Change-first 兩個入口，各階段由人明確啟動；本地封存與文件分開提交，PR 交付另行授權；貼文格式與寫入核對由各 Skill 持有，GitHub 使用可用的 gh 或 MCP。</desc>
 <defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#566879"/></marker></defs>
 <style>text{font-family:Inter,"PingFang TC","Noto Sans CJK TC",sans-serif;fill:#182c40}.title{font-size:35px;font-weight:700}.sub{font-size:21px;fill:#53677b}.heading{font-size:25px;font-weight:650}.body{font-size:22px}.note{font-size:20px;fill:#53677b}.box{fill:white;stroke:#96aabd;stroke-width:2}.blue{fill:#ecf5ff;stroke:#5481bd;stroke-width:2}.gold{fill:#fff6df;stroke:#ae8733;stroke-width:2}.green{fill:#eaf7f0;stroke:#5c9273;stroke-width:2}.line{fill:none;stroke:#566879;stroke-width:2.5;marker-end:url(#arrow)}.dash{fill:none;stroke:#8194a7;stroke-width:2;stroke-dasharray:7 6}.plain{fill:none;stroke:#566879;stroke-width:2.5}</style>
 <rect width="1600" height="1780" fill="#f5f8fb"/>
@@ -47,15 +47,16 @@
 <text x="104" y="1226" class="body">需修正時逐項回覆、新 head，再明確複審</text>
 <path d="M505 1242 V1282" class="line"/>
 <rect x="80" y="1282" width="850" height="118" rx="16" class="box"/>
-<text x="104" y="1320" class="heading">08　交付整理後，複審最終 head</text>
-<text x="104" y="1354" class="body">授權 archive／doc／commit／push → update → 新 head 複審</text>
-<text x="104" y="1384" class="body">merge、deploy、真實資料驗收分開；等待時 Issue 不關閉</text>
+<text x="104" y="1320" class="heading">08　openspec-commit 本地收尾</text>
+<text x="104" y="1354" class="body">選定未封存的 Change，確認工作區乾淨，同步規格並封存</text>
+<text x="104" y="1384" class="body">提交封存 → 依目前分支更新文件 → 有變更時另建 commit</text>
 <path d="M505 1400 V1440" class="line"/>
 <rect x="80" y="1440" width="850" height="165" rx="16" class="green"/>
-<text x="104" y="1478" class="heading">09　依結果交接或獨立結案</text>
-<text x="104" y="1512" class="note">成功：reply Closure，等待授權 merge；取消或被取代：PR close</text>
-<text x="104" y="1542" class="note">close：Closure 回讀 → 再核對版本／事件 → 關閉 → 回讀 state</text>
-<text x="104" y="1572" class="note">Issue：說明寫 Closes 的隨合併關閉；其餘另行驗收，repo-issue close</text>
+<text x="104" y="1478" class="heading">09　依授權交付或獨立結案</text>
+<text x="104" y="1508" class="note">交付既有 PR：另行 push，再用 repo-pr update 更新說明</text>
+<text x="104" y="1534" class="note">新 head 視需求另審；Closure 用 repo-pr reply，merge 另依授權</text>
+<text x="104" y="1560" class="note">取消或被取代：repo-pr close，先發布並回讀 Closure 再關閉</text>
+<text x="104" y="1586" class="note">Issue：說明寫 Closes 的隨合併關閉；其餘另行驗收，repo-issue close</text>
 <rect x="1050" y="176" width="470" height="140" rx="16" class="blue"/>
 <text x="1074" y="214" class="heading">Issue 是工作入口</text>
 <text x="1074" y="248" class="body">正文說明工作，迭代記在留言</text>

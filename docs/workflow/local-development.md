@@ -3,7 +3,7 @@ type: Playbook
 title: 本機開發四階段流程
 description: 使用者確認的本機開發流程：開立規格、實作與發布、Review 與修正交接、封存與交付；各階段的呼叫、人工檢核點、停止條件與交接產物。
 tags: [workflow, openspec, github, local-development]
-generated: { by: Codex/GPT-6.1-Sol, at: 2026-11-14T17:10:35+08:00 }
+generated: { by: codex/GPT-6, at: 2026-12-01T23:24:53+08:00 }
 sources:
   - id: review-skill
     resource: /template/common/skills/change-impl-review/SKILL.md
@@ -17,9 +17,6 @@ sources:
   - id: github-contract
     resource: /docs/repo-handoff.md
     title: GitHub 協作整合
-  - id: delivery-design
-    resource: /openspec/changes/archive/2026-11-14-extend-openspec-commit-delivery/design.md
-    title: Commit 交付擴充設計
 ---
 
 # 本機開發四階段流程
@@ -47,7 +44,7 @@ GitHub Issue／PR 的格式、寫入前核對與結案規則在 `repo-issue`、`
 | **01 開立規格** | 釐清需求，建立分支與規格 | `opsx-branch`, `openspec-ff-change` | 規格 artifacts, `feature/<change-id>` |
 | **02 實作與發布** | 依規格 TDD 實作並驗證功能 | `openspec-apply-change`, `openspec-verify-change`, `repo-pr create` | 完成之代碼、測試通過證據、Draft PR（選用） |
 | **03 Review 與修正交接** | 驗收功能品質，產出結論 | `change-impl-review`, `repo-pr reply` | 審查結論（pass / changes-required / blocked） |
-| **04 封存與交付** | 封存規格、同步文件、提交並交付 | `openspec-commit` | 封存目錄、同步文件、Conventional Commit、交付 PR（選用） |
+| **04 封存與交付** | 封存 Change 並提交封存與文件 | `openspec-commit` | 封存 commit、文件 commit（有文件變更時） |
 
 每張圖只保留 SVG 原稿。
 
@@ -136,30 +133,24 @@ changes-required 由 hook 把報告路徑轉給實作者，達輪數上限或 bl
 
 ![04 封存與交付](../diagrams/local-development-finish.svg)
 
-由 [`openspec-commit`](commit.md) 執行。
+在實作已提交的工作區執行 [`openspec-commit`](commit.md)。確認工作區乾淨，收尾期間只讓一個寫入者操作。
 
-**本地完成（預設）**：`openspec-archive-change` → `doc-updater` → `git-commit-writer`。只要求本地完成時，即使有 PR，也不會 push、建立 PR、merge 或 close。沒有 PR 也不影響本地 commit。[^commit-skill]
+1. 選定一個未封存的 Change。
+2. 檢查工作區沒有未提交的變更。
+3. 同步主規格並封存。
+4. 以 `git-commit-writer` 提交封存。
+5. 以 `doc-updater --branch <目前分支>` 更新文件，並提供封存路徑。
+6. 有文件變更時，用第二個 commit 提交。[^commit-skill]
 
-**成功交付（需授權）**，依序執行：
-
-1. 正常 push，並讀回 remote head。
-2. 以 `repo-pr update` 說明這個版本。
-3. 確認最終 head 有 Review 證據。封存與文件 commit 會產生新 head，舊 pass 不涵蓋它。
-4. 以 `repo-pr reply` 發布 Closure，內容寫明 ready for an authorized merge。
-
-若最終 head 已有相符的 pass，可沿用該份證據；需要新一輪 Review 時，須有該輪審查／驗收授權。
-缺少授權或結果為 changes-required／blocked 時，停在 Closure 之前。merge 另依授權處理，本流程不執行。[^delivery-design]
-
-**取消或被取代（需明確授權與理由）**：委派 `repo-pr close`。它會先發布並回讀 Closure，再關閉該 PR。放棄的成果不 push，關聯的 Issue、依賴與分支都維持原狀。
+**GitHub 交付**依當次授權另行處理。要更新既有 PR，先正常 push，再用 `repo-pr update` 更新說明。對新 head 有審查需求時，指定 PR 執行一般的 PR 審查。取消或被取代時，依授權使用 `repo-pr close`；merge 也各依授權。[^github-contract]
 
 **Issue**：PR 完成票的全部範圍、合併後不需再驗收、base 是預設分支時，`repo-pr` 在說明的 References 寫 `- Closes #N`，
 授權合併就是授權平台在合併時關票，不另補 Issue Closure。其餘情況（只做一部分、合併後還要驗收、沒有 PR）說明寫 `Refs #N`，
 依原範圍驗收後以 `repo-issue close` 另行結案。`Closes` 只出現在 PR 說明；Issue 貼文、PR 回覆與 commit 仍只用 `Refs`，任何地方都不用 `Fixes`。[^github-contract]
 
-**交接迴圈中的收尾**：pass 後預設通知你執行 `handoff-finish`，它確認 pass 對應實作者 worktree 目前乾淨的 HEAD 才開收尾 Session；
-`openspec-commit` 依 `finish.delivery` 決定本地完成或 PR 交付，PR 交付時以交付後的 head 做最終版 Review，結束時寫 finish 交件單。
+**交接迴圈中的收尾**。pass 後預設通知你執行 `handoff-finish`。它確認 pass 對應實作者 worktree 目前乾淨的 HEAD，再開收尾 Session。六步走完寫 `finish/done`，中途停下寫 `finish/blocked` 並指出停點。
 
-**中斷接續**：依 archive 路徑、Git history、remote head 與 PR 留言判斷已完成的部分，只補缺少且已授權的步驟，不重複 commit，也不重貼已確認的摘要。細節見 [OpenSpec Commit Workflow](commit.md)。
+**收尾停下**。Change 未封存時，處理原因並恢復乾淨工作區後可重試。已封存時，依回報的封存路徑、已有的 commit 及工作區狀態手動補完。若文件步驟停下，保留封存 commit，再以明確範圍更新及提交文件。細節見 [OpenSpec Commit Workflow](commit.md) 與[交接迴圈收尾](../skills/agent-handoff.md#3-handoff-finish-change-id)。
 
 ## 不在本流程內
 
@@ -170,10 +161,8 @@ changes-required 由 hook 把報告路徑轉給實作者，達輪數上限或 bl
 ## 來源與驗收範圍
 
 - Review 的現行規則見 `change-design-review` 與 `change-impl-review`；報告去向、迴圈輪次與後補 PR 的版本核對以這兩個 Skill 為準。
-- Commit 交付擴充的完成 tasks 與驗收範圍見 [archive tasks](../../openspec/changes/archive/2026-11-14-extend-openspec-commit-delivery/tasks.md)。
 - 圖稿索引與維護位置見 [正式圖稿索引](../diagrams/README.md)。
 
 [^review-skill]: [Change Impl Review 來源](../../template/common/skills/change-impl-review/SKILL.md)；設計審查見 [Change Design Review 來源](../../template/common/skills/change-design-review/SKILL.md)。
 [^commit-skill]: [OpenSpec Commit 來源](../../template/common/skills/openspec-commit/SKILL.md)。
 [^github-contract]: [GitHub 協作整合](../repo-handoff.md)；貼文格式與關聯規則在 `repo-issue`、`repo-pr` Skill。
-[^delivery-design]: [Commit 交付擴充設計](../../openspec/changes/archive/2026-11-14-extend-openspec-commit-delivery/design.md)；實作與本地驗證狀態以對應 archive 與驗證紀錄為準。

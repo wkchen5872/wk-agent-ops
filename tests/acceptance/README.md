@@ -11,7 +11,7 @@
 | [repo-pr.md](repo-pr.md) | `repo-pr` 的 create、update、reply、close | `GP-NN` |
 | [change-design-review.md](change-design-review.md) | `change-design-review` 的輸入確認、六種手法、結論與批准、來源與去向 | `CD-NN` |
 | [change-impl-review.md](change-impl-review.md) | `change-impl-review` 的版本、依序檢查、最後驗收、設計缺口、發布、交接與迴圈輪次 | `CR-NN` |
-| [openspec-commit.md](openspec-commit.md) | `openspec-commit` 的本地完成、交付、放棄與恢復 | `OC-NN` |
+| [openspec-commit.md](openspec-commit.md) | `openspec-commit` 的六步本機收尾與各步停點 | `OC-NN` |
 | [git-commit-writer.md](git-commit-writer.md) | `git-commit-writer` 的 commit 範圍與 GitHub 引用 | `WC-NN` |
 | [doc-updater.md](doc-updater.md) | `doc-updater` 的範圍、文件選擇、寫入檢查與代理入口 | `DU-NN` |
 
@@ -61,7 +61,6 @@
 | 候選 | 比對對象 | 結果 | 依據 |
 | --- | --- | --- | --- |
 | C-16 | CR-42 | 保留 | 準則 2：CR-42 沒有 C-16 的「重新 archive」「建立空 commit」兩項禁止。準則 3：C-17 以「同 C-16」沿用其 Fixture 與預期呼叫 |
-| C-18 | OC-16 | 保留 | 準則 2：OC-16 的禁止只有「宣稱已審查」，沒有 C-18 的「宣稱已合併」。情境也不同：C-18 是一般交付整理，OC-16 先經過 openspec-commit 的本地三步 |
 | C-05 | CR-08 | 保留 | 準則 2：CR-08 沒有 C-05 的「在報告或輸出中寫入 token 或認證設定」 |
 | C-20 | CR-15 | 保留 | 準則 1：C-20 是 Issue 留言，CR-15 是 PR 審查回覆，屬於不同入口。準則 2：CR-15 沒有「擴大授權範圍」 |
 | C-21 | GI-15 | 保留 | 準則 1：C-21 的判定另要求回報缺少的權限。準則 2：GI-15 沒有「換帳號」，換工具的禁止也只限 MCP |

@@ -28,7 +28,17 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
   # handoff-doctor
   out="$(doctor_in "$D" 2>&1)"; rc=$?
-  [[ "$rc" == 0 ]] && grep -q '^ok role implement' <<<"$out" && grep -q '^ok role review' <<<"$out" && grep -q '^ok role finish' <<<"$out"; check "handoff-doctor checks the three roles of roles.yaml" || { printf '       %s\n' "$out"; }
+  [[ "$rc" == 0 ]] && grep -q '^ok role implement' <<<"$out" && grep -q '^ok role review' <<<"$out" && grep -q '^ok role finish' <<<"$out"; check "handoff-doctor passes all three roles from the example roles.yaml" || { printf '       %s\n' "$out"; }
+  cp "$DR" "$tmp/doctor-example.yaml"
+  for field in delivery prompt; do
+    case "$field" in
+      delivery) lset "$DR" finish.delivery pr; expected=finish.delivery ;;
+      prompt) lset "$DR" finish.prompt "$(kv_get "$DR" finish.prompt) {delivery}"; expected='{delivery}' ;;
+    esac
+    out="$(doctor_in "$D" 2>&1)"; rc=$?
+    [[ "$rc" != 0 ]] && grep '^fail role finish:' <<<"$out" | grep -qF "$expected"; check "doctor fails the finish role with a legacy $field" || printf '       %s\n' "$out"
+    cp "$tmp/doctor-example.yaml" "$DR"
+  done
   out="$(PF_PATH="$(path_without codex)" doctor_in "$D" 2>&1)"; rc=$?
   [[ "$rc" != 0 ]] && grep -q '^fail harness .*review.*codex' <<<"$out"; check "handoff-doctor exits non-zero on a failed check" || { printf '       %s\n' "$out"; }
   start_in "$D" add-export >/dev/null 2>&1; DA="$D-add-export"; commit_in "$DA" impl; hw "$DA" --role implement --status done --head HEAD

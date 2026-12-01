@@ -1,111 +1,49 @@
 ---
 type: Playbook
 title: OpenSpec Commit 操作指南
-description: 使用 openspec-commit 技能一次完成 Change 封存、文件同步、Git 提交與遠端交付。
-tags: [skills, openspec, git, commit, handoff]
-timestamp: 2026-11-14T00:00:00+08:00
+description: 在乾淨的工作區封存一個 OpenSpec Change，分開提交封存與文件。
+tags: [skills, openspec, git, commit]
+generated: { by: codex/GPT-6, at: 2026-12-01T23:24:53+08:00 }
+sources:
+  - id: commit-skill
+    resource: /template/common/skills/openspec-commit/SKILL.md
+    title: OpenSpec Commit
 ---
 
 # OpenSpec Commit 操作指南
 
-`openspec-commit` 是一個高效率的收尾協調工具。當功能實作完成且驗收通過後，它負責自動串接**封存規格**、**更新說明文件**與**建立標準 Git Commit**；若已取得授權，還能一併將成果交付至遠端 PR。
+`openspec-commit` 在本機完成一個 OpenSpec Change 的封存與文件更新。有文件變更時，封存與文件各有一個 commit。[^commit-skill]
 
-詳細設計架構可參考工作流文件：[OpenSpec Commit 工作流程](/docs/workflow/commit.md)。
+## 在 Change 的工作區收尾
 
----
+1. 在 Change 的 Git worktree 根目錄啟動 Agent。確認實作與適用的驗證已完成，實作也已提交。執行 `git status --short`，預期沒有輸出。收尾期間讓同一個 worktree 只有一個寫入者。
+2. 輸入工具對應的命令。以實際 Change ID 替換 `<change-id>`。
 
-## 協調運作流程
+   | 工具 | 輸入 |
+   | --- | --- |
+   | Claude Code | `/opsx:commit <change-id>` |
+   | Antigravity | `/opsx-commit <change-id>` |
+   | Codex | `執行 openspec-commit <change-id>` |
 
-```text
-               ┌────────────────────────┐
-               │  呼叫 openspec-commit  │
-               └───────────┬────────────┘
-                           │
-                           ▼
-           【步驟 1：openspec-archive-change】
-           封存 change 目錄至 archive/
-           同步更新主要 specs
-                           │
-                           ▼
-                【步驟 2：doc-updater】
-           自動分析變更並更新 docs/ 與 README
-           文件改動留在工作區與變更一同提交
-                           │
-                           ▼
-             【步驟 3：git-commit-writer】
-           自動暫存變更、分析 diff
-           產生 Conventional Commit 並完成提交
-                           │
-             ┌─────────────┴─────────────┐
-             ▼                           ▼
-       [本地完成 (預設)]             [授權遠端交付]
-       完成 commit 即停止           1. 正常 push 到遠端
-       不推送 remote、不改動 PR     2. 以 repo-pr update 更新說明
-                                    3. 發布最終 Closure 留言
-```
+   省略名稱時，只有一個未封存的 Change 就會選用它。有多個時，從回報的候選清單選一個，再指定名稱執行。
 
----
+3. 檢視回報中的封存路徑、規格同步結果與封存 commit SHA。文件步驟以目前分支相對 base 的提交為範圍。有文件變更時，另有文件 commit SHA。用 `git show --name-status --format= <sha>` 核對每個 commit 的完整 repo 相對路徑。[^commit-skill]
 
-## 新人 Step-by-Step 使用教學
+若要處理 PR 或 Issue，另依授權使用 [GitHub 協作整合](../repo-handoff.md) 的入口。
 
-### 步驟 1：確認功能已實作並驗證
+## 收尾停下時怎麼辦
 
-在執行 commit 之前，請確認：
-- 規格的所有任務已透過 `openspec-apply-change` 完成。
-- 專案測試與 `openspec-verify-change` 通過（或已完成 `change-impl-review` 取得 pass）。
+- **工作區有未提交變更**。依回報確認各檔案的用途，處理完並確認工作區乾淨後，再執行收尾。
+- **封存已搬移，封存 commit 尚未建立**。檢視主規格與封存目錄，手動提交封存。接著依回報的提交範圍更新文件。
+- **封存已提交，文件未更新**。保留封存 commit。若工作區已有部分文件變更，先檢視並處理。依回報在同一 worktree 執行 `doc-updater --range <A>..<B>`，將 `<A>`、`<B>` 換成涵蓋實作和封存的 Git refs。檢視結果後提交文件變更。這個範圍也會排除 merge commit。
+- **文件 commit 失敗**。先用 `git status` 與 `git log -1` 確認實際狀態。若文件仍留在工作區，檢視後手動提交。若結果仍不明，保留現況供判斷。
 
-### 步驟 2：呼叫指令進行提交
-
-依據你使用的 AI 工具，輸入對應指令：
-
-- **在 Claude Code 中**：
-  ```text
-  /opsx:commit
-  ```
-  （若有多個 change 可加上名稱：`/opsx:commit <change-id>`）
-- **在 Antigravity 中**：
-  ```text
-  /opsx-commit
-  ```
-- **在 Codex 中**：
-  直接輸入指令：
-  ```text
-  執行 openspec-commit
-  ```
-
-### 步驟 3：檢視自動化執行過程
-
-工具會自動依序完成：
-1. **Archive**：將 `openspec/changes/<change-id>/` 搬移到 `openspec/changes/archive/`，並確認規格同步狀態。
-2. **Docs Update**：比對實際完成的程式碼差異，就地更新相關說明文件（例如 `docs/`、`README.md`、`AGENTS.md`）。
-3. **Commit**：將所有變更（含程式碼、文件、封存規格）打包成一個符合規範的 Conventional Commit，並附帶相關 Issue 引用與 AI 協作標籤。
-
-### 步驟 4：選用的遠端交付（需授權）
-
-若此 Change 在遠端已有對應的 PR，且你希望一鍵交付到 PR：
-
-```text
-/opsx:commit 並交付到 PR
-```
-
-此時工具會在本地 commit 完成後：
-1. 正常推送到遠端分支。
-2. 呼叫 `repo-pr update` 說明最新交付內容。
-3. 確認最終 HEAD 的審查狀態，並發表 Closure 結案留言。
-
----
-
-## 異常與中斷復原
-
-若流程在半途（例如 pre-commit hook 失敗或網路斷線）中斷：
-- **不必重新來過**：再次執行 `/opsx:commit`，工具會自動從工作區殘留的 `archive/` 目錄作為起點 resume，繼續完成尚未完成的文件更新或 commit。
-- **不會產生重複 commit**：若 commit 已建立但遠端推送失敗，工具會自動以既有 commit hash 補做 push，絕不重複建立多餘的 commit。
-
----
+封存後由使用者接手剩餘步驟。要確認「沒有文件影響」、「有文件需要更新但未更新」及各停點的差異，見 [OpenSpec Commit 工作流程](../workflow/commit.md)。[^commit-skill]
 
 ## 相關文件
 
-- [Git Commit Writer 使用手冊](/docs/skills/git-commit-writer.md)
-- [Doc Updater 使用手冊](/docs/skills/doc-updater.md)
-- [OpenSpec Commit 工作流程架構](/docs/workflow/commit.md)
-- [本機開發四階段流程 — 04 封存與交付](/docs/workflow/local-development.md#04-封存與交付)
+- [Git Commit Writer 使用手冊](git-commit-writer.md)
+- [Doc Updater 使用手冊](doc-updater.md)
+- [本機開發四階段流程中的封存與交付](../workflow/local-development.md#04-封存與交付)
+
+[^commit-skill]: [OpenSpec Commit 來源](../../template/common/skills/openspec-commit/SKILL.md)。

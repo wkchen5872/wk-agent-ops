@@ -42,6 +42,9 @@ esac
 
 dir="$(ho_find_loop_dir "$change")" || die "no loop for '$change' in this repository's worktrees"
 loop="$dir/loop.yaml" tsec="${role}_template"
+if [[ "$role" == finish ]]; then
+  why="$(ho_legacy_delivery_check "$loop" 2>&1)" || die "$why"
+fi
 old="$(kv_get "$loop" "$key.session" 2>/dev/null || true)"
 (( replace )) || [[ -z "$old" ]] || die "the $role session is already open ($old); add --replace to delete it and use the new role in its place"
 rec="$(ho_newest_in_loop "$dir")" || rec=""

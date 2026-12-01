@@ -1,127 +1,51 @@
 # openspec-commit 範例
 
-這裡示範 SKILL 的 Stage outcomes 回報與成功交付 Closure 的寫法。PR 留言的格式由發布它的
-`repo-pr` Skill 提供，本檔不另定格式。
+Change 為 `add-export`，封存至 `openspec/changes/archive/2026-11-14-add-export`。
+下列 commit 識別碼用於示意。
 
-案例中的 repo、編號、SHA、URL 與 Session 全部虛構；共同情境為 Change `add-export`、
-分支 `feature/add-export`、PR #12、Issue #7。
+## 封存與文件分開提交
 
-## 本地完成，有 PR 但未授權交付
+| 步驟 | 結果 |
+| --- | --- |
+| 1. 選定 Change | `add-export` |
+| 2. 檢查工作區 | 乾淨 |
+| 3. 封存 | `openspec/changes/archive/2026-11-14-add-export`，已同步主規格，無警告 |
+| 4. 提交封存 | `a1` |
+| 5. 更新文件 | `--branch feature/add-export`，base 為 `main`。檢視三個 commit（`i1`、`i2`、`a1`），更新兩份指南。排除 merge commit `m1`，未檢視該 merge 帶進的變更。略過 `docs/agent-protocol.md`，需更新 managed 來源 |
+| 6. 提交文件 | `d1` |
 
-來源：使用者說「把 add-export 收尾」。PR #12 存在，但這次沒有提到 push 或 PR。
+封存 commit `a1` 包含以下路徑。
 
-```text
-✅ Feature committed
+- `openspec/specs/export/spec.md`
+- `openspec/changes/add-export/proposal.md` → `openspec/changes/archive/2026-11-14-add-export/proposal.md`
 
-📦 Archive: openspec/changes/archive/2026-11-14-add-export
-   Specs:   synced
-   Warnings: None
+文件 commit `d1` 包含以下路徑。
 
-📝 Docs:
-   README.md
+- `docs/a/guide.md`
+- `docs/b/very/long/path/guide.md`
 
-💾 Commit: c7 feat(add-export): add CSV export
+## 在 base 分支上停在文件步驟
 
-🌐 Remote: pending — PR #12 exists; push, PR update, final review and Closure
-   need their own authorization
-```
+| 步驟 | 結果 |
+| --- | --- |
+| 1. 選定 Change | `add-export` |
+| 2. 檢查工作區 | 乾淨 |
+| 3. 封存 | `openspec/changes/archive/2026-11-14-add-export`，已同步主規格，無警告 |
+| 4. 提交封存 | `a1` |
+| 5. 更新文件 | 文件未更新。`--branch main` 相對預設 base `main` 沒有 commit，工作區乾淨 |
+| 6. 提交文件 | 未執行 |
 
-## 成功交付的 Stage outcomes
+封存 commit `a1` 包含以下路徑。
 
-來源：使用者授權發布到 PR #12，要求最終版本有 Review，再發結案摘要等待 merge。
+- `openspec/specs/export/spec.md`
+- `openspec/changes/add-export/proposal.md` → `openspec/changes/archive/2026-11-14-add-export/proposal.md`
 
-```text
-## Stage outcomes
+若 `b0` 是第一個實作 commit 的 parent，可手動執行 `doc-updater --range b0..a1`，
+並傳入 `archive_path=openspec/changes/archive/2026-11-14-add-export`。這個範圍也會排除
+merge commit 帶進的變更。檢視文件 diff 後，再提交需要保留的文件變更。
 
-| Stage | Result |
-|---|---|
-| archive | openspec/changes/archive/2026-11-14-add-export, synced, no warnings |
-| docs | README.md |
-| commit | c7 feat(add-export): add CSV export |
-| push | remote head read back c7 |
-| PR update | read back; describes c7 |
-| final review | pass at c7 — https://github.com/acme/widgets/pull/12#issuecomment-50 |
-| Closure | https://github.com/acme/widgets/pull/12#issuecomment-51 (read back) |
-| close | not requested — success ends at ready-to-merge |
+## 已檢視且沒有文件影響
 
-Not performed: merge, deployment, Issue #7 acceptance.
-```
-
-Closure 回覆（經 `repo-pr reply` 發布並回讀）：
-
-```markdown
-## Closure
-
-### Outcome
-已發布並審查的最終版本為 `c7`，ready for an authorized merge；尚未合併。
-
-### Delivered
-完成 CSV 匯出，archive 與規格同步，README 更新。
-
-### Verification
-`c7` 的最終 Review 為 pass：https://github.com/acme/widgets/pull/12#issuecomment-50。
-
-### Remaining work
-原範圍內沒有未完成項目。Issue #7 的驗收與結案另行處理。
-
-## Next actions
-
-負責人依授權合併 PR #12，再核對 Issue #7 的完成條件。
-
-Co-Authored-By: Claude Code <noreply@anthropic.com>
-AI-Assisted-By: Claude Opus 5.5
-```
-
-## commit 後 push 失敗，再接續
-
-來源：第一輪 push 因認證失敗中斷；使用者修好後要求繼續。
-
-第一輪：
-
-```text
-| commit | c7 feat(add-export): add CSV export |
-| push | rejected — "Authentication failed"; remote head still c6 |
-| PR update | not performed — waits for push |
-| final review | not performed |
-| Closure | not performed |
-```
-
-第二輪先以 `git log -1 --format=%H -- openspec/changes/archive/2026-11-14-add-export/`
-確認 `c7`，不再 archive 或 commit：
-
-```text
-| archive | reused — committed in c7 |
-| commit | existing commit reused (c7) |
-| push | remote head read back c7 |
-| PR update | read back; describes c7 |
-```
-
-## Closure 逾時
-
-`repo-pr reply` 逾時、沒有回傳 URL 時，先重新列出 PR 留言比對，再依結果分兩種：
-
-確認沒有發布（confirmed not posted）——重新讀取 PR head 仍等於受審版本，以同一工具重試一次並回讀：
-
-```text
-| Closure | first reply timed out; re-read found no matching comment (confirmed not posted);
-            retried once with the same tool — https://github.com/acme/widgets/pull/12#issuecomment-52 (read back) |
-```
-
-仍然無法判定（still unclear）——例如留言列表讀取失敗，或找到內容只部分相符的留言：
-
-```text
-| Closure | uncertain — reply timed out and the re-read is still unclear; not resent |
-```
-
-## 取消並關閉 PR
-
-來源：使用者說「不做了，收尾後關掉 PR #12，理由是需求取消」。
-
-```text
-| commit | c7 chore(add-export): archive cancelled change |
-| push | not performed — abandoned work is not published |
-| close | delegated to repo-pr close: Closure
-          https://github.com/acme/widgets/pull/12#issuecomment-60 read back; PR CLOSED |
-
-Unchanged: Issue #7, branch feature/add-export.
-```
+步驟 1–4 照常完成。文件檢視 `feature/add-export` 相對 `main` 的三個 commit，
+回覆「沒有文件影響」，沒有排除的 merge 或略過的文件，工作區乾淨。步驟 6 略過，
+只回報封存 commit `a1` 和其中的完整路徑。

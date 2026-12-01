@@ -36,10 +36,7 @@ exit means nothing was written — read the message, fix the input, and run it a
 | --- | --- | --- |
 | `implement` | After the round's changes pass their tests and are committed locally | `done`; `blocked` when you cannot finish and need the user |
 | `review` | After the verdict is decided and the report is saved in the directory the instruction names (`.agent-handoff/<change-id>/reviews/`); a loop review reads and posts to no PR | `done` when the round reached a verdict; `blocked` when it could not finish and needs the user. When the report cannot be saved, write no record |
-| `finish` | After the completion workflow reports its final stage | `done` when the requested delivery completed; `blocked` naming the stage that stopped it |
-
-A final-version review run inside the completion workflow does not write a record; its
-result belongs to the `finish` record.
+| `finish` | After `openspec-commit` completes or stops | Use `done` when the six-step local workflow completes, including when step 6 is skipped as prescribed. If it stops, use `blocked` and name the step and reason in `--note`. |
 
 ## Fields
 

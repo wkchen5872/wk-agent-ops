@@ -33,7 +33,7 @@ mkdir -p "$PI_EXT_DIR"
 install -m 0644 "$SRC/pi/wk-handoff.ts" "$PI_EXT_DIR/wk-handoff.ts"
 echo "  ✓ Installed the Pi trigger $PI_EXT_DIR/wk-handoff.ts"
 
-# Codex profile for roles that must reach GitHub (finish with delivery: pr). Codex's default
+# Codex profile for roles that need network access. Codex's default
 # workspace-write sandbox has no network; this profile is used only when a role names it.
 NET_PROFILE="$HOME/.codex/handoff-net.config.toml"
 if [[ ! -e "$NET_PROFILE" ]]; then

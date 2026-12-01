@@ -55,7 +55,7 @@ route_dir() {
     action="user:unclean-head"
     detail="${base}：worktree 的 HEAD $(ho_head "$root") 與交件單的 head $head 不同，未交接。"
     next="把 worktree 移回交件單的 commit，或請 Agent 寫新的交件單。"
-  elif ! ho_clean "$root"; then
+  elif [[ "$role/$status" != finish/blocked ]] && ! ho_clean "$root"; then
     action="user:unclean-worktree"
     detail="${base}：$root 有未提交的變更，未交接。"
     next="提交或清掉變更後，請 Agent 寫新的交件單。"
@@ -67,7 +67,7 @@ route_dir() {
     action="user:finish-$status"
     if [[ "$status" == blocked ]]; then
       detail="收尾停下（${base}）：$(kv_get "$rec" note 2>/dev/null)"
-      next="處理後執行：handoff-finish $change"
+      next="尚未封存：排除原因並讓工作區乾淨後執行 handoff-finish ${change}。已封存：手動補完剩餘步驟，確認各工作區乾淨後執行 handoff-cleanup $change --abandon。"
     else
       outcome="delivered"; kind="finish"; next="收尾結束（status ${status}），迴圈完成。"
     fi
@@ -86,15 +86,15 @@ route_dir() {
       to_implementer "$dir" "$root" "$change" "$head" "$round" "$report"
     fi
   elif [[ "$verdict" == pass ]]; then
-    if [[ "$(kv_get "$loop" finish.trigger 2>/dev/null || echo ask)" == auto ]] && host_missing "$loop" finish; then
-      action="skip"
-    elif [[ "$(kv_get "$loop" finish.trigger 2>/dev/null || echo ask)" == auto ]]; then
+    if [[ "$(kv_get "$loop" finish.trigger 2>/dev/null || echo ask)" == auto ]]; then
       local impl_dir
       impl_dir="$(kv_get "$loop" implementer.worktree)/.agent-handoff/$change"
-      if ! why="$(ho_finish_check "$impl_dir")"; then
+      if ! why="$(ho_legacy_delivery_check "$impl_dir/loop.yaml" 2>&1)"; then
         action="user:finish-refused"
-        detail="第 $round 輪審查通過，但無法自動收尾：$why"
-        next="處理後執行：handoff-finish $change"
+      elif host_missing "$loop" finish; then
+        action="skip"
+      elif ! why="$(ho_finish_check "$impl_dir")"; then
+        action="user:finish-refused"
       elif why="$(ho_finish_open "$impl_dir" 2>&1)"; then
         action="finish:opened:$why"; outcome="delivered"; kind="review"; out_verdict="pass"
         next="已自動開啟收尾 Session。"
@@ -102,6 +102,10 @@ route_dir() {
         action="finish:open-failed"; outcome="retry"
         detail="第 $round 輪審查通過，但無法開啟收尾 Session：${why##*$'\n'}"
         next="$(retry_next "$root")"
+      fi
+      if [[ "$action" == user:finish-refused ]]; then
+        detail="第 $round 輪審查通過，但無法自動收尾：$why"
+        next="處理後執行：handoff-finish $change"
       fi
     else
       action="user:pass-ask"

@@ -3,14 +3,14 @@ type: Architecture
 title: wk-agent-ops Architecture Guide
 description: Template propagation, provider entrypoints, and repository module boundaries.
 tags: [architecture, agents, distribution]
-generated: { by: Codex/GPT-6.1-Sol, at: 2026-11-14T13:48:40+08:00 }
+generated: { by: codex/GPT-6, at: 2026-12-01T23:26:56+08:00 }
 sources:
   - id: delivery-policy
     resource: /docs/openspec-workflow.md
     title: OpenSpec Workflow
   - id: commit-workflow
-    resource: /openspec/changes/archive/2026-11-14-extend-openspec-commit-delivery/design.md
-    title: Commit 交付擴充設計
+    resource: /docs/workflow/commit.md
+    title: OpenSpec Commit Workflow
 ---
 
 # 🏗️ wk-agent-ops Architecture Guide
@@ -109,12 +109,11 @@ session 各自管理獨立 lifecycle；`change-id` 與 `planning_commit` 是 han
 | Explore | 任一安全 checkout；不建立持久化 change | Scope Ready 與唯一 `change-id` |
 | Plan | `feature/<change-id>` branch | 已 review 並 commit 的 OpenSpec artifacts |
 | Apply / Review | 同一 branch；可為 primary、project-managed 或 provider-native Worktree | 實作與驗證；Review 綁定受審版本，可停在未封存、未提交 |
-| Finish | 原工作 checkout | 依授權 archive → docs → commit；預設本地完成，PR 交付另依授權 |
-| Git 整合與清理 | 由已知 merge／cleanup owner 處理 | 另行授權的 merge、branch／Worktree cleanup |
+| Finish | 原工作 checkout | 本地同步規格並提交封存，再依文件變更另建 commit |
+| 遠端交付、Git 整合與清理 | 由獲授權的操作者及 merge／cleanup owner 處理 | PR 更新、merge、branch／Worktree cleanup 各依授權 |
 
 實作、封存、提交、遠端交付、合併與部署各有自己的完成證據；一個階段完成不代表下一個
-已完成。交付擴充設計的成功交付只到最終 head 的 Review 與 Closure，merge 與 Issue
-結案分開處理。[^delivery-policy][^commit-workflow]
+已完成。GitHub 的交付觸點見 [GitHub 協作整合](repo-handoff.md)。[^delivery-policy][^commit-workflow]
 
 Worktree 只在需要同時 checkout 多個工作時使用；單一 Session 可直接在 feature
 branch 完成。每個 Worktree 同一時間只能有一個 active writer，跨 Provider 接手
@@ -170,4 +169,4 @@ branch 完成。每個 Worktree 同一時間只能有一個 active writer，跨 
 | `bash tests/test_acceptance_bank.sh` | Skill acceptance cases in `tests/acceptance/` and the installer's retirement of shipped bank copies |
 
 [^delivery-policy]: [OpenSpec Workflow](openspec-workflow.md)，§4–5。
-[^commit-workflow]: [Commit 交付擴充設計](../openspec/changes/archive/2026-11-14-extend-openspec-commit-delivery/design.md)，Decisions 1–4；本版本 Skill 已完成本地驗證；真實遠端發布路徑仍待端到端驗收。
+[^commit-workflow]: [OpenSpec Commit Workflow](workflow/commit.md)，六步本地收尾。

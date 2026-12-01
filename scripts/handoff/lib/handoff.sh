@@ -986,21 +986,35 @@ ho_author() {
   printf 'GitHub 回覆與報告的結尾，依所用 skill 的 trailer 規則寫署名。'
 }
 
-# ho_render <text> <change> <head> <round> <report> <delivery> [harness model]
+# ho_render <text> <change> <head> <round> <report> [harness model]
 ho_render() {
-  local text="$1" change="$2" head="$3" round="$4" report="$5" delivery="$6"
-  [[ $# -ge 8 ]] && text="${text//\{author\}/$(ho_author "$7" "$8")}"
+  local text="$1" change="$2" head="$3" round="$4" report="$5"
+  [[ $# -ge 7 ]] && text="${text//\{author\}/$(ho_author "$6" "$7")}"
   text="${text//\{change\}/$change}"; text="${text//\{head\}/$head}"; text="${text//\{round\}/$round}"
-  text="${text//\{delivery\}/$delivery}"; text="${text//\{handoff_write\}/$HANDOFF_WRITE_REL}"
+  text="${text//\{handoff_write\}/$HANDOFF_WRITE_REL}"
   # The report path goes in last, so placeholder-like text inside a file name stays as written.
   text="${text//\{report\}/$report}"
   printf '%s' "$text"
+}
+
+# ho_legacy_delivery_check <loop.yaml> [finish]: reject removed finish settings and placeholders.
+# Pass "finish" when checking a roles.yaml template (possibly copied to a scratch file).
+ho_legacy_delivery_check() {
+  local file="$1" sec="${2:-finish_template}" source="$1" sections="finish or finish_template"
+  if [[ "$sec" == finish ]]; then source=roles.yaml; sections=finish; fi
+  if kv_get "$file" finish.delivery >/dev/null 2>&1 \
+    || { [[ "$sec" != finish ]] && kv_get "$file" "$sec.delivery" >/dev/null 2>&1; } \
+    || [[ "$(kv_get "$file" "$sec.name" 2>/dev/null)" == *'{delivery}'* || "$(kv_get "$file" "$sec.prompt" 2>/dev/null)" == *'{delivery}'* ]]; then
+    ho_err "finish.delivery was removed. In $source, delete the delivery key under $sections, remove {delivery} from $sec.name and $sec.prompt, and delete any 交付方式 sentence that used it. See roles.example.yaml."
+    return 1
+  fi
 }
 
 # ho_template_check <file> <section>: every role needs these fields, a supported harness and host, and what its
 # harness requires (ho_harness_template_check).
 ho_template_check() {
   local file="$1" sec="$2" k v h missing=""
+  if [[ "$sec" == finish* ]]; then ho_legacy_delivery_check "$file" "$sec" || return 1; fi
   h="$(kv_get "$file" "$sec.harness" 2>/dev/null)"
   for k in harness model effort name prompt $(ho_harness_fields "$h"); do
     v="$(kv_get "$file" "$sec.$k" 2>/dev/null)"
@@ -1092,9 +1106,8 @@ ho_apply_override() {
 # Open a role session from the template stored in loop.yaml. Prints the session id.
 ho_open_role() {
   local dir="$1" tsec="$2" wt="$3" head="$4" round="$5" report="$6"
-  local loop="$dir/loop.yaml" change main name prompt delivery role why owned
+  local loop="$dir/loop.yaml" change main name prompt role why owned
   change="$(kv_get "$loop" change)"
-  delivery="$(kv_get "$loop" finish.delivery 2>/dev/null || echo local)"
   main="$(ho_main_worktree "$wt")"
   role="$(ho_role_key "$tsec")"
   # What the harness needs, in the same order as handoff-start; a file it creates in the worktree is the role's.
@@ -1102,8 +1115,8 @@ ho_open_role() {
   why="$(ho_harness_worktree_error "$loop" "$tsec" "$wt" "$main")" || { ho_err "${tsec%_template}: $why; not opened"; return 1; }
   owned="$(ho_harness_prepare_worktree "$loop" "$tsec" "$wt")" || return 1
   [[ -z "$owned" ]] || ho_loop_set "$dir" "$role.pi_settings" "$owned"
-  name="$(ho_render "$(kv_get "$loop" "$tsec.name")" "$change" "$head" "$round" "$report" "$delivery")"
-  prompt="$(ho_render "$(kv_get "$loop" "$tsec.prompt")" "$change" "$head" "$round" "$report" "$delivery" \
+  name="$(ho_render "$(kv_get "$loop" "$tsec.name")" "$change" "$head" "$round" "$report")"
+  prompt="$(ho_render "$(kv_get "$loop" "$tsec.prompt")" "$change" "$head" "$round" "$report" \
     "$(kv_get "$loop" "$tsec.harness")" "$(kv_get "$loop" "$tsec.model")")"
   ho_host_open "$(ho_role_host "$loop" "$role")" "$dir" "$role" "$wt" "$name" "$prompt" "$loop" "$tsec"
 }
@@ -1450,19 +1463,9 @@ ho_finish_check() {
   printf '%s\n' "$head"
 }
 
-# ho_finish_open <dir>: checks, prepares the finish worktree and opens the finish session.
-# ho_delivery_text <local|pr>: what the loop's delivery setting asks the finish session to do.
-ho_delivery_text() {
-  if [[ "$1" == pr ]]; then
-    printf '交付方式：pr（已授權：push 並回讀、repo-pr update、以交付後的 head 做最終版 Review，通過才發 ready-to-merge Closure 並回讀）'
-  else
-    printf '交付方式：local（只做本地封存、文件與 commit，不寫 GitHub）'
-  fi
-}
-
 # ho_finish_retry <loop-dir>: retry a finish whose newest record is finish/blocked.
-# The finish worktree must be clean and build on the newest passing review; then the existing
-# finish session resumes, or a new one opens when it is gone. Prints the session id.
+# The finish worktree must be clean, build on the newest passing review and still contain the
+# unarchived Change. Then the existing finish session retries, or a new one opens. Prints the session id.
 # The retry for one blocked record is submitted once, confirmed or not: running handoff-finish again for
 # the same record, even at the same time, reports it (status 3) and sends nothing (codex-herdr-r04, r05).
 # The gate is a claim directory, created atomically before anything is sent; it is removed only when the
@@ -1486,7 +1489,12 @@ ho_finish_retry() {
     echo "$wt is at $(ho_head "$wt"), which does not build on the passing review $pass"; return 1
   fi
   ho_clean "$wt" || { echo "$wt has uncommitted changes"; return 1; }
-  change="$(kv_get "$loop" change)"; note="$(kv_get "$rec" note 2>/dev/null)"
+  change="$(kv_get "$loop" change)"
+  if [[ ! -d "$wt/openspec/changes/$change" ]]; then
+    echo "Change '$change' is already archived (openspec/changes/$change is absent from $wt). Complete the remaining steps by hand, then run handoff-cleanup $change --abandon once the worktrees are clean."
+    return 1
+  fi
+  note="$(kv_get "$rec" note 2>/dev/null)"
   id="$(kv_get "$loop" finish.session 2>/dev/null)"; base="$(basename "$rec")"; claim="$dir/.finish-retry-$base"
   existing=0
   if [[ -n "$id" ]] && ! ho_role_pending "$dir" finish && ho_host_exists "$(ho_role_host "$loop" finish)" "$dir" finish "$id"; then
@@ -1501,8 +1509,8 @@ ho_finish_retry() {
     echo "Finish retry already sent (or being sent) for $base${id:+ to session $id}; nothing was sent again. Wait for its new record"; return 3
   fi
   if (( existing )); then
-    msg="[$change] 重試收尾。上次停在：${note}。使用者已處理並要求重試：依 openspec-commit 的中斷恢復規則，從停下的階段接續，不重複已完成的步驟。"
-    msg+="封存時若有待同步的 delta spec，直接同步主規格後封存，不需詢問。未完成的 task 若都列在最新一份通過的審查報告的「尚待最後驗收」，照常封存並讓它們保持未勾選，在交件單的 note 註明，不需詢問；有其他未完成的 task 時停下來回報。$(ho_delivery_text "$(kv_get "$loop" finish.delivery 2>/dev/null || echo local)")；"
+    msg="[$change] 重試收尾。上次停在：${note}。使用者已處理並要求重試：請重新執行 openspec-commit ${change}。"
+    msg+="未完成的 task 若都列在最新一份通過的審查報告的「尚待最後驗收」，照常封存並讓它們保持未勾選，在交件單的 note 註明，不需詢問；有其他未完成的 task 時停下來回報。"
     msg+="結束時以 $HANDOFF_WRITE_REL --change $change --role finish 寫新的交件單，不要改舊的交件單。"
     ho_host_message "$(ho_role_host "$loop" finish)" "$dir" finish "$id" "$msg"; rc=$?
     if (( rc == 0 || rc == 2 )); then ho_loop_set "$dir" finish.retried_for "$base"; else rmdir "$claim"; fi
@@ -1585,6 +1593,7 @@ ho_finish_worktree() {
   printf '%s\n' "$wt"
 }
 
+# ho_finish_open <dir>: checks, prepares the finish worktree and opens the finish session.
 ho_finish_open() {
   local dir="$1" loop="$1/loop.yaml" head impl mode wt change id round
   head="$(ho_finish_check "$dir")" || { ho_err "cannot finish: $head"; return 1; }

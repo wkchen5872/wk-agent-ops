@@ -144,10 +144,9 @@ opsx-branch <change-id>              以自選工具開啟 Session／Worktree
 project-owned `.codex/agents/` custom agents。它不接管 `.codex/config.toml`、
 `.codex/skills/` 或單數 `.agent/`；OpenSpec provider setup 產生的原生檔案
 仍屬於另一個分發邊界。完整路徑與呼叫規則見
-[OpenSpec Commit 工作流](docs/workflow/commit.md)。`openspec-commit` 預設只做本地的
-archive → docs → commit；交付擴充設計在授權時才接上既有 PR：成功時發 Closure 等待 merge，
-取消時委派 `repo-pr close`。本版本已完成這段整合並通過本地驗證，
-真實遠端發布路徑仍待端到端驗收。本 repo 採用的四階段開發流程見
+[OpenSpec Commit 工作流](docs/workflow/commit.md)。`openspec-commit` 在乾淨的工作區同步規格並提交封存，
+接著更新文件，有變更時另建文件 commit。需要 PR 或 Issue 操作時，依當次授權使用對應入口。
+本 repo 採用的四階段開發流程見
 [本機開發四階段流程](docs/workflow/local-development.md)。
 
 ### Work Item 協作紀錄
@@ -223,12 +222,13 @@ hook 不用模型、不輪詢、不寫 GitHub。Xirp 是預設 host；也可在 
 - 審查與收尾的 worktree 可設 `shared`（預設，與實作者共用）或 `new`（另開），兩種並行可用。
 - 審查 pass 後預設通知你執行 `handoff-finish`；`finish.trigger: auto` 時由 hook 直接開收尾。
 - 收尾完成後以 `handoff-cleanup` 一次刪除迴圈的 Session 與 worktree；交件單與報告先搬到主 worktree 的 `.agent-handoff/archive/`，分支保留到合併。
-- 收尾受阻（例如 push 被拒）時，修正原因後再執行 `handoff-finish` 即可重試；放棄的迴圈用 `handoff-cleanup --abandon`。
+- 收尾受阻時，Change 未封存且工作區乾淨才可用 `handoff-finish` 重試。Change 已封存時手動補完，各 worktree 乾淨後以 `handoff-cleanup <change-id> --abandon` 結束。
 - 範本的 `{author}` 告知角色啟動時的工具與範本 model，貼文署名依所用 skill 的 trailer 規則；`handoff-author` 已不再提供，
   全新安裝不會有它，既有 repo 的舊副本保留但不再被呼叫。runtime（`scripts/handoff/install.sh`）與專案 skill
-  （`scripts/skills/install.sh`）要一起升級，先完成或結束進行中的迴圈。Codex 角色可設 `profile`；`delivery: pr` 的 Codex 收尾角色用 `handoff-net`（網路可用），其設定檔 `~/.codex/handoff-net.config.toml` 由 `scripts/handoff/install.sh` 缺少時建立。
+  （`scripts/skills/install.sh`）要一起升級，先完成或結束進行中的迴圈。收尾設定的升級步驟見 [Upgrade finish settings](scripts/handoff/README.md#upgrade-finish-settings)。
+- Codex 角色可設定 `profile`。選用 `profile: handoff-net` 時，該角色使用具網路存取權的 `workspace-write` 沙盒。若設定檔不存在，`scripts/handoff/install.sh` 會建立 `~/.codex/handoff-net.config.toml`。
 - 每輪退回由 hook 把報告路徑轉給實作者；達 `max_rounds`（預設 3）時停下找你。
-- `change-impl-review` 在迴圈中把報告存到 `.agent-handoff/<change-id>/reviews/` 並寫交件單，不讀取也不發布到 PR，不自行通知實作者。從 `change-review` 升級時，把 `roles.example.yaml` 的審查 prompt 整行覆蓋到 `roles.yaml`：Codex 原樣；Claude Code 把開頭的 `$` 改成 `/`；Pi 用註解中的 `/skill:` 行，去掉 `# ` 並保留兩格縮排。只改名稱會缺報告目錄與 `{report}`，安裝程式會警告；步驟見 [scripts/handoff/README.md](scripts/handoff/README.md)；`openspec-commit` 依 `finish.delivery` 交付，PR 交付時最終版 Review 審交付後的 head。
+- `change-impl-review` 在迴圈中把報告存到 `.agent-handoff/<change-id>/reviews/` 並寫交件單，不讀取也不發布到 PR，不自行通知實作者。從 `change-review` 升級時，把 `roles.example.yaml` 的審查 prompt 整行覆蓋到 `roles.yaml`：Codex 原樣；Claude Code 把開頭的 `$` 改成 `/`；Pi 用註解中的 `/skill:` 行，去掉 `# ` 並保留兩格縮排。只改名稱會缺報告目錄與 `{report}`，安裝程式會警告；步驟見 [scripts/handoff/README.md](scripts/handoff/README.md)。
 
 安裝、角色範本、指令選項與排錯見 [scripts/handoff/README.md](scripts/handoff/README.md)；
 流程圖見 [交接流程](docs/diagrams/agent-handoff-loop.svg) 與 [啟動流程](docs/diagrams/agent-handoff-start.svg)。

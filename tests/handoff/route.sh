@@ -72,8 +72,52 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   hw "$A4" --role finish --status done --head HEAD
   before="$(created)"; route_in "$A4"
   [[ "$(created)" == "$before" ]] && notes | grep -q '收尾結束'; check "a finish record only notifies the user"
-  BF="$tmp/route-finish-blocked"; new_loop "$BF"; use_project "$BF"; fresh_state r11; hw "$BF" --role finish --status blocked --head HEAD --note "push rejected"; route_in "$BF"
-  notes | grep -q 'handoff-finish add-export' && notes | grep -q 'push rejected'; check "a blocked finish notice gives the reason and the retry command"
+  for state in clean dirty; do
+    BF="$tmp/route-finish-blocked-$state"; new_loop "$BF"; use_project "$BF"; fresh_state "r11-$state"
+    hw "$BF" --role finish --status blocked --head HEAD --note "step 5: doc-updater stopped"
+    [[ "$state" == clean ]] || printf 'partial docs\n' > "$BF/partial-docs.md"
+    route_in "$BF"
+    jt '.kind=="attention" and (.detail|contains("step 5: doc-updater stopped"))
+      and (.next|contains("尚未封存") and contains("handoff-finish add-export")
+      and contains("已封存") and contains("handoff-cleanup add-export --abandon"))'; check "a blocked finish notice in a $state worktree gives the reason and both next steps" || notes
+  done
+
+  for field in delivery prompt delivery-with-missing-host; do
+    L="$tmp/route-legacy-$field"; new_loop "$L" shared auto; use_project "$L"; fresh_state "r-legacy-$field"; rpt "$L"
+    legacy_loop="$L/.agent-handoff/add-export/loop.yaml"
+    lset "$legacy_loop" finish_template.worktree new
+    case "$field" in
+      delivery|delivery-with-missing-host) lset "$legacy_loop" finish.delivery local; expected=finish.delivery ;;
+      prompt) lset "$legacy_loop" finish_template.prompt '$openspec-commit {change} {delivery}'; expected='{delivery}' ;;
+    esac
+    if [[ "$field" == delivery-with-missing-host ]]; then lset "$legacy_loop" finish_template.host herdr; fi
+    hw "$L" --role implement --status done --head HEAD; hw "$L" --role review --status done --verdict pass --head HEAD --report r.md
+    before="$(cat "$legacy_loop")"
+    if [[ "$field" == delivery-with-missing-host ]]; then
+      (cd "$L" && PATH="$(path_without herdr)" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_ROUTE_WAIT=1 "$ROUTE" </dev/null)
+    else
+      route_in "$L"
+    fi
+    rc=$?
+    [[ "$rc" == 0 && "$(created)" == 0 && -z "$(msgs)" && ! -d "$L-finish" && "$(cat "$legacy_loop")" == "$before" ]] \
+      && grep -qF '02-review.yaml action=user:finish-refused' "$L/.agent-handoff/add-export/routing.log" \
+      && jt --arg expected "$expected" '.kind=="attention" and (.detail|contains($expected))'; check "auto finish refuses a legacy $field and records the stop while the hook exits 0" || notes
+  done
+
+  LA="$tmp/route-legacy-implementer"; new_loop "$LA" new auto; use_project "$LA"; fresh_state r-legacy-implementer
+  LB="$LA-review"; impl_loop="$LA/.agent-handoff/add-export/loop.yaml"; review_loop="$LB/.agent-handoff/add-export/loop.yaml"
+  lset "$impl_loop" finish_template.worktree new
+  hw "$LA" --role implement --status done --head HEAD; route_in "$LA"
+  wrpt "$LB"; hw "$LB" --role review --status done --verdict pass --head HEAD --report r.md
+  lset "$impl_loop" finish.delivery local
+  impl_before="$(cat "$impl_loop")"; review_before="$(cat "$review_loop")"
+  route_in "$LB"; rc=$?
+  [[ "$rc" == 0 && "$(created)" == 1 && -z "$(msgs)" && ! -d "$LA-finish" \
+    && "$(git -C "$LA" branch --show-current)" == feature/add-export \
+    && "$(cat "$impl_loop")" == "$impl_before" && "$(cat "$review_loop")" == "$review_before" ]] \
+    && ! kv_get "$review_loop" finish.delivery >/dev/null 2>&1 \
+    && grep -qF '02-review.yaml action=user:finish-refused' "$LB/.agent-handoff/add-export/routing.log" \
+    && jt --arg loop "$impl_loop" '.kind=="attention" and (.detail|contains($loop) and contains("finish.delivery"))'; check "auto finish from a separate review worktree refuses the legacy key in the implementer loop without changing either copy" || notes
 
   A5="$tmp/route-stale-auto"; new_loop "$A5" shared auto; use_project "$A5"; fresh_state r5
   printf 'r\n' > "$A5/r.md"; mkdir -p "$A5/.git/info"; printf '/r.md\n' >> "$A5/.git/info/exclude"

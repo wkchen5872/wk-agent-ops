@@ -33,7 +33,7 @@ docs/
 │   ├── repo-pr.md          ← 開立 Draft PR、更新說明、回覆審查與結案
 │   ├── change-design-review.md ← 實作前的設計審查：輸入確認與六種手法
 │   ├── change-impl-review.md   ← 實作審查：OpenSpec 驗收、完整測試與五種手法
-│   ├── openspec-commit.md  ← 一鍵串接封存、文件更新、commit 與遠端交付
+│   ├── openspec-commit.md  ← 本地封存一個 Change，分開提交封存與文件變更
 │   ├── git-commit-writer.md← 依 diff 自動產生 Conventional Commit
 │   ├── doc-updater.md      ← 依明示的 Git 範圍更新受影響文件
 │   ├── bulk-read-routing.md← 廣泛未知檔案搜尋評估
@@ -78,14 +78,14 @@ docs/
 1. **01 開立規格**：使用 `openspec-ff-change` 快速產出規格與任務。
 2. **02 實作與驗證**：使用 `openspec-apply-change` 循序實作並執行 TDD 測試。
 3. **03 審查與驗收**：實作前可用 `change-design-review` 審規劃文件；實作後用 `change-impl-review` 驗收，取得 `pass` 結論。
-4. **04 封存與交付**：使用 `openspec-commit` 一鍵完成封存、文件同步並產生 commit。
+4. **04 封存與交付**：使用 `openspec-commit` 同步規格並提交封存；有文件變更時另行提交。
 
 ### 第三步：查閱常用 Skills 工具箱（按需查閱）
 - 想手動提交代碼？閱讀 [Git Commit Writer](skills/git-commit-writer.md)（支援 `docs/agent-trailers.md` 自訂署名格式）。
 - 代碼改動需要更新文件？閱讀 [Doc Updater](skills/doc-updater.md)。
 - 需要在 GitHub 開立、回覆或從工作佇列認領 Issue？閱讀 [GitHub Issue 操作指南](skills/repo-issue.md)（含 `next` / `claim` / `release` / `triage` / `block`）。
 - 需要發布 Draft PR、回覆 Review 或設定合併自動關票？閱讀 [GitHub PR 操作指南](skills/repo-pr.md)（含 `Closes #N` 資格規則）。
-- 準備收尾並交付？閱讀 [OpenSpec Commit 操作指南](skills/openspec-commit.md)。
+- 要在本機收尾？閱讀 [OpenSpec Commit 操作指南](skills/openspec-commit.md)。
 - 想要多 Agent 自動交接迴圈？閱讀 [Agent Handoff 操作手冊](skills/agent-handoff.md)。
 
 > [!TIP]
