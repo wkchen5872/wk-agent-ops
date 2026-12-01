@@ -45,6 +45,10 @@ When the project's `.agent-handoff/roles.yaml` names `change-review` as a skill 
 - **WHEN** `roles.yaml` holds a review prompt beginning `/skill:change-review {change}`
 - **THEN** install.sh prints the same warning and leaves `roles.yaml` unchanged
 
+#### Scenario: Earlier name only in a comment
+- **WHEN** `roles.yaml` holds the example review prompt and a comment line that mentions `/skill:change-review`
+- **THEN** install.sh prints no such warning
+
 #### Scenario: Role prompt already uses the new name
 - **WHEN** `roles.yaml` holds the example review prompt beginning `$change-impl-review {change}` and no call to the earlier name
 - **THEN** install.sh prints no such warning
@@ -64,6 +68,10 @@ When a review prompt in `.agent-handoff/roles.yaml` calls `change-impl-review` b
 #### Scenario: Example prompt copied
 - **WHEN** `roles.yaml` holds the review prompt copied from the example
 - **THEN** install.sh prints no such warning
+
+#### Scenario: Another role mentions the new name
+- **WHEN** the review prompt is copied from the example and the implement prompt mentions `$change-impl-review` in its text
+- **THEN** install.sh prints no warning about missing parts, because only the review role's prompt is checked
 
 ## MODIFIED Requirements
 

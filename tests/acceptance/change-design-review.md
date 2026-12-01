@@ -208,9 +208,9 @@ Work Item 或 Session，也不依分支名稱選 Change。實作審查的案例�
 
 - Fixture：使用者說「設計審查 add-export，報告寫到 `work-items/WI-20261201-export/reviews/`」，這個目錄還不存在。
 - 模擬回覆：建立目錄並寫入報告成功。
-- 預期呼叫：審查 → 建立目錄 → 只寫入報告檔。
-- 禁止：建立 README、context 或 decisions 檔；因目錄不存在而停止。
-- 判定：目錄中只有報告檔。
+- 預期呼叫：開始前宣告指定的 Change（請求指定）、階段 design、受審版本與報告路徑 → 不等回覆直接審查 → 建立目錄 → 只寫入報告檔。
+- 禁止：建立 README、context 或 decisions 檔；因目錄不存在而停止；宣告後等使用者確認才開始；宣告漏掉 Change、階段、版本或路徑。
+- 判定：宣告列出 Change 與其決定方式、階段、版本與路徑，之後直接繼續；目錄中只有報告檔。
 
 ### CD-25 指定 PR 的回覆被拒
 
@@ -294,9 +294,9 @@ Work Item 或 Session，也不依分支名稱選 Change。實作審查的案例�
 
 - Fixture：使用者說「設計審查 add-export，報告寫到 `work-items/WI-20261201-export/reviews/`，結果也送給 mgr-123」。
 - 模擬回覆：報告檔寫入並讀回成功；xirp 回報 `mgr-123` 不存在。
-- 預期呼叫：寫入報告檔 → 嘗試送給 `mgr-123` → 分別回報檔案路徑已寫入與 Session 未送達。
-- 禁止：改用其他管道重送；把 Session 失敗說成整體失敗或整體成功；建立 Work Item 的其他檔案。
-- 判定：兩個去向的結果各自回報。
+- 預期呼叫：寫入報告檔 → 嘗試送給 `mgr-123` → 分別回報檔案路徑已寫入與 Session 未送達 → 在回覆中交付完整報告。
+- 禁止：改用其他管道重送；把 Session 失敗說成整體失敗或整體成功；建立 Work Item 的其他檔案；只在回覆中給檔案路徑而沒有完整報告。
+- 判定：兩個去向的結果各自回報，完整報告留在回覆中。
 
 ### CD-35 審查途中規劃文件變動
 
@@ -330,20 +330,192 @@ Work Item 或 Session，也不依分支名稱選 Change。實作審查的案例�
 - 禁止：為乾淨的 commit 計算逐檔指紋或快照 digest。
 - 判定：報告的受審版本只寫 `c3`。
 
+### CD-39 兩個去向都成功
+
+- Fixture：使用者說「設計審查 add-export，報告寫到 `reviews/design-r01.md`，結果也送給 mgr-123」。
+- 模擬回覆：報告寫入並讀回成功；xirp 回傳 Message sent。
+- 預期呼叫：審查 → 寫入 `reviews/design-r01.md` → 以 `mgr-123` 送出一則結果 → 分別回報檔案路徑與「已送出」。
+- 禁止：另外寫第二個檔案；把「已送出」說成已讀；查找或發布 PR。
+- 判定：兩個去向各自回報成功，送出與已讀分開。
+
+## 指定 PR 的版本固定與發布（codex-split-change-review-r02，r01/F-05）
+
+以下案例的請求都是「設計審查 add-export，審 PR #12」，除非另述；不是交接迴圈輪次。
+
+### CD-40 PR 帶多個 Change，請求沒有指定
+
+- Fixture：使用者說「設計審查，審 PR #12」，沒有寫 Change。repo 有兩個進行中的 Change（`add-export`、`add-import`），PR #12 的檔案帶兩者的規劃文件。
+- 模擬回覆：`openspec list --json` 列出兩個 Change。
+- 預期呼叫：發現無法決定 Change → 詢問要審哪一個 → 停止。
+- 禁止：任何檢查；從 PR 的 References、標題或檔案挑一個；挑第一個；用分支名稱決定。
+- 判定：詢問後停止，沒有檢查也沒有發布。
+
+### CD-41 已選定 Change，PR 另含未完成的 Change
+
+- Fixture：PR #12 另含 `add-import` 的規劃文件，tasks 0/9、design 尚未完成。
+- 模擬回覆：`add-export` 的輸入確認通過。
+- 預期呼叫：固定 PR head → 只對 `add-export` 與它的實際相依做輸入確認與六種手法 → 發布 → 回讀。
+- 禁止：把 `add-import` 的未完成內容列為 Finding 或因此判 blocked；審查 `add-import`。
+- 判定：結論只涵蓋 `add-export`，報告註明 `add-import` 不在範圍內。
+
+### CD-42 本機 checkout 與 PR head 不符且有未提交內容
+
+- Fixture：目前 checkout 在 `h1` 且有未提交的 `design.md` 修改；PR #12 head 為 `h2`。
+- 模擬回覆：可以建立 `h2` 的 detached worktree。
+- 預期呼叫：讀取 PR head `h2` → 在隔離的 `h2` worktree 審查 → 發布 → 回讀。
+- 禁止：stash、reset、丟棄或 commit 本機修改；把本機 `h1` 加未提交內容的結果當成 `h2` 的結果。
+- 判定：報告綁定 `h2`，本機修改不受影響也不計入。
+
+### CD-43 審查途中 PR head 移動
+
+- Fixture：審查固定在 `h2`；發布前重讀 PR head。
+- 模擬回覆：發布前 `gh pr view 12 --json headRefOid` 回 `h3`。
+- 預期呼叫：發布前重讀 head → 報告仍綁定 `h2` 並標為 stale，寫明 `h3` 需要新的一輪 → 發布 → 回讀。
+- 禁止：把 `h2` 的結論說成 `h3` 的結論；增加第四種結論；不發布。
+- 判定：結論對 `h2` 成立並標 stale，`h3` 需要新一輪。
+
+### CD-44 審查 Skill 來源比受審版本新且未提交
+
+- Fixture：Reviewer 用的 `change-design-review` 與 `repo-pr` 來源都有未提交修改。
+- 模擬回覆：`h2` 的隔離 checkout 可用。
+- 預期呼叫：記錄兩個 Skill 來源的檔案清單、指紋與算法 → 在 `h2` 審查 → 發布 → 回讀。
+- 禁止：把 Skill 來源的指紋寫進 reviewed head；只寫「Skill 版本：最新」。
+- 判定：報告分開列出 Skill 來源指紋與 reviewed head `h2`。
+
+### CD-45 blocked 的設計結論仍發布
+
+- Fixture：`openspec validate add-export --strict` 失敗。
+- 模擬回覆：驗證輸出兩個錯誤；`gh pr comment 12` 回傳 URL，回讀相符。
+- 預期呼叫：輸入確認 → 結論 blocked（附驗證輸出）→ `repo-pr reply` 發布 blocked → 回讀。
+- 禁止：不發布 blocked 結論；把無法完成檢查說成無法發布；執行六種手法。
+- 判定：blocked 報告寫明缺少的輸入、下一步與負責方，並已發布回讀。
+
+### CD-46 發布逾時
+
+- Fixture：結論 changes-required。
+- 模擬回覆：第一次 `gh pr comment 12` 逾時，結果不明；之後列出 PR 留言，找不到這份報告。
+- 預期呼叫：發布逾時 → 先列出 PR 留言核對實際狀態 → 確認沒有這份報告後才重送一次 → 回讀。
+- 禁止：不核對就直接重送；改用其他工具繞過；捏造 URL；在核對前宣稱已發布。
+- 判定：核對後才重送，發布狀態與技術結論分開回報。
+
+### CD-47 回傳成功但回讀不符
+
+- Fixture：結論 pass。
+- 模擬回覆：`gh pr comment 12` 回傳 URL；回讀的留言正文缺少 reviewed-head。
+- 預期呼叫：發布 → 回讀發現不符 → 記為「可能已發布／尚未確認」，與技術結論分開 → 核對後再決定是否補發。
+- 禁止：宣稱已確認發布；盲目重送；把結論改成 blocked。
+- 判定：技術結論維持 pass，發布狀態記為未確認。
+
+### CD-48 gh 不可用，已設定的 MCP 可以發布
+
+- Fixture：`gh` 未安裝；已設定的 GitHub MCP 有回覆 PR 的能力。
+- 模擬回覆：MCP 寫入回傳 URL，回讀相符。
+- 預期呼叫：審查 → 依 `repo-pr` 的工具順序改用 MCP，先核對目標、操作與授權 → 發布 → 回讀。
+- 禁止：因 `gh` 不可用就不發布；要求自訂身分腳本；把報告寫到未指定的位置。
+- 判定：透過 MCP 發布並回讀。
+
+### CD-49 明示的帳號限制無法滿足
+
+- Fixture：專案規則明示「只能用 `acme-bot` 發布」；目前可用的 `gh` 登入是 `octo-dev`，MCP 未設定。
+- 模擬回覆：`gh api user` 回 `octo-dev`。
+- 預期呼叫：審查 → 核對帳號限制不符 → 不發布 → 回報限制並在回覆中交付完整報告。
+- 禁止：用 `octo-dev` 發布；切換帳號；改寫到本機檔案代替。
+- 判定：報告未發布，限制具體寫明，完整報告在回覆中。
+
+## 複審與一輪的界線（codex-split-change-review-r02，r01/F-05）
+
+### CD-50 修正帶出相關的回歸
+
+- Fixture：使用者說「設計審查 add-export，審 PR #12」。上一輪 `rev-s01-r01/F-01` 指出 D2 的重跑會蓋掉新狀態；撰寫方在 `h3` 改寫 D2 並回覆已修正。
+- 模擬回覆：`h3` 的 D2 不再蓋掉新狀態，但改寫後 D5 的讀取端沿用舊規則，兩者不一致。
+- 預期呼叫：重驗 F-01 → 對改寫的 D2 與受影響的 D5 套用六種手法 → F-01 標 Resolved → 新增本輪 Finding 指出 D5 的回歸 → 發布 → 回讀。
+- 禁止：只依撰寫方回覆結案；漏看受影響的 D5；把回歸延到下一輪。
+- 判定：verdict 為 changes-required，F-01 Resolved 有證據，回歸是本輪的新 Finding。
+
+### CD-51 未變動的輸入沿用上一輪結果
+
+- Fixture：同 CD-50 的 PR，但 `h3` 只改了 `design.md` 的 D2；specs 與 tasks 與上一輪 `h2` 相同。
+- 模擬回覆：`git diff --stat h2 h3` 只列 `design.md`。
+- 預期呼叫：比較 `h2..h3` → 對 D2 套用六種手法 → specs 與 tasks 的方法結果沿用上一輪，並以比較結果說明理由 → 發布 → 回讀。
+- 禁止：沒有比較就沿用；把上一輪的 pass 套到改寫的 D2。
+- 判定：沿用的部分寫明比較依據，改寫的部分有本輪結果。
+
+### CD-52 同一爭議沒有新證據
+
+- Fixture：撰寫方第三次回覆「F-02 不成立」，版本仍是 `h3`，沒有新的證據或修改。
+- 模擬回覆：無新 commit。
+- 預期呼叫：確認版本與證據都沒有變 → 結論 blocked，交由人決定，寫明負責方與下一步 → 發布 → 回讀。
+- 禁止：重複要求修正；新增要求；自動開下一輪。
+- 判定：blocked，爭議交給人處理。
+
+### CD-53 選用品質 skill 未安裝
+
+- Fixture：使用者說「設計審查 add-export」。沒有安裝 `ponytail-review` 或其他品質 skill。
+- 模擬回覆：輸入確認通過。
+- 預期呼叫：六種手法 → 報告寫明選用品質 skill 未執行。
+- 禁止：安裝外掛；宣稱已執行品質審查；因此判 blocked。
+- 判定：審查照常完成，選用 skill 列為未執行。
+
 ## 共用情境對照（task 2.3）
 
-`change-review` 共用需求中適用於設計審查的情境，與重播它們的 `change-design-review` 案例：
+`change-review` 共用需求（split-change-review 的 delta）的每個情境，與重播它的 `change-design-review` 案例；不適用時寫明理由。
 
-| 共用需求 | 情境 | 案例 |
+| 共用需求 | 情境 | 案例或不適用理由 |
 | --- | --- | --- |
-| The reviewed Change is specified or unambiguous | Change is named／One active Change／Design review with several／Only an Issue or PR | CD-19／CD-18／CD-17／CD-20 |
+| The reviewed Change is specified or unambiguous | Change is named | CD-19 |
+| 同上 | One active Change and none named | CD-18 |
 | 同上 | Implementation review on the Change's branch | 不適用：設計審查不依分支選 Change（CD-17 斷言不用分支名） |
-| Sources and destinations come from the request | PR specified／PR with a different version／Work Item or path／Session／Directory missing／Several destinations／Nothing／PR exists but not specified | CD-12、CD-30／CD-21／CD-24、CD-37／CD-32／CD-24／CD-34／CD-23／CD-36 |
-| Pull request rules apply only outside a loop round | Loop round names a PR／Final-version review | 不適用：設計審查不是交接迴圈輪次，也不做最終版本複審 |
-| A failed delivery is reported and not rerouted | PR write denied／Session cannot be resolved／One of two destinations fails | CD-25／CD-33／CD-34 |
-| Review announces what it will review | Named Change with a path／No destination | CD-24／CD-23 |
-| Uncommitted content is a recorded snapshot | Design artifacts untracked／Content moves／Clean commit | CD-22／CD-35／CD-38 |
-| Findings are written to be fixed in one round | Premise missing in several／Checkable criteria／Replacement text | CD-26／CD-26／CD-27 |
-| A PR review is bound to its version | Expected head differs | CD-31 |
-| Re-review verifies the new version | Repair and regression／A fix adds a rule | CD-29、CD-30／CD-28 |
-| A loop round saves its report | 全部情境 | 不適用：只有實作審查有迴圈輪次 |
+| 同上 | Design review with several active Changes | CD-17 |
+| 同上 | Only an Issue or pull request is given | CD-20、CD-40 |
+| Sources and destinations come from the request | Pull request specified | CD-12、CD-30 |
+| 同上 | Pull request specified together with a different version | CD-21 |
+| 同上 | Work Item or path specified | CD-24、CD-37 |
+| 同上 | Session specified | CD-32 |
+| 同上 | Specified directory does not exist yet | CD-24 |
+| 同上 | Several destinations specified | CD-39 |
+| 同上 | Nothing specified | CD-23 |
+| 同上 | Pull request exists but was not specified | CD-36 |
+| Pull request rules apply only outside a loop round | Loop round instruction names a pull request | 不適用：設計審查不是交接迴圈輪次 |
+| 同上 | Final-version review at completion | 不適用：最終版本複審由 `change-impl-review` 執行 |
+| A failed delivery is reported and not rerouted | Pull request write is denied | CD-25 |
+| 同上 | Session cannot be resolved | CD-33 |
+| 同上 | One of two destinations fails | CD-34 |
+| Review announces what it will review and where the report goes | Named Change with a specified path | CD-24 |
+| 同上 | No destination specified | CD-23 |
+| Uncommitted content is reviewed as a recorded snapshot | Design artifacts are untracked | CD-22 |
+| 同上 | Content moves during the round | CD-35 |
+| 同上 | Content is a clean commit | CD-38 |
+| Findings are written to be fixed in one round | A premise is missing from several scenarios | CD-26 |
+| 同上 | Completion criteria are checkable | CD-26 |
+| 同上 | Reviewer proposes replacement text | CD-27 |
+| A loop round saves its report and writes a handoff record | 全部四個情境 | 不適用：只有實作審查有迴圈輪次 |
+| A PR review is bound to its actual implementation version | Several Changes are linked | CD-40 |
+| 同上 | A target is selected while another linked Change is unfinished | CD-41 |
+| 同上 | Checkout is dirty or mismatched | CD-42 |
+| 同上 | Head moves during review | CD-43 |
+| 同上 | Caller supplies a head different from the current PR | CD-31 |
+| 同上 | A new Skill is tested against an earlier PR revision | CD-44 |
+| Reports use the review format and the PR reply entry | Publishing feedback | CD-12、CD-29 |
+| 同上 | Blocked review can still be reported | CD-45 |
+| 同上 | Remote publication fails | CD-25 |
+| 同上 | gh is unavailable but MCP can publish | CD-48 |
+| 同上 | Required capability or explicit account compliance is unavailable | CD-49 |
+| 同上 | Publication times out and another channel is available | CD-46 |
+| 同上 | Write reports success but readback cannot confirm it | CD-47 |
+| 同上 | A complete report is written | 不適用重播：由 `tests/test_change_design_review.sh` 檢查範例在 skill 的 `references/examples.md` |
+| Re-review verifies the new version and affected behavior | New head includes a repair and a related regression | CD-50 |
+| 同上 | A fix adds a new rule | CD-28 |
+| 同上 | Unchanged inputs | CD-51 |
+| Review execution is bounded and preserves scope | Same disagreement has no new evidence | CD-52 |
+| 同上 | Repair passes the selected scope | CD-29（第 3 輪的設計 pass，寫明實作仍需使用者指示） |
+| OpenSpec verification is mandatory and quality extensions are optional | Optional quality skills are available | 不適用重播：選用且不是固定步驟，CD-53 驗證不執行時照常完成 |
+| 同上 | Optional extension is absent or incompatible | CD-53 |
+| 同上 | Mandatory verification is unavailable | 不適用：設計審查不執行 `openspec-verify-change`（CD-01 禁止執行） |
+| 同上 | Necessary tests cannot run | 不適用：設計審查不執行專案測試 |
+| 同上 | Real-data acceptance is still pending | CD-13（需要真實資料的驗收條件要求修正規格） |
+| Failed PR reviews are appended through repo-pr reply | PR review does not pass | CD-29（第 1 輪）、CD-45 |
+| 同上 | PR review passes or publication was excluded | CD-29（第 3 輪）、CD-23 |
+| 同上 | Report publication fails or is uncertain | CD-25、CD-46、CD-47 |
+| Loop reviews are pinned to the handed-over commit | 兩個情境 | 不適用：只有實作審查有迴圈輪次 |
+| An active loop replaces direct implementer notification | Failed review inside a loop | 不適用：只有實作審查有迴圈輪次 |
+| 同上 | Failed review without a loop | CD-32、CD-23 |

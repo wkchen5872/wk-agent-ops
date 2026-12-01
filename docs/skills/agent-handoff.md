@@ -167,7 +167,8 @@ Installer 只在 `.agent-handoff/roles.yaml` 不存在時建立範本，不會�
 
 > 從 `change-review` 升級：審查範本只把名稱換成 `change-impl-review` 不夠，還要有報告目錄
 > `.agent-handoff/{change}/reviews/`、`{report}` 與 `{handoff_write} … --report`。請把 `roles.example.yaml` 的
-> `review:` `prompt:` 行（Pi 用註解中的 `/skill:` 行）整行覆蓋到自己的 `roles.yaml`，其他設定保留。安裝程式在審查範本仍呼叫
+> `review:` `prompt:` 行整行覆蓋到自己的 `roles.yaml`，其他設定保留：Codex 原樣；Claude Code 把開頭的 `$` 改成 `/`；
+> Pi 用註解中的 `/skill:` 行，去掉 `# ` 並保留兩格縮排（不去掉時 `handoff-doctor` 會回報 `review template is missing: prompt`）。安裝程式在審查範本仍呼叫
 > `change-review`，或呼叫 `change-impl-review` 卻缺這三項時會警告，不會修改檔案。
 - `{delivery}`：交付模式（`local` 或 `pr`）
 - `{handoff_write}`：寫入交件單的相對腳本路徑

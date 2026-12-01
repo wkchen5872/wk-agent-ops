@@ -638,30 +638,40 @@ if [[ -f "$HO_MAIN/.agent-handoff/roles.yaml" ]] && grep -qE 'github-(pr|issue)'
   echo "⚠️  .agent-handoff/roles.yaml names an earlier entry: github-pr is now repo-pr and github-issue is now repo-issue."
   echo "   The installer does not edit this file; update its prompts yourself."
 fi
+# Role prompts are the only text that matters: comment lines and other keys are ignored.
+# ho_prompt_lines <file>: every role's prompt line. ho_role_prompt <file> <role>: that role's prompt line.
+ho_prompt_lines() { awk '/^[[:space:]]*#/ { next } /^[[:space:]]+prompt:/' "$1" 2>/dev/null; }
+ho_role_prompt() {
+  awk -v r="$2" '/^[[:space:]]*#/ { next } /^[^[:space:]]/ { insec = ($0 ~ "^" r ":") } insec && /^[[:space:]]+prompt:/ { print; exit }' "$1" 2>/dev/null
+}
+HO_ROLES="$HO_MAIN/.agent-handoff/roles.yaml"
 # A skill call to the earlier review skill ($change-review, /change-review, /skill:change-review); the new
 # names do not contain the string change-review.
-if [[ -f "$HO_MAIN/.agent-handoff/roles.yaml" ]] && grep -qE '(\$|/|/skill:)change-review([^[:alnum:]_-]|$)' "$HO_MAIN/.agent-handoff/roles.yaml" 2>/dev/null; then
+if [[ -f "$HO_ROLES" ]] && ho_prompt_lines "$HO_ROLES" | grep -qE '(\$|/|/skill:)change-review([^[:alnum:]_-]|$)'; then
   echo ""
   echo "⚠️  .agent-handoff/roles.yaml calls change-review, which is now split: the review role must call change-impl-review."
   echo "   The installer does not edit this file; update its review prompt yourself before starting a loop."
 fi
-# A review prompt that already calls change-impl-review must also give the loop round what it needs: the report
-# directory, the previous report ({report}) and the handoff writer. Renaming an earlier prompt is not enough.
-if [[ -f "$HO_MAIN/.agent-handoff/roles.yaml" ]]; then
+# The review role's prompt that already calls change-impl-review must also give the loop round what it needs: the
+# report directory, the previous report ({report}) and the handoff writer. Renaming an earlier prompt is not enough.
+if [[ -f "$HO_ROLES" ]]; then
+  ho_rp="$(ho_role_prompt "$HO_ROLES" review)"
   HO_RP_MISSING=0
-  while IFS= read -r ho_rp; do
+  if grep -qE '(\$|/|/skill:)change-impl-review([^[:alnum:]_-]|$)' <<<"$ho_rp"; then
     for ho_need in '.agent-handoff/{change}/reviews/' '{report}' '{handoff_write}'; do
       [[ "$ho_rp" == *"$ho_need"* ]] || HO_RP_MISSING=1
     done
-  done < <(grep -E '^[[:space:]]*prompt:.*(\$|/|/skill:)change-impl-review([^[:alnum:]_-]|$)' "$HO_MAIN/.agent-handoff/roles.yaml" 2>/dev/null)
+  fi
   if [[ "$HO_RP_MISSING" == 1 ]]; then
     echo ""
     echo "⚠️  .agent-handoff/roles.yaml has a change-impl-review review prompt that lacks the report directory"
     echo "   .agent-handoff/{change}/reviews/, the previous report {report} or the writer {handoff_write}."
-    echo "   Copy the review prompt line from .agents/skills/agent-handoff/roles.example.yaml (Pi: its /skill: line) over it;"
-    echo "   the installer does not edit this file. Other settings in the file stay as they are."
+    echo "   Copy the review prompt line from .agents/skills/agent-handoff/roles.example.yaml over it: Codex as is; Claude Code"
+    echo "   with its leading \$ changed to /; Pi from the commented /skill: line, without '# ' and keeping the two-space indent."
+    echo "   Keep your other settings. Steps: scripts/handoff/README.md (Upgrading the review prompt). This file is not edited."
   fi
 fi
+
 warn_loops_in() {
   local wt="$1" loop_file
   for loop_file in "$wt"/.agent-handoff/*/loop.yaml; do

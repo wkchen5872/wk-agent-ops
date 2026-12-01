@@ -211,6 +211,23 @@ for line in 35 75; do
     && ok "a shipped earlier review prompt renamed only (line $line) is reported as missing the report directory and {report}" \
     || bad "a shipped earlier review prompt renamed only (line $line) is reported as missing the report directory and {report}"
 done
+# codex-split-change-review-r02/F-01: only real role prompts count — not comments, not other roles' prompts.
+EXP="$(grep -E '^  prompt: "\$change-impl-review' "$COMMON/skills/agent-handoff/roles.example.yaml")"
+R="$(newproj roles-comment)"; mkdir -p "$R/.agent-handoff"
+printf '# old migration note: /skill:change-review\nreview:\n  harness: codex\n%s\n' "$EXP" > "$R/.agent-handoff/roles.yaml"
+out="$(inst "$R")"
+grep -qF 'calls change-review' <<<"$out" || grep -qF 'review prompt' <<<"$out" \
+  && bad "an earlier name only in a comment gives no warning" || ok "an earlier name only in a comment gives no warning"
+R="$(newproj roles-other-role)"; mkdir -p "$R/.agent-handoff"
+printf 'implement:\n  harness: claude\n  prompt: "/openspec-apply-change {change}，之後由 $change-impl-review 審查"\nreview:\n  harness: codex\n%s\n' "$EXP" > "$R/.agent-handoff/roles.yaml"
+out="$(inst "$R")"
+grep -qF 'review prompt' <<<"$out" && bad "another role's prompt mentioning change-impl-review gives no missing-part warning" \
+  || ok "another role's prompt mentioning change-impl-review gives no missing-part warning"
+R="$(newproj roles-review-missing)"; mkdir -p "$R/.agent-handoff"
+printf 'review:\n  harness: claude\n  prompt: "/change-impl-review {change} commit {head}"\n' > "$R/.agent-handoff/roles.yaml"
+out="$(inst "$R")"; w="$(grep -A4 -F 'review prompt' <<<"$out")"
+grep -qF 'Claude Code' <<<"$w" && grep -qF '/skill:' <<<"$w" && grep -qF 'scripts/handoff/README.md' <<<"$w" \
+  && ok "the missing-part warning says how to convert the example for each tool" || bad "the missing-part warning says how to convert the example for each tool"
 R="$(newproj roles-new)"; mkdir -p "$R/.agent-handoff"
 grep -E '^(#   |  )prompt: "(\$|/skill:)change-impl-review' "$COMMON/skills/agent-handoff/roles.example.yaml" | sed 's/^#   /  /' | head -1 \
   | { printf 'review:\n  harness: codex\n'; cat; } > "$R/.agent-handoff/roles.yaml"

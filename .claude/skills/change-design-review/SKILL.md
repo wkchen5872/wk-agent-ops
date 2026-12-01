@@ -102,7 +102,9 @@ session — is reported with its concrete cause, and the complete report stays i
 the reply. Never deliver to a destination the request did not specify as a
 substitute, never retry through another channel, and keep the technical verdict
 separate from the delivery result. Before any retry of a write whose result is
-unknown, check what actually arrived.
+unknown, check what actually arrived: when it did not arrive, retry once with
+the same tool and read it back; when it did, read it back instead of sending it
+again; if the retry fails too, report it.
 
 **Announce before checking.** In two or three lines: the Change and how it was
 determined (named, the only active Change, or the branch name), the phase, the
@@ -190,7 +192,10 @@ never reported as a real review, post or message.
   the mismatch reported to the caller only — never posted to the PR and never
   notified. Review the planning artifacts as they are at that head, from a clean
   checkout or an isolated copy such as a detached worktree; never stash, reset,
-  discard or commit anyone's work to get there.
+  discard or commit anyone's work to get there. When no safe matching checkout is
+  possible, limit or block the conclusion. When the PR carries planning for
+  several Changes, review the selected one and what it depends on; another
+  Change's planning is not reviewed, and the report names it as out of scope.
 - **A commit** — the request names it, or the clean current checkout is at it.
   The commit identifies the reviewed version.
 - **Uncommitted artifacts** — the usual case before planning is committed:

@@ -37,7 +37,8 @@ for t in 'A named Change is reviewed as named' 'exactly one active Change' "curr
          'Announce before checking' 'not an approval gate' 'staged, unstaged and untracked' 'take the fingerprints again' \
          'every affected location' 'check item by item' 'states the result to reach' 'evaluated against each counterexample' \
          'first-round methods' 'not a fixed step' 'create it and write only the report file' 'One invocation is one review round' \
-         'pull request it will read if one was specified outside a loop round'; do
+         'pull request it will read if one was specified outside a loop round' \
+         'when it did not arrive, retry once with the same tool and read it back'; do
   grep -qF -- "$t" <<<"$common_flat" && ok "shared block states '$t'" || bad "shared block states '$t'"
 done
 for t in 'local-only' 'notification exclusion' 'confirmed no PR' 'PR lookup' 'look for its PR' 'lookup is unknown' \
@@ -104,15 +105,83 @@ done
 echo "2.3 shared scenarios mapped to design cases (codex-split-change-review-r01/F-05)"
 BANKD="$ROOT/tests/acceptance/change-design-review.md"
 mapt="$(awk '/^## 共用情境對照/{f=1;next} f&&/^## /{exit} f' "$BANKD")"
-for r in 'The reviewed Change is specified or unambiguous' 'Sources and destinations come from the request' \
-         'A failed delivery is reported and not rerouted' 'Review announces what it will review' \
-         'Uncommitted content is a recorded snapshot' 'Findings are written to be fixed in one round' \
-         'A PR review is bound to its version' 'Re-review verifies the new version'; do
-  grep -qF -- "$r" <<<"$mapt" && ok "mapping covers '$r'" || bad "mapping covers '$r'"
+# Every shared requirement and scenario of the change-review delta has a row: a design case or a stated reason.
+for r in 'The reviewed Change is specified or unambiguous' \
+         'Sources and destinations come from the request' \
+         'Pull request rules apply only outside a loop round' \
+         'A failed delivery is reported and not rerouted' \
+         'Review announces what it will review and where the report goes' \
+         'Uncommitted content is reviewed as a recorded snapshot' \
+         'Findings are written to be fixed in one round' \
+         'A loop round saves its report and writes a handoff record' \
+         'A PR review is bound to its actual implementation version' \
+         'Reports use the review format and the PR reply entry' \
+         'Re-review verifies the new version and affected behavior' \
+         'Review execution is bounded and preserves scope' \
+         'OpenSpec verification is mandatory and quality extensions are optional' \
+         'Failed PR reviews are appended through repo-pr reply' \
+         'Loop reviews are pinned to the handed-over commit' \
+         'An active loop replaces direct implementer notification'; do
+  grep -qF -- "| $r |" <<<"$mapt" && ok "mapping has the requirement '$r'" || bad "mapping has the requirement '$r'"
 done
-for t in 'Session cannot be resolved' 'One of two destinations fails' 'Content moves' 'PR exists but not specified' 'Expected head differs'; do
-  grep -qF -- "$t" <<<"$mapt" && ok "mapping names the scenario '$t'" || bad "mapping names the scenario '$t'"
+for t in 'Change is named' \
+         'One active Change and none named' \
+         'Implementation review on the Change'\''s branch' \
+         'Design review with several active Changes' \
+         'Only an Issue or pull request is given' \
+         'Pull request specified' \
+         'Pull request specified together with a different version' \
+         'Work Item or path specified' \
+         'Session specified' \
+         'Specified directory does not exist yet' \
+         'Several destinations specified' \
+         'Nothing specified' \
+         'Pull request exists but was not specified' \
+         'Loop round instruction names a pull request' \
+         'Final-version review at completion' \
+         'Pull request write is denied' \
+         'Session cannot be resolved' \
+         'One of two destinations fails' \
+         'Named Change with a specified path' \
+         'No destination specified' \
+         'Design artifacts are untracked' \
+         'Content moves during the round' \
+         'Content is a clean commit' \
+         'A premise is missing from several scenarios' \
+         'Completion criteria are checkable' \
+         'Reviewer proposes replacement text' \
+         'Several Changes are linked' \
+         'A target is selected while another linked Change is unfinished' \
+         'Checkout is dirty or mismatched' \
+         'Head moves during review' \
+         'Caller supplies a head different from the current PR' \
+         'A new Skill is tested against an earlier PR revision' \
+         'Publishing feedback' \
+         'Blocked review can still be reported' \
+         'Remote publication fails' \
+         'gh is unavailable but MCP can publish' \
+         'Required capability or explicit account compliance is unavailable' \
+         'Publication times out and another channel is available' \
+         'Write reports success but readback cannot confirm it' \
+         'A complete report is written' \
+         'New head includes a repair and a related regression' \
+         'A fix adds a new rule' \
+         'Unchanged inputs' \
+         'Same disagreement has no new evidence' \
+         'Repair passes the selected scope' \
+         'Optional quality skills are available' \
+         'Optional extension is absent or incompatible' \
+         'Mandatory verification is unavailable' \
+         'Necessary tests cannot run' \
+         'Real-data acceptance is still pending' \
+         'PR review does not pass' \
+         'PR review passes or publication was excluded' \
+         'Report publication fails or is uncertain' \
+         'Failed review inside a loop' \
+         'Failed review without a loop'; do
+  grep -qF -- "| $t |" <<<"$mapt" && ok "mapping has the scenario '$t'" || bad "mapping has the scenario '$t'"
 done
+grep -E '^\| [^|]+ \| [^|]+ \| *\|' <<<"$mapt" && bad "every mapping row names a case or a reason" || ok "every mapping row names a case or a reason"
 for id in $(grep -oE 'CD-[0-9]+' <<<"$mapt" | sort -u); do
   grep -q "^### $id " "$BANKD" && ok "mapped case $id exists" || bad "mapped case $id exists"
 done

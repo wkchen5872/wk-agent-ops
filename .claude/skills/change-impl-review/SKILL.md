@@ -105,7 +105,9 @@ session — is reported with its concrete cause, and the complete report stays i
 the reply. Never deliver to a destination the request did not specify as a
 substitute, never retry through another channel, and keep the technical verdict
 separate from the delivery result. Before any retry of a write whose result is
-unknown, check what actually arrived.
+unknown, check what actually arrived: when it did not arrive, retry once with
+the same tool and read it back; when it did, read it back instead of sending it
+again; if the retry fails too, report it.
 
 **Announce before checking.** In two or three lines: the Change and how it was
 determined (named, the only active Change, or the branch name), the phase, the
