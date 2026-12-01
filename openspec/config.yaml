@@ -4,8 +4,6 @@ context: |
   遵循 docs/agent-protocol.md（§3 依效果與風險分類、§4 TDD 迴圈、§5 完成條件）
   與 docs/openspec-workflow.md。
   模組邊界見 docs/architecture.md，腳本規範見 docs/conventions.md。
-  若功能涉及 Hook 腳本，需列出支援的 AI CLI 工具並遵循多工具相容性規則
-  （rules/multi-tool-compatibility.md）。
 
 rules:
   proposal:
