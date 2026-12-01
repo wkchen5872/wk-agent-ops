@@ -3,7 +3,11 @@ type: Playbook
 title: GitHub PR 操作指南
 description: 使用 repo-pr 技能建立 Draft PR、更新說明、回覆審查留言或關閉 PR。
 tags: [skills, github, pr, handoff]
-timestamp: 2026-11-30T00:00:00+08:00
+generated: { by: codex/GPT-5, at: 2026-12-01T08:58:21+08:00 }
+sources:
+  - id: pr-close-reporting
+    resource: /template/common/skills/repo-pr/SKILL.md
+    title: repo-pr 合併後關票回報規則
 ---
 
 # GitHub PR 操作指南
@@ -51,6 +55,7 @@ PR 說明的 References 可以用 `- Closes #N` 列出這張 PR 完成的 Issue�
 - `update` 只在你明確要求時改成 `Closes`；描述較新版本時，不再符合的 `Closes` 會自動改回 `Refs`，但不會自動升級。
 - 可以合併的 Closure 先重新判斷，不符合就不發布；回覆以一般文字說「預期合併後關閉」，不寫 `Closes #N`。
 - 回報只說「預期」；合併後分開回報 PR 與 Issue 的狀態，只有對應目前關閉狀態的關票事件指向這張 PR 時，才說是它關的。
+- 關票歸因會以同一次讀取取得的 Issue 狀態、關閉時間及最後一筆關閉／重開事件判定：事件必須是關閉事件，且時間不得早於 `closedAt`、最多晚 5 秒。第一次沒有合格事件時才會約等待 5 秒重讀一次，並只採用第二次結果；讀取失敗或工具缺少這項能力時，仍回報 PR 與 Issue 狀態，但關閉來源為未知。第二次讀到 Issue 已重開或有不同的關閉狀態時，回報新狀態，不沿用先前讀取。[^pr-close-reporting]
 - commit、Issue 貼文與 PR 回覆仍只用 `Refs`；任何地方都不用 `Fixes`、`Resolves`。不合併就關閉 PR 不會關票。
 
 ---
@@ -173,3 +178,5 @@ PR 說明的 References 可以用 `- Closes #N` 列出這張 PR 完成的 Issue�
 - [Change Review 審查指南](/docs/skills/change-review.md)
 - [GitHub 協作整合](/docs/repo-handoff.md)
 - [本機開發四階段流程](/docs/workflow/local-development.md)
+
+[^pr-close-reporting]: [repo-pr 合併後關票回報規則](/template/common/skills/repo-pr/SKILL.md)，`Expected, not done`。

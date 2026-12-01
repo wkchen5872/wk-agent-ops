@@ -200,8 +200,20 @@ Close SHALL require a selected Issue and a supported completed or not-planned re
 - **THEN** the skill reports only the Issue's actual state and reason and does not say which pull request closed it
 
 #### Scenario: An earlier close came from a pull request
-- **WHEN** close is requested for an Issue that a pull request closed, that was reopened, and that a person closed again
+- **WHEN** close is requested for an Issue that a pull request closed, that was reopened, and that a person closed again, and the read returns the reopen and the manual close after the pull request's close
 - **THEN** the skill does not name the pull request as the source of the current closed state
+
+#### Scenario: Closing event is recorded a second after the close time
+- **WHEN** close is requested for an already closed Issue whose close time is 22:54:40Z and whose last close or reopen event is a close at 22:54:41Z that names a merged pull request
+- **THEN** the event counts under the shared closing-event rule, and the skill reports the closed state and that pull request as its source
+
+#### Scenario: Issue was reopened while its closing event was read
+- **WHEN** close is requested, the first read shows the Issue closed, and the read its closing event was decided on shows it open
+- **THEN** the skill reports that the state changed, writes nothing, and does not treat the Issue as closed or close it on the earlier reading
+
+#### Scenario: Issue was closed again with another reason while its closing event was read
+- **WHEN** close is requested, the first read shows the Issue closed as completed, and the read its closing event was decided on shows it closed as not planned at a later close time by a person
+- **THEN** the skill reports not planned, the later close time, and the manual close as the source, never the earlier completed reason, and writes nothing
 
 ### Requirement: Issue entry holds its own format and write checks
 The repo-issue skill and its own files SHALL contain everything needed to create, update, close, triage, claim, release, and link an Issue and to list the takeable ones: the content frame, trailer rules, association and duplicate checks, queue rules, the target resolver, the tool order and one reference per supported tool, target and authorization checks, explicit account restrictions, and write confirmation. No operation MUST require the workflow handoff document or another skill's files.

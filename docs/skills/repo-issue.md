@@ -3,7 +3,11 @@ type: Playbook
 title: GitHub Issue 操作指南
 description: 使用 repo-issue 技能建立、更新或關閉 GitHub Issue 來追蹤工作，並以 Issue 作為工作佇列（找下一張、認領、放棄、分流、相依）。
 tags: [skills, github, issue, handoff]
-timestamp: 2026-11-30T00:00:00+08:00
+generated: { by: codex/GPT-5, at: 2026-12-01T08:58:21+08:00 }
+sources:
+  - id: issue-close-source
+    resource: /template/common/skills/repo-issue/references/tool-gh.md
+    title: repo-issue 關閉來源讀取規則
 ---
 
 # GitHub Issue 操作指南
@@ -149,7 +153,8 @@ assignee（有人在做）、GitHub 原生的 blocked-by 相依（被擋住）�
 
 1. **不覆寫主文**：Issue 建立後的任何進展或討論，一律以留言（comment）追蹤，保留完整時間軸。
 2. **獨立結案**：關閉 Issue 只處理該 Issue 本身，不會擅自關閉或合併關聯的 PR。PR 說明以 `- Closes #N` 列出的票由平台在合併時關閉，不另補 Closure；
-   之後要求 `close` 時只回報實際狀態，關票事件指向某張 PR 時才說是它關的。
+   之後要求 `close` 時只回報實際狀態，關票事件指向某張 PR 時才說是它關的。判定來源時，最後一筆關閉／重開事件必須是關閉事件，且時間落在 Issue `closedAt` 起算的 0 至 5 秒內；較早的事件不會回退採用。第一次讀取沒有合格事件時，才會約等待 5 秒重讀一次，且只以第二次結果回報；讀取失敗或工具不支援事件讀取時，來源一律是未知，也不會寫入。[^issue-close-source]
+   這個 5 秒窗口是歸因用的保守啟發式：若舊關閉事件延遲到達，而中間的重開與再次關閉都未出現在時間線，仍可能誤判來源；它不改變 Issue 的實際狀態或任何 GitHub 寫入。[^issue-close-source]
 3. **不猜目標**：目標 repo 從 `git remote` 推斷，推不出來就問；推斷出的目標一律以完整的 host／owner／repo 傳給工具。
 4. **無本機依賴**：GitHub 是對外公開的單一事實來源，協作者不需要取得你的本機臨時對話或 Work Item 也能看懂。
 
@@ -160,3 +165,5 @@ assignee（有人在做）、GitHub 原生的 blocked-by 相依（被擋住）�
 - [GitHub PR 操作指南](/docs/skills/repo-pr.md)
 - [GitHub 協作整合](/docs/repo-handoff.md)
 - [本機開發四階段流程](/docs/workflow/local-development.md)
+
+[^issue-close-source]: [repo-issue 關閉來源讀取規則](/template/common/skills/repo-issue/references/tool-gh.md)，`issue.closer`。
