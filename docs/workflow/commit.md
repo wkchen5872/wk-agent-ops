@@ -43,7 +43,7 @@ Claude Code 與 Codex 在文件及 commit 階段分別呼叫
 | 步驟 | 行為 |
 | --- | --- |
 | 1. 選定 Change | `scripts/select-change` 從未封存的 Change 選定一個。未指定且有多個時列出候選，等待使用者指定。找不到未封存的候選時停止。 |
-| 2. 檢查工作區 | 同一支腳本檢查已追蹤與未追蹤的變更，排除被 Git 忽略的檔案。有未提交內容就列出路徑並停止。 |
+| 2. 檢查工作區 | 同一支腳本檢查後續封存及提交使用的 worktree。若 `CLAUDE_PROJECT_DIR` 無法解析或指向另一個 worktree，先停止。排除被 Git 忽略的檔案後，有未提交內容就列出路徑並停止。需要執行 Git clean filter 或因其他原因無法確認乾淨時，停在封存前並回報原因。 |
 | 3. 同步規格並封存 | `openspec-archive-change` 將 delta specs 同步至主規格，再搬移 Change。同步失敗就停下。 |
 | 4. 提交封存 | `git-commit-writer` 驗證 `archive_path` 並提交封存及規格變更。 |
 | 5. 更新文件 | 以 `git symbolic-ref -q HEAD` 取得目前分支，去掉 `refs/heads/`，傳入 `doc-updater --branch <分支>` 與 `archive_path`。分支含斜線或有同名 tag 時，仍傳完整分支名。 |

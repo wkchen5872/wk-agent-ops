@@ -56,9 +56,15 @@ Skill 新增 `scripts/select-change [<change-id>]`，只讀檔案系統與 Git�
 | 沒有未封存的 Change | `status=none`、`reason=no-unarchived-change` | 3 |
 | 指定的名稱不是未封存的 Change | `status=none`、`reason=not-unarchived`、`change=<id>` | 3 |
 | 工作區有未提交內容 | `status=dirty`、`change=<id>`、每個路徑一行 `path=<path>` | 3 |
+| `CLAUDE_PROJECT_DIR` 指向不同的 worktree，或無法解析 | `status=none`、`reason=worktree-mismatch` 或 `reason=invalid-project-directory` | 3 |
+| 無法以唯讀方式確認工作區狀態 | `status=none`、`reason=git-status-failed` | 3 |
 | 不在 Git repo、沒有 `openspec/changes/`、參數錯誤 | `status=none` 加 `reason=…`，或 usage（exit 64） | 3／64 |
 
-工作區檢查用 `git --no-optional-locks status --porcelain --untracked-files=all`，被 ignore 的檔案不算（`.agent-handoff/` 因此不擋）。`--no-optional-locks` 讓 status 不回寫 index：沒有它，檔案只有 mtime 改變時 status 會刷新 `.git/index`，違反腳本「不寫入」的承諾（rev-codex-r03/F-02）。Skill 對 `ok` 以外的結果一律停下：`choose` 列出候選請使用者指定後重跑腳本，其餘照 `reason` 回報。腳本回報非預期的結果或執行失敗也停下，不改用 agent 自己判斷。
+選擇器從工作目錄解析 Git worktree 根目錄。設定 `CLAUDE_PROJECT_DIR` 時也解析該值並比對實際目錄，兩者一致才繼續。選定後，封存、writer、分支查詢及 doc-updater 都在同一個 worktree 執行。根目錄不一致或無法解析時在封存前停止，請使用者從目標 worktree 以一致的專案設定啟動。
+
+工作區檢查用 `git --no-optional-locks status --porcelain --untracked-files=all`，被 ignore 的檔案不算（`.agent-handoff/` 因此不擋）。`--no-optional-locks` 防止 status 回寫 index。選擇器也停用 fsmonitor，在此次 Git 呼叫中停用工作區及已初始化子模組的外部 clean 與 process filter。遇到有外部 filter 的檔案，Git 若能依現有資料確認未變，正常繼續。若需要執行 filter 才能判定，例如僅 mtime 變動的 filtered 檔或同尺寸的 LFS 變更，工作區狀態視為無法確認，在封存前停止。一般檔案 mtime-only 仍判定乾淨。
+
+Skill 對 `ok` 以外的結果一律停下。`choose` 列出候選請使用者指定後重跑腳本，其餘照 `reason` 和可用的 Git 診斷回報。腳本回報非預期的結果或執行失敗也停下，工作區乾淨的證據只取自選擇器。
 
 理由：這兩步是機械判斷，寫成腳本才能用一般測試驗證，也符合本 repo「能算的交給腳本，算不出來就停」的做法。先選定再檢查工作區，是因為 `choose` 時還不知道要收尾哪一個；但 `dirty` 一律在封存前擋下。
 
@@ -116,6 +122,8 @@ writer 以 `git add -A` 收入整個工作區，hook 失敗後重試時也會再
 | 步驟 6（文件 commit 失敗） | 髒 | 已封存 | 拒絕（工作區不乾淨） | 手動 commit 文件，再 `handoff-cleanup --abandon` |
 
 新規則：`handoff-finish` 重試前檢查 finish worktree 的 `openspec/changes/<change>/` 是否還在；不在就拒絕，不開啟也不傳訊，訊息寫明手動補完後以 `handoff-cleanup <change> --abandon` 結束。這樣重試不會把 session 導向一定會停下的指令。`handoff-route` 對 blocked finish 的通知改為同時列出兩種下一步（未封存時重試、已封存時手動補完）。`handoff-cleanup --abandon` 要求各 worktree 乾淨，所以手動補完一律以 commit 收尾。
+
+最新紀錄為 `finish/blocked` 時，`handoff-role` 也在置換前檢查記錄的 finish worktree（未記錄時沿用 implementer worktree）。Change 已封存時拒絕置換，保留舊 Session、所有 `loop.yaml` 副本和 retry claim，並回報相同的手動完成指引。未封存的 blocked finish 仍可依既有置換規則交給新角色。
 
 重試訊息改為：使用者已處理並要求重試，重新執行 `openspec-commit <change>`；保留既有的「未完成的 task」句，刪掉 spec 同步句（現在一律同步）與交付方式句。
 

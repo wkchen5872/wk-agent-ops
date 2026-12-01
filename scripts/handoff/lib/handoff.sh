@@ -1463,6 +1463,14 @@ ho_finish_check() {
   printf '%s\n' "$head"
 }
 
+# ho_finish_unarchived <change> <finish-worktree>: print manual recovery guidance if blocked after archive.
+ho_finish_unarchived() {
+  local change="$1" wt="$2"
+  [[ -d "$wt/openspec/changes/$change" ]] && return 0
+  echo "Change '$change' is already archived (openspec/changes/$change is absent from $wt). Complete the remaining steps by hand, then run handoff-cleanup $change --abandon once the worktrees are clean."
+  return 1
+}
+
 # ho_finish_retry <loop-dir>: retry a finish whose newest record is finish/blocked.
 # The finish worktree must be clean, build on the newest passing review and still contain the
 # unarchived Change. Then the existing finish session retries, or a new one opens. Prints the session id.
@@ -1490,10 +1498,7 @@ ho_finish_retry() {
   fi
   ho_clean "$wt" || { echo "$wt has uncommitted changes"; return 1; }
   change="$(kv_get "$loop" change)"
-  if [[ ! -d "$wt/openspec/changes/$change" ]]; then
-    echo "Change '$change' is already archived (openspec/changes/$change is absent from $wt). Complete the remaining steps by hand, then run handoff-cleanup $change --abandon once the worktrees are clean."
-    return 1
-  fi
+  ho_finish_unarchived "$change" "$wt" || return 1
   note="$(kv_get "$rec" note 2>/dev/null)"
   id="$(kv_get "$loop" finish.session 2>/dev/null)"; base="$(basename "$rec")"; claim="$dir/.finish-retry-$base"
   existing=0

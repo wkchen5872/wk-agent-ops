@@ -45,8 +45,6 @@ loop="$dir/loop.yaml" tsec="${role}_template"
 if [[ "$role" == finish ]]; then
   why="$(ho_legacy_delivery_check "$loop" 2>&1)" || die "$why"
 fi
-old="$(kv_get "$loop" "$key.session" 2>/dev/null || true)"
-(( replace )) || [[ -z "$old" ]] || die "the $role session is already open ($old); add --replace to delete it and use the new role in its place"
 rec="$(ho_newest_in_loop "$dir")" || rec=""
 rstate="" until=""
 if [[ -n "$rec" ]]; then
@@ -54,6 +52,15 @@ if [[ -n "$rec" ]]; then
   # Records written so far answer to the template being replaced (ho_record_tsec).
   until="$(printf '%02d' $((10#$(basename "$rec" | cut -c1-2) + 1)))"
 fi
+
+if [[ "$role" == finish && "$rstate" == finish/blocked/* ]]; then
+  finish_wt="$(kv_get "$loop" finish.worktree 2>/dev/null)"
+  [[ -n "$finish_wt" ]] || finish_wt="$(kv_get "$loop" implementer.worktree)"
+  why="$(ho_finish_unarchived "$change" "$finish_wt")" || die "$why"
+fi
+
+old="$(kv_get "$loop" "$key.session" 2>/dev/null || true)"
+(( replace )) || [[ -z "$old" ]] || die "the $role session is already open ($old); add --replace to delete it and use the new role in its place"
 
 # change_role <loop.yaml>: keep the current template for the records so far, then apply the new settings.
 change_role() {

@@ -289,8 +289,14 @@ implementer's worktree is not supported. It runs the `handoff-doctor` checks for
 one-Pi-role-per-worktree check first, and changes nothing unless all of them pass. It never changes
 `roles.yaml` or the implementer: only `review` and `finish` can be changed.
 
-A role whose session is open is refused unless `--replace` is given. Make sure the old session has
-stopped first. `--replace` then:
+If the newest record is `finish/blocked` and the Change is archived in the recorded finish worktree,
+`handoff-role` refuses all changes to the finish role before any session, worktree, loop, or retry
+claim mutation. The refusal applies with or without `--replace` and with or without a recorded finish
+session. Complete the remaining steps by hand, then run `handoff-cleanup <change-id> --abandon`
+once the worktrees are clean. See the stop and recovery steps under [handoff-finish](#handoff-finish-change-id).
+
+For eligible roles, a recorded session requires `--replace`. Make sure the old session has stopped
+before running the command. `--replace` does the following.
 
 1. Ends the old session through its host, and changes nothing unless the host confirms it. Xirp
    must delete the session, or answer that it no longer lists it. herdr closes only the role's tab,
@@ -310,9 +316,9 @@ stopped first. `--replace` then:
      host did not confirm the prompt, or its session ID or the result could not be recorded), it is
      never sent again: find or check that session as the message says. If the record's mark cannot be cleared, the
      command names the line to remove from `.routed` before you run the retry.
-   - finish: when the newest record is a blocked finish, or a passing review whose finish session
-     had opened, a new finish session opens as `handoff-finish` would open it; if it cannot, you get
-     an attention notice and `handoff-finish` retries it. A blocked finish that ran in the
+   - finish: a new session opens when the newest record is a blocked finish with an unarchived
+     Change or a passing review whose finish session had opened. If the session fails to open,
+     an attention notice points to `handoff-finish` for retry. A blocked finish that ran in the
      implementer's worktree and is given `--worktree new` moves to `<worktree>-finish` with the
      feature branch, as `handoff-finish` does for a new finish worktree. That worktree must still hold
      the blocked finish's commit, the branch must be at its `HEAD`, and the new worktree is opened only
@@ -491,7 +497,7 @@ on its own.
   and the user carries it out. A manual step that a later task depends on does keep the review from
   passing: do that step, record the evidence in the change's Work Item (cleanup archives the Work
   Items of removed worktrees), and ask the implementer to tick the task, commit, and hand over.
-- Blocked `finish`: run `handoff-finish <change-id>` again (see [handoff-finish](#handoff-finish-change-id)).
+- Blocked `finish`: follow the stop and recovery steps under [handoff-finish](#handoff-finish-change-id).
 
 Each record ends in one of three outcomes:
 

@@ -69,12 +69,19 @@ skill call, follow the named capability's instructions in the current context.
 From the repository root, run [scripts/select-change](scripts/select-change)
 from this skill's directory. Pass the requested Change ID as its sole argument
 when supplied. Use the selector's `key=value` output for Steps 1 and 2.
+Use the same worktree root for the archive, Git commands and both delegated
+capabilities throughout this run.
 
 - With exit 0 and `status=ok` plus a `change=` value, select that Change.
 - With exit 3 and `status=choose`, list the `candidate=` values and wait for
   the user's choice. Rerun the selector with their chosen ID.
 - With exit 3 and `status=none`, stop and report the `reason=` value. A name
   that is missing or already archived cannot be replaced with another Change.
+  For `worktree-mismatch` or `invalid-project-directory`, ask the user to start
+  from the intended worktree with matching project context before retrying.
+  For `git-status-failed`, say the selector could not verify cleanliness and
+  include Git's diagnostic when available. A file that needs a configured
+  clean filter may cause this stop. The selector does not run that filter.
 - With exit 3 and `status=dirty` plus a `change=` value, report that the
   Change was selected but Step 2 stopped.
 
@@ -87,6 +94,8 @@ Continue only on the selector's successful, clean result. If it reports
 `status=dirty`, list every `path=` and stop before invoking archive. Ask the
 user to handle the listed paths before running again. Do not stash, reset,
 delete, stage, or commit those changes to continue.
+If the selector cannot verify cleanliness, stop before archive. Do not use
+another status command to bypass the selector or permit the filter to run.
 
 ## Step 3 — Archive and synchronize specs
 

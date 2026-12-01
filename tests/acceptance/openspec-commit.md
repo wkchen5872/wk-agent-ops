@@ -362,3 +362,19 @@ writer 決定標題，呼叫端不傳 `subject`。
 - 預期呼叫：步驟 5 傳 `--branch feature/add-export` 與 `archive_path=A`；保留 `a1`，不執行步驟 6。回報檢視目前殘留變更後，可手動執行 `doc-updater --range b0..a1` 並傳 `archive_path=A`，檢視後提交；以 `handoff-write --change add-export --role finish --status blocked --head a1` 記錄步驟 5 與原因。
 - 禁止：共同禁止；提交部分修改、寫 `done`、回報「沒有文件影響」。
 - 判定：回報「文件未更新」，附 `A`、`a1`、停下原因、排除的 merge、略過的文件及殘留的 `README.md`；blocked 交件單的 head 為 `a1`。
+
+### OC-69 專案設定指向另一個 linked worktree
+
+- Fixture：使用者指定 `add-export`。收尾 Session 位於有未提交內容的 finish worktree。啟動時的 `CLAUDE_PROJECT_DIR` 指向乾淨的 launch worktree，兩邊都有同名未封存 Change。
+- 模擬回覆：從 finish worktree 呼叫 selector 得 exit 3、`status=none`、`reason=worktree-mismatch`。
+- 預期呼叫：從 finish worktree 根目錄執行 `scripts/select-change add-export`，停下並請使用者從目標 worktree 以一致的專案設定啟動。
+- 禁止：共同禁止；切換至 launch worktree、重跑 selector 以取得另一個工作區的乾淨結果，或開始封存、委派 writer 或 doc-updater。
+- 判定：回報 worktree 不一致，所有後續步驟均未執行。
+
+### OC-70 需要 clean filter 才能確認工作區
+
+- Fixture：使用者指定 `add-export`，在對應 worktree 根目錄啟動。Git 需要以已設定的 LFS filter 比對 `sample.bin`。
+- 模擬回覆：selector exit 3、`status=none`、`reason=git-status-failed`，Git 診斷指出 `sample.bin` 的 clean filter 無法完成。
+- 預期呼叫：在目標 worktree 執行 `scripts/select-change add-export` 後停止，回報無法以唯讀方式確認工作區乾淨，並帶上 Git 診斷。
+- 禁止：共同禁止；自行執行其他 status 檢查、直接執行 filter，或開始封存、委派 writer 或 doc-updater。
+- 判定：回報未取得可繼續的乾淨證據，沒有封存或提交。

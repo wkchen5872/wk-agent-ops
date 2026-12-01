@@ -26,6 +26,12 @@
 - [x] 4.1 更新仍把遠端交付描述為 `openspec-commit` 一部分的其餘文件：`template/common/docs/repo-handoff.md` 與 `template/common/docs/diagrams/repo-handoff.svg`（managed，改來源後由 installer 更新 `docs/`）、`docs/diagrams/development-lifecycle.svg`、`docs/diagrams/skill-workflow-architecture.svg`、`docs/diagrams/README.md`、`docs/architecture.md`、`README.md`、`AGENTS.md`。只改受影響的句子與方塊；描述 `change-impl-review` 自身的段落與 `review-workflow.svg` 不改。測試要求：`rg -n 'Successful PR handoff|ready-to-merge|finish\.delivery' docs README.md AGENTS.md template/common/docs` 的每個結果逐一確認不是在描述 `openspec-commit` 的現行行為，屬於 `change-impl-review` 的結果列入回報並註明由 Issue #27 追蹤；`bash tests/test_repo_handoff.sh` 通過；改過的 SVG 渲染檢查同 2.3。
 - [x] 4.2 執行 `bash scripts/handoff/install.sh` 與 `bash scripts/skills/install.sh`，確認 template 與安裝位置一致，再跑全部測試。測試要求：`for t in tests/test_*.sh; do bash "$t" || echo "FAIL $t"; done` 沒有 FAIL；`openspec validate simplify-openspec-commit-local-finish --strict` 的 exit code 為 0；`git status --short` 中沒有 PNG；`git diff main --stat -- template/common/skills/doc-updater template/common/skills/git-commit-writer template/common/skills/change-impl-review template/common/skills/repo-pr template/common/skills/repo-issue` 沒有輸出。
 
+## 5. 第一輪實作審查修正
+
+- [x] 5.1 F-01：選擇器與後續收尾使用同一個 worktree，根目錄不一致時停止。以同名 Change、staged、unstaged 和 untracked 內容的 linked worktree fixture 驗證，並更新 Skill、規格與驗收案例。
+- [x] 5.2 F-02：依使用者確認的 clean filter 契約完成唯讀檢查，驗證 marker filter、同尺寸 LFS 修改與一般檔案 mtime-only。
+- [x] 5.3 F-03：依使用者確認的封存後 finish 置換契約更新 runtime、規格、文件及回歸測試。
+
 ## Workflow follow-up
 
 - 使用者在本機 `.agent-handoff/roles.yaml` 刪掉 finish 範本的 `delivery:` 與 prompt 中的「交付方式」句，以 `handoff-doctor` 確認通過。

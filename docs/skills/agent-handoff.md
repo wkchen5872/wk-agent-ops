@@ -371,6 +371,8 @@ handoff-role <change-id> finish codex:gpt-6.1-sol:high
 handoff-role <change-id> review pi:openai/gpt-6.2-sol:medium:api --worktree new --replace
 ```
 
+若最新交件單是 `finish/blocked`，且 Change 已在迴圈記錄的 finish worktree 封存，`handoff-role` 會拒絕變更收尾角色，即使省略 `--replace` 或迴圈沒有記錄 Session。拒絕發生在任何 Session、worktree、`loop.yaml` 或重試 claim 變更之前。依[收尾停點與重試](#收尾停點與重試)手動補完，確認各 worktree 乾淨後執行 `handoff-cleanup <change-id> --abandon`。
+
 **角色更換決策與處理流程：**
 
 ```text
@@ -410,7 +412,7 @@ handoff-role <change-id> review pi:openai/gpt-6.2-sol:medium:api --worktree new 
                        ┌──────────────────────────────────────────────┐
                        │ 4. 自動改送等待中的交件單                    │
                        │    - 審查角色：重新派送等待中的 implement 單 │
-                       │    - 收尾角色：若為 blocked/pass 則重啟收尾  │
+                       │    - 收尾角色：符合接續條件時重啟收尾        │
                        └──────────────────────────────────────────────┘
 ```
 

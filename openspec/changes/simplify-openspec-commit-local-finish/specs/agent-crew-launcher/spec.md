@@ -98,3 +98,26 @@ When the newest record is `finish` with `status: blocked`, `handoff-finish <chan
 #### Scenario: Change is already archived
 - **WHEN** the newest record is a blocked finish and the Change's directory is no longer under `openspec/changes/` in the finish worktree
 - **THEN** `handoff-finish` refuses, messages or opens no session, and says to complete the remaining steps by hand and end the loop with `handoff-cleanup <change-id> --abandon`
+
+### Requirement: A record waiting for a replaced role goes to the new role
+`handoff-role` SHALL hand waiting records to the new role at once and log the hand-off. With no waiting record, the new role SHALL open when its turn comes. A passing review with a prior finish session SHALL reopen finish. If the newest record is `finish/blocked` and the Change is absent from `openspec/changes/` in the recorded finish worktree, `handoff-role` SHALL refuse any finish role change before mutation and direct manual completion with `handoff-cleanup <change-id> --abandon`.
+
+#### Scenario: Pending review goes to the new reviewer
+- **WHEN** the newest record is an `implement`/`done` record already sent to the old reviewer and the reviewer is replaced
+- **THEN** the new reviewer opens, receives the review prompt for that round, and the routing log records the hand-off
+
+#### Scenario: Blocked finish goes to the new finish role
+- **WHEN** the newest record is `finish`/`blocked`, the Change is unarchived in the recorded finish worktree, and the finish role is replaced
+- **THEN** a new finish session opens and receives the finish prompt
+
+#### Scenario: Archived blocked finish refuses a role change
+- **WHEN** the newest record is `finish`/`blocked`, the Change is already archived in the recorded finish worktree, and `handoff-role` is asked to change the finish role with or without `--replace`
+- **THEN** it exits non-zero whether or not a finish session is recorded. Before any worktree, session, loop, or retry claim mutation, it directs the user to complete the remaining steps by hand and use `handoff-cleanup <change-id> --abandon` once the worktrees are clean. The manual guidance takes precedence over the `--replace` check
+
+#### Scenario: Nothing is waiting
+- **WHEN** the reviewer is replaced while the implementer is still working on its round
+- **THEN** no session opens now, and the hook opens the new reviewer when the next `implement`/`done` record is processed
+
+#### Scenario: Hand-off fails after replacement
+- **WHEN** the replacement succeeds but the new reviewer cannot be opened
+- **THEN** the record stays unprocessed, the user gets one attention notice, and `handoff-route --foreground` retries it

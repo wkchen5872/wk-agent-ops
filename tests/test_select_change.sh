@@ -12,7 +12,7 @@ failures=0
 
 index_checksum() {
   local index
-  index="$(git -C "${CLAUDE_PROJECT_DIR:-.}" rev-parse --path-format=absolute --git-path index 2>/dev/null)" || return 0
+  index="$(git rev-parse --path-format=absolute --git-path index 2>/dev/null)" || return 0
   if [[ -f "$index" ]]; then
     shasum -a 256 "$index"
   fi
@@ -23,14 +23,14 @@ check() {
   shift 3
   local rc=0 actual before_index before_stash
   before_index="$(index_checksum)"
-  before_stash="$(git -C "${CLAUDE_PROJECT_DIR:-.}" stash list 2>/dev/null || true)"
+  before_stash="$(git stash list 2>/dev/null || true)"
   actual="$("$SELECTOR" "$@" 2>"$scratch/stderr")" || rc=$?
   if [[ "$rc" != "$expected_rc" || "$actual" != "$expected" ]]; then
     printf 'FAIL %s (expected exit %s, actual %s)\n' "$name" "$expected_rc" "$rc" >&2
     diff -u <(printf '%s\n' "$expected") <(printf '%s\n' "$actual") >&2 || true
     cat "$scratch/stderr" >&2
     failures=$((failures + 1))
-  elif [[ "$before_index" != "$(index_checksum)" || "$before_stash" != "$(git -C "${CLAUDE_PROJECT_DIR:-.}" stash list 2>/dev/null || true)" ]]; then
+  elif [[ "$before_index" != "$(index_checksum)" || "$before_stash" != "$(git stash list 2>/dev/null || true)" ]]; then
     printf 'FAIL %s (index or stash changed)\n' "$name" >&2
     failures=$((failures + 1))
   else
@@ -91,15 +91,110 @@ check 'ignored content' 0 $'status=ok\nchange=alpha'
 touch -t 200001010000 tracked
 check 'mtime-only change' 0 $'status=ok\nchange=alpha'
 
-mkdir "$scratch/other-repo"
-git -C "$scratch/other-repo" init -q -b main
-cd "$scratch/other-repo"
-CLAUDE_PROJECT_DIR="$scratch/project" check 'Claude project directory takes precedence' 0 $'status=ok\nchange=alpha'
-cd "$scratch/project"
+launch="$scratch/project"
+finish="$scratch/finish"
+git worktree add -q --detach "$finish" HEAD
+mkdir -p "$finish/openspec/changes/alpha"
+cd "$finish"
+CLAUDE_PROJECT_DIR="$finish" check 'matching finish worktree is clean' 0 $'status=ok\nchange=alpha' alpha
+CLAUDE_PROJECT_DIR="$scratch/missing" check 'unresolvable project directory stops' 3 \
+  $'status=none\nreason=invalid-project-directory' alpha
+for state in untracked unstaged staged; do
+  case "$state" in
+    untracked)
+      printf 'private\n' > private-edits.txt
+      path=private-edits.txt ;;
+    unstaged)
+      printf 'private\n' > tracked
+      path=tracked ;;
+    staged)
+      git add tracked
+      path=tracked ;;
+  esac
+  CLAUDE_PROJECT_DIR="$launch" check "different linked worktree cannot hide $state content" 3 \
+    $'status=none\nreason=worktree-mismatch' alpha
+  CLAUDE_PROJECT_DIR="$finish" check "matching finish worktree detects $state content" 3 \
+    "$(printf 'status=dirty\nchange=alpha\npath=%s' "$path")" alpha
+  [[ "$state" != untracked ]] || rm private-edits.txt
+done
+cd "$launch"
 
 rmdir openspec/changes/alpha
 : > openspec/changes/archive/2026-12-01-previous/tasks.md
 check 'archived leftovers are not resumed' 3 $'status=none\nreason=no-unarchived-change'
+
+init_filter_repo() {
+  mkdir "$1"
+  cd "$1"
+  git init -q -b main
+  git config user.name Fixture
+  git config user.email fixture@example.test
+  git config commit.gpgsign false
+  git config core.hooksPath /dev/null
+  mkdir -p openspec/changes/alpha
+}
+
+repo_snapshot() {
+  find . -type f -exec shasum -a 256 {} + | sort
+}
+
+assert_snapshot() {
+  if ! repo_snapshot | cmp -s "$scratch/before" -; then
+    printf 'FAIL %s (worktree or Git metadata changed)\n' "$1" >&2
+    failures=$((failures + 1))
+  fi
+}
+
+init_filter_repo "$scratch/filters"
+git config filter.probe.clean 'touch filter-was-run && cat'
+printf 'filtered filter=probe\n' > .gitattributes
+printf 'original\n' > filtered
+touch -t 200001010000 filtered
+git add .gitattributes filtered
+git commit -qm 'add filtered file'
+rm -f filter-was-run
+repo_snapshot > "$scratch/before"
+check 'cached clean filtered file is accepted' 0 $'status=ok\nchange=alpha' alpha
+assert_snapshot 'cached clean filtered file'
+
+touch -t 200101010000 filtered
+repo_snapshot > "$scratch/before"
+check 'filtered mtime-only change stops without running clean filter' 3 $'status=none\nreason=git-status-failed' alpha
+assert_snapshot 'marker filter'
+rm -f filter-was-run
+
+printf 'modified\n' > filtered
+repo_snapshot > "$scratch/before"
+check 'same-size filtered content change stops without running clean filter' 3 $'status=none\nreason=git-status-failed' alpha
+assert_snapshot 'same-size filtered content'
+
+init_filter_repo "$scratch/parent"
+git -c protocol.file.allow=always submodule add -q "$scratch/filters" child
+git add .gitmodules child
+git commit -qm 'add child worktree'
+printf 'untracked\n' > child/untracked
+check 'untracked submodule content is still dirty' 3 $'status=dirty\nchange=alpha\npath=child' alpha
+rm child/untracked
+git -C child config filter.probe.clean 'touch child-filter-was-run && cat'
+touch -t 200201010000 child/filtered
+repo_snapshot > "$scratch/before"
+check 'submodule filter cannot run during status' 3 $'status=none\nreason=git-status-failed' alpha
+assert_snapshot 'submodule marker filter'
+
+if git lfs version >/dev/null 2>&1; then
+  init_filter_repo "$scratch/lfs"
+  git lfs install --local --skip-repo >/dev/null
+  git lfs track '*.bin' >/dev/null
+  printf '1111\n' > sample.bin
+  git add .gitattributes sample.bin
+  git commit -qm 'add LFS content'
+  printf '2222\n' > sample.bin
+  repo_snapshot > "$scratch/before"
+  check 'same-size LFS content change stops without writing objects' 3 $'status=none\nreason=git-status-failed' alpha
+  assert_snapshot 'LFS object set and Git index'
+else
+  printf 'SKIP same-size LFS content (git-lfs unavailable)\n'
+fi
 
 if [[ "$failures" != 0 ]]; then
   exit 1

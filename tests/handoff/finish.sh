@@ -85,6 +85,31 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   [[ "$rc" != 0 && "$(created)" == 1 && -z "$(msgs)" && "$(cat "$archived_loop")" == "$before" ]] \
     && grep -qF 'handoff-cleanup add-export --abandon' <<<"$out"; check "a clean archived finish worktree refuses retry and directs the user to manual completion" || printf '       %s\n' "$out"
 
+  archive_loop_copy="$archive_wt/.agent-handoff/add-export/loop.yaml"
+  claim="$(dirname "$archived_loop")/.finish-retry-03-finish.yaml"
+  mkdir "$claim" && [[ -d "$R6/openspec/changes/add-export" && -d "$archive_wt/openspec/changes/archive/add-export" ]] \
+    && [[ "$(kv_get "$archive_loop_copy" finish.session)" == sess-1 && -z "$(git -C "$archive_wt" status --porcelain)" ]] \
+    && cp "$archived_loop" "$tmp/f03-implementer.yaml" && cp "$archive_loop_copy" "$tmp/f03-finish.yaml" \
+    && cp -R "$FAKE_XIRP_DIR" "$tmp/f03-host" \
+    && git -C "$R6" worktree list --porcelain > "$tmp/f03-worktrees"; check "the archived replacement fixture has a clean separate finish worktree, open session and retry claim"
+  out="$(role_in "$R6" add-export finish claude:sonnet:high --worktree new --replace 2>&1)"; rc=$?
+  [[ "$rc" == 1 ]] && grep -qF 'Complete the remaining steps by hand' <<<"$out" \
+    && grep -qF 'handoff-cleanup add-export --abandon' <<<"$out" \
+    && ! grep -qF 'retry with: handoff-finish' <<<"$out"; check "an archived finish replacement refuses and directs the user to manual completion" || printf '       %s\n' "$out"
+  diff -qr "$tmp/f03-host" "$FAKE_XIRP_DIR"; check "an archived finish replacement leaves the fake host state unchanged"
+  cmp -s "$tmp/f03-implementer.yaml" "$archived_loop" && cmp -s "$tmp/f03-finish.yaml" "$archive_loop_copy"; check "an archived finish replacement leaves both loop copies unchanged"
+  [[ -d "$claim" ]]; check "an archived finish replacement leaves the retry claim in place"
+  git -C "$R6" worktree list --porcelain | cmp -s "$tmp/f03-worktrees" -; check "an archived finish replacement leaves the worktrees in place"
+
+  out="$(role_in "$R6" add-export finish claude:sonnet:high 2>&1)"; rc=$?
+  [[ "$rc" == 1 ]] && grep -qF 'handoff-cleanup add-export --abandon' <<<"$out"; check "an archived finish with a recorded session gives manual guidance even without --replace" || printf '       %s\n' "$out"
+
+  lset "$archived_loop" finish.session "" && lset "$archive_loop_copy" finish.session "" \
+    && cp "$archived_loop" "$tmp/f03-implementer.yaml" && cp "$archive_loop_copy" "$tmp/f03-finish.yaml"; check "the archived fixture also supports a finish with no recorded session"
+  out="$(role_in "$R6" add-export finish claude:sonnet:high 2>&1)"; rc=$?
+  [[ "$rc" == 1 ]] && grep -qF 'handoff-cleanup add-export --abandon' <<<"$out"; check "an archived finish with no recorded session refuses a template change" || printf '       %s\n' "$out"
+  cmp -s "$tmp/f03-implementer.yaml" "$archived_loop" && cmp -s "$tmp/f03-finish.yaml" "$archive_loop_copy"; check "an archived finish with no recorded session leaves both loop copies unchanged"
+
   for phase in first retry; do
     for field in delivery prompt; do
       L="$tmp/fin-legacy-$phase-$field"

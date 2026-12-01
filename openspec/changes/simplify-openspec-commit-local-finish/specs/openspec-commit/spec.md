@@ -29,21 +29,44 @@
 - **THEN** the leftover archive is not treated as a change to resume
 - **AND** the workflow stops, naming the uncommitted paths or the absence of an unarchived change
 
+### Requirement: Use the same worktree throughout local completion
+The selector MUST check the same worktree used for archive, commit and documentation. If supplied project context cannot be resolved to that worktree, the workflow MUST stop before archive.
+
+#### Scenario: Project context points to a different worktree
+- **WHEN** the current worktree and the configured project directory resolve to distinct linked worktrees with the same active Change
+- **THEN** the workflow stops before archive with a worktree-mismatch reason
+- **AND** neither worktree's status can authorize work in the other
+
 ### Requirement: Require a clean working tree before archive
 After selecting the change and before archiving, `openspec-commit` SHALL check the working tree for staged, unstaged and untracked content, without writing to the repository, its index included. When any exists, it MUST stop, list those paths, and leave the change unarchived. It MUST NOT stash, reset, delete, stage or commit that content to continue.
 
 #### Scenario: Working tree is clean
-- **WHEN** the selected change's working tree has no uncommitted content
+- **WHEN** the read-only check confirms the selected change's working tree is clean
 - **THEN** the workflow continues to the archive step
 
 #### Scenario: Index statistics are stale
-- **WHEN** a tracked file's modification time changed and its content did not
+- **WHEN** an ordinary tracked file's modification time changed, its content did not, and Git can compare it without a configured filter
 - **THEN** the check reports a clean working tree and the index file is byte-identical before and after the check
 
 #### Scenario: Uncommitted implementation
 - **WHEN** the working tree holds modified or untracked files
 - **THEN** the workflow stops before archive and lists the paths
 - **AND** the change is still unarchived and no commit is created
+
+### Requirement: Verify cleanliness without running configured clean filters
+The selector MUST NOT execute configured Git clean or filter-process commands, including in populated submodules. When a read-only check cannot establish cleanliness, completion MUST stop before archive and report that the worktree status could not be verified.
+
+#### Scenario: Filtered file needs comparison
+- **WHEN** a tracked file's changed modification time requires Git to compare it through a configured clean filter
+- **THEN** the workflow stops before archive without running the filter or changing the worktree or Git metadata
+
+#### Scenario: Same-size Git LFS change
+- **WHEN** tracked Git LFS content changes without changing size and Git needs its filter to compare it
+- **THEN** the workflow stops before archive and the LFS object set and index remain unchanged
+
+#### Scenario: Cached status confirms a filtered file is clean
+- **WHEN** Git can establish that a filtered file is unchanged without invoking its filter and finds no other changes
+- **THEN** the workflow continues to archive
 
 ### Requirement: Archive always synchronizes specs
 `openspec-commit` SHALL archive the selected change with its delta specs synchronized into the main specs, without asking whether to synchronize. A synchronization that is blocked or fails SHALL stop the workflow before any commit.
