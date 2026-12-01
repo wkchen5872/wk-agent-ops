@@ -13,6 +13,7 @@
 | [change-impl-review.md](change-impl-review.md) | `change-impl-review` 的版本、依序檢查、最後驗收、設計缺口、發布、交接與迴圈輪次 | `CR-NN` |
 | [openspec-commit.md](openspec-commit.md) | `openspec-commit` 的本地完成、交付、放棄與恢復 | `OC-NN` |
 | [git-commit-writer.md](git-commit-writer.md) | `git-commit-writer` 的 commit 範圍與 GitHub 引用 | `WC-NN` |
+| [doc-updater.md](doc-updater.md) | `doc-updater` 的範圍、文件選擇、寫入檢查與代理入口 | `DU-NN` |
 
 `tests/test_acceptance_bank.sh` 檢查題庫的結構；其他 `tests/test_*.sh` 以案例標題作為各需求的回歸錨點。
 

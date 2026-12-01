@@ -35,7 +35,7 @@ docs/
 │   ├── change-impl-review.md   ← 實作審查：OpenSpec 驗收、完整測試與五種手法
 │   ├── openspec-commit.md  ← 一鍵串接封存、文件更新、commit 與遠端交付
 │   ├── git-commit-writer.md← 依 diff 自動產生 Conventional Commit
-│   ├── doc-updater.md      ← 自動同步更新 docs/、README 與 AGENTS 文件
+│   ├── doc-updater.md      ← 依明示的 Git 範圍更新受影響文件
 │   ├── bulk-read-routing.md← 廣泛未知檔案搜尋評估
 │   └── template-profiles.md← 範本 Profile 分類與 install.sh 用法
 │

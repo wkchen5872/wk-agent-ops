@@ -16,7 +16,7 @@
 
 [文件與圖稿規範](docs/okf-conventions.md) 採 OKF v0.2，提供 API、操作及設計文件要求；
 靜態圖稿優先 SVG，UX 互動使用 HTML。Claude Code、Codex、Antigravity 共用此規範，
-既有 `doc-updater` 會引用它。舊文件在實質更新時漸進遷移，不批次重寫。
+本 repo 的 `doc-updater` 依 agent 入口指向的規範更新文件。舊文件在實質更新時漸進遷移。
 
 ---
 
@@ -119,7 +119,7 @@ opsx-branch <change-id>              以自選工具開啟 Session／Worktree
 | `.agents/workflows/opsx-commit.md` | Agent workflow |
 | `.claude/agents/git-commit-writer-agent.md` | `@"git-commit-writer-agent"` — 自動產生 Conventional Commits；委派提交會加上 `Committed-By` |
 | `.claude/skills/git-commit-writer/` | `/git-commit-writer` skill |
-| `.claude/agents/doc-updater-agent.md` | `@"doc-updater-agent"` — 分析 git 變更並同步更新說明文件 |
+| `.claude/agents/doc-updater-agent.md` | `@"doc-updater-agent"` — 依指定的 change、branch 或 commit range 更新說明文件 |
 | `.claude/skills/doc-updater/` | `/doc-updater` skill |
 | `.agents/skills/doc-updater/` | 跨 Provider 的 `doc-updater` skill |
 | `.agents/skills/git-commit-writer/` | 跨 Provider 的 `git-commit-writer` skill |

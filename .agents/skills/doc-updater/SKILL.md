@@ -1,175 +1,121 @@
 ---
 name: doc-updater
 description: >
-  Update docs/, README.md, and AGENTS.md based on current changes.
-  If uncommitted changes exist, scans those and updates docs in-place (Mode A —
-  doc changes join the upcoming commit). If working tree is clean, scans last N
-  commits (asks user, default 1) and leaves doc changes in working tree for
-  review (Mode B). Never commits automatically.
+  Update repository documentation from exactly one committed Git scope, given
+  as a change name, a branch, or a commit range. Use for a documentation sync
+  after code is committed. Leave all document edits in the working tree.
 license: MIT
-compatibility: Requires git.
+compatibility: Requires Bash and Git.
 metadata:
   author: wkchen
-  version: "1.2"
+  version: "2.0"
 ---
 
 # Doc Updater
 
-自動分析當前變更或最近的 commit，並同步更新 `docs/`、`README.md`、`AGENTS.md` 等說明文件。
+Update the documents affected by the selected commits to describe the repository
+as committed at `HEAD`. Keep edits in the working tree for review.
 
-不依賴 OpenSpec 工作流程，適用於所有類型的變更。根據 git 狀態自動選擇運作模式：
+## 1. Resolve the scope
 
-- **Mode A**（有未 commit 的變更）：掃描當前變更，文件更新加入工作區，與 feature 一起 commit
-- **Mode B**（工作區乾淨）：掃描最近 N 個 commit，將文件更新留在工作區供 review
+Accept exactly one of `--change <id>`, `--branch <name>` (optionally with
+`--base <ref>`, default `main`), or `--range <A>..<B>`. The caller may also
+provide `docs_dir` (default `docs/`), `change_id`, and `archive_path`.
+When no other scope was given, use `change_id` as the change name. With no
+scope, ask for one if the host can ask and otherwise report the missing input.
+With multiple scopes, report the conflict. In either case stop before invoking
+the resolver or editing. Never infer a scope from the current branch,
+working-tree state, or a commit count.
 
-**立即執行，不需確認。**
+From the target repository, run the executable `scripts/resolve-range` in this
+skill's own directory with the chosen scope. A `status=none` result, a usage
+error, or a failed invocation stops the update. Report the reason and edit
+nothing. Do not widen or substitute the scope.
 
----
+Use `commit=` and `path=` to identify what changed. Each path begins after
+`path=present ` or `path=absent ` and runs to the end of the line. Preserve spaces
+and backslashes. Use `git show <sha>` on the listed commits to find removed or
+renamed names. Read the contents to document from committed `HEAD`, using
+`git show HEAD:<path>` for every source listed as `dirty=`. A path marked
+`absent` has no current file at `HEAD`. Report `merge=` commits separately
+and explain that their integration changes were not examined.
 
-## Shared authoring contract
+If `archive_path` is supplied, validate that exact directory and read its
+`proposal.md` and available `specs/**/*.md` before choosing doc targets. Stop
+without editing if the path is invalid or the required context cannot be read.
+Use the archive as discovery context. Claims about implementation require
+evidence from the selected commits and committed `HEAD`.
 
-Before editing, read `docs/okf-conventions.md` and apply its document-type,
-OKF migration and visual-delivery requirements. Discover affected nested module
-docs, examples, diagrams and links as well as root docs; read their current
-contents before choosing minimal edits. Reconcile stale or duplicate affected
-statements and diagram labels without adding conversation history. Keep design,
-implementation, deployment and verification status distinct.
+## 2. Find rules and affected documents
 
-Use the shared policy as the single source of these rules. Report actual checks
-and unperformed visual/runtime checks separately. Inspect the diff for every
-changed documentation or diagram path, including paths outside root docs.
+Before editing, find and read the repository's documentation rules via its
+agent entry document, the files it points to, and conventions in the selected
+documentation directory. When none are stated, follow existing documents of the
+same kind. Record the actual rules files or examples used.
 
-## Optional input
+Inventory the selected documentation directory, including nested documents,
+examples and diagrams there, plus the root `README.md` and `AGENTS.md`. If the
+directory is missing, report it and limit candidates to the root entry files.
+Inspect candidate titles, metadata, content, links, and diagrams. Compare with
+the touched paths and affected modules, commands, endpoints, fields, and other
+names. Search for names removed or renamed by the selected commits as well as
+for current names. Choose targets from the repository's actual content and
+structure.
 
-由 `openspec-commit` 呼叫時，可傳入：
+For every affected subject, plan the smallest current-state update:
 
-```text
-change_id=<archived change id>
-archive_path=<exact archived change directory>
-```
+- Replace outdated statements, add missing facts, and preserve unaffected text,
+  language, structure, and metadata. For a new agent or skill entry in
+  `AGENTS.md`, insert only the new entry after the existing entries.
+- Create a document for an undocumented new subject of a kind the directory
+  covers. Use the location and format of existing documents of that kind.
+- Delete a document when the scope removed its entire subject. Update stale
+  diagrams in the format the repository requires.
+- Include every affected index entry and link in the candidate documents when
+  a document or diagram is created, moved, renamed, or deleted. Search beyond
+  candidates for references to report. Edit only eligible candidate files.
 
-若提供 `archive_path`：
+## 3. Check all targets before the first edit
 
-1. 驗證目錄存在；不存在就停止，且不修改文件。
-2. 讀取 `<archive_path>/proposal.md`。
-3. 讀取存在的 `<archive_path>/specs/**/*.md`。
+Apply these checks to every planned write, including link fixes and the source
+and destination of a move:
 
-Archived change 表示原始意圖，Git diff 表示實際完成內容。若兩者不同，以
-實際 diff 為準，不把未實作的 proposal 內容寫成已完成能力。
+- **Existing file** — it must resolve to a regular file whose actual location
+  is inside the selected documentation directory or is the root `README.md`
+  or `AGENTS.md` itself. Check symlink ancestors and the final component.
+- **New file** — create it only inside the selected documentation directory,
+  with its nearest existing parent a directory whose resolved location is
+  inside that directory. Check that nothing occupies the destination with
+  `lstat` or an equivalent check that also detects dangling symlinks. A
+  non-directory ancestor also makes the destination ineligible.
+- **Both** — the path and resolved location must stay in the target repo and
+  be eligible under its rules. Skip managed paths, including outputs which are
+  not yet generated. Report that they need an update at their source.
 
----
+Skip and report ineligible targets while continuing with eligible ones. If
+dropping a target makes a planned move or link edit invalid, keep its current
+document and links. List remaining links in skipped files and files outside the
+candidate set in the final report.
 
-## Step 1 — Detect mode
+Check staged, unstaged and untracked state for **all** eligible targets and
+their resolved locations with a read-only Git status check before the first
+edit. Use `--ignore-submodules=dirty`, as the resolver does, and check targets
+absent from its `dirty=` list. If the check finds uncommitted changes in any
+eligible target, list them and stop the whole update before writing.
 
-```bash
-git status --short
-```
+Treat edits hidden by `assume-unchanged` or `skip-worktree` as the user's
+instruction for Git to ignore them. The status check excludes modifications
+inside submodules and ignored files.
 
-- **有任何輸出**（有 staged 或 unstaged 檔案）→ **Mode A**
-- **無輸出**（工作區乾淨）→ **Mode B**
+## 4. Edit and report
 
----
+Apply only the planned, eligible changes. Inspect each changed file's diff,
+check affected links, and open changed diagrams in a renderer if available.
+Leave the changes unstaged and uncommitted. Do not push.
 
-## Mode A — 有未 commit 的變更
-
-### Step A1 — Read the diff
-
-```bash
-git status --short
-git diff HEAD
-```
-
-讀取 staged 和 unstaged 的所有變更。由 `openspec-commit` 呼叫時，該
-coordinator 會先 staging，讓新檔案也包含在此 diff。
-
-若收到 `archive_path`，將 archived proposal/specs 與 diff 一起作為分析
-context；OpenSpec context 只協助判斷文件範圍，不取代實際檔案證據。
-
-### Step A2 — Analyze diff for documentation impact
-
-根據 diff 套用決策表：
-
-| 偵測到的變更 | 更新目標 |
-|------------|---------|
-| 新增 `.claude/agents/*.md` 或 `template/common/.claude/agents/*.md` | `AGENTS.md`（新增 agent 項目） |
-| 新增 `.claude/skills/*/SKILL.md` 或 `template/common/skills/*/` | `AGENTS.md`（新增 skill 參照） |
-| 新增 `template/<profile>/` 或修改 `install.sh` | `docs/template-profiles.md`、`README.md` |
-| 修改 `scripts/workflow/` | `docs/workflow/guide.md`、`README.md` |
-| 新增 env var 或新外部相依套件 | `README.md`（相依套件區段） |
-| 重大新功能或新使用者可見能力 | `README.md` 及/或 `docs/<feature>.md` |
-| 純內部實作、無使用者可見影響 | 無需更新 → 輸出原因並停止 |
-
-### Step A3 — Read target docs, then edit
-
-對每個目標文件：
-- **先完整讀取，再編輯**
-- **只改相關 section**，不重寫無關段落
-- **AGENTS.md**：完全遵循現有 `### <name>` 項目格式（位置/用途/特性/觸發方式）
-- **README.md**：保持繁體中文；只新增表格列或清單項目，不改結構
-- **docs/*.md**：比對現有語氣與格式；在邏輯位置新增 section
-
-### Step A4 — Output（不建立 commit）
-
-成功時：
-```
-📝 Docs updated (Mode A — uncommitted changes):
-  - <file>   — <what changed>
-
-ℹ️  Doc changes are in your working tree. They will be included in your next commit.
-```
-
-無需更新時：
-```
-⏭️  No doc update needed
-Reason: <reason>
-```
-
----
-
-## Mode B — 工作區乾淨（post-commit）
-
-### Step B1 — Resolve how many commits to scan
-
-優先使用 caller 提供的 N。若未提供且 host 支援互動提問，詢問：
-> "要掃描最近幾個 commit 來更新文件？（1-10，預設 1）"
-
-若 host 無互動提問能力，使用 N=1。N 必須限制在 1–10。
-
-### Step B2 — Read the commits
-
-```bash
-git log -N --format="%H %s"
-git diff HEAD~N HEAD
-```
-
-### Step B3 — Skip check
-
-若以下任一條件符合，輸出 skip 訊息並停止：
-- 所有 N 個 commits 的 subject 都以 `docs:` 開頭 → 已是 docs commit，避免無限循環
-- 所有 N 個 commits 的 subject 都以 `test:` 或 `style:` 開頭 → 無文件影響
-
-### Step B4 — Analyze and edit（與 Mode A 的 Step A2 & A3 相同邏輯）
-
-套用相同的決策表和編輯規則。
-
-### Step B5 — Confirm changes
-
-```bash
-git diff --stat docs/ README.md AGENTS.md
-```
-
-### Step B6 — Output
-
-成功時：
-```
-📝 Docs updated (Mode B — scanned last N commit(s)):
-  - <file>   — <what changed>
-
-ℹ️  Doc changes are in your working tree. Review and commit when ready.
-```
-
-無需更新時：
-```
-⏭️  No doc update needed
-Reason: <reason>
-```
+Report the scope kind and input, resolved base and head where present, listed
+commits and merge exclusions, the rules or existing conventions used, and each
+created, updated, deleted or skipped path with its reason. Include remaining
+links and checks performed and unperformed (including visual inspection when
+rendering is unavailable). If there is no documentation impact, report why and
+leave the working tree unchanged.

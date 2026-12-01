@@ -227,25 +227,21 @@ Codex 版本：`.codex/agents/git-commit-writer-agent.toml`（`gpt-5.6-luna`、m
 
 Codex 版本：`.codex/agents/doc-updater-agent.toml`（`gpt-5.6-terra`、medium）
 
-**用途：** 偵測 git 狀態，自動選擇模式，對 `docs/`、`README.md`、`AGENTS.md` 做最小化更新，並將變更留在工作區由使用者 review 後自行 commit
+依已安裝的 `doc-updater` skill 更新文件。呼叫時給定 change、branch 或 commit range
+其中一種。branch 的 base 預設為 `main`，可用 `--base` 指定。範圍只包含已提交的
+變更，文件描述 `HEAD` 的狀態。
 
-**特性：**
-
-- **Mode A**（有未 commit 的變更）：掃描 `git diff HEAD`，更新文件並留在工作區，與 feature 一起 commit
-- **Mode B**（工作區乾淨）：掃描最近 N 個 commit（詢問使用者，預設 1），更新文件留在工作區
-- 只改相關 section，不重寫無關段落
-- 引用 `docs/okf-conventions.md` 的 OKF v0.2、分類寫作與 SVG／HTML 規範，涵蓋巢狀文件、範例、圖稿與連結
-- 支援新 agent/skill、workflow 變更、新 profile 等多種情境
-- **不自動建立 commit**——文件更新永遠留在工作區
-- 以高品質模型（如 Claude Sonnet）執行，確保文件理解與撰寫品質
+Skill 按 repo 的文件規範更新指定文件目錄（預設 `docs/`）及根目錄的 `README.md`、
+`AGENTS.md`。若合格的目標文件有未提交修改，會在編輯前停止。文件更新留在工作區供
+審閱。完整操作見 [Doc Updater](docs/skills/doc-updater.md)。
 
 **觸發方式：**
 
 ```
-@"doc-updater-agent"
+@"doc-updater-agent" --change add-export
 
 # 或透過 skill 呼叫
-/doc-updater
+/doc-updater --change add-export
 ```
 
 ---

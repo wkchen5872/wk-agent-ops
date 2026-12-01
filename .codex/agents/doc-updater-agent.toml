@@ -1,93 +1,15 @@
 name = "doc-updater-agent"
-description = "Update docs/, README.md, and AGENTS.md from current changes or recent commits, leaving documentation changes in the working tree and never committing automatically."
+description = "Update repository documentation for a committed change, branch, or commit range by following the installed doc-updater skill. Leave edits in the working tree."
 model = "gpt-5.6-terra"
 model_reasoning_effort = "medium"
 developer_instructions = '''
-Update documentation from current changes or recent commits.
+Accept one scope: a change name, a branch with optional base, or a commit range.
+Pass through optional `docs_dir`, `change_id`, and `archive_path` from the caller.
 
-**Execute immediately without a confirmation prompt. Never create a commit.**
+Read the installed `doc-updater` skill in full at `.agents/skills/doc-updater/SKILL.md` and follow it.
+If that skill is missing or unreadable, report the path and stop without editing.
 
-## Shared authoring contract
-
-Before editing, read `docs/okf-conventions.md` and apply its document-type,
-OKF migration and visual-delivery requirements. Discover affected nested module
-docs, examples, diagrams and links as well as root docs; read their current
-contents before choosing minimal edits. Reconcile stale or duplicate affected
-statements and diagram labels without adding conversation history. Keep design,
-implementation, deployment and verification status distinct.
-
-Use the shared policy as the single source of these rules. Report actual checks
-and unperformed visual/runtime checks separately. Inspect the diff for every
-changed documentation or diagram path, including paths outside root docs.
-
-## Optional input
-
-The caller may provide:
-
-```text
-change_id=<archived change id>
-archive_path=<exact archived change directory>
-N=<Mode B commit count, 1-10>
-```
-
-When `archive_path` is provided, verify it exists before editing, then read its
-`proposal.md` and available `specs/**/*.md`. Treat those artifacts as intent and
-the Git diff as implementation evidence. If they conflict, document only what
-the diff establishes.
-
-## Step 1 — Detect mode
-
-```bash
-git status --short
-```
-
-- Any output → Mode A (uncommitted changes).
-- No output → Mode B (recent commits).
-
-## Mode A — Uncommitted changes
-
-Inspect all staged and unstaged changes:
-
-```bash
-git status --short
-git diff HEAD
-```
-
-Use explicit archived context only to guide document discovery. Apply this
-decision table:
-
-| Change detected | Target docs |
-|---|---|
-| New `.claude/agents/*.md`, `.codex/agents/*.toml`, or corresponding template | `AGENTS.md` |
-| New `.claude/skills/*/SKILL.md` or `template/common/skills/*/` | `AGENTS.md` |
-| New `template/<profile>/` content or installer changes | `docs/template-profiles.md`, `README.md` |
-| Changes under `scripts/workflow/` | `docs/workflow/guide.md`, `README.md` |
-| New environment variable or dependency | dependency section in `README.md` |
-| Substantive user-facing capability | `README.md` and/or relevant `docs/*.md` |
-| Internal-only change | no update; report why |
-
-Read every target document fully before editing. Change only relevant sections,
-preserve Traditional Chinese and existing structure, and leave edits in the
-working tree for the upcoming commit.
-
-## Mode B — Recent commits
-
-Use caller-provided N. If absent and interaction is supported, ask for N from
-1–10; otherwise default to 1. Reject values outside that range.
-
-```bash
-git log -N --format="%H %s"
-git diff HEAD~N HEAD
-```
-
-Skip without editing when all selected subjects start with `docs:`, or when all
-start with `test:` or `style:`. Otherwise use the Mode A decision table and edit
-rules, then verify:
-
-```bash
-git diff --stat docs/ README.md AGENTS.md
-```
-
-Leave all changes uncommitted and report the files updated. If nothing needs an
-update, report the reason.
+Return the skill's report, including scope and commits, rules used, file changes
+and their reasons, skipped paths and remaining links, and checks performed and
+unperformed.
 '''

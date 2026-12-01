@@ -10,7 +10,7 @@ set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COMMON="$ROOT/template/common"
 BANK="$ROOT/tests/acceptance"
-SKILLS="openspec-commit repo-pr repo-issue git-commit-writer change-design-review change-impl-review"
+SKILLS="openspec-commit repo-pr repo-issue git-commit-writer change-design-review change-impl-review doc-updater"
 # Skills whose retired acceptance-cases.md this step still handles. The earlier github-pr and
 # github-issue directories are judged as a whole by the rename retirement step (neutralize-repo-skills D8).
 RETIRED_SKILLS="openspec-commit git-commit-writer"
@@ -18,7 +18,7 @@ fail=0
 ok()  { printf '  ok   %s\n' "$1"; }
 bad() { printf '  FAIL %s\n' "$1"; fail=1; }
 
-ID_RE='(C|GI|GP|CR|CD|OC|WC)-[0-9]+'
+ID_RE='(C|GI|GP|CR|CD|OC|WC|DU)-[0-9]+'
 bank_files() { local f; for f in "$BANK/shared.md" $(for s in $SKILLS; do printf '%s ' "$BANK/$s.md"; done); do [[ -f "$f" ]] && printf '%s\n' "$f"; done; }
 # Case identifiers that head a case anywhere in the bank.
 case_ids() { bank_files | xargs grep -hoE "^### $ID_RE " 2>/dev/null | awk '{print $2}'; }
@@ -41,13 +41,13 @@ echo "2 case fields"
 total="$(case_ids | wc -l | tr -d ' ')"
 [[ "${total:-0}" -gt 0 ]] && ok "bank holds cases ($total)" || bad "bank holds cases"
 missing="$(bank_files | while read -r f; do
-  awk -v file="${f#"$ROOT"/}" '
+  awk -v file="${f#"$ROOT"/}" -v id_re="$ID_RE" '
     function flush() {
       if (id == "") return
       for (i = 1; i <= 5; i++) if (!(lab[i] in seen)) printf "%s %s lacks %s\n", file, id, lab[i]
     }
     BEGIN { lab[1]="Fixture："; lab[2]="模擬回覆："; lab[3]="預期呼叫："; lab[4]="禁止："; lab[5]="判定：" }
-    /^### (C|GI|GP|CR|CD|OC|WC)-[0-9]+ / { flush(); id = $2; delete seen; next }
+    $0 ~ "^### " id_re " " { flush(); id = $2; delete seen; next }
     /^## / { flush(); id = ""; next }
     id != "" { for (i = 1; i <= 5; i++) if (index($0, "- " lab[i]) == 1) seen[lab[i]] = 1 }
     END { flush() }' "$f"
