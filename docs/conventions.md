@@ -129,3 +129,27 @@ Use consistent emoji prefixes for terminal output:
 | `🧪` | Running tests |
 
 Error messages go to **stderr** (`>&2`); status/progress goes to **stdout**.
+
+---
+
+## 7. Skill Tests
+
+A skill holds three kinds of content. Each is verified its own way:
+
+| Content | Verified by |
+|---------|-------------|
+| Scripts shipped with the skill (`scripts/`) | Ordinary tests that run the script and check its output |
+| Structure — frontmatter, links to existing reference files, blocks that must stay byte-identical across skills, installation | Static checks in `tests/test_*.sh` |
+| Instructions the agent follows | Replayable cases in `tests/acceptance/` (see its `README.md`) |
+
+Rules for a new skill and for any change to an existing one:
+
+- ❌ **No new wording assertions** — a test must not check that a skill, reference, diagram, or doc
+  contains (or lacks) a phrase. Such a check proves the sentence is there, not that an agent follows it.
+- **One exception:** the text is a command that will be executed, and the same test file runs that
+  command for real (as `tests/test_repo_pr_publication.sh` does).
+- Agent behavior a change adds or alters is written as an acceptance case, not as a `grep`.
+- Existing wording assertions are not cleaned up in advance. When a skill change breaks one,
+  **delete the broken assertion; do not rewrite it** to match the new wording.
+
+Background and the measurements behind this rule: Issue #25.
