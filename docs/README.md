@@ -80,12 +80,20 @@ docs/
 4. **04 封存與交付**：使用 `openspec-commit` 一鍵完成封存、文件同步並產生 commit。
 
 ### 第三步：查閱常用 Skills 工具箱（按需查閱）
-- 想手動提交代碼？閱讀 [Git Commit Writer](skills/git-commit-writer.md)。
+- 想手動提交代碼？閱讀 [Git Commit Writer](skills/git-commit-writer.md)（支援 `docs/agent-trailers.md` 自訂署名格式）。
 - 代碼改動需要更新文件？閱讀 [Doc Updater](skills/doc-updater.md)。
-- 需要在 GitHub 開立或回覆 Issue？閱讀 [GitHub Issue 操作指南](skills/repo-issue.md)。
-- 需要發布 Draft PR 或回覆 Review？閱讀 [GitHub PR 操作指南](skills/repo-pr.md)。
+- 需要在 GitHub 開立、回覆或從工作佇列認領 Issue？閱讀 [GitHub Issue 操作指南](skills/repo-issue.md)（含 `next` / `claim` / `release` / `triage` / `block`）。
+- 需要發布 Draft PR、回覆 Review 或設定合併自動關票？閱讀 [GitHub PR 操作指南](skills/repo-pr.md)（含 `Closes #N` 資格規則）。
 - 準備收尾並交付？閱讀 [OpenSpec Commit 操作指南](skills/openspec-commit.md)。
 - 想要多 Agent 自動交接迴圈？閱讀 [Agent Handoff 操作手冊](skills/agent-handoff.md)。
+
+> [!TIP]
+> **v0.14.0 重點變化**：
+> - `github-issue`／`github-pr` 已更名為 `repo-issue`／`repo-pr`（目標 repo 會從 `git remote` 自動推斷，不再強制手填）。
+> - `repo-issue` 新增工作佇列（`next`、`claim`、`release`、`triage`、`block`），方便在多人／多 Agent 間分流與認領任務。
+> - `repo-pr` 在滿足全部 7 項資格時支援寫入 `- Closes #N` 隨合併自動關票。
+> - GitHub 貼文移除舊的 `Handoff`／`Author` 區塊與 Session ID，改與 commit 共用同一套精簡的兩行署名 trailer。
+> - OpenSpec 任務（`tasks.md`）要求採**垂直切片**：每個任務各自包含可獨立驗證的實作與測試。
 
 ---
 

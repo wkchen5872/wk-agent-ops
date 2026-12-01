@@ -28,15 +28,15 @@
 <text x="84" y="676" class="body">Work Item 留在本機</text>
 <rect x="555" y="220" width="440" height="180" rx="16" fill="#fff" stroke="#cbd8e5"/>
 <text x="579" y="260" class="h">repo-issue</text>
-<text x="579" y="299" class="body">建立、追加進度、結案</text>
-<text x="579" y="332" class="body">持有 Issue 格式、署名與核對</text>
-<text x="579" y="365" class="body">含進度摘要、Closure 及相容規則</text>
+<text x="579" y="299" class="body">建立、進度、結案與工作佇列</text>
+<text x="579" y="332" class="body">佇列：next／claim／release／triage／block</text>
+<text x="579" y="365" class="body">持有 Issue 格式、署名與寫入核對</text>
 <rect x="555" y="465" width="440" height="230" rx="16" fill="#fff" stroke="#cbd8e5"/>
 <text x="579" y="505" class="h">repo-pr</text>
 <text x="579" y="544" class="body">建立、更新、回覆、關閉</text>
 <text x="579" y="577" class="body">持有 PR 與回覆格式、署名、核對</text>
-<text x="579" y="610" class="body">發布前確認目標、操作與授權</text>
-<text x="579" y="643" class="body">發布後回讀；不明結果先查核</text>
+<text x="579" y="610" class="body">符合資格時以 Closes #N 隨合併關票</text>
+<text x="579" y="643" class="body">重要寫入後回讀；不明結果先查核</text>
 <text x="579" y="676" class="body">範例與批准紀錄按條件讀取</text>
 <rect x="1115" y="220" width="425" height="180" rx="16" fill="#fff" stroke="#cbd8e5"/>
 <text x="1139" y="260" class="h">Issue</text>
@@ -79,6 +79,6 @@
 <text x="1044" y="1082" class="body">不隨 Skill 安裝，也不供日常執行載入</text>
 <text x="1044" y="1115" class="body">執行需要的範例留在 Skill references</text>
 <rect x="35" y="1165" width="1530" height="115" rx="16" fill="#eaf0f7" stroke="#cbd8e5"/>
-<text x="60" y="1204" class="small">圖稿依據：separate-github-contract-from-workflow 已核定拆分設計。</text>
-<text x="60" y="1237" class="small">實作與驗證進度見 Change tasks；本圖不代表已部署、已發布或已完成遠端驗收。</text>
+<text x="60" y="1204" class="small">圖稿依據：separate-github-contract-from-workflow 與 v0.14.0（issue-work-queue 等）更新。</text>
+<text x="60" y="1237" class="small">實作與驗證進度見 Change tasks；本圖說明責任分工，不代表特定環境已完成遠端驗收。</text>
 </svg>
