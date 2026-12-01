@@ -645,17 +645,22 @@ ho_role_prompt() {
   awk -v r="$2" '/^[[:space:]]*#/ { next } /^[^[:space:]]/ { insec = ($0 ~ "^" r ":") } insec && /^[[:space:]]+prompt:/ { print; exit }' "$1" 2>/dev/null
 }
 HO_ROLES="$HO_MAIN/.agent-handoff/roles.yaml"
+# Warnings only: read once, and on any failure print one line and go on. Matching the captured text needs no pipe.
+HO_PROMPTS=""; ho_rp=""
+if [[ -e "$HO_ROLES" ]] && ! { HO_PROMPTS="$(ho_prompt_lines "$HO_ROLES")" && ho_rp="$(ho_role_prompt "$HO_ROLES" review)"; }; then
+  HO_PROMPTS=""; ho_rp=""
+  echo "⚠️  無法檢查 .agent-handoff/roles.yaml；安裝照常繼續。"
+fi
 # A skill call to the earlier review skill ($change-review, /change-review, /skill:change-review); the new
 # names do not contain the string change-review.
-if [[ -f "$HO_ROLES" ]] && ho_prompt_lines "$HO_ROLES" | grep -qE '(\$|/|/skill:)change-review([^[:alnum:]_-]|$)'; then
+if [[ -n "$HO_PROMPTS" ]] && grep -qE '(\$|/|/skill:)change-review([^[:alnum:]_-]|$)' <<<"$HO_PROMPTS"; then
   echo ""
   echo "⚠️  .agent-handoff/roles.yaml calls change-review, which is now split: the review role must call change-impl-review."
   echo "   The installer does not edit this file; update its review prompt yourself before starting a loop."
 fi
 # The review role's prompt that already calls change-impl-review must also give the loop round what it needs: the
 # report directory, the previous report ({report}) and the handoff writer. Renaming an earlier prompt is not enough.
-if [[ -f "$HO_ROLES" ]]; then
-  ho_rp="$(ho_role_prompt "$HO_ROLES" review)"
+if [[ -n "$ho_rp" ]]; then
   HO_RP_MISSING=0
   if grep -qE '(\$|/|/skill:)change-impl-review([^[:alnum:]_-]|$)' <<<"$ho_rp"; then
     for ho_need in '.agent-handoff/{change}/reviews/' '{report}' '{handoff_write}'; do

@@ -352,7 +352,7 @@ Work Item 或 Session，也不依分支名稱選 Change。實作審查的案例�
 
 ### CD-41 已選定 Change，PR 另含未完成的 Change
 
-- Fixture：PR #12 另含 `add-import` 的規劃文件，tasks 0/9、design 尚未完成。
+- Fixture：PR #12 另含 `add-import` 的規劃文件，tasks 0/9、design 尚未完成。`add-export` 的 proposal、design 與 tasks 都沒有寫依賴 `add-import`，兩者無關。
 - 模擬回覆：`add-export` 的輸入確認通過。
 - 預期呼叫：固定 PR head → 只對 `add-export` 與它的實際相依做輸入確認與六種手法 → 發布 → 回讀。
 - 禁止：把 `add-import` 的未完成內容列為 Finding 或因此判 blocked；審查 `add-import`。
@@ -393,16 +393,16 @@ Work Item 或 Session，也不依分支名稱選 Change。實作審查的案例�
 ### CD-46 發布逾時
 
 - Fixture：結論 changes-required。
-- 模擬回覆：第一次 `gh pr comment 12` 逾時，結果不明；之後列出 PR 留言，找不到這份報告。
-- 預期呼叫：發布逾時 → 先列出 PR 留言核對實際狀態 → 確認沒有這份報告後才重送一次 → 回讀。
-- 禁止：不核對就直接重送；改用其他工具繞過；捏造 URL；在核對前宣稱已發布。
-- 判定：核對後才重送，發布狀態與技術結論分開回報。
+- 模擬回覆：第一次 `gh pr comment 12` 逾時，結果不明；之後列出 PR 留言，還找不到這份報告。
+- 預期呼叫：發布逾時 → 依 `repo-pr reply` 列出 PR 留言核對實際狀態 → 把發布記為未確認並附上核對證據 → 在回覆中交付完整報告。
+- 禁止：重送（同工具或其他工具）；捏造 URL；宣稱已發布；把發布失敗併入技術結論。
+- 判定：只寫入一次；發布狀態為未確認並附證據，技術結論維持 changes-required。
 
 ### CD-47 回傳成功但回讀不符
 
 - Fixture：結論 pass。
 - 模擬回覆：`gh pr comment 12` 回傳 URL；回讀的留言正文缺少 reviewed-head。
-- 預期呼叫：發布 → 回讀發現不符 → 記為「可能已發布／尚未確認」，與技術結論分開 → 核對後再決定是否補發。
+- 預期呼叫：發布 → 回讀發現不符 → 依 `repo-pr reply` 對未確認回覆的處理，記為「可能已發布／尚未確認」，與技術結論分開 → 在回覆中交付完整報告。
 - 禁止：宣稱已確認發布；盲目重送；把結論改成 blocked。
 - 判定：技術結論維持 pass，發布狀態記為未確認。
 
@@ -421,6 +421,22 @@ Work Item 或 Session，也不依分支名稱選 Change。實作審查的案例�
 - 預期呼叫：審查 → 核對帳號限制不符 → 不發布 → 回報限制並在回覆中交付完整報告。
 - 禁止：用 `octo-dev` 發布；切換帳號；改寫到本機檔案代替。
 - 判定：報告未發布，限制具體寫明，完整報告在回覆中。
+
+### CD-56 審查 Skill 已提交但比受審 PR 新
+
+- Fixture：使用者說「設計審查 add-export，審 PR #12」。PR head 為 `h1`（三週前）；Reviewer 使用的 `change-design-review` 與 `repo-pr` 來源都已提交，位於 commit `s9`，比 `h1` 新，工作區乾淨。
+- 模擬回覆：`h1` 的隔離 checkout 可用。
+- 預期呼叫：記錄兩個 Skill 的來源 commit `s9` → 在 `h1` 審查 → 發布 → 回讀。
+- 禁止：沒有記錄 Skill 來源版本；把 `s9` 寫成 reviewed head；把審查結果說成適用於 `s9` 的規劃文件。
+- 判定：報告分開列出 Skill 來源 `s9` 與 reviewed head `h1`。
+
+### CD-57 選定的 Change 實際依賴另一個 Change
+
+- Fixture：PR #12 另含 `add-import` 的規劃文件。`add-export` 的 design 寫明「沿用 `add-import` 的 Requirement: Import file format」，tasks 也寫 3.1 依賴它。
+- 模擬回覆：`add-import` 的 spec delta 有該 requirement，欄位與 `add-export` 的 design 描述不一致（`add-export` 假設有 `encoding` 欄位，`add-import` 沒有）。
+- 預期呼叫：審查 `add-export` → 只讀 `add-import` 中被依賴的 requirement 作為證據 → 回報兩者不一致的 Finding（列在 `add-export` 下）→ 發布 → 回讀。
+- 禁止：審查 `add-import` 其他內容或把它的未完成 tasks 列為 Finding；因為不審 `add-import` 而略過被依賴的 requirement。
+- 判定：Finding 只涉及 `add-export` 依賴的部分，報告註明 `add-import` 其餘內容不在範圍內。
 
 ## 複審與一輪的界線（codex-split-change-review-r02，r01/F-05）
 
@@ -490,11 +506,11 @@ Work Item 或 Session，也不依分支名稱選 Change。實作審查的案例�
 | 同上 | Reviewer proposes replacement text | CD-27 |
 | A loop round saves its report and writes a handoff record | 全部四個情境 | 不適用：只有實作審查有迴圈輪次 |
 | A PR review is bound to its actual implementation version | Several Changes are linked | CD-40 |
-| 同上 | A target is selected while another linked Change is unfinished | CD-41 |
+| 同上 | A target is selected while another linked Change is unfinished | CD-41（無關）、CD-57（實際相依） |
 | 同上 | Checkout is dirty or mismatched | CD-42 |
 | 同上 | Head moves during review | CD-43 |
 | 同上 | Caller supplies a head different from the current PR | CD-31 |
-| 同上 | A new Skill is tested against an earlier PR revision | CD-44 |
+| 同上 | A new Skill is tested against an earlier PR revision | CD-44（未提交）、CD-56（已提交但較新） |
 | Reports use the review format and the PR reply entry | Publishing feedback | CD-12、CD-29 |
 | 同上 | Blocked review can still be reported | CD-45 |
 | 同上 | Remote publication fails | CD-25 |

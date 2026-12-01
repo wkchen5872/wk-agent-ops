@@ -228,6 +228,21 @@ printf 'review:\n  harness: claude\n  prompt: "/change-impl-review {change} comm
 out="$(inst "$R")"; w="$(grep -A4 -F 'review prompt' <<<"$out")"
 grep -qF 'Claude Code' <<<"$w" && grep -qF '/skill:' <<<"$w" && grep -qF 'scripts/handoff/README.md' <<<"$w" \
   && ok "the missing-part warning says how to convert the example for each tool" || bad "the missing-part warning says how to convert the example for each tool"
+# codex-split-change-review-r03/F-01: the role checks are warnings only — they never stop the install or miss a match.
+R="$(newproj roles-unreadable)"; mkdir -p "$R/.agent-handoff"
+printf 'review:\n  prompt: "$change-review {change}"\n' > "$R/.agent-handoff/roles.yaml"; cp "$R/.agent-handoff/roles.yaml" "$TMPROOT/roles.unread"
+chmod 000 "$R/.agent-handoff/roles.yaml"
+out="$(inst "$R")"; rc=$?
+mode="$(ls -l "$R/.agent-handoff/roles.yaml" | cut -c1-10)"; chmod 644 "$R/.agent-handoff/roles.yaml"
+[[ "$rc" == 0 ]] && grep -qF 'Done. Installed profiles' <<<"$out" && grep -qF '無法檢查 .agent-handoff/roles.yaml' <<<"$out" \
+  && [[ "$mode" == '----------' ]] && cmp -s "$R/.agent-handoff/roles.yaml" "$TMPROOT/roles.unread" \
+  && ok "an unreadable roles.yaml is reported as not checked, the install completes and the file is untouched" \
+  || bad "an unreadable roles.yaml is reported as not checked, the install completes and the file is untouched ($rc)"
+R="$(newproj roles-long)"; mkdir -p "$R/.agent-handoff"
+{ printf 'review:\n  prompt: "$change-review {change}"\nfinish:\n  prompt: "'; head -c 1048576 /dev/zero | tr '\0' 'x'; printf '"\n'; } > "$R/.agent-handoff/roles.yaml"
+out="$(inst "$R")"; rc=$?
+[[ "$rc" == 0 ]] && grep -qF 'calls change-review' <<<"$out" && ok "an earlier review call is still reported when a 1 MiB prompt follows it" \
+  || bad "an earlier review call is still reported when a 1 MiB prompt follows it ($rc)"
 R="$(newproj roles-new)"; mkdir -p "$R/.agent-handoff"
 grep -E '^(#   |  )prompt: "(\$|/skill:)change-impl-review' "$COMMON/skills/agent-handoff/roles.example.yaml" | sed 's/^#   /  /' | head -1 \
   | { printf 'review:\n  harness: codex\n'; cat; } > "$R/.agent-handoff/roles.yaml"

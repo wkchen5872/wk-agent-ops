@@ -101,10 +101,9 @@ back, or a session identifier that no available tool resolves to exactly one
 session — is reported with its concrete cause, and the complete report stays in
 the reply. Never deliver to a destination the request did not specify as a
 substitute, never retry through another channel, and keep the technical verdict
-separate from the delivery result. Before any retry of a write whose result is
-unknown, check what actually arrived: when it did not arrive, retry once with
-the same tool and read it back; when it did, read it back instead of sending it
-again; if the retry fails too, report it.
+separate from the delivery result. Do not resend: a write that is denied, times
+out or does not read back as written is reported as failed or unconfirmed, as
+`repo-pr reply` records it.
 
 **Announce before checking.** In two or three lines: the Change and how it was
 determined (named, the only active Change, or the branch name), the phase, the
@@ -126,10 +125,12 @@ the target is clear, carry on without waiting.
 Before the report is finished, take the fingerprints again: content that moved
 during the round is named, the snapshot actually checked is stated, and the
 moved content is not reported as passed. A clean checkout at a commit is
-identified by the commit alone, with no file fingerprint. When this skill's own
-files, or those of the `repo-pr` skill it posts through, are uncommitted, record
-them with a fingerprint apart from the reviewed content: the reviewing skill's
-source is never the reviewed content.
+identified by the commit alone, with no file fingerprint. Record the source of
+this skill, and of the `repo-pr` skill it posts through, apart from the
+reviewed content: the commit it comes from when known, and a fingerprint of
+each file when it is uncommitted. The reviewing skill's source is never the
+reviewed content, and a newer source never vouches for an older reviewed
+version.
 
 **Findings are written to be fixed in one round.**
 
@@ -194,8 +195,10 @@ never reported as a real review, post or message.
   checkout or an isolated copy such as a detached worktree; never stash, reset,
   discard or commit anyone's work to get there. When no safe matching checkout is
   possible, limit or block the conclusion. When the PR carries planning for
-  several Changes, review the selected one and what it depends on; another
-  Change's planning is not reviewed, and the report names it as out of scope.
+  several Changes, review the selected one. A Change it is stated to depend on
+  is read only for the evidence the selected Change needs, such as the
+  requirement it relies on; a Change it does not depend on is not reviewed, and
+  the report names it as out of scope.
 - **A commit** — the request names it, or the clean current checkout is at it.
   The commit identifies the reviewed version.
 - **Uncommitted artifacts** — the usual case before planning is committed:

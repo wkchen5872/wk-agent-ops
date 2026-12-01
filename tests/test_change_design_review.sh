@@ -38,7 +38,7 @@ for t in 'A named Change is reviewed as named' 'exactly one active Change' "curr
          'every affected location' 'check item by item' 'states the result to reach' 'evaluated against each counterexample' \
          'first-round methods' 'not a fixed step' 'create it and write only the report file' 'One invocation is one review round' \
          'pull request it will read if one was specified outside a loop round' \
-         'when it did not arrive, retry once with the same tool and read it back'; do
+         'Do not resend' 'reported as failed or unconfirmed' 'the commit it comes from'; do
   grep -qF -- "$t" <<<"$common_flat" && ok "shared block states '$t'" || bad "shared block states '$t'"
 done
 for t in 'local-only' 'notification exclusion' 'confirmed no PR' 'PR lookup' 'look for its PR' 'lookup is unknown' \
