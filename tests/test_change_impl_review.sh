@@ -238,6 +238,17 @@ mode="$(ls -l "$R/.agent-handoff/roles.yaml" | cut -c1-10)"; chmod 644 "$R/.agen
   && [[ "$mode" == '----------' ]] && cmp -s "$R/.agent-handoff/roles.yaml" "$TMPROOT/roles.unread" \
   && ok "an unreadable roles.yaml is reported as not checked, the install completes and the file is untouched" \
   || bad "an unreadable roles.yaml is reported as not checked, the install completes and the file is untouched ($rc)"
+# codex-split-change-review-r04/F-01: a roles.yaml that is not a regular file (a named pipe with no writer) is not read.
+R="$(newproj roles-fifo)"; mkdir -p "$R/.agent-handoff"; mkfifo "$R/.agent-handoff/roles.yaml"
+( inst "$R" > "$TMPROOT/fifo.out" 2>&1; echo "rc=$?" >> "$TMPROOT/fifo.out" ) & fpid=$!
+for _ in $(seq 1 60); do kill -0 "$fpid" 2>/dev/null || break; sleep 0.5; done
+killtree() { local c; for c in $(pgrep -P "$1" 2>/dev/null); do killtree "$c"; done; kill "$1" 2>/dev/null; }
+if kill -0 "$fpid" 2>/dev/null; then killtree "$fpid"; hung=1; else hung=0; fi
+wait "$fpid" 2>/dev/null
+[[ "$hung" == 0 ]] && grep -qx 'rc=0' "$TMPROOT/fifo.out" && grep -qF 'Done. Installed profiles' "$TMPROOT/fifo.out" \
+  && grep -qF '無法檢查 .agent-handoff/roles.yaml' "$TMPROOT/fifo.out" && [[ -p "$R/.agent-handoff/roles.yaml" ]] \
+  && ok "a named-pipe roles.yaml is not read: one warning, the install completes within 30 s, the pipe stays" \
+  || bad "a named-pipe roles.yaml is not read: one warning, the install completes within 30 s, the pipe stays (hung=$hung)"
 R="$(newproj roles-long)"; mkdir -p "$R/.agent-handoff"
 { printf 'review:\n  prompt: "$change-review {change}"\nfinish:\n  prompt: "'; head -c 1048576 /dev/zero | tr '\0' 'x'; printf '"\n'; } > "$R/.agent-handoff/roles.yaml"
 out="$(inst "$R")"; rc=$?

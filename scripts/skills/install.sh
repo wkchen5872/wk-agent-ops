@@ -645,9 +645,10 @@ ho_role_prompt() {
   awk -v r="$2" '/^[[:space:]]*#/ { next } /^[^[:space:]]/ { insec = ($0 ~ "^" r ":") } insec && /^[[:space:]]+prompt:/ { print; exit }' "$1" 2>/dev/null
 }
 HO_ROLES="$HO_MAIN/.agent-handoff/roles.yaml"
-# Warnings only: read once, and on any failure print one line and go on. Matching the captured text needs no pipe.
+# Warnings only: read a regular file once, and otherwise or on any failure print one line and go on (a named pipe
+# is never opened). Matching the captured text needs no pipe.
 HO_PROMPTS=""; ho_rp=""
-if [[ -e "$HO_ROLES" ]] && ! { HO_PROMPTS="$(ho_prompt_lines "$HO_ROLES")" && ho_rp="$(ho_role_prompt "$HO_ROLES" review)"; }; then
+if [[ -e "$HO_ROLES" ]] && ! { [[ -f "$HO_ROLES" ]] && HO_PROMPTS="$(ho_prompt_lines "$HO_ROLES")" && ho_rp="$(ho_role_prompt "$HO_ROLES" review)"; }; then
   HO_PROMPTS=""; ho_rp=""
   echo "⚠️  無法檢查 .agent-handoff/roles.yaml；安裝照常繼續。"
 fi
