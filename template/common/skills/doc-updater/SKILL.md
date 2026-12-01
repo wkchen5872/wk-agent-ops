@@ -99,9 +99,13 @@ candidate set in the final report.
 
 Check staged, unstaged and untracked state for **all** eligible targets and
 their resolved locations with a read-only Git status check before the first
-edit. This check includes target files absent from the resolver's `dirty=`
-list. If any eligible target has uncommitted changes, list them and stop the
-whole update before writing.
+edit. Use `--ignore-submodules=dirty`, as the resolver does, and check targets
+absent from its `dirty=` list. If the check finds uncommitted changes in any
+eligible target, list them and stop the whole update before writing.
+
+Treat edits hidden by `assume-unchanged` or `skip-worktree` as the user's
+instruction for Git to ignore them. The status check excludes modifications
+inside submodules and ignored files.
 
 ## 4. Edit and report
 

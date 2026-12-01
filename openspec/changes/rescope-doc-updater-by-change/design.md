@@ -60,7 +60,7 @@ dirty=<path>                    碰過的路徑中有未 commit 修改者
 | 來源 | 算法 | `none` 的原因 |
 |---|---|---|
 | change | 從 `HEAD` 可達、非 merge 的 commit 中，取 subject 為 `<type>(<id>):` 或 `<type>(<id>)!:` 者；scope 以完整字串比對 | 名稱不是 kebab-case、沒有相符的 commit |
-| branch | 先找本機 `refs/heads/<name>`，沒有再找各 remote 的 remote-tracking branch（本機已有的 `refs/remotes/*/<name>`，不 fetch）；base 取 `--base`，沒給則為 `main`；範圍見下方「branch 的範圍」 | branch 不存在、多個 remote 的同名 branch 指向不同 commit、base 不存在、沒有自己的非 merge commit、頂端不在 `HEAD` 的歷史中 |
+| branch | 先找本機 `refs/heads/<name>`，沒有就用 `git remote` 列出的完整名稱逐一比對本機的 `refs/remotes/<remote>/<name>`，全程不 fetch；base 取 `--base`，沒給則為 `main`；範圍見下方「branch 的範圍」 | branch 不存在、多個 remote 的同名 branch 指向不同 commit、base 不存在、沒有自己的非 merge commit、頂端不在 `HEAD` 的歷史中 |
 | range | 兩端都能解析且 `A` 是 `B` 的祖先 | 任一端不存在、順序不對、範圍內沒有非 merge commit、`B` 不在 `HEAD` 的歷史中 |
 
 merge commit 的處理：路徑聯集只取非 merge commit 碰過的檔案；範圍內的 merge commit 以 `merge=` 列出，skill 在回報中說明這些整合改動未被檢視。範圍內只有 merge commit 時回報 `none`（`merge-only`），不回報空的 resolved。
@@ -116,6 +116,9 @@ SKILL.md 只寫：編輯前找出這個 repo 的文件規範（agent 入口文�
 ### D5 目標文件有未 commit 修改時整體停下
 
 選定目標後、第一次編輯前，檢查這些文件是否有未 commit 的修改；有任何一份就全部不編輯並列出。不採「跳過髒的、編輯其餘的」，因為那會留下只更新一半、彼此連結不一致的文件。
+
+目標前置檢查與 D1 的 `dirty=` 都將被 `assume-unchanged` 或 `skip-worktree`
+隱藏的修改視為使用者明示要 Git 忽略。Submodule 內部修改與被忽略的檔案也不在狀態檢查範圍。
 
 ### D5a 可寫入的範圍
 

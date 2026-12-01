@@ -61,12 +61,16 @@ case "$source" in
   branch)
     git check-ref-format "refs/heads/$scope" || none branch-not-found
     if ! head="$(git show-ref --verify --hash "refs/heads/$scope" 2>/dev/null)"; then
-      remotes="$(git for-each-ref --format='%(refname) %(objectname) %(symref)' refs/remotes/)" || none git-error
-      while read -r ref sha symref; do
-        remote_branch="${ref#refs/remotes/}"
-        [[ "$remote_branch" == */* && "${remote_branch#*/}" == "$scope" && -z "$symref" ]] || continue
-        [[ -z "$head" || "$head" == "$sha" ]] || none ambiguous-branch
-        head="$sha"
+      remotes="$(git remote)" || none git-error
+      while IFS= read -r remote; do
+        [[ -n "$remote" ]] || continue
+        expected_ref="refs/remotes/$remote/$scope"
+        refs="$(git for-each-ref --format='%(refname) %(objectname) %(symref)' "$expected_ref")" || none git-error
+        while read -r ref sha symref; do
+          [[ "$ref" == "$expected_ref" && -z "$symref" ]] || continue
+          [[ -z "$head" || "$head" == "$sha" ]] || none ambiguous-branch
+          head="$sha"
+        done < <(printf '%s\n' "$refs")
       done < <(printf '%s\n' "$remotes")
       [[ -n "$head" ]] || none branch-not-found
     fi

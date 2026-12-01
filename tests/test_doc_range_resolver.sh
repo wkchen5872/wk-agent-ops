@@ -101,6 +101,8 @@ release="$(record release)"
 git switch -qc topic/feature "$root"
 printf 'topic\n' > topic
 tip="$(record topic)"
+git remote add origin "$scratch/offline"
+git remote add upstream "$scratch/offline"
 git update-ref refs/remotes/origin/topic/feature "$tip"
 git update-ref refs/remotes/upstream/topic/feature "$main"
 
@@ -127,6 +129,18 @@ path=present topic" --branch remote-only
 git update-ref refs/remotes/upstream/remote-only "$main"
 check_none "different remote-tracking tips" ambiguous-branch branch --branch remote-only
 check_none "branch is missing" branch-not-found branch --branch feature
+git remote add team/upstream "$scratch/offline"
+git update-ref refs/remotes/team/upstream/topic "$tip"
+check "remote name with a slash" 0 "status=resolved
+source=branch
+base=$root
+head=$tip
+commit=$tip topic
+path=present topic" --branch topic
+check_none "remote namespace is not part of the branch name" branch-not-found branch --branch upstream/topic
+git remote add mirror "$scratch/offline"
+git update-ref refs/remotes/mirror/topic "$root"
+check_none "a slash-named remote can disagree with another remote" ambiguous-branch branch --branch topic
 git tag refs/heads/phantom "$tip"
 check_none "a similarly qualified tag is not a branch" branch-not-found branch --branch phantom
 check_none "base is missing" base-not-found branch --branch topic/feature --base missing
