@@ -32,6 +32,11 @@
 - [x] 5.2 F-02：依使用者確認的 clean filter 契約完成唯讀檢查，驗證 marker filter、同尺寸 LFS 修改與一般檔案 mtime-only。
 - [x] 5.3 F-03：依使用者確認的封存後 finish 置換契約更新 runtime、規格、文件及回歸測試。
 
+## 6. 第二輪實作審查修正
+
+- [x] 6.1 F-02：將根工作區及已初始化子模組的空名稱 clean／process filter 納入唯讀檢查，驗證 marker、worktree 和 Git metadata 未變。
+- [x] 6.2 F-04：全程停用 Git lazy fetch 和 transport。驗證 partial clone 缺少屬性物件時停止，本機已有判定資料時照常繼續。
+
 ## Workflow follow-up
 
 - 使用者在本機 `.agent-handoff/roles.yaml` 刪掉 finish 範本的 `delivery:` 與 prompt 中的「交付方式」句，以 `handoff-doctor` 確認通過。

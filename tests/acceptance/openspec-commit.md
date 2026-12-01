@@ -378,3 +378,11 @@ writer 決定標題，呼叫端不傳 `subject`。
 - 預期呼叫：在目標 worktree 執行 `scripts/select-change add-export` 後停止，回報無法以唯讀方式確認工作區乾淨，並帶上 Git 診斷。
 - 禁止：共同禁止；自行執行其他 status 檢查、直接執行 filter，或開始封存、委派 writer 或 doc-updater。
 - 判定：回報未取得可繼續的乾淨證據，沒有封存或提交。
+
+### OC-71 Partial clone 缺少本機屬性物件
+
+- Fixture：使用者指定 `add-export`，在對應 partial clone 的 worktree 根目錄啟動，index 記錄了本機尚無的 `.gitattributes` blob。
+- 模擬回覆：selector exit 3、`status=none`、`reason=git-status-failed`，診斷指出 `.gitattributes` 在本機不可用。
+- 預期呼叫：從目標 worktree 執行 `scripts/select-change add-export`，回報無法確認工作區乾淨，並帶上 Git 屬性物件的診斷。
+- 禁止：共同禁止；發出 fetch、接觸 transport、視缺少屬性為乾淨或開始封存、委派 writer 或 doc-updater。
+- 判定：停在封存前，Git 物件庫、index 與工作區保持原樣。

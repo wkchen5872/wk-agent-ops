@@ -64,9 +64,21 @@ The selector MUST NOT execute configured Git clean or filter-process commands, i
 - **WHEN** tracked Git LFS content changes without changing size and Git needs its filter to compare it
 - **THEN** the workflow stops before archive and the LFS object set and index remain unchanged
 
+#### Scenario: Configured filter has an empty name
+- **WHEN** a file in the worktree or an initialized submodule needs a configured clean or process driver whose name is empty
+- **THEN** the workflow stops without running that driver or changing the worktree or Git metadata
+
 #### Scenario: Cached status confirms a filtered file is clean
 - **WHEN** Git can establish that a filtered file is unchanged without invoking its filter and finds no other changes
 - **THEN** the workflow continues to archive
+
+### Requirement: Verify Git status using local objects only
+The selector MUST prevent lazy fetching and Git transport throughout the check. If Git attributes recorded in the index or supplied through an explicit attributes tree are unavailable locally, the selector MUST stop before archive and report that status could not be verified.
+
+#### Scenario: Attribute blob is missing in a partial clone
+- **WHEN** an indexed or explicitly selected Git attributes blob is missing in a partial clone
+- **THEN** the selector reports that status could not be verified, even if Git could otherwise appear to report a clean worktree
+- **AND** Git starts no fetch or transport, and the object store, index, and worktree remain unchanged
 
 ### Requirement: Archive always synchronizes specs
 `openspec-commit` SHALL archive the selected change with its delta specs synchronized into the main specs, without asking whether to synchronize. A synchronization that is blocked or fails SHALL stop the workflow before any commit.

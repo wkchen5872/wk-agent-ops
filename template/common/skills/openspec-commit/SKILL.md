@@ -81,7 +81,8 @@ capabilities throughout this run.
   from the intended worktree with matching project context before retrying.
   For `git-status-failed`, say the selector could not verify cleanliness and
   include Git's diagnostic when available. A file that needs a configured
-  clean filter may cause this stop. The selector does not run that filter.
+  clean filter or a missing Git attributes object may cause this stop. The
+  selector checks only local data and does not run the filter or fetch objects.
 - With exit 3 and `status=dirty` plus a `change=` value, report that the
   Change was selected but Step 2 stopped.
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-export LC_ALL=C
+export LC_ALL=C GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=
 
 none() {
   printf 'status=none\nreason=%s\n' "$1"
@@ -50,15 +50,48 @@ else
   esac
 fi
 
+require_attribute_blob() {
+  local checkout="$1" path="$2" oid="$3"
+  if ! git -C "$checkout" cat-file -e "$oid^{blob}" 2>/dev/null; then
+    printf 'Cannot verify Git attributes in %s: %s is unavailable locally\n' "$checkout" "$path" >&2
+    return 1
+  fi
+}
+
+check_attribute_tree() {
+  local checkout="$1" source="${GIT_ATTR_SOURCE:-}" source_oid entry path header
+  if [[ -z "$source" ]]; then
+    source="$(git -C "$checkout" config --get attr.tree)" || [[ $? == 1 ]] || return 1
+  fi
+  [[ -n "$source" ]] || return 0
+  source_oid="$(git -C "$checkout" rev-parse --verify --end-of-options "$source")" || return 1
+  while IFS= read -r -d '' entry; do
+    [[ -n "$entry" ]] || return 0
+    path="${entry#*$'\t'}"
+    header="${entry%%$'\t'*}"
+    [[ "${path##*/}" == .gitattributes && "$header" == *" blob "* ]] || continue
+    require_attribute_blob "$checkout" "$path" "${header##* }" || return 1
+  done < <(git -C "$checkout" ls-tree -rz --full-tree "$source_oid" && printf '\0')
+  return 1
+}
+
 filter_keys() {
-  local checkout="$1" entry child child_root
-  git -C "$checkout" config --null --name-only --get-regexp '^filter\..+\.(clean|process)$' ||
+  local checkout="$1" entry path attributes_oid child child_root
+  git -C "$checkout" config --null --name-only --get-regexp '^filter\..*\.(clean|process)$' ||
     [[ $? == 1 ]] || return 1
+  check_attribute_tree "$checkout" || return 1
   # Status also checks populated gitlinks, including those without a .gitmodules entry.
   while IFS= read -r -d '' entry; do
     [[ -n "$entry" ]] || return 0
+    path="${entry#*$'\t'}"
+    if [[ "${path##*/}" == .gitattributes && ( "$entry" == "100"* || "$entry" == "120000 "* ) ]]; then
+      # Git status can fall back to no attributes if the indexed blob is missing.
+      attributes_oid="${entry#* }"
+      attributes_oid="${attributes_oid%% *}"
+      require_attribute_blob "$checkout" "$path" "$attributes_oid" || return 1
+    fi
     [[ "$entry" == "160000 "* ]] || continue
-    child="$checkout/${entry#*$'\t'}"
+    child="$checkout/$path"
     [[ ! -L "$child" && -e "$child/.git" ]] || continue
     child_root="$(git -C "$child" rev-parse --show-toplevel)" || return 1
     [[ "$child_root" == "$checkout/"* && "$child_root" -ef "$child" ]] || return 1

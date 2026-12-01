@@ -181,6 +181,37 @@ repo_snapshot > "$scratch/before"
 check 'submodule filter cannot run during status' 3 $'status=none\nreason=git-status-failed' alpha
 assert_snapshot 'submodule marker filter'
 
+check_empty_filters() {
+  local checkout="$1" location="$2" kind command
+  for kind in clean process; do
+    case "$kind" in
+      clean) command='touch empty-filter-was-run && cat' ;;
+      process) command='touch empty-filter-was-run && git-lfs filter-process' ;;
+    esac
+    git -C "$checkout" config "filter..$kind" "$command"
+    touch -t 200301010000 "$checkout/filtered"
+    repo_snapshot > "$scratch/before"
+    check "empty-name $kind filter in $location stops verification" 3 \
+      $'status=none\nreason=git-status-failed' alpha
+    assert_snapshot "empty-name $kind filter in $location"
+    rm -f "$checkout/empty-filter-was-run"
+    git -C "$checkout" config --unset "filter..$kind"
+  done
+}
+
+init_filter_repo "$scratch/empty-filter"
+printf 'filtered filter=\n' > .gitattributes
+printf 'original\n' > filtered
+git add .gitattributes filtered
+git commit -qm 'add file with an empty filter name'
+check_empty_filters . root
+
+init_filter_repo "$scratch/empty-filter-parent"
+git -c protocol.file.allow=always submodule add -q "$scratch/empty-filter" child
+git add .gitmodules child
+git commit -qm 'add child with an empty filter name'
+check_empty_filters child submodule
+
 if git lfs version >/dev/null 2>&1; then
   init_filter_repo "$scratch/lfs"
   git lfs install --local --skip-repo >/dev/null
@@ -195,6 +226,78 @@ if git lfs version >/dev/null 2>&1; then
 else
   printf 'SKIP same-size LFS content (git-lfs unavailable)\n'
 fi
+
+init_filter_repo "$scratch/partial-source"
+git config uploadpack.allowFilter true
+printf 'tracked text\n' > .gitattributes
+printf 'original\n' > tracked
+git add .gitattributes tracked
+git commit -qm 'add index attributes and content'
+attributes_oid="$(git rev-parse HEAD:.gitattributes)"
+attributes_commit="$(git rev-parse HEAD)"
+
+partial_repo() {
+  git -c protocol.file.allow=always clone -q --filter=blob:none --no-checkout \
+    "file://$scratch/partial-source" "$scratch/$1"
+  cd "$scratch/$1"
+  git read-tree HEAD
+  mkdir -p openspec/changes/alpha
+  if GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL= git cat-file -e "$attributes_oid" 2>/dev/null; then
+    printf 'FAIL partial clone fixture already has the attributes blob\n' >&2
+    exit 1
+  fi
+}
+
+check_partial() {
+  local label="$1" trace="$scratch/$2.trace"
+  repo_snapshot > "$scratch/before"
+  GIT_TRACE="$trace" check "$label" 3 $'status=none\nreason=git-status-failed' alpha
+  assert_snapshot "$label"
+  if grep -Eq '(^|[[:space:]])fetch([[:space:]]|$)|git-upload-pack|git-remote-' "$trace" ||
+    GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL= git cat-file -e "$attributes_oid" 2>/dev/null; then
+    printf 'FAIL %s (attempted a fetch or obtained the missing blob)\n' "$label" >&2
+    failures=$((failures + 1))
+  fi
+}
+
+partial_repo partial-dirty
+printf 'modified\n' > tracked
+check_partial 'partial clone stops when index attributes are missing' partial-dirty
+
+partial_repo partial-apparently-clean
+git update-index --skip-worktree .gitattributes
+printf 'original\n' > tracked
+touch -t 200001010000 tracked
+check_partial 'partial clone never treats missing attributes as clean' partial-apparently-clean
+
+git -C "$scratch/partial-source" rm -q .gitattributes
+git -C "$scratch/partial-source" commit -qm 'remove attributes from the current worktree'
+partial_repo partial-other-attributes
+git config attr.tree "$attributes_commit"
+printf 'original\n' > tracked
+touch -t 200001010000 tracked
+check_partial 'partial clone stops when its configured attributes tree lacks a blob' partial-other-attributes
+git config --unset attr.tree
+GIT_ATTR_SOURCE="$attributes_commit" check_partial \
+  'partial clone stops when attributes specified in the environment are missing' partial-env-attributes
+GIT_ALLOW_PROTOCOL=file git cat-file blob "$attributes_oid" >/dev/null
+repo_snapshot > "$scratch/before"
+GIT_ATTR_SOURCE="$attributes_commit" check 'partial clone continues when its required attributes are local' 0 \
+  $'status=ok\nchange=alpha' alpha
+assert_snapshot 'partial clone with local attributes'
+
+init_filter_repo "$scratch/attribute-subtree"
+mkdir attributes
+printf 'tracked text\n' > attributes/.gitattributes
+printf 'original\n' > tracked
+git add attributes/.gitattributes tracked
+git commit -qm 'add locally available attributes subtree'
+git config attr.tree HEAD:attributes
+touch -t 200001010000 tracked
+[[ "$(git check-attr text -- tracked)" == "tracked: text: set" ]]
+repo_snapshot > "$scratch/before"
+check 'locally available attributes subtree is accepted' 0 $'status=ok\nchange=alpha' alpha
+assert_snapshot 'locally available attributes subtree'
 
 if [[ "$failures" != 0 ]]; then
   exit 1

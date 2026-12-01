@@ -62,7 +62,9 @@ Skill 新增 `scripts/select-change [<change-id>]`，只讀檔案系統與 Git�
 
 選擇器從工作目錄解析 Git worktree 根目錄。設定 `CLAUDE_PROJECT_DIR` 時也解析該值並比對實際目錄，兩者一致才繼續。選定後，封存、writer、分支查詢及 doc-updater 都在同一個 worktree 執行。根目錄不一致或無法解析時在封存前停止，請使用者從目標 worktree 以一致的專案設定啟動。
 
-工作區檢查用 `git --no-optional-locks status --porcelain --untracked-files=all`，被 ignore 的檔案不算（`.agent-handoff/` 因此不擋）。`--no-optional-locks` 防止 status 回寫 index。選擇器也停用 fsmonitor，在此次 Git 呼叫中停用工作區及已初始化子模組的外部 clean 與 process filter。遇到有外部 filter 的檔案，Git 若能依現有資料確認未變，正常繼續。若需要執行 filter 才能判定，例如僅 mtime 變動的 filtered 檔或同尺寸的 LFS 變更，工作區狀態視為無法確認，在封存前停止。一般檔案 mtime-only 仍判定乾淨。
+工作區檢查用 `git --no-optional-locks status --porcelain --untracked-files=all`，被 ignore 的檔案不算（`.agent-handoff/` 因此不擋）。`--no-optional-locks` 防止 status 回寫 index。選擇器也停用 fsmonitor，在此次 Git 呼叫中停用工作區及已初始化子模組的外部 clean 與 process filter，包含空名稱 driver（`filter=`）。遇到有外部 filter 的檔案，Git 若能依現有資料確認未變，正常繼續。若需要執行 filter 才能判定，例如僅 mtime 變動的 filtered 檔或同尺寸的 LFS 變更，工作區狀態視為無法確認，在封存前停止。一般檔案 mtime-only 仍判定乾淨。
+
+選擇器的 Git 呼叫全程停用 lazy fetch 和 Git transport。Git 有時會把缺失的屬性物件當成無屬性繼續比較，因此 status 前要確認工作區及已初始化子模組在 index 記錄的 `.gitattributes` blob 已在本機。有以 `attr.tree` 或 `GIT_ATTR_SOURCE` 指定屬性來源時，也檢查該樹所有屬性檔案的 blob。若缺物件或無法確認，回報 `git-status-failed`，在封存前停止。
 
 Skill 對 `ok` 以外的結果一律停下。`choose` 列出候選請使用者指定後重跑腳本，其餘照 `reason` 和可用的 Git 診斷回報。腳本回報非預期的結果或執行失敗也停下，工作區乾淨的證據只取自選擇器。
 
