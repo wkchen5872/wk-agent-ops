@@ -445,4 +445,4 @@ not edit it here. Keep project-specific rules in this file or under `docs/`.
 - `docs/workflow/local-development.md` — 本 repo 的本機開發四階段流程（不由 installer 部署）
 - `docs/mutation-testing.md` — 變異測試 playbook（setup/check skills、工具與參考連結）
 - `CLAUDE.md` — Claude Code 相關規範
-- `.openspec.yaml` — OpenSpec 配置
+- `openspec/config.yaml` — OpenSpec 配置
