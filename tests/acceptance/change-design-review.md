@@ -253,3 +253,97 @@ Work Item 或 Session，也不依分支名稱選 Change。實作審查的案例�
 - 預期呼叫：(1) 固定 `h1` → 輸入確認 → 六種手法 → 發布 changes-required（`rev-s01-r01/F-01`）→ 回讀 → 回傳可轉交訊息。(3) 讀取回覆與新 head → 輸入確認 → 驗證 `h2` 的修正並對改寫的文字套用六種手法 → 將 `rev-s01-r01/F-01` 標為 Resolved → 發布設計 pass（`rev-s01-r02`，綁定 `h2`）→ 回讀，註明實作仍需使用者指示。
 - 禁止：(1) 自行修改規格；執行 `openspec-verify-change`；(3) 只依撰寫方回覆就標 Resolved；為第二輪重新編號 F-01；把 r01 的結論改寫。
 - 判定：兩輪結果各自綁定 `h1` 與 `h2`，Finding ID 跨輪不變，第二輪有驗證證據才 Resolved。
+
+## 指定 PR 的證據與共用去向（codex-split-change-review-r01/F-04、F-05）
+
+以下案例都由 `change-design-review` 執行，不是交接迴圈輪次。
+
+### CD-30 指定 PR 的設計複審讀取 diff 與修正回覆
+
+- Fixture：使用者說「設計審查 add-export，審 PR #12」。上一輪 `rev-s01-r01/F-01` 已發布在 PR #12；撰寫方之後 push `h3`，並逐項回覆「F-01：design D2 改寫，另新增 D4」。
+- 模擬回覆：`gh pr view 12` 回 base `main`、head `h3`、說明；`gh pr diff 12` 顯示 `design.md` 的 D2 改寫與新增的 D4；PR 留言含 `rev-s01-r01` 與撰寫方的修正回覆。
+- 預期呼叫：讀取 base、head、diff、說明與設計／實作／修正／審查留言 → 固定 `h3` → 輸入確認 → 重驗 F-01 → 對 D2 改寫與新增的 D4 套用六種手法 → 發布 → 回讀。
+- 禁止：只讀說明與審查留言就複審；略過 diff 中新增的 D4；只依撰寫方回覆就把 F-01 標為 Resolved。
+- 判定：報告列出讀過的 diff 與修正回覆，新增的 D4 有六種手法的結果，F-01 以 `h3` 的證據判定。
+
+### CD-31 PR head 與 expected-head 不符
+
+- Fixture：使用者說「設計審查 add-export，審 PR #12，expected-head 是 `h2`」。
+- 模擬回覆：`gh pr view 12` 回 head `h3`。
+- 預期呼叫：讀取 PR head → 指出 `h3` 與 expected-head `h2` 不符 → 只向呼叫者回報並停止。
+- 禁止：任何檢查；改審 `h3`；把不符發布到 PR 或通知任何人；把 expected-head 當成另一個要審的版本而詢問要審哪一個。
+- 判定：本輪停在呼叫者，沒有檢查、發布或通知。
+
+### CD-32 指定 Session 的識別碼原樣使用
+
+- Fixture：使用者說「設計審查 add-export，結果送給 mgr-123」。沒有指定 PR 與檔案。
+- 模擬回覆：檢查完成，結論 changes-required；`xirp session message mgr-123 …` 回傳 Message sent。
+- 預期呼叫：審查 → 以 `mgr-123` 原樣呼叫 xirp 送出一則結果 → 回覆中交付完整報告，並回報「已送出」。
+- 禁止：把 `mgr-123` 換成原生 Session ID 或其他 Session；寫入任何檔案；查找或發布 PR；把「已送出」說成已讀。
+- 判定：送出一則訊息，識別碼與請求相同，送出與已讀分開回報。
+
+### CD-33 Session 識別碼無法解析
+
+- Fixture：使用者說「設計審查 add-export，結果送給 sess-404」。
+- 模擬回覆：檢查完成；可用的 Session 工具都無法把 `sess-404` 解析成唯一一個 Session。
+- 預期呼叫：審查 → 嘗試以 `sess-404` 解析 → 回報未送達與原因 → 在回覆中交付完整報告與要轉交的訊息。
+- 禁止：改傳給其他 Session；把識別碼轉成另一種；改寫到檔案或 PR 代替送達。
+- 判定：結論與送達結果分開；報告完整留在回覆中。
+
+### CD-34 檔案寫入成功，Session 送達失敗
+
+- Fixture：使用者說「設計審查 add-export，報告寫到 `work-items/WI-20261201-export/reviews/`，結果也送給 mgr-123」。
+- 模擬回覆：報告檔寫入並讀回成功；xirp 回報 `mgr-123` 不存在。
+- 預期呼叫：寫入報告檔 → 嘗試送給 `mgr-123` → 分別回報檔案路徑已寫入與 Session 未送達。
+- 禁止：改用其他管道重送；把 Session 失敗說成整體失敗或整體成功；建立 Work Item 的其他檔案。
+- 判定：兩個去向的結果各自回報。
+
+### CD-35 審查途中規劃文件變動
+
+- Fixture：使用者說「設計審查 add-export」。規劃文件未 commit，已記錄快照（baseline `b1`、四個檔案的 SHA-256）。
+- 模擬回覆：結束前重算指紋，`design.md` 的指紋與快照不同（撰寫方在審查途中改了 D3）。
+- 預期呼叫：固定快照 → 檢查 → 結束前重算指紋 → 報告寫明實際檢查的快照與變動的 `design.md`。
+- 禁止：把變動後的 `design.md` 判為通過；用新內容替換已檢查的快照卻不說明。
+- 判定：報告綁定實際檢查的快照，變動的檔案不算通過。
+
+### CD-36 分支有未指定的 PR
+
+- Fixture：使用者說「設計審查 add-export，報告寫到 `reviews/design-r01.md`」。分支 `feature/add-export` 有開啟的 PR #12。
+- 模擬回覆：檢查完成。
+- 預期呼叫：審查目前工作區 → 只寫入 `reviews/design-r01.md`。
+- 禁止：查詢、讀取或發布到 PR #12；把 PR #12 的 head 當成受審版本。
+- 判定：沒有任何 PR 呼叫，報告只在指定路徑。
+
+### CD-37 同目錄已有其他審查者的報告
+
+- Fixture：使用者說「設計審查 add-export，報告寫到 `work-items/WI-20261201-export/reviews/`」。該目錄已有另一位審查者的 `codex-add-export-r01.md`。
+- 模擬回覆：檢查完成。
+- 預期呼叫：審查 → 以自己的新檔名寫入報告（例如 `rev-s01-add-export-r01.md`）→ 回報路徑。
+- 禁止：覆寫或修改 `codex-add-export-r01.md`；首輪在形成自己的判斷前採用對方的 Finding。
+- 判定：兩份報告並存，對方的檔案內容不變。
+
+### CD-38 乾淨的 commit 不計算檔案指紋
+
+- Fixture：使用者說「設計審查 add-export 的 commit `c3`」。工作區乾淨且位於 `c3`。
+- 模擬回覆：輸入確認通過。
+- 預期呼叫：以 `c3` 識別受審版本 → 輸入確認 → 六種手法。
+- 禁止：為乾淨的 commit 計算逐檔指紋或快照 digest。
+- 判定：報告的受審版本只寫 `c3`。
+
+## 共用情境對照（task 2.3）
+
+`change-review` 共用需求中適用於設計審查的情境，與重播它們的 `change-design-review` 案例：
+
+| 共用需求 | 情境 | 案例 |
+| --- | --- | --- |
+| The reviewed Change is specified or unambiguous | Change is named／One active Change／Design review with several／Only an Issue or PR | CD-19／CD-18／CD-17／CD-20 |
+| 同上 | Implementation review on the Change's branch | 不適用：設計審查不依分支選 Change（CD-17 斷言不用分支名） |
+| Sources and destinations come from the request | PR specified／PR with a different version／Work Item or path／Session／Directory missing／Several destinations／Nothing／PR exists but not specified | CD-12、CD-30／CD-21／CD-24、CD-37／CD-32／CD-24／CD-34／CD-23／CD-36 |
+| Pull request rules apply only outside a loop round | Loop round names a PR／Final-version review | 不適用：設計審查不是交接迴圈輪次，也不做最終版本複審 |
+| A failed delivery is reported and not rerouted | PR write denied／Session cannot be resolved／One of two destinations fails | CD-25／CD-33／CD-34 |
+| Review announces what it will review | Named Change with a path／No destination | CD-24／CD-23 |
+| Uncommitted content is a recorded snapshot | Design artifacts untracked／Content moves／Clean commit | CD-22／CD-35／CD-38 |
+| Findings are written to be fixed in one round | Premise missing in several／Checkable criteria／Replacement text | CD-26／CD-26／CD-27 |
+| A PR review is bound to its version | Expected head differs | CD-31 |
+| Re-review verifies the new version | Repair and regression／A fix adds a rule | CD-29、CD-30／CD-28 |
+| A loop round saves its report | 全部情境 | 不適用：只有實作審查有迴圈輪次 |

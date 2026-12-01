@@ -991,8 +991,9 @@ ho_render() {
   local text="$1" change="$2" head="$3" round="$4" report="$5" delivery="$6"
   [[ $# -ge 8 ]] && text="${text//\{author\}/$(ho_author "$7" "$8")}"
   text="${text//\{change\}/$change}"; text="${text//\{head\}/$head}"; text="${text//\{round\}/$round}"
-  text="${text//\{report\}/$report}"; text="${text//\{delivery\}/$delivery}"
-  text="${text//\{handoff_write\}/$HANDOFF_WRITE_REL}"
+  text="${text//\{delivery\}/$delivery}"; text="${text//\{handoff_write\}/$HANDOFF_WRITE_REL}"
+  # The report path goes in last, so placeholder-like text inside a file name stays as written.
+  text="${text//\{report\}/$report}"
   printf '%s' "$text"
 }
 

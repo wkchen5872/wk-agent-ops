@@ -640,10 +640,27 @@ if [[ -f "$HO_MAIN/.agent-handoff/roles.yaml" ]] && grep -qE 'github-(pr|issue)'
 fi
 # A skill call to the earlier review skill ($change-review, /change-review, /skill:change-review); the new
 # names do not contain the string change-review.
-if [[ -f "$HO_MAIN/.agent-handoff/roles.yaml" ]] && grep -qE '(\$|/)change-review([^[:alnum:]_-]|$)' "$HO_MAIN/.agent-handoff/roles.yaml" 2>/dev/null; then
+if [[ -f "$HO_MAIN/.agent-handoff/roles.yaml" ]] && grep -qE '(\$|/|/skill:)change-review([^[:alnum:]_-]|$)' "$HO_MAIN/.agent-handoff/roles.yaml" 2>/dev/null; then
   echo ""
   echo "⚠️  .agent-handoff/roles.yaml calls change-review, which is now split: the review role must call change-impl-review."
   echo "   The installer does not edit this file; update its review prompt yourself before starting a loop."
+fi
+# A review prompt that already calls change-impl-review must also give the loop round what it needs: the report
+# directory, the previous report ({report}) and the handoff writer. Renaming an earlier prompt is not enough.
+if [[ -f "$HO_MAIN/.agent-handoff/roles.yaml" ]]; then
+  HO_RP_MISSING=0
+  while IFS= read -r ho_rp; do
+    for ho_need in '.agent-handoff/{change}/reviews/' '{report}' '{handoff_write}'; do
+      [[ "$ho_rp" == *"$ho_need"* ]] || HO_RP_MISSING=1
+    done
+  done < <(grep -E '^[[:space:]]*prompt:.*(\$|/|/skill:)change-impl-review([^[:alnum:]_-]|$)' "$HO_MAIN/.agent-handoff/roles.yaml" 2>/dev/null)
+  if [[ "$HO_RP_MISSING" == 1 ]]; then
+    echo ""
+    echo "⚠️  .agent-handoff/roles.yaml has a change-impl-review review prompt that lacks the report directory"
+    echo "   .agent-handoff/{change}/reviews/, the previous report {report} or the writer {handoff_write}."
+    echo "   Copy the review prompt line from .agents/skills/agent-handoff/roles.example.yaml (Pi: its /skill: line) over it;"
+    echo "   the installer does not edit this file. Other settings in the file stay as they are."
+  fi
 fi
 warn_loops_in() {
   local wt="$1" loop_file

@@ -114,6 +114,15 @@ copy the `implement:` `prompt:` line from `.agents/skills/agent-handoff/roles.ex
 `.claude/skills/agent-handoff/roles.example.yaml`) into your `roles.yaml`, or replace its "本機 commit"
 instruction with the same `/git-commit-writer` call and `subject` values.
 
+**Upgrading the review prompt to `change-impl-review`.** Renaming `change-review` in an existing review
+prompt is not enough: a loop round also needs the report directory `.agent-handoff/{change}/reviews/`,
+the previous report `{report}` and the writer `{handoff_write}` with `--report`. Copy the `review:`
+`prompt:` line from `roles.example.yaml` over yours — for a Pi reviewer the commented `/skill:` line,
+without its `# `; for Claude Code change the leading `$` to `/` — and keep your other settings
+(harness, model, effort, host, worktree). The project installer warns while a review prompt still
+calls `change-review`, or calls `change-impl-review` without those three parts, and never edits the
+file. Finish or end running loops first: a `loop.yaml` keeps the prompt it was started with.
+
 ## Session hosts
 
 A session host is where a role's session runs and where you watch it: `xirp` (the default),

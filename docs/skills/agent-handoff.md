@@ -163,7 +163,12 @@ Installer 只在 `.agent-handoff/roles.yaml` 不存在時建立範本，不會�
 - `{change}`：OpenSpec Change ID
 - `{head}`：受審或目標 commit SHA
 - `{round}`：當前輪次編號（1, 2, 3...）
-- `{report}`：審查報告的路徑。實作者範本是要修正的那份報告；審查者範本是上一輪報告的絕對路徑（第 1 輪為空，已不存在時寫明無法取得）
+- `{report}`：審查報告的路徑。實作者範本是要修正的那份報告；審查者範本是上一輪報告的絕對路徑（第 1 輪為空，已不存在或無法讀取時寫明無法取得與原因）
+
+> 從 `change-review` 升級：審查範本只把名稱換成 `change-impl-review` 不夠，還要有報告目錄
+> `.agent-handoff/{change}/reviews/`、`{report}` 與 `{handoff_write} … --report`。請把 `roles.example.yaml` 的
+> `review:` `prompt:` 行（Pi 用註解中的 `/skill:` 行）整行覆蓋到自己的 `roles.yaml`，其他設定保留。安裝程式在審查範本仍呼叫
+> `change-review`，或呼叫 `change-impl-review` 卻缺這三項時會警告，不會修改檔案。
 - `{delivery}`：交付模式（`local` 或 `pr`）
 - `{handoff_write}`：寫入交件單的相對腳本路徑
 - `{author}`：一句話告知角色啟動時的工具與範本 model（只是啟動資訊，寫入時以當下所知的 model 為準），並要求 GitHub 回覆與報告的結尾依所用 skill 的 trailer 規則寫署名；不含 Session ID

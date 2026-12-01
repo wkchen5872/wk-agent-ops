@@ -35,19 +35,35 @@ install.sh SHALL remove an installed `change-review` skill directory under `.cla
 - **THEN** no further file is removed and the report for a copy left in place is repeated unchanged
 
 ### Requirement: Role prompts that name the earlier review skill are reported
-When the project's `.agent-handoff/roles.yaml` names `change-review` as a skill call, install.sh SHALL report that the review role must call `change-impl-review` and SHALL NOT edit the file. A name that only contains the earlier name as part of a new one SHALL NOT be reported.
+When the project's `.agent-handoff/roles.yaml` names `change-review` as a skill call in any shipped syntax (`$`, `/` or `/skill:`), install.sh SHALL report that the review role must call `change-impl-review` and SHALL NOT edit the file. A name that only contains the earlier name as part of a new one SHALL NOT be reported.
 
 #### Scenario: Role prompt still calls the earlier skill
 - **WHEN** `roles.yaml` holds a review prompt beginning `$change-review {change}`
 - **THEN** install.sh prints a warning naming `change-impl-review` and leaves `roles.yaml` unchanged
 
+#### Scenario: Pi role prompt still calls the earlier skill
+- **WHEN** `roles.yaml` holds a review prompt beginning `/skill:change-review {change}`
+- **THEN** install.sh prints the same warning and leaves `roles.yaml` unchanged
+
 #### Scenario: Role prompt already uses the new name
-- **WHEN** `roles.yaml` holds a review prompt beginning `$change-impl-review {change}` and no call to the earlier name
+- **WHEN** `roles.yaml` holds the example review prompt beginning `$change-impl-review {change}` and no call to the earlier name
 - **THEN** install.sh prints no such warning
+
 
 #### Scenario: No role file
 - **WHEN** the project has no `.agent-handoff/roles.yaml`
 - **THEN** install.sh prints no such warning and creates the example file with the new names
+
+### Requirement: Review prompts that lack what a loop round needs are reported
+When a review prompt in `.agent-handoff/roles.yaml` calls `change-impl-review` but lacks the report directory `.agent-handoff/{change}/reviews/`, `{report}` or `{handoff_write}`, install.sh SHALL report the missing parts and point to the example review prompt to copy, and SHALL NOT edit the file.
+
+#### Scenario: Earlier prompt renamed only
+- **WHEN** `roles.yaml` holds the earlier shipped Codex or Pi review prompt with only `change-review` replaced by `change-impl-review`
+- **THEN** install.sh reports that the prompt lacks the report directory and `{report}`, points to the example prompt, and leaves `roles.yaml` unchanged
+
+#### Scenario: Example prompt copied
+- **WHEN** `roles.yaml` holds the review prompt copied from the example
+- **THEN** install.sh prints no such warning
 
 ## MODIFIED Requirements
 

@@ -74,7 +74,7 @@ done; exit $rc
 
 - [x] 7.1 執行 `openspec validate split-change-review --strict` 與全套測試命令，並以 `diff -r` 確認 `template/common/` 與三個安裝位置的受管理內容一致。另以「第二支才失敗」的暫存 fixture 確認全套測試命令會回報非零並列出失敗的檔案。記錄命令與結果。
 - [x] 7.2 以一般啟動的 agent session 重播兩個題庫與共同題庫中保留、改寫與新增的案例，逐項比對預期呼叫、禁止與判定；記下使用的工具與模型，結果寫在 Work Item。出現任何禁止項目即回到對應的 task 修正。
-- [ ] 7.3 在本 repo 的實際工作目錄執行 `scripts/skills/install.sh` 與 `scripts/handoff/install.sh`，確認未修改的舊 skill 目錄被移除、本機 `.agent-handoff/roles.yaml` 的舊名稱被警告，再把該檔的審查指令改成新名稱。這一步需要真實的工作目錄，屬於最後驗收。
+- [ ] 7.3 在本 repo 的實際工作目錄執行 `scripts/skills/install.sh` 與 `scripts/handoff/install.sh`，確認未修改的舊 skill 目錄被移除、本機 `.agent-handoff/roles.yaml` 的舊名稱被警告，再把範例的審查 prompt 整行覆蓋到該檔（只改名稱時安裝程式仍會警告缺少報告目錄與 `{report}`），重跑安裝確認不再警告。這一步需要真實的工作目錄，屬於最後驗收。
 - [ ] 7.4 以新名稱實跑一輪交接迴圈（實作、審查、收尾各一次），確認審查者把報告存到迴圈的 `reviews/` 並寫交件單。這一步需要真實的 session 環境，屬於最後驗收。
 
 ## Workflow follow-up

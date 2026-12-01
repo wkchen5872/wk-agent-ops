@@ -54,6 +54,14 @@ if [[ -f "$IMPL" ]]; then
     && ok "review-common block is identical to change-impl-review's" || bad "review-common block is identical to change-impl-review's"
 fi
 for t in 'Fix the version' 'PR head' 'snapshot'; do want "$SKILL" "$t" "version fixing covers '$t'"; done
+# codex-split-change-review-r01/F-04: a specified PR is bound to its actual version with the shared evidence.
+step1="$(section "$SKILL" '## Step 1')"
+for t in 'base and head' 'the diff' 'the description' 'implementation, repair and review comments' 'expected-head' \
+         'reported to the caller only' 'never posted to the PR and never notified'; do
+  grep -qF -- "$t" <<<"$step1" && ok "design Step 1 states '$t'" || bad "design Step 1 states '$t'"
+done
+grep -qF 'An expected head the request gives for the specified pull request is a condition' <<<"$common_flat" \
+  && ok "shared block treats an expected head as a condition, not another version" || bad "shared block treats an expected head as a condition, not another version"
 
 echo "2.2 input check, six methods and approval boundary"
 inputs="$(section "$SKILL" '## Step 2')"
@@ -91,6 +99,22 @@ want "$EX" '受影響位置' "example lists every affected location"
 want "$EX" 'Co-Authored-By:' "example ends with the trailer"
 for f in "$SKILL" "$DIR/references/checklist.md" "$EX"; do
   grep -qE 'docs/repo-handoff\.md|共用契約' "$f" 2>/dev/null && bad "${f#"$ROOT"/} cites no external format document" || ok "${f#"$ROOT"/} cites no external format document"
+done
+
+echo "2.3 shared scenarios mapped to design cases (codex-split-change-review-r01/F-05)"
+BANKD="$ROOT/tests/acceptance/change-design-review.md"
+mapt="$(awk '/^## 共用情境對照/{f=1;next} f&&/^## /{exit} f' "$BANKD")"
+for r in 'The reviewed Change is specified or unambiguous' 'Sources and destinations come from the request' \
+         'A failed delivery is reported and not rerouted' 'Review announces what it will review' \
+         'Uncommitted content is a recorded snapshot' 'Findings are written to be fixed in one round' \
+         'A PR review is bound to its version' 'Re-review verifies the new version'; do
+  grep -qF -- "$r" <<<"$mapt" && ok "mapping covers '$r'" || bad "mapping covers '$r'"
+done
+for t in 'Session cannot be resolved' 'One of two destinations fails' 'Content moves' 'PR exists but not specified' 'Expected head differs'; do
+  grep -qF -- "$t" <<<"$mapt" && ok "mapping names the scenario '$t'" || bad "mapping names the scenario '$t'"
+done
+for id in $(grep -oE 'CD-[0-9]+' <<<"$mapt" | sort -u); do
+  grep -q "^### $id " "$BANKD" && ok "mapped case $id exists" || bad "mapped case $id exists"
 done
 
 echo "2.4 diagram"

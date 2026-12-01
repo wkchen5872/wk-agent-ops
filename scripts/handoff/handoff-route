@@ -190,13 +190,14 @@ prev_report() {
   printf '%s/%s\n' "${best%/.agent-handoff/*}" "$(kv_get "$best" report 2>/dev/null)"
 }
 
-# prev_text <dir>: what a reviewer is told about the previous round's report: its absolute path, that it is
-# unavailable (review the round as a first round and say so), or nothing before the first review.
+# prev_text <dir>: what a reviewer is told about the previous round's report: its absolute path, or that it is
+# unavailable and why (review the round as a first round and say so), or nothing before the first review.
 prev_text() {
-  local p
+  local p why
   p="$(prev_report "$1")" || return 0
-  if [[ -f "$p" ]]; then printf '%s' "$p"
-  else printf '無法取得（%s 已不存在；把這一輪當成首輪審查，並在報告中註明）' "$p"; fi
+  if [[ -f "$p" && -r "$p" ]]; then printf '%s' "$p"; return 0; fi
+  if [[ -e "$p" ]]; then why="無法讀取"; else why="已不存在"; fi
+  printf '無法取得（%s %s；把這一輪當成首輪審查，並在報告中註明）' "$p" "$why"
 }
 
 # to_reviewer and to_implementer set the caller's action, outcome, kind, next and detail.

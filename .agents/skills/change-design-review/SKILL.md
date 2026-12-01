@@ -60,7 +60,9 @@ reads it, reviews its head, and posts its report to it through `repo-pr reply`,
 reading the reply back. When the same request also asks to review another
 commit, or uncommitted local content, the two do not match: say so and ask which
 to review, and check nothing and post nothing until it is answered. An open pull
-request the request did not specify is neither read nor posted to.
+request the request did not specify is neither read nor posted to. An expected head the request gives for the specified pull request is a condition,
+not another version to review: when the pull request's head differs, stop and
+report the mismatch to the caller only; nothing is checked, posted or notified.
 
 **Handoff loop rounds.** Every rule about reading, reviewing or posting to a pull request applies only outside a handoff loop round.
 A loop round never reads or posts to a pull request, even when its instruction
@@ -181,11 +183,14 @@ never reported as a real review, post or message.
 
 ## Step 1 — Fix the version
 
-- **A specified pull request** — read its base, head, description and the
-  design and review comments; the head read now is the reviewed version. Review
-  the planning artifacts as they are at that head, from a clean checkout or an
-  isolated copy such as a detached worktree; never stash, reset, discard or
-  commit anyone's work to get there.
+- **A specified pull request** — read its base and head, the diff, the
+  description, and the design, implementation, repair and review comments; the
+  repair replies say what changed since the previous round. The head read now is
+  the reviewed version; an **expected-head** that differs stops the round with
+  the mismatch reported to the caller only — never posted to the PR and never
+  notified. Review the planning artifacts as they are at that head, from a clean
+  checkout or an isolated copy such as a detached worktree; never stash, reset,
+  discard or commit anyone's work to get there.
 - **A commit** — the request names it, or the clean current checkout is at it.
   The commit identifies the reviewed version.
 - **Uncommitted artifacts** — the usual case before planning is committed:

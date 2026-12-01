@@ -97,6 +97,13 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   m="$(msgs | grep $'^rev-9\t')"
   grep -qF "第 1 輪" <<<"$m" && grep -qF "$R-add-export/.agent-handoff/add-export/reviews/" <<<"$m" && grep -qF '.agents/skills/agent-handoff/scripts/handoff-write' <<<"$m" \
     && grep -qF '交接迴圈' <<<"$m" && ! grep -q 'PR' <<<"$m"; check "a reused reviewer's round 1 message names the loop round, the report directory and the handoff writer" || printf '       %s\n' "$m"
+  # codex-split-change-review-r01/F-01: the shipped example opens the first reviewer with the directory, writer, --report and commit.
+  E="$tmp/start-example-review"; new_project "$E"; use_project "$E"; fresh_state s7e
+  start_in "$E" add-export >/dev/null 2>&1; commit_in "$E-add-export" one; EH="$(git -C "$E-add-export" rev-parse HEAD)"
+  hw "$E-add-export" --role implement --status done --head HEAD; route_in "$E-add-export"
+  ge="$(jq -r .goal "$FAKE_XIRP_DIR/create-2.json" 2>/dev/null)"
+  grep -qF '.agent-handoff/add-export/reviews/' <<<"$ge" && grep -qF '.agents/skills/agent-handoff/scripts/handoff-write --change add-export --role review' <<<"$ge" \
+    && grep -qF -- '--report' <<<"$ge" && grep -qF "commit $EH" <<<"$ge" && grep -qF '$change-impl-review add-export' <<<"$ge"; check "the example review template opens round 1 with the report directory, writer, --report and the handed-over commit" || printf '       %s\n' "$ge"
   R2="$tmp/start-reuse-missing"; new_project "$R2"; use_project "$R2"; fresh_state s8
   out="$(start_in "$R2" add-export --reviewer-session missing-1 2>&1)"; rc=$?
   [[ "$rc" != 0 && "$(created)" == 0 ]]; check "an unknown reviewer session is refused"

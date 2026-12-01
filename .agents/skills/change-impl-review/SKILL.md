@@ -63,7 +63,9 @@ reads it, reviews its head, and posts its report to it through `repo-pr reply`,
 reading the reply back. When the same request also asks to review another
 commit, or uncommitted local content, the two do not match: say so and ask which
 to review, and check nothing and post nothing until it is answered. An open pull
-request the request did not specify is neither read nor posted to.
+request the request did not specify is neither read nor posted to. An expected head the request gives for the specified pull request is a condition,
+not another version to review: when the pull request's head differs, stop and
+report the mismatch to the caller only; nothing is checked, posted or notified.
 
 **Handoff loop rounds.** Every rule about reading, reviewing or posting to a pull request applies only outside a handoff loop round.
 A loop round never reads or posts to a pull request, even when its instruction

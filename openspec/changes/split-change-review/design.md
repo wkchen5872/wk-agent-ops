@@ -122,7 +122,8 @@ template/common/skills/
 
 - 逐檔移除舊題庫參考檔的名單拿掉 `change-review`，只保留 `openspec-commit` 與 `git-commit-writer`。`change-review` 目錄一律由整目錄比對處理，其中的題庫參考檔視為「曾在該路徑出貨的檔案」。改過的目錄在第一次與第二次安裝都整個保留。
 - `scripts/skills/gen-retired-rename-manifest.sh` 加入 `change-review` skill 目錄，重新產生 manifest。
-- `roles.yaml` 含 `change-review` 的 skill 呼叫時警告，指出審查角色應改用 `change-impl-review`。兩個新名稱都不包含 `change-review` 這個字串，不會誤報。沒有 `roles.yaml` 時，建立的範例已是新名稱。
+- `roles.yaml` 含 `change-review` 的 skill 呼叫（`$`、`/`、`/skill:` 三種寫法）時警告，指出審查角色應改用 `change-impl-review`。兩個新名稱都不包含 `change-review` 這個字串，不會誤報。沒有 `roles.yaml` 時，建立的範例已是新名稱。
+- 只改名稱的舊審查範本缺少 D5 第一列要的報告目錄、`{report}` 與寫入器。審查範本呼叫 `change-impl-review` 卻缺 `.agent-handoff/{change}/reviews/`、`{report}` 或 `{handoff_write}` 時也警告，並指示把範例的審查 prompt 整行覆蓋過去、保留其他設定。檔案仍不修改。
 - 交接 runtime（`scripts/handoff/install.sh`）與專案 skill 要一起升級。既有的「runtime 過舊」警告加入對審查訊息舊名稱的檢查。
 
 ### D8：TDD 策略與測試邊界
@@ -190,6 +191,6 @@ done; exit $rc
 3. 呼叫端改用新名稱：交接迴圈的範例與訊息、`openspec-commit`、`repo-pr` 的區塊說明。
 4. 移除舊 skill 的來源與其專屬測試；安裝程式加入退役與警告。
 5. 更新文件與圖稿。
-6. 在本 repo 執行 `scripts/skills/install.sh` 與 `scripts/handoff/install.sh`，確認安裝結果，並把本機 `.agent-handoff/roles.yaml` 的審查指令改成新名稱。
+6. 在本 repo 執行 `scripts/skills/install.sh` 與 `scripts/handoff/install.sh`，確認安裝結果，並把範例的審查 prompt 整行覆蓋到本機 `.agent-handoff/roles.yaml`（只改名稱不夠，見 D7）。
 
 回復方式：這是文字與腳本的變更，沒有資料遷移；還原 commit 並重新安裝即可。

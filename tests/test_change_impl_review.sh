@@ -185,13 +185,41 @@ printf 'review:\n  harness: codex\n  prompt: "$change-review {change}：第 {rou
 out="$(inst "$R")"
 grep -F 'roles.yaml' <<<"$out" | grep -qF 'change-impl-review' && cmp -s "$R/.agent-handoff/roles.yaml" "$TMPROOT/roles.before" \
   && ok "roles.yaml that calls change-review is reported with change-impl-review and left unchanged" || bad "roles.yaml that calls change-review is reported with change-impl-review and left unchanged"
+# codex-split-change-review-r01/F-02: every shipped call syntax of the earlier name is reported; near names are not.
+for form in '$change-review' '/change-review' '/skill:change-review'; do
+  R="$(newproj "roles-form-$(tr -c 'a-z' 'x' <<<"$form")")"; mkdir -p "$R/.agent-handoff"
+  printf 'review:\n  prompt: "%s {change}"\n' "$form" > "$R/.agent-handoff/roles.yaml"; cp "$R/.agent-handoff/roles.yaml" "$TMPROOT/roles.form"
+  out="$(inst "$R")"
+  grep -F 'calls change-review' <<<"$out" | grep -qF 'change-impl-review' && cmp -s "$R/.agent-handoff/roles.yaml" "$TMPROOT/roles.form" \
+    && ok "roles.yaml calling $form is reported and left unchanged" || bad "roles.yaml calling $form is reported and left unchanged"
+done
+for form in '/skill:change-impl-review' '$change-review-extra' '/skill:change-reviewer'; do
+  R="$(newproj "roles-near-$(tr -c 'a-z' 'x' <<<"$form")")"; mkdir -p "$R/.agent-handoff"
+  printf 'review:\n  prompt: "%s {change} .agent-handoff/{change}/reviews/ {report}"\n' "$form" > "$R/.agent-handoff/roles.yaml"
+  out="$(inst "$R")"
+  grep -qF 'calls change-review' <<<"$out" && bad "roles.yaml calling $form gives no earlier-name warning" || ok "roles.yaml calling $form gives no earlier-name warning"
+done
+# codex-split-change-review-r01/F-01: a shipped earlier review prompt renamed only still lacks what a loop round needs.
+for line in 35 75; do
+  R="$(newproj "roles-renamed-$line")"; mkdir -p "$R/.agent-handoff"
+  oldp="$(git -C "$ROOT" show a86fcfa:template/common/skills/agent-handoff/roles.example.yaml | sed -n "${line}p" | sed 's/^#   /  /; s/change-review/change-impl-review/')"
+  printf 'review:\n  harness: codex\n%s\n' "$oldp" > "$R/.agent-handoff/roles.yaml"; cp "$R/.agent-handoff/roles.yaml" "$TMPROOT/roles.renamed"
+  out="$(inst "$R")"
+  w="$(grep -A2 -F 'review prompt' <<<"$out")"
+  grep -qF '.agent-handoff/{change}/reviews/' <<<"$w" && grep -qF '{report}' <<<"$w" && grep -qF 'roles.example.yaml' <<<"$w" \
+    && cmp -s "$R/.agent-handoff/roles.yaml" "$TMPROOT/roles.renamed" && ! grep -qF 'calls change-review' <<<"$out" \
+    && ok "a shipped earlier review prompt renamed only (line $line) is reported as missing the report directory and {report}" \
+    || bad "a shipped earlier review prompt renamed only (line $line) is reported as missing the report directory and {report}"
+done
 R="$(newproj roles-new)"; mkdir -p "$R/.agent-handoff"
-printf 'review:\n  harness: codex\n  prompt: "$change-impl-review {change}"\n' > "$R/.agent-handoff/roles.yaml"
+grep -E '^(#   |  )prompt: "(\$|/skill:)change-impl-review' "$COMMON/skills/agent-handoff/roles.example.yaml" | sed 's/^#   /  /' | head -1 \
+  | { printf 'review:\n  harness: codex\n'; cat; } > "$R/.agent-handoff/roles.yaml"
 out="$(inst "$R")"
-grep -F 'roles.yaml' <<<"$out" | grep -qF 'change-impl-review' && bad "roles.yaml already on the new name gives no warning" || ok "roles.yaml already on the new name gives no warning"
+grep -qF 'review prompt' <<<"$out" || grep -F 'roles.yaml' <<<"$out" | grep -qF 'change-impl-review' \
+  && bad "a review prompt copied from the example gives no warning" || ok "a review prompt copied from the example gives no warning"
 R="$(newproj roles-none)"
 out="$(inst "$R")"
-! grep -F 'roles.yaml' <<<"$out" | grep -qF 'change-impl-review' && grep -qF '$change-impl-review' "$R/.agent-handoff/roles.yaml" \
+! grep -F 'roles.yaml' <<<"$out" | grep -qF 'change-impl-review' && ! grep -qF 'review prompt' <<<"$out" && grep -qF '$change-impl-review' "$R/.agent-handoff/roles.yaml" \
   && ! grep -qE '(\$|/)change-review' "$R/.agent-handoff/roles.yaml" && ok "without roles.yaml there is no warning and the example uses change-impl-review" \
   || bad "without roles.yaml there is no warning and the example uses change-impl-review"
 

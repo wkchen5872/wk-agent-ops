@@ -228,7 +228,7 @@ hook 不用模型、不輪詢、不寫 GitHub。Xirp 是預設 host；也可在 
   全新安裝不會有它，既有 repo 的舊副本保留但不再被呼叫。runtime（`scripts/handoff/install.sh`）與專案 skill
   （`scripts/skills/install.sh`）要一起升級，先完成或結束進行中的迴圈。Codex 角色可設 `profile`；`delivery: pr` 的 Codex 收尾角色用 `handoff-net`（網路可用），其設定檔 `~/.codex/handoff-net.config.toml` 由 `scripts/handoff/install.sh` 缺少時建立。
 - 每輪退回由 hook 把報告路徑轉給實作者；達 `max_rounds`（預設 3）時停下找你。
-- `change-impl-review` 在迴圈中把報告存到 `.agent-handoff/<change-id>/reviews/` 並寫交件單，不讀取也不發布到 PR，不自行通知實作者；`openspec-commit` 依 `finish.delivery` 交付，PR 交付時最終版 Review 審交付後的 head。
+- `change-impl-review` 在迴圈中把報告存到 `.agent-handoff/<change-id>/reviews/` 並寫交件單，不讀取也不發布到 PR，不自行通知實作者。從 `change-review` 升級時，把 `roles.example.yaml` 的審查 prompt 整行覆蓋到 `roles.yaml`（只改名稱會缺報告目錄與 `{report}`，安裝程式會警告）；`openspec-commit` 依 `finish.delivery` 交付，PR 交付時最終版 Review 審交付後的 head。
 
 安裝、角色範本、指令選項與排錯見 [scripts/handoff/README.md](scripts/handoff/README.md)；
 流程圖見 [交接流程](docs/diagrams/agent-handoff-loop.svg) 與 [啟動流程](docs/diagrams/agent-handoff-start.svg)。

@@ -157,6 +157,28 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   g="$(jq -r .goal "$FAKE_XIRP_DIR/create-2.json" 2>/dev/null)"
   [[ "$rc" == 0 ]] && grep -qF 'round 2' <<<"$g" && grep -qF "$RMD/r1.md" <<<"$g" && grep -qF '無法取得' <<<"$g"; check "when the previous report no longer exists the prompt says it is unavailable" || { printf '       %s\n' "$out" "$g"; }
 
+  # codex-split-change-review-r01/F-03: a report path is passed verbatim, and an unreadable report is named as such.
+  RL="$tmp/route-literal"; new_loop "$RL"; use_project "$RL"; fresh_state r15; RLD="$RL/.agent-handoff/add-export/reviews"
+  commit_in "$RL" one; hw "$RL" --role implement --status done --head HEAD; route_in "$RL"
+  mkdir -p "$RLD"; printf 'r1\n' > "$RLD/round {delivery} {handoff_write}.md"
+  hw "$RL" --role review --status done --verdict changes-required --head HEAD --report '.agent-handoff/add-export/reviews/round {delivery} {handoff_write}.md'; route_in "$RL"
+  commit_in "$RL" two; hw "$RL" --role implement --status done --head HEAD; route_in "$RL"
+  ml="$(msgs | grep $'^sess-1\t' | tail -1)"
+  grep -qF "$RLD/round {delivery} {handoff_write}.md" <<<"$ml"; check "the open reviewer gets a report path with literal placeholders verbatim" || printf '       %s\n' "$ml"
+  out="$(role_in "$RL" add-export review claude:opus:high --worktree new --replace 2>&1)"
+  gl="$(jq -r .goal "$FAKE_XIRP_DIR/create-2.json" 2>/dev/null)"
+  grep -qF "previous $RLD/round {delivery} {handoff_write}.md " <<<"$gl"; check "a replaced reviewer gets the same path verbatim from the template" || printf '       %s\n' "$out" "$gl"
+  RU="$tmp/route-unreadable"; new_loop "$RU"; use_project "$RU"; fresh_state r16; RUD="$RU/.agent-handoff/add-export/reviews"
+  commit_in "$RU" one; hw "$RU" --role implement --status done --head HEAD; route_in "$RU"
+  mkdir -p "$RUD"; printf 'r1\n' > "$RUD/r1.md"
+  hw "$RU" --role review --status done --verdict changes-required --head HEAD --report .agent-handoff/add-export/reviews/r1.md; route_in "$RU"
+  chmod 000 "$RUD/r1.md"; commit_in "$RU" two; hw "$RU" --role implement --status done --head HEAD; route_in "$RU"
+  mu="$(msgs | grep $'^sess-1\t' | tail -1)"
+  grep -qF '無法讀取' <<<"$mu" && grep -qF '首輪' <<<"$mu"; check "an unreadable previous report is named unreadable and the round is reviewed as a first round" || printf '       %s\n' "$mu"
+  out="$(role_in "$RU" add-export review claude:opus:high --replace 2>&1)"; chmod 644 "$RUD/r1.md"
+  gu="$(jq -r .goal "$FAKE_XIRP_DIR/create-2.json" 2>/dev/null)"
+  grep -qF '無法讀取' <<<"$gu"; check "a replaced reviewer is told the previous report is unreadable" || printf '       %s\n' "$out" "$gu"
+
   [[ ! -e "$tmp/state-r1/gh-called" && ! -e "$tmp/state-r9/gh-called" ]] && ! compgen -G "$tmp/state-*/gh-called" >/dev/null; check "routing never calls gh"
 
 finish_section route
