@@ -15,7 +15,7 @@
 - **THEN** `doc-updater` stops and reports the conflict without editing any file
 
 ### Requirement: Resolve the scope with the bundled resolver
-The skill SHALL ship a resolver that reads only the local Git repository, writes nothing, and reports a status, a reason, the source kind, the commits in scope, every path those commits touched with whether it exists at `HEAD`, and the touched paths that have uncommitted modifications. `doc-updater` MUST use the resolver's result as the scope and MUST NOT widen it.
+The skill SHALL ship a resolver that reads only the local Git repository, writes nothing, and reports a status, a reason, the source kind, the commits in scope, every path those commits touched with whether it exists at `HEAD`, and the touched paths with uncommitted modifications reported by Git status. `doc-updater` MUST use the resolver's result as the scope and MUST NOT widen it.
 
 #### Scenario: Change name with scoped commits
 - **WHEN** the scope is change name `add-export` and the history reachable from `HEAD` has commits whose Conventional Commit scope is exactly `add-export`
@@ -86,16 +86,22 @@ The skill SHALL ship a resolver that reads only the local Git repository, writes
 - **THEN** the resolver reports `none` with a reason, as it does for a branch that has no commits of its own
 
 #### Scenario: Branch that was deleted
-- **WHEN** the scope is a branch name that exists neither locally nor on any remote
+- **WHEN** the scope is a branch name with neither a local branch nor a matching local ref under the default remote-tracking layout
 - **THEN** the resolver reports `none` with a reason naming the missing branch
 - **AND** it does not search merge commits or commit messages for where the branch used to be
 
 #### Scenario: Branch known only as a remote-tracking branch
-- **WHEN** the scope is a branch with no local branch of that name and exactly one commit among the remote-tracking branches of that name already present locally
-- **THEN** the resolver uses that commit as the branch tip without fetching
+- **WHEN** the requested branch has no local branch of that name
+- **THEN** the resolver SHALL consider only existing refs at the default destination `refs/remotes/<remote>/<name>` for remotes listed by `git remote`, using each full remote name
+- **AND** if those refs identify exactly one commit, the resolver uses it as the branch tip without fetching
+
+#### Scenario: Remote configuration outside the default lookup
+- **WHEN** there is no local branch of the requested name and either a custom fetch refspec maps that name or prefix-related remote names produce overlapping ref paths
+- **THEN** the resolver still uses the default ref paths and does not inspect fetch refspecs to disambiguate them
+- **AND** the custom mapping may be missed or the overlapping ref may be attributed to the wrong remote
 
 #### Scenario: Remote-tracking branches disagree
-- **WHEN** there is no local branch of that name and the remote-tracking branches of that name point to different commits
+- **WHEN** there is no local branch of that name and the matching default remote-tracking refs point to different commits
 - **THEN** the resolver reports `none` with a reason
 
 #### Scenario: Merge commits inside the scope
@@ -139,17 +145,22 @@ The skill SHALL ship a resolver that reads only the local Git repository, writes
 ### Requirement: Exclude uncommitted changes from the scope
 Uncommitted changes — staged, unstaged, or untracked — SHALL NOT add commits or paths to the scope. Document content SHALL describe the state committed at `HEAD`.
 
+For `dirty=` and the document target check, edits hidden by `assume-unchanged`
+or `skip-worktree` SHALL be treated as user-directed omissions. The Git status
+checks SHALL exclude changes inside submodule working trees
+(`--ignore-submodules=dirty`) and ignored untracked files.
+
 #### Scenario: Untracked source file
 - **WHEN** the working tree has an untracked file that no commit in scope touched
 - **THEN** the file is not in the scope and no document is changed because of it
 
 #### Scenario: Touched path with uncommitted edits
-- **WHEN** a path in scope also has uncommitted modifications
+- **WHEN** Git status reports a staged, unstaged, or untracked change for a path in scope
 - **THEN** the resolver lists that path as having uncommitted modifications
 - **AND** `doc-updater` describes that path as committed at `HEAD`, not as it is in the working tree
 
 #### Scenario: Target document with uncommitted edits
-- **WHEN** a document that `doc-updater` would create over, edit, or delete has uncommitted modifications
+- **WHEN** the read-only Git status check reports a staged, unstaged, or untracked change for an eligible document that `doc-updater` would create over, edit, or delete
 - **THEN** `doc-updater` stops before its first edit and lists those documents
 - **AND** it edits no file
 

@@ -60,8 +60,11 @@ dirty=<path>                    碰過的路徑中有未 commit 修改者
 | 來源 | 算法 | `none` 的原因 |
 |---|---|---|
 | change | 從 `HEAD` 可達、非 merge 的 commit 中，取 subject 為 `<type>(<id>):` 或 `<type>(<id>)!:` 者；scope 以完整字串比對 | 名稱不是 kebab-case、沒有相符的 commit |
-| branch | 先找本機 `refs/heads/<name>`，沒有就用 `git remote` 列出的完整名稱逐一比對本機的 `refs/remotes/<remote>/<name>`，全程不 fetch；base 取 `--base`，沒給則為 `main`；範圍見下方「branch 的範圍」 | branch 不存在、多個 remote 的同名 branch 指向不同 commit、base 不存在、沒有自己的非 merge commit、頂端不在 `HEAD` 的歷史中 |
+| branch | 先找本機 `refs/heads/<name>`，沒有就用 `git remote` 列出的完整名稱逐一比對預設的本機 ref `refs/remotes/<remote>/<name>`，全程不 fetch；base 取 `--base`，沒給則為 `main`；範圍見下方「branch 的範圍」 | branch 不存在、多個 remote 的同名 branch 指向不同 commit、base 不存在、沒有自己的非 merge commit、頂端不在 `HEAD` 的歷史中 |
 | range | 兩端都能解析且 `A` 是 `B` 的祖先 | 任一端不存在、順序不對、範圍內沒有非 merge commit、`B` 不在 `HEAD` 的歷史中 |
+
+遠端分支查找僅支援預設 fetch refspec 的目的地。自訂 fetch refspec 可能讓查找漏掉分支，
+遠端名稱互為路徑前綴時，重疊的 ref 可能被錯認成另一個遠端的分支。
 
 merge commit 的處理：路徑聯集只取非 merge commit 碰過的檔案；範圍內的 merge commit 以 `merge=` 列出，skill 在回報中說明這些整合改動未被檢視。範圍內只有 merge commit 時回報 `none`（`merge-only`），不回報空的 resolved。
 

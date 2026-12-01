@@ -38,6 +38,9 @@ common profile。各入口使用同一份 skill 流程。
 用 `$doc-updater --range HEAD~3..HEAD`。文件放在其他目錄時加上
 `docs_dir=documentation/`，根目錄的兩個入口文件仍會一起盤點。
 
+遠端分支只查 `git remote` 所列遠端的預設 `refs/remotes/<remote>/<name>`，
+自訂 fetch refspec 與遠端名稱互為路徑前綴造成的 ref 重疊屬於已知限制。
+
 branch 與 range 的終點必須已在當前 `HEAD` 的歷史中。未合併的分支可在自己的
 checkout 上執行。以 merge commit 合併且分支仍存在時，resolver 會從指定 base 的
 first-parent 歷史找合併點，並列出該 merge。範圍內的 merge 也會列出，其整合改動
