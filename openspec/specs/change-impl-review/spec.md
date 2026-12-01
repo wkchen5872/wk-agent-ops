@@ -1,0 +1,105 @@
+# change-impl-review Specification
+
+## Purpose
+Let an agent review a finished implementation of an OpenSpec Change against its requirements and for defects, combining a completeness check, the project's tests and probing methods, and report a verdict that separates code-level acceptance from the final manual acceptance.
+
+## Requirements
+
+### Requirement: Implementation review runs its checks in a fixed order
+An implementation review of an active Change SHALL run, in this order, the completeness check, the project's required tests, and its probing methods. When the completeness check or the required tests do not pass, the round SHALL end with that result and the probing methods SHALL NOT be run in that round. The required tests SHALL be run for every new reviewed version. The completeness check does not apply to a review performed after the Change is archived.
+
+#### Scenario: Tests fail
+- **WHEN** the completeness check passes and a required test fails on the reviewed version
+- **THEN** the verdict is `changes-required` with the failing test as evidence, and the report states that the probing methods were not run this round
+
+#### Scenario: Completeness check finds an unimplemented requirement
+- **WHEN** the completeness check finds a requirement with no corresponding implementation
+- **THEN** the round ends with that finding before the tests and probing methods
+
+#### Scenario: New version after a repair
+- **WHEN** a repair produces a new commit that changes only two files
+- **THEN** the required tests are run again on the new commit, not taken from the previous round
+
+### Requirement: The completeness check uses openspec-verify-change
+The completeness check of an active Change SHALL invoke openspec-verify-change and SHALL use its result to establish which tasks are done, which requirements and scenarios have a corresponding implementation, and which acceptance evidence is missing. Its original grading SHALL be recorded. A task that remains open only because it is deferred to final acceptance SHALL be handled by the final-acceptance requirement and not as an incomplete implementation.
+
+#### Scenario: All tasks done
+- **WHEN** openspec-verify-change reports every task done and every requirement mapped
+- **THEN** the review records that result and continues to the required tests
+
+#### Scenario: Verifier lists a deferred manual task
+- **WHEN** openspec-verify-change grades an unchecked real-environment task as critical and that task is deferred to final acceptance
+- **THEN** the report records the verifier's grading as given and lists the task under pending final acceptance
+- **AND** the review verdict is not `changes-required` or `blocked` on account of that task alone
+
+### Requirement: Implementation review applies five probing methods
+A first-round implementation review SHALL apply each of these methods to the changed behaviour, and SHALL report each as run with its result, not applicable with a reason, or not run with the cause: running the affected command or tool, counterexamples and boundary inputs, fault injection, reverting the product to confirm that the new tests fail, and tracing the callers of each changed interface. A method that was not run MUST NOT be reported as passed.
+
+#### Scenario: Documented command omits a field
+- **WHEN** a skill step requires the comment author and the documented read command does not output it
+- **THEN** running that command exposes the missing field and the review reports it with the actual output
+
+#### Scenario: Same-second events
+- **WHEN** a rule orders an assignment event against a comment by timestamp
+- **THEN** the review evaluates events in the same second as the comment and reports a wrong decision
+
+#### Scenario: Dependency fails midway
+- **WHEN** an operation decodes arguments through an external program
+- **THEN** the review makes that program fail after partial output and reports whether the operation still proceeds
+
+#### Scenario: Test passes against the old product
+- **WHEN** the product is reverted to its previous version in a temporary copy and a newly added test still passes
+- **THEN** the review reports that the test does not cover the changed behaviour
+
+#### Scenario: A caller was not updated
+- **WHEN** an interface gains a new return value
+- **THEN** the review lists its callers and reports any caller that does not handle the new value
+
+### Requirement: Tasks deferred to final acceptance do not block the review verdict
+A task that needs a person or a real environment and is scheduled for final acceptance SHALL NOT prevent an implementation review from passing. When every other task is done, the code is correct and the required tests pass, the verdict SHALL be `pass` and the report SHALL list each task still pending final acceptance, without stating when completion starts. When a later task depends on such a task, the dependent work is not accepted until the earlier acceptance is done.
+
+#### Scenario: Final manual drill is pending
+- **WHEN** the only open task is a real-environment drill placed at the end of the task list
+- **THEN** the verdict is `pass` and the report lists that task as pending final acceptance for the user to carry out
+
+#### Scenario: Loop with the default finish trigger
+- **WHEN** a loop round passes with a task pending final acceptance and the loop's finish trigger is `ask`
+- **THEN** the report lists the pending task, and the loop notifies the user as for any pass
+
+#### Scenario: Loop with an automatic finish trigger
+- **WHEN** a loop round passes with a task pending final acceptance and the loop's finish trigger is `auto`
+- **THEN** the report lists the pending task and makes no statement that completion waits for the user; the loop starts completion as for any pass
+
+#### Scenario: Pending task is repeated across rounds
+- **WHEN** a second round reviews a repair and the same final drill is still open
+- **THEN** the task is listed as pending and does not cause that round's verdict
+
+#### Scenario: Later tasks depend on a manual check
+- **WHEN** task 2.5 is a manual check and tasks under group 3 are stated to depend on it, and 2.5 is not done
+- **THEN** the review reports that group 3 cannot be accepted before 2.5 and the verdict is not `pass`
+
+#### Scenario: Required automated test cannot run
+- **WHEN** a required automated test lacks credentials in the review environment
+- **THEN** the affected scope is `blocked` as a missing check, and it is not treated as a task deferred to final acceptance
+
+#### Scenario: Every task accepted
+- **WHEN** no task is open
+- **THEN** the verdict is `pass` and the report states that nothing is pending final acceptance
+
+### Requirement: Design gaps are marked and left to the user
+A finding whose cause lies in the approved design itself SHALL be marked as a design gap. The review MUST NOT itself decide whether a design gap is a detail or a change of direction, nor send the Change back to design review; that decision is the user's.
+
+#### Scenario: Defect comes from the approved design
+- **WHEN** a defect follows a rule exactly as the approved design states it
+- **THEN** the finding is marked as a design gap and names the design text
+
+#### Scenario: Defect is in the implementation only
+- **WHEN** the design states the behaviour correctly and the implementation departs from it
+- **THEN** the finding is not marked as a design gap
+
+### Requirement: Loop reviews do not look up pull requests or fingerprint a commit
+In a review launched as a handoff loop round, the reviewed version SHALL be the handed-over commit, and the review SHALL NOT compute a fingerprint of the diff or the tree for it. A loop round SHALL NOT query for, read or post to a pull request, even when its instruction names one.
+
+#### Scenario: Loop round on a clean commit
+- **WHEN** a loop round reviews commit X in a clean worktree
+- **THEN** the report identifies X as the reviewed version, contains no diff fingerprint, and records no pull request query

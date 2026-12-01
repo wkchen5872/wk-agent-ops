@@ -227,7 +227,7 @@ The skill SHALL use the tool selected by the shared tool order with explicit hos
 - **THEN** the skill reads it back, because the stricter level applies
 
 ### Requirement: Shared review and approval integrations retain their meaning
-The repo-pr skill SHALL hold the PR description and reply templates, including approval records, and change-review SHALL use compatible presentation without changing its review criteria. Version binding, finding identity, technical verdicts, and human approval SHALL retain their evidence and authority. Authorized approval replies SHALL be independently discoverable. Recording or reading an approval SHALL NOT require a human GitHub identifier or separate recorder qualification. Whether work is authorized SHALL be decided by the workflow that owns the lifecycle, not by this capability.
+The repo-pr skill SHALL hold the PR description and reply templates, including approval records, and the two review skills SHALL use compatible presentation without changing their criteria. Version binding, finding identity, technical verdicts and human approval SHALL retain their evidence and authority. Approval replies SHALL be independently discoverable and SHALL NOT require a human GitHub identifier or recorder qualification. Whether work is authorized SHALL be decided by the workflow that owns the lifecycle.
 
 #### Scenario: Local record policy is independent of GitHub publication
 - **WHEN** GitHub skills read a Work Item as source material
@@ -235,7 +235,7 @@ The repo-pr skill SHALL hold the PR description and reply templates, including a
 - **AND** the GitHub entries define their own remote review schema and finding states without importing the local record policy
 
 #### Scenario: change-review publishes a new round
-- **WHEN** an authorized change-review round posts to a PR
+- **WHEN** a design or implementation review round posts to a PR that its request specified
 - **THEN** it can publish the simplified reply with the required reviewed version and findings while preserving earlier rounds
 - **AND** it does not invoke create, update the PR body, close work, or perform Git writes
 
@@ -253,6 +253,10 @@ The repo-pr skill SHALL hold the PR description and reply templates, including a
 - **WHEN** the current user explicitly requests implementation but has not requested a GitHub approval reply
 - **THEN** no approval reply is posted and the missing PR event is not reported as a blocker
 - **AND** permission to implement does not implicitly authorize platform writes
+
+#### Scenario: Review identity rules are held in three places
+- **WHEN** the review identity and finding-state rules are compared across repo-pr, change-design-review and change-impl-review
+- **THEN** the three copies are identical
 
 ### Requirement: PR closure summary distinguishes merged and abandoned changes
 PR Closure SHALL state published or reviewed revision, intended or existing outcome, delivered changes, verification, unresolved findings and follow-up references. Successful implementation handoff SHALL distinguish ready-to-merge from merged. Close MUST NOT merge. A replaced or abandoned PR SHALL explain its replacement or cancellation without treating its underlying Issue as finished.

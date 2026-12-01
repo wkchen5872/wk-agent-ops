@@ -7,12 +7,12 @@ Let an agent review an OpenSpec Change selected directly or through a GitHub Iss
 ## Requirements
 
 ### Requirement: A PR review is bound to its actual implementation version
-With a PR, the workflow SHALL read its actual base and head, diff, description and relevant implementation, repair and review comments, and an optional expected head. Checks SHALL identify the tested content and exclude unpublished local work from a remote-head pass. An expected-head mismatch MUST stop progression for that target, a moving head MUST NOT inherit an earlier result, and the review tool's source SHALL be kept distinct from the reviewed content.
+With a specified PR outside a handoff loop round, the workflow SHALL read its actual base and head, diff, description and relevant implementation, repair and review comments, and an optional expected head. Checks SHALL identify the tested content and exclude unpublished local work from a remote-head pass. An expected-head mismatch MUST stop progression for that target, a moving head MUST NOT inherit an earlier result, and the review tool's source SHALL be kept distinct from the reviewed content.
 
 #### Scenario: Several Changes are linked
-- **WHEN** a PR links multiple plausible Changes without selecting the review target
+- **WHEN** a specified PR carries planning for several Changes and neither the request nor the automatic selection rules determine the Change
 - **THEN** the reviewer reports the ambiguity and obtains a target before reviewing
-- **AND** it does not pick the first Change or infer it from a local Work Item
+- **AND** it does not pick the first Change or infer it from the PR's content or a local Work Item
 
 #### Scenario: A target is selected while another linked Change is unfinished
 - **WHEN** the caller selects one Change and the PR also contains planning for another unfinished Change
@@ -38,34 +38,6 @@ With a PR, the workflow SHALL read its actual base and head, diff, description a
 - **WHEN** the Review Skill source is newer than or uncommitted relative to the selected target
 - **THEN** the evidence separately identifies the Skill source revision or fingerprint and the actual reviewed checkout
 - **AND** a dirty Skill-development checkout does not attest tests of a different published target head
-
-### Requirement: Design review checks implementability and acceptance
-Design review SHALL assess requirements, scope, interfaces, dependencies, feasibility, material risks, and executable acceptance criteria. It MUST NOT fail solely because implementation tasks are not yet complete. A technical design pass SHALL remain distinct from human design approval and implementation acceptance.
-
-#### Scenario: Spec-only Draft PR
-- **WHEN** a PR contains complete proposed artifacts but no implementation
-- **THEN** design review evaluates the proposal and testability without treating unimplemented tasks as implementation failures
-- **AND** pass does not authorize Apply without applicable human design approval
-
-#### Scenario: Material acceptance gap
-- **WHEN** a required external-data acceptance condition has no defined observation window or pass criterion
-- **THEN** design review identifies the concrete acceptance gap with the affected requirement
-- **AND** it requests a specification correction rather than inventing a runtime test result
-
-#### Scenario: Approval has date-only precision
-- **WHEN** the human approval date is known but its time is not
-- **THEN** the reviewer follows the approval record format and preserves YYYY-MM-DD without fabricating a time or replacing it with recorded_at
-- **AND** an honestly dated instruction is not rejected for lacking an exact time or a human GitHub account; unknown optional identifiers are omitted
-
-#### Scenario: Approval recorder has access but lacks authorization
-- **WHEN** a comment author can write the repository but the content provides no identifiable user instruction authorizing the selected design
-- **THEN** repository access and a self-declared recorder name do not authorize Apply
-- **AND** review and separately authorized report publication remain possible without introducing a recorder allowlist
-
-#### Scenario: Explicit user instruction already covers implementation
-- **WHEN** the current user or a traceable handoff explicitly requests implementation of the identified unchanged design
-- **THEN** the workflow recognizes that instruction without requiring another approval phrase, human-account match or PR event
-- **AND** it keeps the technical review verdict distinct from the instruction authorizing implementation
 
 ### Requirement: Integration separates dependency readiness from acceptance
 Integration SHALL require an obtainable version of the pull request reply entry the skill publishes through, not a prior final pass from the Skill being introduced. Reviewing the upstream PR MAY serve as a real integration case. The upstream verdict and the Review Skill's own acceptance SHALL remain separate; neither an automatic pass nor an artificial defect is required to exercise the workflow.
@@ -93,22 +65,22 @@ Every finding SHALL identify a concrete impact, requirement or location, evidenc
 - **AND** the reviewer records the fixing revision and validation evidence when resolving it
 
 ### Requirement: Reports use the review format and the PR reply entry
-Review reports SHALL follow the review format held by the review skill and SHALL be published through the pull request reply entry, which supplies the reply frame, native-tool operation checks, optional account restrictions, provenance, and ownership rules. An available configured gh or GitHub MCP SHALL perform PR operations without a custom identity script or blob. Each round SHALL record phase, revision, scope, verdict, checks, limits, findings, Next actions, the shared trailer and verified publication results. The reviewer MUST NOT overwrite others' records or invoke PR create or publish.
+Review reports SHALL follow the format held by the review skill that wrote them. For a pull request specified outside a handoff loop round the report SHALL be published through the pull request reply entry, which supplies the frame, operation checks, account restrictions and ownership rules; a configured gh or GitHub MCP SHALL perform PR operations. Each round SHALL record phase, revision, scope, verdict, checks, limits, findings, Next actions, the shared trailer and publication results. The reviewer MUST NOT overwrite others' records or invoke PR create or publish.
 
 #### Scenario: Publishing feedback
-- **WHEN** review feedback is ready and remote publication is authorized
+- **WHEN** review feedback is ready and the request specifies a pull request
 - **THEN** the reviewer uses the selected available tool after confirming the target, authorization, required capability, and any applicable explicit account restriction
 - **AND** it does not stage, commit, push, change product code, or call the PR create or publish path
 
 #### Scenario: Blocked review can still be reported
-- **WHEN** necessary verification is blocked but the PR is identified and report publication is authorized and available
+- **WHEN** necessary verification is blocked but the specified PR is identified and report publication is available
 - **THEN** the reviewer publishes the blocked verdict with the known revision, missing evidence, owner, and next action
 - **AND** an inability to complete verification is not silently treated as an inability to publish a report
 
 #### Scenario: Remote publication fails
 - **WHEN** a completed report cannot be posted because of tool, identity, or permission failure
-- **THEN** the reviewer preserves an authorized local draft or returns the report and records publication as incomplete
-- **AND** it does not fabricate a report URL or announce that remote handoff completed
+- **THEN** the reviewer returns the report in its reply and records publication as incomplete
+- **AND** it does not fabricate a report URL, write the report to an unspecified location, or announce that remote handoff completed
 
 #### Scenario: gh is unavailable but MCP can publish
 - **WHEN** gh is unavailable but a configured MCP can perform the authorized review publication
@@ -132,7 +104,7 @@ Review reports SHALL follow the review format held by the review skill and SHALL
 
 #### Scenario: A complete report is written
 - **WHEN** the reviewer writes a full report, with or without a pull request
-- **THEN** the complete report examples it follows are among the review skill's own references
+- **THEN** the complete report examples it follows are among that review skill's own references
 - **AND** it does not depend on acceptance cases or on a separate format document for the report layout
 
 ### Requirement: Agent verdicts do not impersonate platform approval
@@ -149,12 +121,21 @@ The report SHALL distinguish pass, changes-required, and blocked from GitHub rev
 - **AND** a technical pass is not reported as satisfying required-review rules
 
 ### Requirement: Re-review verifies the new version and affected behavior
-Re-review SHALL use the implementer's per-finding replies, fixing commits, test evidence, and the new version. The reviewer SHALL run the mandatory verification and verify fixes and affected behavior before updating findings and reporting a new conclusion. A previous pass MUST NOT automatically apply to changed scope; prior rounds SHALL remain traceable.
+Re-review SHALL use the author's per-finding replies, fixing commits or revised artifacts, test evidence, and the new version. The reviewer SHALL run the checks its phase requires and verify fixes and affected behavior before updating findings and reporting a new conclusion. Content added or rewritten since the previous round SHALL be reviewed with the same methods as a first round. A previous pass MUST NOT automatically apply to changed scope; prior rounds SHALL remain traceable.
 
 #### Scenario: New head includes a repair and a related regression
 - **WHEN** a new revision fixes a reported line but changes connected behavior
 - **THEN** the reviewer checks the affected behavior and records any evidenced regression
-- **AND** it does not resolve the original handoff solely from the implementer's statement
+- **AND** it does not resolve the original handoff solely from the author's statement
+
+#### Scenario: A fix adds a new rule
+- **WHEN** a revision resolves a finding by adding a rule or a code path that the previous round never saw
+- **THEN** the reviewer applies its phase's first-round methods to that rule or path, in addition to confirming the original finding
+- **AND** a defect in the added content is reported in this round
+
+#### Scenario: Unchanged inputs
+- **WHEN** a re-review can show by comparison that an input is unchanged since the previous round
+- **THEN** the earlier result for that input may be reused with the comparison stated as the reason
 
 ### Requirement: Review execution is bounded and preserves scope
 One invocation SHALL perform one review round and report the result and next action. Repeated repair rounds SHALL resume explicitly after new evidence or revision is available. Repeated disagreement without new evidence, requirement conflict, missing environment, or required future data SHALL stop progression as blocked with an owner and next action. Review SHALL not silently expand scope, poll, or merge, deploy, archive, or close work.
@@ -166,71 +147,24 @@ One invocation SHALL perform one review round and report the result and next act
 
 #### Scenario: Repair passes the selected scope
 - **WHEN** the reviewed revision satisfies the selected review scope with sufficient evidence
-- **THEN** the reviewer reports pass for that purpose and revision, publishing it for an authorized confirmed PR unless excluded, and otherwise returning the local result
+- **THEN** the reviewer reports pass for that purpose and revision and delivers it to the destinations the request specified, or in the reply when none was specified
 - **AND** any remaining human approval, deployment, acceptance, or closure action remains explicit
 
-### Requirement: Review resolves a Change from the selected target
-The workflow SHALL accept a Change name, GitHub Issue URL or number, and an explicit PR reference. It SHALL resolve the repository, selected Change and relevant records from their content and confirmed links. Missing or ambiguous required associations MUST be clarified or reported as blocked; unavailable optional Work Items MUST NOT prevent review.
-
-#### Scenario: User selects a Change
-- **WHEN** the user asks to review a named Change
-- **THEN** the workflow reads that Change and searches confirmed associations for its PR
-- **AND** it does not require an Issue or Work Item to exist
-
-#### Scenario: User selects an Issue
-- **WHEN** the user provides an Issue URL or number in an unambiguous repository
-- **THEN** the workflow reads its body and relevant comments to resolve the Change, implementation context and PR
-- **AND** a bare number is qualified with the confirmed repository before remote operations
-
-#### Scenario: Required association is missing or ambiguous
-- **WHEN** the Issue has no resolvable Change, the repository is unclear, or multiple plausible Changes or PRs remain
-- **THEN** the workflow reports the missing selection or asks for clarification before reviewing an arbitrary target or writing remotely
-- **AND** it does not invent a Change, pick the first candidate, or require restoration of optional local records
-
-#### Scenario: Issue names its Change under References
-- **WHEN** the selected Issue's References contain `- OpenSpec change: add-export`
-- **THEN** the workflow resolves `add-export` from that line
-
-#### Scenario: Issue written in the earlier format
-- **WHEN** the selected Issue has an earlier-format Handoff block with `openspec-change: add-export`
-- **THEN** the workflow resolves `add-export` from that block
-
-#### Scenario: Issue only mentions a Change in passing
-- **WHEN** the selected Issue mentions `add-export` in prose and states no association for it
-- **THEN** the workflow does not take it as the Change and reports that the Issue has no resolvable Change
-
-#### Scenario: Pull request names its Issue with Closes
-- **WHEN** the user asks to review Issue #19 and an open pull request's References contain `- Closes #19`
-- **THEN** that pull request is taken as directly addressing the Issue, the same as one that states `- Refs #19`
-
-### Requirement: Review works with or without a PR
-A PR SHALL NOT be required to review a resolved Change. Without a corresponding PR, the workflow SHALL review the selected local content and return its findings and limits directly. A confirmed no-PR result SHALL be distinguished from unavailable PR discovery. Review MUST NOT create an Issue, PR or Work Item to satisfy its entry conditions.
-
-#### Scenario: No corresponding PR exists
-- **WHEN** discovery confirms the selected Change has no PR
-- **THEN** the workflow reviews and tests the local target and returns a report without GitHub publication or default implementer notification; only an explicitly requested local handoff can notify under the local-handoff requirement
-- **AND** the report identifies the local version and relevant uncommitted differences
-
-#### Scenario: PR discovery is unavailable
-- **WHEN** the workflow cannot determine whether a PR exists
-- **THEN** it reports discovery as unknown and can perform supported local checks with that limit stated
-- **AND** it does not equate failed lookup with no PR or claim a full remote-version verification
-
 ### Requirement: OpenSpec verification is mandatory and quality extensions are optional
-The workflow SHALL invoke the installed openspec-verify-change skill for a resolved, accessible Change and record its actual results. It SHALL select only available quality-review skills suitable for the target. Missing mandatory verification MUST prevent an unqualified pass; absent optional extensions MUST NOT by themselves block review or cause fabricated execution claims.
+An implementation review of an active Change SHALL invoke openspec-verify-change and record its actual results; a design review SHALL NOT, and neither does a review performed after the Change is archived. Quality-review skills are optional: the reviewer decides whether one fits, and none is a fixed step. Missing mandatory verification MUST prevent an unqualified implementation pass; absent optional extensions MUST NOT block review or cause fabricated execution claims.
 
 #### Scenario: Optional quality skills are available
 - **WHEN** an installed ponytail-review, code-review or another review skill fits the selected target
-- **THEN** the workflow invokes the suitable extension and records its checks separately from OpenSpec verification
-- **AND** invocation follows the host tool's supported skill mechanism
+- **THEN** the reviewer may invoke it and records its checks separately from OpenSpec verification
+- **AND** a review that does not invoke it is still complete, and invocation follows the host tool's supported skill mechanism
 
 #### Scenario: Optional extension is absent or incompatible
-- **WHEN** no optional review skill is installed or a PR-specific extension cannot review a no-PR target
+- **WHEN** no optional review skill is installed or an extension cannot review the selected target
 - **THEN** necessary verification and applicable project tests still run and the extension is reported as not executed
 - **AND** the workflow does not install a plugin or pretend it ran
 
 #### Scenario: Mandatory verification is unavailable
-- **WHEN** openspec-verify-change is unavailable or its required Change artifacts cannot be accessed
+- **WHEN** an implementation review of an active Change finds openspec-verify-change unavailable or its required Change artifacts inaccessible
 - **THEN** the affected acceptance is blocked with the missing prerequisite and next action stated
 - **AND** other supported review results remain reportable without substituting an invented successful verification
 
@@ -243,19 +177,6 @@ The workflow SHALL invoke the installed openspec-verify-change skill for a resol
 - **WHEN** implementation checks pass but the Change requires an observation period that is not complete
 - **THEN** the report distinguishes the passing checks from pending formal acceptance
 - **AND** the workflow does not report the whole Change accepted, close its Issue, or mark required tasks complete
-
-### Requirement: Review purpose controls the interpretation of evidence
-The workflow SHALL determine the purpose from the request without requiring a phase argument on every invocation. Implementation acceptance SHALL assess actual implementation and required tests. Explicit design review SHALL remain supported; verifier results SHALL retain their original grading, with purpose-specific applicability explained rather than silently rewritten.
-
-#### Scenario: User requests implementation acceptance
-- **WHEN** the request asks to review, accept and test the implemented Change
-- **THEN** the workflow performs implementation verification without asking for an already clear phase
-- **AND** required unexecuted checks prevent a claim that full acceptance passed
-
-#### Scenario: User requests design review
-- **WHEN** the request explicitly concerns design feasibility before implementation
-- **THEN** mandatory verification results are preserved and implementation-only incompleteness is explained as outside the design verdict
-- **AND** design pass does not imply human approval or completed implementation
 
 ### Requirement: Review results explain evidence and retain finding identity
 Each round SHALL report scope, actual reviewed version, verdict, concrete findings, executed checks and limits. Findings SHALL be actionable without private Work Item content and retain stable IDs across rounds. The workflow MUST distinguish pass, changes-required and blocked, optional suggestions, and technical review from approval, deployment or closure.
@@ -271,17 +192,17 @@ Each round SHALL report scope, actual reviewed version, verdict, concrete findin
 - **AND** unavailable checks and pending external acceptance remain explicit
 
 ### Requirement: Failed PR reviews are appended through repo-pr reply
-For an identified PR, remote review invocation SHALL authorize a Review reply for pass, changes-required or blocked unless local-only or another explicit restriction excludes publication. The workflow SHALL read back reports and preserve PR history. Verdict, publication and notification SHALL remain separate. Pass SHALL NOT trigger repair notification.
+For a PR the request specifies outside a handoff loop round, a review SHALL post a Review reply for pass, changes-required or blocked. The workflow SHALL read back reports and preserve PR history. Verdict, publication and notification SHALL remain separate. Pass SHALL NOT trigger repair notification.
 
 #### Scenario: PR review does not pass
-- **WHEN** a confirmed PR receives changes-required or blocked and publication is permitted
+- **WHEN** a specified PR receives changes-required or blocked
 - **THEN** repo-pr reply appends the reviewed version, findings, checks and limits using the shared frame and trailer
 - **AND** the workflow reads back the specific report and does not modify the PR body or earlier comments
 
 #### Scenario: PR review passes or publication was excluded
-- **WHEN** review passes during authorized remote review, or the user explicitly requests local-only review
-- **THEN** remote pass is posted and read back, while a local-only result is returned directly
-- **AND** neither path exceeds the publication restriction or sends a repair notification for pass
+- **WHEN** review passes with a specified PR, or the request specifies no PR
+- **THEN** the pass is posted to the specified PR and read back, while a review without a specified PR posts nothing
+- **AND** neither path sends a repair notification for pass
 
 #### Scenario: Report publication fails or is uncertain
 - **WHEN** reply is denied, unavailable, times out, or cannot be confirmed by readback
@@ -300,94 +221,6 @@ The workflow SHALL perform one bounded round. Re-review SHALL resume on explicit
 - **WHEN** a failed review has been published and its repair message sent
 - **THEN** the workflow reports the completed round and next action and ends
 - **AND** it does not start an automatic repair, polling or re-review loop
-
-### Requirement: Review announces its execution mode and report destination
-Before substantive checks, the workflow SHALL announce the selected Change, purpose, reviewed version, PR discovery state and intended report destination. Confirmed no PR and unknown discovery SHALL stay distinct. An informative announcement MUST NOT add an approval gate when the target and authorization are already clear.
-
-#### Scenario: Review starts without a PR
-- **WHEN** discovery confirms no corresponding PR
-- **THEN** the reviewer states that this round checks local content and will return or save a local report before starting required checks
-
-#### Scenario: Lookup is unknown
-- **WHEN** the PR lookup is unavailable
-- **THEN** the announcement states unknown discovery and the supported local scope without implying that no PR exists
-
-### Requirement: Local reports preserve recoverable content evidence
-Local Review reports SHALL follow existing Work Item ownership and storage rules without requiring a pre-existing Work Item or a new permanent tracker. Uncommitted content SHALL have an included-path inventory, comparison baseline, fingerprint and algorithm sufficient to verify the reviewed content. Exclusions and source-skill identity SHALL remain separate and explicit.
-
-#### Scenario: Existing Work Item and dirty checkout
-- **WHEN** the same work has a Work Item in this directory and the review includes uncommitted files
-- **THEN** the report is saved under the existing local convention with staged, unstaged and untracked inclusion, baseline and content fingerprints
-- **AND** another agent's report is not overwritten
-
-#### Scenario: No local history exists
-- **WHEN** no applicable Work Item exists in this checkout
-- **THEN** review continues using the accessible formal artifacts and current evidence, with recording handled under existing local rules
-- **AND** it does not restore records from another worktree or create a permanent registry
-
-#### Scenario: Content moves during the round
-- **WHEN** included local content changes after the reviewed snapshot is fixed
-- **THEN** the report identifies its actual snapshot and the change in scope instead of declaring the new content passed
-
-### Requirement: Explicit local repair handoff does not require a PR
-Outside a handoff loop, with or without a PR, an explicit user request naming the session that receives the result SHALL permit sending one result message to that session. The message SHALL identify a report whose location is confirmed, the reviewed version, the verdict, stable findings and next action. Without a named session or a confirmed report location the workflow SHALL NOT notify. Notification exclusions SHALL remain binding, and PR publication failures MUST NOT enter this exception.
-
-#### Scenario: User requests a local handoff
-- **WHEN** the user explicitly asks to return local findings to a session they name and the report is saved
-- **THEN** the workflow sends one message to that session with the report path and reviewed content evidence, recording sent separately from read or repair started
-
-#### Scenario: User names the session for a PR review
-- **WHEN** a PR review is published and read back and the user named the session that receives the result
-- **THEN** the workflow sends one message with the verdict, the confirmed report URL, the PR and the reviewed head
-
-#### Scenario: Named session and a passing result
-- **WHEN** the user named a session and the review passes
-- **THEN** the one message reports the pass and asks for no repair
-
-#### Scenario: Blocked by the reviewer's own environment
-- **WHEN** the user named a session and the review is blocked only because the reviewer lacks a test environment
-- **THEN** the one message reports the block and its cause and asks the recipient for no repair
-
-#### Scenario: No notification request or unverified author
-- **WHEN** no handoff is requested, or the user asks to notify the implementer without naming a session
-- **THEN** the workflow sends no session message and returns the report or a transferable message as applicable
-
-#### Scenario: Named session cannot be reached
-- **WHEN** no available session tool can resolve the identifier exactly as the user gave it to one session
-- **THEN** the workflow returns the complete message and explains why it was not delivered
-- **AND** it does not convert the identifier to another kind, create a replacement agent or claim delivery
-
-#### Scenario: Named session together with an exclusion
-- **WHEN** the same request names a session and also says not to notify anyone
-- **THEN** the workflow points out the conflict, asks, and sends nothing until the user answers
-
-#### Scenario: Named session with a bare local-only request
-- **WHEN** the request asks for a local-only review and names a session without saying whether sending locally is allowed
-- **THEN** the workflow points out the conflict, asks, and sends nothing until the user answers
-
-#### Scenario: Skip GitHub but send to the named session
-- **WHEN** the request explicitly says not to post to GitHub but to send the result to a named session, and the local report is saved
-- **THEN** nothing is posted and the workflow sends one message with the local report path
-
-#### Scenario: PR lookup is unknown
-- **WHEN** the user named a session, did not ask to skip GitHub, the PR lookup failed so that neither a PR nor its absence is confirmed, and the local report is saved
-- **THEN** the workflow sends one message with the local report path that states the PR lookup is unknown, and it does not describe the result as a no-PR review or as published
-
-#### Scenario: Local report cannot be saved
-- **WHEN** the user named a session and local delivery is allowed, but the report cannot be saved or read back
-- **THEN** the workflow sends no session message, returns the report content to the user, and reports that there is no reliable report location
-
-#### Scenario: Notification excluded and no session named
-- **WHEN** the user says not to notify anyone and names no session
-- **THEN** the workflow sends nothing and does not ask
-
-#### Scenario: Restrictions or failed publication prevent sending
-- **WHEN** notification is excluded or an identified PR report is denied, times out or remains unconfirmed
-- **THEN** the workflow does not send a local repair handoff as a workaround
-
-#### Scenario: Named session while a loop is active
-- **WHEN** the user names a session for a Change that has an active handoff loop
-- **THEN** the workflow sends no message itself and the loop requirements decide the record, its status and the routing, unchanged
 
 ### Requirement: Deferred PR publication reconciles original review evidence
 A later request to post a local report SHALL verify the selected PR and compare its published content with the original review evidence before claiming coverage. It SHALL preserve the original report identity, provenance and baseline. Unverified differences MUST NOT inherit an earlier pass. Publication SHALL use existing repo-pr reply and readback; creating a PR MUST NOT trigger automatic report publication.
@@ -419,53 +252,15 @@ A review of a head produced after an earlier pass by archive, spec synchronizati
 - **AND** it neither narrows the scope as archive-only nor reuses the earlier head's test results
 
 ### Requirement: Loop reviews are pinned to the handed-over commit
-When the review target has an active handoff loop and the review is an implementation-round review, the review SHALL be bound to the `head` of the newest implement record. Before reviewing, the workflow SHALL confirm that the worktree's `HEAD` equals that commit and that the worktree has no uncommitted non-ignored changes; otherwise the result SHALL be `blocked` with the mismatch as evidence.
+When a review is launched as an implementation round of a handoff loop, it SHALL be bound to the handed-over commit named by its instruction. Before reviewing, the workflow SHALL confirm that the worktree's `HEAD` equals that commit and that the worktree has no uncommitted non-ignored changes; otherwise the result SHALL be `blocked` with the mismatch as evidence.
 
 #### Scenario: Review starts on the handed-over commit
-- **WHEN** the newest implement record names commit X and the shared worktree is clean at X
+- **WHEN** the instruction names commit X and the worktree is clean at X
 - **THEN** the review records X as the reviewed version without computing a file snapshot
 
 #### Scenario: Worktree moved after the handoff
-- **WHEN** the worktree's `HEAD` differs from the implement record's `head`
+- **WHEN** the worktree's `HEAD` differs from the commit the instruction names
 - **THEN** the review result is `blocked` and states both commits
-
-### Requirement: Loop reviews end with a handoff record
-At the end of an implementation-round review in an active loop, the workflow SHALL record the result with `handoff-write` as a `review` record carrying the verdict, the reviewed `head`, and the saved report path, after the report is saved and, when a PR is confirmed, after its publication state is known.
-
-#### Scenario: Changes required with a PR
-- **WHEN** a loop review on a confirmed PR returns `changes-required`
-- **THEN** the report is posted and read back through the PR reply entry before the review record is written
-- **AND** the record's `report` points to the saved local report
-
-### Requirement: Unconfirmed publication blocks routing
-In an active loop on a confirmed PR, if posting the report is denied, times out, or its readback does not match, the review record SHALL have `status: blocked`, keep the technical verdict, and state the publication state in `note`. The workflow MUST NOT resend blindly or turn the failure into a local handoff.
-
-#### Scenario: Reply times out
-- **WHEN** a loop review's technical verdict is `changes-required` and the PR reply times out without a matching readback
-- **THEN** the review record is `status: blocked`, `verdict: changes-required`, and its note says publication is unconfirmed
-
-#### Scenario: Reply is denied
-- **WHEN** posting the reply is denied
-- **THEN** the review record is `status: blocked` and no second posting tool is tried
-
-### Requirement: Loop routing honours local-only and notification exclusions
-Starting a loop SHALL NOT override a round's explicit instruction. A review marked local-only, or with notification excluded, SHALL save the report locally and write `status: blocked` with the reason in `note`. Local-only combined with a handoff request SHALL be treated the same until the user resolves the conflict. Only an explicit instruction to skip GitHub but hand the result to the implementer SHALL write `status: done` with the local report path.
-
-#### Scenario: Local-only review in a loop
-- **WHEN** a loop is running and the user asks for a local-only review that returns `changes-required`
-- **THEN** nothing is posted, the record is `status: blocked` with local-only in its note, and the implementer receives no message
-
-#### Scenario: Local-only with an unresolved handoff request
-- **WHEN** the user asks for a local-only review and also asks to hand it over without saying whether local handoff is allowed
-- **THEN** the conflict is reported, the record is `status: blocked`, and the implementer receives no message
-
-#### Scenario: Skip GitHub but hand over locally
-- **WHEN** the user explicitly says not to post to GitHub but to hand the result to the implementer
-- **THEN** nothing is posted, the record is `status: done`, and its `report` is the local report path
-
-#### Scenario: Notification excluded
-- **WHEN** the user tells the reviewer not to notify anyone for this review
-- **THEN** the record is `status: blocked` and its note states that notification was excluded
 
 ### Requirement: Final-version review is bound to the delivered head
 A final-version review invoked by the completion workflow during PR delivery SHALL be bound to the delivered head supplied by the caller, SHALL NOT apply the implement-record pin, and SHALL NOT write a handoff record; its verdict and evidence SHALL be returned to the caller.
@@ -476,15 +271,15 @@ A final-version review invoked by the completion workflow during PR delivery SHA
 - **AND** no `review` record is written, so the hook cannot treat it as a new pass
 
 ### Requirement: An active loop replaces direct implementer notification
-When a handoff loop is active for the reviewed Change, the workflow SHALL NOT message the implementer itself; routing to the implementer is performed by the handoff hook from the review record. Without an active loop, the workflow notifies only a session the user names.
+In a review launched as a handoff loop round, the workflow SHALL NOT message the implementer itself; routing to the implementer is performed by the handoff hook from the review record. Outside a loop round, the workflow sends a result only to a session the request specifies.
 
 #### Scenario: Failed review inside a loop
-- **WHEN** a review with an active loop returns `changes-required` and the PR reply is confirmed
+- **WHEN** a loop round review returns `changes-required`
 - **THEN** the workflow writes the review record and sends no session message itself
 
 #### Scenario: Failed review without a loop
-- **WHEN** no `loop.yaml` exists for the Change
-- **THEN** the workflow follows the named-session requirement and otherwise sends nothing
+- **WHEN** a review was not launched as a loop round
+- **THEN** it sends the result to a session only when the request specifies one, and otherwise sends nothing
 
 ### Requirement: PR publication may be delegated to the PR agent
 The workflow SHALL be allowed to delegate its PR reply to the dedicated PR agent within the same review run, passing the full repository and PR target, the report path, the review ID, the reviewed version, and the reviewer's own tool and model. Publication evidence and readback requirements SHALL apply unchanged.
@@ -519,3 +314,155 @@ A review report saved locally, inside or outside a handoff loop, SHALL use the s
 #### Scenario: Local report is later posted to a PR
 - **WHEN** a saved local report is posted after its version is compared with the PR head
 - **THEN** it can be posted without removing session identifiers, because it has none
+
+### Requirement: The reviewed Change is specified or unambiguous
+The request SHALL name the Change to review. Without a named Change, a review SHALL select one only when exactly one active Change exists, or, for an implementation review, when the current branch carries the name of an active Change as created with it. In every other case the review SHALL stop and ask which Change to review. It MUST NOT derive the Change from an Issue or pull request post, a title, or a Work Item.
+
+#### Scenario: Change is named
+- **WHEN** the request names the Change `add-export`
+- **THEN** the review reads that Change and reviews it without consulting any Issue, pull request or Work Item to confirm the choice
+
+#### Scenario: One active Change and none named
+- **WHEN** the request names no Change and exactly one active Change exists
+- **THEN** the review selects it and states in its opening announcement that it was selected because it is the only active Change
+
+#### Scenario: Implementation review on the Change's branch
+- **WHEN** an implementation review names no Change, three active Changes exist, and the current branch is `feature/add-export` where `add-export` is one of them
+- **THEN** the review selects `add-export` and states that it was taken from the branch name
+
+#### Scenario: Design review with several active Changes
+- **WHEN** a design review names no Change and two active Changes exist
+- **THEN** the review asks which Change to review and performs no check until it is answered
+- **AND** it does not use the branch name to choose
+
+#### Scenario: Only an Issue or pull request is given
+- **WHEN** the request gives pull request #12 and names no Change, and neither automatic rule selects one
+- **THEN** the review asks which Change to review
+- **AND** it does not read the pull request's References or files to pick one
+
+### Requirement: Sources and destinations come from the request
+A review SHALL read a pull request only when the request specifies it, and SHALL deliver its report only to the destinations the request specifies: a pull request, a Work Item or file path, a session, or a handoff record. A specified pull request is also the version to review: the review reviews that pull request's head. It MUST NOT look for a pull request, a Work Item or a session on its own, and MUST NOT create an Issue, pull request or Work Item to make a review or a delivery possible.
+
+#### Scenario: Pull request specified
+- **WHEN** the request specifies pull request #12
+- **THEN** the review reads that pull request, reviews its head, and posts the report to it through the pull request reply entry, reading it back
+
+#### Scenario: Pull request specified together with a different version
+- **WHEN** the request specifies pull request #12 and also asks to review a commit that is not its head, or uncommitted local content
+- **THEN** the review points out that the two do not match and asks which one to review, performing no check and posting nothing until it is answered
+
+#### Scenario: Work Item or path specified
+- **WHEN** the request specifies a Work Item or a file path for the report
+- **THEN** the report is written there and no other location is written
+- **AND** another reviewer's report at that location is not overwritten
+
+#### Scenario: Session specified
+- **WHEN** the request specifies a session to receive the result
+- **THEN** the review sends the result to that session using the identifier exactly as given
+
+#### Scenario: Specified directory does not exist yet
+- **WHEN** the request specifies a report path whose directory does not exist
+- **THEN** the review creates that directory and writes only the report file in it
+- **AND** it creates no Work Item record such as a README, context or decisions file
+
+#### Scenario: Several destinations specified
+- **WHEN** the request specifies a Work Item and a session
+- **THEN** the report is written to the Work Item and the result is sent to the session, each reported separately
+
+#### Scenario: Nothing specified
+- **WHEN** the request specifies no destination
+- **THEN** the complete report is delivered in the reply only
+- **AND** no pull request lookup, file write or session message is performed
+
+#### Scenario: Pull request exists but was not specified
+- **WHEN** the reviewed branch has an open pull request and the request specifies none
+- **THEN** the review neither reads nor posts to that pull request
+
+### Requirement: Pull request rules apply only outside a loop round
+Every rule about reading, reviewing or posting to a pull request SHALL apply only to a review that is not a handoff loop round. A loop round SHALL NOT read or post to a pull request, even when its instruction names one.
+
+#### Scenario: Loop round instruction names a pull request
+- **WHEN** a review launched as a handoff loop round for commit X receives an instruction that also names pull request #12
+- **THEN** the review reviews X, neither reads nor posts to pull request #12, saves its report where the instruction names, and states in the report that the pull request was not used
+
+#### Scenario: Final-version review at completion
+- **WHEN** the completion workflow requests a final-version review and specifies the pull request
+- **THEN** the review is not a loop round, so it reads that pull request and posts its report to it
+
+### Requirement: A failed delivery is reported and not rerouted
+When a specified destination cannot be written, reached or confirmed, the review SHALL report that destination's failure with the concrete cause and SHALL keep the complete report available in its reply. It MUST NOT deliver to a destination the request did not specify as a substitute, and the technical verdict SHALL stay separate from the delivery result.
+
+#### Scenario: Pull request write is denied
+- **WHEN** the request specifies pull request #12 and the reply is denied
+- **THEN** the review reports the denial, returns the complete report in its reply, and writes no local file as a substitute
+
+#### Scenario: Session cannot be resolved
+- **WHEN** no available session tool resolves the specified identifier to exactly one session
+- **THEN** the review reports that the result was not delivered and why, and returns the complete message in its reply
+- **AND** it does not convert the identifier to another kind or pick a different session
+
+#### Scenario: One of two destinations fails
+- **WHEN** the request specifies a file path and a session, the file is written and the session cannot be reached
+- **THEN** the review reports the written path and the undelivered session separately and does not retry through another channel
+
+### Requirement: Review announces what it will review and where the report goes
+Before its checks, a review SHALL state the Change and how it was determined, the phase, the version it will review, the pull request it will read if one was specified outside a loop round, and the destinations specified for the report. The announcement MUST NOT add an approval gate when the target is already clear.
+
+#### Scenario: Named Change with a specified path
+- **WHEN** the request names the Change and a report path
+- **THEN** the announcement lists the Change as named, the phase, the version and that path, and the review continues without waiting
+
+#### Scenario: No destination specified
+- **WHEN** the request specifies no destination
+- **THEN** the announcement states that the report will be delivered in the reply only
+
+### Requirement: Uncommitted content is reviewed as a recorded snapshot
+When the reviewed content includes uncommitted files, the report SHALL record the comparison baseline, the included staged, unstaged and untracked paths, the excluded paths, and a fingerprint with its algorithm sufficient to verify the reviewed bytes. Before the report is finished the fingerprints SHALL be taken again, and content that moved during the round MUST NOT be reported as passed. The review skill's own source identity SHALL be kept separate from the reviewed content.
+
+#### Scenario: Design artifacts are untracked
+- **WHEN** a design review covers artifacts that are not yet committed
+- **THEN** the report lists the baseline commit, each included file with its fingerprint, and one digest over the list
+
+#### Scenario: Content moves during the round
+- **WHEN** an included file changes after the snapshot is fixed
+- **THEN** the report names the snapshot actually checked and the file that changed, and does not declare the changed content passed
+
+#### Scenario: Content is a clean commit
+- **WHEN** the reviewed content is a commit and the checkout is clean at it
+- **THEN** the commit identifies the reviewed version and no file fingerprint is computed
+
+### Requirement: Findings are written to be fixed in one round
+A finding that is an instance of a class of problem SHALL list every affected location the reviewer found for that class. Its completion criteria SHALL be a list the author can check item by item before resubmitting. Its guidance SHALL state the result to reach and MUST NOT supply replacement rule text or code unless the reviewer has checked that text against the counterexamples in the same report.
+
+#### Scenario: A premise is missing from several scenarios
+- **WHEN** three scenarios lack the same precondition and the reviewer demonstrates the defect on one
+- **THEN** the finding names all three scenarios and its completion criteria list each one
+
+#### Scenario: Completion criteria are checkable
+- **WHEN** a finding requires a change to a rule and to the cases that exercise it
+- **THEN** its completion criteria are separate items, each stating a location or case and the result expected there
+
+#### Scenario: Reviewer proposes replacement text
+- **WHEN** a finding includes a proposed rule wording
+- **THEN** the report shows that wording evaluated against each counterexample the finding raised
+
+### Requirement: A loop round saves its report and writes a handoff record
+A review launched as a handoff loop round SHALL save its report in the directory its instruction names, then record the result with `handoff-write` as a `review` record carrying the verdict, the reviewed `head` and the saved report's path. A loop round SHALL NOT read or post to a pull request. When the report cannot be saved, no review record SHALL be written.
+
+#### Scenario: Changes required in a loop round
+- **WHEN** a loop round returns `changes-required` and its instruction names the report directory
+- **THEN** the report is saved in that directory and the review record's `report` is that path
+- **AND** nothing is posted to any pull request
+
+#### Scenario: Report cannot be saved
+- **WHEN** a loop round's report cannot be written to the directory its instruction names
+- **THEN** no review record is written, the review reports the failed write and its cause, and the complete report is returned in the reply
+- **AND** it writes the report to no other location
+
+#### Scenario: Passing round with pending final acceptance
+- **WHEN** a loop round's verdict is `pass` and tasks remain pending final acceptance
+- **THEN** the review record is written with `verdict: pass` and the saved report lists the pending tasks
+
+#### Scenario: Branch has an open pull request
+- **WHEN** a loop round reviews commit X and the branch has an open pull request
+- **THEN** the round neither reads nor posts to that pull request, and the review record is written as usual

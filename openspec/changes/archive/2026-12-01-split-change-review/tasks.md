@@ -77,6 +77,8 @@ done; exit $rc
 - [ ] 7.3 在本 repo 的實際工作目錄執行 `scripts/skills/install.sh` 與 `scripts/handoff/install.sh`，確認未修改的舊 skill 目錄被移除、本機 `.agent-handoff/roles.yaml` 的舊名稱被警告，再依 `scripts/handoff/README.md` 的「Upgrading the review prompt」把範例的審查 prompt 整行覆蓋到該檔（Claude Code 把 `$` 改成 `/`；Pi 用去掉註解、保留縮排的 `/skill:` 行；只改名稱時安裝程式仍會警告缺少報告目錄與 `{report}`），重跑安裝確認不再警告。這一步需要真實的工作目錄，屬於最後驗收。
 - [ ] 7.4 以新名稱實跑一輪交接迴圈（實作、審查、收尾各一次），確認審查者把報告存到迴圈的 `reviews/` 並寫交件單。這一步需要真實的 session 環境，屬於最後驗收。
 
+**封存後驗收：** 7.3、7.4 保持未勾選，由使用者於合併至 main 後在實際工作目錄與真實 session 環境完成驗收。
+
 ## Workflow follow-up
 
 - 使用者確認設計後才開始實作。
