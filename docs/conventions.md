@@ -140,7 +140,7 @@ A skill holds three kinds of content. Each is verified its own way:
 |---------|-------------|
 | Scripts shipped with the skill (`scripts/`) | Ordinary tests that run the script and check its output |
 | Structure — frontmatter, links to existing reference files, blocks that must stay byte-identical across skills, installation | Static checks in `tests/test_*.sh` |
-| Instructions the agent follows | Replayable cases in `tests/acceptance/` (see its `README.md`) |
+| Instructions the agent follows | Run a real agent in a disposable drill worktree and check the result. See the [acceptance runbook](../tests/acceptance/README.md). |
 
 Rules for a new skill and for any change to an existing one:
 
@@ -148,7 +148,7 @@ Rules for a new skill and for any change to an existing one:
   contains (or lacks) a phrase. Such a check proves the sentence is there, not that an agent follows it.
 - **One exception:** the text is a command that will be executed, and the same test file runs that
   command for real (as `tests/test_repo_pr_publication.sh` does).
-- Agent behavior a change adds or alters is written as an acceptance case, not as a `grep`.
+- Write acceptance cases for common situations affected by a skill change. Run only the affected skills' cases and check the resulting commits, files, Issues, or PRs. Record results in the Work Item or PR.
 - Existing wording assertions are not cleaned up in advance. When a skill change breaks one,
   **delete the broken assertion; do not rewrite it** to match the new wording.
 

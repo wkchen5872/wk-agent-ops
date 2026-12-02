@@ -63,7 +63,7 @@ Finding ID 逐項重驗。詳見 [交接迴圈 README](/scripts/handoff/README.m
 
 ## 封存後的最終版本複審
 
-`openspec-commit` 以 PR 交付時，會在請求中寫明 Change、交付後的 head 與 PR，呼叫本 skill 做最終版本複審。
+`openspec-commit` 只做本地封存與提交，不推送也不更新 PR。若封存後另行推送並更新 PR，可在請求中寫明 Change、交付後的 head 與 PR，呼叫本 skill 做最終版本複審。
 這不是迴圈輪次：讀取並回覆到該 PR，不寫交件單；Change 已封存，不執行完成度檢查。
 
 ## 使用建議：一個 change 用一個審查 session

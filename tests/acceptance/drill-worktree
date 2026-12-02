@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+die() { printf 'drill-worktree: %s\n' "$*" >&2; exit 1; }
+
+case "${1:-}" in
+  create) [[ $# == 1 ]] || die 'usage: drill-worktree create' ;;
+  remove) [[ $# == 2 ]] || die 'usage: drill-worktree remove <path>' ;;
+  *) die 'usage: drill-worktree create | remove <path>' ;;
+esac
+
+[[ -n "${HANDOFF_DRILL_DIR:-}" ]] || die 'HANDOFF_DRILL_DIR is not set'
+[[ -d "$HANDOFF_DRILL_DIR" ]] || die "HANDOFF_DRILL_DIR does not exist: $HANDOFF_DRILL_DIR"
+drill="$(cd -- "$HANDOFF_DRILL_DIR" && pwd -P)"
+[[ "$(git -C "$drill" rev-parse --show-toplevel 2>/dev/null)" == "$drill" ]] \
+  || die "HANDOFF_DRILL_DIR is not a Git checkout root: $drill"
+common="$(git -C "$drill" rev-parse --path-format=absolute --git-common-dir)"
+
+discard_parent() {
+  local pending="$parent.repo"
+  if [[ -f "$parent/repo" ]]; then
+    # Keep ownership available until the parent is gone, even across an interrupted cleanup.
+    [[ ! -e "$pending" && ! -L "$pending" ]] || return 1
+    mv -n -- "$parent/repo" "$pending" || return 1
+  fi
+  if [[ -d "$parent" ]]; then
+    rmdir -- "$parent" || return 1
+  fi
+  rm -- "$pending"
+}
+
+discard_worktree() {
+  local ref
+  if [[ -d "$path" ]]; then
+    git -C "$drill" worktree remove --force -- "$path" >&2 || return 1
+  fi
+  ref="$(git -C "$drill" for-each-ref --format='%(refname)' "refs/heads/$branch")" || return 1
+  if [[ "$ref" == "refs/heads/$branch" ]]; then
+    git -C "$drill" branch -D -- "$branch" >&2 || return 1
+  fi
+  discard_parent
+}
+
+if [[ "$1" == create ]]; then
+  root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
+  temp="$(cd "${TMPDIR:-/tmp}" && pwd -P)"
+  parent="$(mktemp -d "$temp/handoff-drill.XXXXXXXX")"
+  path="$parent/worktree"
+  branch="${parent##*/}"
+  # Record ownership before checkout so an interrupted rollback can be retried.
+  printf '%s\n' "$common" > "$parent/repo"
+  if ! git -C "$drill" worktree add -b "$branch" "$path" HEAD >&2; then
+    # Git can register the worktree before a failing post-checkout hook returns.
+    if [[ -f "$path/.git" ]]; then
+      discard_worktree || die "could not clean up failed worktree creation; retry remove with path: $path"
+    else
+      discard_parent || die "could not clean up failed worktree creation; retry remove with path: $path"
+    fi
+    die 'could not create worktree'
+  fi
+  if ! WK_AGENT_OPS_SKIP_HANDOFF_ROLE_SEED=1 bash "$root/scripts/skills/install.sh" --target "$path" >&2; then
+    discard_worktree || die "could not clean up failed skill installation; retry remove with path: $path"
+    die 'could not install skills into the worktree'
+  fi
+  printf '%s\n' "$path"
+else
+  path="${2%/}"
+  unknown='not a worktree created by drill-worktree'
+  [[ "${path##*/}" == worktree ]] || die "$unknown: $2"
+  requested_parent="$(dirname -- "$path")"
+  if [[ -d "$requested_parent" ]]; then
+    parent="$(cd -- "$requested_parent" && pwd -P)" || die "$unknown: $2"
+  else
+    outer="$(cd -- "$(dirname -- "$requested_parent")" 2>/dev/null && pwd -P)" || die "$unknown: $2"
+    parent="$outer/${requested_parent##*/}"
+  fi
+  path="$parent/worktree"
+  branch="${parent##*/}"
+  marker="$parent/repo"
+  if [[ ! -e "$marker" && ! -L "$marker" && ! -e "$path" && ! -L "$path" ]]; then
+    marker="$parent.repo"
+  fi
+  [[ "$branch" == handoff-drill.???????? && -f "$marker" && ! -L "$marker" \
+    && "$(cat "$marker")" == "$common" ]] || die "$unknown: $2"
+  cleanup_error="could not finish cleaning up the worktree; retry remove with path: $path"
+  if [[ "$marker" == "$parent.repo" ]]; then
+    discard_parent || die "$cleanup_error"
+    exit 0
+  fi
+  if [[ -e "$path" || -L "$path" ]]; then
+    [[ ! -L "$path" && -f "$path/.git" \
+      && "$(git -C "$path" rev-parse --path-format=absolute --git-common-dir)" == "$common" \
+      && "$(git -C "$path" symbolic-ref -q HEAD)" == "refs/heads/$branch" ]] || die "$unknown: $2"
+  fi
+  discard_worktree || die "$cleanup_error"
+fi

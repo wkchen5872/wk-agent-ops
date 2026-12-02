@@ -5,7 +5,6 @@
 # Maps to openspec/changes/split-change-review specs change-impl-review and change-review.
 #
 # Structure and installer behaviour only: no assertion checks the skill's wording (Issue #25 experiment).
-# Agent decisions are replayed from tests/acceptance/change-impl-review.md; results go to the Work Item or the PR.
 set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -16,7 +15,6 @@ DESIGN="$COMMON/skills/change-design-review/SKILL.md"
 PR_SKILL="$COMMON/skills/repo-pr/SKILL.md"
 EXAMPLES="$DIR/references/examples.md"
 SVG="$DIR/references/implementation-review-flow.svg"
-CASES="$ROOT/tests/acceptance/change-impl-review.md"
 fail=0
 ok()  { printf '  ok   %s\n' "$1"; }
 bad() { printf '  FAIL %s\n' "$1"; fail=1; }

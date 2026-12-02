@@ -7,7 +7,7 @@
 # Maps to openspec/changes/streamline-github-pr-publication (tasks 1.2, 1.3).
 #
 # Everything runs in a temporary repository with a local bare remote. No GitHub
-# call is made; PR creation itself is covered by replay cases, not here.
+# call is made.
 set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -67,8 +67,6 @@ for t in 'headRepositoryOwner.login' 'headRepository.name' 'baseRefName' 'isCros
   grep -qF -- "$t" <<<"$step4" && ok "Step 4 states '$t'" || bad "Step 4 states '$t'"
 done
 grep -qF 'Handoff identifiers are only' <<<"$step4" && bad "Step 4 no longer names Handoff identifiers" || ok "Step 4 no longer names Handoff identifiers"
-for id in GP-100 GP-101 GP-102 GP-103; do grep -q "^### $id " "$ROOT/tests/acceptance/repo-pr.md" && ok "PR matching case $id exists" || bad "PR matching case $id exists"; done
-grep -q '^### GP-95 ' "$ROOT/tests/acceptance/repo-pr.md" && ok "acceptance case GP-95 exists" || bad "acceptance case GP-95 exists"
 
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 REMOTE="$TMP/remote.git"; WORK="$TMP/work"

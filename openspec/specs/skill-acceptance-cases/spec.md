@@ -5,22 +5,6 @@ Keep the replayable acceptance cases for instruction-only skills in the reposito
 
 ## Requirements
 
-### Requirement: Acceptance cases live in the repository test bank
-Replayable acceptance cases for instruction-only skills SHALL be kept under the repository's test directory: one file per skill, one file for cases that span several entries, and the replay method beside them. Each case SHALL state its fixture, simulated responses, expected calls, prohibitions, and verdict, and SHALL carry an identifier that is unique across the whole bank.
-
-#### Scenario: Maintainer edits a skill
-- **WHEN** a maintainer changes a skill and wants to check its decisions
-- **THEN** the cases for that skill and the replay method are found in the test bank
-- **AND** the project's tests read the cases from that location
-
-#### Scenario: A case is incomplete
-- **WHEN** a case lacks its fixture, expected calls, prohibitions, or verdict
-- **THEN** the project's checks report that case
-
-#### Scenario: Two cases share an identifier
-- **WHEN** the same case identifier appears twice anywhere in the bank
-- **THEN** the project's checks report the duplicate
-
 ### Requirement: Shipped skills carry run-time material only
 A shipped skill MUST NOT contain acceptance cases or refer to them. Content an agent needs while running the skill, such as a format or a complete example, SHALL stay in the skill when cases move out. Every reference file of a shipped skill SHALL be named in its SKILL.md together with the condition for reading it.
 
@@ -38,25 +22,66 @@ A shipped skill MUST NOT contain acceptance cases or refer to them. Content an a
 - **WHEN** a skill ships a reference file that its SKILL.md does not name with a condition for reading it
 - **THEN** the project's checks report that reference
 
-### Requirement: Removing a case is recorded
-A case SHALL be removed from the bank only when another case covers the same situation with the same verdict and with every prohibition of the removed case. Each removal SHALL be recorded with the removed identifier, the covering identifier, and the comparison result. Similar cases that exercise different entries SHALL NOT be treated as duplicates.
+### Requirement: Each skill has its own acceptance case file
+Acceptance cases for instruction-only skills SHALL be kept under the repository's test directory, one file per skill, with the run method beside them. Each case SHALL state its setup, the instruction given to the agent, and the checks made on the result. A check that a command can decide SHALL be written as that command.
 
-#### Scenario: A cross-entry case duplicates an entry case
-- **WHEN** a cross-entry case and an entry case have the same situation, verdict, and prohibitions
-- **THEN** one of them may be removed and the removal is recorded with the identifier that covers it
+#### Scenario: Maintainer edits a skill
+- **WHEN** a maintainer changes a skill and wants to check its behavior
+- **THEN** the cases for that skill and the run method are found in the test bank
 
-#### Scenario: Two entries have parallel cases
-- **WHEN** the Issue entry and the PR entry each have a case for the same kind of situation
-- **THEN** both cases are kept
+#### Scenario: A case is incomplete
+- **WHEN** a case lacks its setup, its instruction, or its checks
+- **THEN** the project's checks report that case
 
-#### Scenario: The covering case lacks a prohibition
-- **WHEN** the candidate covering case does not include a prohibition that the other case states
-- **THEN** the other case is kept, or the prohibition is first added to the covering case
+#### Scenario: A check can be decided by a command
+- **WHEN** a case expects a commit to contain only files under `docs/`
+- **THEN** the case states the command that lists the commit's files and the expected list
 
-### Requirement: A reused case is expanded before removal
-A case whose fixture, simulated responses, or expected calls another case reuses by reference SHALL NOT be removed until the referencing case states that content itself. After any removal, every case reference in the bank SHALL resolve.
+### Requirement: A case is run by a real agent against a disposable drill worktree
+A case SHALL be run by starting a new agent session that executes the instruction for real, in a disposable worktree of the drill repository into which the skill under development has been installed. Its checks SHALL be made on what the run actually produced. A description of what an agent would do, or a simulated tool response, MUST NOT count as a run. The worktree SHALL be removed afterwards, and the drill repository's own checkout SHALL be left unchanged.
 
-#### Scenario: Another case reuses the candidate's fixture
-- **WHEN** a case states that its fixture or expected calls are the same as the removal candidate's
-- **THEN** the candidate is kept, or the referencing case first states that fixture and those calls itself
-- **AND** after any removal every case reference in the bank still resolves
+#### Scenario: Running a commit case
+- **WHEN** a maintainer runs a case for the commit skill
+- **THEN** the skill under development is installed into a new worktree of the drill repository
+- **AND** an agent session executes the instruction there and the checks read the commit it made
+
+#### Scenario: Drill repository is not available
+- **WHEN** the drill repository's location is not given or is not a Git checkout
+- **THEN** the worktree helper stops with an error and creates nothing
+
+#### Scenario: After the run
+- **WHEN** a run finishes, whether its checks passed or failed
+- **THEN** the worktree is removed and the drill repository's main checkout has no new changes
+
+### Requirement: The running agent uses its own harness
+The agent that runs a case SHALL start the new session with the command-line harness of the tool it is itself running in. A run in one tool SHALL NOT be reported as evidence for another tool.
+
+#### Scenario: Claude Code runs a case
+- **WHEN** an agent working in Claude Code runs a case
+- **THEN** the new session is started with Claude Code's non-interactive mode, and the result is recorded as a Claude Code run
+
+#### Scenario: Codex runs the same case
+- **WHEN** an agent working in Codex runs the same case in its own round
+- **THEN** the new session is started with Codex's non-interactive mode, and the result is recorded as a Codex run
+
+### Requirement: Cases cover common situations only
+A skill's case file SHALL start with one to three cases chosen from the situations its purpose makes most frequent. A rare situation MUST NOT be added in advance; a case SHALL be added later only for a situation that was actually observed and is worth keeping. Only the cases of skills that a change affects SHALL be run for that change.
+
+#### Scenario: A new skill gets its first cases
+- **WHEN** a case file is written for a skill
+- **THEN** it holds at most three cases, each for a situation the skill handles routinely
+
+#### Scenario: A rare failure path is proposed
+- **WHEN** someone proposes a case for a situation that has not been observed and is unlikely
+- **THEN** the case is not added
+
+#### Scenario: A change touches one skill
+- **WHEN** a change modifies only the commit skill
+- **THEN** only the commit skill's cases are run for that change
+
+### Requirement: Run results are recorded outside the documentation tree
+The result of a run SHALL be recorded in the Work Item for the change or on its pull request, and MUST NOT be written under the documentation directory. A record SHALL name the case, the tool and model that ran it, and the outcome of each check.
+
+#### Scenario: A run is recorded
+- **WHEN** a maintainer finishes running a skill's cases for a change
+- **THEN** the Work Item or the pull request states each case, the tool and model used, and which checks passed or failed

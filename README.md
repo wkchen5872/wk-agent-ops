@@ -286,7 +286,7 @@ wk-agent-ops/
 │   ├── skills/
 │   │   └── install.sh          ← 安裝擴充套件到目標專案
 │   └── workflow/               ← opsx-branch 與 branch hook
-├── tests/                      ← installer、規範測試、tests/handoff/ 16 個平行區段與驗收題庫
+├── tests/                      ← installer、規範測試、tests/handoff/ 16 個平行區段與 Skill 行為驗收案例
 ├── docs/
 │   ├── workflow/               ← 多 Agent 協作與 Commit 流程說明
 │   ├── notify/                 ← 通知系統架構與 Telegram 安裝說明

@@ -521,7 +521,9 @@ fi
 HO_COMMON="$(git -C "$TARGET" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
 HO_MAIN="$TARGET"
 if [[ -n "$HO_COMMON" && "$(basename "$HO_COMMON")" == ".git" ]]; then HO_MAIN="$(dirname "$HO_COMMON")"; fi
-if [[ -f "$COMMON/skills/agent-handoff/roles.example.yaml" && ! -e "$HO_MAIN/.agent-handoff/roles.yaml" ]]; then
+# An acceptance drill installs into a disposable worktree without seeding the main checkout.
+if [[ "${WK_AGENT_OPS_SKIP_HANDOFF_ROLE_SEED:-}" != 1 \
+  && -f "$COMMON/skills/agent-handoff/roles.example.yaml" && ! -e "$HO_MAIN/.agent-handoff/roles.yaml" ]]; then
   mkdir -p "$HO_MAIN/.agent-handoff"
   cp "$COMMON/skills/agent-handoff/roles.example.yaml" "$HO_MAIN/.agent-handoff/roles.yaml"
   echo ">f+++++++ .agent-handoff/roles.yaml (example role templates; edit freely, not tracked)"
