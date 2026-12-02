@@ -727,6 +727,33 @@ for identity_link in scripts scripts/github "$LEGACY"; do
     && ok "identity symlink at $identity_link is reported" || bad "identity symlink at $identity_link is reported"
 done
 
+echo "F-01 referenced identity cleanup paths"
+identity_link=.claude/agents/git-commit-writer.md
+for identity_referent in "$LEGACY" scripts/github; do
+  T="$(new_target)"
+  mkdir -p "$T/scripts/github" "$T/.claude/agents"
+  cp "$TMPROOT/identity-shipped" "$T/$LEGACY"
+  chmod +x "$T/$LEGACY"
+  ln -s "../../$identity_referent" "$T/$identity_link"
+  run_install "$T" || bad "installer succeeds with a symlink to $identity_referent"
+  [[ "$(readlink "$T/$identity_link")" == "../../$identity_referent" ]] \
+    && ok "symlink to $identity_referent keeps its exact destination" \
+    || bad "symlink to $identity_referent keeps its exact destination"
+  if [[ "$identity_referent" == "$LEGACY" ]]; then
+    cmp -s "$TMPROOT/identity-shipped" "$T/$identity_link" \
+      && ok "referenced identity script keeps its shipped bytes" \
+      || bad "referenced identity script keeps its shipped bytes"
+  else
+    [[ -d "$T/$identity_link" && -d "$T/scripts/github" && ! -L "$T/scripts/github" ]] \
+      && ok "referenced scripts/github directory survives" || bad "referenced scripts/github directory survives"
+    [[ ! -e "$T/$LEGACY" && ! -L "$T/$LEGACY" ]] \
+      && ok "ordinary identity script inside the referenced directory is removed" \
+      || bad "ordinary identity script inside the referenced directory is removed"
+  fi
+  want "$T/../install.log" "left $identity_referent in place: it is needed by symlink $identity_link." \
+    "warning identifies $identity_referent and $identity_link"
+done
+
 for skill in repo-issue repo-pr; do
   T="$(new_target)"; run_install "$T"
   if diff -r "$COMMON/skills/$skill" "$T/.claude/skills/$skill" >/dev/null 2>&1 \

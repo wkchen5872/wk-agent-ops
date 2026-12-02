@@ -22,13 +22,19 @@
 ### Requirement: 舊版清理遇到符號連結時保留並回報
 installer SHALL 逐項檢查安裝根目錄以下直到清理目標本身的路徑。任何一層是符號連結時，清理步驟 MUST 保留連結及其指向的內容，並在輸出指出目標與遇到的連結。此條件適用於兩處 mutation-setup、mutation-check、entropy-check，openspec/.entropy-state，舊 git-commit-writer 與 doc-updater agent、兩處 openspec-commits.md，以及 scripts/github/check-identity.sh 和其空目錄清理。
 
+當這些清理項目互相重疊時，installer MUST 優先保留符號連結指向的檔案或目錄。刪除目標若會使本要求所保留的連結失去指向的內容，installer MUST 跳過該目標，並回報目標和依賴它的連結。此規則適用於同批、跨批、遞迴刪除和空目錄清理。
+
 #### Scenario: 祖先或目標是符號連結
 - **WHEN** 清理路徑含有目錄連結，或其末端是有效或已失效的連結
 - **THEN** 該項保留並回報；同次安裝中的其他一般路徑仍依原有條件清理
 
+#### Scenario: 一般清理目標與保留的連結重疊
+- **WHEN** 普通檔案是保留連結的指向，或待刪目錄是指向的目錄或包含該內容
+- **THEN** 保留會影響連結的清理目標與其中的內容，顯示該清理目標與相關連結，並照常處理無關的一般路徑
+
 #### Scenario: 清理舊 identity 腳本及空目錄
-- **WHEN** 腳本路徑完全沒有連結且內容符合已知出貨版本
-- **THEN** 移除腳本，僅依序移除已空的 scripts/github 和 scripts；若路徑含連結或腳本經修改，保留腳本及目錄
+- **WHEN** 腳本路徑完全沒有連結、沒有保留的連結指向該腳本，且內容符合已知出貨版本
+- **THEN** 移除腳本，僅依序移除已空且無連結依賴的 scripts/github 和 scripts。若腳本路徑含連結、保留的連結依賴該腳本，或腳本經修改，保留腳本及目錄
 
 #### Scenario: 一般專案重跑
 - **WHEN** 清理路徑皆無連結且連續安裝兩次

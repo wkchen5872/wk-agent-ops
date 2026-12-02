@@ -189,6 +189,38 @@ fi
   && ok "ordinary agent and entropy paths still retire in a mixed install" \
   || bad "ordinary agent and entropy paths still retire in a mixed install"
 
+T="$FAKE_NPX_DIR/referenced-retirements"
+mkdir -p "$T/.claude/agents" "$T/.claude/skills/entropy-check" "$T/.claude/skills/mutation-check" \
+  "$T/.codex/agents" "$T/.agents/skills/entropy-check" "$T/.agents/skills/mutation-check" "$T/openspec"
+git -C "$T" init -q
+printf 'agent-content\n' > "$T/.claude/agents/doc-updater.md"
+printf 'entropy-content\n' > "$T/.claude/skills/entropy-check/notes"
+printf 'mutation-content\n' > "$T/.claude/skills/mutation-check/notes"
+ln -s doc-updater.md "$T/.claude/agents/git-commit-writer.md"
+ln -s ../.claude/skills/entropy-check/notes "$T/openspec/.entropy-state"
+ln -s ../../openspec/mutation-reference "$T/.agents/skills/mutation-setup"
+ln -s "$T/.claude//skills/mutation-check/notes" "$T/openspec/mutation-reference"
+touch "$T/.codex/agents/doc-updater.toml"
+reference_log="$FAKE_NPX_DIR/referenced.log"
+bash "$ROOT/scripts/skills/install.sh" --target "$T" > "$reference_log" 2>&1 \
+  && ok "install with referenced retirement targets succeeds" || bad "install with referenced retirement targets succeeds"
+for reference in \
+  '.claude/agents/git-commit-writer.md doc-updater.md agent-content .claude/agents/doc-updater.md' \
+  'openspec/.entropy-state ../.claude/skills/entropy-check/notes entropy-content .claude/skills/entropy-check' \
+  '.agents/skills/mutation-setup ../../openspec/mutation-reference mutation-content .claude/skills/mutation-check'; do
+  read -r link destination content cleanup <<< "$reference"
+  if [[ "$(readlink "$T/$link")" == "$destination" && "$(cat "$T/$link")" == "$content" ]]; then
+    ok "$link keeps its destination and content"
+  else
+    bad "$link keeps its destination and content"
+  fi
+  grep -Fq "left $cleanup in place: it is needed by symlink $link." "$reference_log" \
+    && ok "$cleanup reports the referring symlink" || bad "$cleanup reports the referring symlink"
+done
+[[ ! -e "$T/.codex/agents/doc-updater.toml" && ! -e "$T/.agents/skills/entropy-check" \
+  && ! -e "$T/.agents/skills/mutation-check" ]] \
+  && ok "unrelated retirements still complete" || bad "unrelated retirements still complete"
+
 # Leave one operand in place and fail while forwarding any other operands.
 FAIL_RM_DIR="$FAKE_NPX_DIR/remove-failure"
 mkdir -p "$FAIL_RM_DIR"

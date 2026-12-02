@@ -167,12 +167,66 @@ rr_link() {
   done
 }
 
+LEGACY_AGENT_PATHS=(
+  .claude/agents/git-commit-writer.md .claude/agents/doc-updater.md
+  .codex/agents/git-commit-writer.toml .codex/agents/doc-updater.toml
+)
+LEGACY_RULE_PATHS=(.claude/rules/openspec-commits.md .agents/rules/openspec-commits.md)
+LEGACY_ID_SCRIPT=scripts/github/check-identity.sh
+LEGACY_ENTROPY_PATHS=(.claude/skills/entropy-check .agents/skills/entropy-check)
+LEGACY_ENTROPY_STATE=openspec/.entropy-state
+LEGACY_MUTATION_PATHS=(
+  .claude/skills/mutation-setup .claude/skills/mutation-check
+  .agents/skills/mutation-setup .agents/skills/mutation-check
+)
+
+legacy_referenced_paths=()
+legacy_referencing_links=()
+collect_legacy_link_paths() {
+  local rest="$1" link="$2" path="${TARGET%/}" part next destination hops=0
+  while [[ -n "$rest" ]]; do
+    part="${rest%%/*}"
+    if [[ "$rest" == */* ]]; then rest="${rest#*/}"; else rest=""; fi
+    case "$part" in
+      ''|.) ;;
+      ..) path="${path%/*}" ;;
+      *)
+        next="$path/$part"
+        if [[ -L "$next" ]]; then
+          (( hops < 40 )) || break
+          hops=$((hops + 1))
+          # Preserve trailing newlines in the link target during command substitution.
+          destination="$(readlink -- "$next" && printf '.')" || return 1
+          destination="${destination%$'\n.'}"
+          if [[ "$destination" == /* ]]; then path=""; fi
+          rest="$destination${rest:+/$rest}"
+          continue
+        fi
+        path="$next"
+        ;;
+    esac
+    [[ -e "${path:-/}" ]] || break
+    if (( hops > 0 )); then
+      legacy_referenced_paths+=("${path:-/}")
+      legacy_referencing_links+=("$link")
+    fi
+  done
+}
+
 legacy_cleanup_allowed() {
-  local rel="$1" link
+  local rel="$1" link index
   link="$(rr_link "$rel")"
-  [[ -z "$link" ]] && return 0
-  echo "⚠️  left $rel in place: $link is a symlink."
-  return 1
+  if [[ -n "$link" ]]; then
+    echo "⚠️  left $rel in place: $link is a symlink."
+    return 1
+  fi
+  for index in "${!legacy_referenced_paths[@]}"; do
+    if [[ "$TARGET/$rel" -ef "${legacy_referenced_paths[index]}" ]]; then
+      echo "⚠️  left $rel in place: it is needed by symlink ${legacy_referencing_links[index]}."
+      return 1
+    fi
+  done
+  return 0
 }
 
 remove_legacy_paths() {
@@ -186,6 +240,15 @@ remove_legacy_paths() {
   return "$status"
 }
 
+# A later cleanup can encounter a link whose content an earlier cleanup would remove.
+for legacy_rel in "${LEGACY_AGENT_PATHS[@]}" "${LEGACY_RULE_PATHS[@]}" "$LEGACY_ID_SCRIPT" \
+  "${LEGACY_ENTROPY_PATHS[@]}" "$LEGACY_ENTROPY_STATE" "${LEGACY_MUTATION_PATHS[@]}"; do
+  legacy_link="$(rr_link "$legacy_rel")"
+  [[ -n "$legacy_link" && -e "$TARGET/$legacy_link" ]] || continue
+  if [[ ! -e "$TARGET/$legacy_rel" ]]; then legacy_rel="$legacy_link"; fi
+  collect_legacy_link_paths "$legacy_rel" "$legacy_link"
+done
+
 # --- Install common ---
 # Targets: Claude Code (.claude/) and Antigravity (.agents/ — flat rules/workflows).
 
@@ -196,9 +259,7 @@ sync_dir "$COMMON/skills" "$TARGET/.agents/skills"
 # .claude/ and .agents/ (excluding skills/)
 mkdir -p "$TARGET/.claude" "$TARGET/.agents"
 # Remove only the project-owned agent names retired by the `-agent` migration.
-remove_legacy_paths -f \
-  .claude/agents/git-commit-writer.md .claude/agents/doc-updater.md \
-  .codex/agents/git-commit-writer.toml .codex/agents/doc-updater.toml
+remove_legacy_paths -f "${LEGACY_AGENT_PATHS[@]}"
 rsync -a --itemize-changes --exclude 'skills/' --exclude '/rules/' "$COMMON/.claude/" "$TARGET/.claude/"
 if ! sync_rules "$COMMON/.claude/rules" "$TARGET/.claude/rules"; then
   echo "❌ Claude Code common rules could not be installed in .claude/rules. Antigravity rules were not mirrored." >&2
@@ -262,12 +323,11 @@ if ! sync_rules "$TARGET/.claude/rules" "$TARGET/.agents/rules" --omit-retired; 
 fi
 
 # Remove the retired OpenSpec commit rule from existing installations.
-remove_legacy_paths -f .claude/rules/openspec-commits.md .agents/rules/openspec-commits.md
+remove_legacy_paths -f "${LEGACY_RULE_PATHS[@]}"
 
 # Retire the GitHub handoff identity-check script. Only a byte-identical copy of
 # a version this installer shipped is removed; a modified or unknown file may hold
 # local work, so it is left in place and reported. Nothing reads its contents.
-LEGACY_ID_SCRIPT="scripts/github/check-identity.sh"
 LEGACY_ID_BLOBS=" e43ee68edf95d5a408df8687764d573a9414efae "
 if ! legacy_cleanup_allowed "$LEGACY_ID_SCRIPT"; then
   echo "    The GitHub handoff no longer uses it."
@@ -275,7 +335,11 @@ elif [[ -f "$TARGET/$LEGACY_ID_SCRIPT" ]]; then
   legacy_blob="$(git hash-object --no-filters -- "$TARGET/$LEGACY_ID_SCRIPT" 2>/dev/null || true)"
   if [[ -n "$legacy_blob" && "$LEGACY_ID_BLOBS" == *" $legacy_blob "* ]]; then
     rm -f "$TARGET/$LEGACY_ID_SCRIPT"
-    rmdir "$TARGET/scripts/github" "$TARGET/scripts" 2>/dev/null || true
+    for legacy_parent in scripts/github scripts; do
+      if legacy_cleanup_allowed "$legacy_parent"; then
+        rmdir "$TARGET/$legacy_parent" 2>/dev/null || true
+      fi
+    done
     echo "ℹ️  removed retired $LEGACY_ID_SCRIPT (unmodified managed copy)"
   else
     echo "⚠️  left $LEGACY_ID_SCRIPT in place: it differs from every shipped version."
@@ -481,8 +545,8 @@ for old_scoped_root in .claude .agents; do
 done
 
 # Remove the retired entropy audit from existing installations.
-remove_legacy_paths -rf .claude/skills/entropy-check .agents/skills/entropy-check
-remove_legacy_paths -f openspec/.entropy-state
+remove_legacy_paths -rf "${LEGACY_ENTROPY_PATHS[@]}"
+remove_legacy_paths -f "$LEGACY_ENTROPY_STATE"
 if [[ -f "$TARGET/.gitignore" ]]; then
   IGNORE_TMP="$(mktemp)"
   grep -vFx 'openspec/.entropy-state' "$TARGET/.gitignore" > "$IGNORE_TMP" || true
@@ -732,9 +796,7 @@ fi
 
 # Remove the retired wk-agent-ops mutation skills. Third-party replacements are
 # installed below; legacy human triage state is intentionally preserved.
-remove_legacy_paths -rf \
-  .claude/skills/mutation-setup .claude/skills/mutation-check \
-  .agents/skills/mutation-setup .agents/skills/mutation-check
+remove_legacy_paths -rf "${LEGACY_MUTATION_PATHS[@]}"
 
 print_mutation_install_command() {
   printf '   Replay in target:'

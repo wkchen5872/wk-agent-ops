@@ -33,10 +33,17 @@
 ## 5. 第 1 輪審查修正
 
 - [x] 5.1 保留四個舊版清理批次的錯誤行為（F-02）。測試須確認第一項刪除失敗時原項目保留，同批後續一般項目仍被移除，installer 回報錯誤並回傳非零。
-- [ ] 5.2 確認清理項目與已保留連結指向的內容重疊時的優先順序（F-01）。依使用者決定更新設計與規格，再驗證同批普通檔案、跨批遞迴清理及無關路徑的結果與輸出。
+- [x] 5.2 確認清理項目與已保留連結指向的內容重疊時的優先順序（F-01）。依使用者決定更新設計與規格，再驗證同批普通檔案、跨批遞迴清理及無關路徑的結果與輸出。
 
 ### 第 2 輪驗證紀錄
 
 - F-02 Red。將新版測試套到受審版本 `3500c92` 的臨時 checkout，執行 `bash tests/test_agents_dir.sh` 回傳 1。四個批次都回報注入的刪除錯誤，但同批後續檔案保留，例如 `FAIL agent batch still removes a later ordinary path`。
 - F-02 Green。`bash tests/test_agents_dir.sh` 回傳 0。四個批次都回報原錯誤、保留失敗項目、移除後續一般項目，並以 1 結束 installer。既有連結保留案例也通過。
 - F-02 整合。逐一執行 `bash` 搭配 `tests/test_*.sh` 共 23 支腳本，全部回傳 0，含 handoff 的 16 個區段。`openspec validate guard-legacy-installer-cleanup --strict` 通過。F-01 的設計決定與驗收仍待完成。
+
+### 第 3 輪驗證紀錄
+
+- F-01 決策。使用者選擇保留連結指向的內容。一般清理目標若會使保留的連結失去指向，則保留並回報該目標與相關連結。
+- F-01 Red。將新版測試套到 `effc835` 的臨時 checkout，以刪除攔截保護測試資料。`bash tests/test_agents_dir.sh` 回傳 1，同批 agent、entropy 遞迴刪除及經中繼連結的 mutation 案例缺少保留訊息。例如 `FAIL .claude/agents/doc-updater.md reports the referring symlink`。`tests/test_repo_handoff.sh` 的 identity 區段回傳 1，腳本與空目錄案例缺少保留訊息。
+- F-01 Green。`bash tests/test_agents_dir.sh` 與 `bash tests/test_repo_handoff.sh` 均回傳 0。連結仍指向原位置且內容一致，保留訊息均指出相關連結。無關項目及指向空目錄案例中的一般舊 identity 腳本照常移除。另在含空白的臨時路徑驗證中繼連結與循環連結仍保留。
+- F-01 整合。逐一執行 `bash` 搭配 `tests/test_*.sh`，23 支腳本均回傳 0。`openspec validate guard-legacy-installer-cleanup --strict` 通過，OpenSpec 顯示 7/7 項完成。
