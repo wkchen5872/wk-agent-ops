@@ -3,14 +3,14 @@
 ## ADDED Requirements
 
 ### Requirement: A bundled script prints the trailer
-Each skill that writes a trailer SHALL ship a script that prints the trailer lines for a given tool and an optional model, and nothing else. The writer SHALL append the script's output unchanged as the last lines of the content. The script SHALL print `Co-Authored-By` first and `AI-Assisted-By` second, SHALL omit the second line when no model is given, and SHALL exit non-zero without output when no tool is given.
+Each skill that writes a trailer SHALL ship a script that prints the trailer lines for a given tool and an optional model, and nothing else. The writer SHALL append the script's output unchanged as the last lines of the content. The script SHALL print `Co-Authored-By` first and `AI-Assisted-By` second, SHALL omit the second line when neither an explicit model nor the Pi runtime fallback supplies one, and SHALL exit non-zero without output when no tool is given.
 
 #### Scenario: Tool and model are given
 - **WHEN** the script is run with tool `Claude Code` and model `Claude Opus 5.5`
 - **THEN** it prints exactly `Co-Authored-By: Claude Code <noreply@anthropic.com>` and `AI-Assisted-By: Claude Opus 5.5`
 
 #### Scenario: Model is not given
-- **WHEN** the script is run with tool `Codex` and no model
+- **WHEN** the script is run outside Pi with tool `Codex` and no model
 - **THEN** it prints only `Co-Authored-By: Codex <noreply@openai.com>`
 
 #### Scenario: Tool is not given
@@ -44,7 +44,7 @@ The tool and the model in a trailer SHALL be those of the agent session that per
 ## MODIFIED Requirements
 
 ### Requirement: Agent-written content ends with the default two-line trailer
-New commit messages, Issue bodies and comments, and pull request descriptions and replies that an agent composes or posts SHALL end with `Co-Authored-By: <tool> <email>` followed by `AI-Assisted-By: <model>`. The tool and the model are those of the agent writing now. Issue and pull request posts SHALL place the trailer as the last block of the post without a heading.
+New commit messages, Issue bodies and comments, and pull request descriptions and replies that an agent composes or posts SHALL end with the bundled script’s `Co-Authored-By` line and any `AI-Assisted-By` line, in that order. The tool and the model are those of the agent writing now. Issue and pull request posts SHALL place the trailer as the last block of the post without a heading.
 
 #### Scenario: Claude Code posts an Issue comment
 - **WHEN** a Claude Code session running `Claude Opus 5.5` adds an Issue comment

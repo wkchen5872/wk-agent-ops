@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+    printf 'Usage: trailer --tool <tool> [--model <model>]\n' >&2
+    exit 1
+}
+
+tool=''
+unset model
+while (( $# > 0 )); do
+    [[ $# -ge 2 && $2 != --* && $2 != *[$'\r\n']* ]] || usage
+    case "$1" in
+        --tool) tool="$2" ;;
+        --model) model="$2" ;;
+        *) usage ;;
+    esac
+    shift 2
+done
+[[ -n "$tool" ]] || usage
+
+if [[ ${PI_CODING_AGENT:-} == true ]]; then
+    model="${model-${PI_MODEL:-}}"
+fi
+[[ ${model:-} != *[$'\r\n']* ]] || usage
+
+case "$tool" in
+    [Cc][Ll][Aa][Uu][Dd][Ee]" "[Cc][Oo][Dd][Ee]) tool='Claude Code <noreply@anthropic.com>' ;;
+    [Cc][Oo][Dd][Ee][Xx]) tool='Codex <noreply@openai.com>' ;;
+esac
+
+printf 'Co-Authored-By: %s\n' "$tool"
+if [[ -n "${model:-}" ]]; then
+    printf 'AI-Assisted-By: %s\n' "$model"
+fi

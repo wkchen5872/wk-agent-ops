@@ -3,7 +3,7 @@ type: Playbook
 title: GitHub Issue 操作指南
 description: 使用 repo-issue 技能建立、更新或關閉 GitHub Issue 來追蹤工作，並以 Issue 作為工作佇列（找下一張、認領、放棄、分流、相依）。
 tags: [skills, github, issue, handoff]
-generated: { by: codex/GPT-5, at: 2026-12-01T08:58:21+08:00 }
+generated: { by: codex/GPT-6, at: 2026-12-02T12:27:15+08:00 }
 sources:
   - id: issue-close-source
     resource: /template/common/skills/repo-issue/references/tool-gh.md
@@ -116,7 +116,9 @@ assignee（有人在做）、GitHub 原生的 blocked-by 相依（被擋住）�
    - 從 `git remote` 推斷目標 repository（如 `owner/repo`），無法確定時先問你；依順序選定工具並確認它能做這個操作。
    - 檢查是否已經存在同一筆工作的 Issue。
    - 產出包含：`## Goal`（目標）、`## Acceptance criteria`（驗收標準）、有內容時的 `## References`（已確認的 Change 寫成 `- OpenSpec change: <id>`）與 `## Dependencies`（依賴與解除條件）、`## Next actions`（下一步）的標準主文。
-   - Agent 發文的最後一段是兩行署名 trailer（`Co-Authored-By: <工具> <email>`、`AI-Assisted-By: <model>`），沒有標題，也不記錄 Session ID；人類直接發文沒有 trailer。
+   - 發文的 agent 用自己的工具與寫入當下已知的模型呼叫 Skill 的 `scripts/trailer`，把輸出原樣放在貼文結尾。
+     署名沒有標題，也不含 Session ID。委派時由受委派的 agent 署名，收到的舊署名換成自己的。
+     模型仍未知時只留工具署名，並回報省略模型行。人類直接發文沒有 trailer。[署名腳本用法](git-commit-writer.md#產生署名-trailer)
    - 建立完成後回讀並回報 Issue 網址（例如 `#15`）。
 
 ### 情境 2：回報工作進度或回覆 Issue (`update`)

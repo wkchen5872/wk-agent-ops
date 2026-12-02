@@ -178,16 +178,12 @@ diff template/common/.claude/agents/my-agent.md \
 
 ## 署名原則（後續開發必須維持）
 
-Commit 的署名只記錄**實際執行這次 commit 的 agent**：
+Commit、Issue 與 PR 的署名只記錄**實際執行寫入的 agent**。委派時記錄受委派 agent 自己的工具與 model。
 
-- `Co-Authored-By` 寫執行當下的 agent 工具，`AI-Assisted-By` 寫執行當下的 model。
-- 由 subagent 執行時，記錄的是該 subagent 自己的工具與 model，不是呼叫端（root session）的。
-- 不使用 `Committed-By`；不另外加任何一行來區分「委派者」與「執行者」。
-- 署名規則（`attribution-trailers` 區塊）由 `git-commit-writer`、`repo-issue`、`repo-pr` 共用，不各自分岔。
-
-> 現況尚未符合：下方 `git-commit-writer-agent` 與「Skill 與 Agent 邏輯一致性」仍描述舊行為
-> （`AI-Assisted-By` 取 root session 的 model、委派時加 `Committed-By`）。新的設計與變更以本節為準，
-> 舊敘述在對應的 OpenSpec change 實作時一併更新。
+- `git-commit-writer`、`repo-issue`、`repo-pr` 各附相同的 `scripts/trailer`。執行時用 `--tool` 傳入自己的工具，用 `--model` 傳入寫入當下已知的 model，再把輸出原樣接在結尾。
+- 使用寫入時已知的模型名稱或 ID。沒有較新的模型資訊時，可用啟動器告知的自身模型。Agent 定義中的別名不能作為模型 ID。
+- 未傳 `--model` 且 `PI_CODING_AGENT=true` 時，腳本原樣讀取該 session 的 `PI_MODEL`。模型仍未知時只留下工具署名，並回報省略 `AI-Assisted-By`。
+- 不使用 `Committed-By`。
 
 ---
 
@@ -209,19 +205,7 @@ Codex 版本：`.codex/agents/git-commit-writer-agent.toml`（`gpt-5.6-luna`、m
 - 支援 openspec 上下文（有 change 時加 scope）
 - 以輕量模型（如 Claude Haiku）執行，兼顧效能與費用
 - 不需要確認，直接執行
-- 自動以當下可確認的協作模型作為 `AI-Assisted-By`；接受 `GPT-5`、`GPT-5.6`、`GPT-6`
-  等名稱，不補猜變體。完全未知時省略該 trailer 並回報，不阻擋 commit
-- Pi：在 Pi root session（`PI_CODING_AGENT=true` 且沒有 `PI_SUBAGENT_PARENT_SESSION`）中，可攜 Skill
-  讀 commit 當下的 `PI_MODEL` 原樣記錄模型 ID，trailer 為 `Co-Authored-By: Pi`（無 email）；
-  Pi subagent 與其他工具不使用 `PI_MODEL` 作為 root 模型，provider-native agent 定義不變
-- 署名：commit、Issue、PR 共用同一份 trailer 規則（三個 skill 的 `attribution-trailers` 區塊逐位元相同）。預設兩行
-  `Co-Authored-By: <工具> <email>`、`AI-Assisted-By: <model>`；repo 可用自己維護的 `docs/agent-trailers.md`
-  覆寫（只能調整行序、決定帶不帶 email、加固定文字行；不合格時退回預設並回報，不阻擋 commit）。順序為
-  `Refs:` → 署名各行 → `Committed-By`（僅委派）
-- 委派紀錄：本 agent（Claude、Codex）一律在署名最後一行之後加 `Committed-By: git-commit-writer-agent (<model>)`，
-  model 取自自己的 runtime（Claude 用完整 model ID，不用別名 `haiku`；Codex 可退回定義檔的 `model`），不取自
-  caller 的 `assisting_model`；不知道時只寫名稱並回報。可攜 Skill 只在 Pi subagent 加
-  `Committed-By: git-commit-writer (<PI_MODEL>)`，root 自己提交時不加
+- 提交時以自己的工具與當下已知的 model 呼叫 `git-commit-writer` 的 `scripts/trailer`，將輸出放在已確認的 `Refs:` 之後。
 - 選填 `subject`：caller 傳入時原樣作為標題（交接迴圈實作者用來保留 `feat(<change>): …`／`fix(<change>): address <review-id>`）；
   空字串或超過 72 字元時回報並改用自動產生的標題
 - Archive guard：若傳入 `archive_path`，在 commit 前驗證目錄存在；archive 未完成則停止
@@ -282,12 +266,12 @@ trailer、從不新增；reply 新增 Review、Changes、進度或 Closure 回�
 先發布 Closure，再不 merge 地只關閉該 PR，關聯 Issue 保持原狀。只有 create 會寫 Git。
 貼文沒有 Handoff 與 Author 區塊：已確認的 Change 寫成 References 的 `- OpenSpec change: <id>`，直接處理的
 Issue 寫 `- Refs #N`——PR 說明在資格成立時（完成全部範圍的證據、合併後不需再驗收、base 是預設分支等七項）改寫
-`- Closes #N`，合併時由平台關票，create 與 update 用同一套判斷、依據記在 Verification；commit、Issue 貼文與回覆仍只用 `Refs`——依賴寫在 Dependencies；Agent 貼文結尾是兩行 trailer（與 commit 共用規則，可被 repo 的
-`docs/agent-trailers.md` 覆寫），不記錄 Session ID；人類直接發文沒有 trailer。舊貼文的 Handoff 與 Author 照原樣
-讀取，不改寫。Work Item 只是本機素材，不寫進貼文。
+`- Closes #N`，合併時由平台關票，create 與 update 用同一套判斷、依據記在 Verification；commit、Issue 貼文與回覆仍只用 `Refs`。
+依賴寫在 Dependencies。Agent 的新貼文以該 Skill 的 `scripts/trailer` 輸出結尾，記錄寫入者自己的工具與已知 model，
+不含 Session ID。人類直接發文沒有 trailer。舊貼文的 Handoff 與 Author 照原樣讀取。Work Item 只是本機素材，不寫進貼文。
 
 - 每個入口 Skill 自足：`repo-issue`、`repo-pr` 各自持有範本、共同外框（兩份逐位元相同，
-  測試會比對）、署名 trailer（與 `git-commit-writer` 三份相同）、關聯寫法、Closure 與寫入前核對；`repo-pr` 另有
+  測試會比對）、`scripts/trailer`（與 `git-commit-writer` 的副本逐位元相同）、關聯寫法、Closure 與寫入前核對；`repo-pr` 另有
   `references/approval-records.md` 管批准紀錄；審查識別規則在 `repo-pr`、`change-design-review` 與
   `change-impl-review` 各一份相同的區塊，兩個審查 skill 另有一段逐位元相同的共用區塊（`review-common`）。各 Skill 的 `references/examples.md` 示範同一件工作的完整生命週期。
 - managed `docs/repo-handoff.md` 只是整合說明：開發流程的各階段在哪些時點接上 GitHub、呼叫
@@ -311,13 +295,13 @@ Issue 寫 `- Refs #N`——PR 說明在資格成立時（完成全部範圍的�
 
 **位置：** `template/common/skills/agent-handoff/`
 
-**用途：** 交接迴圈中每個 Agent 結束一輪時，以 `handoff-write` 寫入 `.agent-handoff/<change-id>/NN-<role>.yaml` 交件單。角色 prompt 的 `{author}` 只告知啟動時的工具與範本 model，貼文署名依所用 skill 的 trailer 規則；
+**用途：** 交接迴圈中每個 Agent 結束一輪時，以 `handoff-write` 寫入 `.agent-handoff/<change-id>/NN-<role>.yaml` 交件單。角色 prompt 的 `{author}` 提供啟動時的工具與範本 model。角色只有在沒有較新模型資訊時才使用該啟動模型，並依所用 Skill 的規則署名。
 `handoff-author` 已不再提供（已安裝的舊副本保留但不再被呼叫）。runtime（`scripts/handoff/install.sh`）與專案
 skill（`scripts/skills/install.sh`）要一起升級，專案 installer 偵測到 runtime 過舊或有進行中的迴圈時會警告。迴圈本身（`handoff-start`／`handoff-role`／`handoff-finish`／`handoff-cleanup`／`handoff-doctor`）在 `scripts/handoff/`，為選用，支援 `xirp`、`herdr`（Terminal UI agent session manager）與 `herdr-app`（Herdr 桌面 app）三種宿主，見 `scripts/handoff/README.md`。
 收尾角色執行本機的 `openspec-commit`，先提交封存，再依文件變更另行提交。走完寫 `finish/done`，停下寫 `finish/blocked` 並交代停點。PR 與 Issue 操作另依授權使用對應 Skill。
 
-`repo-pr-agent`、`repo-issue-agent`（Claude `.md` 與 Codex `.toml`）讓呼叫端 Session 把 PR／Issue 文案與寫入委派給較輕量的模型；仍遵循對應 Skill，以呼叫端提供的 `tool` 與 `model` 寫 trailer，
-不加自己的任何紀錄；缺 `tool` 不寫入，缺 `model` 省略 model 行並回報。
+`repo-pr-agent`、`repo-issue-agent`（Claude `.md` 與 Codex `.toml`）可代為撰寫及發出 PR／Issue 貼文。
+兩者遵循對應 Skill，以自己的工具與寫入當下已知的 model 產生署名。收到已帶 trailer 的內容時，換成自己的署名，只留一組。
 
 ### testland/qa mutation runner + survivor triage
 
@@ -382,17 +366,8 @@ Skill 和 Agent 應該遵循相同的邏輯和步驟，差異只在：
 
 例：`git-commit-writer`
 
-- Skill 中：「Step 6 — Execute」以執行工具寫入 `Co-Authored-By`，已驗證的
-  Codex／Claude Code mapping 才附 provider email；未知 mapping 保留 name-only trailer。
-- Skill 與 Agent 都在下一行寫入 `AI-Assisted-By: <current root-session model>`；
-  優先沿用使用者提供的名稱，否則使用 root session 可確認的模型名稱；
-  不要求完整 variant；完全未知時省略模型 trailer 並回報；
-  接手既有變更或只負責提交的 root session 也記錄當下已知模型，不追查原始實作者；
-  commit-only subagent 必須沿用 caller 傳來的 root-session 模型，不可改填自己的模型；
-  另外加一行 `Committed-By: <agent 名稱> (<自己的 model>)` 記錄自己（GitHub 委派貼文不記錄委派 agent），
-  root 自己執行時不加；
-  此 attribution metadata 不得覆寫 agent 自身的 runtime model 或 reasoning effort。
-- 兩者在 Step 5 均加入 archive guard：archive 目錄不存在則停止
+- Skill 與 Agent 都用 `git-commit-writer` 的 `scripts/trailer` 為實際提交者署名，並把輸出放在 commit 訊息結尾。
+- 兩者都在 commit 前確認傳入的 archive 目錄存在。
 
 ---
 

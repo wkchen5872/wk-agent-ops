@@ -38,7 +38,7 @@
 
 - `attribution-trailers`: 署名由隨附腳本產生；記錄執行寫入的 agent；移除覆寫機制的七條需求；一致性檢查的對象改為腳本。
 - `git-commit-writer`: 移除身分輸入、Pi root／subagent 區分與 `Committed-By` 的需求；署名改為執行者自己。
-- `openspec-commit`: commit 步驟不再解析或傳遞工具與 model；移除對應的兩條需求。
+- `openspec-commit`: commit 步驟不再解析或傳遞工具與 model；移除 coordinator 的署名解析需求。
 - `github-pr`: 委派的 PR 操作記錄執行貼文的 agent；`create` 的 commit 不再有覆寫與 `Committed-By`。
 - `github-issue`: 委派的 Issue 操作記錄執行貼文的 agent。
 - `github-change-handoff`: 貼文的來源紀錄由「root session 的 model」改為「貼文 agent 的 model」。

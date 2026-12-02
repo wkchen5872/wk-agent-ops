@@ -261,21 +261,10 @@ Co-Authored-By: Codex <noreply@openai.com>
 AI-Assisted-By: gpt-6.1-sol
 ```
 
-## 人類、未知 model 與覆寫範本
+## 人類與未知 model
 
-人類直接發布的回覆沒有 trailer；Agent 只幫忙檢查格式時仍算人類直接發布。Agent 無法確認 model 時只寫
-`Co-Authored-By` 一行。repository 有合格的 `docs/agent-trailers.md`（例如兩行署名加 `Team: platform`）時，
-說明與回覆依範本的順序結尾：
-
-```markdown
-## Next actions
-
-Reviewer 對 `c4d5e6f` 複審。
-
-Co-Authored-By: Claude Code <noreply@anthropic.com>
-AI-Assisted-By: Claude Opus 5.5
-Team: platform
-```
+人類直接發布的回覆沒有 trailer。Agent 發布時使用自己的工具與 model，並將腳本輸出接在結尾。
+Agent 無法確認 model 時，腳本只產生 `Co-Authored-By`，發布者在操作回報說明省略的行。
 
 ## 結案讀回與部分失敗
 
@@ -284,7 +273,7 @@ Team: platform
 - PR close 成功並回讀 CLOSED，回報摘要 URL 與實際狀態。Issue 仍維持原狀。
 - close 遭拒或結果不明，回報摘要已確認、PR 狀態未確認或仍為 OPEN，查清楚後再接續。
 - 目標已 MERGED，保留實際狀態。若使用者要求補摘要，記錄已合併的證據，不再次 close。
-- 模型未知時省略 `AI-Assisted-By`，回報省略的行；覆寫範本不合格時回報原因並改用預設兩行。
+- 模型未知時省略 `AI-Assisted-By`，回報省略的行。
 
 ## 關聯的其他寫法
 

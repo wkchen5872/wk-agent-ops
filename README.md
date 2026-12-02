@@ -117,7 +117,7 @@ opsx-branch <change-id>              以自選工具開啟 Session／Worktree
 | `.agents/skills/openspec-commit/` | 跨 Provider 的 `openspec-commit` skill |
 | `.claude/commands/opsx/commit.md` | `/opsx:commit` slash command |
 | `.agents/workflows/opsx-commit.md` | Agent workflow |
-| `.claude/agents/git-commit-writer-agent.md` | `@"git-commit-writer-agent"` — 自動產生 Conventional Commits；委派提交會加上 `Committed-By` |
+| `.claude/agents/git-commit-writer-agent.md` | `@"git-commit-writer-agent"` — 產生 Conventional Commit，並以實際提交的 agent 署名 |
 | `.claude/skills/git-commit-writer/` | `/git-commit-writer` skill |
 | `.claude/agents/doc-updater-agent.md` | `@"doc-updater-agent"` — 依指定的 change、branch 或 commit range 更新說明文件 |
 | `.claude/skills/doc-updater/` | `/doc-updater` skill |
@@ -135,7 +135,7 @@ opsx-branch <change-id>              以自選工具開啟 Session／Worktree
 | `.claude/skills/change-impl-review/`、`.agents/skills/change-impl-review/` | 實作審查 skill：OpenSpec 驗收與程式碼品質（含報告範例、檢查清單與流程圖） |
 | `.agents/skills/repo-issue/`、`.agents/skills/repo-pr/` | 同兩個入口的跨 Provider 副本 |
 | `.claude/skills/agent-handoff/`、`.agents/skills/agent-handoff/` | 交接單 Skill 與 `handoff-write` 腳本（交接迴圈用，支援 Xirp、Herdr TUI 與 Herdr 桌面 app） |
-| `.claude/agents/repo-pr-agent.md`、`.claude/agents/repo-issue-agent.md` | 代呼叫端執行一次 PR／Issue 操作的專用 Agent（Claude Sonnet）；以呼叫端提供的 `tool` 與 `model` 寫 trailer，不加自己的紀錄 |
+| `.claude/agents/repo-pr-agent.md`、`.claude/agents/repo-issue-agent.md` | 執行一次 PR／Issue 操作的專用 Agent（Claude Sonnet）。發文時以自己的工具與已知模型署名 |
 | `.codex/agents/repo-pr-agent.toml`、`.codex/agents/repo-issue-agent.toml` | 同兩個 Agent 的 Codex 版本（`gpt-5.6-terra`、medium） |
 | `.gitignore` 的 `/.agent-handoff/`、主 worktree 的 `.agent-handoff/roles.yaml` | 交件單不進 Git；角色範本只在缺少時建立，不覆寫 |
 | `.claude/rules/repo-handoff.md`、`.agents/rules/repo-handoff.md` | 指向 GitHub 入口 Skill 的 Provider 原生載入入口與鏡像 |
@@ -173,10 +173,11 @@ create 會做開 PR 需要的檢查、只含本次工作的 commit 與正常 pus
 reply 新增審查、修正、進度或 Closure 回覆、close 先發布 Closure 再不 merge 地只關閉該 PR，
 它處理的 Issue 由 `repo-issue close` 另行結案。每則內容是依用途撰寫的正文與 Next actions；已確認的
 Change 寫成 References 的 `- OpenSpec change: <id>`，PR 直接處理的 Issue 寫 `- Refs #N`，依賴寫在
-Dependencies。Agent 參與時最後一段是兩行署名 trailer（`Co-Authored-By: <工具> <email>`、`AI-Assisted-By: <model>`，
-與 commit 共用同一份規則），不記錄 Session ID；人類直接發文沒有 trailer；Work Item 不寫進貼文。repo 可用自己維護的
-`docs/agent-trailers.md` 調整署名（只能改行序、決定帶不帶 email、加固定文字行）。舊貼文的 Handoff 與 Author
-區塊照原樣保留與讀取，不轉換格式。兩個入口各自持有範本、關聯寫法、署名規則與寫入前核對，執行時不需要另讀
+Dependencies。Agent 的新貼文以 Skill 隨附的 `scripts/trailer` 輸出結尾，記錄實際寫入者的工具與已知模型。
+模型仍未知時只留工具署名。署名與 commit 採用同一格式，不含 Session ID。人類直接發文沒有 trailer，
+Work Item 只是本機素材。舊貼文的 Handoff 與 Author 區塊照原樣讀取。[署名腳本用法](docs/skills/git-commit-writer.md#產生署名-trailer)
+
+兩個入口各自持有範本、關聯寫法、署名腳本與寫入前核對，執行時不需要另讀
 其他文件；managed 的 [`docs/repo-handoff.md`](docs/repo-handoff.md) 只說明開發流程在哪些時點接上
 GitHub，是否可以開始實作見 [`docs/openspec-workflow.md`](docs/openspec-workflow.md)。GitHub 操作使用當下
 可用且已配置的 `gh` 或 GitHub MCP。只有 `repo-pr create` 會 commit 與 push，且不 force、
@@ -223,9 +224,9 @@ hook 不用模型、不輪詢、不寫 GitHub。Xirp 是預設 host；也可在 
 - 審查 pass 後預設通知你執行 `handoff-finish`；`finish.trigger: auto` 時由 hook 直接開收尾。
 - 收尾完成後以 `handoff-cleanup` 一次刪除迴圈的 Session 與 worktree；交件單與報告先搬到主 worktree 的 `.agent-handoff/archive/`，分支保留到合併。
 - 收尾受阻時，Change 未封存且工作區乾淨才可用 `handoff-finish` 重試。Change 已封存時手動補完，各 worktree 乾淨後以 `handoff-cleanup <change-id> --abandon` 結束。
-- 範本的 `{author}` 告知角色啟動時的工具與範本 model，貼文署名依所用 skill 的 trailer 規則；`handoff-author` 已不再提供，
-  全新安裝不會有它，既有 repo 的舊副本保留但不再被呼叫。runtime（`scripts/handoff/install.sh`）與專案 skill
-  （`scripts/skills/install.sh`）要一起升級，先完成或結束進行中的迴圈。收尾設定的升級步驟見 [Upgrade finish settings](scripts/handoff/README.md#upgrade-finish-settings)。
+- 範本的 `{author}` 提供啟動資訊。角色只有在沒有較新模型資訊時才使用啟動器提供的模型，並依所用 Skill 的規則署名。
+- `handoff-author` 已不再提供。既有 repo 的舊副本會保留，現行流程使用 `handoff-write`。
+- 更新收尾設定前先完成或結束進行中的迴圈，再更新 runtime 與專案 Skill。[收尾設定升級步驟](scripts/handoff/README.md#upgrade-finish-settings)
 - Codex 角色可設定 `profile`。選用 `profile: handoff-net` 時，該角色使用具網路存取權的 `workspace-write` 沙盒。若設定檔不存在，`scripts/handoff/install.sh` 會建立 `~/.codex/handoff-net.config.toml`。
 - 每輪退回由 hook 把報告路徑轉給實作者；達 `max_rounds`（預設 3）時停下找你。
 - `change-impl-review` 在迴圈中把報告存到 `.agent-handoff/<change-id>/reviews/` 並寫交件單，不讀取也不發布到 PR，不自行通知實作者。從 `change-review` 升級時，把 `roles.example.yaml` 的審查 prompt 整行覆蓋到 `roles.yaml`：Codex 原樣；Claude Code 把開頭的 `$` 改成 `/`；Pi 用註解中的 `/skill:` 行，去掉 `# ` 並保留兩格縮排。只改名稱會缺報告目錄與 `{report}`，安裝程式會警告；步驟見 [scripts/handoff/README.md](scripts/handoff/README.md)。

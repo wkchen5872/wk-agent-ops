@@ -93,11 +93,12 @@ fall back to whatever `/model` last saved as the tool's default.
 | `herdr_session` | The herdr session for herdr roles started outside herdr (default: herdr's default session) |
 
 Prompt placeholders: `{change}`, `{head}`, `{round}`, `{report}`, `{handoff_write}`, `{author}`.
-`{author}` tells the agent the tool and the template model it was launched with, and that its GitHub
-replies and reports end with the attribution trailer its skill defines. Agents cannot ask Xirp from
-inside a sandbox, so the model comes from the template; it is launch information only, and a role
-that knows its model changed writes the current one. A repository's `docs/agent-trailers.md`
-override applies inside a loop exactly as outside it.
+`{author}` tells the agent which tool and template model the launcher used. It asks the agent to
+follow its skill's trailer rules for GitHub replies and reports. The agent performing the write
+uses its own tool and the model it knows at write time. The launcher-stated model is a fallback
+while the session has no newer model information. For GitHub replies, the posting skill supplies
+`scripts/trailer`. If the model remains unknown, the agent reports the omission and posts with
+the tool line alone. [Trailer script usage](../../docs/skills/git-commit-writer.md#產生署名-trailer)
 Claude Code calls skills as `/skill`, Codex as `$skill`, Pi as `/skill:<name>`. Session names default to
 `<tool> - <impl|review|finish> - <change-id>`.
 
@@ -106,8 +107,8 @@ The example implement prompt commits each round through the `git-commit-writer` 
 and passes the round's title as `subject`: `feat({change}): <摘要>` first, `fix({change}): address <review-id>`
 after a review. When `handoff-start --impl` switches the implementer to another tool, the leading skill
 call and any later `git-commit-writer` call switch with it (for example `/git-commit-writer` becomes
-`$git-commit-writer`); other words such as `/tmp` or `$branch` stay as written. That keeps the commit trailers in the skill's format (`Co-Authored-By: <tool>` plus
-`AI-Assisted-By: <model>`) instead of the tool's built-in trailer. The installer creates `roles.yaml`
+`$git-commit-writer`); other words such as `/tmp` or `$branch` stay as written. The skill's
+`scripts/trailer` supplies the commit trailer for the agent that makes the commit. The installer creates `roles.yaml`
 only when it is missing and never overwrites it, so an existing file keeps its old prompt. To update it,
 copy the `implement:` `prompt:` line from `.agents/skills/agent-handoff/roles.example.yaml` (or
 `.claude/skills/agent-handoff/roles.example.yaml`) into your `roles.yaml`, or replace its "本機 commit"

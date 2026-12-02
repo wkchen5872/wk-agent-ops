@@ -3,7 +3,7 @@ type: Playbook
 title: Agent Handoff 交接迴圈指南
 description: 使用 handoff-start、handoff-role、handoff-finish、handoff-cleanup 與 handoff-doctor 協調多 Agent 自動化實作、審查與收尾。
 tags: [skills, handoff, workflow, xirp, herdr, herdr-app, agents, notify]
-generated: { by: codex/GPT-6, at: 2026-12-01T23:25:53+08:00 }
+generated: { by: codex/GPT-6, at: 2026-12-02T12:27:15+08:00 }
 sources:
   - id: handoff-scripts
     resource: /scripts/handoff/README.md
@@ -178,7 +178,8 @@ Installer 只在 `.agent-handoff/roles.yaml` 不存在時建立範本，不會�
 > Pi 用註解中的 `/skill:` 行，去掉 `# ` 並保留兩格縮排（不去掉時 `handoff-doctor` 會回報 `review template is missing: prompt`）。安裝程式在審查範本仍呼叫
 > `change-review`，或呼叫 `change-impl-review` 卻缺這三項時會警告，不會修改檔案。
 - `{handoff_write}`：寫入交件單的相對腳本路徑
-- `{author}`：一句話告知角色啟動時的工具與範本 model（只是啟動資訊，寫入時以當下所知的 model 為準），並要求 GitHub 回覆與報告的結尾依所用 skill 的 trailer 規則寫署名；不含 Session ID
+- `{author}` 提供角色啟動時的工具與範本 model，並要求 GitHub 回覆和報告依所用 Skill 規則署名。
+  角色使用寫入當下已知的模型，只有在沒有較新模型資訊時才使用啟動器提供的模型。
 
 ---
 
@@ -574,11 +575,14 @@ author:
   session_id: 9a8b7c6d...
 ```
 
-### 2. 貼文署名不再由腳本產生
+### 2. 貼文署名
 
-`handoff-author` 已不再提供：貼文不記錄 Session ID，角色依所用 skill 的「Attribution trailer」自己寫兩行署名
-（repo 有 `docs/agent-trailers.md` 時依範本）。已安裝 repo 裡的舊副本不會被刪除，但沒有流程會呼叫它。
-runtime 與專案 skill 要一起升級；升級順序、不支援的狀態與 installer 警告見 `scripts/handoff/README.md`。
+發出 Issue 或 PR 貼文的 agent 以自己的工具與當下已知的模型呼叫對應 Skill 的
+`scripts/trailer`，將輸出原樣接在貼文結尾。模型仍未知時只留工具署名，並回報省略模型行。
+[署名腳本用法](git-commit-writer.md#產生署名-trailer)
+
+`handoff-author` 已退役。交接迴圈的升級順序和 installer 警告見
+[Agent Handoff Loop Scripts](../../scripts/handoff/README.md)。
 
 ### 3. Pi 角色的 `agent` 區塊
 

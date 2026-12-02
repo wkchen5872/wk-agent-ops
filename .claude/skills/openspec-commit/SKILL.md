@@ -117,47 +117,6 @@ state and what the user needs to verify before committing it.
 
 ## Step 4 — Commit the archive
 
-Resolve the attribution pair now, immediately before commit delegation:
-
-```text
-tool_name=<executing agent tool>
-assisting_model=<current root-session model>
-```
-
-Use the agent tool that owns the root session (`Codex`, `Claude Code`,
-`Antigravity`, or `Pi`), not an outer host surface. Record the most specific model name
-actually known for the current root session. Accept `GPT-5`, `GPT-5.6`, or `GPT-6`; do not invent
-a variant, version, or context size. Preserve a user-supplied name for this work
-verbatim when it describes the current collaboration; otherwise use the current runtime model name automatically.
-This records current collaboration, not original code authorship. Pre-existing
-changes, another implementation session, or a commit-only root session MUST NOT
-cause omission of a known current model. After a root model switch, use the
-currently known model rather than a stale name from before the switch.
-You MUST NOT ask the user to repeat it or provide a more precise name to commit.
-Reuse confirmed attribution for later commits in the same session while the
-root model remains unchanged.
-
-Provider-native documentation and commit subagents MUST NOT replace or make the root-session attribution ambiguous.
-Tool names are not model names. Only if the current root-session model is unknown, omit
-`assisting_model` from the handoff and report the omitted `AI-Assisted-By` trailer;
-do not block the commit. A known `GPT-5` MUST be recorded, not omitted.
-MUST NOT parse session logs or use private transcript formats.
-MUST NOT use documentation lookup, environment variables, or Git history to
-infer a model name that is not available in the current context.
-
-Pi publishes its model as runtime state instead of stating it in the prompt. In
-a Pi root session — `PI_CODING_AGENT=true` with no `PI_SUBAGENT_PARENT_SESSION` —
-the tool is `Pi`; unless the user supplied a model, read `PI_MODEL` at commit time
-and record its value verbatim as the model ID, without the provider. That value is
-the model available in the current context, not an inference.
-An empty `PI_MODEL` counts as an unknown model. In a Pi subagent, `PI_MODEL` is the subagent's own model and MUST NOT be used
-as root-session attribution. Claude Code, Codex, Antigravity, and every other tool
-MUST NOT use `PI_MODEL` even when it is present in the environment.
-
-`assisting_model` is Git attribution metadata only, at the available precision.
-It MUST NOT be used as a subagent spawn model or reasoning-effort override.
-This workflow MUST NOT request or require `assisting_model` before archive.
-
 Collect the GitHub Issues and PRs this Change directly addresses, as far as
 they are already confirmed: the PR already confirmed as directly associated with this Change; in a post already
 read, the References lines `- OpenSpec change: <id>` (an Issue that names this
@@ -172,15 +131,12 @@ user says it also fixes that dependency); otherwise leave them out, along with c
 When nothing is confirmed, omit the field and distinguish unknown associations
 from a known absence. Make no GitHub lookup. Confirmed URLs can be reused offline.
 
-Pass the same exact archive context plus the tool, optional model, and any
-confirmed references as task input (omit `assisting_model` when unknown and
-`github_references` when none is confirmed):
+Pass the same exact archive context and any confirmed references as task input
+(omit `github_references` when none is confirmed):
 
 ```text
 change_id=<selected change_id>
 archive_path=<exact archive_path>
-tool_name=<executing agent tool>
-assisting_model=<current root-session model>
 commit_repository=<host/owner/repo of this checkout, when confirmed>
 github_references=<url=<Issue or PR URL> evidence=<how it was confirmed>, ...>
 ```
@@ -198,8 +154,7 @@ Never amend or recreate an existing commit to add a later reference.
 
 Claude Code and Codex MUST NOT silently fall back to the portable skill. If the
 required subagent is unavailable, stop and report the missing provider
-configuration. The commit-only agent must preserve `assisting_model`; it MUST
-NOT replace the current root-session model with its own model.
+configuration. The writer generates attribution for its own tool and model.
 
 For Claude Code and Codex, invoke the exact custom agent name only. Do not pass a spawn `model` or `reasoning_effort`; the provider-native agent configuration
 owns those runtime settings.
@@ -258,7 +213,7 @@ them.
 ## Step 6 — Commit the documentation
 
 Use the same writer route and task inputs as in Step 4, including the exact
-archive context, attribution and confirmed references. Let the writer stage
+archive context and confirmed references. Let the writer stage
 and commit the changes. Record the documentation commit's SHA or, if the
 writer fails, report what remains in the worktree for the user to review and
 commit.
@@ -270,7 +225,7 @@ path and spec sync outcome with warnings, archive commit, documentation scope
 and outcome, and documentation commit. After the final attempted step, run
 `git show --name-status --format= <sha>` from the repository root for each
 commit created. List every complete repo-relative path under its commit SHA.
-Include both paths for a rename.
+Include both paths for a rename. Relay any model-line omission the writer reported.
 
 If a step stops, keep the evidence from completed steps and name the stopped
 step, its reason, later steps not performed, and the remaining manual actions.

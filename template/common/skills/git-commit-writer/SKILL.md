@@ -5,7 +5,7 @@ description: >
   execute the commit. Uses explicit OpenSpec archive context when supplied and
   auto-detects context only for standalone use.
 license: MIT
-compatibility: "Requires git. Optional: openspec CLI."
+compatibility: "Requires Bash and git. Optional: openspec CLI."
 metadata:
   author: wkchen
   version: "1.8"
@@ -24,8 +24,6 @@ The caller may provide:
 ```text
 archive_path=<exact archived change directory>
 change_id=<OpenSpec change id without date prefix>
-tool_name=<executing agent tool>
-assisting_model=<current root-session model>
 commit_repository=<host/owner/repo of the repository being committed>
 github_references=<list of: url=<Issue or PR URL> evidence=<how it was confirmed>>
 subject=<optional caller-supplied subject line>
@@ -33,54 +31,6 @@ subject=<optional caller-supplied subject line>
 
 When archive_path and change_id are provided, use them directly. They are a
 pair: if only one is provided, stop and report the invalid input.
-
-`tool_name` identifies the collaborating tool, such as `Codex`, `Claude Code`, or `Pi`.
-`assisting_model` is optional. Record the most specific model name actually
-known for the current collaborating root session. Accept `GPT-5`, `GPT-5.6`, or `GPT-6`;
-do not invent a variant, version, or context size to make the name more precise.
-Preserve a user-supplied model name for this work verbatim; otherwise use the
-model name available in the current runtime context automatically.
-Apply the same rule to later standalone commits in that session while the root
-model remains unchanged. You MUST NOT ask the user to repeat it or provide a
-more precise model name just to commit.
-
-Provider-native documentation and commit subagents MUST NOT replace or make root-session attribution ambiguous.
-This records current collaboration, not original code authorship. Pre-existing
-changes, another implementation session, or a commit-only root session MUST NOT
-cause omission of a known current model. After a root model switch, use the
-currently known model; do not reuse a stale name from before the switch.
-Tool names such as `OpenAI Codex` are not model names. Only when no model name
-is known for the current root session, omit `AI-Assisted-By` and report the omission;
-do not block the commit. A known `GPT-5` MUST be recorded, not omitted.
-You MUST NOT guess attribution from environment variables, documentation,
-session logs, Git history, or the commit-only agent's identity.
-
-**Pi root-session exception.** In any Pi session, `tool_name` is `Pi` even when no
-caller supplied it, so the commit always carries `Co-Authored-By: Pi`.
-Pi does not state its model in the prompt; it
-publishes it as runtime state in each shell command. When this writer itself
-runs in a Pi root session — `PI_CODING_AGENT=true` with no `PI_SUBAGENT_PARENT_SESSION` —
-and neither the user nor the caller supplied a model, read `PI_MODEL` at commit time
-and record its value verbatim as the model ID, without the provider (for example
-`claude-opus-5-5`). This is not a guess, and it follows `/model` switches.
-An empty `PI_MODEL` counts as an unknown model. In a Pi subagent
-(`PI_SUBAGENT_PARENT_SESSION` is set), `PI_MODEL` is the subagent's own model and MUST NOT be used
-as root-session attribution: use the caller-supplied `assisting_model`, or omit
-and report. The exception belongs to Pi alone; Claude Code, Codex, Antigravity,
-and every other tool MUST NOT use `PI_MODEL` even when it is present in the environment.
-
-**Delegated commit record (Pi subagent only).** When this writer runs in a Pi
-subagent (`PI_SUBAGENT_PARENT_SESSION` is set), it is a delegated commit writer:
-after the root-session trailers add `Committed-By: git-commit-writer (<PI_MODEL>)`
-with the subagent's own `PI_MODEL`, never the caller's `assisting_model`. With an
-empty `PI_MODEL`, write `Committed-By: git-commit-writer` and report the omission;
-it never blocks the commit. A root-session commit MUST NOT add `Committed-By`:
-in Claude Code, Codex, Antigravity, or a Pi root session the trailers stay
-`Co-Authored-By` and the optional `AI-Assisted-By`.
-
-`assisting_model` is Git attribution metadata only. It identifies the known
-current root-session collaboration model, at the available precision.
-It MUST NOT select or override this writer's runtime model or reasoning effort.
 
 ### GitHub references
 
@@ -129,70 +79,15 @@ Format one line, `Refs: #19, #20`:
 <!-- attribution-trailers:start — keep identical in git-commit-writer, repo-issue, and repo-pr -->
 ### Attribution trailer
 
-Content an agent composes or posts — a commit message, an Issue body or comment,
-a PR description or reply — ends with the attribution trailer. By default it is
-two lines:
+Run `scripts/trailer` in this Skill's directory with `--tool` for your own tool and
+`--model` for your own model at write time. Use the full runtime ID for a model
+configured by alias. A launcher-stated model is a fallback when newer runtime
+information is unavailable. If your model is unknown or cannot be disclosed,
+omit `--model` (pass an empty value to suppress Pi's runtime fallback when
+disclosure is restricted). Report an omitted model line and continue.
+Append stdout unchanged as the final block without a heading. Keep only this
+write's attribution and exclude private metadata. Human-direct posts carry no trailer.
 
-```text
-Co-Authored-By: <tool> <email>
-AI-Assisted-By: <model>
-```
-
-- **Tool** — the tool writing now. Add an email only from this verified
-  mapping; every other tool, including Pi, is written by name alone, and an
-  address is never guessed:
-
-  | Tool | First line |
-  |---|---|
-  | `Codex` | `Co-Authored-By: Codex <noreply@openai.com>` |
-  | `Claude Code` | `Co-Authored-By: Claude Code <noreply@anthropic.com>` |
-  | any other (`Pi`, `Antigravity`, …) | `Co-Authored-By: <tool>` |
-
-- **Model** — the model the current root session knows when it writes, at the
-  precision it is known. A model the launcher stated when starting the session
-  counts as known only while the session has no later information about its
-  model; after a switch, write the current one. Unknown: omit the whole `AI-Assisted-By` line,
-  report the omission, and still complete the write.
-  Never write a tool name, a placeholder, or a model taken from source records,
-  history, or another agent.
-- Each write describes the session writing now and never accumulates earlier
-  rounds' attribution. The trailer carries no session identifier, posting-agent
-  line, role, machine alias, time, absolute local path, hostname, or credential.
-- Content a human writes and posts with no agent involved carries no trailer.
-  Content an agent composes or posts — even at a human's request — carries that
-  agent's trailer.
-
-**Repository override.** A repository may replace the default with
-`docs/agent-trailers.md`, a repository-owned, version-controlled Markdown file
-with exactly one fenced code block; that block is the template. Read the file as
-it is in the working tree the write is made from, uncommitted edits included.
-It applies only when the write targets that checkout's own repository — for a
-PR, when the base or the head is that repository. A write to another
-repository, or one made with no working tree of the target, uses the default;
-an override is never fetched over the network. The installer never creates or
-changes this file. No file: use the default and report nothing.
-
-The template is valid only when all of these hold:
-
-- exactly one `Co-Authored-By` line, whose value is `{tool} {email}` or `{tool}`;
-- exactly one `AI-Assisted-By` line, whose value is `{model}`;
-- every other line is literal `Key: value` text with no placeholder — `{tool}`,
-  `{email}`, and `{model}` are the only placeholders, filled as in the default;
-- no line uses a reserved key: `Committed-By`, `Refs`, `Closes`, `Fixes`, `Resolves`, `SESSION-ID`, `XIRP-SESSION-ID`, `Posted-By`;
-- no literal value contains an absolute local path, a hostname, a credential, or a session identifier,
-  or pairs a closing keyword (any form of close, fix, or resolve) with an Issue
-  or PR reference — `Note: Fixes #19` is invalid, `Team: platform fixes squad`
-  is not.
-
-Keys are compared without regard to letter case, as Git does: `refs: #33` is the
-reserved `Refs`, and `Co-Authored-By` with `co-authored-by` is a duplicate. So an
-override can only reorder the lines, keep or drop the email, and add literal
-lines; it never hard-codes the tool or model or brings back a removed field.
-
-An invalid or unreadable override falls back to the default and reports the reason; the
-writer still completes the write, and only the trailer changes — the target,
-content, references, and every other decision stay as they would be with no
-override file.
 <!-- attribution-trailers:end -->
 
 ---
@@ -213,13 +108,6 @@ fi
 
 Keep the verified pair as explicit context. Never replace an invalid explicit
 path with auto-detection. Do not resolve standalone context yet.
-
-### Attribution context
-
-Preserve supplied attribution values. For standalone use, identify the executing
-tool and resolve the optional model name using the rules above. A missing model
-name or variant is not a staging or commit gate. Never substitute a tool name
-for an unknown model.
 
 ---
 
@@ -332,18 +220,13 @@ Rules:
 
 ## Step 6 — Commit
 
-Build the attribution lines from "Attribution trailer" above, with `tool_name`
-as the tool and the model resolved under "Optional input" as the model. An
-unmapped tool stays `Co-Authored-By: <tool_name>` without an email; preserve the
-tool name and MUST NOT guess an address. When the current root-session model is
-known, follow it immediately with the model trailer:
+Generate the trailer using "Attribution trailer" above and save its output as `trailers`.
 
 ```bash
 git commit --cleanup=verbatim -m "<message>
 
 Refs: <references>
-<resolved Co-Authored-By trailer>
-AI-Assisted-By: <assisting_model>"
+$trailers"
 ```
 
 `--cleanup=verbatim` keeps the message byte for byte, so a supplied `subject` is
@@ -351,19 +234,6 @@ not trimmed; never add trailing blank lines or `#` comment lines to the message.
 
 Omit the `Refs:` line when no reference is confirmed — never write an empty
 value or a placeholder.
-
-With a valid repository override (see "Attribution trailer"), read from
-`docs/agent-trailers.md` in the working tree being committed, its lines replace
-the two default lines in the template's order. Trailer order: `Refs:` (when
-confirmed), the attribution lines, then `Committed-By` (delegated only, one
-line). A root-session commit adds no `Committed-By`. An invalid or unreadable
-template falls back to the default two lines with the reason in the result; an invalid override never blocks the commit.
-
-In a Pi subagent only, add `Committed-By: git-commit-writer (<PI_MODEL>)` as the
-last trailer, after the last attribution line (see "Delegated commit record").
-
-When the model is unknown, omit the entire `AI-Assisted-By` line, not an empty
-value or placeholder, and mention the omission in the result.
 
 If a pre-commit hook fails:
 

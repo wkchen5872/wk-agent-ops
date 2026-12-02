@@ -157,11 +157,11 @@ SHIM
   agents_ok=1
   for f in "$up/.claude/agents/repo-pr-agent.md" "$up/.claude/agents/repo-issue-agent.md" \
            "$up/.codex/agents/repo-pr-agent.toml" "$up/.codex/agents/repo-issue-agent.toml"; do
-    grep -qF 'tool=<' "$f" 2>/dev/null && grep -qF 'model=<' "$f" && ! grep -q 'author_file' "$f" || agents_ok=0
+    [[ -f "$f" ]] && ! grep -q 'author_file' "$f" || agents_ok=0
   done
   [[ "$rc" == 0 ]] && ! grep -qE 'handoff runtime|loop is in progress' <<<"$out" \
     && grep -qF '啟動時的工具是 Codex、範本 model 是 gpt-6.1-sol' <<<"$rendered" && ! grep -q 'handoff-author' <<<"$rendered" \
-    && [[ "$agents_ok" == 1 ]]; check "upgrading the runtime and then the skills gives no warning, the new prompt and the tool/model agents" || printf '       %s\n' "($out)" "($rendered)"
+    && [[ "$agents_ok" == 1 ]]; check "upgrading the runtime and then the skills gives no warning, renders the new prompt and installs the agents" || printf '       %s\n' "($out)" "($rendered)"
 
   # roles.example.yaml carries the confirmed defaults and parses.
   ex="$SKILL/roles.example.yaml"

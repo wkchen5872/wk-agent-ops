@@ -3,7 +3,7 @@ type: Playbook
 title: OpenSpec Commit Workflow
 description: Archive, documentation, and commit orchestration across Claude, Codex, and Antigravity.
 tags: [workflow, openspec, agents]
-generated: { by: codex/GPT-6, at: 2026-12-01T23:24:53+08:00 }
+generated: { by: codex/GPT-6, at: 2026-12-02T12:27:15+08:00 }
 sources:
   - id: commit-skill
     resource: /template/common/skills/openspec-commit/SKILL.md
@@ -49,9 +49,9 @@ Claude Code 與 Codex 在文件及 commit 階段分別呼叫
 | 5. 更新文件 | 以 `git symbolic-ref -q HEAD` 取得目前分支，去掉 `refs/heads/`，傳入 `doc-updater --branch <分支>` 與 `archive_path`。分支含斜線或有同名 tag 時，仍傳完整分支名。 |
 | 6. 提交文件 | 有文件變更時，再以 `git-commit-writer` 建立文件 commit。 |
 
-兩次提交都傳相同的 `change_id`、`archive_path`、執行工具、已知的 root session 模型與已有的 GitHub 引用。writer 以 `git add -A` 暫存整個工作區。回報透過 `git show --name-status --format= <sha>` 列出每個 commit 的完整 repo 相對路徑。[^commit-skill]
+兩次提交都傳相同的 `change_id`、`archive_path` 與已確認的 GitHub 引用。writer 以 `git add -A` 暫存整個工作區。回報透過 `git show --name-status --format= <sha>` 列出每個 commit 的完整 repo 相對路徑。[^commit-skill]
 
-署名使用當下可確認的 root session 模型。Pi root session 在使用者未提供模型名稱時，原樣取用 commit 當下的 `PI_MODEL`。模型未知時省略 `AI-Assisted-By` 並回報。GitHub 引用沿用已確認的資料，以 `Refs:` 寫入 commit。[^commit-skill]
+執行提交的 agent 以自己的工具與提交當下已知的模型呼叫 `git-commit-writer` 的 `scripts/trailer`。輸出原樣接在 `Refs:`（若有）之後。模型仍未知時只留工具署名，並回報省略模型行。[署名腳本用法](../skills/git-commit-writer.md#產生署名-trailer)
 
 ### 讀取文件更新結果
 

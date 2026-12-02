@@ -148,7 +148,7 @@ Finding 狀態的意思見 `SKILL.md` 的審查識別區塊。
 
 ## Scope and Baseline
 - Reviewer：<工具；已知的 Reviewer model>
-- AI-Assisted-By：<已知的 current root-session model；未知時省略並說明>
+- AI-Assisted-By：<寫入審查報告的 Agent 當下已知的 model；未知時省略並說明>
 - 審查時間：<含時區>
 - Repository／PR／Issue：<已核對的目標與關聯>
 - OpenSpec Change／Phase／Review-ID：<本輪目標>

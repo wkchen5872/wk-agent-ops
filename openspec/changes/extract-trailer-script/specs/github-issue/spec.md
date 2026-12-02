@@ -14,8 +14,44 @@ When operating for a caller, the Issue agent SHALL write the trailer with its ow
 - **WHEN** the Issue agent cannot establish its own model
 - **THEN** it posts with the `Co-Authored-By` line alone and reports the omitted model line
 
+### Requirement: A dedicated Issue agent handles delegated Issue operations
+A dedicated Issue agent named `repo-issue-agent` SHALL be available for Claude Code and Codex to perform `repo-issue` operations, including the queue operations, on behalf of a calling session, following this capability's format, write checks, and write confirmation. The Claude Code agent SHALL use Sonnet.
+
+#### Scenario: Caller delegates an Issue update
+- **WHEN** a session asks the Issue agent to add a progress comment to a confirmed Issue
+- **THEN** the agent verifies the full repository and Issue target, appends one comment, confirms the returned URL names that Issue, and returns the URL
+- **AND** its result is `confirmed` with the level `returned-url`, meaning the comment passed the level that applies to it and was not read back
+
+#### Scenario: Caller delegates a close
+- **WHEN** a session asks the Issue agent to close a confirmed Issue
+- **THEN** the agent reads the Closure comment back before closing and its result states that the Closure and the final state were read back
+
+#### Scenario: Caller delegates a claim
+- **WHEN** a session asks the Issue agent to claim a confirmed Issue that can be taken
+- **THEN** the agent assigns the acting account, reads the Issue back, and returns `confirmed` with the level `read-back` and the claim status `claimed`
+
+#### Scenario: Delegated claim collides
+- **WHEN** the agent's read-back after assigning shows another assignee
+- **THEN** it withdraws its own assignee and returns the claim status `collision` with the other account and the withdrawal's result
+
+#### Scenario: Caller delegates the takeable list
+- **WHEN** a session asks the Issue agent for the takeable Issues
+- **THEN** the agent returns the ordered list, says whether it is complete, and writes nothing
+
+#### Scenario: Queue operation without a post needs no caller identity
+- **WHEN** a session delegates a claim, triage, or dependency write without supplying its tool or model
+- **THEN** the agent performs it, because the operation posts nothing
+
+#### Scenario: Delegated release uses the posting agent's identity
+- **WHEN** a session delegates an authorized release without supplying a tool or model
+- **THEN** the Issue agent posts the release summary with its own trailer and follows the release operation's existing readback and assignee rules
+
 ## REMOVED Requirements
 
 ### Requirement: Delegated Issue operations keep the caller's identity
 **Reason**: Reversed. The agent that performs the write is the one recorded, for commits, Issues, and pull requests alike.
 **Migration**: Callers stop passing `tool` and `model`. Posts made through the Issue agent carry the Issue agent's tool and model. See "Delegated Issue operations name the agent that posts".
+
+### Requirement: A dedicated Issue agent can execute Issue operations for a caller
+**Reason**: Its delegated release scenario still required the caller's tool.
+**Migration**: See "A dedicated Issue agent handles delegated Issue operations", which preserves queue routing and readback while using the posting agent's identity for release.
