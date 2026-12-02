@@ -139,6 +139,27 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   }
   unlink_case unlink-records .agent-handoff/add-export/latest 01-implement.yaml latest 01-implement.yaml
   unlink_case unlink-work-item work-items/WI-20261203-l/readme-link README.md work-items/WI-20261203-l/readme-link work-items/WI-20261203-l/README.md
+  # codex-handoff-python-impl-r04/F-05: a symlink to a directory archived by the failed run that became a real directory is refused (cp: Not a directory).
+  # dirlink_case <name> <path prefix in the worktree> <path prefix in the archive, or empty>
+  dirlink_case() {
+    local S="$tmp/clean-$1" SA out1 out2 rc1 rc2 sarc c before ap="$3"
+    new_project "$S"; use_project "$S"; fresh_state "c-$1"
+    start_in "$S" add-export >/dev/null 2>&1; SA="$S-add-export"
+    commit_in "$SA" impl; hw "$SA" --role implement --status done --head HEAD
+    c="$(git -C "$S" rev-parse --path-format=absolute --git-common-dir)"; mkdir -p "$c/info"; printf '/work-items/WI-*/\n' >> "$c/info/exclude"
+    mkdir -p "$SA/work-items/WI-20261203-l"; printf 'wi\n' > "$SA/work-items/WI-20261203-l/README.md"
+    mkdir -p "$SA/$2/dd"; printf 'kept\n' > "$SA/$2/dd/a.txt"; ln -s dd "$SA/$2/ll"; : > "$tmp/refuse-remove"
+    out1="$(PATH="$RG:$PATH" clean_in "$S" add-export --abandon --yes 2>&1)"; rc1=$?
+    sarc="$S/.agent-handoff/archive/add-export/$(basename "$SA")"; [[ -n "$ap" ]] && ap="$ap/"
+    before="$(cd "$sarc/${ap}dd" && ls -l . && cat a.txt)"
+    [[ "$rc1" != 0 && -d "$SA" && -L "$sarc/${ap}ll" ]]; check "$1: the failed run archived the directory and its symlink" || printf '       %s\n' "rc $rc1" "$out1"
+    rm "$SA/$2/ll"; mkdir "$SA/$2/ll"; printf 'new\n' > "$SA/$2/ll/b.txt"
+    out2="$(PATH="$RG:$PATH" clean_in "$S" add-export --abandon --yes 2>&1)"; rc2=$?
+    [[ "$rc2" != 0 && -d "$SA" ]] && git -C "$S" show-ref --verify --quiet refs/heads/feature/add-export && grep -q 'could not archive' <<<"$out2" && grep -q 'Not a directory' <<<"$out2"; check "$1: the rerun is refused, naming the archive failure, and keeps the worktree and branch" || printf '       %s\n' "rc $rc2" "$out2"
+    [[ -L "$sarc/${ap}ll" && "$(readlink "$sarc/${ap}ll")" == dd && "$(cd "$sarc/${ap}dd" && ls -l . && cat a.txt)" == "$before" ]]; check "$1: the archive is unchanged and the link target was not written through" || ls -lR "$sarc/${ap}dd"
+  }
+  dirlink_case dirlink-records .agent-handoff/add-export ""
+  dirlink_case dirlink-work-item work-items/WI-20261203-l work-items/WI-20261203-l
   [[ -x "$ROOT/scripts/handoff/handoff-cleanup" ]] && grep -q 'handoff-cleanup' "$ROOT/scripts/handoff/install.sh" && grep -q 'handoff-cleanup' "$ROOT/docs/agent-handoff/README.md"; check "handoff-cleanup is installed and documented"
 
 finish_section cleanup

@@ -1,6 +1,7 @@
 """handoff-cleanup: archive a finished loop's records, delete or close what it opened, then remove its worktrees."""
 from __future__ import annotations
 
+import errno
 import glob
 import os
 import re
@@ -49,8 +50,13 @@ def _copy(copy, src: str, dst: str) -> None:
 def _copy_tree(src: str, dst: str) -> None:
     """cp -R src/. dst/: merge src's contents into dst, copying symlinks as symlinks. Whatever non-directory dst already
     holds where src has a symlink is replaced, as cp replaces it; copytree alone fails on it, so a rerun could never
-    archive again. A symlink dst where src now has a regular file is removed too, so the copy cannot write through it."""
+    archive again. A symlink dst where src now has a regular file is removed too, so the copy cannot write through it.
+    A src directory whose dst is a symlink or a file is refused before anything changes, as cp does (Not a directory)."""
     def copy(s: str, d: str) -> None:
+        for top, _, _ in os.walk(s):
+            t = os.path.join(d, os.path.relpath(top, s))
+            if os.path.lexists(t) and (os.path.islink(t) or not os.path.isdir(t)):
+                raise NotADirectoryError(errno.ENOTDIR, os.strerror(errno.ENOTDIR), t)
         for top, dirs, files in os.walk(s):
             for n in dirs + files:
                 t = os.path.join(d, os.path.relpath(top, s), n)
