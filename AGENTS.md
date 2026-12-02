@@ -176,6 +176,21 @@ diff template/common/.claude/agents/my-agent.md \
 
 ---
 
+## 署名原則（後續開發必須維持）
+
+Commit 的署名只記錄**實際執行這次 commit 的 agent**：
+
+- `Co-Authored-By` 寫執行當下的 agent 工具，`AI-Assisted-By` 寫執行當下的 model。
+- 由 subagent 執行時，記錄的是該 subagent 自己的工具與 model，不是呼叫端（root session）的。
+- 不使用 `Committed-By`；不另外加任何一行來區分「委派者」與「執行者」。
+- 署名規則（`attribution-trailers` 區塊）由 `git-commit-writer`、`repo-issue`、`repo-pr` 共用，不各自分岔。
+
+> 現況尚未符合：下方 `git-commit-writer-agent` 與「Skill 與 Agent 邏輯一致性」仍描述舊行為
+> （`AI-Assisted-By` 取 root session 的 model、委派時加 `Committed-By`）。新的設計與變更以本節為準，
+> 舊敘述在對應的 OpenSpec change 實作時一併更新。
+
+---
+
 ## Common Agents
 
 本專案預定義的 agent：
