@@ -54,7 +54,7 @@ def _copy_tree(src: str, dst: str) -> None:
     A src directory whose dst is a symlink or a file is refused before anything changes, as cp does (Not a directory)."""
     def copy(s: str, d: str) -> None:
         for top, _, _ in os.walk(s):
-            t = os.path.join(d, os.path.relpath(top, s))
+            t = os.path.normpath(os.path.join(d, os.path.relpath(top, s)))
             if os.path.lexists(t) and (os.path.islink(t) or not os.path.isdir(t)):
                 raise NotADirectoryError(errno.ENOTDIR, os.strerror(errno.ENOTDIR), t)
         for top, dirs, files in os.walk(s):

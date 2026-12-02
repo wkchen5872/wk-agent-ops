@@ -160,6 +160,26 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   }
   dirlink_case dirlink-records .agent-handoff/add-export ""
   dirlink_case dirlink-work-item work-items/WI-20261203-l work-items/WI-20261203-l
+  # codex-handoff-python-impl-r05/F-05: the archive destination root itself is a symlink. The records archived on the
+  # first run put a symlink where a Work Item added before the rerun is archived; the rerun must refuse, not write through.
+  rootlink_case() {
+    local S="$tmp/clean-rootlink" SA out1 out2 rc1 rc2 sarc c before
+    new_project "$S"; use_project "$S"; fresh_state c-rootlink
+    start_in "$S" add-export >/dev/null 2>&1; SA="$S-add-export"
+    commit_in "$SA" impl; hw "$SA" --role implement --status done --head HEAD
+    c="$(git -C "$S" rev-parse --path-format=absolute --git-common-dir)"; mkdir -p "$c/info"; printf '/work-items/WI-*/\n' >> "$c/info/exclude"
+    mkdir -p "$SA/.agent-handoff/add-export/work-items/dd"; printf 'kept\n' > "$SA/.agent-handoff/add-export/work-items/dd/a.txt"
+    ln -s dd "$SA/.agent-handoff/add-export/work-items/WI-20261203-r"; : > "$tmp/refuse-remove"
+    out1="$(PATH="$RG:$PATH" clean_in "$S" add-export --abandon --yes 2>&1)"; rc1=$?
+    sarc="$S/.agent-handoff/archive/add-export/$(basename "$SA")"
+    before="$(cd "$sarc/work-items/dd" && ls -l . && cat a.txt)"
+    [[ "$rc1" != 0 && -d "$SA" && -L "$sarc/work-items/WI-20261203-r" ]]; check "rootlink: the failed run archived a symlink where the Work Item's archive will go" || printf '       %s\n' "rc $rc1" "$out1"
+    mkdir -p "$SA/work-items/WI-20261203-r"; printf 'new\n' > "$SA/work-items/WI-20261203-r/README.md"
+    out2="$(PATH="$RG:$PATH" clean_in "$S" add-export --abandon --yes 2>&1)"; rc2=$?
+    [[ "$rc2" != 0 && -d "$SA" ]] && grep -q 'could not archive' <<<"$out2" && grep -q 'Not a directory' <<<"$out2"; check "rootlink: the rerun is refused and keeps the worktree" || printf '       %s\n' "rc $rc2" "$out2"
+    [[ -L "$sarc/work-items/WI-20261203-r" && "$(cd "$sarc/work-items/dd" && ls -l . && cat a.txt)" == "$before" ]]; check "rootlink: the archived directory the symlink points to is unchanged" || ls -lR "$sarc/work-items"
+  }
+  rootlink_case
   [[ -x "$ROOT/scripts/handoff/handoff-cleanup" ]] && grep -q 'handoff-cleanup' "$ROOT/scripts/handoff/install.sh" && grep -q 'handoff-cleanup' "$ROOT/docs/agent-handoff/README.md"; check "handoff-cleanup is installed and documented"
 
 finish_section cleanup
