@@ -122,7 +122,7 @@ branch 完成。每個 Worktree 同一時間只能有一個 active writer，跨 
 完整流程見 [PM/RD 多 Agent 協作工作流](/docs/workflow/guide.md)，狀態與 ownership
 規則見 [OpenSpec、Git 與 Session 邊界](/docs/workflow/concepts.md)。
 本 repo 採用的 [本機四階段流程](workflow/local-development.md) 與
-[正式圖稿索引](diagrams/README.md) 提供各階段與團隊 GitHub 交接的圖文入口。
+[文件導覽首頁](README.md) 提供各模組與階段的圖文入口。
 
 ## 4. Dependency Rules
 

@@ -161,7 +161,6 @@ changes-required 由 hook 把報告路徑轉給實作者，達輪數上限或 bl
 ## 來源與驗收範圍
 
 - Review 的現行規則見 `change-design-review` 與 `change-impl-review`；報告去向、迴圈輪次與後補 PR 的版本核對以這兩個 Skill 為準。
-- 圖稿索引與維護位置見 [正式圖稿索引](../diagrams/README.md)。
 
 [^review-skill]: [Change Impl Review 來源](../../template/common/skills/change-impl-review/SKILL.md)；設計審查見 [Change Design Review 來源](../../template/common/skills/change-design-review/SKILL.md)。
 [^commit-skill]: [OpenSpec Commit 來源](../../template/common/skills/openspec-commit/SKILL.md)。

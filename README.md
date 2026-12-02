@@ -2,7 +2,7 @@
 
 AI Agent 擴充套件（Skills、Rules、Workflows、Hooks）的中央開發與分發倉儲，支援 Claude Code、Codex 與 Antigravity。
 
-完整導覽與新人指南請見 [文件導覽首頁](docs/README.md) 與 [正式圖稿索引](docs/diagrams/README.md)。
+完整導覽與新人指南請見 [文件導覽首頁](docs/README.md)。
 
 ---
 

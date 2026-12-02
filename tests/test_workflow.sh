@@ -459,7 +459,6 @@ if run_section docs; then
     "$ROOT/scripts/workflow/README.md"
     "$ROOT/docs/README.md"
     "$ROOT/docs/architecture.md"
-    "$ROOT/docs/diagrams/README.md"
     "$ROOT/docs/workflow/guide.md"
     "$ROOT/docs/workflow/concepts.md"
     "$ROOT/docs/skills/openspec-commit.md"

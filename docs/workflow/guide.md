@@ -231,6 +231,5 @@ Worktree core 應保持 Provider-neutral；Provider adapter 只負責在指定 c
 - [OpenSpec Commit 操作指南](/docs/skills/openspec-commit.md)
 - [本機開發四階段流程](/docs/workflow/local-development.md)
 - [Workflow 腳本手冊](/scripts/workflow/README.md)
-- [正式圖稿索引](../diagrams/README.md)
 
 [^delivery-policy]: [OpenSpec Workflow](../openspec-workflow.md)，§5。

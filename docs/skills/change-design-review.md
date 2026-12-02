@@ -12,7 +12,8 @@ timestamp: 2026-12-01T00:00:00+08:00
 一次呼叫是一輪審查，結論是 `pass`、`changes-required` 或 `blocked`。實作完成後的審查請用
 [`change-impl-review`](/docs/skills/change-impl-review.md)。
 
-流程圖：[設計審查流程](/template/common/skills/change-design-review/references/design-review-flow.svg)。
+- 設計審查專屬流程圖：[設計審查流程](/template/common/skills/change-design-review/references/design-review-flow.svg)
+- 兩階段共用總覽：[一輪 Review 詳細流程（設計審查／實作審查共用入口、版本固定與報告去向）](diagrams/review-workflow.svg)
 
 ## 你要在請求裡寫什麼
 

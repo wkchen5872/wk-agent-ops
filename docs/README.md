@@ -60,9 +60,6 @@ docs/
 │   ├── architecture.md     ← 通知系統架構與 Hook 資料流
 │   └── telegram.md         ← Telegram Bot 通知精靈快速設定
 │
-├── 📂 diagrams/            ← 高解析度流程圖與 SVG 原稿
-│   └── README.md           ← 圖稿清單、閱讀順序與維護原則
-│
 └── 📋 專案核心契約與規範
     ├── agent-protocol.md   ← 跨工具 Agent 操作契約（Managed）
     ├── architecture.md     ← 專案模組架構與 Template 分發原則（Seed）
@@ -110,7 +107,7 @@ docs/
 
 為確保所有人在終端機、瀏覽器與手機端都能輕鬆理解架構，本專案嚴格遵循以下規範：
 - **簡易流程與狀態分支**：直接在 Markdown 中以清晰的 **ASCII 方塊圖** 呈現。
-- **全局架構與跨模組流程**：繪製為標準 **SVG 向量圖** 存放於 `docs/diagrams/`，只保留 SVG 原稿，不另存 PNG。
+- **全局架構與跨模組流程**：繪製為標準 **SVG 向量圖** 存放於各所屬模組的 `diagrams/`，只保留 SVG 原稿，不另存 PNG。
 - **嚴禁 Mermaid**：不使用語法脆弱且在不同 Markdown 渲染器易破版的 Mermaid 語法。
 
 ---

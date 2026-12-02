@@ -932,8 +932,8 @@ define_part() { awk '/^## 01 開立規格/{f=1;next} f&&/^## /{exit} f' "$LOCAL_
 for t in 'Issue-first' 'Change-first' 'repo-issue update' '不另開'; do
   define_part | grep -qF -- "$t" && ok "local-development 01 covers '$t'" || bad "local-development 01 covers '$t'"
 done
-grep -F 'local-development-define.svg' "$ROOT/docs/diagrams/README.md" | grep -qF 'Issue-first' \
-  && ok "diagram index describes both define entries" || bad "diagram index describes both define entries"
+define_part | grep -qF 'local-development-define.svg' \
+  && ok "local-development 01 links define diagram" || bad "local-development 01 links define diagram"
 for t in 'Issue-first' 'Change-first'; do
   want "$DEFINE_SVG" "$t" "define diagram shows the '$t' start"
 done
