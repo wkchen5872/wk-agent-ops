@@ -1,0 +1,414 @@
+"""handoff-role: change the review or finish role of a running loop.
+
+Runs the handoff-doctor checks for that role and the one-Pi-role-per-worktree check, and changes nothing unless all
+pass. The implementer and roles.yaml are never changed.
+"""
+from __future__ import annotations
+
+import contextlib
+import glob
+import io
+import os
+import re
+import sys
+import tempfile
+from typing import List, Optional, Tuple
+
+from .. import HandoffError, checks, cp, git, harness, kvfile, os_error_text, worktree
+from ..hosts import HOSTS
+from ..model import Loop, Role, RoleTemplate, legacy_delivery_check
+from ..notify import log, notify
+from ..prompts import apply_override
+from . import finish
+from . import route as route_cmd
+
+HELP = """Change the review or finish role of a running loop.
+Usage: handoff-role <change-id> <review|finish> [<override>] [--worktree new] [--replace]
+  <override>: claude|codex:<model>:<effort> or pi:<provider>/<model>:<effort>:<billing>
+  --worktree new  run the role in a worktree of its own instead of the implementer's
+  --replace       replace a role whose session is open: delete that session first, then hand the
+                  new role the record waiting for it, if any (make sure the old role has stopped)
+Runs the handoff-doctor checks for that role and the one-Pi-role-per-worktree check, and changes
+nothing unless all pass. The implementer and roles.yaml are never changed.
+"""
+USAGE = "usage: handoff-role <change-id> <review|finish> [<override>] [--worktree new] [--replace]"
+SNAPSHOT_KEYS = ("harness", "provider", "model", "effort", "billing")
+RERUN = "fix that, then run the same handoff-role command again (with --replace)"
+
+
+class Change:
+    """One role change: the new settings and the record the template being replaced answered to so far."""
+
+    def __init__(self, role: Role, override: str, new_worktree: bool, until: str):
+        self.role, self.override, self.new_worktree, self.until = role, override, new_worktree, until
+        self.tsec = role.template_section
+
+    def apply(self, path: str) -> None:
+        """Keep the current template for the records so far (<tsec>_until_<NN>), then apply the new settings."""
+        kv, snap = kvfile.load(path), "%s_until_%s" % (self.tsec, self.until)
+        if self.until and not all(kv.get(snap + "." + k) is not None for k in SNAPSHOT_KEYS):
+            for k in SNAPSHOT_KEYS:
+                v = kv.value(self.tsec + "." + k)
+                kvfile.write_key(path, snap + "." + k, '"%s"' % v if v else "")
+        if self.override:
+            apply_override(path, self.tsec, self.override)
+        if self.new_worktree:
+            kvfile.write_key(path, self.tsec + ".worktree", "new")
+
+
+def _clear(path: str, key: str, keys: List[str]) -> None:
+    """Empty each of the role's keys the file has."""
+    kv = kvfile.load(path)
+    for k in keys:
+        if kv.get(key + "." + k) is not None:
+            kvfile.write_key(path, key + "." + k, "")
+
+
+def _replace_from(src: str, dst: str, tmp: str, edit, copy_tool: Optional[str] = None) -> None:
+    """Write dst whole: a copy of src at tmp, edited, then renamed over dst; tmp is removed when anything fails. A
+    failed copy is reported as copy_tool reported it, when given."""
+    try:
+        try:
+            cp(src, tmp)
+        except OSError as e:
+            if copy_tool:
+                print(os_error_text(copy_tool, e), file=sys.stderr)
+            raise
+        edit(tmp)
+        os.replace(tmp, dst)
+    except OSError:
+        with contextlib.suppress(OSError):
+            os.remove(tmp)
+        raise
+
+
+def _drop_file(loop_path: str, key: str) -> Optional[str]:
+    """The old role's .pi/settings.json to delete with its session: only when the loop wrote it and nobody changed it."""
+    f = kvfile.load(loop_path).value(key + ".pi_settings")
+    suffix = "/.pi/settings.json"
+    if f and harness.owned_files(loop_path, f[:-len(suffix)] if f.endswith(suffix) else f) == f:
+        return f
+    return None
+
+
+def _role_change_files(loop_path: str, scratch: str, role: Role, old: str, rec: Optional[str], rstate: str) -> Optional[str]:
+    """Before anything changes: the old role's file to delete once its session is closed (None when none). Raises
+    HandoffError when the new role cannot use the worktree it would open in."""
+    drop = _drop_file(loop_path, role.loop_key) if old else None
+    t = RoleTemplate.from_kv(kvfile.load(scratch), role.template_section)
+    h = harness.HARNESSES.get(t.harness)
+    if h is not None:
+        kv = kvfile.load(loop_path)
+        impl = kv.value("implementer.worktree")
+        rhead = kvfile.load(rec).value("head") if rec else ""
+        p = worktree.placement(Loop.from_kv(kv), role, t.worktree, rstate, rhead, lambda: git.head(impl))
+        why = h.role_worktree_error(t, p.path, p.commit, impl, drop)
+        if why:
+            raise HandoffError(why)
+    return drop
+
+
+def _close_old(loop_dir: str, role: Role, old: str) -> Optional[str]:
+    """Delete the old session (design D2); why not when the host could not do it or confirm it gone."""
+    t = RoleTemplate.from_kv(kvfile.load(loop_dir + "/loop.yaml"), role.template_section)
+    host = HOSTS.get(t.host)
+    if host is None:
+        return "unknown host: " + t.host
+    return host.close_role(loop_dir, role.loop_key, old, t.harness)
+
+
+def _lines(path: str) -> Optional[List[str]]:
+    try:
+        with open(path, encoding="utf-8", errors="surrogateescape") as f:
+            text = f.read()
+    except OSError:
+        return None
+    lines = text.split("\n")
+    if lines[-1] == "":
+        lines.pop()
+    return lines
+
+
+def _has_line(path: str, line: str) -> bool:
+    return line in (_lines(path) or [])
+
+
+def _unmark(path: str, base: str) -> bool:
+    """Drop the record from a route marker file; False when the file could not be rewritten."""
+    lines = _lines(path)
+    if lines is None:
+        return not os.path.isfile(path)
+    tmp = path + ".tmp"
+    try:
+        with open(tmp, "w", encoding="utf-8", errors="surrogateescape") as f:
+            f.write("".join(l + "\n" for l in lines if l != base))
+        os.replace(tmp, path)
+    except OSError:
+        with contextlib.suppress(OSError):
+            os.remove(tmp)
+        return False
+    return True
+
+
+def _received_by(log_path: str, base: str, old: str) -> bool:
+    """The routing log shows that very session received the record: opened with it (recorded or not) or messaged it."""
+    try:
+        pattern = re.compile(" %s action=reviewer:(opened|opened-unrecorded|messaged):%s( |$)" % (base, old))
+    except re.error:
+        return False
+    return any(pattern.search(l) for l in _lines(log_path) or [])
+
+
+def _route(here: str) -> str:
+    if os.path.isfile(here + "/handoff-route"):
+        return here + "/handoff-route"
+    return os.environ.get("HOME", "") + "/.config/wk-workflow/handoff/handoff-route"
+
+
+@contextlib.contextmanager
+def _in_worktree(wt: str):
+    """The working directory and the CLAUDE_PROJECT_DIR and PWD the CLIs the route runs get, as for a route run in wt."""
+    saved_cwd, saved = os.getcwd(), {k: os.environ.get(k) for k in ("CLAUDE_PROJECT_DIR", "PWD")}
+    os.chdir(wt)
+    os.environ.update(CLAUDE_PROJECT_DIR=wt, PWD=wt)
+    try:
+        yield
+    finally:
+        os.chdir(saved_cwd)
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+def _hand_review(loop_dir: str, rec: str, base: str) -> int:
+    """Hand the new reviewer the round that waited for the old one (design D3), through the route."""
+    loop_path, rdir = loop_dir + "/loop.yaml", os.path.dirname(rec)
+    wt = os.path.normpath(os.path.join(rdir, "..", ".."))
+    route = _route(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+    manual = "remove the line %s from %s/.routed, then run in %s: bash %s --foreground" % (base, rdir, wt, route)
+    if not _unmark(rdir + "/.routed", base):
+        raise HandoffError("the review role was replaced, but %s is still marked as processed; %s" % (base, manual))
+    if not _unmark(rdir + "/.notified", base):
+        raise HandoffError("the review role was replaced, but %s/.notified could not be updated; fix that, then run in %s: "
+                           "bash %s --foreground" % (rdir, wt, route))
+    n0 = len(_lines(rdir + "/routing.log") or [])
+    # The route runs as `handoff-route --foreground` would in the record's worktree, its output dropped.
+    if os.path.isdir(wt):
+        with _in_worktree(wt):
+            finish.captured(route_cmd.run, wt, True, "")
+    found = [l for l in (_lines(rdir + "/routing.log") or [])[n0:] if " %s action=" % base in l]
+    m = re.match(r".* action=([^ ]*)", found[-1]) if found else None
+    action = m.group(1) if m else ""
+    # Whether the round may have reached a reviewer is read from every trace this run left, so that a lost write never
+    # turns a delivered round into a pending one: a recorded session whose first prompt is not pending (opened with the
+    # round on Xirp, or sent it on herdr), a logged reviewer action other than a failed open, or, with no result
+    # logged, the route marking the record processed again. Such a record stays processed and is not sent again.
+    kv = kvfile.load(loop_path)
+    sess = kv.value("reviewer.session")
+    reached = ((bool(sess) and kv.value("reviewer.pending_prompt") != "true")
+               or (action.startswith("reviewer:") and not action.startswith("reviewer:open-failed"))
+               or (not action and _has_line(rdir + "/.routed", base)))
+    if reached:
+        if not sess:
+            sess = action.rsplit(":", 1)[-1]
+            if not (action.startswith("reviewer:") and sess):
+                sess = "unknown"
+        if not _has_line(rdir + "/.routed", base):
+            try:
+                with open(rdir + "/.routed", "a", encoding="utf-8") as f:
+                    f.write(base + "\n")
+            except OSError:
+                raise HandoffError("the new reviewer session %s may have received %s, but %s/.routed could not be updated: "
+                                   "add the line %s there so that it is not sent again" % (sess, base, rdir, base))
+        if action.startswith("reviewer:opened:") and sess == action.rsplit(":", 1)[-1]:
+            print("Handed %s to the new reviewer (%s)" % (base, action))
+            return 0
+        raise HandoffError("the review role was replaced and a new reviewer (session %s) may have received %s, but the "
+                           "hand-off is not confirmed (%s); it is not sent again. Find or check that session as the attention "
+                           "notice says, and record it as reviewer.session in %s if it is missing"
+                           % (sess, base, action or "no result logged", loop_path))
+    # Nothing was sent: the record stays unprocessed so that a retry hands it over.
+    if not _unmark(rdir + "/.routed", base):
+        raise HandoffError("the review role was replaced, but %s did not reach the new reviewer (%s) and is still marked as "
+                           "processed; %s" % (base, action or "no route result", manual))
+    raise HandoffError("the review role was replaced, but %s did not reach the new reviewer (%s); see %s/routing.log, then "
+                       "retry in %s with: bash %s --foreground" % (base, action or "no route result", rdir, wt, route))
+
+
+def _run_finish(change: str) -> Tuple[int, str]:
+    """handoff-finish's exit code and everything it printed, without trailing newlines."""
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+        try:
+            rc = finish.main([change])
+        except HandoffError as e:
+            print("handoff-finish: %s" % e, file=sys.stderr)
+            rc = 1
+    return rc, buf.getvalue().rstrip("\n")
+
+
+def _hand_finish(loop_dir: str, change: str, rec: str, base: str) -> int:
+    for d in glob.glob(glob.escape(loop_dir) + "/.finish-retry-*"):
+        with contextlib.suppress(OSError):
+            os.rmdir(d)
+    rc, out = _run_finish(change)
+    if rc == 0:
+        log(loop_dir, "%s action=finish:opened:%s trigger=handoff-role" % (base, out.rsplit(" ", 1)[-1]))
+        print(out)
+        return 0
+    log(loop_dir, "%s action=finish:open-failed trigger=handoff-role" % base)
+    r, last = kvfile.load(rec), out.rsplit("\n", 1)[-1]
+    notify({"change": change, "round": r.value("round"), "commit": r.value("head")[:7], "agent": "", "session_id": "",
+            "cwd": loop_dir}, "attention", "", "原因排除後執行：handoff-finish %s" % change, "已更換收尾角色，但無法開啟新的收尾 Session：%s" % last)
+    raise HandoffError("the finish role was replaced, but no finish session opened (%s); retry with: handoff-finish %s"
+                       % (last, change))
+
+
+def main(args: List[str]) -> int:
+    positional, replace, new_worktree = [], False, False
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a in ("-h", "--help"):
+            sys.stdout.write(HELP)
+            return 0
+        if a == "--replace":
+            replace = True
+        elif a == "--worktree":
+            v = args[i + 1] if i + 1 < len(args) else ""
+            if v != "new":
+                raise HandoffError("only --worktree new is supported (a role cannot move back to the implementer's "
+                                   "worktree), got '%s'" % v)
+            new_worktree = True
+            i += 1
+        elif a.startswith("-"):
+            raise HandoffError("unknown option: " + a)
+        else:
+            positional.append(a)
+        i += 1
+    if len(positional) not in (2, 3):
+        raise HandoffError(USAGE)
+    change, name, override = positional[0], positional[1], positional[2] if len(positional) == 3 else ""
+    if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", change):
+        raise HandoffError("change must be a kebab-case id")
+    if name == "implement":
+        raise HandoffError("only review and finish roles can be changed; the implementer cannot")
+    if name not in ("review", "finish"):
+        raise HandoffError("role must be review or finish, got '%s'" % name)
+    role = Role(name)
+    if not override and not new_worktree:
+        raise HandoffError(USAGE)
+    if override and harness.parse_override(override) is None:
+        raise HandoffError("override must be claude|codex:<model>:<effort> or pi:<provider>/<model>:<effort>:<billing>, "
+                           "got '%s'" % override)
+    d = git.find_loop_dir(change)
+    if d is None:
+        raise HandoffError("no loop for '%s' in this repository's worktrees" % change)
+    try:
+        fd, scratch = tempfile.mkstemp()
+    except OSError:
+        raise HandoffError("cannot create a temporary file; nothing was changed")
+    os.close(fd)
+    try:
+        return _change(d, change, role, override, new_worktree, replace, scratch)
+    finally:
+        os.remove(scratch)
+
+
+def _change(d: str, change: str, role: Role, override: str, new_worktree: bool, replace: bool, scratch: str) -> int:
+    loop_path, key = d + "/loop.yaml", role.loop_key
+    kv = kvfile.load(loop_path)
+    if role is Role.FINISH:
+        legacy_delivery_check(kv)
+    rec = worktree.newest_in_loop(d)
+    rstate, until = "", ""
+    if rec is not None:
+        r = kvfile.load(rec)
+        rstate = "%s/%s/%s" % (r.value("role"), r.value("status"), r.value("verdict"))
+        # Records written so far answer to the template being replaced (harness.record_section).
+        until = "%02d" % (int(os.path.basename(rec)[:2]) + 1)
+    if role is Role.FINISH and rstate.startswith("finish/blocked/"):
+        why = finish.unarchived(change, kv.value("finish.worktree") or kv.value("implementer.worktree"))
+        if why:
+            raise HandoffError(why)
+    old = kv.value(key + ".session")
+    if old and not replace:
+        raise HandoffError("the %s session is already open (%s); add --replace to delete it and use the new role in its place"
+                           % (role.value, old))
+    ch = Change(role, override, new_worktree, until)
+    try:
+        cp(loop_path, scratch)
+        ch.apply(scratch)
+    except OSError:
+        raise HandoffError("cannot prepare the new settings from %s; nothing was changed" % loop_path)
+    if not checks.preflight_or_refuse("handoff-role", scratch, [ch.tsec]):
+        return 1
+    # What the harnesses require of the worktrees: one Pi role per worktree, and the files the new role finds in its own.
+    why = harness.shared_worktree_error(kvfile.load(scratch), "_template")
+    if why:
+        raise HandoffError(why)
+    drop = _role_change_files(loop_path, scratch, role, old, rec, rstate)
+
+    # Delete the old session before writing: an old reviewer must not record a review after the change (design D2).
+    if old:
+        why = _close_old(d, role, old)
+        if why:
+            raise HandoffError("the old %s session %s was not closed (%s); nothing was changed" % (role.value, old, why))
+        if drop:
+            with contextlib.suppress(OSError):
+                os.remove(drop)
+            with contextlib.suppress(OSError):
+                os.rmdir(os.path.dirname(drop))
+
+    # Write every other copy first and the implementer's loop.yaml last: until it is written it still names the old
+    # session, so running the same command again finishes the job.
+    clear: List[str] = []
+    if old:
+        clear = ["session", "native_session", "herdr_tab", "pending_prompt", "pi_settings"]
+        if role is Role.FINISH:
+            clear.append("retried_for")
+        # A reviewer moving out of the implementer's worktree gets <root>-review from the route.
+        if role is Role.REVIEW and kv.value(ch.tsec + ".worktree") != "new" and new_worktree:
+            clear.append("worktree")
+    deleted = "the old %s session %s was deleted, but " % (role.value, old) if old else ""
+    dirs = worktree.loop_dirs(d)
+    # Each copy is replaced whole (written to a temporary file, then renamed), so a failure leaves it as it was.
+    for x in dirs[1:]:
+        try:
+            _replace_from(x + "/loop.yaml", x + "/loop.yaml", "%s/loop.yaml.new.%d" % (x, os.getpid()),
+                          lambda t: (ch.apply(t), _clear(t, key, clear)), "cp")
+        except OSError:
+            raise HandoffError("%s%s/loop.yaml could not be written; %s" % (deleted, x, RERUN))
+    try:
+        _clear(scratch, key, clear)
+        _replace_from(scratch, loop_path, "%s.new.%d" % (loop_path, os.getpid()), lambda t: None)
+    except OSError:
+        raise HandoffError("%s%s could not be written; %s" % (deleted, loop_path, RERUN))
+    kv = kvfile.load(loop_path)
+    wmode = kv.get(ch.tsec + ".worktree")
+    print("%s role for %s: %s / %s / %s (worktree %s)" % (role.value, change, kv.value(ch.tsec + ".harness"),
+                                                       kv.value(ch.tsec + ".model"), kv.value(ch.tsec + ".effort"),
+                                                       "shared" if wmode is None else wmode))
+    if not old:
+        return 0
+    # A prompt to the old session that herdr did not confirm no longer holds back the new one.
+    for x in dirs:
+        with contextlib.suppress(OSError):
+            os.remove("%s/%s-unconfirmed.txt" % (x, key))
+    log(d, "handoff-role replaced the %s session %s" % (role.value, old))
+    print("Deleted the old %s session %s" % (role.value, old))
+
+    # Hand the new role the record that waited for the old one (design D3), through the usual paths. A review round
+    # waits for the old reviewer when the log shows that very session received it: opened with it (recorded or not)
+    # or messaged it.
+    if rec is None:
+        return 0
+    base, rdir = os.path.basename(rec), os.path.dirname(rec)
+    if (role is Role.REVIEW and rstate.startswith("implement/done/") and _has_line(rdir + "/.routed", base)
+            and _received_by(rdir + "/routing.log", base, old)):
+        return _hand_review(d, rec, base)
+    if role is Role.FINISH and (rstate.startswith("finish/blocked/") or rstate == "review/done/pass"):
+        return _hand_finish(d, change, rec, base)
+    return 0

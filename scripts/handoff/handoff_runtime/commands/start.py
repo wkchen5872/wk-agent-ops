@@ -1,0 +1,282 @@
+"""handoff-start: start an implement–review–finish loop for one OpenSpec change.
+
+The roles come from <main worktree>/.agent-handoff/roles.yaml, read from a scratch copy so overrides never touch it.
+The handoff-doctor checks run first for all three roles; any failure opens nothing.
+"""
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import sys
+import tempfile
+from typing import List
+
+from .. import HandoffError, checks, cp, git, kvfile, launch, proc
+from ..harness import HARNESSES, Harness, parse_override, shared_worktree_error
+from ..hosts import HOSTS, herdr
+from ..hosts.delivery import Status
+from ..kvfile import KV
+from ..model import Role, RoleTemplate
+from ..notify import notify
+from ..prompts import apply_override, render
+
+HELP = """Start an implement–review–finish loop for one OpenSpec change.
+Usage: handoff-start <change-id> [--worktree new|here] [--impl <override>]
+                     [--review <override>] [--finish ask|auto] [--reviewer-session <id>]
+  --worktree new|here         new (default): open the implementer in ../<repo>-<change-id>;
+                              here: use the current checkout, which must be on feature/<change-id>
+  --impl <override>           override the implement template for this loop
+  --review <override>         override the review template for this loop
+                              <override>: claude|codex:<model>:<effort> or pi:<provider>/<model>:<effort>:<billing>
+  --finish ask|auto           override finish.trigger for this loop
+  --reviewer-session <id>     reuse an existing session (Xirp ID, herdr pane or Herdr app terminal) as the reviewer
+Role templates: <main worktree>/.agent-handoff/roles.yaml (not tracked by Git).
+The handoff-doctor checks run first for all three roles; any failure opens nothing.
+"""
+FIRST_REPORT = "（無）"
+# Template keys copied into loop.yaml, in order; provider and billing only when set.
+TEMPLATE_KEYS = ("worktree", "harness", "model", "effort", "name", "prompt", "profile", "provider", "billing")
+
+
+def _pending(loop_dir: str) -> bool:
+    return kvfile.load(loop_dir + "/loop.yaml").value("implementer.pending_prompt") == "true"
+
+
+def _unconfirmed(change: str, loop_dir: str, session: str, wt: str, head: str) -> None:
+    """The host did not confirm the implementer's first prompt. It is not sent again (the host's message names the
+    file holding it); one attention notice says so (codex-herdr-app-r01/F-04)."""
+    notify({"change": change, "round": "1", "commit": head[:7], "agent": "", "session_id": "", "cwd": wt}, "attention", "",
+           "到該 Session 確認是否收到；沒收到就把 %s/implementer-unconfirmed.txt 的內容貼給它，再刪掉該檔案。" % loop_dir,
+           "無法確認交給 implementer 的第一則 prompt 是否送達（Session %s），未重送。" % session)
+
+
+def _copy_template(src: KV, sec: str, loop: str) -> None:
+    """Copy one role template from the roles file into loop.yaml under <sec>_template."""
+    dest = sec + "_template"
+    for k in TEMPLATE_KEYS:
+        v = src.get(sec + "." + k)
+        if v is None or (k in ("provider", "billing") and v == ""):
+            continue
+        if k == "worktree" and v == "":
+            v = "shared"
+        kvfile.write_key(loop, "%s.%s" % (dest, k), '"%s"' % v)
+    if sec != "implement" and kvfile.load(loop).get(dest + ".worktree") is None:
+        kvfile.write_key(loop, dest + ".worktree", "shared")
+
+
+def _reviewer_native(roles: KV, reviewer: str) -> str:
+    """Check that the reviewer session exists; the native session it runs, when its host reports one. The host reads
+    the review role from a loop file, and loop.yaml does not exist yet."""
+    t = RoleTemplate.from_kv(roles, "review")
+    rdir = tempfile.mkdtemp()
+    try:
+        with open(rdir + "/loop.yaml", "w", encoding="utf-8") as f:
+            f.write("review_template:\n  host: %s\n  harness: %s\nreviewer:\n  herdr_session: %s\n"
+                    % (t.host, t.harness, herdr.session_choice(roles)))
+        host = HOSTS.get(t.host)
+        found = host is not None and host.exists(rdir, "reviewer", reviewer)
+        native = kvfile.load(rdir + "/loop.yaml").value("reviewer.native_session")
+    finally:
+        shutil.rmtree(rdir, ignore_errors=True)
+    if not found:
+        raise HandoffError("the review role's %s session '%s' was not found" % (t.host, reviewer))
+    return native
+
+
+def _branch_in_use(main: str, branch: str) -> str:
+    """The worktrees that have branch checked out, one per line."""
+    out, wt = [], ""
+    for line in proc.run(["git", "-C", main, "worktree", "list", "--porcelain"]).stdout.split("\n"):
+        if line.startswith("worktree "):
+            wt = line[9:]
+        if line == "branch refs/heads/" + branch:
+            out.append(wt)
+    return "\n".join(out)
+
+
+def _resume(change: str, loop_dir: str) -> int:
+    """An implementer that stopped at a dialog when this loop started: send the prompt to the same pane."""
+    loop = loop_dir + "/loop.yaml"
+    wt = kvfile.load(loop).value("implementer.worktree")
+    dv = launch.open_role(loop_dir, "implement_template", wt, git.head(wt), "1", FIRST_REPORT)
+    if dv.status is Status.UNCONFIRMED:
+        sid = kvfile.load(loop).value("implementer.session")
+        _unconfirmed(change, loop_dir, sid, wt, git.head(wt))
+        print("Implement prompt not confirmed for %s (not sent again)\n  implementer: %s\n  worktree:    %s" % (change, sid, wt))
+        return 0
+    if dv.status is not Status.CONFIRMED:
+        raise HandoffError("the implementer still waits; answer the dialog, then run handoff-start %s again" % change)
+    kvfile.write_key(loop, "implementer.session", dv.session)
+    print("Implement prompt sent for %s\n  implementer: %s\n  worktree:    %s" % (change, dv.session, wt))
+    return 0
+
+
+def _create_worktree(main: str, change: str, mode: str) -> str:
+    branch = "feature/" + change
+    if mode == "here":
+        wt = git.toplevel()
+        if wt is None:
+            raise HandoffError("not inside a Git worktree")
+        current = proc.run(["git", "-C", wt, "branch", "--show-current"]).stdout.rstrip("\n")
+        if current != branch:
+            raise HandoffError("--worktree here needs a checkout on %s; %s is on %s" % (branch, wt, current))
+        return wt
+    in_use = _branch_in_use(main, branch)
+    if in_use:
+        raise HandoffError("%s is already checked out in %s (use --worktree here there, or free it)" % (branch, in_use))
+    wt = "%s/%s-%s" % (os.path.dirname(main), os.path.basename(main), change)
+    if os.path.exists(wt):
+        raise HandoffError(wt + " already exists")
+    r = proc.run(["git", "-C", main, "worktree", "add", "-q", wt, branch])
+    sys.stdout.write(r.stdout)
+    sys.stdout.flush()
+    sys.stderr.write(r.stderr)
+    if r.returncode != 0:
+        raise HandoffError("cannot create worktree " + wt)
+    return wt
+
+
+def _start(change: str, mode: str, main: str, scratch: str, tfile: str, finish_ov: str, reviewer: str) -> int:
+    if not checks.preflight_or_refuse("handoff-start", tfile, ["implement", "review", "finish"]):
+        return 1
+    branch = "feature/" + change
+    if proc.run(["git", "-C", main, "show-ref", "--verify", "--quiet", "refs/heads/" + branch]).returncode != 0:
+        raise HandoffError("branch %s does not exist (run opsx-branch %s first)" % (branch, change))
+    # The implementer works on the branch, so the change must be there (planning is usually committed on it).
+    if proc.run(["git", "-C", main, "cat-file", "-e", "%s:openspec/changes/%s" % (branch, change)]).returncode != 0:
+        raise HandoffError("no active OpenSpec change '%s' on %s (commit its artifacts on that branch first)" % (change, branch))
+    roles = kvfile.load(scratch)
+    trigger = finish_ov or roles.value("finish.trigger") or "ask"
+    if trigger not in ("ask", "auto"):
+        raise HandoffError("finish.trigger must be ask or auto")
+    max_rounds = roles.value("max_rounds") or "3"
+    reviewer_native = _reviewer_native(roles, reviewer) if reviewer else ""
+
+    # What the harnesses require of the worktrees, before any worktree or session (design decisions 1, 2 and 8).
+    impl = RoleTemplate.from_kv(roles, "implement")
+    h = HARNESSES.get(impl.harness) or Harness()
+    why = shared_worktree_error(roles, "") or (h.branch_error(main, branch) if mode == "new" else None)
+    if why:
+        raise HandoffError(why)
+
+    d = git.find_loop_dir(change, main)
+    if d is not None and _pending(d):
+        return _resume(change, d)
+
+    wt = _create_worktree(main, change, mode)
+    d = "%s/.agent-handoff/%s" % (wt, change)
+    loop = d + "/loop.yaml"
+    if os.path.exists(loop):
+        raise HandoffError("a loop already exists: " + loop)
+    # A file the harness creates there is the loop's (handoff-cleanup removes it); its messages carry this command's name.
+    try:
+        owned = h.prepare_worktree(impl, wt)
+    except HandoffError as e:
+        for line in str(e).split("\n"):
+            print("handoff-start: " + line, file=sys.stderr)
+        return 1
+
+    try:
+        os.makedirs(d, exist_ok=True)
+        with open(loop, "w", encoding="utf-8") as f:
+            f.write("change: %s\nmax_rounds: %s\n" % (change, max_rounds)
+                    + "implementer:\n  session:\n  worktree: %s\n" % wt
+                    + "reviewer:\n  session: %s\n  worktree:\n" % reviewer
+                    + "finish:\n  session:\n  worktree:\n  trigger: %s\n" % trigger)
+    except OSError:
+        raise HandoffError("cannot write " + loop)
+    if owned:
+        kvfile.write_key(loop, "implementer.pi_settings", owned)
+    # A reused herdr reviewer is known by the native session it ran when checked; a later different one is not it.
+    if reviewer_native:
+        kvfile.write_key(loop, "reviewer.native_session", reviewer_native)
+    for r in Role:
+        _copy_template(roles, r.value, loop)
+    for r in Role:
+        host = RoleTemplate.from_kv(roles, r.value).host
+        kvfile.write_key(loop, r.template_section + ".host", host)
+        if host == "herdr":
+            kvfile.write_key(loop, r.loop_key + ".herdr_session", herdr.session_choice(roles))
+
+    why = h.worktree_error(impl, wt, main)
+    if why:
+        raise HandoffError(why + "; the implementer was not opened")
+    head = git.head(wt)
+    name = render(impl.name, change, head, "1", FIRST_REPORT)
+    prompt = render(impl.prompt, change, head, "1", FIRST_REPORT, impl.harness, impl.model)
+    dv = launch.open_host(d, "implementer", wt, name, prompt, impl)
+    sid = dv.session
+    if dv.status is Status.UNCONFIRMED:
+        sid = kvfile.load(loop).value("implementer.session")
+        _unconfirmed(change, d, sid, wt, head)
+    elif dv.status is not Status.CONFIRMED:
+        if _pending(d):
+            raise HandoffError("the implementer's pane is kept; fix the cause above (for a dialog, answer it there), "
+                               "then run handoff-start %s again" % change)
+        raise HandoffError("could not open the implementer session")
+    kvfile.write_key(loop, "implementer.session", sid)
+    print("Loop started for %s\n  implementer: %s (%s)\n  worktree:    %s\n  loop:        %s\n  reviewer:    %s\n"
+          "  finish:      trigger %s" % (change, name, sid, wt, loop, reviewer or "opened by the hook on the first handoff",
+                                         trigger))
+    return 0
+
+
+def main(args: List[str]) -> int:
+    change, mode, impl_ov, review_ov, finish_ov, reviewer = "", "new", "", "", "", ""
+    i = 0
+    while i < len(args):
+        a, v = args[i], args[i + 1] if i + 1 < len(args) else ""
+        if a in ("-h", "--help"):
+            sys.stdout.write(HELP)
+            return 0
+        if a in ("--worktree", "--impl", "--review", "--finish", "--reviewer-session"):
+            if a == "--worktree":
+                mode = v
+            elif a == "--impl":
+                impl_ov = v
+            elif a == "--review":
+                review_ov = v
+            elif a == "--finish":
+                finish_ov = v
+            else:
+                reviewer = v
+            i += 2
+            continue
+        if a.startswith("-"):
+            raise HandoffError("unknown option: " + a)
+        if change:
+            raise HandoffError("only one change id is allowed")
+        change = a
+        i += 1
+    if not change:
+        sys.stderr.write(HELP)
+        return 1
+    if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", change):
+        raise HandoffError("change must be a kebab-case id")
+    if mode not in ("new", "here"):
+        raise HandoffError("--worktree must be new or here")
+    if finish_ov not in ("", "ask", "auto"):
+        raise HandoffError("--finish must be ask or auto")
+    for ov in (impl_ov, review_ov):
+        if ov and parse_override(ov) is None:
+            raise HandoffError("override must be claude|codex:<model>:<effort> or pi:<provider>/<model>:<effort>:<billing>, "
+                               "got '%s'" % ov)
+    main_wt = git.main_worktree()
+    if main_wt is None:
+        raise HandoffError("not inside a Git repository")
+    roles = main_wt + "/.agent-handoff/roles.yaml"
+    fd, scratch = tempfile.mkstemp()
+    os.close(fd)
+    try:
+        tfile = roles
+        if os.path.isfile(roles):
+            cp(roles, scratch)
+            tfile = scratch
+            if impl_ov:
+                apply_override(scratch, "implement", impl_ov)
+            if review_ov:
+                apply_override(scratch, "review", review_ov)
+        return _start(change, mode, main_wt, scratch, tfile, finish_ov, reviewer)
+    finally:
+        os.remove(scratch)

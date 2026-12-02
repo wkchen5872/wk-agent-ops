@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install the agent handoff loop for the current user:
 #   ~/.local/bin/handoff-start, handoff-finish, handoff-cleanup, handoff-role, handoff-doctor
-#   ~/.config/wk-workflow/handoff/handoff-route, handoff-pi-trust (+ lib/)
+#   ~/.config/wk-workflow/handoff/handoff-route, handoff-pi-trust and handoff_runtime/ (the Python runtime)
 #   ~/.pi/agent/extensions/wk-handoff.ts (the Pi trigger)
 # and register handoff-route as a Stop hook for Claude Code and Codex. Idempotent.
 set -euo pipefail
@@ -16,7 +16,13 @@ command -v jq >/dev/null 2>&1 || { echo "❌ jq is required" >&2; exit 1; }
 # shellcheck source=../workflow/lib.sh
 source "$REPO/scripts/workflow/lib.sh"
 
-mkdir -p "$BIN_DIR" "$HOME_DIR/lib"
+mkdir -p "$BIN_DIR" "$HOME_DIR"
+# Design D12, in this order: the Python runtime, the entries, then the bash runtime's leftovers. A rerun
+# converges to a fresh install: handoff_runtime/ is replaced whole, so truncated or stale files do not survive.
+rm -rf "$HOME_DIR/handoff_runtime"
+(cd "$SRC" && find handoff_runtime -name '*.py') | while IFS= read -r f; do
+  mkdir -p "$HOME_DIR/$(dirname "$f")" && install -m 0644 "$SRC/$f" "$HOME_DIR/$f" || exit 1
+done
 install -m 0755 "$SRC/handoff-start" "$BIN_DIR/handoff-start"
 install -m 0755 "$SRC/handoff-finish" "$BIN_DIR/handoff-finish"
 install -m 0755 "$SRC/handoff-cleanup" "$BIN_DIR/handoff-cleanup"
@@ -24,8 +30,8 @@ install -m 0755 "$SRC/handoff-role" "$BIN_DIR/handoff-role"
 install -m 0755 "$SRC/handoff-doctor" "$BIN_DIR/handoff-doctor"
 install -m 0755 "$SRC/handoff-route" "$HOME_DIR/handoff-route"
 install -m 0755 "$SRC/handoff-pi-trust" "$HOME_DIR/handoff-pi-trust"
-install -m 0644 "$SRC/lib/handoff.sh" "$HOME_DIR/lib/handoff.sh"
-install -m 0644 "$REPO/template/common/skills/agent-handoff/scripts/kv.sh" "$HOME_DIR/lib/kv.sh"
+rm -f "$HOME_DIR/lib/handoff.sh" "$HOME_DIR/lib/kv.sh"
+rmdir "$HOME_DIR/lib" 2>/dev/null || true
 echo "  ✓ Installed handoff-start, handoff-finish, handoff-cleanup, handoff-role and handoff-doctor in $BIN_DIR"
 echo "  ✓ Installed handoff-route in $HOME_DIR"
 PI_EXT_DIR="$HOME/.pi/agent/extensions"

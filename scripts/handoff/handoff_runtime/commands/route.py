@@ -1,0 +1,399 @@
+"""handoff-route: the Stop hook of the agent handoff loop (Claude Code and Codex; Pi through pi/wk-handoff.ts).
+
+Reads the newest unprocessed handoff record in each loop of the stopping agent's worktree and routes it: route.decide
+picks the next step, which goes to the next agent through its host or to the user, then the user is told what happened.
+Never writes to GitHub, never pushes. The shim runs this in the background in hook mode and always exits 0 (design D2).
+
+Each record ends in one outcome (design decision 5):
+  delivered  the next step was taken: progress notice, marked processed (.routed);
+  stop       the loop waits for the user: one attention notice, marked processed;
+  retry      sending or opening failed: one attention notice (.notified), left unprocessed so that a later hook run
+             or `handoff-route --foreground` tries again.
+"""
+from __future__ import annotations
+
+import glob
+import os
+import shutil
+import sys
+from dataclasses import dataclass
+from typing import List, Optional
+
+from .. import HandoffError, cp, git, harness, kvfile, launch, os_error_text, proc, route, worktree
+from ..hosts import xirp
+from ..hosts.delivery import Status
+from ..jsonvalues import field, json_values, raw_field, raw_text
+from ..model import Loop, Record, Role, RoleTemplate, legacy_delivery_check, loop_key_of
+from ..notify import log, notify
+from ..prompts import HANDOFF_WRITE_REL
+from ..route import Facts, Step
+from .finish import captured, finish_check, open_finish
+
+
+@dataclass
+class Outcome:
+    action: str = ""
+    outcome: str = "stop"
+    kind: str = "attention"
+    verdict: str = ""
+    next: str = ""
+    detail: str = ""
+
+
+def _lines(path: str) -> List[str]:
+    try:
+        with open(path, encoding="utf-8", errors="surrogateescape") as f:
+            return f.read().split("\n")
+    except OSError:
+        return []
+
+
+def _append(path: str, line: str) -> None:
+    try:
+        with open(path, "a", encoding="utf-8", errors="surrogateescape") as f:
+            f.write(line + "\n")
+    except OSError:
+        pass
+
+
+def _last(text: str) -> str:
+    return text.rsplit("\n", 1)[-1]
+
+
+def retry_next(root: str) -> str:
+    # The installed hook is not on PATH, so the retry line names its full path.
+    return "原因排除後在 %s 執行：bash ~/.config/wk-workflow/handoff/handoff-route --foreground" % root
+
+
+def _host(loop_path: str, role: str) -> str:
+    return RoleTemplate.from_kv(kvfile.load(loop_path), Role.of_key(role).template_section).host
+
+
+def host_missing(loop_path: str, role: str) -> bool:
+    """The command of the role's host is not installed. Only a step that opens or messages a session needs it."""
+    return shutil.which(_host(loop_path, role)) is None
+
+
+def unconfirmed(o: Outcome, who: str, session: str, message: str) -> None:
+    """The host may have delivered the text but did not confirm it. Sending again could start the same work twice, so
+    the loop stops for the user."""
+    o.action, o.outcome = "%s:send-unconfirmed:%s" % (who, session), "stop"
+    o.detail = "無法確認%s交給 %s 的訊息是否送達（Session %s），未重送，迴圈已停住。" % ("（%s）" % message if message else "", who, session)
+    o.next = "到該 Session 確認是否收到；沒收到就把檔案裡的訊息貼給它，再刪掉該檔案。刪除前不會再傳訊給這個角色。"
+
+
+def prev_report(d: str) -> Optional[str]:
+    """The absolute path of the report named by the newest review record of the loop, in whichever loop worktree it
+    was written; None when the loop has no review record yet."""
+    best, bn = None, -1
+    for x in worktree.loop_dirs(d):
+        for f in sorted(glob.glob(glob.escape(x) + "/[0-9][0-9]-review.yaml")):
+            if int(os.path.basename(f)[:2]) > bn:
+                best, bn = f, int(os.path.basename(f)[:2])
+    if best is None:
+        return None
+    return "%s/%s" % (best.rsplit("/.agent-handoff/", 1)[0], kvfile.load(best).value("report"))
+
+
+def prev_text(d: str) -> str:
+    """What a reviewer is told about the previous round's report: its absolute path, or that it is unavailable and why
+    (review the round as a first round and say so), or nothing before the first review."""
+    p = prev_report(d)
+    if p is None:
+        return ""
+    if os.path.isfile(p) and os.access(p, os.R_OK):
+        return p
+    return "無法取得（%s %s；把這一輪當成首輪審查，並在報告中註明）" % (p, "無法讀取" if os.path.exists(p) else "已不存在")
+
+
+def _git(*args: str) -> bool:
+    """git <args> with its stderr dropped and its stdout passed on."""
+    r = proc.run(["git"] + list(args))
+    print(r.stdout, end="")
+    return r.returncode == 0
+
+
+def _write(path: str, key: str, value: str) -> bool:
+    try:
+        kvfile.write_key(path, key, value)
+    except OSError:
+        return False
+    return True
+
+
+def to_reviewer(d: str, root: str, change: str, head: str, round: str) -> Optional[Outcome]:
+    """Open the reviewer with the round, or message the open one; None when its host is not installed."""
+    loop_path = d + "/loop.yaml"
+    if host_missing(loop_path, "reviewer"):
+        return None
+    prev = prev_text(d)
+    o = Outcome(outcome="retry", next=retry_next(root))
+    kv = kvfile.load(loop_path)
+    sess, wt = kv.value("reviewer.session"), kv.value("reviewer.worktree")
+    mode = kv.get("review_template.worktree")
+    mode = "shared" if mode is None else mode
+    # A reviewer whose pane waits for its first prompt (it stopped at a dialog) is opened again: only the prompt is sent.
+    if not sess or kv.value("reviewer.pending_prompt") == "true":
+        if mode == "new":
+            wt = root + "-review"
+            # A retry finds the worktree made by an earlier attempt: move it only when it is clean.
+            if os.path.isdir(wt) and not git.clean(wt):
+                o.action, o.outcome = "user:review-worktree-unclean", "stop"
+                o.detail = "審查 worktree %s 有未提交的變更，未移到新的 commit，也未開啟審查者。" % wt
+                o.next = "清理審查 worktree 後，請實作者寫新的交件單。"
+                return o
+            moved = (_git("-C", wt, "checkout", "-q", "--detach", head) if os.path.isdir(wt)
+                     else _git("-C", root, "worktree", "add", "-q", "--detach", wt, head))
+            if not moved:
+                o.action, o.detail = "user:review-worktree-failed", "無法建立審查 worktree %s，第 %s 輪未交給審查者，迴圈已停住。" % (wt, round)
+                return o
+            if not _write(loop_path, "reviewer.worktree", wt):
+                o.action, o.detail = "reviewer:open-failed", "無法把審查 worktree 記入 loop.yaml，第 %s 輪未交給審查者，迴圈已停住。" % round
+                return o
+            # The reviewer's own loop.yaml must list its worktree (the Pi trigger trusts nothing else).
+            copy_dir = "%s/.agent-handoff/%s" % (wt, change)
+            try:
+                os.makedirs(copy_dir, exist_ok=True)
+            except OSError as e:
+                print(os_error_text("mkdir", e), file=sys.stderr)
+                copy_dir = None
+            if copy_dir is not None:
+                try:
+                    cp(loop_path, copy_dir + "/loop.yaml")
+                except OSError as e:
+                    print(os_error_text("cp", e), file=sys.stderr)
+                    copy_dir = None
+            if copy_dir is None:
+                o.action = "reviewer:open-failed"
+                o.detail = "無法把 loop.yaml 複製到審查 worktree %s，第 %s 輪未交給審查者，迴圈已停住。" % (wt, round)
+                return o
+        else:
+            wt = root
+            if not _write(loop_path, "reviewer.worktree", wt):
+                o.action, o.detail = "reviewer:open-failed", "無法把審查 worktree 記入 loop.yaml，第 %s 輪未交給審查者，迴圈已停住。" % round
+                return o
+        dv, out = captured(launch.open_role, d, "review_template", wt, head, round, prev)
+        if dv.status is Status.CONFIRMED:
+            sid = dv.session
+            if worktree.loop_set(d, "reviewer.session", sid):
+                o.action, o.outcome, o.kind = "reviewer:opened:" + sid, "delivered", "implement"
+                o.next = "已開啟審查者的 Session，請其審查第 %s 輪。" % round
+            else:
+                # The reviewer has the round: stop rather than retry, or a retry would open a second one.
+                o.action, o.outcome = "reviewer:opened-unrecorded:" + sid, "stop"
+                o.detail = "已開啟審查者的 Session %s 並送出第 %s 輪，但無法把它記入 loop.yaml；未重送，迴圈已停住。" % (sid, round)
+                o.next = "在 %s 的 reviewer 下寫入 session: %s，之後的輪次才會交給它。" % (loop_path, sid)
+        elif dv.status is Status.UNCONFIRMED:
+            unconfirmed(o, "reviewer", kvfile.load(loop_path).value("reviewer.session"), _last(out))
+        else:
+            o.action = "reviewer:open-failed"
+            o.detail = "無法開啟審查 Session（%s），第 %s 輪未交給審查者，迴圈已停住。" % (_last(out), round)
+        return o
+    wt = wt or root
+    if wt != root:
+        if not git.clean(wt):
+            o.action, o.outcome = "user:review-worktree-unclean", "stop"
+            o.detail = "審查 worktree %s 有未提交的變更，未移到新的 commit。" % wt
+            o.next = "清理審查 worktree 後，請實作者寫新的交件單。"
+            return o
+        if not _git("-C", wt, "checkout", "-q", "--detach", head):
+            o.action = "user:review-move-failed"
+            o.detail = "無法把審查 worktree %s 移到 %s，第 %s 輪未交給審查者，迴圈已停住。" % (wt, head[:7], round)
+            return o
+    text = ("[agent-handoff] {c} 第 {r} 輪：這是交接迴圈第 {r} 輪的實作審查，請以 change-impl-review 審查 commit {h}（worktree {w}）。"
+            "報告存到 {w}/.agent-handoff/{c}/reviews/，完成後依 agent-handoff Skill 以 {hw} --change {c} --role review 記錄結果"
+            "（--report 指向該報告）；實作者由 handoff hook 通知，你不要自己傳訊。").format(c=change, r=round, h=head, w=wt,
+                                                                       hw=HANDOFF_WRITE_REL)
+    if prev:
+        text += "上一輪報告：%s。" % prev
+    dv, out = captured(launch.message, d, "reviewer", sess, text)
+    if dv.status is Status.CONFIRMED:
+        o.action, o.outcome, o.kind = "reviewer:messaged:" + sess, "delivered", "implement"
+        o.next = "已請審查者審查第 %s 輪。" % round
+    elif dv.status is Status.UNCONFIRMED:
+        unconfirmed(o, "reviewer", sess, _last(out))
+    else:
+        o.action = "reviewer:send-failed:" + sess
+        o.detail = "無法把第 %s 輪交給審查者（Session %s%s），迴圈已停住。" % (round, sess, "；" + _last(out) if out else "")
+    return o
+
+
+def to_implementer(d: str, root: str, change: str, head: str, round: str, report: str) -> Optional[Outcome]:
+    """Message the implementer the review report; None when its host is not installed."""
+    loop_path = d + "/loop.yaml"
+    if host_missing(loop_path, "implementer"):
+        return None
+    o = Outcome()
+    sess = kvfile.load(loop_path).value("implementer.session")
+    text = ("[agent-handoff] %s 第 %s 輪審查結果為 changes-required。受審 commit：%s。報告：%s/%s。請依報告修正，測試通過後本機 "
+            "commit，再寫 implement 交件單。" % (change, round, head, root, report))
+    dv, out = captured(launch.message, d, "implementer", sess, text)
+    if dv.status is Status.CONFIRMED:
+        o.action, o.outcome, o.kind, o.verdict = "implementer:messaged:" + sess, "delivered", "review", "changes-required"
+        o.next = "已把第 %s 輪的審查報告交給實作者修正。" % round
+    elif dv.status is Status.UNCONFIRMED:
+        unconfirmed(o, "implementer", sess, _last(out))
+    else:
+        o.action, o.outcome = "implementer:send-failed:" + sess, "retry"
+        o.detail = "無法把第 %s 輪的審查報告交給實作者（Session %s%s），迴圈已停住。" % (round, sess, "；" + _last(out) if out else "")
+        o.next = retry_next(root)
+    return o
+
+
+def to_finish(d: str, root: str, loop: Loop, round: str) -> Optional[Outcome]:
+    """Open the finish session after a passing review (trigger auto); None when its host is not installed."""
+    o, change = Outcome(), loop.change
+    impl_dir = "%s/.agent-handoff/%s" % (loop.roles[Role.IMPLEMENT].worktree, change)
+    why = ""
+    try:
+        legacy_delivery_check(kvfile.load(impl_dir + "/loop.yaml"))
+    except HandoffError as e:
+        o.action, why = "user:finish-refused", str(e)
+    if not o.action:
+        if host_missing(d + "/loop.yaml", "finish"):
+            return None
+        ok, why = finish_check(impl_dir)
+        if not ok:
+            o.action = "user:finish-refused"
+        else:
+            rc, why = captured(open_finish, impl_dir)
+            if rc == 0:
+                o.action, o.outcome, o.kind, o.verdict = "finish:opened:" + why, "delivered", "review", "pass"
+                o.next = "已自動開啟收尾 Session。"
+            else:
+                o.action, o.outcome = "finish:open-failed", "retry"
+                o.detail = "第 %s 輪審查通過，但無法開啟收尾 Session：%s" % (round, _last(why))
+                o.next = retry_next(root)
+    if o.action == "user:finish-refused":
+        o.detail = "第 %s 輪審查通過，但無法自動收尾：%s" % (round, why)
+        o.next = "處理後執行：handoff-finish " + change
+    return o
+
+
+def _model(sess_json: str) -> str:
+    """jq -r '.model // "unknown"' of the session JSON, or unknown when jq fails."""
+    values, ok = json_values(sess_json)
+    out = []
+    for v in values:
+        m, good = field(v, "model")
+        if not good:
+            ok = False
+            continue
+        out.append(raw_text("unknown" if m is None or m is False else m))
+    return "\n".join(out + ([] if ok else ["unknown"])).rstrip("\n")
+
+
+def agent_label(sess_json: str) -> str:
+    """"<tool> / <model> / <effort>" from what Xirp reports, leaving out what it does not report."""
+    values, _ = json_values(sess_json)
+    agents = []
+    for v in values:
+        a, ok = field(v, "currentAgent")
+        a = "" if a is None or a is False else a
+        if ok and isinstance(a, str):
+            agents.append(a)
+    tool = harness.xirp_label("\n".join(agents).rstrip("\n"))
+    out = []
+    for v in values:
+        m, ok1 = field(v, "model")
+        e, ok2 = field(v, "agentLaunchOptions", "options", "effort")
+        if ok2 and (e is None or e is False):
+            e, ok2 = field(v, "agentLaunchOptions", "options", "reasoning_effort")
+        if not (ok1 and ok2):
+            continue
+        parts = [tool, "" if m is None or m is False else m, "" if e is None or e is False else e]
+        out.append(" / ".join(p for p in parts if isinstance(p, str) and p != ""))
+    return "\n".join(out).rstrip("\n")
+
+
+def route_dir(d: str, root: str, manual: bool, native: str) -> None:
+    loop_path = d + "/loop.yaml"
+    rec = worktree.newest_in(d)
+    if rec is None:
+        return
+    base = os.path.basename(rec)
+    if base in _lines(d + "/.routed"):
+        return
+    loop_kv = kvfile.load(loop_path)
+    loop, r = Loop.from_kv(loop_kv), Record.from_kv(kvfile.load(rec))
+    change = loop.change
+    dec = route.decide(base, r, loop, Facts(root, git.head(root), git.clean(root), harness.record_check(loop_path, rec)))
+    if dec.step is Step.TO_REVIEWER:
+        o = to_reviewer(d, root, change, r.head, r.round)
+    elif dec.step is Step.TO_IMPLEMENTER:
+        o = to_implementer(d, root, change, r.head, r.round, r.report)
+    elif dec.step is Step.OPEN_FINISH:
+        o = to_finish(d, root, loop, r.round)
+    elif dec.step is Step.FINISH_DONE:
+        o = Outcome(dec.action, "delivered", "finish", next=dec.next)
+    else:
+        o = Outcome(dec.action, next=dec.next, detail=dec.detail)
+    # A record whose next session's host is not installed is left alone, as if the hook were not installed.
+    if o is None:
+        return
+
+    env = os.environ.get
+    herdr, happ = env("HERDR_ENV", "") == "1", env("HC_TERMINAL_ID", "")
+    # One Xirp query serves the routing log and the agent label. Inside a herdr pane CHIRP_SESSION_ID is inherited from
+    # the shell that started herdr, never this agent's (design D7).
+    xsid = "" if herdr or happ else env("CHIRP_SESSION_ID", "")
+    # Only an agent's own stop on a first attempt identifies the stopping session. A manual run or a retry may be
+    # triggered by someone else, so its environment never names the stopping session.
+    attributed = not manual and base not in _lines(d + "/.notified")
+    sess_json = (xirp.session_json(xsid) if attributed else "") or "{}"
+    model = _model(sess_json)
+    # herdr and the Herdr app do not report the model: the log shows the role template's, marked as such (design D8).
+    frm = loop_key_of(r.role)
+    if frm and _host(loop_path, frm).startswith("herdr"):
+        model = loop_kv.value(Role.of_key(frm).template_section + ".model") + "(template)"
+    # A Pi record names its own agent (written by handoff-write from the Pi runtime).
+    label = harness.record_label(rec)
+    if label is not None:
+        rk = kvfile.load(rec)
+        model = "%s/%s" % (rk.value("agent.provider"), rk.value("agent.model"))
+    # The stopping session's identifiers, each in its own namespace: Xirp's, herdr's pane or the Herdr app's terminal,
+    # and the native session ID from the hook input (codex-herdr-r03/F-01; herdr-app design D9).
+    pane = env("HERDR_PANE_ID", "") or "unknown"
+    who = "session=" + (xsid or "unknown")
+    if herdr:
+        who = "session=herdr:%s native=%s" % (pane, native or "unknown")
+    elif happ:
+        who = "session=herdr-app:%s native=%s" % (happ, native or "unknown")
+    if not attributed:
+        # The stopping session stays unknown; whoever ran this is named separately, in its own namespace.
+        trig = "herdr:" + pane if herdr else "herdr-app:" + happ if happ else "xirp:" + xsid if xsid else ""
+        who = "session=unknown" + (" trigger=" + trig if trig else "")
+    log(d, "%s action=%s %s model=%s" % (base, o.action, who, model))
+    # Other records do not say who wrote them; the notice names an agent only for an attributed stop.
+    agent_json, sid = (sess_json, native) if attributed else ("{}", "")
+    if label is None:
+        label = agent_label(agent_json)
+    ctx = {"change": change, "round": r.round, "commit": r.head[:7], "agent": label, "session_id": sid, "cwd": root}
+    if o.outcome == "retry":
+        if base in _lines(d + "/.notified"):
+            return
+        _append(d + "/.notified", base)
+    notify(ctx, o.kind, o.verdict, o.next, o.detail)
+    if o.outcome != "retry":
+        _append(d + "/.routed", base)
+
+
+def run(cwd: str, manual: bool, native: str) -> None:
+    """Route every loop of the worktree that holds cwd. manual: a --foreground run, whose notices name no agent."""
+    root = git.toplevel(cwd)
+    if root is None:
+        return
+    for d in sorted(glob.glob(glob.escape(root) + "/.agent-handoff/*/")):
+        d = d.rstrip("/")
+        if os.path.isfile(d + "/loop.yaml"):
+            route_dir(d, root, manual, native)
+
+
+def main(args: List[str]) -> int:
+    """handoff-route [--foreground]: the hook payload on stdin names the worktree (cwd) and the native session
+    (session_id); without a cwd, CLAUDE_PROJECT_DIR, then PWD, names the worktree (design D9)."""
+    payload = sys.stdin.buffer.read().decode("utf-8", "surrogateescape")
+    cwd = (raw_field(payload, "cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or os.environ.get("PWD")
+           or os.getcwd())
+    run(cwd, args[:1] == ["--foreground"], raw_field(payload, "session_id"))
+    return 0

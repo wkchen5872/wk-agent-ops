@@ -1,0 +1,269 @@
+"""handoff-cleanup: archive a finished loop's records, delete or close what it opened, then remove its worktrees."""
+from __future__ import annotations
+
+import errno
+import glob
+import os
+import re
+import shutil
+import sys
+from typing import List
+
+from .. import HandoffError, git, harness, kvfile, os_error_text, worktree
+from ..hosts import HOSTS, herdr, herdr_app
+from ..model import Role, RoleTemplate
+
+HELP = """Clean up a finished handoff loop: archive its records, delete its sessions (Xirp) or close what it
+opened (herdr, the Herdr app), then remove its worktrees.
+Usage: handoff-cleanup <change-id> [--abandon] [--yes]
+  --yes       act; without it the command only lists what it would remove
+  --abandon   clean up a loop that will not finish (no finish/done record needed)
+Requirements: the newest record is finish/done (unless --abandon) and every loop worktree is clean.
+Records and review reports move to <main worktree>/.agent-handoff/archive/<change-id>/, and so do
+the work-items/WI-* directories of every worktree that is removed.
+The main worktree and the feature branch are never removed; merging stays separate.
+"""
+
+
+def _worktree_of(d: str) -> str:
+    """The worktree a change directory <worktree>/.agent-handoff/<change> is in, with symlinks resolved."""
+    return os.path.realpath(os.path.dirname(os.path.dirname(d)))
+
+
+# The archive steps ran mkdir -p and cp, which say why they failed before the command's own error; so do these.
+def _makedirs(d: str) -> None:
+    try:
+        os.makedirs(d, exist_ok=True)
+    except OSError as e:
+        print(os_error_text("mkdir", e), file=sys.stderr)
+        raise
+
+
+def _copy(copy, src: str, dst: str) -> None:
+    try:
+        copy(src, dst)
+    except OSError as e:
+        print(os_error_text("cp", e), file=sys.stderr)
+        raise
+
+
+def _copy_tree(src: str, dst: str) -> None:
+    """cp -R src/. dst/: merge src's contents into dst, copying symlinks as symlinks. Whatever non-directory dst already
+    holds where src has a symlink is replaced, as cp replaces it; copytree alone fails on it, so a rerun could never
+    archive again. A symlink dst where src now has a regular file is removed too, so the copy cannot write through it.
+    A src directory whose dst is a symlink or a file is refused before anything changes, as cp does (Not a directory)."""
+    def copy(s: str, d: str) -> None:
+        for top, _, _ in os.walk(s):
+            t = os.path.normpath(os.path.join(d, os.path.relpath(top, s)))
+            if os.path.lexists(t) and (os.path.islink(t) or not os.path.isdir(t)):
+                raise NotADirectoryError(errno.ENOTDIR, os.strerror(errno.ENOTDIR), t)
+        for top, dirs, files in os.walk(s):
+            for n in dirs + files:
+                t = os.path.join(d, os.path.relpath(top, s), n)
+                u = os.path.join(top, n)
+                if os.path.islink(u) and os.path.isfile(t) or os.path.islink(t) and (os.path.islink(u) or os.path.isfile(u)):
+                    os.remove(t)
+        shutil.copytree(s, d, symlinks=True, dirs_exist_ok=True)
+    _copy(copy, src, dst)
+
+
+def main(args: List[str]) -> int:
+    change, yes, abandon = "", False, False
+    for a in args:
+        if a in ("-h", "--help"):
+            sys.stdout.write(HELP)
+            return 0
+        if a == "--yes":
+            yes = True
+        elif a == "--abandon":
+            abandon = True
+        elif a.startswith("-"):
+            raise HandoffError("unknown option: " + a)
+        elif change:
+            raise HandoffError("only one change id is allowed")
+        else:
+            change = a
+    if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", change):
+        raise HandoffError("usage: handoff-cleanup <change-id> [--abandon] [--yes]")
+
+    d = git.find_loop_dir(change)
+    if d is None:
+        raise HandoffError("no loop for '%s' in this repository's worktrees" % change)
+    main_wt = git.main_worktree(d)
+    if main_wt is None or not os.path.isdir(main_wt):
+        raise HandoffError("cannot find the main worktree")
+    main_wt = os.path.realpath(main_wt)
+
+    rec = worktree.newest_in_loop(d)
+    if not abandon:
+        if rec is None:
+            raise HandoffError("the loop has no records yet (use --abandon to drop it)")
+        r = kvfile.load(rec)
+        if r.value("role") != "finish" or r.value("status") != "done":
+            raise HandoffError("the loop is not finished: the newest record is %s (status %s); run handoff-finish first, "
+                               "or use --abandon to drop it" % (os.path.basename(rec), r.value("status")))
+
+    # Worktrees and sessions named by any copy of loop.yaml. Xirp sessions are deleted one by one; for herdr roles
+    # cleanup closes what the loop opened: its workspace, or the role's tab.
+    dirs = worktree.loop_dirs(d)
+    wts: List[str] = []
+    sessions: List[str] = []
+    herdr_items: List[str] = []
+    herdr_roles: List[tuple] = []
+    happ_items: List[str] = []
+    happ_roles: List[tuple] = []
+    # The app's layout decides whether a loop space holds anything else (then only the loop's tabs close).
+    ls = herdr_app.layout() if shutil.which("herdr-app") else None
+    for x in dirs:
+        wt = _worktree_of(x)
+        if wt not in wts:
+            wts.append(wt)
+        loop = kvfile.load(x + "/loop.yaml")
+        for role in Role:
+            k = role.loop_key
+            s = loop.value(k + ".session")
+            if not s:
+                continue
+            host = RoleTemplate.from_kv(loop, role.template_section).host
+            if host == "herdr":
+                t = herdr.close_target(x, k)
+                if t is None or t in herdr_items:
+                    continue
+                herdr_items.append(t)
+                herdr_roles.append((x, k))
+            elif host == "herdr-app":
+                # Every role is closed (a space already closed is skipped) so that each terminal is removed; listed once.
+                t = herdr_app.close_target(loop, k, ls)
+                if t is None or k in (rk for _, rk in happ_roles):
+                    continue
+                happ_roles.append((x, k))
+                targets = [t]
+                # Tabs the role had before it was reopened close with it: by the app's layout, alone or with their whole space.
+                for tab in loop.value(k + ".happ_stale_tabs").split():
+                    if ls is None:
+                        targets.append("tab " + tab)
+                    else:
+                        y = herdr_app.stale_target(loop, tab, ls)
+                        if y is not None:
+                            targets.append(y)
+                for y in targets:
+                    if y not in happ_items:
+                        happ_items.append(y)
+            elif s not in sessions:
+                sessions.append(s)
+
+    for wt in wts:
+        if not git.clean(wt):
+            raise HandoffError("%s has uncommitted changes; commit or clean them first" % wt)
+
+    # Work Items of the worktrees that will be removed; the kept main worktree keeps its own.
+    wis = [w[:-1] for wt in wts if wt != main_wt
+           for w in sorted(glob.glob(glob.escape(wt) + "/work-items/WI-*/")) if os.path.isdir(w)]
+
+    if abandon:
+        print("Cleanup for %s (abandon: newest record %s)" % (change, os.path.basename(rec or "none")))
+    else:
+        print("Cleanup for " + change)
+    print("  sessions to delete:")
+    for s in sessions:
+        print("    " + s)
+    if herdr_items:
+        print("  herdr to close:")
+        for t in herdr_items:
+            print("    herdr " + t)
+    if happ_items:
+        print("  Herdr app to close:")
+        for t in happ_items:
+            print("    herdr-app " + t)
+    print("  worktrees to remove:")
+    for wt in wts:
+        print("    %s (main worktree: kept)" % wt if wt == main_wt else "    " + wt)
+    main_loop = "%s/.agent-handoff/%s/loop.yaml" % (main_wt, change)
+    if main_wt in wts:
+        owned = harness.owned_files(main_loop, main_wt)
+        if owned:
+            print("  Pi settings to remove: " + owned)
+    print("  records archived to: %s/.agent-handoff/archive/%s/" % (main_wt, change))
+    if wis:
+        print("  Work Items archived with them:")
+        for w in wis:
+            print("    " + w)
+    print("  kept: branch feature/" + change)
+    if not yes:
+        print("\nNothing changed. Run again with --yes to clean up.")
+        return 0
+
+    # 1. Archive records and the review reports they reference.
+    arc = "%s/.agent-handoff/archive/%s" % (main_wt, change)
+    for x in dirs:
+        wt = _worktree_of(x)
+        to = arc + "/" + os.path.basename(wt)
+        try:
+            _makedirs(to)
+            _copy_tree(x, to)
+        except OSError:
+            raise HandoffError("could not archive %s; nothing was removed" % x)
+        for f in sorted(glob.glob(glob.escape(x) + "/[0-9][0-9]-review.yaml")):
+            r = kvfile.load(f).value("report")
+            if not r or not os.path.isfile(wt + "/" + r):
+                continue
+            try:
+                _makedirs(os.path.dirname(to + "/" + r))
+                _copy(shutil.copy, wt + "/" + r, to + "/" + r)
+            except OSError:
+                raise HandoffError("could not archive %s/%s; nothing was removed" % (wt, r))
+    for w in wis:
+        to = "%s/%s/work-items" % (arc, os.path.basename(w[:w.rfind("/work-items/")]))
+        try:
+            _makedirs(to)
+            _copy_tree(w, to + "/" + os.path.basename(w))
+        except OSError:
+            raise HandoffError("could not archive %s; nothing was removed" % w)
+    print("Archived records in " + arc)
+
+    # 2. Delete the sessions (the worktrees are removed below, once each).
+    if shutil.which("xirp"):
+        for s in sessions:
+            if HOSTS["xirp"].close("", "", s):
+                print("Deleted session " + s)
+            else:
+                print("Session %s was not deleted (already gone?)" % s)
+    elif sessions:
+        print("xirp not found: sessions were not deleted")
+    # herdr: close before the worktrees go, or herdr would resume the agents in them on a server restart.
+    # A close herdr does not confirm stops here: the worktrees and loop records stay for a rerun.
+    failed = False
+    for t, (x, k) in zip(herdr_items, herdr_roles):
+        if not shutil.which("herdr"):
+            print("herdr not found: herdr %s was not closed" % t, file=sys.stderr)
+            failed = True
+        elif HOSTS["herdr"].close(x, k, ""):
+            print("Closed herdr " + t)
+        else:
+            failed = True
+    for x, k in happ_roles:
+        if not shutil.which("herdr-app") or not shutil.which("hc"):
+            print("herdr-app or hc not found: the Herdr app spaces and tabs were not closed", file=sys.stderr)
+            failed = True
+            break
+        if not HOSTS["herdr-app"].close(x, k, ""):
+            failed = True
+            break
+        print("Closed the Herdr app tab or space of the " + k)
+    if failed:
+        raise HandoffError("herdr or the Herdr app did not confirm closing what the loop opened; no worktree was removed. "
+                           "Start herdr or open the Herdr app (or close them yourself), then run handoff-cleanup %s --yes again" % change)
+
+    # 3. Remove the loop worktrees; the main worktree keeps its files, minus the moved records.
+    rc = 0
+    for wt in wts:
+        if wt == main_wt:
+            harness.cleanup_files(main_loop, main_wt)
+            shutil.rmtree("%s/.agent-handoff/%s" % (main_wt, change), ignore_errors=True)
+        elif worktree.remove(main_wt, wt):
+            print("Removed worktree " + wt)
+        else:
+            print("Could not remove worktree " + wt, file=sys.stderr)
+            rc = 1
+    print("Branch feature/%s is kept; merge and delete it separately." % change)
+    return rc

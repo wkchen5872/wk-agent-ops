@@ -1,0 +1,11 @@
+host: herdr
+implementer:
+  session: impl-1
+change: add-export
+  orphan: belongs to no section
+review_template:
+  harness: codex
+  model: gpt-6.1-sol
+  effort: high
+finish_template:
+  harness: codex

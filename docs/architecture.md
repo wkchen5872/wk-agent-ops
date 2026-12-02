@@ -74,7 +74,7 @@ wk-agent-ops/
 │   └── node/                  ← Node-specific: npm test hook
 │
 ├── scripts/
-│   ├── handoff/               ← Multi-agent handoff loop (start, role, finish, cleanup, doctor, route, lib)
+│   ├── handoff/               ← Multi-agent handoff loop: bash entry shim (start, role, finish, cleanup, doctor, route, pi-trust) and the Python runtime handoff_runtime/
 │   ├── skills/install.sh      ← Propagates template/ to .claude/ and target projects
 │   ├── workflow/              ← opsx-branch (global CLI) and its zsh completion
 │   │   └── openspec-branch-creator/  ← PostToolUse hook: auto-creates feature branches

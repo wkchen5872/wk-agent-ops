@@ -18,7 +18,7 @@ sources:
 實作（Implement）、審查（Review）與收尾（Finish）三個 Agent 透過本機交件單自動接力，不需人工轉貼訊息。每個 Agent 完成一輪後以 `agent-handoff` 寫入交件單，Stop hook 隨即讀取並透過工作階段宿主（`xirp`、`herdr` 或 `herdr-app`）通知下一棒，或在需要人工介入時透過 Telegram 提醒你。[^handoff-scripts]
 
 - **單機範圍**：交件單與 hook 只存在於本機，預設不 `push`、不開 PR、不寫 GitHub。跨人協作請透過 GitHub PR（`repo-pr`、`change-impl-review`），詳見 [本機開發四階段流程](../workflow/local-development.md)。
-- **系統需求**：`git`、`jq`，以及所用宿主的 CLI（`xirp` 預設、`herdr` 或 `herdr-app` + `hc`；Pi 角色另需 `pi` CLI）。支援 Claude Code、Codex 與 Pi。
+- **系統需求**：`git`、`jq`、Python 3.9 以上（以 `python3` 執行；macOS Command Line Tools 內建的 3.9.6 即可，`handoff-doctor` 會檢查），以及所用宿主的 CLI（`xirp` 預設、`herdr` 或 `herdr-app` + `hc`；Pi 角色另需 `pi` CLI）。支援 Claude Code、Codex 與 Pi。
 - **流程圖稿**：[啟動流程圖（SVG）](diagrams/agent-handoff-start.svg) · [交接迴圈圖（SVG）](diagrams/agent-handoff-loop.svg) · [收尾清理圖（SVG）](diagrams/agent-handoff-cleanup.svg)
 
 ---
@@ -53,6 +53,22 @@ bash scripts/skills/install.sh --target /path/to/repo # 2. 每個專案執行一
 
 > [!NOTE]
 > 升級前請先完成或以 `handoff-cleanup` 結束進行中的迴圈，再依序重跑 `scripts/handoff/install.sh` 與 `scripts/skills/install.sh`。
+
+### 升級到 Python runtime
+
+Runtime 由 bash 改為 Python 3.9 標準函式庫的這一版，只需在**沒有進行中迴圈**時重跑本機 Runtime installer，專案 Skill 不需重裝：
+
+```bash
+bash scripts/handoff/install.sh
+```
+
+Installer 依序安裝 `~/.config/wk-workflow/handoff/handoff_runtime/`、七個入口，再移除舊版的 `lib/handoff.sh`、`lib/kv.sh` 與清空後的 `lib/`。Stop hook 與 Pi trigger 的註冊不變。安裝中斷時 runtime 可能暫時無法執行，直接重跑同一個指令即可恢復到與全新安裝相同的狀態。不支援在迴圈進行中升級，以 bash 版開始的迴圈也不保證能由 Python 版接續。
+
+回退（手動）：
+
+1. 以 `git revert` 還原合併 commit。
+2. 在沒有進行中迴圈時重跑舊版的 `bash scripts/handoff/install.sh`，它會重新安裝 `lib/handoff.sh` 與 bash 入口。
+3. 舊版 installer 不認得 `~/.config/wk-workflow/handoff/handoff_runtime/`，留著無害，也可以手動刪除。
 
 ---
 

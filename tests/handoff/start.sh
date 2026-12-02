@@ -122,10 +122,7 @@ PYC
   gc="$(jq -r .goal "$FAKE_XIRP_DIR/create-2.json" 2>/dev/null)"
   [[ "$gc" == '/change-impl-review add-export'* ]] && grep -qF '.agent-handoff/add-export/reviews/' <<<"$gc" && grep -qF -- '--report' <<<"$gc" \
     && jq -e '.agent.agentName=="claude"' "$FAKE_XIRP_DIR/create-2.json" >/dev/null 2>&1; check "a Claude Code reviewer with the example prompt's \$ changed to / opens with /change-impl-review, the report directory and --report" || printf '       %s\n' "$gc"
-  PIR="$tmp/pi-review-template.yaml"
-  { printf 'review:\n'; sed -n '/^# review:/,/^# --- end/p' "$SKILL/roles.example.yaml" | grep -E '^#   ' | sed 's/^# //'; } > "$PIR"
-  (source "$ROOT/scripts/handoff/lib/handoff.sh"; ho_template_check "$PIR" review) >/dev/null 2>&1 \
-    && [[ "$(kv_get "$PIR" review.prompt)" == '/skill:change-impl-review {change}'* ]]; check "the Pi review example, uncommented with its two-space indent kept, passes the template check" || cat "$PIR"
+  # The Pi review example's template check is in tests/handoff/unit/test_harness.py.
   # codex-split-change-review-r01/F-01: the shipped example opens the first reviewer with the directory, writer, --report and commit.
   E="$tmp/start-example-review"; new_project "$E"; use_project "$E"; fresh_state s7e
   start_in "$E" add-export >/dev/null 2>&1; commit_in "$E-add-export" one; EH="$(git -C "$E-add-export" rev-parse HEAD)"

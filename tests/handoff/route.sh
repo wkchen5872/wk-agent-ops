@@ -173,6 +173,46 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   for _ in 1 2 3 4 5 6 7 8 9 10; do [[ -s "$AH/.agent-handoff/add-export/.routed" ]] && break; sleep 0.5; done
   [[ "$rc" == 0 && "$quick" -le 1 && "$(created)" == 1 ]]; check "hook mode returns at once and routes in the background"
 
+  # The worktree a hook run routes: the payload's cwd, else CLAUDE_PROJECT_DIR, else PWD (design D9). O is a loop
+  # with a waiting record that must never be routed.
+  PO="$tmp/route-payload-other"; new_loop "$PO"; hw "$PO" --role implement --status done --head HEAD
+  # payload_route <payload> <dir> <CLAUDE_PROJECT_DIR or -unset->: a synchronous hook run in <dir> with the payload.
+  payload_route() {
+    (cd "$2" && if [[ "$3" == -unset- ]]; then unset CLAUDE_PROJECT_DIR; else export CLAUDE_PROJECT_DIR="$3"; fi
+     printf '%s' "$1" | PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 HANDOFF_ROUTE_WAIT=1 CHIRP_SESSION_ID=chirp-1 "$ROUTE")
+  }
+  # routed_only <dir>: the record in <dir> opened the one reviewer, and O's record was left alone.
+  routed_only() { [[ "$(created)" == 1 ]] && routed "$1" 01-implement.yaml && [[ ! -e "$PO/.agent-handoff/add-export/.routed" ]]; }
+  pn=0
+  for payload in '' 'not json {' '{"hook_event_name":"Stop"}' '{"cwd":""}' '{"cwd":null}' '{"cwd":false}'; do
+    pn=$((pn + 1)); label="${payload:-an empty payload}"
+    PL="$tmp/route-payload-$pn-env"; new_loop "$PL"; use_project "$PL"; fresh_state "rp$pn-env"; hw "$PL" --role implement --status done --head HEAD
+    payload_route "$payload" "$PO" "$PL"; rc=$?
+    [[ "$rc" == 0 ]] && routed_only "$PL"; check "with $label the hook routes CLAUDE_PROJECT_DIR before the working directory"
+    PL="$tmp/route-payload-$pn-pwd"; new_loop "$PL"; use_project "$PL"; fresh_state "rp$pn-pwd"; hw "$PL" --role implement --status done --head HEAD
+    payload_route "$payload" "$PL" -unset-; rc=$?
+    [[ "$rc" == 0 ]] && routed_only "$PL"; check "with $label and no CLAUDE_PROJECT_DIR the hook routes the working directory"
+  done
+  PL="$tmp/route-payload-cwd"; new_loop "$PL"; use_project "$PL"; fresh_state rp-cwd; hw "$PL" --role implement --status done --head HEAD
+  payload_route "{\"cwd\":\"$PL\",\"session_id\":\"native-1\"}" "$PO" "$PO"; rc=$?
+  [[ "$rc" == 0 ]] && routed_only "$PL"; check "a valid cwd in the payload is routed before CLAUDE_PROJECT_DIR and the working directory"
+
+  # Hook mode returns while the background work waits: a git that takes 5 seconds (design TDD 策略).
+  SLOWGIT="$tmp/slowgit"; mkdir -p "$SLOWGIT"
+  printf '#!/usr/bin/env bash\nsleep 5\nexec %q "$@"\n' "$(command -v git)" > "$SLOWGIT/git"; chmod +x "$SLOWGIT/git"
+  SG="$tmp/route-slow-git"; new_loop "$SG"; use_project "$SG"; fresh_state r-slowgit; hw "$SG" --role implement --status done --head HEAD
+  start=$SECONDS
+  out="$(cd "$SG" && printf '{"cwd":"%s"}' "$SG" | PATH="$SLOWGIT:$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 "$ROUTE" 2>&1)"; rc=$?
+  quick=$(( SECONDS - start ))
+  [[ "$rc" == 0 && "$quick" -le 2 ]]; check "with a slow git, a hook call that captures its output returns within 2 seconds" || printf '       %s\n' "exit $rc after ${quick}s" "$out"
+  # ... and a python3 that takes 5 seconds for every call, the version probe included (design D2).
+  SPY="$tmp/fakepy-slow"; mkdir -p "$SPY"; printf '3.11.5\n' > "$SPY/version"; printf '5\n' > "$SPY/delay"
+  SP="$tmp/route-slow-python"; new_loop "$SP"; use_project "$SP"; fresh_state r-slowpy; hw "$SP" --role implement --status done --head HEAD
+  start=$SECONDS
+  out="$(cd "$SP" && printf '{"cwd":"%s"}' "$SP" | FAKE_PY_DIR="$SPY" PATH="$PYSHIM:$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" "$ROUTE" 2>&1)"; rc=$?
+  quick=$(( SECONDS - start ))
+  [[ "$rc" == 0 && "$quick" -le 2 ]]; check "with a slow python3, a hook call that captures its output returns within 2 seconds" || printf '       %s\n' "exit $rc after ${quick}s" "$out"
+
   # Reviewer messages carry the report directory and the previous report; a replaced reviewer gets them from the template.
   RR="$tmp/route-reports"; new_loop "$RR"; use_project "$RR"; fresh_state r13; RD="$RR/.agent-handoff/add-export/reviews"
   commit_in "$RR" one; hw "$RR" --role implement --status done --head HEAD; route_in "$RR"
@@ -222,6 +262,55 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   out="$(role_in "$RU" add-export review claude:opus:high --replace 2>&1)"; chmod 644 "$RUD/r1.md"
   gu="$(jq -r .goal "$FAKE_XIRP_DIR/create-2.json" 2>/dev/null)"
   grep -qF '無法讀取' <<<"$gu"; check "a replaced reviewer is told the previous report is unreadable" || printf '       %s\n' "$out" "$gu"
+
+  # codex-handoff-python-impl-r01/F-01: under umask 022 a loop.yaml copy keeps its 0600 source's mode, as cp kept it.
+  MA="$tmp/route-mode"; new_loop "$MA" new ask; use_project "$MA"; fresh_state r17; ml="$MA/.agent-handoff/add-export/loop.yaml"
+  mc="$MA-review/.agent-handoff/add-export/loop.yaml"; chmod 600 "$ml"
+  commit_in "$MA" one; hw "$MA" --role implement --status done --head HEAD
+  : > "$FAKE_XIRP_DIR/create-fail"; (umask 022; route_in "$MA")
+  [[ "$(mode_of "$mc")" == 600 && "$(created)" == 0 ]] && ! routed "$MA" 01-implement.yaml \
+    && grep -qF '01-implement.yaml action=reviewer:open-failed' "$MA/.agent-handoff/add-export/routing.log"; check "a review worktree copy keeps the 0600 mode when the reviewer cannot be opened, and the record stays unprocessed" || printf '       %s\n' "$(mode_of "$mc")" "$(cat "$MA/.agent-handoff/add-export/routing.log" 2>/dev/null)"
+  rm "$FAKE_XIRP_DIR/create-fail"; (umask 022; route_in "$MA")
+  [[ "$(mode_of "$mc")" == 600 && "$(created)" == 1 ]] && routed "$MA" 01-implement.yaml; check "the retry opens the reviewer and the copy is still 0600" || printf '       %s\n' "$(mode_of "$mc")"
+  out="$( (umask 022; role_in "$MA" add-export review claude:opus:high --replace) 2>&1)"; rc=$?
+  [[ "$rc" == 0 && "$(mode_of "$ml")" == 600 && "$(mode_of "$mc")" == 600 && "$(kv_get "$ml" review_template.harness)" == claude ]]; check "handoff-role rewrites both loop.yaml copies and both stay 0600" || printf '       %s\n' "$rc $(mode_of "$ml") $(mode_of "$mc")" "$out"
+
+  # codex-handoff-python-impl-r01/F-02: max_rounds is read as bash (( round >= max )) read it.
+  # limit_case <dir> <max_rounds> <round>: a changes-required review of round <round>, routed.
+  limit_case() {
+    local d="$1" i; new_loop "$d" shared ask "$2"; use_project "$d"; fresh_state "$(basename "$d")"; rpt "$d"
+    for ((i = 0; i < $3; i++)); do
+      hw "$d" --role implement --status done --head HEAD; hw "$d" --role review --status done --verdict changes-required --head HEAD --report r.md
+    done
+    route_in "$d"
+  }
+  limited() { [[ -z "$(msgs)" ]] && grep -qF 'action=user:round-limit' "$1/.agent-handoff/add-export/routing.log"; }
+  repaired() { [[ "$(msgs | grep -c $'^impl-1\t')" == 1 ]] && ! grep -qF 'round-limit' "$1/.agent-handoff/add-export/routing.log" 2>/dev/null; }
+  limit_case "$tmp/limit-3-2" 3 2; repaired "$tmp/limit-3-2"; check "max_rounds 3: round 2 goes back to the implementer"
+  limit_case "$tmp/limit-3-3" 3 3; limited "$tmp/limit-3-3"; check "max_rounds 3: round 3 stops with no message to the implementer"
+  limit_case "$tmp/limit-sp-2" " 2" 2; limited "$tmp/limit-sp-2"; check "max_rounds with two spaces before 2 stops at round 2"
+  limit_case "$tmp/limit-sp-1" " 2" 1; repaired "$tmp/limit-sp-1"; check "max_rounds with two spaces before 2: round 1 goes back to the implementer"
+  limit_case "$tmp/limit-tr-2" "2 " 2; limited "$tmp/limit-tr-2"; check "max_rounds 2 with a trailing space stops at round 2"
+  limit_case "$tmp/limit-oct-7" "010" 7; repaired "$tmp/limit-oct-7"; check "max_rounds 010 (octal 8): round 7 goes back to the implementer"
+  limit_case "$tmp/limit-oct-8" "010" 8; limited "$tmp/limit-oct-8"; check "max_rounds 010 (octal 8): round 8 stops with no message to the implementer"
+
+  # codex-handoff-python-impl-r02/F-02: a max_rounds that is not an integer constant stops automatic routing.
+  for bad in "1+1" "2#10" "abc"; do
+    d="$tmp/limit-bad-${bad//[^a-z0-9]/_}"; limit_case "$d" "$bad" 1
+    [[ -z "$(msgs)" && "$(grep -cF 'action=user:invalid-max-rounds' "$d/.agent-handoff/add-export/routing.log" 2>/dev/null)" == 1 ]] \
+      && routed "$d" 02-review.yaml && notes | grep -qF "max_rounds「${bad}」"; check "max_rounds $bad is reported invalid: no message to the implementer, the stop is recorded once" || { cat "$d/.agent-handoff/add-export/routing.log" 2>/dev/null; notes; }
+  done
+
+  # codex-handoff-python-impl-r02/F-04: a review loop.yaml that is a symlink to the implementer's is never copied over.
+  MS="$tmp/route-samefile"; new_loop "$MS" new ask; use_project "$MS"; fresh_state r18; ml="$MS/.agent-handoff/add-export/loop.yaml"
+  mc="$MS-review/.agent-handoff/add-export/loop.yaml"; chmod 600 "$ml"
+  commit_in "$MS" one; hw "$MS" --role implement --status done --head HEAD
+  : > "$FAKE_XIRP_DIR/create-fail"; route_in "$MS"; rm "$FAKE_XIRP_DIR/create-fail"
+  rm "$mc"; ln -s "$ml" "$mc"; before="$(cat "$ml")"
+  (umask 022; route_in "$MS")
+  [[ "$(cat "$ml")" == "$before" && -n "$before" && "$(mode_of "$ml")" == 600 && "$(created)" == 0 ]] && ! routed "$MS" 01-implement.yaml; check "a review loop.yaml symlinked to the implementer's leaves it whole and 0600, opens no reviewer and leaves the record unprocessed" || printf '       %s\n' "$(mode_of "$ml") $(created)" "$(cat "$ml")" "$(cat "$MS/.agent-handoff/add-export/routing.log" 2>/dev/null)"
+  rm "$mc"; cp "$ml" "$mc"; route_in "$MS"
+  [[ "$(created)" == 1 ]] && routed "$MS" 01-implement.yaml; check "after the symlink is replaced with a file the rerun opens the reviewer"
 
   [[ ! -e "$tmp/state-r1/gh-called" && ! -e "$tmp/state-r9/gh-called" ]] && ! compgen -G "$tmp/state-*/gh-called" >/dev/null; check "routing never calls gh"
 

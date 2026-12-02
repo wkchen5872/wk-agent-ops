@@ -1,6 +1,6 @@
 # Agent Handoff Runtime — 腳本與維護者指南
 
-本目錄存放多 Agent 交接迴圈的本機 Runtime 腳本與 Stop hook（`handoff-start`、`handoff-role`、`handoff-finish`、`handoff-cleanup`、`handoff-doctor`、`handoff-route`）。
+本目錄存放多 Agent 交接迴圈的本機 Runtime：入口 shim（`handoff-start`、`handoff-role`、`handoff-finish`、`handoff-cleanup`、`handoff-doctor`、`handoff-route`、`handoff-pi-trust`）與 Python package `handoff_runtime/`。
 
 - **使用者安裝、設定與指令教學**：請參閱 **[docs/agent-handoff/README.md](../../docs/agent-handoff/README.md)**。
 - **Skill 端交件單規格（`handoff-write`）**：請參閱 **[docs/skills/agent-handoff.md](../../docs/skills/agent-handoff.md)**。
@@ -9,18 +9,25 @@
 
 ## 維護者擴充指南（For maintainers）
 
-交接迴圈拆分為三個正交維度：**Session Host** × **Harness（AI 工具 CLI）** × **Model**。
-`scripts/handoff/lib/handoff.sh` 將實作細節集中於以下兩個區塊，各指令只透過這些介面互動：
+七個入口都是指向 `handoff-shim` 的 symlink（installer 會複製 shim 的內容）。shim 依 `basename "$0"` 決定子指令，確認 `python3` 為 3.9 以上後，以 `python3 -I -B` 執行 `handoff_runtime.cli`；Python 不可用時，`handoff-route` 不派送並以 0 結束，`handoff-pi-trust` 以 1 結束，其餘入口印出需要 Python 3.9 以上的說明並以 1 結束。Python 撰寫規範（3.9 下限、只用標準函式庫、`HandoffError`、外部 CLI 只經 `proc.run`、依賴方向）見 [docs/conventions.md](../../docs/conventions.md) 第 8 節。
 
-- **Hosts 區塊**（`# --- session hosts`）：`ho_host_open`、`ho_host_message`、`ho_host_exists`、`ho_host_close` 依宿主分派；未獲宿主確認送達的提示皆透過宿主中立的 `ho_unconfirmed_keep`、`ho_unconfirmed_file` 與 `ho_unconfirmed_guard` 處理。
-- **Harnesses 區塊**（`# --- harness`）：集中所有與特定 AI CLI（`claude`、`codex`、`pi`）相關的判斷（`HANDOFF_HARNESSES`、`ho_harness_*`、`ho_override_*`）。`tests/handoff/harness.sh` 會驗證此區塊之外不得直接比對 harness 名稱或呼叫 `ho_pi_*`。
+交接迴圈拆分為三個正交維度：**Session Host** × **Harness（AI 工具 CLI）** × **Model**。`handoff_runtime/` 以兩張註冊表挑選實作，`commands/` 的各指令只透過它們互動：
+
+- **Host 註冊表**（`hosts/__init__.py` 的 `HOSTS`）：每個 host 是一個模組（`xirp.py`、`herdr.py`、`herdr_app.py`），提供 `check`（doctor 的 host 檢查行）、`open`、`message`、`exists`、`close`、`close_role`。`open` 與 `message` 回傳 `hosts/delivery.py` 的 `Delivery`（CONFIRMED、UNCONFIRMED 或 FAILED）；未確認送達的保存與防重送（`keep`、`pending_file`、`guard`）在同一個模組，與 host 無關。
+- **Harness 註冊表**（`harness.py` 的 `HARNESSES`）：每個 harness 是 `Harness` 的子類別，宣告 `name`、`tool`、`skill_prefix`、`xirp_effort_key`、範本需要的欄位，並實作 `argv`、`check_trigger` 等方法。Pi 專用的 hook（`ready`、`prepare_worktree`、`record_check`、`owned_file` 等）在基底是空實作，Pi 的實作在 `pi.py`。override 字串在 `parse_override` 解析。`tests/handoff/unit/test_structure.py` 檢查 `harness.py`、`pi.py`（與 Pi trigger 專用的 `commands/pi_trust.py`）之外沒有程式寫出 harness 名稱或使用 `pi` 模組。
 
 ### 新增一個 Harness 的步驟
 
-1. 將新名稱加入 `HANDOFF_HARNESSES`，並在各 `ho_harness_*` 函式補上分支；若 override 格式或 `roles.yaml` 欄位有新增，同步更新 `ho_override_valid`、`ho_override_fields` 與 `HANDOFF_HARNESS_KEYS`。
-2. 更新 `ho_template_check` 的錯誤訊息，以及 `handoff-start`、`handoff-role` 的 `--help` 用法說明。
-3. 僅在該工具需要開立前檢查、worktree 設定檔或交件單 `agent` 區塊時（如 Pi），於對應 hook 補上分支。
-4. 在 `tests/handoff/harness.sh` 補齊測試案例，執行 `bash tests/test_agent_handoff.sh harness` 與完整測試 `bash tests/test_agent_handoff.sh`。
+1. 在 `harness.py` 新增 `Harness` 子類別並加入 `HARNESSES`；需要新的 `roles.yaml` 欄位時，在 `fields` 宣告並更新 `model.RoleTemplate`。
+2. override 格式不同時，更新 `harness.py` 的 `_OVERRIDE` 與 `parse_override`，以及範本檢查的錯誤訊息（`check_template`），和 `commands/start.py`、`commands/role.py` 的 `--help` 用法說明。
+3. 僅在該工具需要開立前檢查、worktree 設定檔或交件單 `agent` 區塊時（如 Pi），覆寫基底的對應 hook。
+4. 在 `tests/handoff/unit/test_harness.py` 補齊案例，執行 `bash tests/test_agent_handoff.sh unit` 與完整測試 `bash tests/test_agent_handoff.sh`。
+
+### 新增一個 Host 的步驟
+
+1. 在 `hosts/` 新增模組，實作上述六個操作，加入 `HOSTS`，並把名稱加入 `model.HOST_NAMES`（`unit` 區段檢查兩者一致）。
+2. host 不支援某個操作時明確拋出 `HandoffError`（如 `herdr-app` 的 `close_role`），並記錄在 `docs/agent-handoff/hosts.md`。
+3. 在 `tests/handoff/fakes/` 新增該 host 的假 CLI，補齊黑箱案例，再執行完整測試。
 
 ---
 

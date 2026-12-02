@@ -63,4 +63,71 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   out="$(doctor_in "$D" no-such-change 2>&1)"; rc=$?
   [[ "$rc" != 0 ]] && grep -q 'no-such-change' <<<"$out"; check "handoff-doctor refuses an unknown change"
 
+  # Python 3.9 or later as python3 (agent-handoff-doctor)
+  pyver="$(python3 -I -B -c 'import platform; print(platform.python_version())')"
+  use_project "$D"; out="$(doctor_in "$D" 2>&1)"; rc=$?
+  [[ "$rc" == 0 && "$(grep -c '^ok base python3 ' <<<"$out")" == 1 ]] && grep -qxF "ok base python3 $pyver" <<<"$out"; check "with Python 3.9 or later, an ok base line shows the Python version" || { printf '       %s\n' "$out"; }
+  # Python 不可用時各入口的結果 (design D2): one row per ported entry point, one case per way python3 is unusable;
+  # every case also checks the fake python3 was only asked for its version.
+  py_label() { case "$1" in missing) echo "no python3" ;; exit-nonzero) echo "a python3 that exits non-zero" ;; no-version) echo "a python3 that prints no version" ;; 3.8) echo "Python 3.8" ;; esac; }
+  # py_row <entry> <exit-code> <expect-fn> <command...>: <expect-fn> <condition> <output> checks the output.
+  py_row() {
+    local entry="$1" want="$2" expect="$3" c name out rc; shift 3
+    for c in missing exit-nonzero no-version 3.8; do
+      name="$entry with $(py_label "$c") exits $want without starting the runtime"
+      py_unusable "$c"; out="$(PF_PATH="$PY_PATH" "$@" 2>&1)"; rc=$?
+      [[ "$rc" == "$want" ]] && "$expect" "$c" "$out" && py_only_probed "$c"
+      check "$name" || printf '       %s\n' "exit $rc" "$out" "$(cat "$FAKE_PY_DIR/calls" 2>/dev/null)"
+    done
+  }
+  # A fail base line names Python 3.9 or later; for Python 3.8 it also shows the version found.
+  fail_base_python() { grep -q '^fail base .*Python 3\.9 or later' <<<"$2" && { [[ "$1" != 3.8 ]] || grep '^fail base ' <<<"$2" | grep -qF 3.8.18; }; }
+  py_row "handoff-doctor prints a fail base line naming Python 3.9 or later and" 1 fail_base_python doctor_in "$D"
+  # handoff-pi-trust on a handoff worktree it trusts when Python is usable
+  PT="$tmp/py-trust"; new_repo "$PT"; git -C "$PT" worktree add -q --detach "$PT-wt"; mkdir -p "$PT-wt/.agent-handoff/add-export"
+  printf 'change: add-export\nimplementer:\n  worktree: %s\n' "$PT-wt" > "$PT-wt/.agent-handoff/add-export/loop.yaml"
+  PTH="$tmp/py-trust-home"; mkdir -p "$PTH/.pi/agent"; printf '{"%s": true}\n' "$PT" > "$PTH/.pi/agent/trust.json"
+  pi_trust_in() { (HOME="$PTH" PATH="${PF_PATH:-$PATH}" bash "$ROOT/scripts/handoff/handoff-pi-trust" "$PT-wt" </dev/null); }
+  pi_trust_in >/dev/null 2>&1; check "handoff-pi-trust trusts the handoff worktree when Python is usable"
+  py_row "handoff-pi-trust on a handoff worktree it would trust" 1 : pi_trust_in
+  # handoff-cleanup gives the explanation on stderr (its stdout is dropped here) and touches nothing.
+  cleanup_in() { (cd "$D" && PATH="${PF_PATH:-$PATH}" bash "$ROOT/scripts/handoff/handoff-cleanup" add-export --yes </dev/null 2>&1 >/dev/null); }
+  cleanup_python() { grep -q '^handoff-cleanup: Python 3\.9 or later is required' <<<"$2" && { [[ "$1" != 3.8 ]] || grep -qF 3.8.18 <<<"$2"; }; }
+  py_row "handoff-cleanup prints on stderr that it needs Python 3.9 or later and" 1 cleanup_python cleanup_in
+  # handoff-finish refuses as it refuses a failed check: the fail base line on stderr, after its name; nothing opens.
+  finish_python() { grep -q '^handoff-finish: fail base .*Python 3\.9 or later' <<<"$2" && { [[ "$1" != 3.8 ]] || grep -qF 3.8.18 <<<"$2"; } && [[ "$(created)" == 0 ]]; }
+  fresh_state d4; py_row "handoff-finish prints the fail base line naming Python 3.9 or later and" 1 finish_python finish_in "$DF" add-export
+  # handoff-start (Start without a usable Python): the same refusal; no session, no worktree, no loop.yaml.
+  PS="$tmp/py-start"; new_project "$PS"; use_project "$PS"
+  start_python() {
+    grep -q '^handoff-start: fail base .*Python 3\.9 or later' <<<"$2" && { [[ "$1" != 3.8 ]] || grep -qF 3.8.18 <<<"$2"; } \
+      && [[ "$(created)" == 0 && ! -e "$PS-add-export" && -z "$(find "$PS" -name loop.yaml)" ]]
+  }
+  fresh_state d5; py_row "handoff-start prints the fail base line naming Python 3.9 or later and" 1 start_python start_in "$PS" add-export
+  # handoff-role: the same refusal; the loop's loop.yaml is unchanged.
+  dsl_before="$(cat "$dsl")"
+  role_python() { grep -q '^handoff-role: fail base .*Python 3\.9 or later' <<<"$2" && { [[ "$1" != 3.8 ]] || grep -qF 3.8.18 <<<"$2"; } && [[ "$(cat "$dsl")" == "$dsl_before" ]]; }
+  py_row "handoff-role prints the fail base line naming Python 3.9 or later and" 1 role_python role_in "$DS" add-export review claude:sonnet:high
+  # handoff-route in its two synchronous modes (hook mode runs the same code in the background): exit 0, and the
+  # waiting record is neither routed nor marked, as if the hook were not installed.
+  RP="$tmp/py-route"; new_loop "$RP"; use_project "$RP"; hw "$RP" --role implement --status done --head HEAD
+  route_fg_in() { (cd "$RP" && PATH="${PF_PATH:-$FAKES:$PATH}" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 "$ROUTE" --foreground </dev/null); }
+  route_wait_in() { (cd "$RP" && PATH="${PF_PATH:-$FAKES:$PATH}" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 HANDOFF_ROUTE_WAIT=1 "$ROUTE" </dev/null); }
+  route_unwritten() {
+    local f; for f in .routed .notified routing.log; do [[ ! -e "$RP/.agent-handoff/add-export/$f" ]] || return 1; done
+    [[ "$(created)" == 0 && -z "$(notes)" ]]
+  }
+  fresh_state d6
+  py_row "handoff-route --foreground writes nothing and" 0 route_unwritten route_fg_in
+  py_row "handoff-route with HANDOFF_ROUTE_WAIT=1 writes nothing and" 0 route_unwritten route_wait_in
+  for mode in fg wait; do
+    export FAKE_PY_DIR="$tmp/fakepy-route-$mode"; rm -rf "$FAKE_PY_DIR"; mkdir -p "$FAKE_PY_DIR"
+    printf '3.11.5\n' > "$FAKE_PY_DIR/version"; printf '1\n' > "$FAKE_PY_DIR/run-rc"
+    out="$(PF_PATH="$PYSHIM:$(nopy_path)" "route_${mode}_in" 2>&1)"; rc=$?
+    [[ "$rc" == 0 && "$(grep -c '^probe ' "$FAKE_PY_DIR/calls")" == 1 && "$(grep -c '^run .* route' "$FAKE_PY_DIR/calls")" == 1 ]] && route_unwritten
+    check "handoff-route ($mode) exits 0 and writes nothing when Python answers its version but the runtime fails" || printf '       %s\n' "exit $rc" "$out" "$(cat "$FAKE_PY_DIR/calls" 2>/dev/null)"
+  done
+  route_wait_in >/dev/null 2>&1; rc=$?
+  [[ "$rc" == 0 && "$(created)" == 1 ]] && routed "$RP" 01-implement.yaml; check "handoff-route routes the same waiting record when Python is usable"
+
 finish_section doctor

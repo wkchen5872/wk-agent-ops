@@ -181,15 +181,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   git -C "$R8" checkout -q --detach; git -C "$R8" branch -f feature/add-export HEAD~1
   out="$(role_in "$R8" add-export finish claude:sonnet:high --worktree new --replace 2>&1)"; rc=$?
   [[ "$rc" != 0 && "$(created)" == 0 && ! -d "$R8-finish" ]] && grep -q 'feature/add-export' <<<"$out"; check "a blocked finish is not moved onto a feature branch tip other than its commit (codex-role-review-r02/F-08)" || { printf '       %s\n' "$out"; }
-  R9="$tmp/fin-move-copy"; retry_loop "$R9" fin-9; use_project "$R9"; fresh_state f23
-  out="$(PATH="$MVSHIM:$PATH" FAKE_MV_FAIL='*-finish/.agent-handoff/add-export/loop.yaml' role_in "$R9" add-export finish claude:sonnet:high --worktree new --replace 2>&1)"; rc=$?
-  fout="$(finish_in "$R9" add-export 2>&1)"; frc=$?
-  [[ "$rc" != 0 && "$frc" == 0 && "$(created)" == 1 && "$(kv_get "$R9-finish/.agent-handoff/add-export/loop.yaml" finish.worktree)" == "$R9-finish" ]]; check "a move whose finish-worktree copy failed is completed by handoff-finish (codex-role-review-r02/F-08)" || { printf '       %s\n' "$out" "$fout"; }
-  R10="$tmp/fin-move-ptr"; retry_loop "$R10" fin-9; use_project "$R10"; fresh_state f24; lset "$R10/.agent-handoff/add-export/loop.yaml" finish.worktree "$R10"
-  out="$(PATH="$MVSHIM:$PATH" FAKE_MV_FAIL="$R10/.agent-handoff/add-export/loop.yaml" FAKE_MV_FROM="$MV_KV" role_in "$R10" add-export finish claude:sonnet:high --worktree new --replace 2>&1)"; rc=$?
-  fout="$(finish_in "$R10" add-export 2>&1)"; frc=$?
-  [[ "$rc" != 0 && "$frc" == 0 && "$(created)" == 1 && "$(kv_get "$R10/.agent-handoff/add-export/loop.yaml" finish.worktree)" == "$R10-finish" ]] \
-    && jq -e --arg w "$R10-finish" '.worktreePath==$w' "$FAKE_XIRP_DIR/create-1.json" >/dev/null 2>&1; check "a move whose loop.yaml pointer failed reuses its finish worktree on retry (codex-role-review-r02/F-08)" || { printf '       %s\n' "$out" "$fout"; }
+  # A move whose finish-worktree copy or loop.yaml pointer failed: tests/handoff/unit/test_finish.py
 
   # Round 4 (codex-role-review-r03/F-08)
   R11="$tmp/fin-move-back"; retry_loop "$R11" fin-9; use_project "$R11"; fresh_state f25; git -C "$R11" reset -q --hard HEAD~1
@@ -199,12 +191,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   out="$(PATH="$GITSHIM:$PATH" FAKE_GIT_MOVE_TO="$(git -C "$R12" rev-parse HEAD~2)" role_in "$R12" add-export finish claude:sonnet:high --worktree new --replace 2>&1)"; rc=$?
   [[ "$rc" != 0 && "$(created)" == 0 ]] && grep -q 'not opened' <<<"$out"; check "a finish worktree that checked out another commit is not opened (codex-role-review-r03/F-08)" || { printf '       %s\n' "$out"; }
 
-  # Round 5 (pi-role-review-r04/F-08): a move cut short is not completed on a commit without the blocked finish's work.
-  R13="$tmp/fin-move-rewound"; retry_loop "$R13" fin-9; use_project "$R13"; fresh_state f27; B13="$(git -C "$R13" rev-parse HEAD)"
-  PATH="$MVSHIM:$PATH" FAKE_MV_FAIL='*-finish/.agent-handoff/add-export/loop.yaml' role_in "$R13" add-export finish claude:sonnet:high --worktree new --replace >/dev/null 2>&1
-  git -C "$R13-finish" reset -q --hard HEAD~1
-  fout="$(finish_in "$R13" add-export 2>&1)"; frc=$?
-  [[ "$frc" != 0 && "$(created)" == 0 ]] && grep -q "${B13:0:7}" <<<"$fout"; check "completing a move cut short refuses a finish worktree without the blocked finish's commit (pi-role-review-r04/F-08)" || { printf '       %s\n' "$fout"; }
+  # Round 5 (pi-role-review-r04/F-08), completing a move cut short: tests/handoff/unit/test_finish.py
 
   # Pass recorded in a separate review worktree B; finish runs from A.
   SA="$tmp/fin-sep"; new_loop "$SA" new ask; use_project "$SA"; fresh_state f8; SB="$SA-review"

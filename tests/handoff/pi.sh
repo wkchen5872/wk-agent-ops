@@ -6,7 +6,6 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 # ---------------------------------------------------------------- Pi roles
   printf 'Pi roles\n'
   source "$KV"
-  LIB="$ROOT/scripts/handoff/lib/handoff.sh"
   TRUST="$ROOT/scripts/handoff/handoff-pi-trust"
   pi_auth() { printf '{"status":"%s","provider":"%s","authType":"%s","token":"tok-SECRET-1"}\n' "$2" "$1" "$3" > "$FAKE_PI_DIR/auth-$1.json"; }
   pi_state() {
@@ -58,48 +57,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   refuse_case "a Pi model with a provider/ prefix is refused" "provider/" \
     "$(role_block implement pi openai-codex/gpt-6.2-sol high provider=openai-codex billing=subscription)" "$CX_REV" "$CX_FIN"
 
-  # 2.2 ho_pi_verify
-  v() { (source "$LIB"; PATH="$FAKES:$PATH" ho_pi_verify "$@" 2>&1); }
-  all=""
-  out="$(v implement openai-codex gpt-6.2-sol high subscription)"; rc=$?; all+="$out"
-  [[ "$rc" == 0 ]]; check "a model listed under two providers is accepted for the declared one" || printf '       %s\n' "($out)"
-  out="$(v implement openai-codex gpt-api-only high subscription)"; rc=$?; all+="$out"
-  [[ "$rc" != 0 ]] && grep -q 'not listed' <<<"$out" && grep -q openai-codex <<<"$out"; check "a model listed only under another provider is refused" || printf '       %s\n' "($out)"
-  out="$(v implement anthropic opus high api)"; rc=$?; all+="$out"
-  [[ "$rc" != 0 ]] && grep -q 'not listed' <<<"$out"; check "an alias is not a model ID" || printf '       %s\n' "($out)"
-  out="$(v implement openai-codex plain-1 high subscription)"; rc=$?; all+="$out"
-  [[ "$rc" != 0 ]] && grep -q 'thinking' <<<"$out"; check "a model without thinking is refused unless effort is off" || printf '       %s\n' "($out)"
-  out="$(v implement openai-codex plain-1 off subscription)"; rc=$?; all+="$out"
-  [[ "$rc" == 0 ]]; check "effort off accepts a model without thinking" || printf '       %s\n' "($out)"
-  out="$(v review openai-codex gpt-6.2-sol high api)"; rc=$?; all+="$out"
-  [[ "$rc" != 0 ]] && grep -q review <<<"$out" && grep -q "'api'" <<<"$out" && grep -q subscription <<<"$out"; check "oauth with billing api is refused naming the role, the declared and the actual billing" || printf '       %s\n' "($out)"
-  out="$(v review openai gpt-6.2-sol high api)"; rc=$?; all+="$out"
-  [[ "$rc" == 0 ]]; check "api_key with billing api is accepted" || printf '       %s\n' "($out)"
-  out="$(v review openai gpt-6.2-sol high subscription)"; rc=$?; all+="$out"
-  [[ "$rc" != 0 ]] && grep -q "'subscription'" <<<"$out"; check "api_key with billing subscription is refused" || printf '       %s\n' "($out)"
-  for st in not_ready invalid; do
-    pi_auth openai-codex "$st" oauth; out="$(v implement openai-codex gpt-6.2-sol high subscription)"; rc=$?; all+="$out"
-    [[ "$rc" != 0 ]] && grep -q "$st" <<<"$out"; check "a $st credential is refused" || printf '       %s\n' "($out)"
-  done
-  pi_auth openai-codex ready aws-sso; out="$(v implement openai-codex gpt-6.2-sol high subscription)"; rc=$?; all+="$out"
-  [[ "$rc" != 0 ]] && grep -q 'aws-sso' <<<"$out"; check "an unknown credential type is a mismatch" || printf '       %s\n' "($out)"
-  pi_auth openai-codex ready oauth
-  nopi="$tmp/nopi-bin"; mkdir -p "$nopi"; ln -sf "$(command -v jq)" "$nopi/jq"
-  out="$( (source "$LIB"; PATH="$nopi:/usr/bin:/bin" ho_pi_verify implement openai-codex gpt-6.2-sol high subscription 2>&1) )"; rc=$?; all+="$out"
-  [[ "$rc" != 0 ]] && grep -q 'pi' <<<"$out"; check "without the pi command every Pi role is refused" || printf '       %s\n' "($out)"
-  pi_auth anthropic ready oauth
-  out="$(v implement anthropic claude-opus-4-7 high subscription warn)"; rc=$?; all+="$out"
-  [[ "$rc" == 0 ]] && grep -q 'extra usage' <<<"$out"; check "a matching Anthropic subscription is accepted with the extra usage warning" || printf '       %s\n' "($out)"
-  pi_auth anthropic ready api_key
-  out="$(v implement anthropic claude-opus-4-7 high api warn)$(v implement openai-codex gpt-6.2-sol high subscription warn)"; all+="$out"
-  ! grep -q 'extra usage' <<<"$out"; check "Anthropic API keys and other subscriptions get no warning" || printf '       %s\n' "($out)"
-  out="$(v implement anthropic claude-opus-4-7 high subscription warn)"; rc=$?; all+="$out"
-  [[ "$rc" != 0 ]] && ! grep -q 'extra usage' <<<"$out"; check "a mismatched Anthropic subscription is refused without the warning" || printf '       %s\n' "($out)"
-  printf '9\n' > "$FAKE_PI_DIR/auth-rc"; out="$(v implement openai-codex gpt-6.2-sol high subscription)"; rc=$?; all+="$out"; rm -f "$FAKE_PI_DIR/auth-rc"
-  [[ "$rc" != 0 ]] && grep -q 'credential check' <<<"$out"; check "a failing credential check is refused even when it prints ready (codex-pi-handoff-r03/F-04)" || printf '       %s\n' "($out)"
-  printf '{"status":' > "$FAKE_PI_DIR/auth-tail"; out="$(v implement openai-codex gpt-6.2-sol high subscription)"; rc=$?; all+="$out"; rm -f "$FAKE_PI_DIR/auth-tail"
-  [[ "$rc" != 0 ]] && grep -q 'unreadable' <<<"$out"; check "a credential answer that is not one complete JSON object is refused (codex-pi-handoff-r04/F-02)" || printf '       %s\n' "($out)"
-  ! grep -q 'SECRET' <<<"$all"; check "verification output never contains credential values"
+  # 2.2 Pi model, credential and billing verification: tests/handoff/unit/test_pi.py
 
   # 2.3 handoff-pi-trust
   T="$tmp/pi-trust"; new_repo "$T"
@@ -122,20 +80,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   [[ "$(trc "$PI_HOME" "$T-ok")" != 0 ]]; check "the nearest saved decision wins"
   [[ "$(cat "$th/.pi/agent/trust.json")" == "$tbefore" ]]; check "the trust check never edits trust.json"
 
-  # 3.1 ho_pi_settings
-  S="$tmp/pi-set"; new_repo "$S"; SW="$S-wt"; git -C "$S" worktree add -q --detach "$SW"
-  pset() { (source "$LIB"; ho_pi_settings "$@" 2>&1); }
-  ex="$(git -C "$S" rev-parse --path-format=absolute --git-path info/exclude)"
-  out="$(pset "$SW" openai-codex gpt-6.2-sol high)"; rc=$?
-  [[ "$rc" == 0 && "$(jq -r '[.defaultProvider, .defaultModel, .defaultThinkingLevel] | join(" ")' "$SW/.pi/settings.json" 2>/dev/null)" == "openai-codex gpt-6.2-sol high" ]]; check "the settings file names the provider, model and thinking level" || printf '       %s\n' "($out)"
-  [[ -z "$(git -C "$SW" status --porcelain)" && -z "$(git -C "$SW" ls-files .pi)" ]]; check "the settings file keeps the worktree clean and untracked"
-  pset "$SW" openai-codex gpt-6.2-sol high >/dev/null; rc=$?
-  [[ "$rc" == 0 && "$(grep -cxF '/.pi/settings.json' "$ex")" == 1 ]]; check "identical settings are reused and the exclude rule is added once"
-  before="$(cat "$SW/.pi/settings.json")"; out="$(pset "$SW" openai gpt-6.2-sol high)"; rc=$?
-  [[ "$rc" != 0 && "$(cat "$SW/.pi/settings.json")" == "$before" ]] && grep -q 'settings.json' <<<"$out"; check "different settings are refused and left unchanged" || printf '       %s\n' "($out)"
-  S2="$tmp/pi-set-tracked"; new_repo "$S2"; mkdir -p "$S2/.pi"; printf '{"defaultModel":"x"}\n' > "$S2/.pi/settings.json"; git -C "$S2" add .pi; git -C "$S2" commit -qm pi
-  out="$(pset "$S2" openai-codex gpt-6.2-sol high)"; rc=$?
-  [[ "$rc" != 0 && "$(cat "$S2/.pi/settings.json")" == '{"defaultModel":"x"}' ]] && grep -q 'tracked' <<<"$out"; check "a tracked settings file is refused and left unchanged" || printf '       %s\n' "($out)"
+  # 3.1 Pi settings in a worktree: tests/handoff/unit/test_pi.py
 
   # 3.2 handoff-start with Pi roles
   pi_project "$CX_IMPL" "$CX_REV" "$(role_block finish pi gpt-6.2-sol high worktree=new provider=openai-codex billing=api)"
@@ -197,12 +142,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   pi_project "$CX_IMPL" "$PI_REV_NEW" "$CX_FIN"
   out="$(HOME="$PI_HOME" pf "$PD" "$PD/.agent-handoff/roles.yaml" implement review finish)"; rc=$?
   [[ "$rc" == 0 ]] && grep -q '^ok role review: .*openai-codex/gpt-6.2-sol' <<<"$out" && grep -q '^ok harness .*pi 0.80.0' <<<"$out"; check "a ready Pi role passes with its verified model and Pi version" || { printf '       %s\n' "$out"; }
-  # 3.4 roles.example.yaml Pi example
-  exf="$tmp/pi-example.yaml"
-  sed -n '/^# --- Pi role example ---$/,/^# --- end of Pi role example ---$/p' "$SKILL/roles.example.yaml" | grep -E '^# ?(review:|  )' | sed -E 's/^# ?//' > "$exf"
-  [[ -s "$exf" ]] && (source "$LIB"; ho_template_check "$exf" review) >/dev/null 2>&1 \
-    && v review "$(kv_get "$exf" review.provider)" "$(kv_get "$exf" review.model)" "$(kv_get "$exf" review.effort)" "$(kv_get "$exf" review.billing)" >/dev/null 2>&1 \
-    && [[ "$(kv_get "$exf" review.worktree)" == new ]] && grep -q '/skill:' "$exf"; check "the commented Pi example in roles.example.yaml passes the template check and verification" || printf '       %s\n' "($(cat "$exf" 2>/dev/null | head -3))"
+  # 3.4 roles.example.yaml Pi example: its template check and verification are in tests/handoff/unit/.
   grep -q 'extra usage' "$SKILL/roles.example.yaml" && grep -q '/skill:<name>' "$SKILL/roles.example.yaml" && grep -q 'subscription' "$SKILL/roles.example.yaml"; check "the example explains billing, the Pi skill syntax and the Anthropic warning"
 
   # 4.1 handoff-write agent section
@@ -321,53 +261,16 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   HOME="$PI_HOME" finish_in "$LD" add-export >/dev/null 2>&1
   [[ "$(created)" == 2 && "$(kv_get "${LD}-finish/.agent-handoff/add-export/loop.yaml" finish.worktree 2>/dev/null)" == "${LD}-finish" ]]; check "reopening finish in the prepared worktree restores its loop.yaml entry"
 
-  # codex-pi-handoff-r06/F-01: a failed loop.yaml copy into a new worktree opens nothing and is retried
-  CPF="$tmp/cp-fail-bin"; mkdir -p "$CPF"
-  printf '#!/usr/bin/env bash\nfor last; do :; done\nif [[ -e "$FAKE_XIRP_DIR/cp-fail" && "$last" == *"$CP_FAIL_MATCH"* ]]; then exit 1; fi\nexec /bin/cp "$@"\n' > "$CPF/cp"; chmod +x "$CPF/cp"
-  croute() { (cd "$1" && HOME="$PI_HOME" PATH="$CPF:$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 HANDOFF_ROUTE_WAIT=1 CHIRP_SESSION_ID=chirp-1 "$ROUTE" </dev/null); }
-  pf_loop; pi_finish_template "$LD"; lf="$LD/.agent-handoff/add-export/loop.yaml"; lset "$lf" finish_template.worktree new; lset "$lf" finish.trigger auto
-  pi_review_rec "$LD" "${PIENV[@]}"; export CP_FAIL_MATCH="-finish/"; touch "$FAKE_XIRP_DIR/cp-fail"; croute "$LD"
-  [[ "$(created)" == 0 && "$(kinds)" == attention ]] && ! routed "$LD" 02-review.yaml && grep -q 'finish:open-failed' "$LD/.agent-handoff/add-export/routing.log"; check "a failed loop.yaml copy into a new finish worktree opens no session and leaves the review unprocessed" || printf '       %s\n' "($(created); $(kinds))"
-  rm -f "$FAKE_XIRP_DIR/cp-fail"; croute "$LD"; fl="${LD}-finish/.agent-handoff/add-export/loop.yaml"
-  [[ "$(created)" == 1 && "$(kv_get "$fl" change 2>/dev/null)" == add-export && "$(kv_get "$fl" implementer.worktree 2>/dev/null)" == "$LD" \
-    && "$(kv_get "$fl" finish_template.harness 2>/dev/null)" == pi && "$(kv_get "$fl" finish.worktree 2>/dev/null)" == "${LD}-finish" ]] && routed "$LD" 02-review.yaml \
-    && (HOME="$PI_HOME" bash "$TRUST" "${LD}-finish" >/dev/null 2>&1); check "the retry completes the finish worktree's loop.yaml, opens one finish session and the trust check passes" || printf '       %s\n' "($(created))"
-  m=$((m + 1)); LD="$tmp/pi-rc$m"; new_loop "$LD" new; use_project "$LD"; fresh_state "pirc$m"; pi_state "rc$m"; pi_home "rc$m" "$LD"; pi_review_template "$LD"; hw "$LD" "${REC_ARGS[@]}"
-  export CP_FAIL_MATCH="-review/"; touch "$FAKE_XIRP_DIR/cp-fail"; croute "$LD"
-  [[ "$(created)" == 0 && "$(kinds)" == attention ]] && ! routed "$LD" 01-implement.yaml; check "a failed loop.yaml copy into a new review worktree opens no reviewer and leaves the record unprocessed" || printf '       %s\n' "($(created); $(kinds))"
-  rm -f "$FAKE_XIRP_DIR/cp-fail"; croute "$LD"
-  [[ "$(created)" == 1 && "$(kv_get "${LD}-review/.agent-handoff/add-export/loop.yaml" reviewer.worktree 2>/dev/null)" == "${LD}-review" ]] && routed "$LD" 01-implement.yaml; check "the retry copies loop.yaml into the review worktree and opens the reviewer once" || printf '       %s\n' "($(created))"
-
-  # codex-pi-handoff-r07/F-01: a failed write of the role worktree into the original loop.yaml opens nothing
-  printf '#!/usr/bin/env bash\nfor last; do :; done\nif [[ -e "$FAKE_XIRP_DIR/mv-fail" && "$last" == "$MV_FAIL_TARGET" ]]; then exit 1; fi\nexec /bin/mv "$@"\n' > "$CPF/mv"; chmod +x "$CPF/mv"
-  pf_loop; pi_finish_template "$LD"; lf="$LD/.agent-handoff/add-export/loop.yaml"; lset "$lf" finish_template.worktree new; lset "$lf" finish.trigger auto
-  pi_review_rec "$LD" "${PIENV[@]}"; export MV_FAIL_TARGET="$lf"; touch "$FAKE_XIRP_DIR/mv-fail"; croute "$LD"
-  [[ "$(created)" == 0 && "$(kinds)" == attention ]] && ! routed "$LD" 02-review.yaml; check "a failed write of finish.worktree into loop.yaml opens no finish session and leaves the review unprocessed" || printf '       %s\n' "($(created); $(kinds))"
-  rm -f "$FAKE_XIRP_DIR/mv-fail"; croute "$LD"
-  [[ "$(created)" == 1 && "$(kv_get "$lf" finish.worktree)" == "${LD}-finish" && "$(kv_get "${LD}-finish/.agent-handoff/add-export/loop.yaml" finish.worktree 2>/dev/null)" == "${LD}-finish" ]] \
-    && routed "$LD" 02-review.yaml && (HOME="$PI_HOME" bash "$TRUST" "${LD}-finish" >/dev/null 2>&1); check "after the write succeeds the prepared finish worktree is reused, trusted and opened once" || printf '       %s\n' "($(created))"
-  m=$((m + 1)); LD="$tmp/pi-rw$m"; new_loop "$LD" new; use_project "$LD"; fresh_state "pirw$m"; pi_state "rw$m"; pi_home "rw$m" "$LD"; pi_review_template "$LD"; hw "$LD" "${REC_ARGS[@]}"
-  export MV_FAIL_TARGET="$LD/.agent-handoff/add-export/loop.yaml"; touch "$FAKE_XIRP_DIR/mv-fail"; croute "$LD"
-  [[ "$(created)" == 0 && "$(kinds)" == attention ]] && ! routed "$LD" 01-implement.yaml; check "a failed write of reviewer.worktree into loop.yaml opens no reviewer and leaves the record unprocessed" || printf '       %s\n' "($(created); $(kinds))"
-  rm -f "$FAKE_XIRP_DIR/mv-fail"; croute "$LD"
-  [[ "$(created)" == 1 && "$(kv_get "${LD}-review/.agent-handoff/add-export/loop.yaml" reviewer.worktree 2>/dev/null)" == "${LD}-review" ]] && routed "$LD" 01-implement.yaml \
-    && (HOME="$PI_HOME" bash "$TRUST" "${LD}-review" >/dev/null 2>&1); check "after the write succeeds the reviewer opens once in a trusted review worktree" || printf '       %s\n' "($(created))"
+  # codex-pi-handoff-r06/F-01, r07/F-01: a failed loop.yaml copy into a new worktree, or a failed write of the role
+  # worktree into the original loop.yaml, opens nothing and is retried: tests/handoff/unit/test_route_cmd.py
   # codex-pi-handoff-r08/F-01: a finish retry never takes over a worktree the loop did not prepare
   pf_loop; pi_finish_template "$LD"; lf="$LD/.agent-handoff/add-export/loop.yaml"; lset "$lf" finish_template.worktree new
   pi_review_rec "$LD" "${PIENV[@]}"; git -C "$LD" checkout -q --detach HEAD; git -C "$LD" worktree add -q "${LD}-finish" feature/add-export
   out="$(HOME="$PI_HOME" finish_in "$LD" add-export 2>&1)"; rc=$?
   [[ "$rc" != 0 && "$(created)" == 0 && ! -e "${LD}-finish/.pi/settings.json" && ! -e "${LD}-finish/.agent-handoff" && -z "$(kv_get "$lf" finish.worktree)" ]]; check "a hand-made worktree with the finish worktree's name is left alone and nothing opens" || printf '       %s\n' "($out)"
-  pf_loop; pi_finish_template "$LD"; lf="$LD/.agent-handoff/add-export/loop.yaml"; lset "$lf" finish_template.worktree new
-  pi_review_rec "$LD" "${PIENV[@]}"; export CP_FAIL_MATCH="-finish/" MV_FAIL_TARGET="$lf"; touch "$FAKE_XIRP_DIR/cp-fail" "$FAKE_XIRP_DIR/mv-fail"
-  (cd "$LD" && HOME="$PI_HOME" PATH="$CPF:$FAKES:$PATH" HANDOFF_CREATE_WAIT=2 "$FINISH" add-export </dev/null) >/dev/null 2>&1
-  rm -f "$FAKE_XIRP_DIR/cp-fail" "$FAKE_XIRP_DIR/mv-fail"; out="$(HOME="$PI_HOME" finish_in "$LD" add-export 2>&1)"; rc=$?
-  [[ "$rc" != 0 && "$(created)" == 0 ]] && grep -q 'cannot reuse' <<<"$out"; check "a finish worktree with neither the loop's record nor its loop.yaml is not reused" || printf '       %s\n' "($out)"
+  # A finish worktree with neither the loop's record nor its loop.yaml: tests/handoff/unit/test_finish.py
 
-  # Opening a Pi role checks the trust rule itself, whatever produced the worktree.
-  m=$((m + 1)); LD="$tmp/pi-tg$m"; new_loop "$LD"; use_project "$LD"; fresh_state "pitg$m"; pi_state "tg$m"; pi_home "tg$m" "$LD"; pi_review_template "$LD"
-  lset "$LD/.agent-handoff/add-export/loop.yaml" reviewer.worktree "$tmp/pi-elsewhere"; git -C "$LD" worktree add -q --detach "$tmp/pi-elsewhere"
-  out="$( (cd "$LD" && source "$LIB" && HOME="$PI_HOME" PATH="$FAKES:$PATH" HANDOFF_CREATE_WAIT=2 ho_open_role "$LD/.agent-handoff/add-export" review_template "$tmp/pi-elsewhere" "$(git -C "$LD" rev-parse HEAD)" 1 "" 2>&1) )"; rc=$?
-  [[ "$rc" != 0 && "$(created)" == 0 ]] && grep -q 'trust' <<<"$out"; check "a Pi role is not opened in a worktree the Pi trigger would not trust" || printf '       %s\n' "($out)"
+  # Opening a Pi role checks the trust rule itself: tests/handoff/unit/test_pi.py
 
   # A Pi reviewer on herdr starts from its worktree settings and runs Pi on the template's provider and model.
   m=$((m + 1)); LD="$tmp/pi-h$m"; new_loop "$LD" new; use_project "$LD"; fresh_state "pih$m"; pi_state "h$m"; pi_home "h$m" "$LD"; pi_review_template "$LD"
@@ -539,34 +442,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   out="$(prole "$PW" add-export review codex:gpt-6.2-sol:high --replace 2>&1)"; rc=$?
   rm -f "$FAKE_XIRP_DIR/delete-fail" "$FAKE_XIRP_DIR/list-null"
   [[ "$rc" != 0 && "$(sum "$rl")" == "$s0" && "$(created)" == 2 ]]; check "an unreadable Xirp session list does not prove the old session gone (codex-role-review-r02/F-01)" || { printf '       %s\n' "$out"; }
-  open_reviewer
-  out="$(PATH="$MVSHIM:$PATH" FAKE_MV_FAIL='*/.routed' prole "$PW" add-export review codex:gpt-6.2-sol:high --replace 2>&1)"; rc=$?
-  grep -vxF 01-implement.yaml "$PW/.agent-handoff/add-export/.routed" > "$tmp/routed.tmp"; cat "$tmp/routed.tmp" > "$PW/.agent-handoff/add-export/.routed"; ROUTE_FG "$PW"
-  [[ "$rc" != 0 && "$(kv_get "$rl" reviewer.session)" == sess-3 ]] && grep -qF '.routed' <<<"$out" && grep -q 'handoff-route --foreground' <<<"$out"; check "a hand-off marker that cannot be cleared is reported, and the documented steps complete it (codex-role-review-r02/F-03)" || { printf '       %s\n' "$out"; }
-  pi_project "$CX_IMPL" "$(role_block review codex gpt-6.1-sol high worktree=new)" "$CX_FIN"; pstart "$PD" add-export >/dev/null 2>&1; rl="$PW/.agent-handoff/add-export/loop.yaml"
-  commit_in "$PW" impl; hw "$PW" --role implement --status done --head HEAD; HOME="$PI_HOME" route_in "$PW" >/dev/null 2>&1
-  rvl="$PW-review/.agent-handoff/add-export/loop.yaml"; wrpt "$PW-review"; hw "$PW-review" --role review --status done --verdict changes-required --head HEAD --report r.md; c0="$(sum "$rvl")"
-  out="$(PATH="$MVSHIM:$PATH" FAKE_MV_FAIL="$rvl" prole "$PW" add-export review pi:openai/gpt-6.2-sol:medium:api --replace 2>&1)"; rc=$?; c1="$(sum "$rvl")"
-  out2="$(prole "$PW" add-export review pi:openai/gpt-6.2-sol:medium:api --replace 2>&1)"; rc2=$?
-  copies_ok=1
-  for f in "$rl" "$rvl"; do
-    [[ "$(kv_get "$f" review_template_until_03.harness)" == codex && "$(kv_get "$f" review_template_until_03.model)" == gpt-6.1-sol \
-      && "$(kv_get "$f" review_template_until_03.effort)" == high && "$(kv_get "$f" review_template.harness)" == pi ]] || copies_ok=0
-  done
-  [[ "$rc" != 0 && "$c1" == "$c0" && "$rc2" == 0 && "$copies_ok" == 1 ]]; check "a loop.yaml copy whose write fails stays whole, and a rerun completes every copy (codex-role-review-r02/F-04)" || { printf '       %s\n' "$out" "$out2"; }
-  # The same, with the copy's first write let through and the second (provider) failing, as the review injected it.
-  pi_project "$CX_IMPL" "$(role_block review codex gpt-6.1-sol high worktree=new)" "$CX_FIN"; pstart "$PD" add-export >/dev/null 2>&1; rl="$PW/.agent-handoff/add-export/loop.yaml"
-  commit_in "$PW" impl; hw "$PW" --role implement --status done --head HEAD; HOME="$PI_HOME" route_in "$PW" >/dev/null 2>&1
-  rvl="$PW-review/.agent-handoff/add-export/loop.yaml"; wrpt "$PW-review"; hw "$PW-review" --role review --status done --verdict changes-required --head HEAD --report r.md; c0="$(sum "$rvl")"
-  rm -f "$tmp/mvcount"
-  out="$(PATH="$MVSHIM:$PATH" FAKE_MV_FAIL="$rvl" FAKE_MV_AFTER=1 FAKE_MV_COUNT="$tmp/mvcount" prole "$PW" add-export review pi:openai/gpt-6.2-sol:medium:api --replace 2>&1)"; rc=$?; c1="$(sum "$rvl")"
-  out2=""; (( rc == 0 )) || out2="$(prole "$PW" add-export review pi:openai/gpt-6.2-sol:medium:api --replace 2>&1)"
-  copies_ok=1
-  for f in "$rl" "$rvl"; do
-    for k in harness:codex model:gpt-6.1-sol effort:high; do [[ "$(kv_get "$f" "review_template_until_03.${k%%:*}")" == "${k#*:}" ]] || copies_ok=0; done
-    kv_get "$f" review_template_until_03.provider >/dev/null 2>&1 && kv_get "$f" review_template_until_03.billing >/dev/null 2>&1 || copies_ok=0
-  done
-  { (( rc == 0 )) || [[ "$c1" == "$c0" ]]; } && [[ "$copies_ok" == 1 ]]; check "a copy write interrupted after its first change never leaves a partial earlier template (codex-role-review-r02/F-04)" || { printf '       %s\n' "$out" "$out2"; }
+  # A hand-off marker or loop.yaml copy whose write fails (codex-role-review-r02/F-03, F-04): tests/handoff/unit/test_role.py
   pi_project "$CX_IMPL" "$CX_REV" "$CX_FIN"; pstart "$PD" add-export >/dev/null 2>&1; rl="$PW/.agent-handoff/add-export/loop.yaml"
   mkdir -p "$PW/.pi"; printf '{"defaultModel":"mine"}\n' > "$PW/.pi/settings.json"; git -C "$PW" add -f .pi/settings.json; git -C "$PW" commit -qm "own pi settings"
   commit_in "$PW" impl; hw "$PW" --role implement --status done --head HEAD; HOME="$PI_HOME" route_in "$PW" >/dev/null 2>&1; s0="$(sum "$rl")"
@@ -605,16 +481,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   out="$(prole "$PW" add-export review pi:openai/gpt-6.2-sol:medium:api --replace 2>&1)"; rc=$?
   [[ "$rc" == 0 && "$(deleted)" == sess-2 && "$(created)" == 2 && "$(kv_get "$rl" review_template.harness)" == pi ]]; check "with no round waiting, an earlier review's commit is not checked as the next checkout (codex-role-review-r03/F-06)" || { printf '       %s\n' "$out"; }
 
-  # Round 5 (pi-role-review-r04/F-03): the new reviewer opened, but its session ID could not be recorded.
-  open_reviewer
-  out="$(PATH="$MVSHIM:$PATH" FAKE_MV_FAIL='*/loop.yaml' FAKE_MV_IF='session: sess-3' prole "$PW" add-export review codex:gpt-6.2-sol:high --replace 2>&1)"; rc=$?
-  ROUTE_FG "$PW"
-  [[ "$rc" != 0 && "$(created)" == 3 ]] && routed "$PW" 01-implement.yaml && grep -q 'sess-3' <<<"$out"; check "a reviewer opened whose session ID could not be recorded is named, and no second reviewer opens (pi-role-review-r04/F-03)" || { printf '       %s\n' "$out"; }
-  # pi-role-review-r05/F-01: once its ID is recorded by hand, replacing that reviewer hands the round on, once.
-  lset "$rl" reviewer.session sess-3
-  out="$(prole "$PW" add-export review codex:gpt-6.2-sol:high --replace 2>&1)"; rc=$?
-  ROUTE_FG "$PW"
-  [[ "$rc" == 0 && "$(deleted | tail -1)" == sess-3 && "$(created)" == 4 && "$(kv_get "$rl" reviewer.session)" == sess-4 ]]; check "replacing a reviewer that was opened unrecorded hands the waiting round to the new one once (pi-role-review-r05/F-01)" || { printf '       %s\n' "$out"; }
+  # Round 5 (pi-role-review-r04/F-03, r05/F-01): a new reviewer whose session ID could not be recorded, and replacing
+  # it once its ID is recorded by hand: tests/handoff/unit/test_role.py
   # herdr-app: a Pi role starts in the Herdr app with provider, model and thinking, and its worktree gets the Pi settings
   pi_project "$PI_IMPL" "$CX_REV" "$CX_FIN"; { printf 'host: herdr-app\n'; cat "$PD/.agent-handoff/roles.yaml"; } > "$PD/r.tmp" && mv "$PD/r.tmp" "$PD/.agent-handoff/roles.yaml"
   out="$(pstart "$PD" add-export 2>&1)"; rc=$?; c="$(happ_do space.new)"

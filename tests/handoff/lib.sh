@@ -96,7 +96,10 @@ kinds() { jl | jq -r .kind 2>/dev/null | paste -sd' ' -; }
 jt() { jl | tail -1 | jq -e "$@" >/dev/null 2>&1; }
 ncount() { if [[ -f "$FAKE_XIRP_DIR/notified" ]]; then wc -l < "$FAKE_XIRP_DIR/notified" | tr -d ' '; else echo 0; fi; }
 routed() { grep -qxF "$2" "$1/.agent-handoff/add-export/.routed" 2>/dev/null; }
-lset() { (source "$ROOT/scripts/handoff/lib/handoff.sh" && kv_set "$@"); }
+# lset <file> <key> <value>: write one key as the runtime does (kvfile.write_key).
+lset() { python3 -I -B -c 'import sys; sys.path.insert(0, sys.argv[1]); from handoff_runtime import kvfile; kvfile.write_key(*sys.argv[2:])' "$ROOT/scripts/handoff" "$@"; }
+# mode_of <file>: its permission bits in octal (600); stat's flags differ between BSD and GNU.
+mode_of() { python3 -I -B -c 'import os, sys; print("%o" % (os.stat(sys.argv[1]).st_mode & 0o7777))' "$1"; }
 rpt() { printf 'r\n' > "$1/r.md"; mkdir -p "$1/.git/info"; printf '/r.md\n' >> "$1/.git/info/exclude"; }
 # one_record <dir> <state> <handoff-write args...>: fresh loop and state with one record written
 one_record() { local d="$1" s="$2"; shift 2; new_loop "$d"; use_project "$d"; fresh_state "$s"; rpt "$d"; hw "$d" "$@"; }
@@ -117,22 +120,6 @@ start_in() { local d="$1"; shift; (cd "$d" && HOME="$(thome)" PATH="${PF_PATH:-$
 finish_in() { local d="$1"; shift; (cd "$d" && HOME="$(thome)" PATH="${PF_PATH:-$FAKES:$PATH}" HANDOFF_CREATE_WAIT=2 "$FINISH" "$@" </dev/null); }
 role_in() { local d="$1"; shift; (cd "$d" && HOME="$(thome)" PATH="${PF_PATH:-$FAKES:$PATH}" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 "$ROOT/scripts/handoff/handoff-role" "$@" </dev/null); }
 deleted() { cat "$FAKE_XIRP_DIR/deleted" 2>/dev/null; }
-# mv that fails when its destination matches $FAKE_MV_FAIL and its source $FAKE_MV_FROM (globs; test-only fault injection),
-# after letting $FAKE_MV_AFTER matching calls through (counted in $FAKE_MV_COUNT); with $FAKE_MV_IF, only when the
-# source file contains that text.
-MVSHIM="$tmp/mvshim"; mkdir -p "$MVSHIM"
-cat > "$MVSHIM/mv" <<'SH'
-#!/usr/bin/env bash
-src="$1"; for a in "$@"; do dst="$a"; done
-# shellcheck disable=SC2053
-if [[ -n "${FAKE_MV_FAIL:-}" && "$dst" == $FAKE_MV_FAIL && "$src" == ${FAKE_MV_FROM:-*} ]] \
-  && { [[ -z "${FAKE_MV_IF:-}" ]] || grep -qF -- "$FAKE_MV_IF" "$src" 2>/dev/null; }; then
-  n="$(cat "${FAKE_MV_COUNT:-/dev/null}" 2>/dev/null)"; n="${n:-0}"; echo $((n + 1)) > "${FAKE_MV_COUNT:-/dev/null}"
-  (( n >= ${FAKE_MV_AFTER:-0} )) && { echo "mv: injected failure" >&2; exit 1; }
-fi
-exec /bin/mv "$@"
-SH
-chmod +x "$MVSHIM/mv"
 # git that moves feature/add-export to $FAKE_GIT_MOVE_TO just before "worktree add" (test-only race injection).
 REAL_GIT="$(command -v git)"; GITSHIM="$tmp/gitshim"; mkdir -p "$GITSHIM"
 cat > "$GITSHIM/git" <<SH
@@ -141,18 +128,65 @@ if [[ -n "\${FAKE_GIT_MOVE_TO:-}" && "\$1" == -C && " \$* " == *" worktree add "
 exec "$REAL_GIT" "\$@"
 SH
 chmod +x "$GITSHIM/git"
-MV_KV='*/loop.yaml.[A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9]'  # kv_set's temporary file
 # wrpt <worktree>: an ignored review report r.md in a linked worktree
 wrpt() { local i; i="$(git -C "$1" rev-parse --path-format=absolute --git-common-dir)/info"; printf 'r\n' > "$1/r.md"; mkdir -p "$i"; printf '/r.md\n' >> "$i/exclude"; }
 
-# ---------------------------------------------------------------- environment checks (ho_preflight, handoff-doctor)
-LIB="$ROOT/scripts/handoff/lib/handoff.sh"
+# ---------------------------------------------------------------- environment checks (checks.preflight, handoff-doctor)
 DOCTOR="$ROOT/scripts/handoff/handoff-doctor"
-# pf <dir> <file> <sections...>: run ho_preflight in <dir> with the test HOME and the fakes
-pf() { local d="$1"; shift; (cd "$d" && export HOME="$(thome)" PATH="${PF_PATH:-$FAKES:$PATH}" HANDOFF_NOTIFY="${PF_NOTIFY-$FAKES/notify.sh}"; source "$LIB"; ho_preflight "$@"); }
+# pf <dir> <file> <sections...>: run checks.preflight in <dir> with the test HOME and the fakes
+pf() {
+  local d="$1"; shift
+  (cd "$d" && export HOME="$(thome)" PATH="${PF_PATH:-$FAKES:$PATH}" HANDOFF_NOTIFY="${PF_NOTIFY-$FAKES/notify.sh}"
+   python3 -I -B -c 'import sys; sys.path.insert(0, sys.argv[1]); from handoff_runtime import checks; sys.exit(checks.preflight(sys.argv[2], sys.argv[3:]))' \
+     "$ROOT/scripts/handoff" "$@")
+}
 doctor_in() { local d="$1"; shift; (cd "$d" && HOME="$(thome)" PATH="${PF_PATH:-$FAKES:$PATH}" HANDOFF_NOTIFY="${PF_NOTIFY-$FAKES/notify.sh}" "$DOCTOR" "$@" </dev/null); }
 # A PATH with every fake but one tool, and nothing that could hold the real one.
 path_without() { local b="$tmp/bin-without-$1"; rm -rf "$b"; cp -R "$FAKES" "$b"; rm -f "$b/$1"; ln -sf "$(command -v jq)" "$b/jq"; printf '%s' "$b:/usr/bin:/bin"; }
+
+# ---------------------------------------------------------------- Python availability (handoff-shim, design D2)
+# nopy_path: a PATH of one directory holding the fakes and links to the commands the entry points and fakes run,
+# and no python3 (/usr/bin may hold one, so it is not on this PATH).
+nopy_path() {
+  local b="$tmp/bin-nopython" c p
+  if [[ ! -d "$b" ]]; then
+    cp -R "$FAKES" "$b"
+    for c in bash sh env git jq awk sed grep head tail cat cut tr sort uniq wc mkdir rmdir rm mv cp ln ls dirname basename \
+      date mktemp sleep touch chmod find readlink uname tee paste xargs install diff comm id; do
+      p="$(command -v "$c")" && [[ "$p" == /* ]] && ln -sf "$p" "$b/$c"
+    done
+  fi
+  printf '%s' "$b"
+}
+# A fake python3 that answers from files in $FAKE_PY_DIR: version (printed by the version probe; absent: nothing),
+# probe-rc and run-rc (exit codes of the probe and of a runtime call, default 0), delay (seconds slept before
+# every call). Every call is logged to $FAKE_PY_DIR/calls as "probe <args>" or "run <args>"; the probe is
+# "python3 ... -c <code>" with nothing after the code.
+PYSHIM="$tmp/pyshim"; mkdir -p "$PYSHIM"
+cat > "$PYSHIM/python3" <<'SH'
+#!/usr/bin/env bash
+D="${FAKE_PY_DIR:?}"
+sleep "$(cat "$D/delay" 2>/dev/null || echo 0)"
+c=0; for ((i = 1; i <= $#; i++)); do [[ "${!i}" == -c ]] && { c=$i; break; }; done
+if (( c && $# == c + 1 )); then
+  printf 'probe %s\n' "$*" >> "$D/calls"; cat "$D/version" 2>/dev/null; exit "$(cat "$D/probe-rc" 2>/dev/null || echo 0)"
+fi
+printf 'run %s\n' "$*" >> "$D/calls"; exit "$(cat "$D/run-rc" 2>/dev/null || echo 0)"
+SH
+chmod +x "$PYSHIM/python3"
+# py_unusable <missing|exit-nonzero|no-version|3.8>: set PY_PATH to a PATH where python3 is unusable that way,
+# with a fresh $FAKE_PY_DIR (exported).
+py_unusable() {
+  export FAKE_PY_DIR="$tmp/fakepy-$1"; rm -rf "$FAKE_PY_DIR"; mkdir -p "$FAKE_PY_DIR"
+  PY_PATH="$PYSHIM:$(nopy_path)"
+  case "$1" in
+    missing) PY_PATH="$(nopy_path)" ;;
+    exit-nonzero) printf '3\n' > "$FAKE_PY_DIR/probe-rc" ;;
+    3.8) printf '3.8.18\n' > "$FAKE_PY_DIR/version" ;;
+  esac
+}
+# py_only_probed <condition>: the fake python3 was asked for its version once and never ran the runtime.
+py_only_probed() { [[ "$1" == missing ]] || [[ "$(grep -c . "$FAKE_PY_DIR/calls" 2>/dev/null)" == 1 && "$(grep -c '^probe ' "$FAKE_PY_DIR/calls")" == 1 ]]; }
 
 # ---------------------------------------------------------------- herdr host
 HS() { printf '%s' "$FAKE_XIRP_DIR/herdr"; }

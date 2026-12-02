@@ -203,15 +203,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   finish_in "$HL" add-export >/dev/null 2>&1; commit_in "$HL" archive; hw "$HL" --role finish --status blocked --head HEAD --note "push rejected"
   touch "$(HS)/blocked"; finish_in "$HL" add-export >/dev/null 2>&1; rc1=$?; rm -f "$(HS)/blocked"; finish_in "$HL" add-export >/dev/null 2>&1; rc2=$?
   [[ "$rc1" != 0 && "$rc2" == 0 && "$(herdr_prompts | grep '^w2:p3' | grep -c '重試收尾')" == 1 ]]; check "a finish retry herdr did not send (a dialog) can be retried once the dialog is answered"
-  # codex-herdr-r06/F-01: a claim that cannot be created is an error, not "already sent"
-  MKF="$tmp/mkdir-fail-bin"; mkdir -p "$MKF"
-  printf '#!/usr/bin/env bash\nfor last; do :; done\nif [[ -e "$FAKE_XIRP_DIR/mkdir-fail" && "$last" == *.finish-retry-* ]]; then echo "mkdir: $last: Permission denied" >&2; exit 1; fi\nexec /bin/mkdir "$@"\n' > "$MKF/mkdir"; chmod +x "$MKF/mkdir"
-  herdr_loop "$tmp/herdr-r6a" h51; hw "$HL" --role review --status done --verdict pass --head HEAD --report r.md
-  finish_in "$HL" add-export >/dev/null 2>&1; commit_in "$HL" archive; hw "$HL" --role finish --status blocked --head HEAD --note "push rejected"
-  touch "$FAKE_XIRP_DIR/mkdir-fail"; out="$(PF_PATH="$MKF:$FAKES:$PATH" finish_in "$HL" add-export 2>&1)"; rc=$?; rm -f "$FAKE_XIRP_DIR/mkdir-fail"
-  n1="$(herdr_prompts | grep '^w2:p3' | grep -c '重試收尾')"
-  out2="$(finish_in "$HL" add-export 2>&1)"; rc2=$?
-  [[ "$rc" != 0 && "$n1" == 0 && "$rc2" == 0 && "$(herdr_prompts | grep '^w2:p3' | grep -c '重試收尾')" == 1 ]] && grep -q 'Permission denied' <<<"$out" && ! grep -q 'already sent' <<<"$out"; check "a finish retry claim that cannot be created fails, sends nothing, and can be retried (codex-herdr-r06/F-01)" || { printf '       %s\n' "$out" | grep -v warn; }
+  # codex-herdr-r06/F-01, a finish retry claim that cannot be created: tests/handoff/unit/test_finish.py
   # r03/F-01: a manual run does not name whoever ran it as the stopping session
   herdr_loop "$tmp/herdr-r4c" h33; commit_in "$HL" two; hw "$HL" --role implement --status done --head HEAD
   (cd "$HL" && PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 HERDR_ENV=1 HERDR_PANE_ID=w1:p9 CHIRP_SESSION_ID=chirp-inherited "$ROUTE" --foreground </dev/null)
@@ -264,18 +256,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   Q12="$tmp/herdr-argv"; herdr_project "$Q12"; fresh_state h-argv; q12l="$Q12-add-export/.agent-handoff/add-export/loop.yaml"
   start_in "$Q12" add-export >/dev/null 2>&1
   [[ "$(cat "$(HS)/argv-w2:p1" 2>/dev/null)" == '["--model","opus","--effort","high","--name","claude - impl - add-export"]' ]]; check "a name with spaces reaches herdr as one argument (codex-extract-handoff-r01/F-02)" || { cat "$(HS)/argv-w2:p1"; }
-  Q13="$tmp/herdr-argv-fail"; herdr_project "$Q13"; fresh_state h-argv-fail; q13l="$Q13-add-export/.agent-handoff/add-export/loop.yaml"
-  JQS="$tmp/jq-cut"; mkdir -p "$JQS"
-  # jq that stops part-way through decoding the arguments (two lines, then exit 42); every other call is the real jq.
-  printf '#!/usr/bin/env bash\nif [[ "$*" == *".[1:]"* ]]; then printf "%%s\\n" --model opus; exit 42; fi\nexec %q "$@"\n' "$(command -v jq)" > "$JQS/jq"; chmod +x "$JQS/jq"
-  out="$(PF_PATH="$JQS:$FAKES:$PATH" start_in "$Q13" add-export 2>&1)"; rc=$?
-  [[ "$rc" != 0 && "$(kv_get "$q13l" implementer.pending_prompt 2>/dev/null)" == true ]] && grep -q 'pane is kept' <<<"$out" \
-    && ! herdr_calls | grep -q 'agent start\|agent prompt'; check "arguments that cannot be decoded in full start no agent and keep the pane for a retry (codex-extract-handoff-r01/F-02)" || { printf '       %s\n' "$out"; herdr_calls | sed 's/^/       /'; }
-  # codex-extract-handoff-r02/F-01: the retry in the same pane, and a trailing empty argument, survive decoding
-  out="$(start_in "$Q13" add-export 2>&1)"; rc=$?
-  [[ "$rc" == 0 && "$(herdr_calls | grep -c 'agent start')" == 1 && "$(herdr_calls | grep -c 'agent prompt')" == 1 && "$(herdr_calls | grep -c 'worktree open')" == 1 \
-    && "$(cat "$(HS)/argv-w2:p1" 2>/dev/null)" == '["--model","opus","--effort","high","--name","claude - impl - add-export"]' \
-    && "$(kv_get "$q13l" implementer.pending_prompt 2>/dev/null)" != true ]]; check "after a failed decode the retry starts the agent once in the same pane with all its arguments (codex-extract-handoff-r02/F-01)" || { printf '       %s\n' "$out"; herdr_calls | sed 's/^/       /'; }
+  # codex-extract-handoff-r01/F-02 and r02/F-01 (arguments that cannot be built, then the retry): tests/handoff/unit/test_start.py
   Q14="$tmp/herdr-argv-empty"; herdr_project "$Q14"; fresh_state h-argv-empty; Q14W="$Q14-add-export"
   # A reviewer name that renders empty: the route opens the first reviewer with no report.
   sed -i.bak '/^review:/,/^$/{s/harness: codex/harness: claude/;s/model: gpt-6.1-sol/model: opus/;s/name: .*/name: "{report}"/;}' "$Q14/.agent-handoff/roles.yaml"

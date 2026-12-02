@@ -409,9 +409,10 @@ not edit it here. Keep project-specific rules in this file or under `docs/`.
 - `tests/test_acceptance_bank.sh` — 案例格式、出貨 Skill 與舊案例副本退役的測試
 - `tests/test_agent_handoff.sh` — handoff 迴圈離線測試的執行器（`[section|all]`；`all` 平行執行，
   並發數用 `HANDOFF_TEST_JOBS` 調整）；各區段在 `tests/handoff/<section>.sh`，共用 helper 在
-  `tests/handoff/lib.sh`，假 CLI 在 `tests/handoff/fakes/`（檔頭註明模擬的版本與可切換的狀態檔）
+  `tests/handoff/lib.sh`，假 CLI 在 `tests/handoff/fakes/`（檔頭註明模擬的版本與可切換的狀態檔）；
+  `unit` 區段以 `python3 -I -B` 執行 `tests/handoff/unit/` 的 Python runtime 測試（`test_*.py`，`unittest`）
 - `docs/architecture.md` — 專案架構與模組邊界
-- `docs/conventions.md` — Bash 腳本規範
+- `docs/conventions.md` — Bash 腳本與 handoff runtime 的 Python 規範
 - `docs/workflow/guide.md` — PM/RD 協作完整指南
 - `docs/workflow/local-development.md` — 本 repo 的本機開發四階段流程（不由 installer 部署）
 - `docs/mutation-testing.md` — 變異測試 playbook（setup/check skills、工具與參考連結）

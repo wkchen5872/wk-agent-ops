@@ -30,7 +30,11 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   # simplify-post-format-and-trailers 6.2: unsupported upgrade states are warned about, never blocked.
   si() { local h="$1" tgt="$2"; HOME="$h" bash "$ROOT/scripts/skills/install.sh" --target "$tgt" 2>&1; }
   old_rt() { mkdir -p "$1/.config/wk-workflow/handoff/lib"; printf 'ho_author() { echo handoff-author; }\n' > "$1/.config/wk-workflow/handoff/lib/handoff.sh"; }
-  new_rt() { mkdir -p "$1/.config/wk-workflow/handoff/lib"; cp "$ROOT/scripts/handoff/lib/handoff.sh" "$1/.config/wk-workflow/handoff/lib/handoff.sh"; }
+  # new_rt <home>: the current runtime as installed: the shim as handoff-route and the Python package, no lib/.
+  new_rt() {
+    mkdir -p "$1/.config/wk-workflow/handoff"; cp "$ROOT/scripts/handoff/handoff-shim" "$1/.config/wk-workflow/handoff/handoff-route"
+    cp -R "$ROOT/scripts/handoff/handoff_runtime" "$1/.config/wk-workflow/handoff/handoff_runtime"
+  }
   H1="$tmp/si-home-old"; old_rt "$H1"
   fresh="$tmp/si-fresh"; git init -q -b main "$fresh"
   out="$(si "$H1" "$fresh")"; rc=$?
@@ -119,9 +123,10 @@ SHIM
   out="$(TMPDIR="$tmp/does-not-exist" PATH="$nomk:$PATH" si "$H2" "$notmp")"; rc=$?
   [[ "$rc" == 0 ]] && grep -q 'were not checked' <<<"$out" && grep -q 'Done. Installed profiles' <<<"$out"; check "an unusable temporary directory reports the loop check as skipped and the install still completes" || printf '       %s\n' "(rc=$rc) ($out)"
   # neutralize-repo-skills 2.3: earlier entry names in roles.yaml and in the runtime are warned about, never edited.
+  # rt_oldname <home>: a bash runtime from before the rename, whose lib/handoff.sh still names github-pr update.
   rt_oldname() {
-    new_rt "$1"
-    printf '\nfinish_prompt="github-pr update"\n' >> "$1/.config/wk-workflow/handoff/lib/handoff.sh"
+    mkdir -p "$1/.config/wk-workflow/handoff/lib"
+    printf 'finish_prompt="github-pr update"\n' > "$1/.config/wk-workflow/handoff/lib/handoff.sh"
   }
   rp="$tmp/si-roles"; git init -q -b main "$rp"; mkdir -p "$rp/.agent-handoff"
   cp "$SKILL/roles.example.yaml" "$rp/.agent-handoff/roles.yaml"
@@ -153,7 +158,8 @@ SHIM
   mkdir -p "$up/.claude/agents"; printf -- '---\nname: github-pr-agent\n---\nauthor_file=<old>\n' > "$up/.claude/agents/github-pr-agent.md"
   HOME="$H4" bash "$ROOT/scripts/handoff/install.sh" >/dev/null 2>&1
   out="$(si "$H4" "$up")"; rc=$?
-  rendered="$(HOME="$H4" bash -c 'source "$HOME/.config/wk-workflow/handoff/lib/handoff.sh" && ho_render "p {author}" c h 1 r codex gpt-6.1-sol' 2>/dev/null)"
+  rendered="$(python3 -I -B -c 'import sys; sys.path.insert(0, sys.argv[1]); from handoff_runtime import prompts; print(prompts.render("p {author}", "c", "h", "1", "r", "codex", "gpt-6.1-sol"))' \
+    "$H4/.config/wk-workflow/handoff" 2>/dev/null)"
   agents_ok=1
   for f in "$up/.claude/agents/repo-pr-agent.md" "$up/.claude/agents/repo-issue-agent.md" \
            "$up/.codex/agents/repo-pr-agent.toml" "$up/.codex/agents/repo-issue-agent.toml"; do
@@ -189,23 +195,6 @@ SHIM
   pip="$(grep '^#   prompt: "/skill:openspec-apply-change' "$SKILL/roles.example.yaml")"
   [[ -z "$pip" ]] || { grep -qF '/skill:git-commit-writer' <<<"$pip" && ! grep -qF '本機 commit' <<<"$pip"; }
   check "a commented Pi implement example, if any, commits through /skill:git-commit-writer"
-  # codex-rda-r01/F-01: a tool override rewrites the embedded commit skill call too, keeping both subjects.
-  for ov in 'codex:gpt-x:high|$' 'pi:openai-codex/gpt-6.2-sol:high:subscription|/skill:'; do
-    rf="$(mktemp)"; cp "$SKILL/roles.example.yaml" "$rf"
-    op="$( (source "$ROOT/scripts/handoff/lib/handoff.sh" && ho_apply_override "$rf" implement "${ov%%|*}" && kv_get "$rf" implement.prompt) 2>&1)"
-    sp="${ov#*|}"
-    [[ "$op" == "${sp}openspec-apply-change "* ]] && grep -qF " ${sp}git-commit-writer " <<<"$op" && ! grep -qF ' /git-commit-writer ' <<<"$op" \
-      && grep -qF 'subject=feat({change}): <摘要>' <<<"$op" && grep -qF 'subject=fix({change}): address <review-id>' <<<"$op"
-    check "an implement override to ${ov%%:*} rewrites both skill calls to ${sp}<skill> and keeps the subjects" || printf '       %s\n' "($op)"
-    rm -f "$rf"
-  done
-  # codex-rda-r02/F-01: only the recognized embedded skill switches; literal paths and variables stay.
-  rt() { (source "$ROOT/scripts/handoff/lib/handoff.sh" && ho_retool "$@"); }
-  out="$(rt claude codex prompt '/openspec-apply-change {change}。請先讀 /tmp 的報告與 /workspace，再用 /git-commit-writer 提交。')"
-  [[ "$out" == '$openspec-apply-change {change}。請先讀 /tmp 的報告與 /workspace，再用 $git-commit-writer 提交。' ]]
-  check "a tool switch keeps /tmp and /workspace and switches only the embedded commit skill" || printf '       %s\n' "($out)"
-  out="$(rt codex claude prompt '$change-impl-review {change}：比對 $branch 與 $HOME 後，用 $git-commit-writer 提交。')"
-  [[ "$out" == '/change-impl-review {change}：比對 $branch 與 $HOME 後，用 /git-commit-writer 提交。' ]]
-  check "a tool switch keeps \$branch and switches only the embedded commit skill" || printf '       %s\n' "($out)"
+  # The override and retool cases moved to tests/handoff/unit/test_prompts.py.
 
 finish_section install

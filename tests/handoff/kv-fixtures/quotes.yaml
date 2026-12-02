@@ -1,0 +1,10 @@
+name: "codex - review - {change}"
+inner: say "hi" there
+start: "only-open
+end: only-close"
+lone: "
+pair: ""
+nested:
+  prompt: "/openspec-apply-change {change}"
+  raw: "a" and "b"
+quoted_empty: ""

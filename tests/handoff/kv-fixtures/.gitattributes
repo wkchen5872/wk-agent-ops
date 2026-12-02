@@ -1,0 +1,2 @@
+# kv_set wrote these fixtures: an empty value is "key: " with its trailing space, which the kv tests read back.
+*.yaml -whitespace
