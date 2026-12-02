@@ -1360,6 +1360,50 @@ for layout in plain linked; do
   fi
 done
 
+for layout in source-root source-sibling top-overlap external corresponding; do
+  TG="$(new_target)"
+  mkdir -p "$TG/.claude/rules/team" "$TG/.claude/rules/another" "$TG/.agents"
+  cp "$COMMON"/.claude/rules/*.md "$TG/.claude/rules/"
+  printf 'custom team rule\n' > "$TG/.claude/rules/team/work-items.md"
+  printf 'custom sibling rule\n' > "$TG/.claude/rules/another/work-items.md"
+  cp -R "$TG/.claude/rules" "$TG/../source-before"
+
+  link=.agents/rules/team
+  case "$layout" in
+    source-root) link_target=../../.claude/rules ;;
+    source-sibling) link_target=../../.claude/rules/another ;;
+    top-overlap) link=.agents/rules; link_target=../.claude/rules/another ;;
+    external) link_target="$TG/../external-team"; mkdir "$link_target" ;;
+    corresponding) link_target=../../.claude/rules/team ;;
+  esac
+  mkdir -p "$(dirname "$TG/$link")"
+  ln -s "$link_target" "$TG/$link"
+  resolved_rules="$(cd "$TG/$link" && pwd -P)"
+  source_rules="$(cd "$TG/.claude/rules" && pwd -P)"
+  for pass in first second; do
+    case "$layout" in
+      external|corresponding)
+        run_install "$TG" && cmp -s "$TG/.claude/rules/team/work-items.md" "$TG/$link/work-items.md" \
+          && cmp -s "$COMMON/.claude/rules/work-items.md" "$TG/.agents/rules/work-items.md" \
+          && ok "$pass install mirrors writable $layout layout" \
+          || bad "$pass install mirrors writable $layout layout"
+        ;;
+      *)
+        if run_install "$TG"; then
+          bad "$pass install rejects $layout mirror overlap"
+        elif log_of "$TG" | grep -F "$link" | grep -qF "$resolved_rules and overlaps source rules tree $source_rules."; then
+          ok "$pass install reports destination and source for $layout mirror overlap"
+        else
+          bad "$pass install reports destination and source for $layout mirror overlap"
+        fi
+        ;;
+    esac
+    [[ "$(readlink "$TG/$link")" == "$link_target" ]] && diff -r "$TG/../source-before" "$TG/.claude/rules" >/dev/null \
+      && ok "$pass install preserves $layout symlink and complete source rules tree" \
+      || bad "$pass install preserves $layout symlink and complete source rules tree"
+  done
+done
+
 TG="$(new_target)"
 mkdir -p "$TG/.claude"
 ln -s "$TMPROOT/missing-rules" "$TG/.claude/rules"

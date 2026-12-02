@@ -50,3 +50,11 @@
 - F-01（1.2）。Red 出現 `FAIL first install preserves .claude/rules/github-handoff.md and its shipped target`，反向連結、另一代 Rule、README 和 SVG 也都失敗。清理改為先辨識連結，再依實體檔比對其他候選。Green 核對兩種方向的兩代 Rule 和跨版本 README／SVG 初裝與重裝都可解析，目標逐位元保留，兩條路徑均回報保護它們的連結。其他獨立原版仍可退役，自訂檔保留。
 - F-02（1.2、2.1）。Red 確認一般及連結的 Antigravity 規則目錄內，`0500` 子目錄都被放寬並寫入。同步改為逐層建立缺少的目錄，用 rsync 只傳輸該層的非目錄項目。Green 核對兩種 `0500` 配置均保留原內容與模式、回報受阻的 `.agents/rules/team` 並回傳非零。恢復子目錄可寫後，初裝與重裝都收到來源規則且三個目錄模式維持 `0750`、`0750`、`0700`。既有根目錄測試仍通過。另以暫存 repo 確認鏡像目的地位於來源目錄內時回報錯誤，沒有建立重複的子目錄。
 - 22 套離線測試均 exit 0，含整套 installer 與本機 handoff 測試。Installer 與測試的 Bash 語法檢查、`git diff --check` 及 OpenSpec 嚴格驗證通過。本輪範圍為報告列出的兩項阻擋。
+
+## 第 5 輪修正驗證
+
+依 `codex-retire-repo-handoff-guidance-r04/F-01` 修正（1.2、2.1）。以 `a45c324` 執行 `tests/test_repo_handoff.sh` 的來源樹重疊區段，exit 1。指回來源根或兄弟子目錄的兩個 fixture 都回傳成功，且全來源樹的逐位元比較失敗。
+
+鏡像的每一層都沿用原始來源實體根，在建立目錄或傳送規則前檢查目的位置。目的地與當層來源已是同一實體目錄時，略過同步。修正後聚焦區段 exit 0，來源根、兄弟子目錄及頂層重疊在兩次安裝均停止並回報連結、解析後位置與來源根。五個佈局的符號連結與完整來源樹均保留，獨立外部目的目錄及同一對應目錄的安裝成功。
+
+22 套離線測試均 exit 0，包含前輪的唯讀與可寫子目錄、退役檔保護、installer 及本機 handoff。Bash 語法檢查、`git diff --check` 與 OpenSpec 嚴格驗證通過。

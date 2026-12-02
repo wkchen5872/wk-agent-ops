@@ -114,24 +114,32 @@ sync_dir() {
 }
 
 sync_rules() (
-  local src="$1" dst="$2" entry source_dir destination_dir
+  local src="$1" dst="$2" entry source_root="${4:-}" destination_dir
   local entries=()
   [[ -d "$src" ]] || return 0
   [[ "$src" -ef "$dst" ]] && return 0
-  mkdir -p "$dst" || return
-  source_dir="$(cd "$src" && pwd -P)" || return
-  destination_dir="$(cd "$dst" && pwd -P)" || return
-  if [[ "$destination_dir" == "$source_dir/"* ]]; then
-    echo "❌ Cannot sync rules into $dst inside the source directory $src." >&2
+  # A destination symlink can point into a different branch of the original source.
+  if [[ -z "$source_root" ]]; then
+    source_root="$(cd "$src" && pwd -P)" || return
+  fi
+  if [[ -d "$dst" ]]; then
+    destination_dir="$(cd "$dst" && pwd -P)" || return
+  else
+    destination_dir="$(cd "${dst%/*}" && pwd -P)" || return
+    destination_dir="${destination_dir%/}/${dst##*/}"
+  fi
+  if [[ "$destination_dir/" == "${source_root%/}/"* ]]; then
+    echo "❌ Rules destination $dst resolves to $destination_dir and overlaps source rules tree $source_root." >&2
     return 1
   fi
+  mkdir -p "$dst" || return
   shopt -s dotglob nullglob
   for entry in "$src"/*; do
     case "${3:-}:${entry##*/}" in
       --omit-retired:github-handoff.md|--omit-retired:repo-handoff.md) continue ;;
     esac
     if [[ -d "$entry" && ! -L "$entry" ]]; then
-      sync_rules "$entry" "$dst/${entry##*/}" || return
+      sync_rules "$entry" "$dst/${entry##*/}" "" "$source_root" || return
     else
       entries+=("$entry")
     fi
