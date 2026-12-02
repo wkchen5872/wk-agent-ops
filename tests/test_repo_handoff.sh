@@ -11,6 +11,11 @@ ISSUE_SKILL="$COMMON/skills/repo-issue"
 ISSUE_LIFE="$ISSUE_SKILL/references/issue-lifecycle.md"
 ISSUE_QUEUE="$ISSUE_SKILL/references/issue-queue.md"
 PR_SKILL="$COMMON/skills/repo-pr"
+PR_CREATE="$PR_SKILL/references/create.md"
+PR_UPDATE="$PR_SKILL/references/update.md"
+PR_REPLY="$PR_SKILL/references/reply.md"
+PR_CLOSE="$PR_SKILL/references/close.md"
+PR_ELIG="$PR_SKILL/references/closing-eligibility.md"
 APPROVAL="$PR_SKILL/references/approval-records.md"
 LEGACY="scripts/github/check-identity.sh"
 LEGACY_REV="5348897"               # the only revision that shipped the retired script
@@ -57,8 +62,8 @@ echo "IWQ-1.2 body_actions sees every action prefix"
 ba="$(body_actions "$BA_PROBE" | tr '\n' ' ')"
 [[ "$ba" == "issue.read label.ensure viewer.read " ]] && ok "body_actions returns viewer.read and label.ensure" || bad "body_actions returns viewer.read and label.ensure (got: $ba)"
 
-want "$PR_SKILL/SKILL.md" '<!-- wk-agent-ops:handoff:start -->' "legacy managed block start marker stays readable"
-want "$PR_SKILL/SKILL.md" '<!-- wk-agent-ops:handoff:end -->'   "legacy managed block end marker stays readable"
+want "$PR_UPDATE" '<!-- wk-agent-ops:handoff:start -->' "legacy managed block start marker stays readable"
+want "$PR_UPDATE" '<!-- wk-agent-ops:handoff:end -->'   "legacy managed block end marker stays readable"
 frame_of "$ISSUE_SKILL/SKILL.md" | grep -qF -- '- OpenSpec change: <' && ok "exact Change association line defined" || bad "exact Change association line defined"
 want "$ISSUE_LIFE" 'repository:'      "exact repository association key defined"
 want "$ISSUE_SKILL/SKILL.md" 'host, owner, and repository' "full repository target is the unit of comparison"
@@ -72,8 +77,8 @@ want "$APPROVAL" 'design-approval'                 "design-approval record defin
 want "$APPROVAL" 'human-github'                    "human approval source kind defined"
 want "$APPROVAL" 'agent-attested-user-instruction' "attested approval source kind defined"
 want "$APPROVAL" 'superseded'                      "superseded approval state defined"
-want "$PR_SKILL/SKILL.md" 'changes-required' "review verdict vocabulary defined"
-want "$PR_SKILL/SKILL.md" 'review-id'        "review identifier defined"
+want "$PR_REPLY" 'changes-required' "review verdict vocabulary defined"
+want "$PR_REPLY" 'review-id'        "review identifier defined"
 # simplify-post-format-and-trailers 2.1: posts carry no session field, so there is no withheld state.
 frame_of "$ISSUE_SKILL/SKILL.md" | grep -qF 'withheld' && bad "frame defines no withheld session state" || ok "frame defines no withheld session state"
 frame_of "$ISSUE_SKILL/SKILL.md" | grep -qF 'Refs #' && ok "issue reference uses a non-closing keyword" || bad "issue reference uses a non-closing keyword"
@@ -177,18 +182,18 @@ for op in create update; do
     && ok "repo-issue defines $op" || bad "repo-issue defines $op"
 done
 for op in create update reply close; do
-  grep -qE "^## .*\b$op\b" "$PR_SKILL/SKILL.md" 2>/dev/null \
+  grep -qE "^## .*\b$op\b" "$PR_SKILL/references/$op.md" 2>/dev/null \
     && ok "repo-pr defines $op" || bad "repo-pr defines $op"
 done
 # simplify-github-pr: PR operations never publish Git content (old push-destination check retired).
-grep -qE '^## .*\bpublish\b' "$PR_SKILL/SKILL.md" 2>/dev/null \
+grep -qE '^## .*\bpublish\b' "$PR_SKILL/SKILL.md" "$PR_CREATE" "$PR_UPDATE" "$PR_REPLY" "$PR_CLOSE" 2>/dev/null \
   && bad "repo-pr no longer defines a publish operation" || ok "repo-pr no longer defines a publish operation"
 # Review codex-handoff-impl-s01-r01/W-01: the head repository is evidence, not an assumption.
 for field in headRepository headRepositoryOwner baseRefName isCrossRepository; do
   want "$PR_SKILL/SKILL.md" "$field" "repo-pr reads $field for candidates and results"
 done
 PR_GH="$PR_SKILL/references/tool-gh.md"; PR_MCP="$PR_SKILL/references/tool-github-mcp.md"
-ref_action "$PR_GH" pr.create | grep -qF -- '--head <head-owner>:<head-branch>' && grep -qF 'head owner' "$PR_SKILL/SKILL.md" \
+ref_action "$PR_GH" pr.create | grep -qF -- '--head <head-owner>:<head-branch>' && grep -qF 'head owner' "$PR_CREATE" \
   && ok "repo-pr create names the head owner" || bad "repo-pr create names the head owner"
 
 # ── simplify-github-issue 1.1: sources, minimal Issue body, Author ───────────
@@ -258,7 +263,7 @@ grep -qF '已知明確的 Issue／PR URL' "$PR_SKILL/SKILL.md" \
   && bad "PR lookup does not cover Issues" || ok "PR lookup does not cover Issues"
 frame_of "$ISSUE_SKILL/SKILL.md" | grep -qF 'A post records no session identifier' \
   && ok "frame keeps Issue and PR attribution to the trailer" || bad "frame keeps Issue and PR attribution to the trailer"
-grep -qF 'Issue updates are new comments' "$PR_SKILL/SKILL.md" \
+grep -qF 'Issue updates are new comments' "$PR_UPDATE" \
   && ok "PR body-update rules exclude Issues" || bad "PR body-update rules exclude Issues"
 deny "$ISSUE_SKILL/SKILL.md" '## Waiting' "repo-issue relies on no Issue Waiting block"
 deny "$ISSUE_SKILL/SKILL.md" 'artifacts:' "repo-issue uses References, not an artifacts field"
@@ -295,9 +300,9 @@ want "$ISSUE_SKILL/SKILL.md" 'nothing named the tool and the next tool in' "repo
 # Maps to openspec/changes/simplify-github-pr specs/github-pr.
 echo "SGP-1 PR sources, frame and Git boundary"
 # PR layouts: the markdown layouts held by the repo-pr skill.
-pr_section() { awk '/^```markdown/{f=1;next} f&&/^```/{f=0} f' "$PR_SKILL/SKILL.md" 2>/dev/null; }
-body="$(fence_with "$PR_SKILL/SKILL.md" '## Summary' | tr '\n' '|')"
-[[ "$body" == '## Summary|'*'## References|'*'## Next actions|' && "$(fence_tail "$PR_SKILL/SKILL.md" '## Summary')" == "$TRAILER2" ]] \
+pr_section() { awk '/^```markdown/{f=1;next} f&&/^```/{f=0} f' "$PR_SKILL/SKILL.md" "$PR_CREATE" "$PR_UPDATE" "$PR_REPLY" "$PR_CLOSE" "$PR_ELIG" 2>/dev/null; }
+body="$(fence_with "$PR_CREATE" '## Summary' | tr '\n' '|')"
+[[ "$body" == '## Summary|'*'## References|'*'## Next actions|' && "$(fence_tail "$PR_CREATE" '## Summary')" == "$TRAILER2" ]] \
   && ok "PR body starts with Summary and ends with the trailer" || bad "PR body starts with Summary and ends with the trailer ($body)"
 pr_section | grep -qE '^- branch:|^## Handoff|^- work-item:' && bad "PR layouts have no Handoff, branch or Work Item line" || ok "PR layouts have no Handoff, branch or Work Item line"
 for field in '- OpenSpec change: <' '- Refs #' '## Dependencies' 'Co-Authored-By:' 'AI-Assisted-By:'; do
@@ -307,7 +312,7 @@ for field in '- brach:' 'wk-agent-ops:handoff:start' '### Provenance' '### desig
   pr_section | grep -qF -- "$field" && bad "PR template drops '$field'" || ok "PR template drops '$field'"
 done
 # streamline-github-pr-publication: only create may publish Git; update/reply/close never do.
-nongit_part() { sed -n '/^## Operation: update/,/^## Reporting/p' "$PR_SKILL/SKILL.md" 2>/dev/null; }
+nongit_part() { cat "$PR_UPDATE" "$PR_REPLY" "$PR_CLOSE" 2>/dev/null; }
 if nongit_part | grep -vE '^- (禁止|Forbidden)：' | grep -qE 'git push|git commit|git add|git-commit-writer'; then
   bad "update, reply and close instruct no staging, commit or push"
 else
@@ -319,25 +324,25 @@ want "$PR_SKILL/SKILL.md" 'work-items/WI-*/README.md' "repo-pr reads Work Items 
 pr_section | grep -qE '^(XIRP-)?SESSION-ID:|^Posted-By:|^## Author' && bad "PR layouts carry no Author block or session line" || ok "PR layouts carry no Author block or session line"
 
 # Replay r01 gaps: plan enumeration, approval discovery, review next step, merged-PR close.
-want "$PR_SKILL/SKILL.md" 'without enumerating its groups' "repo-pr links a task plan without enumerating it"
+want "$PR_CREATE" 'without enumerating its groups' "repo-pr links a task plan without enumerating it"
 ref_action "$PR_GH" pr.read | grep -qF 'comments,reviews' && ok "repo-pr reads reviews when looking for approval events" \
   || bad "repo-pr reads reviews when looking for approval events"
-want "$PR_SKILL/SKILL.md" 'Apply still needs' "a design pass reminds that Apply still needs human approval"
+want "$PR_REPLY" 'Apply still needs' "a design pass reminds that Apply still needs human approval"
 pr_section | grep -qF '下一步：' && ok "review reply template has a next step" || bad "review reply template has a next step"
-want "$PR_SKILL/SKILL.md" 'already merged or closed counts as ended' "close treats an already ended PR as confirmed"
+want "$PR_CLOSE" 'already merged or closed counts as ended' "close treats an already ended PR as confirmed"
 
 # ── simplify-github-pr 2.x: replies and independent approval events ─────────
 echo "SGP-2 PR replies and approval events"
-review="$(fence_with "$PR_SKILL/SKILL.md" '## Review' | tr '\n' '|')"
-changes="$(awk '/^Fix reply:/{f=1} f' "$PR_SKILL/SKILL.md" | fence_with /dev/stdin '## Changes' | head -4 | tr '\n' '|')"
-[[ "$review" == '## Review|## Verification|## Next actions|' && "$(fence_tail "$PR_SKILL/SKILL.md" '## Review')" == "$TRAILER2" ]] \
+review="$(fence_with "$PR_REPLY" '## Review' | tr '\n' '|')"
+changes="$(awk '/^Fix reply:/{f=1} f' "$PR_REPLY" | fence_with /dev/stdin '## Changes' | head -4 | tr '\n' '|')"
+[[ "$review" == '## Review|## Verification|## Next actions|' && "$(fence_tail "$PR_REPLY" '## Review')" == "$TRAILER2" ]] \
   && ok "reviewer reply is Review → Verification → Next actions → trailer" \
   || bad "reviewer reply is Review → Verification → Next actions → trailer ($review)"
 [[ "$changes" == '## Changes|## Next actions|' ]] \
   && ok "implementer reply is Changes → Next actions → trailer" \
   || bad "implementer reply is Changes → Next actions → trailer ($changes)"
 pr_section | grep -qF -- '- pull-request:' && bad "replies do not restate the PR" || ok "replies do not restate the PR"
-reply_part() { sed -n '/^## Operation: reply/,/^## Operation: close/p' "$PR_SKILL/SKILL.md" 2>/dev/null; }
+reply_part() { sed -n '/^## Operation: reply/,$p' "$PR_REPLY" 2>/dev/null; }
 reply_part | grep -qF '`pr.comment`' && ref_action "$PR_GH" pr.comment | grep -qF 'gh pr comment' \
   && ok "reply posts a top-level comment" || bad "reply posts a top-level comment"
 reply_part | grep -qF 'reviewed head' && ok "reply binds review content to the reviewed head" || bad "reply binds review content to the reviewed head"
@@ -350,7 +355,7 @@ grep -qF 'source_ref' "$APPROVAL" \
 
 # ── simplify-github-pr 3.x: close and uniform result checks ──────────────────
 echo "SGP-3 close and result checks"
-close_part() { sed -n '/^## Operation: close/,/^## Reporting/p' "$PR_SKILL/SKILL.md" 2>/dev/null; }
+close_part() { sed -n '/^## Operation: close/,$p' "$PR_CLOSE" 2>/dev/null; }
 close_part | grep -qF '`pr.close`' && ref_action "$PR_GH" pr.close | grep -qF 'gh pr close' && ok "close closes the PR" || bad "close closes the PR"
 # standardize-github-collaboration-records: PR close no longer closes Issues.
 close_part | grep -vE '^- (禁止|Forbidden)：' | grep -qF 'gh issue close' \
@@ -383,7 +388,7 @@ issue_section | grep -qF 'reason mismatch' && ok "repo-issue ties the stored clo
 # ── streamline-github-pr-publication: create publishes; dual session Author ──
 # Maps to openspec/changes/streamline-github-pr-publication specs/github-pr.
 echo "SPP-1 create performs the necessary Git publication"
-create_part() { sed -n '/^## Operation: create/,/^## Operation: update/p' "$PR_SKILL/SKILL.md" 2>/dev/null; }
+create_part() { sed -n '/^## Operation: create/,$p' "$PR_CREATE" 2>/dev/null; }
 for cmd in 'git status --porcelain=v1 --untracked-files=all' 'git add -- <pr-paths>' \
            'git commit --cleanup=verbatim -m "<message>" -- <pr-paths>' 'git remote get-url --push --all <remote>' \
            'git push <remote> HEAD:refs/heads/<head-branch>' 'git ls-remote <push-url> refs/heads/<head-branch>'; do
@@ -432,7 +437,7 @@ pr_section | grep -qF 'close 時一起關閉的 Issue' && bad "PR Handoff issue 
 
 echo "SCR-2 pause summaries and Closure"
 cp_part() { frame_of "$ISSUE_SKILL/SKILL.md"; }
-cl_part() { cat "$ISSUE_SKILL/SKILL.md" "$ISSUE_LIFE" "$PR_SKILL/SKILL.md" 2>/dev/null; }
+cl_part() { cat "$ISSUE_SKILL/SKILL.md" "$ISSUE_LIFE" "$PR_SKILL/SKILL.md" "$PR_REPLY" "$PR_CLOSE" 2>/dev/null; }
 # simplify-post-format-and-trailers 4.1: no Checkpoint post type; pause summaries are progress comments.
 for s in "$ISSUE_SKILL" "$PR_SKILL"; do
   [[ -z "$(fence_with "$s/SKILL.md" '## Checkpoint')" ]] && ok "$(basename "$s") has no Checkpoint layout" || bad "$(basename "$s") has no Checkpoint layout"
@@ -528,8 +533,8 @@ CR_SKILL="$COMMON/skills/change-design-review/SKILL.md"
 for f in "$PR_SKILL/SKILL.md" "$CR_SKILL"; do
   if grep -qE 'authorized recorder|contract 4\.3' "$f"; then bad "${f#"$ROOT"/} drops the recorder gate"; else ok "${f#"$ROOT"/} drops the recorder gate"; fi
 done
-want "$PR_SKILL/SKILL.md" 'omit the human identifier field' "repo-pr omits an unknown human identifier"
-want "$PR_SKILL/SKILL.md" 'never infer it from the API login' "repo-pr never infers identity from the API login"
+want "$PR_REPLY" 'omit the human identifier field' "repo-pr omits an unknown human identifier"
+want "$PR_REPLY" 'never infer it from the API login' "repo-pr never infers identity from the API login"
 want "$CR_SKILL" 'explicit user instruction' "change-design-review recognizes an explicit instruction"
 
 # codex-sgda-r01/F-01, F-02: version binding covers the real worktree and
@@ -545,7 +550,7 @@ done
 for t in 'unpublished-snapshot' "printf '%s\\0'" '另一台機器' '不編造 commit'; do
   sec63 | grep -qF -- "$t" && ok "§6.3 covers '$t'" || bad "§6.3 covers '$t'"
 done
-want "$PR_SKILL/SKILL.md" 'unpublished snapshot' "repo-pr records a local-only design revision honestly"
+want "$PR_REPLY" 'unpublished snapshot' "repo-pr records a local-only design revision honestly"
 
 echo "SDA-5 rehearsal of the documented version check (real Git)"
 VT="$(mktemp -d)"; VR="$VT/repo"; CH="openspec/changes/add-export"
@@ -896,7 +901,7 @@ self_sufficient() {               # $1 = skill dir, $2 = name
   [[ -n "$(trailer_of "$s/SKILL.md")" ]] && ok "$n holds the attribution trailer block" || bad "$n holds the attribution trailer block"
   for term in 'Fix the full target' 'authoriz' 'Account restriction' 'credential' 'before any retry' \
               'Pause and transfer summaries' '## Closure' 'read back'; do
-    cat "$s/SKILL.md" "$s"/references/issue-*.md 2>/dev/null | grep -qiF -- "$term" && ok "$n states '$term'" || bad "$n states '$term'"
+    cat "$s/SKILL.md" "$s"/references/issue-*.md "$s"/references/create.md "$s"/references/update.md "$s"/references/reply.md "$s"/references/close.md 2>/dev/null | grep -qiF -- "$term" && ok "$n states '$term'" || bad "$n states '$term'"
   done
 }
 echo "SCW-3 repo-issue holds its own format and write checks"
@@ -909,13 +914,14 @@ echo "SCW-4 repo-pr holds its own format and write checks"
 self_sufficient "$PR_SKILL" repo-pr
 for term in '## Summary' '## Review' 'reviewed-head:' 'review-id:' '### <review-id>/F-01' \
             'headRepositoryOwner' 'byte-identical' '--json body' 'without merging'; do
-  want "$PR_SKILL/SKILL.md" "$term" "repo-pr states '$term'"
+  cat "$PR_SKILL/SKILL.md" "$PR_CREATE" "$PR_UPDATE" "$PR_REPLY" "$PR_CLOSE" 2>/dev/null | grep -qF -- "$term" \
+    && ok "repo-pr states '$term'" || bad "repo-pr states '$term'"
 done
 [[ -f "$PR_SKILL/references/approval-records.md" ]] && ok "repo-pr ships references/approval-records.md" \
   || bad "repo-pr ships references/approval-records.md"
 grep -F 'references/approval-records.md' "$PR_SKILL/SKILL.md" 2>/dev/null | grep -qiE '\bread\b.*\b(when|before|if)\b' \
   && ok "repo-pr states when to read approval-records.md" || bad "repo-pr states when to read approval-records.md"
-want "$PR_SKILL/SKILL.md" 'docs/openspec-workflow.md' "repo-pr leaves the Apply decision to the OpenSpec workflow"
+want "$PR_REPLY" 'docs/openspec-workflow.md' "repo-pr leaves the Apply decision to the OpenSpec workflow"
 if [[ -n "$(frame_of "$ISSUE_SKILL/SKILL.md")" ]] && diff <(frame_of "$ISSUE_SKILL/SKILL.md") <(frame_of "$PR_SKILL/SKILL.md") >/dev/null; then
   ok "repo-issue and repo-pr hold an identical shared frame"
 else
@@ -949,25 +955,25 @@ done <<'MAP'
 §5 PR association|template/common/skills/repo-pr/SKILL.md|headRepositoryOwner.login
 §6 shared frame|template/common/skills/repo-pr/SKILL.md|<!-- shared-frame:start
 §6.1 Issue layouts|template/common/skills/repo-issue/references/issue-lifecycle.md|## Acceptance criteria
-§6.2 PR layouts|template/common/skills/repo-pr/SKILL.md|- reviewed-head:
+§6.2 PR layouts|template/common/skills/repo-pr/references/reply.md|- reviewed-head:
 §6.3 approval event|template/common/skills/repo-pr/references/approval-records.md|<!-- wk-agent-ops:design-approval -->
 §6.4 review baseline|template/common/skills/change-impl-review/references/examples.md|## Scope and Baseline
 §6.5 transferable message|template/common/skills/change-impl-review/SKILL.md|Delivery:
 §6.6 pause summary|template/common/skills/repo-issue/SKILL.md|**Pause and transfer summaries**
-§6.7 Closure|template/common/skills/repo-pr/SKILL.md|### Remaining work
+§6.7 Closure|template/common/skills/repo-pr/references/reply.md|### Remaining work
 §7 provenance|template/common/skills/repo-pr/references/approval-records.md|## recorded_by 與完整 provenance 欄位
 §8 review identity|template/common/skills/change-impl-review/SKILL.md|<!-- review-identity:start
 §9 authorization|template/common/docs/openspec-workflow.md|traceable handoff
 §9 record check|template/common/skills/repo-pr/references/approval-records.md|git ls-files --others
 §10 stage separation|template/common/docs/openspec-workflow.md|real-data acceptance
 §10 final review scope|template/common/skills/change-impl-review/SKILL.md|## Final-version review
-§11 description update|template/common/skills/repo-pr/SKILL.md|byte-identical
+§11 description update|template/common/skills/repo-pr/references/update.md|byte-identical
 §13 removed publish|template/common/skills/repo-pr/SKILL.md|`publish` operation is removed
 MAP
 
 echo "split-change-review 4.3 review identity is held in three places"
 rid3() { awk '/<!-- review-identity:start/{f=1} f; /<!-- review-identity:end/{f=0}' "$1" 2>/dev/null; }
-r_pr="$(rid3 "$PR_SKILL/SKILL.md")"
+r_pr="$(rid3 "$PR_REPLY")"
 [[ -n "$r_pr" ]] && grep -qF 'keep identical in repo-pr, change-design-review and change-impl-review' <<<"$r_pr" \
   && [[ "$r_pr" == "$(rid3 "$COMMON/skills/change-design-review/SKILL.md")" && "$r_pr" == "$(rid3 "$COMMON/skills/change-impl-review/SKILL.md")" ]] \
   && ok "repo-pr, change-design-review and change-impl-review hold identical review-identity blocks" \
@@ -975,7 +981,7 @@ r_pr="$(rid3 "$PR_SKILL/SKILL.md")"
 
 # codex-implementation-r01/F-03: a dirty create holds its own commit-reference rules.
 echo "SCW-11 repo-pr create holds its own Refs rules"
-pr_commit_step() { awk '/^4\. \*\*Commit, only if/{f=1} f&&/^5\. \*\*Push/{exit} f' "$PR_SKILL/SKILL.md" 2>/dev/null; }
+pr_commit_step() { awk '/^4\. \*\*Commit, only if/{f=1} f&&/^5\. \*\*Push/{exit} f' "$PR_CREATE" 2>/dev/null; }
 pr_commit_step | grep -qF 'git-commit-writer "GitHub references" rules' \
   && bad "the commit step does not defer its Refs rules to git-commit-writer" || ok "the commit step does not defer its Refs rules to git-commit-writer"
 for t in 'same host is `#N`' 'full HTTPS URL' 'Deduplicate by host, owner, repository, and number' 'ascending order' \
@@ -1015,7 +1021,7 @@ for f in "$ISSUE_SKILL/SKILL.md" "$PR_SKILL/SKILL.md"; do
     grep -qF -- "$t" "$f" && bad "${f#"$ROOT"/} has no '$t'" || ok "${f#"$ROOT"/} has no '$t'"
   done
 done
-sed -n '/^### Approval events/,/^## Operation: close/p' "$PR_SKILL/SKILL.md" | grep -qF "ending with the recorder's trailer" \
+sed -n '/^### Approval events/,$p' "$PR_REPLY" | grep -qF "ending with the recorder's trailer" \
   && ok "approval events end with the recorder's trailer" || bad "approval events end with the recorder's trailer"
 grep -qF '結尾是本輪記錄者的 trailer' "$APPROVAL" && ok "approval-records outer frame ends with the trailer" || bad "approval-records outer frame ends with the trailer"
 echo "SPT-10 root instructions follow the current post format (codex-trailers-r02/F-05)"
@@ -1034,7 +1040,7 @@ for s in "$ISSUE_SKILL" "$PR_SKILL"; do
   sed -n '/^description:/,/^[a-z]*:/p' "$s/SKILL.md" | grep -q 'Checkpoint' && bad "$(basename "$s") description names no Checkpoint" || ok "$(basename "$s") description names no Checkpoint"
 done
 echo "SPT-7 PR update classifies the description (3.5)"
-upd="$(sed -n '/^## Operation: update/,/^## Operation: reply/p' "$PR_SKILL/SKILL.md")"
+upd="$(sed -n '/^## Operation: update/,$p' "$PR_UPDATE")"
 for t in 'Earlier format' 'Current format' 'Plain' 'only ever replaces an existing trailing trailer, never adds one' \
          'byte-identical' 'Where a new References section goes' 'inside the markers' \
          'a `## Next actions` heading, an `## Author` heading, or the trailing trailer' 'at the end of the region' \
@@ -1864,7 +1870,7 @@ IT="$(new_target)"; run_install "$IT"
 echo "NRS-4.2 repo-pr actions and tool references"
 [[ -z "$(cmd_lines "$PR_SKILL/SKILL.md")" ]] && ok "repo-pr SKILL.md has no line starting with a gh command" \
   || bad "repo-pr SKILL.md has no line starting with a gh command: $(cmd_lines "$PR_SKILL/SKILL.md" | cut -d: -f1 | tr '\n' ' ')"
-pb="$(body_actions "$PR_SKILL/SKILL.md")"; pg="$(ref_actions "$PR_GH")"; pm="$(ref_actions "$PR_MCP")"
+pb="$(body_actions "$PR_SKILL/SKILL.md" "$PR_CREATE" "$PR_UPDATE" "$PR_REPLY" "$PR_CLOSE" "$PR_ELIG")"; pg="$(ref_actions "$PR_GH")"; pm="$(ref_actions "$PR_MCP")"
 [[ -n "$pb" && "$pb" == "$pg" && "$pb" == "$pm" ]] && ok "repo-pr body, tool-gh.md and tool-github-mcp.md name the same actions" \
   || bad "repo-pr body, tool-gh.md and tool-github-mcp.md name the same actions (body: $(echo $pb); gh: $(echo $pg); mcp: $(echo $pm))"
 for a in tool.check pr.find pr.read compare.read pr.create pr.edit-body pr.comment comment.read pr.close; do
@@ -1880,7 +1886,7 @@ ref_action "$PR_MCP" compare.read | grep -qF '<head-owner>' && ok "MCP compare.r
 ref_action "$PR_GH" compare.read | grep -qF '<head-owner>:<head-branch>' && ok "gh compare.read names the head owner" || bad "gh compare.read names the head owner"
 want "$PR_SKILL/SKILL.md" 'references/tool-github-mcp.md' "repo-pr body points MCP use at its reference"
 deny "$PR_SKILL/SKILL.md" 'use its equivalent tools' "repo-pr body no longer asks to translate commands for an MCP"
-create_body="$(sed -n '/^## Operation: create/,/^## Operation: update/p' "$PR_SKILL/SKILL.md")"
+create_body="$(sed -n '/^## Operation: create/,$p' "$PR_CREATE")"
 grep -qF 'git push <remote> HEAD:refs/heads/<head-branch>' <<<"$create_body" && grep -qF 'git commit --cleanup=verbatim' <<<"$create_body" \
   && ok "commit and push stay in the repo-pr body" || bad "commit and push stay in the repo-pr body"
 [[ -s "$IT/.claude/skills/repo-pr/references/tool-gh.md" && -s "$IT/.claude/skills/repo-pr/references/tool-github-mcp.md" ]] \
@@ -1977,7 +1983,7 @@ for f in "$COMMON/.claude/agents/repo-pr-agent.md" "$COMMON/.codex/agents/repo-p
     && ok "$(basename "$f") states both confirmation levels" || bad "$(basename "$f") states both confirmation levels"
 done
 c63="$(new_target)"; run_install "$c63"; incons=""
-grep -qF '| Changes reply (fix report) | Returned result |' "$c63/.claude/skills/repo-pr/SKILL.md" || incons="$incons skill"
+grep -qF '| Changes reply (fix report) | Returned result |' "$c63/.claude/skills/repo-pr/references/reply.md" && grep -qF 'returned-url' "$c63/.claude/skills/repo-pr/SKILL.md" || incons="$incons skill"
 grep -qF 'Changes or progress reply is confirmed by its returned URL (`returned-url`)' "$c63/.claude/agents/repo-pr-agent.md" || incons="$incons agent"
 { grep -qF 'at the level the skill defines' "$c63/docs/agent-protocol.md" && ! grep -qF 'read the result back afterward' "$c63/docs/agent-protocol.md"; } || incons="$incons protocol"
 [[ -z "$incons" ]] && ok "installed skill, agent and protocol agree on fix reports" || bad "installed skill, agent and protocol agree on fix reports (differs:$incons)"
@@ -2207,7 +2213,7 @@ ref_action "$ISSUE_GH" issue.create | grep -qF -- '--label' && ok "tool-gh.md is
 frame_of "$ISSUE_SKILL/SKILL.md" | grep -qF 'native blocked-by relationship' && ok "shared-frame says Issue waits are also native relationships" || bad "shared-frame says Issue waits are also native relationships"
 
 echo "IWQ-6.1 readers treat '- Closes #N' as a direct association"
-pc="$(sed -n '/The `Refs:` line lists/,/^5\. \*\*Push/p' "$PR_SKILL/SKILL.md")"
+pc="$(sed -n '/The `Refs:` line lists/,/^5\. \*\*Push/p' "$PR_CREATE")"
 grep -qF -- '`- Refs #N`' <<<"$pc" && grep -qF -- '`- Closes #N`' <<<"$pc" && ok "repo-pr create's commit evidence lists both - Refs #N and - Closes #N" || bad "repo-pr create's commit evidence lists both - Refs #N and - Closes #N"
 
 echo "IWQ-6.2 workflow documents let a Closes merge close its Issue"
@@ -2224,29 +2230,29 @@ PS="$PR_SKILL/SKILL.md"
 [[ "$(frame_of "$IS")" == "$(frame_of "$PS")" ]] && ok "shared-frame stays identical" || bad "shared-frame stays identical"
 frame_of "$IS" | grep -qF 'Never write `Closes` or `Fixes`' && bad "shared-frame no longer bans Closes outright" || ok "shared-frame no longer bans Closes outright"
 frame_of "$IS" | grep -qF '`- Closes #N`' && frame_of "$IS" | grep -qF '`Resolves`' && ok "shared-frame limits Closes to a PR description line and bans Fixes/Resolves" || bad "shared-frame limits Closes to a PR description line and bans Fixes/Resolves"
-elig="$(awk '/^### Closing eligibility/{f=1;next} f&&/^#{2,3} /{exit} f' "$PS")"
+elig="$(awk '/^### Closing eligibility/{f=1;next} f&&/^#{2,3} /{exit} f' "$PR_ELIG")"
 [[ -n "$elig" ]] && ok "repo-pr has a Closing eligibility section" || bad "repo-pr has a Closing eligibility section"
 n="$(grep -cE '^\| [1-7] \|' <<<"$elig")"; [[ "$n" == 7 ]] && ok "eligibility lists seven conditions" || bad "eligibility lists seven conditions ($n)"
 for t in 'default branch' 'base repository' 'disabled' 'keep the Issue open' 'not only design' 'whole scope' 'after merge'; do
   grep -qF -- "$t" <<<"$elig" && ok "eligibility covers '$t'" || bad "eligibility covers '$t'"
 done
 for op in create update; do
-  sec="$(awk -v h="## Operation: $op" '$0==h{f=1;next} f&&/^```/{c=!c} f&&!c&&/^## /{exit} f' "$PS")"
+  sec="$(awk -v h="## Operation: $op" '$0==h{f=1;next} f&&/^```/{c=!c} f&&!c&&/^## /{exit} f' "$PR_SKILL/references/$op.md")"
   grep -qF '"Closing eligibility"' <<<"$sec" && ok "$op refers to Closing eligibility" || bad "$op refers to Closing eligibility"
 done
-grep -qF 'head <完整 SHA>；Issue 正文 sha256:<指紋>' "$PS" && grep -qF 'head <完整 SHA>）' "$PS" && ok "basis line layout records the full head and the fingerprint" || bad "basis line layout records the full head and the fingerprint"
-grep -qF 'last edit time' "$PS" && grep -qF 'no longer holds' "$PS" && ok "a user confirmation lapses on head or fingerprint change, never by edit time" || bad "a user confirmation lapses on head or fingerprint change, never by edit time"
-grep -qF '`issue.closer`' "$PS" && grep -qF 'current closed state' "$PS" && ok "repo-pr attributes a close only by the closing event" || bad "repo-pr attributes a close only by the closing event"
-for a in issue.read issue.closer; do grep -qx "$a" <<<"$(body_actions "$PS")" && ok "repo-pr uses $a" || bad "repo-pr uses $a"; done
-up="$(awk '/^## Operation: update/{f=1;next} f&&/^```/{c=!c} f&&!c&&/^## /{exit} f' "$PS")"
+grep -qF 'head <完整 SHA>；Issue 正文 sha256:<指紋>' "$PR_ELIG" && grep -qF 'head <完整 SHA>）' "$PR_ELIG" && ok "basis line layout records the full head and the fingerprint" || bad "basis line layout records the full head and the fingerprint"
+grep -qF 'last edit time' "$PR_ELIG" && grep -qF 'no longer holds' "$PR_ELIG" && ok "a user confirmation lapses on head or fingerprint change, never by edit time" || bad "a user confirmation lapses on head or fingerprint change, never by edit time"
+grep -qF '`issue.closer`' "$PR_ELIG" && grep -qF 'current closed state' "$PR_ELIG" && ok "repo-pr attributes a close only by the closing event" || bad "repo-pr attributes a close only by the closing event"
+for a in issue.read issue.closer; do grep -qx "$a" <<<"$(body_actions "$PS" "$PR_ELIG")" && ok "repo-pr uses $a" || bad "repo-pr uses $a"; done
+up="$(awk '/^## Operation: update/{f=1;next} f&&/^```/{c=!c} f&&!c&&/^## /{exit} f' "$PR_UPDATE")"
 grep -qF 'no longer qualifies' <<<"$up" && grep -qF 'never changes a line to `Closes` on its own' <<<"$up" && ok "update reverts to Refs on its own and never upgrades on its own" || bad "update reverts to Refs on its own and never upgrades on its own"
-rp="$(awk '/^## Operation: reply/{f=1;next} f&&/^### Reply layouts/{exit} f' "$PS")"
+rp="$(awk '/^## Operation: reply/{f=1;next} f&&/^### Reply layouts/{exit} f' "$PR_REPLY")"
 grep -qF 'checks every `- Closes #N` line again' <<<"$rp" && grep -qF 'is not posted' <<<"$rp" && ok "a ready-to-merge Closure re-checks and is not posted when a line fails" || bad "a ready-to-merge Closure re-checks and is not posted when a line fails"
 lay_issue="$(awk '/^## Operation: create/{f=1} f' "$ISSUE_LIFE" | awk '/^```markdown/{f=1;next} f&&/^```/{f=0} f')"
 grep -qF 'Closes #' <<<"$lay_issue" && bad "repo-issue body, comment and Closure layouts have no Closes #" || ok "repo-issue body, comment and Closure layouts have no Closes #"
-lay_reply="$(awk '/^### Reply layouts/{f=1} /^### Approval events/{f=0} f' "$PS" | awk '/^```markdown/{f=1;next} f&&/^```/{f=0} f')"
+lay_reply="$(awk '/^### Reply layouts/{f=1} /^### Approval events/{f=0} f' "$PR_REPLY" | awk '/^```markdown/{f=1;next} f&&/^```/{f=0} f')"
 grep -qF 'Closes #' <<<"$lay_reply" && bad "repo-pr reply layouts have no Closes #" || ok "repo-pr reply layouts have no Closes #"
-grep -qF 'never `Closes`' "$PS" && grep -qF 'the commit says `Refs: #N`' "$PS" && ok "create's commit stays Refs even when the description says Closes" || bad "create's commit stays Refs even when the description says Closes"
+grep -qF 'never `Closes`' "$PR_CREATE" && grep -qF 'the commit says `Refs: #N`' "$PR_CREATE" && ok "create's commit stays Refs even when the description says Closes" || bad "create's commit stays Refs even when the description says Closes"
 grep -qF '`issue.closer`' <<<"$(issue_op close)" && ok "repo-issue close reads the closing event for an already closed Issue" || bad "repo-issue close reads the closing event for an already closed Issue"
 
 echo "IWQ-7.1 repo-issue-agent accepts the queue operations"
@@ -2276,9 +2282,9 @@ grep -qF 'same second as the comment' <<<"$rl2" && ok "release treats a same-sec
 # F-03: create needs only the capabilities it will use.
 grep -qF 'needs no label capability' <<<"$(issue_op create)" && ok "create with no label needs no label capability" || bad "create with no label needs no label capability"
 # F-04: the attribution decision itself, not only its words.
-grep -qF 'only when `issue.closer` returns the closing event behind the Issue'"'"'s current closed state and it names this PR' "$PR_SKILL/SKILL.md" \
+grep -qF 'only when `issue.closer` returns the closing event behind the Issue'"'"'s current closed state and it names this PR' "$PR_ELIG" \
   && ok "repo-pr attribution requires the current closing event to name this PR" || bad "repo-pr attribution requires the current closing event to name this PR"
-grep -qF 'Merged plus closed is not enough' "$PR_SKILL/SKILL.md" && ok "repo-pr: merged plus closed is not attribution" || bad "repo-pr: merged plus closed is not attribution"
+grep -qF 'Merged plus closed is not enough' "$PR_ELIG" && ok "repo-pr: merged plus closed is not attribution" || bad "repo-pr: merged plus closed is not attribution"
 for f in "$ISSUE_GH" "$PR_GH"; do ref_action "$f" issue.closer | grep -qF 'never an earlier event' && ok "$(basename "$(dirname "$(dirname "$f")")") tool-gh.md issue.closer never falls back to an earlier event" || bad "$(basename "$(dirname "$(dirname "$f")")") tool-gh.md issue.closer never falls back to an earlier event"; done
 
 echo "IWQ-R3 iwq-review-r02: create checks the label capabilities label.ensure needs"
@@ -2311,7 +2317,7 @@ for f in "$ISSUE_MCP" "$PR_MCP"; do
   grep -qF 'not earlier than the Issue'"'"'s `closedAt` and at most 5 seconds later' <<<"$sec" && ok "$n uses the same time rule" || bad "$n uses the same time rule"
   grep -qF 'Without the capability, send no query' <<<"$sec" && grep -qF 'the result is unknown' <<<"$sec" && ok "$n sends no query without the capability and the result is unknown" || bad "$n sends no query without the capability and the result is unknown"
 done
-grep -qF 'take the state, close reason, and close time from the read `issue.closer` decided on' "$PS" && ok "repo-pr takes the Issue state from the read issue.closer decided on" || bad "repo-pr takes the Issue state from the read issue.closer decided on"
+grep -qF 'take the state, close reason, and close time from the read `issue.closer` decided on' "$PR_ELIG" && ok "repo-pr takes the Issue state from the read issue.closer decided on" || bad "repo-pr takes the Issue state from the read issue.closer decided on"
 grep -qF 'take the state, close reason, and close time from the read `issue.closer` decided on' <<<"$(issue_op close)" && ok "repo-issue close takes the Issue state from the read issue.closer decided on" || bad "repo-issue close takes the Issue state from the read issue.closer decided on"
 grep -qF 'report that the state changed, stop, and write nothing' <<<"$(issue_op close)" && ok "repo-issue close stops and writes nothing when issue.closer returns the Issue open" || bad "repo-issue close stops and writes nothing when issue.closer returns the Issue open"
 # Regression (passes before and after): the two gh sections stay identical.
@@ -2424,6 +2430,145 @@ if [[ -x "$RES_SRC" ]]; then
     && ok "standalone copied repo-issue skill resolves test repo independently" \
     || bad "standalone copied repo-issue skill resolves test repo independently"
 fi
+
+echo "RRP-1.1 repo-pr description, operation routing, and delegated agent entrypoints"
+pr_ops_row() { awk -v op="$1" '/^## What each operation may change/{f=1;next} f&&/^## /{exit} f&&$0 ~ "^\\| `" op "` \\|"{print; exit}' "$PS"; }
+pr_desc_block="$(sed -n '/^description:/,/^license:/p' "$PS")"
+grep -qF 'Every write checks' <<<"$pr_desc_block" && grep -qF 'and is read back.' <<<"$pr_desc_block" \
+  && bad "repo-pr description no longer claims every write is read back" || ok "repo-pr description no longer claims every write is read back"
+grep -qiE 'returned-url|returned URL' <<<"$pr_desc_block" && grep -qiE 'read-back|read back' <<<"$pr_desc_block" \
+  && ok "repo-pr description distinguishes returned-url and read-back confirmation" || bad "repo-pr description distinguishes returned-url and read-back confirmation"
+pr_ops_hdr="$(awk '/^## What each operation may change/{f=1;next} f&&/^\| Operation \|/{print; exit}' "$PS")"
+grep -qiE 'confirmation|completion|evidence' <<<"$pr_ops_hdr" \
+  && ok "repo-pr operation table has a completion evidence column" || bad "repo-pr operation table has a completion evidence column"
+for op in create update reply close; do
+  pr_ops_row "$op" | grep -qF "references/$op.md" \
+    && ok "repo-pr operation table routes $op to references/$op.md" || bad "repo-pr operation table routes $op to references/$op.md"
+done
+for op in create update close; do
+  pr_ops_row "$op" | grep -qF 'read-back' \
+    && ok "repo-pr operation table marks $op as read-back" || bad "repo-pr operation table marks $op as read-back"
+done
+pr_ops_row reply | grep -qF 'returned-url' && pr_ops_row reply | grep -qF 'read-back' \
+  && ok "repo-pr operation table marks reply with returned-url and read-back by kind" \
+  || bad "repo-pr operation table marks reply with returned-url and read-back by kind"
+grep -qE '^## Operation: ' "$PS" \
+  && bad "repo-pr SKILL.md moves detailed Operation sections out to references" \
+  || ok "repo-pr SKILL.md moves detailed Operation sections out to references"
+RPA_CL="$COMMON/.claude/agents/repo-pr-agent.md"; RPA_CX="$COMMON/.codex/agents/repo-pr-agent.toml"
+for f in "$RPA_CL" "$RPA_CX"; do
+  grep -qF 'Skill in full' "$f" \
+    && bad "$(basename "$f") no longer requires reading the Skill in full" \
+    || ok "$(basename "$f") no longer requires reading the Skill in full"
+  if grep -qF 'references/create.md' "$f" && grep -qF 'references/update.md' "$f" \
+     && grep -qF 'references/reply.md' "$f" && grep -qF 'references/close.md' "$f"; then
+    ok "$(basename "$f") routes to references/{create,update,reply,close}.md"
+  else
+    bad "$(basename "$f") routes to references/{create,update,reply,close}.md"
+  fi
+done
+pr_cl_body="$(awk '/^---$/{c++; next} c>=2' "$RPA_CL" | sed '/./,$!d')"
+pr_cx_body="$(awk '/^developer_instructions = /{f=1; next} f && /^'"'''"'$/{exit} f' "$RPA_CX")"
+[[ -n "$pr_cl_body" && "$pr_cl_body" == "$pr_cx_body" ]] \
+  && ok "Claude and Codex repo-pr-agent bodies are identical" \
+  || bad "Claude and Codex repo-pr-agent bodies are identical"
+
+echo "RRP-1.2 create, update, and closing-eligibility extracted cleanly"
+for f in "$PR_CREATE" "$PR_UPDATE" "$PR_ELIG"; do
+  [[ -s "$f" ]] && ok "${f#"$ROOT"/} exists" || bad "${f#"$ROOT"/} exists"
+  [[ -z "$(cmd_lines "$f")" ]] && ok "${f#"$ROOT"/} has no line starting with a gh command" || bad "${f#"$ROOT"/} has no line starting with a gh command"
+done
+grep -qE '^## Operation: create$' "$PR_CREATE" && ok "create.md defines Operation: create" || bad "create.md defines Operation: create"
+grep -qE '^## Operation: update$' "$PR_UPDATE" && ok "update.md defines Operation: update" || bad "update.md defines Operation: update"
+grep -qF '(closing-eligibility.md)' "$PR_CREATE" && grep -qF '(closing-eligibility.md)' "$PR_UPDATE" \
+  && ok "create.md and update.md link closing-eligibility.md with relative paths" \
+  || bad "create.md and update.md link closing-eligibility.md with relative paths"
+
+echo "RRP-2.1 reply and close extracted cleanly with targeted links"
+for f in "$PR_REPLY" "$PR_CLOSE"; do
+  [[ -s "$f" ]] && ok "${f#"$ROOT"/} exists" || bad "${f#"$ROOT"/} exists"
+  [[ -z "$(cmd_lines "$f")" ]] && ok "${f#"$ROOT"/} has no line starting with a gh command" || bad "${f#"$ROOT"/} has no line starting with a gh command"
+done
+grep -qE '^## Operation: reply$' "$PR_REPLY" && ok "reply.md defines Operation: reply" || bad "reply.md defines Operation: reply"
+grep -qE '^## Operation: close$' "$PR_CLOSE" && ok "close.md defines Operation: close" || bad "close.md defines Operation: close"
+grep -qF '(closing-eligibility.md)' "$PR_REPLY" && grep -qF '(approval-records.md)' "$PR_REPLY" \
+  && ok "reply.md links closing-eligibility.md and approval-records.md with relative paths" \
+  || bad "reply.md links closing-eligibility.md and approval-records.md with relative paths"
+grep -qF '(reply.md#reply-layouts)' "$PR_CLOSE" \
+  && ok "close.md links Closure layout in reply.md#reply-layouts" \
+  || bad "close.md links Closure layout in reply.md#reply-layouts"
+pr_all_actions="$(body_actions "$PS" "$PR_CREATE" "$PR_UPDATE" "$PR_REPLY" "$PR_CLOSE" "$PR_ELIG")"
+[[ -n "$pr_all_actions" && "$pr_all_actions" == "$(ref_actions "$PR_GH")" && "$pr_all_actions" == "$(ref_actions "$PR_MCP")" ]] \
+  && ok "repo-pr entry + operation guides + closing-eligibility actions match tool-gh.md and tool-github-mcp.md" \
+  || bad "repo-pr entry + operation guides + closing-eligibility actions match tool-gh.md and tool-github-mcp.md"
+
+echo "RRP-2.2 relative link integrity, examples, docs, and cross-skill parity"
+check_md_links() {
+  python3 - "$1" <<'PY'
+import os, re, sys
+root = sys.argv[1]
+md_files = []
+for dirpath, _, filenames in os.walk(root):
+    for fn in sorted(filenames):
+        if fn.endswith(".md"):
+            md_files.append(os.path.join(dirpath, fn))
+errors = []
+link_re = re.compile(r'\[[^\]]+\]\(([^)]+)\)')
+heading_re = re.compile(r'^#{1,6}\s+(.*)$', re.MULTILINE)
+def slugify(h):
+    s = h.strip().lower()
+    s = re.sub(r'[^\w\s-]', '', s)
+    s = re.sub(r'\s+', '-', s)
+    return s
+for f in md_files:
+    text = open(f, encoding="utf-8").read()
+    # strip fenced code blocks
+    text_nofence = re.sub(r'```[\s\S]*?```', '', text)
+    for m in link_re.finditer(text_nofence):
+        target = m.group(1).strip()
+        if target.startswith(("http://", "https://", "mailto:", "#")):
+            continue
+        path_part, _, frag = target.partition("#")
+        resolved = os.path.normpath(os.path.join(os.path.dirname(f), path_part))
+        if not os.path.isfile(resolved):
+            errors.append(f"{os.path.relpath(f, root)} -> missing {target}")
+        elif frag:
+            t_text = open(resolved, encoding="utf-8").read()
+            slugs = {slugify(h) for h in heading_re.findall(t_text)}
+            if frag not in slugs:
+                errors.append(f"{os.path.relpath(f, root)} -> missing anchor #{frag} in {path_part}")
+if errors:
+    for e in errors:
+        print(e)
+    sys.exit(1)
+PY
+}
+check_md_links "$PR_SKILL" && ok "all relative links and anchors in template repo-pr resolve" \
+  || bad "all relative links and anchors in template repo-pr resolve"
+for ref in create.md update.md reply.md close.md closing-eligibility.md approval-records.md; do
+  grep -qF "($ref)" "$PR_SKILL/references/examples.md" \
+    && ok "repo-pr examples.md links $ref" || bad "repo-pr examples.md links $ref"
+done
+grep -qF '/template/common/skills/repo-pr/references/closing-eligibility.md' "$ROOT/docs/skills/repo-pr.md" \
+  && ok "docs/skills/repo-pr.md points closing-eligibility footnote to references/closing-eligibility.md" \
+  || bad "docs/skills/repo-pr.md points closing-eligibility footnote to references/closing-eligibility.md"
+RT_RRP="$(new_target)"; run_install "$RT_RRP"
+for p in .claude/skills/repo-pr .agents/skills/repo-pr; do
+  check_md_links "$RT_RRP/$p" && ok "all relative links and anchors in installed $p resolve" \
+    || bad "all relative links and anchors in installed $p resolve"
+  for f in SKILL.md references/create.md references/update.md references/reply.md references/close.md references/closing-eligibility.md references/approval-records.md references/examples.md references/tool-gh.md references/tool-github-mcp.md references/tool-gitlab.md scripts/trailer; do
+    cmp -s "$PR_SKILL/$f" "$RT_RRP/$p/$f" && ok "installed $p/$f matches template" || bad "installed $p/$f matches template"
+  done
+  [[ -x "$RT_RRP/$p/scripts/resolve-repo" ]] && cmp -s "$COMMON/shared-scripts/resolve-repo" "$RT_RRP/$p/scripts/resolve-repo" \
+    && ok "installed $p/scripts/resolve-repo matches shared source" \
+    || bad "installed $p/scripts/resolve-repo matches shared source"
+done
+cmp -s "$COMMON/.claude/agents/repo-pr-agent.md" "$RT_RRP/.claude/agents/repo-pr-agent.md" \
+  && ok "installed Claude repo-pr-agent.md matches template" \
+  || bad "installed Claude repo-pr-agent.md matches template"
+cmp -s "$COMMON/.codex/agents/repo-pr-agent.toml" "$RT_RRP/.codex/agents/repo-pr-agent.toml" \
+  && ok "installed Codex repo-pr-agent.toml matches template" \
+  || bad "installed Codex repo-pr-agent.toml matches template"
 
 echo
 [[ $fail -eq 0 ]] && { echo "PASS"; exit 0; } || { echo "FAIL"; exit 1; }

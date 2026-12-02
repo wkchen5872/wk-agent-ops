@@ -12,13 +12,14 @@ set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SKILL="$ROOT/template/common/skills/repo-pr/SKILL.md"
+CREATE_REF="$ROOT/template/common/skills/repo-pr/references/create.md"
 fail=0
 ok()  { printf '  ok   %s\n' "$1"; }
 bad() { printf '  FAIL %s\n' "$1"; fail=1; }
 
 # ── The skill documents exactly the procedure exercised below ────────────────
 echo "documented procedure"
-create_part() { sed -n '/^## Operation: create/,/^## Operation: update/p' "$SKILL" 2>/dev/null; }
+create_part() { sed -n '/^## Operation: create/,$p' "$CREATE_REF" 2>/dev/null; }
 for cmd in 'git add -- <pr-paths>' 'git commit --cleanup=verbatim -m "<message>" -- <pr-paths>' \
            'git push <remote> HEAD:refs/heads/<head-branch>' 'git ls-remote <push-url> refs/heads/<head-branch>' \
            'git push <remote> <base-branch>:refs/heads/<base-branch>' 'git ls-remote <base-push-url> refs/heads/<base-branch>' \
@@ -47,7 +48,7 @@ grep -qF 'makes no remote call' <<<"$chk_part" && ok "the destination check is l
 grep -qF 'predecessor' <<<"$chk_part" && grep -qF 'base remote' <<<"$chk_part" && ok "the destination check covers a predecessor base up front" || bad "the destination check covers a predecessor base up front"
 
 # simplify-post-format-and-trailers 1.4: the scoped commit takes its attribution from the shared block.
-commit_step() { awk '/^4\. \*\*Commit, only if/{f=1} f&&/^5\. \*\*Push/{exit} f' "$SKILL" 2>/dev/null; }
+commit_step() { awk '/^4\. \*\*Commit, only if/{f=1} f&&/^5\. \*\*Push/{exit} f' "$CREATE_REF" 2>/dev/null; }
 commit_step | grep -qF 'noreply@' && bad "scoped commit step hard-codes no email mapping" || ok "scoped commit step hard-codes no email mapping"
 commit_step | grep -qF '"Attribution trailer"' && ok "scoped commit step points to the Attribution trailer block" \
   || bad "scoped commit step points to the Attribution trailer block"
