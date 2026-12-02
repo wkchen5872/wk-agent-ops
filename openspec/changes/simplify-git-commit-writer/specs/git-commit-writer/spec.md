@@ -15,6 +15,11 @@ The writer SHALL accept an optional `paths` input. When it is given, the commit 
 - **THEN** the commit contains only the changes under `docs/`
 - **AND** `scripts/run.sh` remains staged and uncommitted
 
+#### Scenario: A successful Git hook stages files outside the selected paths
+- **WHEN** a scoped commit hook stages an out-of-scope change in Git's temporary commit index
+- **THEN** the writer stops before creating a commit and names the out-of-scope paths
+- **AND** the writer leaves HEAD and the original out-of-scope index and working tree untouched
+
 #### Scenario: Given paths have no changes
 - **WHEN** the caller passes `paths=docs/` and nothing under `docs/` has changed
 - **THEN** the writer reports that there is nothing to commit and makes no commit
@@ -90,11 +95,11 @@ When no `change_id` is supplied and the current branch is not `feature/<name>`, 
 The writer SHALL write the Issues and PRs its caller passes as `refs` in a single `Refs: ...` line before the attribution trailers, and no `Refs:` line without them. Deciding what the work directly addresses is the caller's responsibility: the writer MUST NOT add, look up, or infer a reference. A value that is neither `#N` nor an Issue or PR URL SHALL be omitted and reported without blocking the commit.
 
 #### Scenario: Only an Issue is passed
-- **WHEN** the caller passes `refs=#19`
+- **WHEN** the caller passes `refs=#19` and the commit repository is verified
 - **THEN** the message includes `Refs: #19` and no guessed PR number
 
 #### Scenario: Issue and PR are passed
-- **WHEN** the caller passes Issue #19 and PR #20 of the commit repository
+- **WHEN** the caller passes Issue #19 and PR #20 of the verified commit repository
 - **THEN** the message includes `Refs: #19, #20` once before the unchanged attribution trailers
 
 #### Scenario: No references are passed
@@ -102,9 +107,17 @@ The writer SHALL write the Issues and PRs its caller passes as `refs` in a singl
 - **THEN** the message has no `Refs:` line
 
 #### Scenario: A passed value is not a reference
-- **WHEN** the caller passes `refs=#19, the export ticket`
+- **WHEN** the caller passes `refs=#19, the export ticket` and the commit repository is verified
 - **THEN** the message includes `Refs: #19`
 - **AND** the writer reports the omitted value and still commits
+
+#### Scenario: The fetch repository differs from the verified push destination
+- **WHEN** origin fetches from `upstream/project` and the verified push destination is `me/project`
+- **THEN** an Issue URL for `upstream/project` retains its full URL, even if it shares a number with a shortened local reference
+
+#### Scenario: The push destination is unverified
+- **WHEN** the writer has no verified commit repository and receives a full Issue or PR URL and a bare `#N`
+- **THEN** the writer preserves the full URL and reports the omission of `#N`
 
 ## MODIFIED Requirements
 

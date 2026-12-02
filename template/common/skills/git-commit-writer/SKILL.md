@@ -7,7 +7,7 @@ license: MIT
 compatibility: "Requires Bash and git."
 metadata:
   author: wkchen
-  version: "1.9"
+  version: "1.10"
 ---
 
 # Git Commit Writer
@@ -50,10 +50,9 @@ require `change_id` and an existing archive directory. Stop on invalid input bef
 | Check for changes | `git diff --cached --quiet -- <paths>` | `git diff --cached --quiet` |
 | Inspect | `git diff --cached -- <paths>` | `git diff --cached` |
 
-Pass each path as its own quoted argument and use `GIT_LITERAL_PATHSPECS=1` for
-the scoped commands in Steps 2 and 5. If staging fails, stop and report the Git
-error, including any path that matched nothing. If the quiet check returns 0,
-report "Nothing to commit" and stop. Continue only on exit 1.
+Quote each path separately and use `GIT_LITERAL_PATHSPECS=1` for scoped Git commands.
+Report staging errors and stop. If the quiet check returns 0, report "Nothing to
+commit" and stop. Continue only on exit 1.
 
 ## Step 3 — Choose scope and type
 
@@ -80,15 +79,17 @@ When the caller supplies `subject`, use it verbatim as the subject line. If it i
 empty or longer than 72 characters, report that and derive the title. Then leave
 a blank line and write 2–5 lines explaining what changed and why.
 
-Use only the supplied `refs`. Omit and report malformed values. Use
-`git remote get-url origin` to match the host, owner, and repository of each full
-HTTPS URL (`/issues/<N>` or `/pull/<N>`). Normalize matching URLs to `#N`; keep
-other URLs in full. If origin is absent or cannot be parsed, keep valid inputs
-as given. Deduplicate by host, owner, repository, and number. Sort local numbers
-numerically and then full URLs lexically. Put a blank line after the body, then
-write one `Refs: #19, #20` line immediately followed by the attribution with no
-blank line between them. Omit `Refs:` without valid refs. Never use `Closes` or `Fixes`. Create no
-extra commit for refs and never amend to add them.
+Use only supplied `refs`. Omit and report malformed values. Verify the recipient
+using one parseable URL from `git remote get-url --push --all <remote>`, offline.
+Use the remote for a stated destination, or the first configured of
+`branch.<branch>.pushRemote`, `remote.pushDefault`, `branch.<branch>.remote`, or the sole
+remote. A mismatch with a stated destination or an ambiguous result is unverified.
+Match host, owner and repository. Shorten matching HTTPS Issue/PR URLs to `#N`.
+Keep other full URLs. If the destination is unverified, keep full URLs and omit
+and report bare `#N`. Deduplicate by host, owner, repository, and number. Sort local
+numbers numerically, then full URLs lexically. Put one line such as `Refs: #19, #20`
+directly above attribution in the same trailer block, after a blank line. Omit
+`Refs:` without valid refs. Use no closing keywords and never amend or commit just for refs.
 
 <!-- attribution-trailers:start — keep identical in git-commit-writer, repo-issue, and repo-pr -->
 ### Attribution trailer
@@ -106,12 +107,12 @@ write's attribution and exclude private metadata. Human-direct posts carry no tr
 
 ## Step 5 — Commit
 
-With paths, run `git commit --cleanup=verbatim -m "<message>" -- <paths>` using the
-same paths as Step 2. Without paths, run `git commit --cleanup=verbatim -m "<message>"`.
-Use the full message with its final attribution block. If pre-commit fails,
-read the error and fix the in-scope issue. Repeat Step 2 with the same scope,
-update the message if the diff warrants it, and retry without `--no-verify`.
-If the issue cannot be fixed within scope, stop and report it.
+With paths, run this Skill's `scripts/commit-scoped "<message>" -- <paths>` using
+the same paths as Step 2. Without paths, run `git commit --cleanup=verbatim -m "<message>"`.
+Include the final attribution block. The helper runs the hooks and stops before
+committing if they stage outside paths. Report those paths and stop. On an ordinary
+pre-commit failure, fix the in-scope issue if possible, repeat Step 2 with the same
+scope and retry with hooks enabled. Update the message if the diff warrants it.
 
 ## Step 6 — Report the result
 

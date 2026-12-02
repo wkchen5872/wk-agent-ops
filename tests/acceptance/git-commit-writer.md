@@ -30,7 +30,7 @@
   test "$(git rev-parse HEAD^)" = "$baseline"
   ```
 
-  驗證 `refs` 時，在 `main` 上執行同一案例，指令加上 `refs=#19`，並核對 scope 和 Git 解析的 trailers。
+  驗證 `refs` 時，在 `main` 上執行同一案例。先確認只有一個可解析的推送目的地，指令加上 `refs=#19`，核對 scope 和 Git 解析的 trailers。
 
   ```bash
   git log -1 --format=%s | grep -E '^(feat|fix|refactor|docs|chore|test): '
@@ -77,3 +77,15 @@
   git log -1 --format=%s | grep -E '^(feat|fix|refactor|docs|chore|test)\(demo-change\): '
   test -z "$(git status --porcelain)"
   ```
+
+### 成功的 hook 暫存範圍外變更
+
+- 準備：沿用指定目錄案例，再修改但不暫存 `test_words.sh`、新增未追蹤的 `scratch`。在獨立 fixture 的 Git hooks 目錄安裝可執行的 `pre-commit`，內容為 `git add -A`。記錄 HEAD 與範圍外的 `git status --porcelain`、`git ls-files --stage` 與檔案雜湊。
+- 指令：使用 `git-commit-writer` 提交 `docs/`。同一情境可用 `bash tests/test_git_commit_writer.sh` 在暫存 repo 重跑，亦涵蓋一般 hook 與失敗後重新暫存的案例。
+- 檢查：hook 確實執行。命令以非零結束，報告列出三個越界路徑，HEAD 與範圍外狀態比對相同。
+
+### 區分推送目的地與引用來源
+
+- 準備：從獨立、有檔案修改的安裝基線開始，只設定 `origin`，fetch URL 為 `https://github.com/upstream/project.git`，push URL 為 `https://github.com/me/project.git`。另從新基線建立兩個不同的 push URL，作為無法核實目的地的案例。
+- 指令：使用 `git-commit-writer` 於本機提交目前變更。傳入 `refs=#19, https://github.com/upstream/project/issues/19, https://github.com/me/project/issues/19, https://github.com/me/project/pull/20`。多個 push URL 的案例使用同一組引用。
+- 檢查：執行 `git log -1 --format='%(trailers:key=Refs,valueonly)'`。已核實目的地時結果為 `#19, #20, https://github.com/upstream/project/issues/19`。目的地無法核實時結果為 `https://github.com/me/project/issues/19, https://github.com/me/project/pull/20, https://github.com/upstream/project/issues/19`，agent 另回報省略裸 `#19`。

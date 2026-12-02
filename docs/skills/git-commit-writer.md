@@ -25,13 +25,17 @@ Skill 將範圍解析為 `paths=docs/`。在 worktree 根目錄，對應的 Git 
 ```bash
 GIT_LITERAL_PATHSPECS=1 git add -A -- docs/
 GIT_LITERAL_PATHSPECS=1 git diff --cached -- docs/
-GIT_LITERAL_PATHSPECS=1 git commit --cleanup=verbatim -m "<message>" -- docs/
+.agents/skills/git-commit-writer/scripts/commit-scoped "<message>" -- docs/
 ```
 
 `<message>` 由 Skill 依 diff 產生，包含主旨、內文與署名。`docs/` 外的已暫存
 變更保留在暫存區。用 `git show --name-status --format= HEAD` 核對提交路徑，
-用 `git diff --cached --name-only` 查看仍在暫存區的檔案。若 hook 失敗，writer
-會修正範圍內的問題，再以同一組路徑暫存和重試。[^commit-skill]
+用 `git diff --cached --name-only` 查看仍在暫存區的檔案。Claude Code 可用
+`.claude/skills/git-commit-writer/scripts/commit-scoped`。
+
+Helper 照常執行 Git hooks。在建立 commit 前，若暫時 index 包含範圍外的變更，
+會列出路徑並停止，原有的範圍外暫存會保留。檢查 hook 的行為再重試。
+若是一般 pre-commit 檢查失敗，先修正範圍內的問題，再以同一組路徑重新暫存和重試。[^commit-skill]
 
 也可以指定單一檔案、多個路徑、尚未封存的 Change，或本 session 剛完成的修改。
 當請求的範圍無法解析時，Skill 會詢問。受委派的 agent 會停下並回報呼叫端。
@@ -77,7 +81,13 @@ Co-Authored-By: Pi
 AI-Assisted-By: claude-opus-5-5
 ```
 
-模型仍未知時，腳本只輸出 `Co-Authored-By`。寫入者照常提交並回報省略 `AI-Assisted-By`。呼叫端提供 `refs` 時，writer 在署名的前一行寫入 `Refs:`，讓 Git 能讀取整段 trailer。writer 依 `origin` 將同 repo 的網址轉成 `#N`，跨 repo 的網址保留全文。[^commit-skill]
+模型仍未知時，腳本只輸出 `Co-Authored-By`。寫入者照常提交並回報省略 `AI-Assisted-By`。
+
+呼叫端提供 `refs` 時，writer 在署名的前一行寫入 `Refs:`。只有與已核實推送目的地
+同 repo 的網址可縮成 `#N`。例如 origin 從 `upstream/project` fetch、往
+`me/project` push 時，保留 upstream 的完整 Issue URL。目的地無法核實時，保留所有
+有效的完整網址，省略裸 `#N` 並回報。可用 `git remote get-url --push --all origin`
+檢查 origin 的推送網址。[^commit-skill]
 
 ## 相關文件
 

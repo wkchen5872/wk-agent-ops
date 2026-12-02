@@ -41,13 +41,13 @@ subject=<選用；原樣作為標題>
 
 沿用既有的 `change_id`、`archive_path` 名稱，`openspec-commit` 只需要改引用那一項。
 
-### 2. 範圍：先 add 再以路徑限定 commit
+### 2. 範圍與 hook 後檢查
 
 ```bash
 # 有 paths
 git add -A -- <paths>
 git diff --cached --quiet -- <paths> && { echo "Nothing to commit"; exit 0; }
-git commit --cleanup=verbatim -m "<message>" -- <paths>
+<skill>/scripts/commit-scoped "<message>" -- <paths>
 
 # 沒有 paths
 git add -A
@@ -55,13 +55,15 @@ git diff --cached --quiet && { echo "Nothing to commit"; exit 0; }
 git commit --cleanup=verbatim -m "<message>"
 ```
 
-`git add -A -- <paths>` 讓新增與刪除的檔案進入 index；`git commit -- <paths>` 只提交這些路徑，所以範圍外原本已 staged 的變更不會被帶進去，也不會被取消 staging。讀取 diff 以產生訊息時同樣加上 `-- <paths>`。
+`git add -A -- <paths>` 把範圍內的新增、修改與刪除放入 index。讀取 diff 時同樣傳入這些字面路徑。
+
+F-01 證實原生 `git commit -- <paths>` 啟動時的暫時 index 雖然只含範圍內變更，成功的 hook 仍可在其中暫存其他路徑。Scoped commit 由 Skill 附帶的 helper 以相同路徑呼叫原生 Git，並用僅此次命令生效的 hook 目錄轉送原有 hooks。最後的 `commit-msg` 檢查在原 hook 返回成功後執行，比對暫時 index 的完整 diff 與指定路徑的 diff。若存在越界變更，列出路徑並以非零結束，讓 Git 放棄建立 commit 並保留原暫存區。Helper 不復原 hook 自行寫入工作樹檔案的副作用。
 
 替代方案：只做 `git add -- <paths>` 後直接 `git commit`。範圍外已 staged 的變更會一起被提交，違反「只提交指定範圍」。
 
 替代方案：先 `git stash` 範圍外的變更。多一個會失敗且需要還原的步驟，沒有必要。
 
-pre-commit 失敗後的重試以同一組路徑重新 stage。路徑不存在時 `git add` 會回報錯誤，writer 停止並回報該路徑。
+一般 pre-commit 失敗後，能修正的範圍內問題先修正，再以同一組路徑重新 stage，重試仍執行 hooks。越界檢查失敗時停止並回報。路徑不存在時 `git add` 會回報錯誤，writer 停止並回報該路徑。
 
 ### 3. 自然語言範圍由執行 skill 的 session 解析
 
@@ -96,11 +98,13 @@ pre-commit 失敗後的重試以同一組路徑重新 stage。路徑不存在時
 
 ### 5. 引用由呼叫端決定，writer 只排版
 
-`refs` 的每個值是 `#N` 或完整的 Issue／PR URL。writer 以 `git remote get-url origin` 判斷 URL 是否屬於本 repo：是就寫成 `#N`，否則保留 URL；之後照既有規則去重與排序。不是 `#N` 也不是 Issue／PR URL 的值略過並回報。
+`refs` 的每個值是 `#N` 或完整的 HTTPS Issue／PR URL。以 `git remote get-url --push --all <remote>` 的唯一可解析 URL 確認 commit repo。呼叫端有指明目的地時，要求該目的地能用本機設定核實。其他情況依 `branch.<branch>.pushRemote`、`remote.pushDefault`、`branch.<branch>.remote`、唯一設定的 remote 找推送目的地。缺少資料、結果不唯一或與明示目的地衝突時視為未核實。此查驗只讀本機設定。
+
+F-02 的 fetch／push 分離情境以 push URL 的 host、owner、repo 比對。相符的引用縮成 `#N`，其他保留完整 URL。依 host、owner、repo、編號去重，先依數值排本 repo 編號，再依字典順序排其餘 URL。無效值略過並回報。
 
 移除 `commit_repository` 輸入與 `evidence` 欄位。哪些 Issue 算直接處理的判斷留在 `openspec-commit`（它的 `SKILL.md` 已有這段規則）與 `repo-pr`。
 
-`origin` 不存在或無法解析時：`#N` 原樣保留，URL 原樣保留，不做轉換。
+目的地無法核實時，保留有效的完整 URL，省略裸 `#N` 並回報。封存與文件提交都使用同一規則。
 
 ### 6. agent 定義改為薄殼
 
@@ -137,12 +141,13 @@ Step 6  回報
 - **結構（自動）**：`tests/test_agents_dir.sh`（agent 定義存在、frontmatter、Codex 安裝結果與 template 相同）、`tests/test_acceptance_bank.sh`（案例格式）。
 - **舊的文字斷言**：因步驟文字改變而失敗的斷言刪除，不改寫。
 - 決策 2 的 git 指令組合在實作前先於暫存 repo 手動驗證一次（範圍外已 staged 的檔案不進 commit、仍保持 staged），結果記在 Work Item。
+- 修正輪加入成功 hook 重新暫存的反例、正常 hooks 和失敗後修正重試，以及分離 fetch／push、同號跨 repo、無法核實目的地的引用驗收。
 
 ## Risks / Trade-offs
 
 - [在 `feature/<名稱>` 分支提交與該 change 無關的檔案時仍帶該 scope] → 呼叫端可傳 `subject` 覆寫標題；這是以簡單規則換掉候選集合邏輯的取捨。
 - [不在 feature 分支又沒傳 `change_id` 時，提交 change 內容不再自動帶 scope] → 「把請求轉成範圍」的表要求指定 change 時同時傳 `change_id`。
-- [`git commit -- <paths>` 與 pre-commit hook 的互動：hook 看到的是暫時的 index] → 以真實案例 2 驗證；本 repo 的 pre-commit 只跑測試、不改檔案。
+- Scoped helper 拒絕 hook 留下的越界 index 變更。Hook 自行寫入的工作樹檔案仍需依專案的 hook 行為處理。
 - [薄殼 agent 多一次讀取 skill 檔案] → 單一來源換來的成本；`repo-pr-agent` 已是同樣做法。
 - [交接迴圈的 runtime 內嵌 `git-commit-writer` 的呼叫方式] → 它只用 `subject`，介面不變；實作時以 `tests/test_agent_handoff.sh all` 確認。
 - [「剛剛修改的範圍」由 session 自行回想，可能漏檔或多檔] → writer 回報 commit 包含的檔案清單，使用者可立即核對。

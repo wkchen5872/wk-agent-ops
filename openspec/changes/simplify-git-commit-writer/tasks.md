@@ -29,3 +29,8 @@
 ## 5. 整體檢查
 
 - [x] 5.1 執行專案的完整必要檢查與 `openspec validate simplify-git-commit-writer --strict`，以 `diff -r` 確認 `template/common/` 與安裝目標一致，並真實執行 `git-commit-writer` 的三個案例各一次。測試要求：自動檢查全部通過；三個案例的結果記在 Work Item，失敗的案例重跑一次並記錄兩次結果。
+
+## 6. 第 1 輪審查修正
+
+- [x] 6.1 F-01：保留原 Git hooks，若成功 hook 暫存範圍外變更，以相同路徑在 Git 寫入 commit 前停止並回報。重跑正常、成功越界、失敗後修正的 hook，核對 HEAD、提交內容和原有範圍外 index、工作樹。
+- [x] 6.2 F-02：只縮寫已核實推送目的地的引用。目的地無法核實時保留完整 URL，省略並回報裸編號。驗收分離 fetch／push、同號跨 repo 與無法核實目的地，從實際 commit 讀回 trailer。

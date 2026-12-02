@@ -51,6 +51,7 @@ Claude Code 與 Codex 在文件及 commit 階段分別呼叫
 
 兩次提交都傳相同的 `change_id`、`archive_path`。`openspec-commit` 選出已確認直接處理的 Issue 或 PR，再以 `refs` 傳給 writer。兩次都省略 `paths`，writer 以 `git add -A` 暫存各步驟產生的全部變更。封存提交因此涵蓋同步後的主規格。回報透過 `git show --name-status --format= <sha>` 列出每個 commit 的完整 repo 相對路徑。獨立使用 writer 時可指定路徑。[^commit-skill] [指定提交範圍](../skills/git-commit-writer.md#指定提交範圍)
 
+兩次提交都由 writer 依已核實的推送目的地排版 `Refs:`。目的地無法核實時，保留完整 URL。
 執行提交的 agent 以自己的工具與提交當下已知的模型呼叫 `git-commit-writer` 的 `scripts/trailer`。輸出原樣接在 `Refs:`（若有）之後。模型仍未知時只留工具署名，並回報省略模型行。[署名腳本用法](../skills/git-commit-writer.md#產生署名-trailer)
 
 ### 讀取文件更新結果

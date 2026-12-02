@@ -141,7 +141,8 @@ archive_path=<exact archive_path>
 refs=<confirmed Issue or PR URLs>
 ```
 
-The writer formats them as one `Refs:` line.
+The writer formats them as one `Refs:` line and shortens only URLs belonging to
+the verified push destination. Both commits follow the same rule.
 Never amend or recreate an existing commit to add a later reference.
 
 - **Claude Code:** invoke the provider-native `git-commit-writer-agent`

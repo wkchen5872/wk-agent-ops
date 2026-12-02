@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ "${0##*/}" != commit-scoped ]]; then
+  # Restore the caller's Git settings for hooks and any Git commands they run.
+  export GIT_CONFIG_PARAMETERS="$SCOPED_ORIGINAL_CONFIG"
+  if [[ -n "$SCOPED_ORIGINAL_LITERAL" ]]; then
+    export GIT_LITERAL_PATHSPECS="$SCOPED_ORIGINAL_LITERAL"
+  else
+    unset GIT_LITERAL_PATHSPECS
+  fi
+  hook="${0##*/}"
+  original="$SCOPED_ORIGINAL_HOOKS/$hook"
+  if [[ -x "$original" && -f "$original" ]]; then
+    "$original" "$@" || exit "$?"
+  fi
+  [[ "$hook" == commit-msg ]] || exit 0
+
+  # Git passes its temporary commit index to the hooks. Diff both views of it.
+  : "${GIT_INDEX_FILE:?Git did not supply the commit index}"
+  paths=()
+  while IFS= read -r -d '' path; do paths+=("$path"); done < "$SCOPED_STATE/paths"
+  export GIT_LITERAL_PATHSPECS=1
+  diff_args=(--cached --ignore-submodules=none --no-renames --name-only -z)
+  git diff "${diff_args[@]}" -- > "$SCOPED_STATE/all"
+  git diff "${diff_args[@]}" -- "${paths[@]}" > "$SCOPED_STATE/allowed"
+  if cmp -s "$SCOPED_STATE/all" "$SCOPED_STATE/allowed"; then exit 0; fi
+
+  printf 'Outside commit scope:\n' >&2
+  exec 3<"$SCOPED_STATE/allowed"
+  allowed=''
+  IFS= read -r -d '' allowed <&3 || true
+  while IFS= read -r -d '' path; do
+    if [[ "$path" == "$allowed" ]]; then
+      IFS= read -r -d '' allowed <&3 || true
+    else
+      printf '  %q\n' "$path" >&2
+    fi
+  done < "$SCOPED_STATE/all"
+  exit 1
+fi
+
+if [[ $# -lt 3 || "$2" != -- ]]; then
+  printf 'Usage: commit-scoped <message> -- <path> [<path> ...]\n' >&2
+  exit 2
+fi
+message="$1"
+shift 2
+root="$(git rev-parse --show-toplevel)"
+cd -- "$root"
+helper="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)/commit-scoped"
+SCOPED_ORIGINAL_HOOKS="$(git rev-parse --path-format=absolute --git-path hooks)"
+SCOPED_STATE="$(mktemp -d)"
+trap 'rm -rf -- "$SCOPED_STATE"' EXIT
+SCOPED_ORIGINAL_CONFIG="${GIT_CONFIG_PARAMETERS-}"
+SCOPED_ORIGINAL_LITERAL="${GIT_LITERAL_PATHSPECS-}"
+export SCOPED_STATE SCOPED_ORIGINAL_HOOKS SCOPED_ORIGINAL_CONFIG SCOPED_ORIGINAL_LITERAL
+
+printf '%s\0' "$@" > "$SCOPED_STATE/paths"
+mkdir "$SCOPED_STATE/hooks"
+for original in "$SCOPED_ORIGINAL_HOOKS"/*; do
+  if [[ -x "$original" && -f "$original" && "${original##*/}" != commit-msg ]]; then
+    ln -s -- "$helper" "$SCOPED_STATE/hooks/${original##*/}"
+  fi
+done
+ln -s -- "$helper" "$SCOPED_STATE/hooks/commit-msg"
+GIT_LITERAL_PATHSPECS=1 git -c core.hooksPath="$SCOPED_STATE/hooks" \
+  commit --cleanup=verbatim -m "$message" -- "$@"
