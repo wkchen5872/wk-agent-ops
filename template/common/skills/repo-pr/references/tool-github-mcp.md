@@ -1,13 +1,13 @@
 # repo-pr with a GitHub MCP
 
 Read this file only after a configured GitHub MCP is the tool selected for the operation. Each
-section is one action named in `SKILL.md` and states the capability it needs and the parameters
+section is one action named in [SKILL.md](../SKILL.md) and its operation references and states the capability it needs and the parameters
 to pass. Tool names differ between servers: the names below are examples from the official GitHub
 MCP server (`github/github-mcp-server`, README read 2026-11-30). Use the configured server's tool
 that has the capability after confirming it takes the target and performs that operation. A
-capability the server does not have is a missing operation for this tool, handled as `SKILL.md`
+capability the server does not have is a missing operation for this tool, handled as [SKILL.md](../SKILL.md)
 says; it is never approximated with another tool or another operation. Git commit and push are
-not here: they stay in the body and use local Git.
+not here: they stay in [create.md](create.md) and use local Git.
 
 Every call passes the target explicitly: `owner` and repository (`repo`) of the base repository as
 the skill fixed them, and the head owner wherever a head is named. The MCP has no host parameter;
