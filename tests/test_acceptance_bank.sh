@@ -40,14 +40,15 @@ check_case_format() {
           text = substr(text, close_at + 3)
           in_comment = 0
         }
-        if (!match(text, /<!--|`+/)) return visible text
+        # Consume escape pairs before interpreting comment or inline code delimiters.
+        if (!match(text, /\\[\\<`]|<!--|`+/)) return visible text
         visible = visible substr(text, 1, RSTART - 1)
         token = substr(text, RSTART, RLENGTH)
         text = substr(text, RSTART + RLENGTH)
         if (token == "<!--") {
           in_comment = 1
         } else {
-          span_end = code_span_end(text, token)
+          span_end = token ~ /^`/ ? code_span_end(text, token) : 0
           visible = visible token substr(text, 1, span_end)
           text = substr(text, span_end + 1)
         }
@@ -172,15 +173,21 @@ if check_case_format fixture.md > "$TMPROOT/commented-check.log" <<'MD'
 - 準備：setup
 - 指令：instruction
 - 檢查：<!-- hidden value -->
+### Comment after an escaped backslash
+- 準備：setup
+- 指令：instruction \\<!--
+- 檢查：hidden field
+-->
 MD
 then
   bad "commented checks do not satisfy cases (unexpected success)"
 elif [[ $? -eq 1 ]] &&
   grep -Fxq '    fixture.md: Multiline comment lacks 檢查' "$TMPROOT/commented-check.log" &&
-  grep -Fxq '    fixture.md: Inline comment lacks 檢查' "$TMPROOT/commented-check.log"; then
+  grep -Fxq '    fixture.md: Inline comment lacks 檢查' "$TMPROOT/commented-check.log" &&
+  grep -Fxq '    fixture.md: Comment after an escaped backslash lacks 檢查' "$TMPROOT/commented-check.log"; then
   ok "commented checks do not satisfy cases"
 else
-  bad "commented checks report both missing fields ($(cat "$TMPROOT/commented-check.log"))"
+  bad "commented checks report all missing fields ($(cat "$TMPROOT/commented-check.log"))"
 fi
 
 if check_case_format fixture.md <<'MD'
@@ -217,6 +224,22 @@ then
   ok "comment markers in fenced examples and inline code stay literal"
 else
   bad "comment markers in fenced examples and inline code stay literal"
+fi
+
+if check_case_format fixture.md <<'MD'
+### Escaped literal opener
+- 準備：setup
+- 指令：match the literal \<!-- token
+- 檢查：check
+### Case after escaped literal
+- 準備：setup
+- 指令：match the literal \\\<!-- token after a backslash
+- 檢查：check
+MD
+then
+  ok "escaped comment openers stay visible and do not hide later cases"
+else
+  bad "escaped comment openers stay visible and do not hide later cases"
 fi
 
 echo "2 shipped skills"
