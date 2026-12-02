@@ -102,6 +102,38 @@ def close(loop_dir: str, role: str, session: str) -> bool:
     return False
 
 
+def close_role(loop_dir: str, role: str, pane: str, harness: str) -> Optional[str]:
+    """End one role's session for handoff-role: close only the role's own tab, the one the loop opened, and only while
+    its pane still runs the role's agent (same harness and, when recorded, native session) or no agent. Another
+    workspace's roles are left alone. None once closed, or when herdr reports the pane gone; else why not."""
+    kv = kvfile.load(loop_dir + "/loop.yaml")
+    hs = _session(kv, role)
+    r = _call(hs, "pane", "get", pane)
+    if r.returncode != 0:
+        code = _code(r.stdout)
+        if code == "pane_not_found":
+            return None
+        return "herdr could not say where pane %s is (%s); nothing was closed" % (pane, code or "no answer")
+    tab = kv.value(role + ".herdr_tab")
+    if not tab or raw_field(r.stdout, "result", "pane", "tab_id") != tab:
+        return ("pane %s is not in a tab the loop opened for the %s (recorded tab: %s); nothing was closed. Stop or close "
+                "it yourself, then run this again" % (pane, role, tab or "none"))
+    r = _call(hs, "agent", "get", pane)
+    if r.returncode == 0:
+        have = raw_field(r.stdout, "result", "agent", "agent")
+        if have != harness:
+            return "pane %s now runs %s, not the %s's %s; nothing was closed" % (pane, have or "an unknown agent", role, harness)
+        want, have = kv.value(role + ".native_session"), raw_field(r.stdout, "result", "agent", "agent_session", "value")
+        if want and have != want:
+            return "pane %s runs native session %s, not the %s's %s; nothing was closed" % (pane, have or "unknown", role, want)
+    elif _code(r.stdout) != "agent_not_found":
+        return "herdr could not say what pane %s runs (%s); nothing was closed" % (pane, _code(r.stdout))
+    r = _call(hs, "tab", "close", tab)
+    if r.returncode == 0 or _code(r.stdout) == "tab_not_found":
+        return None
+    return "herdr could not close tab %s: %s" % (tab, _code(r.stdout) or "no answer")
+
+
 def _session(kv: KV, role: str) -> str:
     """The herdr session of a role of an open loop."""
     return kv.value(role + ".herdr_session") or "default"

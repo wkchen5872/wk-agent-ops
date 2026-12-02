@@ -1,9 +1,10 @@
-"""Loop notices to the user's notifier."""
+"""Loop notices to the user's notifier, and the loop's routing log."""
 from __future__ import annotations
 
 import json
 import os
 import sys
+import time
 
 from . import proc
 
@@ -43,3 +44,12 @@ def notify(ctx: dict, kind: str, verdict: str, next: str, detail: str) -> None:
         return
     sys.stdout.write(r.stdout)
     sys.stdout.flush()
+
+
+def log(loop_dir: str, text: str) -> None:
+    """Append a timestamped line to the loop's routing.log; a failed write is ignored."""
+    try:
+        with open(loop_dir + "/routing.log", "a", encoding="utf-8", errors="surrogateescape") as f:
+            f.write("%s %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%S%z"), text))
+    except OSError:
+        pass

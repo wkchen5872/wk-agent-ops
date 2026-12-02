@@ -93,6 +93,14 @@ def finish_check(d: str) -> Tuple[bool, str]:
     return True, head
 
 
+def unarchived(change: str, wt: str) -> Optional[str]:
+    """Manual recovery guidance when the finish worktree wt no longer holds the unarchived Change; None while it does."""
+    if os.path.isdir("%s/openspec/changes/%s" % (wt, change)):
+        return None
+    return ("Change '%s' is already archived (openspec/changes/%s is absent from %s). Complete the remaining steps by hand, "
+            "then run handoff-cleanup %s --abandon once the worktrees are clean." % (change, change, wt, change))
+
+
 def finish_record(d: str, wt: str, change: str) -> bool:
     """Give the finish worktree its own loop.yaml naming itself, then record it in every loop.yaml. Both are attempted;
     either failing fails. The copy alone proves the loop prepared the worktree when the implementer's record cannot
@@ -243,9 +251,9 @@ def retry(d: str) -> int:
     if not git.clean(wt):
         print("%s has uncommitted changes" % wt)
         return 1
-    if not os.path.isdir("%s/openspec/changes/%s" % (wt, change)):
-        print("Change '%s' is already archived (openspec/changes/%s is absent from %s). Complete the remaining steps by "
-              "hand, then run handoff-cleanup %s --abandon once the worktrees are clean." % (change, change, wt, change))
+    why = unarchived(change, wt)
+    if why:
+        print(why)
         return 1
     sid, base = kv.value("finish.session"), os.path.basename(rec)
     claim = "%s/.finish-retry-%s" % (d, base)

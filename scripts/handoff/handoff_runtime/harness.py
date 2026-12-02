@@ -76,6 +76,13 @@ class Harness:
         """Why an implementer of this harness cannot work on a checkout of branch; None when it can."""
         return None
 
+    def role_worktree_error(self, t: RoleTemplate, path: str, commit: Optional[str], impl: str,
+                            replaced: Optional[str]) -> Optional[str]:
+        """Why handoff-role cannot give this role the worktree path, used as it is (commit None), first checked out at
+        commit, or at a commit not known yet (""); impl is the implementer's worktree and replaced the old role's file
+        that goes with its session. None when it can."""
+        return None
+
     def record_check(self, loop: KV, sec: str, rec: KV) -> Optional[str]:
         """How a record differs from the template section sec it answers to; None when it matches."""
         return None
@@ -150,6 +157,11 @@ class Pi(Harness):
     def branch_error(self, repo: str, branch: str) -> Optional[str]:
         from . import pi
         return pi.branch_error(repo, branch)
+
+    def role_worktree_error(self, t: RoleTemplate, path: str, commit: Optional[str], impl: str,
+                            replaced: Optional[str]) -> Optional[str]:
+        from . import pi
+        return pi.role_worktree_error(t, path, commit, impl, replaced)
 
     def record_check(self, loop: KV, sec: str, rec: KV) -> Optional[str]:
         from . import pi

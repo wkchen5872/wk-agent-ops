@@ -193,6 +193,24 @@ def branch_error(repo: str, branch: str) -> Optional[str]:
     return "%s tracks .pi/settings.json; a Pi implementer cannot use this branch's worktree" % branch
 
 
+def role_worktree_error(t: RoleTemplate, path: str, commit: Optional[str], impl: str,
+                        replaced: Optional[str]) -> Optional[str]:
+    """A Pi role cannot use a worktree whose index tracks .pi/settings.json (or a commit that does), nor one holding
+    other settings the loop did not write, except the replaced role's own file."""
+    if commit is None:
+        # The index decides, so a file hidden with skip-worktree still counts.
+        if git.tracked(path, ".pi/settings.json"):
+            return "%s/.pi/settings.json is tracked by Git; a Pi role cannot use %s; nothing was changed" % (path, path)
+    elif commit and proc.run(["git", "-C", impl, "cat-file", "-e", commit + ":.pi/settings.json"]).returncode == 0:
+        return ("%s would check out %s, where .pi/settings.json is tracked by Git; a Pi role cannot use it; nothing was "
+                "changed" % (path, commit[:7]))
+    f = path + "/.pi/settings.json"
+    if (os.path.exists(f) and f != replaced and not git.tracked(path, ".pi/settings.json")
+            and not _holds(f, settings(t.provider, t.model, t.effort))):
+        return "%s already exists with other settings that this loop did not write; remove it or use --worktree new; nothing was changed" % f
+    return None
+
+
 def prepare(t: RoleTemplate, wt: str) -> Optional[str]:
     """write_settings for the role; returns the file when it created it, so the loop owns it."""
     f = wt + "/.pi/settings.json"

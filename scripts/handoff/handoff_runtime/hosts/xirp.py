@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import time
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 from .. import git, proc
 from ..harness import HARNESSES
@@ -36,6 +36,36 @@ def check(kv: KV, templates: Dict[str, RoleTemplate], roles: str, main: str) -> 
 def close(loop_dir: str, role: str, session: str) -> bool:
     """Delete the role's session."""
     return proc.run(["xirp", "session", "delete", session, "--yes"]).returncode == 0
+
+
+def listed(session: str) -> int:
+    """0 when Xirp lists the session, 1 when it answers with a readable list without it, 2 when it cannot answer or the
+    answer is not exactly one list of sessions with string IDs (then absence is not proven)."""
+    r = proc.run(["xirp", "session", "list", "--json"])
+    if r.returncode != 0:
+        return 2
+    # Read whole, so trailing or truncated output fails instead of yielding an answer first.
+    values, ok = json_values(r.stdout)
+    if not ok or len(values) != 1:
+        return 2
+    xs = values[0]
+    if isinstance(xs, dict):
+        xs = xs.get("sessions")
+    if not isinstance(xs, list) or not all(isinstance(x, dict) and isinstance(x.get("id"), str) for x in xs):
+        return 2
+    return 0 if any(x["id"] == session for x in xs) else 1
+
+
+def close_role(loop_dir: str, role: str, session: str, harness: str) -> Optional[str]:
+    """End one role's session for handoff-role: None once Xirp deleted it or no longer lists it, else why not."""
+    if close(loop_dir, role, session):
+        return None
+    found = listed(session)
+    if found == 1:
+        return None
+    if found == 0:
+        return "Xirp did not delete session %s and still lists it" % session
+    return "Xirp did not delete session %s and could not say whether it still exists" % session
 
 
 def _ids_named(name: str) -> List[str]:

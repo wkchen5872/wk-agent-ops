@@ -31,7 +31,7 @@
 
 ## 6. handoff-role
 
-- [ ] 6.1 移植 `handoff-role`：角色置換的前置檢查、harness 的 role_change_files（位置規則改用 `worktree.placement`）、各 host 的 close_role（`herdr-app` 明確回報不支援，訊息與現在相同）、置換後的交接。改為指向 shim 的 symlink，在 Python 檢查表加入 role 一列。把 `finish.sh` 與 `pi.sh` 中以 `MVSHIM` 讓 `loop.yaml` 或 `.routed` 寫入失敗的 `handoff-role` 案例，改寫為 Python 元件測試（design D11），保留目標、來源、`FAKE_MV_AFTER` 次數與 `FAKE_MV_IF` 內容條件，斷言注入在預期的那一次寫入觸發並保留原本的復原斷言。測試要求：`bash tests/test_agent_handoff.sh finish`、`pi`、`herdr`、`route`、`unit`、`doctor` 與 `all` 通過；記錄改寫前後的案例數；role 列與每個改寫的測試檔各做一次條件式因果檢查。
+- [x] 6.1 移植 `handoff-role`：角色置換的前置檢查、harness 的 role_change_files（位置規則改用 `worktree.placement`）、各 host 的 close_role（`herdr-app` 明確回報不支援，訊息與現在相同）、置換後的交接。改為指向 shim 的 symlink，在 Python 檢查表加入 role 一列。把 `finish.sh` 與 `pi.sh` 中以 `MVSHIM` 讓 `loop.yaml` 或 `.routed` 寫入失敗的 `handoff-role` 案例，改寫為 Python 元件測試（design D11），保留目標、來源、`FAKE_MV_AFTER` 次數與 `FAKE_MV_IF` 內容條件，斷言注入在預期的那一次寫入觸發並保留原本的復原斷言。測試要求：`bash tests/test_agent_handoff.sh finish`、`pi`、`herdr`、`route`、`unit`、`doctor` 與 `all` 通過；記錄改寫前後的案例數；role 列與每個改寫的測試檔各做一次條件式因果檢查。
 
 ## 7. handoff-route
 

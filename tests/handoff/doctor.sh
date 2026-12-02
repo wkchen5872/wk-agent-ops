@@ -104,5 +104,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
       && [[ "$(created)" == 0 && ! -e "$PS-add-export" && -z "$(find "$PS" -name loop.yaml)" ]]
   }
   fresh_state d5; py_row "handoff-start prints the fail base line naming Python 3.9 or later and" 1 start_python start_in "$PS" add-export
+  # handoff-role: the same refusal; the loop's loop.yaml is unchanged.
+  dsl_before="$(cat "$dsl")"
+  role_python() { grep -q '^handoff-role: fail base .*Python 3\.9 or later' <<<"$2" && { [[ "$1" != 3.8 ]] || grep -qF 3.8.18 <<<"$2"; } && [[ "$(cat "$dsl")" == "$dsl_before" ]]; }
+  py_row "handoff-role prints the fail base line naming Python 3.9 or later and" 1 role_python role_in "$DS" add-export review claude:sonnet:high
 
 finish_section doctor

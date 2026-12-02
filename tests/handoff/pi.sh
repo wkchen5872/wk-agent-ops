@@ -471,34 +471,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   out="$(prole "$PW" add-export review codex:gpt-6.2-sol:high --replace 2>&1)"; rc=$?
   rm -f "$FAKE_XIRP_DIR/delete-fail" "$FAKE_XIRP_DIR/list-null"
   [[ "$rc" != 0 && "$(sum "$rl")" == "$s0" && "$(created)" == 2 ]]; check "an unreadable Xirp session list does not prove the old session gone (codex-role-review-r02/F-01)" || { printf '       %s\n' "$out"; }
-  open_reviewer
-  out="$(PATH="$MVSHIM:$PATH" FAKE_MV_FAIL='*/.routed' prole "$PW" add-export review codex:gpt-6.2-sol:high --replace 2>&1)"; rc=$?
-  grep -vxF 01-implement.yaml "$PW/.agent-handoff/add-export/.routed" > "$tmp/routed.tmp"; cat "$tmp/routed.tmp" > "$PW/.agent-handoff/add-export/.routed"; ROUTE_FG "$PW"
-  [[ "$rc" != 0 && "$(kv_get "$rl" reviewer.session)" == sess-3 ]] && grep -qF '.routed' <<<"$out" && grep -q 'handoff-route --foreground' <<<"$out"; check "a hand-off marker that cannot be cleared is reported, and the documented steps complete it (codex-role-review-r02/F-03)" || { printf '       %s\n' "$out"; }
-  pi_project "$CX_IMPL" "$(role_block review codex gpt-6.1-sol high worktree=new)" "$CX_FIN"; pstart "$PD" add-export >/dev/null 2>&1; rl="$PW/.agent-handoff/add-export/loop.yaml"
-  commit_in "$PW" impl; hw "$PW" --role implement --status done --head HEAD; HOME="$PI_HOME" route_in "$PW" >/dev/null 2>&1
-  rvl="$PW-review/.agent-handoff/add-export/loop.yaml"; wrpt "$PW-review"; hw "$PW-review" --role review --status done --verdict changes-required --head HEAD --report r.md; c0="$(sum "$rvl")"
-  out="$(PATH="$MVSHIM:$PATH" FAKE_MV_FAIL="$rvl" prole "$PW" add-export review pi:openai/gpt-6.2-sol:medium:api --replace 2>&1)"; rc=$?; c1="$(sum "$rvl")"
-  out2="$(prole "$PW" add-export review pi:openai/gpt-6.2-sol:medium:api --replace 2>&1)"; rc2=$?
-  copies_ok=1
-  for f in "$rl" "$rvl"; do
-    [[ "$(kv_get "$f" review_template_until_03.harness)" == codex && "$(kv_get "$f" review_template_until_03.model)" == gpt-6.1-sol \
-      && "$(kv_get "$f" review_template_until_03.effort)" == high && "$(kv_get "$f" review_template.harness)" == pi ]] || copies_ok=0
-  done
-  [[ "$rc" != 0 && "$c1" == "$c0" && "$rc2" == 0 && "$copies_ok" == 1 ]]; check "a loop.yaml copy whose write fails stays whole, and a rerun completes every copy (codex-role-review-r02/F-04)" || { printf '       %s\n' "$out" "$out2"; }
-  # The same, with the copy's first write let through and the second (provider) failing, as the review injected it.
-  pi_project "$CX_IMPL" "$(role_block review codex gpt-6.1-sol high worktree=new)" "$CX_FIN"; pstart "$PD" add-export >/dev/null 2>&1; rl="$PW/.agent-handoff/add-export/loop.yaml"
-  commit_in "$PW" impl; hw "$PW" --role implement --status done --head HEAD; HOME="$PI_HOME" route_in "$PW" >/dev/null 2>&1
-  rvl="$PW-review/.agent-handoff/add-export/loop.yaml"; wrpt "$PW-review"; hw "$PW-review" --role review --status done --verdict changes-required --head HEAD --report r.md; c0="$(sum "$rvl")"
-  rm -f "$tmp/mvcount"
-  out="$(PATH="$MVSHIM:$PATH" FAKE_MV_FAIL="$rvl" FAKE_MV_AFTER=1 FAKE_MV_COUNT="$tmp/mvcount" prole "$PW" add-export review pi:openai/gpt-6.2-sol:medium:api --replace 2>&1)"; rc=$?; c1="$(sum "$rvl")"
-  out2=""; (( rc == 0 )) || out2="$(prole "$PW" add-export review pi:openai/gpt-6.2-sol:medium:api --replace 2>&1)"
-  copies_ok=1
-  for f in "$rl" "$rvl"; do
-    for k in harness:codex model:gpt-6.1-sol effort:high; do [[ "$(kv_get "$f" "review_template_until_03.${k%%:*}")" == "${k#*:}" ]] || copies_ok=0; done
-    kv_get "$f" review_template_until_03.provider >/dev/null 2>&1 && kv_get "$f" review_template_until_03.billing >/dev/null 2>&1 || copies_ok=0
-  done
-  { (( rc == 0 )) || [[ "$c1" == "$c0" ]]; } && [[ "$copies_ok" == 1 ]]; check "a copy write interrupted after its first change never leaves a partial earlier template (codex-role-review-r02/F-04)" || { printf '       %s\n' "$out" "$out2"; }
+  # A hand-off marker or loop.yaml copy whose write fails (codex-role-review-r02/F-03, F-04): tests/handoff/unit/test_role.py
   pi_project "$CX_IMPL" "$CX_REV" "$CX_FIN"; pstart "$PD" add-export >/dev/null 2>&1; rl="$PW/.agent-handoff/add-export/loop.yaml"
   mkdir -p "$PW/.pi"; printf '{"defaultModel":"mine"}\n' > "$PW/.pi/settings.json"; git -C "$PW" add -f .pi/settings.json; git -C "$PW" commit -qm "own pi settings"
   commit_in "$PW" impl; hw "$PW" --role implement --status done --head HEAD; HOME="$PI_HOME" route_in "$PW" >/dev/null 2>&1; s0="$(sum "$rl")"
@@ -538,6 +511,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   [[ "$rc" == 0 && "$(deleted)" == sess-2 && "$(created)" == 2 && "$(kv_get "$rl" review_template.harness)" == pi ]]; check "with no round waiting, an earlier review's commit is not checked as the next checkout (codex-role-review-r03/F-06)" || { printf '       %s\n' "$out"; }
 
   # Round 5 (pi-role-review-r04/F-03): the new reviewer opened, but its session ID could not be recorded.
+  # The write that fails is the bash handoff-route's (run by handoff-role), so the fake mv still reaches it.
   open_reviewer
   out="$(PATH="$MVSHIM:$PATH" FAKE_MV_FAIL='*/loop.yaml' FAKE_MV_IF='session: sess-3' prole "$PW" add-export review codex:gpt-6.2-sol:high --replace 2>&1)"; rc=$?
   ROUTE_FG "$PW"

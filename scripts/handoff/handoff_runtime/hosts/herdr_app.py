@@ -380,3 +380,9 @@ def message(loop_dir: str, role: str, term: str, text: str) -> Delivery:
             return Delivery(Status.FAILED, reason="hc send to terminal %s failed: %s; nothing was sent" % (term, kind))
         code = kind or "no answer"
     return Delivery(Status.UNCONFIRMED, reason=delivery.keep(loop_dir, role, term, text, code))
+
+
+def close_role(loop_dir: str, role: str, session: str, harness: str) -> Optional[str]:
+    """handoff-role --replace cannot replace a herdr-app role yet (docs/agent-handoff/hosts.md); the message is the one
+    the bash runtime gave for a host it had no close for."""
+    return "unknown host: herdr-app"

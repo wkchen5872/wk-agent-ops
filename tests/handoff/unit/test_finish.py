@@ -15,8 +15,8 @@ import unittest
 from unittest import mock
 
 from handoff_runtime import kvfile
-from handoff_runtime.commands import finish
-from loopfixture import Fixture, entry_point, run_main
+from handoff_runtime.commands import finish, role
+from loopfixture import FAKES, Fixture, entry_point, run_main
 
 # Helpers of tests/handoff/herdr.sh, pi.sh and finish.sh the fixtures below use.
 HERDR_LOOP = '''herdr_loop() {
@@ -55,12 +55,8 @@ retry_loop() {
   hw "$1" --role finish --status blocked --head HEAD --note "step 3: spec sync failed"
 }
 '''
-# handoff-role ran handoff-finish itself, and the bash cases failed the write inside that run. Here handoff-role's
-# handoff-finish stops before it does anything (a python3 that fails to run the runtime), and the in-process run of
-# handoff-finish that follows is the attempt whose write fails.
-ROLE_THEN_FAILED_FINISH = '''export FAKE_PY_DIR="$tmp/fakepy"; mkdir -p "$FAKE_PY_DIR"; echo 3.11.0 > "$FAKE_PY_DIR/version"; echo 1 > "$FAKE_PY_DIR/run-rc"
-PF_PATH="$PYSHIM:$FAKES:$PATH" role_in "$R" add-export finish claude:sonnet:high --worktree new --replace >/dev/null 2>&1; out ROLE_RC $?
-'''
+# kvfile.write_key's temporary file (tempfile.mkstemp: eight characters), not handoff-role's loop.yaml.new.<pid>.
+KV_TEMP = "*/loop.yaml." + "[a-z0-9_]" * 8
 
 
 def failing(name, path_glob, src_glob="*"):
@@ -90,6 +86,15 @@ class FinishWriteFailureTest(unittest.TestCase):
             for p in patches:
                 stack.enter_context(p)
             return run_main("finish", finish.main, ["add-export"])
+
+    def role(self, d, v, patches=()):
+        """handoff-role moving the blocked finish to a worktree of its own; it runs handoff-finish itself."""
+        env = {"HOME": v["HOME"], "HANDOFF_CREATE_WAIT": "2", "HANDOFF_NOTIFY": FAKES + "/notify.sh",
+               "FAKE_XIRP_DIR": v["STATE"], "FAKE_PROJECT_PATH": v["PROJECT"]}
+        with entry_point(d, env), contextlib.ExitStack() as stack:
+            for p in patches:
+                stack.enter_context(p)
+            return run_main("role", role.main, ["add-export", "finish", "claude:sonnet:high", "--worktree", "new", "--replace"])
 
     def created(self, v):
         return self.fx.read(v["STATE"] + "/count").strip() or "0"
@@ -137,13 +142,12 @@ out LD "$LD" STATE "$FAKE_XIRP_DIR" PROJECT "$FAKE_PROJECT_PATH" HOME "$PI_HOME"
         self.assertIn("cannot reuse", out)
 
     def move_cut_short(self, name, setup="", mv_glob="*-finish/.agent-handoff/add-export/loop.yaml", src_glob="*"):
-        """The loop R after handoff-role moved its blocked finish to a worktree of its own, and the finish attempt
-        whose write fails; returns (fixture values, that attempt's exit code and output, the failed writes)."""
+        """The loop R and handoff-role moving its blocked finish to a worktree of its own, whose handoff-finish write
+        fails; returns (fixture values, handoff-role's exit code and output, the failed writes)."""
         v = self.fx.bash(RETRY_LOOP + 'R="$tmp/%s"; retry_loop "$R" fin-9; use_project "$R"; fresh_state f; %s\nout B "$(git -C "$R" rev-parse HEAD)"\n'
-                         % (name, setup) + ROLE_THEN_FAILED_FINISH
-                         + 'out R "$R" STATE "$FAKE_XIRP_DIR" PROJECT "$FAKE_PROJECT_PATH" HOME "$TEST_HOME"')
+                         % (name, setup) + 'out R "$R" STATE "$FAKE_XIRP_DIR" PROJECT "$FAKE_PROJECT_PATH" HOME "$TEST_HOME"')
         patch, hits = failing("replace", mv_glob.replace("$R", glob.escape(v["R"])), src_glob)
-        rc, out = self.finish(v["R"], v, [patch])
+        rc, out = self.role(v["R"], v, [patch])
         return v, rc, out, hits
 
     def test_move_copy_failed(self):
@@ -153,18 +157,18 @@ out LD "$LD" STATE "$FAKE_XIRP_DIR" PROJECT "$FAKE_PROJECT_PATH" HOME "$PI_HOME"
         frc, fout = self.finish(r, v)
         copy = r + "-finish/.agent-handoff/add-export/loop.yaml"
         self.assertEqual(hits, [copy])
-        self.assertTrue(v["ROLE_RC"] != "0" and rc != 0 and frc == 0 and self.created(v) == "1"
+        self.assertTrue(rc != 0 and frc == 0 and self.created(v) == "1"
                         and kvfile.load(copy).value("finish.worktree") == r + "-finish", (v, out, fout))
 
     def test_move_pointer_failed(self):
         """a move whose loop.yaml pointer failed reuses its finish worktree on retry (codex-role-review-r02/F-08)"""
         v, rc, out, hits = self.move_cut_short(
             "fin-move-ptr", 'lset "$R/.agent-handoff/add-export/loop.yaml" finish.worktree "$R"',
-            "$R/.agent-handoff/add-export/loop.yaml", "*/loop.yaml.*")
+            "$R/.agent-handoff/add-export/loop.yaml", KV_TEMP)
         r = v["R"]
         frc, fout = self.finish(r, v)
         self.assertEqual(hits, [r + "/.agent-handoff/add-export/loop.yaml"])
-        self.assertTrue(v["ROLE_RC"] != "0" and rc != 0 and frc == 0 and self.created(v) == "1"
+        self.assertTrue(rc != 0 and frc == 0 and self.created(v) == "1"
                         and kvfile.load(r + "/.agent-handoff/add-export/loop.yaml").value("finish.worktree") == r + "-finish"
                         and json.loads(self.fx.read(v["STATE"] + "/create-1.json"))["worktreePath"] == r + "-finish", (v, out, fout))
 
