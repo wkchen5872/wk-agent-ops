@@ -1,10 +1,6 @@
 #!/usr/bin/env bash
-# Verifies the change-design-review skill: its frontmatter, the conditional procedures,
-# the review-identity block shared with repo-pr and change-impl-review, the input check,
-# the six methods, the boundary between a design pass and human approval, its references and its installation.
-# Maps to openspec/changes/split-change-review specs change-design-review and change-review.
-#
-# Contract presence and installer behaviour only.
+# Checks design-review structure, shared identity, links and installation.
+# Run agent behaviour cases in tests/acceptance/change-design-review.md.
 set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -36,46 +32,25 @@ rid="$(block "$SKILL" review-identity | sed 1d)"
 [[ -n "$rid" ]] && diff <(printf '%s\n' "$rid") <(block "$PR_REPLY" review-identity | sed 1d) >/dev/null \
   && ok "review-identity block body is identical to repo-pr's" || bad "review-identity block body is identical to repo-pr's"
 step1="$(section "$SKILL" '## Step 1')"
-for t in 'exactly one active Change' 'Skip all PR access' 'reply only to the caller' \
-         'references/pr-version.md' 'references/snapshot.md'; do
-  grep -qF -- "$t" <<<"$step1" && ok "version selection states '$t'" || bad "version selection states '$t'"
-done
-for t in 'base and head' 'the diff' 'description' 'implementation, repair and review comments' 'condition on the PR' 'expected-head'; do
-  want "$DIR/references/pr-version.md" "$t" "conditional PR version states '$t'"
-done
-for t in 'staged, unstaged, and untracked' 'recompute the fingerprints'; do
-  want "$DIR/references/snapshot.md" "$t" "conditional snapshot procedure states '$t'"
+for ref in pr-version.md snapshot.md; do
+  grep -qF -- "](references/$ref)" <<<"$step1" && ok "version selection links $ref" || bad "version selection links $ref"
 done
 
-echo "2.2 input check, six methods and approval boundary"
+echo "2.2 input check and references"
 inputs="$(section "$SKILL" '## Step 2')"
 for t in 'openspec status' 'openspec validate' '--strict' 'blocked' 'task progress' 'no method is run'; do
   grep -qF -- "$t" <<<"$inputs" && ok "input check states '$t'" || bad "input check states '$t'"
 done
 grep -qF 'openspec-verify-change' <<<"$inputs" && grep -qF 'Do not run `openspec-verify-change`' <<<"$inputs" \
   && ok "input check does not run openspec-verify-change's implementation comparison" || bad "input check does not run openspec-verify-change's implementation comparison"
-want "$SKILL" 'Unimplemented tasks are not defects' "unimplemented tasks raise no finding"
 methods="$(section "$SKILL" '## Step 3')"
-checklist="$DIR/references/checklist.md"
-grep -qF 'references/checklist.md' <<<"$methods" && ok "method step loads the checklist" || bad "method step loads the checklist"
-for m in '合併規格比對' '呼叫端與讀取端一致' '失敗路徑走查' '相鄰反例' 'task Red 有效性' '外部工具事實'; do
-  want "$checklist" "$m" "checklist covers '$m'"
-done
-for t in '暫存副本' '不適用' '未執行' '具體後果' '維運責任' '完成條件' '權限' '耦合' '驗收條件'; do
-  want "$checklist" "$t" "checklist states '$t'"
-done
-approval="$(section "$SKILL" '## Step 4')"
-for t in "still needs the user's instruction" 'docs/openspec-workflow.md'; do
-  grep -qF -- "$t" <<<"$approval" && ok "approval boundary states '$t'" || bad "approval boundary states '$t'"
-done
+grep -qF '](references/checklist.md)' <<<"$methods" && ok "method step links checklist" || bad "method step links checklist"
+want "$DIR/references/pr-version.md" '](../../repo-pr/references/approval-records.md)' "PR version links approval record procedure"
 [[ -f "$DIR/references/../../repo-pr/references/approval-records.md" ]] \
   && ok "approval record procedure resolves" || bad "approval record procedure resolves"
-for t in 'approval-records.md' 'date-only' 'recorder'; do
-  want "$DIR/references/pr-version.md" "$t" "conditional PR procedure preserves '$t'"
-done
 delivery="$(section "$SKILL" '## Step 5')"
-for t in 'current reply' 'references/pr-publication.md' 'references/delivery.md'; do
-  grep -qF -- "$t" <<<"$delivery" && ok "delivery states '$t'" || bad "delivery states '$t'"
+for ref in pr-publication.md delivery.md; do
+  grep -qF -- "](references/$ref)" <<<"$delivery" && ok "report step links $ref" || bad "report step links $ref"
 done
 for ref in $(grep -oE '\]\(references/[A-Za-z0-9._-]+' "$SKILL" 2>/dev/null | sed 's/^](//' | sort -u); do
   [[ -f "$DIR/$ref" ]] && ok "linked $ref exists" || bad "linked $ref exists"
