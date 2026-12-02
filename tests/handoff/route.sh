@@ -173,6 +173,46 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   for _ in 1 2 3 4 5 6 7 8 9 10; do [[ -s "$AH/.agent-handoff/add-export/.routed" ]] && break; sleep 0.5; done
   [[ "$rc" == 0 && "$quick" -le 1 && "$(created)" == 1 ]]; check "hook mode returns at once and routes in the background"
 
+  # The worktree a hook run routes: the payload's cwd, else CLAUDE_PROJECT_DIR, else PWD (design D9). O is a loop
+  # with a waiting record that must never be routed.
+  PO="$tmp/route-payload-other"; new_loop "$PO"; hw "$PO" --role implement --status done --head HEAD
+  # payload_route <payload> <dir> <CLAUDE_PROJECT_DIR or -unset->: a synchronous hook run in <dir> with the payload.
+  payload_route() {
+    (cd "$2" && if [[ "$3" == -unset- ]]; then unset CLAUDE_PROJECT_DIR; else export CLAUDE_PROJECT_DIR="$3"; fi
+     printf '%s' "$1" | PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 HANDOFF_ROUTE_WAIT=1 CHIRP_SESSION_ID=chirp-1 "$ROUTE")
+  }
+  # routed_only <dir>: the record in <dir> opened the one reviewer, and O's record was left alone.
+  routed_only() { [[ "$(created)" == 1 ]] && routed "$1" 01-implement.yaml && [[ ! -e "$PO/.agent-handoff/add-export/.routed" ]]; }
+  pn=0
+  for payload in '' 'not json {' '{"hook_event_name":"Stop"}' '{"cwd":""}' '{"cwd":null}' '{"cwd":false}'; do
+    pn=$((pn + 1)); label="${payload:-an empty payload}"
+    PL="$tmp/route-payload-$pn-env"; new_loop "$PL"; use_project "$PL"; fresh_state "rp$pn-env"; hw "$PL" --role implement --status done --head HEAD
+    payload_route "$payload" "$PO" "$PL"; rc=$?
+    [[ "$rc" == 0 ]] && routed_only "$PL"; check "with $label the hook routes CLAUDE_PROJECT_DIR before the working directory"
+    PL="$tmp/route-payload-$pn-pwd"; new_loop "$PL"; use_project "$PL"; fresh_state "rp$pn-pwd"; hw "$PL" --role implement --status done --head HEAD
+    payload_route "$payload" "$PL" -unset-; rc=$?
+    [[ "$rc" == 0 ]] && routed_only "$PL"; check "with $label and no CLAUDE_PROJECT_DIR the hook routes the working directory"
+  done
+  PL="$tmp/route-payload-cwd"; new_loop "$PL"; use_project "$PL"; fresh_state rp-cwd; hw "$PL" --role implement --status done --head HEAD
+  payload_route "{\"cwd\":\"$PL\",\"session_id\":\"native-1\"}" "$PO" "$PO"; rc=$?
+  [[ "$rc" == 0 ]] && routed_only "$PL"; check "a valid cwd in the payload is routed before CLAUDE_PROJECT_DIR and the working directory"
+
+  # Hook mode returns while the background work waits: a git that takes 5 seconds (design TDD 策略).
+  SLOWGIT="$tmp/slowgit"; mkdir -p "$SLOWGIT"
+  printf '#!/usr/bin/env bash\nsleep 5\nexec %q "$@"\n' "$(command -v git)" > "$SLOWGIT/git"; chmod +x "$SLOWGIT/git"
+  SG="$tmp/route-slow-git"; new_loop "$SG"; use_project "$SG"; fresh_state r-slowgit; hw "$SG" --role implement --status done --head HEAD
+  start=$SECONDS
+  out="$(cd "$SG" && printf '{"cwd":"%s"}' "$SG" | PATH="$SLOWGIT:$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 "$ROUTE" 2>&1)"; rc=$?
+  quick=$(( SECONDS - start ))
+  [[ "$rc" == 0 && "$quick" -le 2 ]]; check "with a slow git, a hook call that captures its output returns within 2 seconds" || printf '       %s\n' "exit $rc after ${quick}s" "$out"
+  # ... and a python3 that takes 5 seconds for every call, the version probe included (design D2).
+  SPY="$tmp/fakepy-slow"; mkdir -p "$SPY"; printf '3.11.5\n' > "$SPY/version"; printf '5\n' > "$SPY/delay"
+  SP="$tmp/route-slow-python"; new_loop "$SP"; use_project "$SP"; fresh_state r-slowpy; hw "$SP" --role implement --status done --head HEAD
+  start=$SECONDS
+  out="$(cd "$SP" && printf '{"cwd":"%s"}' "$SP" | FAKE_PY_DIR="$SPY" PATH="$PYSHIM:$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" "$ROUTE" 2>&1)"; rc=$?
+  quick=$(( SECONDS - start ))
+  [[ "$rc" == 0 && "$quick" -le 2 ]]; check "with a slow python3, a hook call that captures its output returns within 2 seconds" || printf '       %s\n' "exit $rc after ${quick}s" "$out"
+
   # Reviewer messages carry the report directory and the previous report; a replaced reviewer gets them from the template.
   RR="$tmp/route-reports"; new_loop "$RR"; use_project "$RR"; fresh_state r13; RD="$RR/.agent-handoff/add-export/reviews"
   commit_in "$RR" one; hw "$RR" --role implement --status done --head HEAD; route_in "$RR"

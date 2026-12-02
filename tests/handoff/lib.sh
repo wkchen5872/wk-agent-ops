@@ -117,22 +117,6 @@ start_in() { local d="$1"; shift; (cd "$d" && HOME="$(thome)" PATH="${PF_PATH:-$
 finish_in() { local d="$1"; shift; (cd "$d" && HOME="$(thome)" PATH="${PF_PATH:-$FAKES:$PATH}" HANDOFF_CREATE_WAIT=2 "$FINISH" "$@" </dev/null); }
 role_in() { local d="$1"; shift; (cd "$d" && HOME="$(thome)" PATH="${PF_PATH:-$FAKES:$PATH}" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 "$ROOT/scripts/handoff/handoff-role" "$@" </dev/null); }
 deleted() { cat "$FAKE_XIRP_DIR/deleted" 2>/dev/null; }
-# mv that fails when its destination matches $FAKE_MV_FAIL and its source $FAKE_MV_FROM (globs; test-only fault injection),
-# after letting $FAKE_MV_AFTER matching calls through (counted in $FAKE_MV_COUNT); with $FAKE_MV_IF, only when the
-# source file contains that text.
-MVSHIM="$tmp/mvshim"; mkdir -p "$MVSHIM"
-cat > "$MVSHIM/mv" <<'SH'
-#!/usr/bin/env bash
-src="$1"; for a in "$@"; do dst="$a"; done
-# shellcheck disable=SC2053
-if [[ -n "${FAKE_MV_FAIL:-}" && "$dst" == $FAKE_MV_FAIL && "$src" == ${FAKE_MV_FROM:-*} ]] \
-  && { [[ -z "${FAKE_MV_IF:-}" ]] || grep -qF -- "$FAKE_MV_IF" "$src" 2>/dev/null; }; then
-  n="$(cat "${FAKE_MV_COUNT:-/dev/null}" 2>/dev/null)"; n="${n:-0}"; echo $((n + 1)) > "${FAKE_MV_COUNT:-/dev/null}"
-  (( n >= ${FAKE_MV_AFTER:-0} )) && { echo "mv: injected failure" >&2; exit 1; }
-fi
-exec /bin/mv "$@"
-SH
-chmod +x "$MVSHIM/mv"
 # git that moves feature/add-export to $FAKE_GIT_MOVE_TO just before "worktree add" (test-only race injection).
 REAL_GIT="$(command -v git)"; GITSHIM="$tmp/gitshim"; mkdir -p "$GITSHIM"
 cat > "$GITSHIM/git" <<SH
@@ -141,7 +125,6 @@ if [[ -n "\${FAKE_GIT_MOVE_TO:-}" && "\$1" == -C && " \$* " == *" worktree add "
 exec "$REAL_GIT" "\$@"
 SH
 chmod +x "$GITSHIM/git"
-MV_KV='*/loop.yaml.[A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9]'  # kv_set's temporary file
 # wrpt <worktree>: an ignored review report r.md in a linked worktree
 wrpt() { local i; i="$(git -C "$1" rev-parse --path-format=absolute --git-common-dir)/info"; printf 'r\n' > "$1/r.md"; mkdir -p "$i"; printf '/r.md\n' >> "$i/exclude"; }
 

@@ -108,5 +108,26 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   dsl_before="$(cat "$dsl")"
   role_python() { grep -q '^handoff-role: fail base .*Python 3\.9 or later' <<<"$2" && { [[ "$1" != 3.8 ]] || grep -qF 3.8.18 <<<"$2"; } && [[ "$(cat "$dsl")" == "$dsl_before" ]]; }
   py_row "handoff-role prints the fail base line naming Python 3.9 or later and" 1 role_python role_in "$DS" add-export review claude:sonnet:high
+  # handoff-route in its two synchronous modes (hook mode runs the same code in the background): exit 0, and the
+  # waiting record is neither routed nor marked, as if the hook were not installed.
+  RP="$tmp/py-route"; new_loop "$RP"; use_project "$RP"; hw "$RP" --role implement --status done --head HEAD
+  route_fg_in() { (cd "$RP" && PATH="${PF_PATH:-$FAKES:$PATH}" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 "$ROUTE" --foreground </dev/null); }
+  route_wait_in() { (cd "$RP" && PATH="${PF_PATH:-$FAKES:$PATH}" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 HANDOFF_ROUTE_WAIT=1 "$ROUTE" </dev/null); }
+  route_unwritten() {
+    local f; for f in .routed .notified routing.log; do [[ ! -e "$RP/.agent-handoff/add-export/$f" ]] || return 1; done
+    [[ "$(created)" == 0 && -z "$(notes)" ]]
+  }
+  fresh_state d6
+  py_row "handoff-route --foreground writes nothing and" 0 route_unwritten route_fg_in
+  py_row "handoff-route with HANDOFF_ROUTE_WAIT=1 writes nothing and" 0 route_unwritten route_wait_in
+  for mode in fg wait; do
+    export FAKE_PY_DIR="$tmp/fakepy-route-$mode"; rm -rf "$FAKE_PY_DIR"; mkdir -p "$FAKE_PY_DIR"
+    printf '3.11.5\n' > "$FAKE_PY_DIR/version"; printf '1\n' > "$FAKE_PY_DIR/run-rc"
+    out="$(PF_PATH="$PYSHIM:$(nopy_path)" "route_${mode}_in" 2>&1)"; rc=$?
+    [[ "$rc" == 0 && "$(grep -c '^probe ' "$FAKE_PY_DIR/calls")" == 1 && "$(grep -c '^run .* route' "$FAKE_PY_DIR/calls")" == 1 ]] && route_unwritten
+    check "handoff-route ($mode) exits 0 and writes nothing when Python answers its version but the runtime fails" || printf '       %s\n' "exit $rc" "$out" "$(cat "$FAKE_PY_DIR/calls" 2>/dev/null)"
+  done
+  route_wait_in >/dev/null 2>&1; rc=$?
+  [[ "$rc" == 0 && "$(created)" == 1 ]] && routed "$RP" 01-implement.yaml; check "handoff-route routes the same waiting record when Python is usable"
 
 finish_section doctor

@@ -128,3 +128,11 @@ def message(loop_dir: str, role: str, session: str, text: str) -> Delivery:
 
 def exists(loop_dir: str, role: str, session: str) -> bool:
     return proc.run(["xirp", "session", "get", session, "--json"]).returncode == 0
+
+
+def session_json(session: str) -> str:
+    """What Xirp reports about a session as JSON, or "" when there is no session ID or Xirp cannot say."""
+    if not session:
+        return ""
+    r = proc.run(["xirp", "session", "get", session, "--json"])
+    return r.stdout.rstrip("\n") if r.returncode == 0 else ""

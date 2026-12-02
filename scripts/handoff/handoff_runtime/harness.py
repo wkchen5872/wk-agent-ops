@@ -87,6 +87,10 @@ class Harness:
         """How a record differs from the template section sec it answers to; None when it matches."""
         return None
 
+    def record_label(self, rec: KV) -> Optional[str]:
+        """The agent label a record of this harness names itself; None when its records name none."""
+        return None
+
     def check_trigger(self, roles: str) -> List[str]:
         """handoff-doctor's lines for what hands off when the agent stops."""
         return []
@@ -166,6 +170,15 @@ class Pi(Harness):
     def record_check(self, loop: KV, sec: str, rec: KV) -> Optional[str]:
         from . import pi
         return pi.record_check(loop, sec, rec)
+
+    def record_label(self, rec: KV) -> Optional[str]:
+        """"Pi / <provider>/<model> / <effort> / 訂閱|API|unknown", from the agent block handoff-write writes."""
+        def known(k: str) -> str:
+            v = rec.get("agent." + k)
+            return "unknown" if v is None else v
+        b = rec.value("agent.billing")
+        b = {"subscription": "訂閱", "api": "API"}.get(b, b or "unknown")
+        return "Pi / %s/%s / %s / %s" % (known("provider"), known("model"), known("effort"), b)
 
     def check_trigger(self, roles: str) -> List[str]:
         from . import pi
@@ -293,6 +306,13 @@ def record_check(loop_path: str, rec_path: str) -> Optional[str]:
     sec, loop = record_section(loop_path, rec_path), kvfile.load(loop_path)
     h = HARNESSES.get(loop.value(sec + ".harness"))
     return h.record_check(loop, sec, kvfile.load(rec_path)) if h else None
+
+
+def record_label(rec_path: str) -> Optional[str]:
+    """The agent label of a record whose harness names its agent in the record (Harness.record_label), else None."""
+    rec = kvfile.load(rec_path)
+    h = HARNESSES.get(rec.value("agent.harness"))
+    return h.record_label(rec) if h else None
 
 
 def owned_files(loop_path: str, worktree: str) -> Optional[str]:

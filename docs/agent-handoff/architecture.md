@@ -28,7 +28,7 @@ generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:09:00+08:00 }
 ```
 
 - **單機範圍**：交件單（`.agent-handoff/`）與 Stop hook 僅存在於本機。預設不執行 `git push`、不開 PR、不寫 GitHub。跨人協作一律透過 GitHub PR（`repo-pr`、`change-impl-review`）。
-- **零模型開銷的派送**：Stop hook（`handoff-route`）純以 Shell + `jq` 實作，不呼叫任何 LLM、不輪詢，只在 Agent 回合結束停下時觸發。
+- **零模型開銷的派送**：Stop hook（`handoff-route`）由 bash shim 讀入 hook 輸入後轉到背景，再以 Python 3.9 標準函式庫執行，不呼叫任何 LLM、不輪詢，只在 Agent 回合結束停下時觸發。
 
 ---
 

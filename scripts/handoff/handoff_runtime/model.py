@@ -101,7 +101,10 @@ class Loop:
 
     @classmethod
     def from_kv(cls, kv: KV) -> Loop:
-        return cls(change=kv.value("change"), max_rounds=kv.value("max_rounds"), finish_trigger=kv.value("finish.trigger"),
+        # A missing max_rounds is 3 and a missing finish trigger is ask; a key written empty stays empty.
+        max_rounds, trigger = kv.get("max_rounds"), kv.get("finish.trigger")
+        return cls(change=kv.value("change"), max_rounds="3" if max_rounds is None else max_rounds,
+                   finish_trigger="ask" if trigger is None else trigger,
                    roles={r: RoleState.from_kv(kv, r.loop_key) for r in Role},
                    templates={r: RoleTemplate.from_kv(kv, r.template_section) for r in Role})
 

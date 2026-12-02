@@ -15,12 +15,13 @@ import sys
 import tempfile
 from typing import List, Optional, Tuple
 
-from .. import HandoffError, checks, git, harness, kvfile, os_error_text, proc, worktree
+from .. import HandoffError, checks, git, harness, kvfile, os_error_text, worktree
 from ..hosts import HOSTS
 from ..model import Loop, Role, RoleTemplate, legacy_delivery_check
 from ..notify import log, notify
 from ..prompts import apply_override
 from . import finish
+from . import route as route_cmd
 
 HELP = """Change the review or finish role of a running loop.
 Usage: handoff-role <change-id> <review|finish> [<override>] [--worktree new] [--replace]
@@ -165,6 +166,23 @@ def _route(here: str) -> str:
     return os.environ.get("HOME", "") + "/.config/wk-workflow/handoff/handoff-route"
 
 
+@contextlib.contextmanager
+def _in_worktree(wt: str):
+    """The working directory and the CLAUDE_PROJECT_DIR and PWD the CLIs the route runs get, as for a route run in wt."""
+    saved_cwd, saved = os.getcwd(), {k: os.environ.get(k) for k in ("CLAUDE_PROJECT_DIR", "PWD")}
+    os.chdir(wt)
+    os.environ.update(CLAUDE_PROJECT_DIR=wt, PWD=wt)
+    try:
+        yield
+    finally:
+        os.chdir(saved_cwd)
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
 def _hand_review(loop_dir: str, rec: str, base: str) -> int:
     """Hand the new reviewer the round that waited for the old one (design D3), through the route."""
     loop_path, rdir = loop_dir + "/loop.yaml", os.path.dirname(rec)
@@ -177,9 +195,10 @@ def _hand_review(loop_dir: str, rec: str, base: str) -> int:
         raise HandoffError("the review role was replaced, but %s/.notified could not be updated; fix that, then run in %s: "
                            "bash %s --foreground" % (rdir, wt, route))
     n0 = len(_lines(rdir + "/routing.log") or [])
-    # The route finds its worktree in CLAUDE_PROJECT_DIR before the working directory: point both at the record's.
+    # The route runs as `handoff-route --foreground` would in the record's worktree, its output dropped.
     if os.path.isdir(wt):
-        proc.run(["bash", route, "--foreground"], cwd=wt, env=dict(os.environ, CLAUDE_PROJECT_DIR=wt, PWD=wt))
+        with _in_worktree(wt):
+            finish.captured(route_cmd.run, wt, True, "")
     found = [l for l in (_lines(rdir + "/routing.log") or [])[n0:] if " %s action=" % base in l]
     m = re.match(r".* action=([^ ]*)", found[-1]) if found else None
     action = m.group(1) if m else ""

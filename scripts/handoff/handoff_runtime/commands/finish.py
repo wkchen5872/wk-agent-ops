@@ -2,7 +2,7 @@
 blocked finish.
 
 The helpers print the way the bash runtime's did (reasons on stdout, host errors on stderr) and return an exit
-status; main reads them through _captured, as bash read them through "$(... 2>&1)".
+status; main reads them through captured, as bash read them through "$(... 2>&1)".
 """
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ With finish worktree "new", the implementer worktree is detached at the same com
 USAGE = "Usage: handoff-finish <change-id>"
 
 
-def _captured(fn: Callable, *args) -> Tuple[object, str]:
+def captured(fn: Callable, *args) -> Tuple[object, str]:
     """fn's result and everything it printed on stdout and stderr, without trailing newlines."""
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
@@ -301,7 +301,7 @@ def retry(d: str) -> int:
                 _rmdir(claim)
                 print("%s is at %s, which does not hold the blocked finish's commit %s; not moved" % (wt, git.head(wt), bh))
                 return 1
-            moved, out = _captured(finish_worktree, d, p.path, impl, change, p.commit)
+            moved, out = captured(finish_worktree, d, p.path, impl, change, p.commit)
             if moved is None:
                 _rmdir(claim)
                 print(_last_line(out))
@@ -315,7 +315,7 @@ def retry(d: str) -> int:
                 print("the move to %s was not completed and %s is at %s, which does not hold the blocked finish's commit %s; "
                       "bring %s back to %s, then run handoff-finish again" % (wt, wt, git.head(wt), bh, wt, bh))
                 return 1
-            recorded, out = _captured(finish_record, d, wt, change)
+            recorded, out = captured(finish_record, d, wt, change)
             if not recorded:
                 _rmdir(claim)
                 print(_last_line(out))
@@ -353,7 +353,7 @@ def main(args: List[str]) -> int:
         return 1
     rec = worktree.newest_in_loop(d)
     if rec is not None and kvfile.load(rec).value("role") == "finish" and kvfile.load(rec).value("status") == "blocked":
-        rc, out = _captured(retry, d)
+        rc, out = captured(retry, d)
         if rc == 3:
             print(out)
             return 0
@@ -362,7 +362,7 @@ def main(args: List[str]) -> int:
         print("Finish retried for %s: %s" % (change, out))
         return 0
     before = kvfile.load(d + "/loop.yaml").value("finish.session")
-    rc, out = _captured(open_finish, d)
+    rc, out = captured(open_finish, d)
     if rc != 0:
         raise HandoffError(out[len("cannot finish: "):] if out.startswith("cannot finish: ") else out)
     print(("Finish session already open for %s: %s" if out == before else "Finish session opened for %s: %s") % (change, out))

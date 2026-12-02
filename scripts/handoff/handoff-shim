@@ -20,6 +20,22 @@ python_problem() {
   (( 10#${BASH_REMATCH[1]} > 3 || (10#${BASH_REMATCH[1]} == 3 && 10#${BASH_REMATCH[2]} >= 9) )) || echo "found python3 $ver"
 }
 
+if [[ "$cmd" == route ]]; then
+  # The Stop hook never blocks the agent. Hook mode reads the payload, then runs the Python check and the runtime in
+  # the background, detached from the caller's output; --foreground and HANDOFF_ROUTE_WAIT=1 run them synchronously.
+  # Every mode exits 0; without a usable Python nothing is routed, as if the hook were not installed.
+  payload=""
+  [[ -t 0 ]] || payload="$(cat 2>/dev/null || true)"
+  route() { [[ -z "$(python_problem)" ]] || return 0; printf '%s' "$payload" | python3 -I -B -c "$BOOT" "$rt" route "$@"; }
+  if [[ "${1:-}" == --foreground || "${HANDOFF_ROUTE_WAIT:-}" == 1 ]]; then
+    route "$@"
+  else
+    ( route "$@" ) </dev/null >/dev/null 2>&1 &
+    disown 2>/dev/null || true
+  fi
+  exit 0
+fi
+
 problem="$(python_problem)"
 if [[ -n "$problem" ]]; then
   case "$cmd" in

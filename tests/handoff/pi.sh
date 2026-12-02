@@ -261,37 +261,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   HOME="$PI_HOME" finish_in "$LD" add-export >/dev/null 2>&1
   [[ "$(created)" == 2 && "$(kv_get "${LD}-finish/.agent-handoff/add-export/loop.yaml" finish.worktree 2>/dev/null)" == "${LD}-finish" ]]; check "reopening finish in the prepared worktree restores its loop.yaml entry"
 
-  # codex-pi-handoff-r06/F-01: a failed loop.yaml copy into a new worktree opens nothing and is retried
-  CPF="$tmp/cp-fail-bin"; mkdir -p "$CPF"
-  printf '#!/usr/bin/env bash\nfor last; do :; done\nif [[ -e "$FAKE_XIRP_DIR/cp-fail" && "$last" == *"$CP_FAIL_MATCH"* ]]; then exit 1; fi\nexec /bin/cp "$@"\n' > "$CPF/cp"; chmod +x "$CPF/cp"
-  croute() { (cd "$1" && HOME="$PI_HOME" PATH="$CPF:$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 HANDOFF_ROUTE_WAIT=1 CHIRP_SESSION_ID=chirp-1 "$ROUTE" </dev/null); }
-  pf_loop; pi_finish_template "$LD"; lf="$LD/.agent-handoff/add-export/loop.yaml"; lset "$lf" finish_template.worktree new; lset "$lf" finish.trigger auto
-  pi_review_rec "$LD" "${PIENV[@]}"; export CP_FAIL_MATCH="-finish/"; touch "$FAKE_XIRP_DIR/cp-fail"; croute "$LD"
-  [[ "$(created)" == 0 && "$(kinds)" == attention ]] && ! routed "$LD" 02-review.yaml && grep -q 'finish:open-failed' "$LD/.agent-handoff/add-export/routing.log"; check "a failed loop.yaml copy into a new finish worktree opens no session and leaves the review unprocessed" || printf '       %s\n' "($(created); $(kinds))"
-  rm -f "$FAKE_XIRP_DIR/cp-fail"; croute "$LD"; fl="${LD}-finish/.agent-handoff/add-export/loop.yaml"
-  [[ "$(created)" == 1 && "$(kv_get "$fl" change 2>/dev/null)" == add-export && "$(kv_get "$fl" implementer.worktree 2>/dev/null)" == "$LD" \
-    && "$(kv_get "$fl" finish_template.harness 2>/dev/null)" == pi && "$(kv_get "$fl" finish.worktree 2>/dev/null)" == "${LD}-finish" ]] && routed "$LD" 02-review.yaml \
-    && (HOME="$PI_HOME" bash "$TRUST" "${LD}-finish" >/dev/null 2>&1); check "the retry completes the finish worktree's loop.yaml, opens one finish session and the trust check passes" || printf '       %s\n' "($(created))"
-  m=$((m + 1)); LD="$tmp/pi-rc$m"; new_loop "$LD" new; use_project "$LD"; fresh_state "pirc$m"; pi_state "rc$m"; pi_home "rc$m" "$LD"; pi_review_template "$LD"; hw "$LD" "${REC_ARGS[@]}"
-  export CP_FAIL_MATCH="-review/"; touch "$FAKE_XIRP_DIR/cp-fail"; croute "$LD"
-  [[ "$(created)" == 0 && "$(kinds)" == attention ]] && ! routed "$LD" 01-implement.yaml; check "a failed loop.yaml copy into a new review worktree opens no reviewer and leaves the record unprocessed" || printf '       %s\n' "($(created); $(kinds))"
-  rm -f "$FAKE_XIRP_DIR/cp-fail"; croute "$LD"
-  [[ "$(created)" == 1 && "$(kv_get "${LD}-review/.agent-handoff/add-export/loop.yaml" reviewer.worktree 2>/dev/null)" == "${LD}-review" ]] && routed "$LD" 01-implement.yaml; check "the retry copies loop.yaml into the review worktree and opens the reviewer once" || printf '       %s\n' "($(created))"
-
-  # codex-pi-handoff-r07/F-01: a failed write of the role worktree into the original loop.yaml opens nothing
-  printf '#!/usr/bin/env bash\nfor last; do :; done\nif [[ -e "$FAKE_XIRP_DIR/mv-fail" && "$last" == "$MV_FAIL_TARGET" ]]; then exit 1; fi\nexec /bin/mv "$@"\n' > "$CPF/mv"; chmod +x "$CPF/mv"
-  pf_loop; pi_finish_template "$LD"; lf="$LD/.agent-handoff/add-export/loop.yaml"; lset "$lf" finish_template.worktree new; lset "$lf" finish.trigger auto
-  pi_review_rec "$LD" "${PIENV[@]}"; export MV_FAIL_TARGET="$lf"; touch "$FAKE_XIRP_DIR/mv-fail"; croute "$LD"
-  [[ "$(created)" == 0 && "$(kinds)" == attention ]] && ! routed "$LD" 02-review.yaml; check "a failed write of finish.worktree into loop.yaml opens no finish session and leaves the review unprocessed" || printf '       %s\n' "($(created); $(kinds))"
-  rm -f "$FAKE_XIRP_DIR/mv-fail"; croute "$LD"
-  [[ "$(created)" == 1 && "$(kv_get "$lf" finish.worktree)" == "${LD}-finish" && "$(kv_get "${LD}-finish/.agent-handoff/add-export/loop.yaml" finish.worktree 2>/dev/null)" == "${LD}-finish" ]] \
-    && routed "$LD" 02-review.yaml && (HOME="$PI_HOME" bash "$TRUST" "${LD}-finish" >/dev/null 2>&1); check "after the write succeeds the prepared finish worktree is reused, trusted and opened once" || printf '       %s\n' "($(created))"
-  m=$((m + 1)); LD="$tmp/pi-rw$m"; new_loop "$LD" new; use_project "$LD"; fresh_state "pirw$m"; pi_state "rw$m"; pi_home "rw$m" "$LD"; pi_review_template "$LD"; hw "$LD" "${REC_ARGS[@]}"
-  export MV_FAIL_TARGET="$LD/.agent-handoff/add-export/loop.yaml"; touch "$FAKE_XIRP_DIR/mv-fail"; croute "$LD"
-  [[ "$(created)" == 0 && "$(kinds)" == attention ]] && ! routed "$LD" 01-implement.yaml; check "a failed write of reviewer.worktree into loop.yaml opens no reviewer and leaves the record unprocessed" || printf '       %s\n' "($(created); $(kinds))"
-  rm -f "$FAKE_XIRP_DIR/mv-fail"; croute "$LD"
-  [[ "$(created)" == 1 && "$(kv_get "${LD}-review/.agent-handoff/add-export/loop.yaml" reviewer.worktree 2>/dev/null)" == "${LD}-review" ]] && routed "$LD" 01-implement.yaml \
-    && (HOME="$PI_HOME" bash "$TRUST" "${LD}-review" >/dev/null 2>&1); check "after the write succeeds the reviewer opens once in a trusted review worktree" || printf '       %s\n' "($(created))"
+  # codex-pi-handoff-r06/F-01, r07/F-01: a failed loop.yaml copy into a new worktree, or a failed write of the role
+  # worktree into the original loop.yaml, opens nothing and is retried: tests/handoff/unit/test_route_cmd.py
   # codex-pi-handoff-r08/F-01: a finish retry never takes over a worktree the loop did not prepare
   pf_loop; pi_finish_template "$LD"; lf="$LD/.agent-handoff/add-export/loop.yaml"; lset "$lf" finish_template.worktree new
   pi_review_rec "$LD" "${PIENV[@]}"; git -C "$LD" checkout -q --detach HEAD; git -C "$LD" worktree add -q "${LD}-finish" feature/add-export
@@ -510,17 +481,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   out="$(prole "$PW" add-export review pi:openai/gpt-6.2-sol:medium:api --replace 2>&1)"; rc=$?
   [[ "$rc" == 0 && "$(deleted)" == sess-2 && "$(created)" == 2 && "$(kv_get "$rl" review_template.harness)" == pi ]]; check "with no round waiting, an earlier review's commit is not checked as the next checkout (codex-role-review-r03/F-06)" || { printf '       %s\n' "$out"; }
 
-  # Round 5 (pi-role-review-r04/F-03): the new reviewer opened, but its session ID could not be recorded.
-  # The write that fails is the bash handoff-route's (run by handoff-role), so the fake mv still reaches it.
-  open_reviewer
-  out="$(PATH="$MVSHIM:$PATH" FAKE_MV_FAIL='*/loop.yaml' FAKE_MV_IF='session: sess-3' prole "$PW" add-export review codex:gpt-6.2-sol:high --replace 2>&1)"; rc=$?
-  ROUTE_FG "$PW"
-  [[ "$rc" != 0 && "$(created)" == 3 ]] && routed "$PW" 01-implement.yaml && grep -q 'sess-3' <<<"$out"; check "a reviewer opened whose session ID could not be recorded is named, and no second reviewer opens (pi-role-review-r04/F-03)" || { printf '       %s\n' "$out"; }
-  # pi-role-review-r05/F-01: once its ID is recorded by hand, replacing that reviewer hands the round on, once.
-  lset "$rl" reviewer.session sess-3
-  out="$(prole "$PW" add-export review codex:gpt-6.2-sol:high --replace 2>&1)"; rc=$?
-  ROUTE_FG "$PW"
-  [[ "$rc" == 0 && "$(deleted | tail -1)" == sess-3 && "$(created)" == 4 && "$(kv_get "$rl" reviewer.session)" == sess-4 ]]; check "replacing a reviewer that was opened unrecorded hands the waiting round to the new one once (pi-role-review-r05/F-01)" || { printf '       %s\n' "$out"; }
+  # Round 5 (pi-role-review-r04/F-03, r05/F-01): a new reviewer whose session ID could not be recorded, and replacing
+  # it once its ID is recorded by hand: tests/handoff/unit/test_role.py
   # herdr-app: a Pi role starts in the Herdr app with provider, model and thinking, and its worktree gets the Pi settings
   pi_project "$PI_IMPL" "$CX_REV" "$CX_FIN"; { printf 'host: herdr-app\n'; cat "$PD/.agent-handoff/roles.yaml"; } > "$PD/r.tmp" && mv "$PD/r.tmp" "$PD/.agent-handoff/roles.yaml"
   out="$(pstart "$PD" add-export 2>&1)"; rc=$?; c="$(happ_do space.new)"

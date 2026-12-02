@@ -41,7 +41,7 @@ def has_finish_record(d: str) -> bool:
     return any(glob.glob(glob.escape(x) + "/[0-9][0-9]-finish.yaml") for x in loop_dirs(d))
 
 
-def _newest_in(d: str) -> Optional[str]:
+def newest_in(d: str) -> Optional[str]:
     """The record with the highest number in one directory."""
     try:
         names = sorted(os.listdir(d))
@@ -59,7 +59,7 @@ def newest_in_loop(d: str) -> Optional[str]:
     """The newest record across the whole loop."""
     best, bn = None, -1
     for x in loop_dirs(d):
-        f = _newest_in(x)
+        f = newest_in(x)
         if f is not None and int(os.path.basename(f)[:2]) > bn:
             best, bn = f, int(os.path.basename(f)[:2])
     return best
