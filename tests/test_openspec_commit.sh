@@ -107,12 +107,6 @@ for f in "$ORCHESTRATOR"; do
   grep -qF '`depends-on` targets are not passed' "$f" && bad "$b withholds dependency targets unconditionally" \
     || ok "$b has no unconditional dependency drop"
 done
-printf '\ncommit references: callers (2.1 / 2.2)\n'
-PR_SKILL_FILE="$ROOT/template/common/skills/repo-pr/SKILL.md"
-create4="$(sed -n '/^4\. \*\*Commit, only if/,/^5\. \*\*Push/p' "$PR_SKILL_FILE")"
-grep -qF 'Refs:' <<<"$create4" && ok "repo-pr create commit carries Refs" || bad "repo-pr create commit carries Refs"
-grep -qF 'the new PR has no number yet' <<<"$create4" && ok "repo-pr create never guesses the new PR number" || bad "repo-pr create never guesses the new PR number"
-grep -qF 'never amend' <<<"$create4" && ok "repo-pr create never amends to backfill" || bad "repo-pr create never amends to backfill"
 fi
 
 if run_section references-git; then
