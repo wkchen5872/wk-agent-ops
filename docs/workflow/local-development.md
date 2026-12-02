@@ -133,7 +133,7 @@ changes-required 由 hook 把報告路徑轉給實作者，達輪數上限或 bl
 
 ![04 封存與交付](diagrams/local-development-finish.svg)
 
-在實作已提交的工作區執行 [`openspec-commit`](commit.md)。確認工作區乾淨，收尾期間只讓一個寫入者操作。
+在實作已提交的工作區執行 [`openspec-commit`](../skills/openspec-commit.md)。確認工作區乾淨，收尾期間只讓一個寫入者操作。
 
 1. 選定一個未封存的 Change。
 2. 檢查工作區沒有未提交的變更。
@@ -150,7 +150,7 @@ changes-required 由 hook 把報告路徑轉給實作者，達輪數上限或 bl
 
 **交接迴圈中的收尾**。pass 後預設通知你執行 `handoff-finish`。它確認 pass 對應實作者 worktree 目前乾淨的 HEAD，再開收尾 Session。六步走完寫 `finish/done`，中途停下寫 `finish/blocked` 並指出停點。
 
-**收尾停下**。Change 未封存時，處理原因並恢復乾淨工作區後可重試。已封存時，依回報的封存路徑、已有的 commit 及工作區狀態手動補完。若文件步驟停下，保留封存 commit，再以明確範圍更新及提交文件。細節見 [OpenSpec Commit Workflow](commit.md) 與[交接迴圈收尾](../skills/agent-handoff.md#3-handoff-finish-change-id)。
+**收尾停下**。Change 未封存時，處理原因並恢復乾淨工作區後可重試。已封存時，依回報的封存路徑、已有的 commit 及工作區狀態手動補完。若文件步驟停下，保留封存 commit，再以明確範圍更新及提交文件。細節見 [OpenSpec Commit 操作指南](../skills/openspec-commit.md) 與[交接迴圈收尾](../skills/agent-handoff.md#3-handoff-finish-change-id)。
 
 ## 不在本流程內
 

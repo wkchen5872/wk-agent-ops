@@ -462,7 +462,7 @@ if run_section docs; then
     "$ROOT/docs/diagrams/README.md"
     "$ROOT/docs/workflow/guide.md"
     "$ROOT/docs/workflow/concepts.md"
-    "$ROOT/docs/workflow/commit.md"
+    "$ROOT/docs/skills/openspec-commit.md"
     "$ROOT/template/common/skills/openspec-commit/SKILL.md"
   )
   if ! grep -Ei '(--agent[[:space:]]+gemini|Gemini.*(supported|支援)|自動.*resume|尚未實作|現行.*尚未)' \
@@ -482,7 +482,7 @@ if run_section docs; then
   links=(
     docs/workflow/guide.md
     docs/workflow/concepts.md
-    docs/workflow/commit.md
+    docs/skills/openspec-commit.md
     docs/workflow/local-development.md
     scripts/workflow/README.md
   )

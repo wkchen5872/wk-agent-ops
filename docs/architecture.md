@@ -9,8 +9,8 @@ sources:
     resource: /docs/openspec-workflow.md
     title: OpenSpec Workflow
   - id: commit-workflow
-    resource: /docs/workflow/commit.md
-    title: OpenSpec Commit Workflow
+    resource: /docs/skills/openspec-commit.md
+    title: OpenSpec Commit 操作指南
 ---
 
 # 🏗️ wk-agent-ops Architecture Guide
@@ -163,4 +163,4 @@ branch 完成。每個 Worktree 同一時間只能有一個 active writer，跨 
 | `bash tests/test_acceptance_bank.sh` | Case format in `tests/acceptance/`, exclusion from shipped Skills, and installer retirement of legacy copies |
 
 [^delivery-policy]: [OpenSpec Workflow](openspec-workflow.md)，§4–5。
-[^commit-workflow]: [OpenSpec Commit Workflow](workflow/commit.md)，六步本地收尾。
+[^commit-workflow]: [OpenSpec Commit 操作指南](skills/openspec-commit.md)，六步本地收尾。

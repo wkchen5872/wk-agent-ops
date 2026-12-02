@@ -41,7 +41,7 @@ generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:09:00+08:00 }
 
 ## 2. `handoff-finish` 受阻恢復
 
-收尾 Session 會執行 [`openspec-commit` 的本地六步流程](../workflow/commit.md)。完成時寫入 `finish/done`，停下時寫入 `finish/blocked` 並記錄停點步驟。
+收尾 Session 會執行 [`openspec-commit` 的本地六步流程](../skills/openspec-commit.md)。完成時寫入 `finish/done`，停下時寫入 `finish/blocked` 並記錄停點步驟。
 每個 `blocked` 交件單僅允許重試一次（記錄於 `loop.yaml` 的 `finish.retried_for`），且僅在 **Change 尚未封存且 finish worktree 乾淨** 時，才能以 `handoff-finish <change-id>` 重試。
 
 | 停點步驟 | Finish worktree 狀態 | Change 狀態 | 可否重試 | 手動處理方式 |

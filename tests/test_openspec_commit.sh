@@ -264,12 +264,12 @@ printf '\nlocal development docs (4.1)\n'
 [[ -f "$LOCAL_DOC" ]] && ok "local development doc exists" || bad "local development doc exists"
 for f in type title description tags; do grep -qE "^$f:" "$LOCAL_DOC" 2>/dev/null && ok "doc frontmatter '$f'" || bad "doc frontmatter '$f'"; done
 for s in define implement review finish; do
-  # docs/diagrams/ keeps SVG only (user decision, 2026-11-14): no PNG copy, no PNG link.
-  [[ -f "$ROOT/docs/diagrams/local-development-$s.svg" ]] && ok "diagram $s.svg exists" || bad "diagram $s.svg exists"
-  [[ ! -e "$ROOT/docs/diagrams/local-development-$s.png" ]] && ok "diagram $s keeps no PNG copy" || bad "diagram $s keeps no PNG copy"
-  require_text "$LOCAL_DOC" "../diagrams/local-development-$s.svg" "doc links $s.svg"
-  forbid_text "$LOCAL_DOC" "../diagrams/local-development-$s.png" "doc links no $s.png"
-  svg="$ROOT/docs/diagrams/local-development-$s.svg"
+  # docs/workflow/diagrams/ keeps SVG only (user decision, 2026-11-14): no PNG copy, no PNG link.
+  [[ -f "$ROOT/docs/workflow/diagrams/local-development-$s.svg" ]] && ok "diagram $s.svg exists" || bad "diagram $s.svg exists"
+  [[ ! -e "$ROOT/docs/workflow/diagrams/local-development-$s.png" ]] && ok "diagram $s keeps no PNG copy" || bad "diagram $s keeps no PNG copy"
+  require_text "$LOCAL_DOC" "diagrams/local-development-$s.svg" "doc links $s.svg"
+  forbid_text "$LOCAL_DOC" "diagrams/local-development-$s.png" "doc links no $s.png"
+  svg="$ROOT/docs/workflow/diagrams/local-development-$s.svg"
   if command -v xmllint >/dev/null 2>&1; then xmllint --noout "$svg" 2>/dev/null && ok "$s.svg is well-formed" || bad "$s.svg is well-formed"; fi
   require_text "$svg" '<title' "$s.svg has a title"
   require_text "$svg" '圖例' "$s.svg has a legend"
@@ -277,9 +277,9 @@ done
 forbid_text "$LOCAL_DOC" 'work-items/WI-' "doc does not depend on Work Item paths"
 require_text "$LOCAL_DOC" '人工發布檢核' "doc keeps manual publication checkpoints"
 require_text "$LOCAL_DOC" 'merge' "doc leaves merge to separate authorization"
-require_text "$LOCAL_DOC" 'repo-handoff.md' "doc links the shared GitHub contract"
+require_text "$LOCAL_DOC" 'repo-handoff/README.md' "doc links the shared GitHub contract"
 require_text "$ROOT/docs/workflow/guide.md" 'local-development.md' "workflow guide links the doc"
-require_text "$ROOT/docs/workflow/commit.md" 'local-development.md' "commit playbook links the doc"
+require_text "$ROOT/docs/skills/openspec-commit.md" 'local-development.md' "commit playbook links the doc"
 forbid_text "$ROOT/template/common/docs/agent-protocol.md" 'local-development' "personal flow stays out of the managed protocol"
 [[ ! -e "$ROOT/template/common/docs/workflow/local-development.md" ]] \
   && ok "personal flow is not a managed template" || bad "personal flow is not a managed template"
