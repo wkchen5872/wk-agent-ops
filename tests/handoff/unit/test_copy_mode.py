@@ -6,8 +6,42 @@ import tempfile
 import unittest
 from unittest import mock
 
-from handoff_runtime import kvfile
+from handoff_runtime import cp, kvfile
 from handoff_runtime.commands import finish, role
+
+
+class CpSameFileTest(unittest.TestCase):
+    """cp refuses a destination that is the source itself, as cp does ("are identical"), and changes neither
+    (codex-handoff-python-impl-r02/F-04)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.src = self.tmp.name + "/loop.yaml"
+        with open(self.src, "w") as f:
+            f.write("change: add-export\n")
+        os.chmod(self.src, 0o600)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def refused(self, dst):
+        with self.assertRaises(OSError) as e:
+            cp(self.src, dst)
+        self.assertIn("identical", str(e.exception))
+        with open(self.src) as f:
+            self.assertEqual((f.read(), mode(self.src)), ("change: add-export\n", 0o600))
+
+    def test_same_path(self):
+        self.refused(self.src)
+
+    def test_hard_link(self):
+        os.link(self.src, self.tmp.name + "/hard")
+        self.refused(self.tmp.name + "/hard")
+
+    def test_symlink(self):
+        os.symlink(self.src, self.tmp.name + "/link")
+        self.refused(self.tmp.name + "/link")
+        self.assertTrue(os.path.islink(self.tmp.name + "/link"))
 
 
 def mode(path):

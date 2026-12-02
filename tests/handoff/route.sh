@@ -294,6 +294,24 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   limit_case "$tmp/limit-oct-7" "010" 7; repaired "$tmp/limit-oct-7"; check "max_rounds 010 (octal 8): round 7 goes back to the implementer"
   limit_case "$tmp/limit-oct-8" "010" 8; limited "$tmp/limit-oct-8"; check "max_rounds 010 (octal 8): round 8 stops with no message to the implementer"
 
+  # codex-handoff-python-impl-r02/F-02: a max_rounds that is not an integer constant stops automatic routing.
+  for bad in "1+1" "2#10" "abc"; do
+    d="$tmp/limit-bad-${bad//[^a-z0-9]/_}"; limit_case "$d" "$bad" 1
+    [[ -z "$(msgs)" && "$(grep -cF 'action=user:invalid-max-rounds' "$d/.agent-handoff/add-export/routing.log" 2>/dev/null)" == 1 ]] \
+      && routed "$d" 02-review.yaml && notes | grep -qF "max_rounds「${bad}」"; check "max_rounds $bad is reported invalid: no message to the implementer, the stop is recorded once" || { cat "$d/.agent-handoff/add-export/routing.log" 2>/dev/null; notes; }
+  done
+
+  # codex-handoff-python-impl-r02/F-04: a review loop.yaml that is a symlink to the implementer's is never copied over.
+  MS="$tmp/route-samefile"; new_loop "$MS" new ask; use_project "$MS"; fresh_state r18; ml="$MS/.agent-handoff/add-export/loop.yaml"
+  mc="$MS-review/.agent-handoff/add-export/loop.yaml"; chmod 600 "$ml"
+  commit_in "$MS" one; hw "$MS" --role implement --status done --head HEAD
+  : > "$FAKE_XIRP_DIR/create-fail"; route_in "$MS"; rm "$FAKE_XIRP_DIR/create-fail"
+  rm "$mc"; ln -s "$ml" "$mc"; before="$(cat "$ml")"
+  (umask 022; route_in "$MS")
+  [[ "$(cat "$ml")" == "$before" && -n "$before" && "$(mode_of "$ml")" == 600 && "$(created)" == 0 ]] && ! routed "$MS" 01-implement.yaml; check "a review loop.yaml symlinked to the implementer's leaves it whole and 0600, opens no reviewer and leaves the record unprocessed" || printf '       %s\n' "$(mode_of "$ml") $(created)" "$(cat "$ml")" "$(cat "$MS/.agent-handoff/add-export/routing.log" 2>/dev/null)"
+  rm "$mc"; cp "$ml" "$mc"; route_in "$MS"
+  [[ "$(created)" == 1 ]] && routed "$MS" 01-implement.yaml; check "after the symlink is replaced with a file the rerun opens the reviewer"
+
   [[ ! -e "$tmp/state-r1/gh-called" && ! -e "$tmp/state-r9/gh-called" ]] && ! compgen -G "$tmp/state-*/gh-called" >/dev/null; check "routing never calls gh"
 
 finish_section route

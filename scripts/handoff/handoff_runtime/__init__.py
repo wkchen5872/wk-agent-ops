@@ -4,7 +4,10 @@ import shutil
 
 
 def cp(src: str, dst: str) -> None:
-    """cp src dst: a new dst is created with src's mode less the umask, never wider; an existing dst keeps its own."""
+    """cp src dst: a new dst is created with src's mode less the umask, never wider; an existing dst keeps its own.
+    A dst that is src itself (same path, hard link or symlink) is refused untouched, as cp refuses it."""
+    if os.path.exists(dst) and os.path.samefile(src, dst):
+        raise OSError("%s and %s are identical (not copied)." % (src, dst))
     with open(src, "rb") as fi:
         fd = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, os.fstat(fi.fileno()).st_mode & 0o777)
         with open(fd, "wb") as fo:

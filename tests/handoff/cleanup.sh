@@ -97,6 +97,26 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   }
   rerun_case rerun-records .agent-handoff/add-export/latest 01-implement.yaml latest
   rerun_case rerun-work-item work-items/WI-20261203-l/readme-link README.md work-items/WI-20261203-l/readme-link
+  # codex-handoff-python-impl-r02/F-03: a file archived by the failed run that became a symlink is replaced on the rerun.
+  # relink_case <name> <path in the worktree> <target> <path in the archive>: a file, a failed cleanup, then a symlink.
+  relink_case() {
+    local S="$tmp/clean-$1" SA out1 out2 rc1 rc2 sarc c
+    new_project "$S"; use_project "$S"; fresh_state "c-$1"
+    start_in "$S" add-export >/dev/null 2>&1; SA="$S-add-export"
+    commit_in "$SA" impl; hw "$SA" --role implement --status done --head HEAD
+    c="$(git -C "$S" rev-parse --path-format=absolute --git-common-dir)"; mkdir -p "$c/info"; printf '/work-items/WI-*/\n' >> "$c/info/exclude"
+    mkdir -p "$SA/work-items/WI-20261203-l"; printf 'wi\n' > "$SA/work-items/WI-20261203-l/README.md"
+    printf 'old\n' > "$SA/$2"; : > "$tmp/refuse-remove"
+    out1="$(PATH="$RG:$PATH" clean_in "$S" add-export --abandon --yes 2>&1)"; rc1=$?
+    sarc="$S/.agent-handoff/archive/add-export/$(basename "$SA")"
+    [[ "$rc1" != 0 && -d "$SA" && -f "$sarc/$4" && ! -L "$sarc/$4" ]]; check "$1: the failed run archived the file" || printf '       %s\n' "rc $rc1" "$out1"
+    rm "$SA/$2"; ln -s "$3" "$SA/$2"
+    out2="$(PATH="$RG:$PATH" clean_in "$S" add-export --abandon --yes 2>&1)"; rc2=$?
+    [[ "$rc2" == 0 && ! -e "$SA" ]] && git -C "$S" show-ref --verify --quiet refs/heads/feature/add-export; check "$1: the rerun completes, removes the worktree and keeps the branch" || printf '       %s\n' "rc $rc2" "$out2"
+    [[ -L "$sarc/$4" && "$(readlink "$sarc/$4")" == "$3" && -f "$sarc/$4" ]]; check "$1: the archive holds the symlink with its target" || ls -l "$(dirname "$sarc/$4")"
+  }
+  relink_case relink-records .agent-handoff/add-export/latest 01-implement.yaml latest
+  relink_case relink-work-item work-items/WI-20261203-l/readme-link README.md work-items/WI-20261203-l/readme-link
   [[ -x "$ROOT/scripts/handoff/handoff-cleanup" ]] && grep -q 'handoff-cleanup' "$ROOT/scripts/handoff/install.sh" && grep -q 'handoff-cleanup' "$ROOT/docs/agent-handoff/README.md"; check "handoff-cleanup is installed and documented"
 
 finish_section cleanup

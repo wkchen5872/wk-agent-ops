@@ -120,6 +120,11 @@ Python 從 stdin 讀 payload，以 `json` 取出 `cwd` 與 `session_id`，規則
 
 `route.decide(record, loop, facts)` 是純函式。facts 是事先收集的 repo 事實：HEAD 是否吻合交件單、工作區是否乾淨、Pi 交件單是否與範本相符。回傳下一步：停下等使用者（附原因）、交給審查者、交給實作者、開啟收尾，或收尾完成。指令層再透過 host 執行該步，並依結果決定 delivered、stop 或 retry，寫入通知、`.routed`、`.notified` 與 `routing.log`。這三種結果的語意、寫入順序，以及 routing log 與通知中的 session 身分規則（含 `CHIRP_SESSION_ID` 的使用條件）都與現在相同。
 
+兩處刻意與 bash 不同：
+
+- 輪數上限：`round` 與 `max_rounds` 只接受 bash 的整數常數，即前後空白、正負號、十進位、前導 0 的八進位與 `0x` 十六進位。其他值（例如 `1+1`、`2#10`、`abc`）回報為無效，並停止自動交接，等使用者修正。bash 的算術會求值運算式，遇到名稱則中止，這裡刻意收窄。
+- loop.yaml 的權限：複製到審查或收尾 worktree 的 loop.yaml，以及 handoff-role 寫回的 loop.yaml，都沿用來源的權限（例如 0600）。bash 的 role 寫回產生 0644，這裡刻意更嚴格。目的地與來源是同一個檔案（同路徑、hard link 或 symlink）時，跟 `cp` 一樣拒絕複製，兩邊都不改動。
+
 ### D10. 錯誤處理、子程序與環境變數
 
 - 內部以 `HandoffError` 回報錯誤。`cli.main` 統一攔截，以 `handoff-<cmd>: <訊息>` 印到 stderr 並以 1 結束。訊息文字是契約的一部分，測試會比對，所以逐字移植。

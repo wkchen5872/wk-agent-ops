@@ -49,10 +49,10 @@ def _number(text: str) -> Optional[int]:
     return -n if sign == "-" else n
 
 
-def _at_limit(round: str, max_rounds: str) -> bool:
-    """(( round >= max )); an arithmetic error is false."""
+def _at_limit(round: str, max_rounds: str) -> Optional[bool]:
+    """(( round >= max )); None when either is not an integer constant."""
     r, m = _number(round), _number(max_rounds)
-    return r is not None and m is not None and r >= m
+    return None if r is None or m is None else r >= m
 
 
 def decide(base: str, record: Record, loop: Loop, facts: Facts) -> Decision:
@@ -79,7 +79,16 @@ def decide(base: str, record: Record, loop: Loop, facts: Facts) -> Decision:
     if r.role == "implement":
         return Decision(Step.TO_REVIEWER)
     if r.verdict == "changes-required":
-        if not _at_limit(r.round, loop.max_rounds):
+        limit = _at_limit(r.round, loop.max_rounds)
+        if limit is None and _number(loop.max_rounds) is None:
+            return Decision(Step.STOP, "user:invalid-max-rounds",
+                            "loop.yaml 的 max_rounds「%s」不是整數，無法判斷第 %s 輪是否已達上限；不再自動退回。" % (loop.max_rounds, r.round),
+                            "把 max_rounds 改成整數後，請實作者修正，或結束迴圈。")
+        if limit is None:
+            return Decision(Step.STOP, "user:invalid-round",
+                            "%s 的 round「%s」不是整數，無法判斷是否已達 %s 輪上限；不再自動退回。" % (base, r.round, loop.max_rounds),
+                            "請 Agent 寫新的交件單。")
+        if not limit:
             return Decision(Step.TO_IMPLEMENTER)
         return Decision(Step.STOP, "user:round-limit",
                         "已達 %s 輪上限，第 %s 輪審查仍為 changes-required；不再自動退回。" % (loop.max_rounds, r.round),
