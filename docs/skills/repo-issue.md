@@ -3,7 +3,7 @@ type: Playbook
 title: GitHub Issue 操作指南
 description: 使用 repo-issue 技能建立、更新或關閉 GitHub Issue 來追蹤工作，並以 Issue 作為工作佇列（找下一張、認領、放棄、分流、相依）。
 tags: [skills, github, issue, handoff]
-generated: { by: codex/GPT-6, at: 2026-12-02T12:27:15+08:00 }
+generated: { by: "Antigravity/Gemini 4 Neon", at: "2026-12-02T20:37:00+08:00" }
 sources:
   - id: issue-close-source
     resource: /template/common/skills/repo-issue/references/tool-gh.md
@@ -14,7 +14,7 @@ sources:
 
 `repo-issue` 是將本機工作（Work Item、OpenSpec Change、分支或當前對話）登錄至 GitHub 的薄封裝工具。它的目的是讓只看 GitHub 的其他協作者或 Agent 能一眼看懂問題背景、驗收標準與下一步進度。
 
-格式、欄位與寫入前核對都由 Skill 本身持有（`SKILL.md` 與 `references/examples.md`），執行時不需要另讀其他文件。
+共用外框、目標與工具順序、寫入確認層級與署名規則由 `SKILL.md` 持有，操作細節依分組按需讀取 `references/issue-lifecycle.md`（`create`／`update`／`close`）或 `references/issue-queue.md`（`next`／`claim`／`release`／`triage`／`block`），完整範例見 `references/examples.md`。
 
 ---
 
@@ -46,8 +46,8 @@ assignee（有人在做）、GitHub 原生的 blocked-by 相依（被擋住）�
 
 | 操作 | 觸發需求 | 授權後的行為 |
 |---|---|---|
-| **next** | 目標 repo（「有哪些票可以接」） | 唯讀：列出 open、唯一分流 label 是 `ready-for-agent`、沒有 assignee、沒有尚未關閉的 blocker 的票，依編號排序；沒讀完就標明不完整 |
-| **claim** | 指定的票，或「接下一張」 | 先查再把自己加為 assignee（只加一個帳號），回讀只有自己才算認領；看到別人同時加入就撤回自己 |
+| **next** | 目標 repo（「有哪些票可以接」） | 唯讀：收齊觀察與完整性證據後，交由離線的 `scripts/queue-next`（Python 3 標準函式庫）篩出 open、唯一分流 label 是 `ready-for-agent`、沒有 assignee、沒有尚未關閉的 blocker 的票，依數值編號排序；沒讀完就標明不完整 |
+| **claim** | 指定的票，或「接下一張」 | 未指定票時若 `next` 的外層清單不完整（`list_complete: false`）即停下，完整時對第一張候選重讀並重新確認四條件；只把自己加為 assignee（單項寫入），回讀只有自己才算認領；看到別人同時加入就撤回自己 |
 | **release** | 自己持有的票與原因 | 先發一則進度與原因的留言並回讀，再移除自己的 assignee；label 不動 |
 | **triage** | 票與你指定的分流狀態 | 先加上目標 label 並回讀，再逐一移除其他分流 label；repo 缺少 label 時以固定說明建立。Agent 不會自己把票升為 `ready-for-agent` |
 | **block** | 被擋的票、擋住它的票、新增或移除 | 新增或移除一條原生 blocked-by 關係並回讀完整清單 |
@@ -83,7 +83,7 @@ assignee（有人在做）、GitHub 原生的 blocked-by 相依（被擋住）�
 | 寫入結果不明（逾時等） | 先查實際狀態，確定前不重送 |
 | 權限資訊不完整但沒有已知的拒絕 | 照授權執行，以實際回應判斷 |
 
-`SKILL.md` 只寫「要做什麼」（`issue.create`、`pr.comment` 等動作名稱）；實際指令在每種工具一份的參考檔：`references/tool-gh.md`、`references/tool-github-mcp.md`，以及只說明尚未支援的 `references/tool-gitlab.md`。選定工具後只讀那一份。
+`SKILL.md` 與兩份操作分組參考檔（`references/issue-lifecycle.md`、`references/issue-queue.md`）只寫「要做什麼」（`issue.create`、`issue.comment`、`issue.queue` 等動作名稱）；實際指令在每種工具一份的參考檔：`references/tool-gh.md`、`references/tool-github-mcp.md`，以及只說明尚未支援的 `references/tool-gitlab.md`。選定工具後只讀那一份。
 
 ---
 
@@ -91,8 +91,8 @@ assignee（有人在做）、GitHub 原生的 blocked-by 相依（被擋住）�
 
 | 寫入 | 確認方式 |
 |---|---|
-| 建立 Issue、Closure 留言、關閉後的狀態 | 從 GitHub 再讀一次，核對目標與內容或狀態 |
-| 進度留言（`update`） | 工具回報成功，且回傳的網址指向這張 Issue 就算完成，不再讀一次 |
+| 建立 Issue、Closure 留言與關閉狀態，以及所有佇列寫入（`claim`、`release` 留言與移除 assignee、`triage`、`block`） | `read-back`：從 GitHub 再讀一次，核對目標與內容或狀態 |
+| 一般進度留言（`update`） | `returned-url`：工具回報成功，且回傳的網址指向目標 host／owner／repo 與這張 Issue 就算完成，不再讀一次 |
 
 回傳的網址缺少或指向別處、或逾時，都視為結果不明，先查實際留言，不重送。
 
