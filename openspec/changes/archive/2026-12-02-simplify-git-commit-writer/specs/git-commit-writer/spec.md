@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: A caller may limit the commit to given paths
-The writer SHALL accept an optional `paths` input. When it is given, the commit SHALL contain exactly the uncommitted changes under those paths, new and deleted files included, and every other change SHALL stay as it was in the working tree and the index. When the given paths hold no change, or a path matches nothing, the writer SHALL stop without committing and report it.
+The writer SHALL accept an optional `paths` input. When it is given, the writer SHALL stage and commit only the changes under those paths, new and deleted files included, leaving other changes as they were. Repository hooks and Git drivers run as usual and are not guarded against. After committing, the writer SHALL name any committed file outside the paths. When the paths hold no change or a path matches nothing, it SHALL stop without committing.
 
 #### Scenario: Commit one directory from a mixed working tree
 - **WHEN** the working tree has changes in `docs/guide.md`, a new file `docs/new.md`, and `scripts/run.sh`, and the caller passes `paths=docs/`
@@ -14,6 +14,16 @@ The writer SHALL accept an optional `paths` input. When it is given, the commit 
 - **WHEN** `scripts/run.sh` is already staged and the caller passes `paths=docs/`
 - **THEN** the commit contains only the changes under `docs/`
 - **AND** `scripts/run.sh` remains staged and uncommitted
+
+#### Scenario: A hook stages files outside the selected paths
+- **WHEN** a successful pre-commit hook stages `scripts/run.sh` while the caller passes `paths=docs/`
+- **THEN** the commit is made and the writer reports that it contains `scripts/run.sh`, outside the given paths
+- **AND** the writer does not amend, reset, or undo the commit
+
+#### Scenario: Hooks and drivers run normally
+- **WHEN** the repository has hooks or `.gitattributes` drivers and the caller passes `paths=docs/`
+- **THEN** they run as they would for a plain `git commit`, on any platform the skill supports
+- **AND** the writer adds no sandbox or hook interception
 
 #### Scenario: Given paths have no changes
 - **WHEN** the caller passes `paths=docs/` and nothing under `docs/` has changed
@@ -90,11 +100,11 @@ When no `change_id` is supplied and the current branch is not `feature/<name>`, 
 The writer SHALL write the Issues and PRs its caller passes as `refs` in a single `Refs: ...` line before the attribution trailers, and no `Refs:` line without them. Deciding what the work directly addresses is the caller's responsibility: the writer MUST NOT add, look up, or infer a reference. A value that is neither `#N` nor an Issue or PR URL SHALL be omitted and reported without blocking the commit.
 
 #### Scenario: Only an Issue is passed
-- **WHEN** the caller passes `refs=#19`
+- **WHEN** the caller passes `refs=#19` and the commit repository is verified
 - **THEN** the message includes `Refs: #19` and no guessed PR number
 
 #### Scenario: Issue and PR are passed
-- **WHEN** the caller passes Issue #19 and PR #20 of the commit repository
+- **WHEN** the caller passes Issue #19 and PR #20 of the verified commit repository
 - **THEN** the message includes `Refs: #19, #20` once before the unchanged attribution trailers
 
 #### Scenario: No references are passed
@@ -102,9 +112,17 @@ The writer SHALL write the Issues and PRs its caller passes as `refs` in a singl
 - **THEN** the message has no `Refs:` line
 
 #### Scenario: A passed value is not a reference
-- **WHEN** the caller passes `refs=#19, the export ticket`
+- **WHEN** the caller passes `refs=#19, the export ticket` and the commit repository is verified
 - **THEN** the message includes `Refs: #19`
 - **AND** the writer reports the omitted value and still commits
+
+#### Scenario: The fetch repository differs from the verified push destination
+- **WHEN** origin fetches from `upstream/project` and the verified push destination is `me/project`
+- **THEN** an Issue URL for `upstream/project` retains its full URL, even if it shares a number with a shortened local reference
+
+#### Scenario: The push destination is unverified
+- **WHEN** the writer has no verified commit repository and receives a full Issue or PR URL and a bare `#N`
+- **THEN** the writer preserves the full URL and reports the omission of `#N`
 
 ## MODIFIED Requirements
 

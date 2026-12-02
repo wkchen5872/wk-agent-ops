@@ -121,8 +121,8 @@ Collect the GitHub Issues and PRs this Change directly addresses, as far as
 they are already confirmed: the PR already confirmed as directly associated with this Change; in a post already
 read, the References lines `- OpenSpec change: <id>` (an Issue that names this
 Change) and `- Refs #N` — in a pull request description also `- Closes #N`, an
-Issue of that pull request's base repository — or an earlier post's Handoff `openspec-change`, `issue`, or `pull-request` field; or the user's own instruction — each with its URL and that
-evidence. A `Closes` line is passed as a directly addressed Issue like a `Refs`
+Issue of that pull request's base repository — or an earlier post's Handoff `openspec-change`, `issue`, or `pull-request` field; or the user's own instruction.
+Collect the corresponding URLs. A `Closes` line is passed as a directly addressed Issue like a `Refs`
 line; the commit still says `Refs:`, and closing words outside References are
 background. Dependencies entries, earlier `depends-on` lines, passing mentions,
 background links, and `references` are passed only when
@@ -131,17 +131,18 @@ user says it also fixes that dependency); otherwise leave them out, along with c
 When nothing is confirmed, omit the field and distinguish unknown associations
 from a known absence. Make no GitHub lookup. Confirmed URLs can be reused offline.
 
-Pass the same exact archive context and any confirmed references as task input
-(omit `github_references` when none is confirmed):
+Pass the exact archive context and any confirmed references as task input.
+Omit `refs` when none is confirmed. Omit `paths` so the archive commit includes
+both the archived change and synced main specs.
 
 ```text
 change_id=<selected change_id>
 archive_path=<exact archive_path>
-commit_repository=<host/owner/repo of this checkout, when confirmed>
-github_references=<url=<Issue or PR URL> evidence=<how it was confirmed>, ...>
+refs=<confirmed Issue or PR URLs>
 ```
 
-The writer formats them as one `Refs:` line (its "GitHub references" rules).
+The writer formats them as one `Refs:` line and shortens only URLs belonging to
+the verified push destination. Both commits follow the same rule.
 Never amend or recreate an existing commit to add a later reference.
 
 - **Claude Code:** invoke the provider-native `git-commit-writer-agent`

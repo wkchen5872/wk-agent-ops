@@ -1,7 +1,7 @@
 ---
 type: Playbook
 title: Git Commit Writer
-description: Stage a completed worktree and create one Conventional Commits commit.
+description: Create one Conventional Commits commit for specified paths or the whole worktree.
 tags: [skills, git, commits]
 generated: { by: codex/GPT-6, at: 2026-12-02T12:27:15+08:00 }
 sources:
@@ -12,93 +12,48 @@ sources:
 
 # Git Commit Writer
 
-`git-commit-writer` 是一個專門用來生成符合 [Conventional Commits](https://www.conventionalcommits.org/) 規範之 Git commit 的自動化工具。它可以作為 `openspec-commit` 流程的一部分自動被呼叫，也可以由開發者獨立手動觸發。
+用 `git-commit-writer` 建立一個本機 Conventional Commits commit。從要提交的
+Git worktree 根目錄啟動 agent，再呼叫 Skill。
+在 Claude Code 可輸入 `/git-commit-writer`，在 Codex 可說「用 git-commit-writer 提交」。
+Claude Code 和 Codex 也可透過 `git-commit-writer-agent` 委派執行。[^commit-skill]
 
----
+## 指定提交範圍
 
-## 核心功能
+輸入「用 git-commit-writer 幫我 commit `docs/` 目錄」。
+Skill 將範圍解析為 `paths=docs/`。在 worktree 根目錄，對應的 Git 指令為：
 
-1. **精確 Context 優先**：若由 `openspec-commit` 呼叫，會直接接收並使用 `archive_path` 與 `change_id`；若為獨立呼叫，則依當前分支與 staged 變更自動關聯。
-2. **自動推斷 Commit Type**：根據 `git diff` 內容自動判斷變更性質（`feat`, `fix`, `docs`, `refactor`, `chore`, `test`）。
-3. **高品質 Subject 與 Body**：從 proposal 或實際變更內容推導「為什麼改 (Why)」與「改了什麼 (What)」；呼叫端也可提供未超過 72 字元的 `subject` 原樣保留標題。
-4. **記錄提交者**。用 `scripts/trailer` 附上實際提交的 agent 的工具與已知模型。已確認的直接 GitHub 引用寫在署名前，例如 `Refs: #19`。
-5. **完整 Staging 防護**：自動執行 `git add -A`，若無任何變更則安全停止；若觸發 pre-commit hook 格式化檔案，會重新 staging 後再完成提交。
-6. **即刻執行**：生成符合規範的訊息後直接執行 `git commit`，不需開發者反覆手動確認。
-
----
-
-## 運作流程
-
-```text
-               ┌────────────────────────┐
-               │ 呼叫 git-commit-writer │
-               └───────────┬────────────┘
-                           │
-             ┌─────────────┴─────────────┐
-             ▼                           ▼
-    [由 openspec-commit 呼叫]        [手動獨立呼叫]
-    接收精確 archive_path         自動偵測當前分支與變更
-             │                           │
-             └─────────────┬─────────────┘
-                           ▼
-                  執行 git add -A
-                           │
-                           ▼
-                 Staged diff 是否為空？
-                 ├─ 是 ──► 停止（Nothing to commit）
-                 └─ 否
-                           │
-                           ▼
-             推斷 commit type, subject, body
-             並附加 Refs 與 AI 協作標籤
-                           │
-                           ▼
-                    執行 git commit
-                           │
-                           ▼
-                  Pre-commit hook 檢查
-                 ├─ 失敗 ──► 修正後重新 git add -A 並重試
-                 └─ 通過
-                           │
-                           ▼
-             完成提交，回傳 commit hash 與主旨
+```bash
+GIT_LITERAL_PATHSPECS=1 git add -A -- docs/
+GIT_LITERAL_PATHSPECS=1 git diff --cached -- docs/
+GIT_LITERAL_PATHSPECS=1 git commit --cleanup=verbatim -m "<message>" -- docs/
+git show --name-only --format= HEAD
 ```
 
----
+`<message>` 由 Skill 依 diff 產生，包含主旨、內文與署名。Writer 將自己的暫存與
+提交命令限定在 `docs/`。Git hooks 與 `.gitattributes` drivers 依 repo 設定照常
+執行，可能改動其他檔案或讓它們進入 commit。
 
-## Commit 格式規範
+提交後，writer 比對實際的檔案清單，逐一點名範圍外已提交的路徑，並保留該 commit
+供你處理。一般 pre-commit 檢查失敗時，先修正範圍內的問題，再用同一組路徑重新
+暫存並重試。[^commit-skill]
 
-### 1. 帶有 OpenSpec Context（標準開發流程）
-```text
-<type>(<change-id>): <subject>
+也可以指定單一檔案、多個路徑、尚未封存的 Change，或本 session 剛完成的修改。
+當請求的範圍無法解析時，Skill 會詢問。受委派的 agent 會停下並回報呼叫端。
+省略範圍時，writer 以 `git add -A` 提交整個工作區的變更。[^commit-skill]
 
-<body>
+## 選用輸入
 
-Refs: #19
-Co-Authored-By: Claude Code <noreply@anthropic.com>
-AI-Assisted-By: Claude 3.7 Sonnet
-```
+| 輸入 | 用途 |
+| --- | --- |
+| `paths` | 一個或多個 repo 相對路徑。省略時提交全部變更。 |
+| `change_id` | 指定標題的 scope。提交尚未封存的 `add-export` 規格時，可傳 `paths=openspec/changes/add-export/` 與 `change_id=add-export`。 |
+| `archive_path` | 指定已存在的封存目錄，須搭配 `change_id`。 |
+| `refs` | 呼叫端已確認的 `#N` 或 Issue、PR 完整網址。 |
+| `subject` | 直接用作標題。空字串或超過 72 字元時，回報並依 diff 產生標題。 |
 
-### 2. 無 OpenSpec Context（一般獨立提交）
-```text
-<type>: <subject>
-
-<body>
-
-Co-Authored-By: Codex <noreply@openai.com>
-AI-Assisted-By: GPT-6
-```
-
-### 3. 委派的提交 agent
-
-受委派的 `git-commit-writer-agent` 執行 commit 時，寫入自己的工具與模型。以下是由 Codex 的提交 agent 使用 `gpt-5.6-luna` 時的結尾。[^commit-skill]
-
-```text
-Co-Authored-By: Codex <noreply@openai.com>
-AI-Assisted-By: gpt-5.6-luna
-```
-
-提供 `subject` 時會原樣作為 commit 標題。空字串或超過 72 字元時，writer 會回報並改用自動產生的標題。[^commit-skill]
+Scope 優先使用 `change_id`，其次使用分支恰為 `feature/<名稱>` 時的名稱。
+兩者皆無時使用 `<type>: <subject>`。writer 依暫存 diff 選擇 type，並在對應的
+`proposal.md` 存在時讀取意圖。完成後核對回報的 hash、標題及檔案清單。[^commit-skill]
 
 ## 產生署名 trailer
 
@@ -126,9 +81,13 @@ Co-Authored-By: Pi
 AI-Assisted-By: claude-opus-5-5
 ```
 
-模型仍未知時，腳本只輸出 `Co-Authored-By`。寫入者照常提交並回報省略 `AI-Assisted-By`。Commit 訊息將腳本輸出原樣接在結尾，已有確認的直接引用時，先寫 `Refs:`（同 repo 用 `#N`，跨 repo 用完整網址）。[^commit-skill]
+模型仍未知時，腳本只輸出 `Co-Authored-By`。寫入者照常提交並回報省略 `AI-Assisted-By`。
 
----
+呼叫端提供 `refs` 時，writer 在署名的前一行寫入 `Refs:`。只有與已核實推送目的地
+同 repo 的網址可縮成 `#N`。例如 origin 從 `upstream/project` fetch、往
+`me/project` push 時，保留 upstream 的完整 Issue URL。目的地無法核實時，保留所有
+有效的完整網址，省略裸 `#N` 並回報。可用 `git remote get-url --push --all origin`
+檢查 origin 的推送網址。[^commit-skill]
 
 ## Type 推斷原則
 

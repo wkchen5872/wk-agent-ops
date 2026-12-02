@@ -7,8 +7,6 @@ ORCHESTRATOR="$ROOT/template/common/skills/openspec-commit/SKILL.md"
 CLAUDE_ENTRYPOINT="$ROOT/template/common/.claude/commands/opsx/commit.md"
 ANTIGRAVITY_ENTRYPOINT="$ROOT/template/common/.agents/workflows/opsx-commit.md"
 COMMIT_SKILL="$ROOT/template/common/skills/git-commit-writer/SKILL.md"
-COMMIT_AGENT="$ROOT/template/common/.claude/agents/git-commit-writer-agent.md"
-CODEX_COMMIT_AGENT="$ROOT/template/common/.codex/agents/git-commit-writer-agent.toml"
 fail=0
 section="${1:-all}"
 
@@ -23,10 +21,6 @@ require_text() {
 forbid_text() {
   local file="$1" text="$2" label="$3"
   grep -Fq "$text" "$file" && bad "$label" || ok "$label"
-}
-
-line_of() {
-  grep -nF "$2" "$1" | head -1 | cut -d: -f1
 }
 
 run_section() {
@@ -75,38 +69,8 @@ fi
 
 if run_section commit-writer; then
 printf '\ngit-commit-writer boundary\n'
-for file in "$COMMIT_SKILL" "$COMMIT_AGENT"; do
-  require_text "$file" 'archive_path and change_id are provided' "$(basename "$file") explicit context is primary"
-  require_text "$file" 'git add -A' "$(basename "$file") stages changes"
-  require_text "$file" 'git diff --cached --quiet' "$(basename "$file") guards empty staged diff"
-  require_text "$file" 'git diff --cached --name-only' "$(basename "$file") reads final staged paths"
-  require_text "$file" '### Standalone context resolution' "$(basename "$file") names standalone resolution boundary"
-  require_text "$file" 'feature/<change-id>' "$(basename "$file") requires exact feature branch evidence"
-  require_text "$file" 'openspec/changes/<change-id>/' "$(basename "$file") requires exact active path evidence"
-  require_text "$file" 'openspec/changes/archive/<archive-directory>/' "$(basename "$file") requires exact archive path evidence"
-  require_text "$file" 'A sole active change without either association is not context.' "$(basename "$file") ignores a sole unrelated active change"
-  require_text "$file" 'The number of active changes does not create an association.' "$(basename "$file") separates candidate count from association"
-  require_text "$file" 'Zero associated candidates' "$(basename "$file") defines unscoped fallback"
-  require_text "$file" 'One associated candidate' "$(basename "$file") defines associated context"
-  require_text "$file" 'Multiple associated candidates' "$(basename "$file") guards ambiguity"
-  require_text "$file" 'Re-run `git add -A`' "$(basename "$file") restages on retry"
-  add_line="$(line_of "$file" 'git add -A')"
-  diff_line="$(line_of "$file" 'git diff --cached --stat')"
-  if [[ -n "$add_line" && -n "$diff_line" ]] && (( add_line < diff_line )); then
-    ok "$(basename "$file") stages before reading cached diff"
-  else
-    bad "$(basename "$file") stages before reading cached diff"
-  fi
-  standalone_line="$(line_of "$file" '### Standalone context resolution')"
-  if [[ -n "$add_line" && -n "$standalone_line" ]] && (( add_line < standalone_line )); then
-    ok "$(basename "$file") stages before standalone resolution"
-  else
-    bad "$(basename "$file") stages before standalone resolution"
-  fi
-done
-
-require_text "$COMMIT_SKILL" 'ask the user to select one' "portable skill asks on associated ambiguity"
-require_text "$COMMIT_AGENT" 'stop and list them' "Claude agent stops on associated ambiguity"
+  require_text "$COMMIT_SKILL" 'git add -A' "$(basename "$COMMIT_SKILL") stages changes"
+  require_text "$COMMIT_SKILL" 'git diff --cached --quiet' "$(basename "$COMMIT_SKILL") guards empty staged diff"
 fi
 
 REFS="$ROOT/template/common/skills/openspec-commit/references"
@@ -135,21 +99,15 @@ if run_section references; then
 # ── preserve-github-commit-references (Issue #19) ────────────────────────────
 # Maps to openspec/changes/preserve-github-commit-references specs.
 printf '\ncommit references: writer policy (1.1 / 1.2)\n'
-for f in "$COMMIT_SKILL" "$COMMIT_AGENT" "$CODEX_COMMIT_AGENT"; do
+for f in "$COMMIT_SKILL"; do
   b="$(basename "$f")"
-  require_text "$f" 'github_references=' "$b accepts confirmed GitHub references"
   require_text "$f" 'Refs: #19, #20' "$b shows the Refs line"
-  require_text "$f" 'never `Closes` or `Fixes`' "$b forbids closing keywords"
-  require_text "$f" 'directly addressed' "$b limits references to directly addressed work"
   require_text "$f" 'never amend' "$b never rewrites commits for references"
 done
-require_text "$COMMIT_SKILL" 'commit_repository=' "writer takes the verified commit repository"
 require_text "$COMMIT_SKILL" 'host, owner, repository, and number' "writer deduplicates by repository identity"
-require_text "$COMMIT_SKILL" 'full HTTPS URL' "other repositories keep full URLs"
-require_text "$COMMIT_SKILL" 'background' "background links are excluded"
 # codex-commit-refs-r01/F-01: background/dependency targets are dropped only
 # when nothing separately confirms them as directly addressed — in every entry.
-for f in "$COMMIT_SKILL" "$COMMIT_AGENT" "$CODEX_COMMIT_AGENT" "$ORCHESTRATOR"; do
+for f in "$ORCHESTRATOR"; do
   b="$(basename "$f")"
   require_text "$f" 'separately confirmed as directly addressed' "$b keeps a separately confirmed direct target"
   grep -qF 'drop background links, `references`, and' "$f" && bad "$b drops background/dependency targets unconditionally" \
@@ -248,7 +206,7 @@ grep -Fq -- '--role finish' "$ORCHESTRATOR" && ok "completion ends with a finish
 
 if run_section delegated; then
 printf '\ncaller-supplied subject (1.4)\n'
-for f in "$COMMIT_SKILL" "$COMMIT_AGENT" "$CODEX_COMMIT_AGENT"; do
+for f in "$COMMIT_SKILL"; do
   b="$(basename "$f")"
   require_text "$f" 'use it verbatim as the subject line' "$b uses the supplied subject verbatim"
   require_text "$f" 'empty or longer than 72 characters' "$b reports and replaces an invalid subject"
@@ -283,7 +241,7 @@ fi
 # Maps to openspec/changes/simplify-post-format-and-trailers specs/git-commit-writer.
 if run_section trailers; then
 printf '\nreference evidence reads both post formats (3.3)\n'
-for f in "$COMMIT_SKILL" "$COMMIT_AGENT" "$CODEX_COMMIT_AGENT" "$ORCHESTRATOR"; do
+for f in "$ORCHESTRATOR"; do
   b="$(basename "$(dirname "$f")")/$(basename "$f")"
   for t in '`- Refs #N`' 'Handoff `openspec-change`, `issue`, or `pull-request`' 'Dependencies entries'; do
     require_text "$f" "$t" "$b names reference evidence '$t'"

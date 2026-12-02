@@ -52,7 +52,8 @@ sources:
 | **6. 提交文件** | 有文件變更時，再呼叫 `git-commit-writer` 建立獨立的文件 commit。 |
 
 - Claude Code 與 Codex 在步驟 4–6 分別呼叫 `doc-updater-agent` 與 `git-commit-writer-agent`（缺少時停止、不靜默降級）；其他工具使用 `.agents/skills/` 下的同名 portable skills。
-- 兩次 commit 皆傳入相同的 `change_id`、`archive_path` 與已確認的 GitHub `Refs:` 引用。執行提交的 agent 以自己的工具與提交當下已知的模型呼叫 `git-commit-writer` 的 `scripts/trailer`，輸出原樣接在 `Refs:`（若有）之後（模型仍未知時只留工具署名並回報省略模型行，見 [署名腳本用法](git-commit-writer.md#產生署名-trailer)）。[^commit-skill]
+- 封存與文件提交都把 `change_id` 和 `archive_path` 傳給 writer。有已確認的 Issue 或 PR 時，再以 `refs` 傳入完整 URL。兩次都由 writer 依已核實的推送目的地決定哪些網址可以縮寫。兩次提交都省略 `paths`，由 writer 提交各步驟產生的全部變更。因此流程一開始需要乾淨的工作區，封存提交也才能包含同步後的主規格。[^commit-skill]
+- 執行提交的 agent 用自己的工具與提交當下已知的模型執行署名腳本，將輸出接在 `Refs:`（若有）之後。模型未知時只留工具署名，並回報省略模型行。[署名腳本用法](git-commit-writer.md#產生署名-trailer)
 
 ### 讀取文件更新結果
 

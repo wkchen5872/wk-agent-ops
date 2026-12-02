@@ -336,6 +336,23 @@ if [[ -f "$RETIRED_RENAME_MANIFEST" ]]; then
   done
 fi
 
+# Remove recognized copies of the scoped Git helper, including the interrupted review build.
+for old_scoped_root in .claude .agents; do
+  old_scoped_rel="$old_scoped_root/skills/git-commit-writer/scripts/commit-scoped"
+  old_scoped_path="$TARGET/$old_scoped_rel"
+  [[ -e "$old_scoped_path" || -L "$old_scoped_path" ]] || continue
+  if [[ -f "$old_scoped_path" && -z "$(rr_link "$old_scoped_rel")" ]]; then
+    case "$(rr_sig "$old_scoped_path")" in
+      '100755 0c706eda568822e3b6da8d2da74938e7b23c409f'|'100755 453e59b3be79bb268c58f904209cb45d6ed2c0b4'|'100755 105268ef1edcfad30cb2126c57dcba505d7e95f4')
+        rm -f -- "$old_scoped_path"
+        echo "ℹ️  removed retired $old_scoped_rel (native Git replaces it)"
+        continue
+        ;;
+    esac
+  fi
+  echo "⚠️  left $old_scoped_rel in place: it is a symlink or differs from the managed copies."
+done
+
 # Remove the retired entropy audit from existing installations.
 rm -rf "$TARGET/.claude/skills/entropy-check" \
        "$TARGET/.agents/skills/entropy-check"

@@ -6,68 +6,6 @@ A skill that generates and executes Conventional Commits messages, optionally us
 
 ## Requirements
 
-### Requirement: Generate commit message from openspec change context
-`git-commit-writer` SHALL validate and directly use explicit `archive_path` and
-`change_id` inputs when they are supplied. Standalone auto-detection SHALL be
-used only when explicit context is absent, and SHALL apply an OpenSpec scope
-only when the candidate is positively associated with the current branch or
-the final staged diff. The existence of exactly one active change alone MUST
-NOT be treated as association evidence.
-
-#### Scenario: Archive path provided explicitly
-- **WHEN** `archive_path` and `change_id` are passed by `openspec-commit`
-- **THEN** the skill verifies that `<archive_path>` exists
-- **AND** reads `<archive_path>/proposal.md`
-- **AND** formats `<type>(<change_id>): <subject>`
-
-#### Scenario: Explicit archive path is missing
-- **WHEN** a supplied `archive_path` does not exist
-- **THEN** the skill stops before staging or committing
-
-#### Scenario: Standalone active change associated by branch
-- **WHEN** no explicit context is supplied
-- **AND** the current branch is exactly `feature/<change-id>`
-- **AND** `<change-id>` identifies an active OpenSpec change
-- **THEN** the skill may use that active change as commit context
-
-#### Scenario: Standalone active change associated by staged path
-- **WHEN** no explicit context is supplied
-- **AND** the final staged diff contains a path under `openspec/changes/<change-id>/`
-- **AND** `<change-id>` identifies an active OpenSpec change
-- **THEN** the skill may use that active change as commit context
-
-#### Scenario: Standalone archive associated by staged path
-- **WHEN** no explicit context is supplied
-- **AND** the final staged diff contains a path under one exact archived change directory
-- **THEN** the skill may use that archive and its change ID as commit context
-
-#### Scenario: Sole active change is unrelated
-- **WHEN** no explicit context is supplied
-- **AND** exactly one active change exists
-- **AND** neither the current branch nor any staged path associates the commit with that change
-- **THEN** the skill MUST ignore the active change and use staged-diff-only context without an OpenSpec scope
-
-#### Scenario: Multiple associated standalone candidates
-- **WHEN** no explicit context is supplied and multiple positively associated candidates remain
-- **THEN** the skill asks the user to select one when the host supports
-  interactive questions
-- **AND** otherwise stops and returns the candidates to its caller
-- **AND** MUST NOT choose the first
-
-### Requirement: Generate commit message without openspec context
-When no explicit or positively associated OpenSpec context is available, the
-skill SHALL generate a Conventional Commits message without scope, derived
-from `git diff --cached`.
-
-#### Scenario: No active change
-- **WHEN** `openspec list --json` returns no active changes
-- **THEN** the skill formats `<type>: <subject>` using git diff content as context
-
-#### Scenario: Active changes have no association evidence
-- **WHEN** one or more active changes exist but none match the current feature branch or staged OpenSpec paths
-- **THEN** the skill formats `<type>: <subject>` from the staged diff
-- **AND** MUST NOT read an unrelated proposal to infer the type, subject, or body
-
 ### Requirement: Infer commit type
 The skill SHALL infer the correct Conventional Commits type from the nature of the staged changes.
 
@@ -80,63 +18,29 @@ The skill SHALL infer the correct Conventional Commits type from the nature of t
 - **THEN** type is inferred from file paths and diff content
 
 ### Requirement: Execute commit without confirmation
-The skill SHALL execute `git add -A` immediately before reading the cached diff
-and committing, without a separate confirmation prompt. It MUST stop when the
-staged diff is empty.
+The skill SHALL stage the commit's scope immediately before reading the staged diff and committing, without a separate confirmation prompt: all changes when no `paths` are given, and only the changes under `paths` when they are. It MUST stop when that scope has no changes.
 
 #### Scenario: Successful commit
-- **WHEN** the worktree contains intended feature, archive, and documentation
+- **WHEN** no `paths` are given and the worktree contains intended feature, archive, and documentation
   changes
-- **THEN** the skill runs `git add -A`
-- **AND** derives the message from `git diff --cached`
-- **AND** executes `git commit -m "<message>"`
+- **THEN** the skill stages all changes
+- **AND** derives the message from the staged diff
+- **AND** executes the commit
 - **AND** prints the short commit hash
 
 #### Scenario: Empty staged diff
-- **WHEN** `git add -A` produces no staged changes
+- **WHEN** staging the scope produces no staged changes
 - **THEN** the skill reports that there is nothing to commit and stops
 
 #### Scenario: Pre-commit hook failure
-- **WHEN** `git commit` fails due to a pre-commit hook
+- **WHEN** the commit fails due to a pre-commit hook
 - **THEN** the skill fixes the issue
-- **AND** reruns `git add -A` before retrying
+- **AND** stages the same scope again before retrying
 - **AND** never uses `--no-verify`
 
-### Requirement: Commit references identify confirmed directly addressed GitHub work
-The writer skill and provider-native commit agents SHALL include confirmed GitHub Issues and PRs directly addressed by the staged work in a single `Refs: ...` line before attribution trailers. They MUST exclude background references and dependencies unless independently confirmed as directly addressed. Unknown or conflicting associations SHALL be omitted with a reported reason, without blocking an otherwise authorized commit.
-
-#### Scenario: Only an Issue is confirmed
-- **WHEN** staged work directly addresses Issue #19 in the commit repository and no PR exists
-- **THEN** the message includes `Refs: #19` and no guessed PR number
-
-#### Scenario: Issue and PR are confirmed
-- **WHEN** staged work directly addresses confirmed Issue #19 and PR #20 in the commit repository
-- **THEN** the message includes `Refs: #19, #20` once before the unchanged attribution trailers
-
-#### Scenario: Multiple direct Issues share one commit
-- **WHEN** the staged work directly addresses two confirmed Issues
-- **THEN** both are retained without silently choosing only the first
-
-#### Scenario: Nearby links are background only
-- **WHEN** a Change references completed Issues #13 and #17 as context but directly addresses only #19
-- **THEN** the commit lists only #19 unless the staged work independently establishes another direct association
-
-#### Scenario: Association is absent or unresolved
-- **WHEN** no association is confirmed or conflicting records cannot identify a direct target
-- **THEN** the writer proceeds with the authorized commit without inventing a reference
-- **AND** reports unavailable or conflicting associations separately
-
-#### Scenario: Evidence is a Closes line in a pull request description
-- **WHEN** the session has read a pull request description whose References contain `- Closes #19`, and the commit is made in that pull request's base repository
-- **THEN** the message includes `Refs: #19` and contains no `Closes`
-
-#### Scenario: Closes line names an Issue of another repository than the commit's
-- **WHEN** the pull request's base repository is `upstream/project`, its description has `- Closes #19`, and the commit is made in the fork `me/project`
-- **THEN** the message refers to that Issue by its full URL in `upstream/project`, not as `#19`
-
-#### Scenario: Closing words in prose are background
-- **WHEN** a comment the session read says "this closes #19" and no References line names Issue 19
-- **THEN** the commit does not list #19 on that evidence
+#### Scenario: Hook failure with a limited scope
+- **WHEN** `paths=docs/` was given and a formatter run by the pre-commit hook changes a file under `docs/`
+- **THEN** the retry stages `docs/` again and the commit still excludes changes outside `docs/`
 
 ### Requirement: Reference normalization preserves repository identity without closure effects
 References SHALL use `#N` only for the verified commit repository on its host and full HTTPS Issue or PR URLs for other repositories or hosts. The writer SHALL deduplicate by host, owner, repository and number, sort canonical references deterministically, and use no automatic closing keywords. Adding metadata MUST NOT change commit scope, attribution, staging safety or existing hooks.
@@ -230,3 +134,125 @@ The commit writer SHALL end each generated commit message with the output of the
 #### Scenario: Repository has an override file
 - **WHEN** the repository contains `docs/agent-trailers.md`
 - **THEN** the file is ignored and the commit ends with the default attribution lines
+
+### Requirement: A caller may limit the commit to given paths
+The writer SHALL accept an optional `paths` input. When it is given, the writer SHALL stage and commit only the changes under those paths, new and deleted files included, leaving other changes as they were. Repository hooks and Git drivers run as usual and are not guarded against. After committing, the writer SHALL name any committed file outside the paths. When the paths hold no change or a path matches nothing, it SHALL stop without committing.
+
+#### Scenario: Commit one directory from a mixed working tree
+- **WHEN** the working tree has changes in `docs/guide.md`, a new file `docs/new.md`, and `scripts/run.sh`, and the caller passes `paths=docs/`
+- **THEN** the commit contains `docs/guide.md` and `docs/new.md` only
+- **AND** `scripts/run.sh` is still an uncommitted change
+
+#### Scenario: Other changes were already staged
+- **WHEN** `scripts/run.sh` is already staged and the caller passes `paths=docs/`
+- **THEN** the commit contains only the changes under `docs/`
+- **AND** `scripts/run.sh` remains staged and uncommitted
+
+#### Scenario: A hook stages files outside the selected paths
+- **WHEN** a successful pre-commit hook stages `scripts/run.sh` while the caller passes `paths=docs/`
+- **THEN** the commit is made and the writer reports that it contains `scripts/run.sh`, outside the given paths
+- **AND** the writer does not amend, reset, or undo the commit
+
+#### Scenario: Hooks and drivers run normally
+- **WHEN** the repository has hooks or `.gitattributes` drivers and the caller passes `paths=docs/`
+- **THEN** they run as they would for a plain `git commit`, on any platform the skill supports
+- **AND** the writer adds no sandbox or hook interception
+
+#### Scenario: Given paths have no changes
+- **WHEN** the caller passes `paths=docs/` and nothing under `docs/` has changed
+- **THEN** the writer reports that there is nothing to commit and makes no commit
+
+#### Scenario: A path matches nothing
+- **WHEN** the caller passes a path that matches no file in the repository
+- **THEN** the writer stops before committing and names that path
+
+### Requirement: A requested scope is resolved to paths before staging
+When the user's request names what to commit — a directory, a change, the files just edited, or the updated skills — the session running the skill SHALL resolve it to paths and commit only those. When the request names a scope that cannot be resolved to paths, the session SHALL ask the user, or stop and report when it cannot ask, and MUST NOT commit all changes instead. A request that names no scope commits all changes.
+
+#### Scenario: User names a directory
+- **WHEN** the user asks to commit the `docs/` directory
+- **THEN** the commit is limited to `docs/`
+
+#### Scenario: User names an unarchived change
+- **WHEN** the user asks to commit the artifacts of the unarchived change `add-export`
+- **THEN** the commit is limited to `openspec/changes/add-export/` and its scope is `add-export`
+
+#### Scenario: User refers to the edits just made
+- **WHEN** the user asks to commit what was just fixed, and this session edited `src/a.sh` and `tests/test_a.sh` while other unrelated changes exist
+- **THEN** the commit is limited to those two files
+
+#### Scenario: Scope cannot be resolved
+- **WHEN** the user asks to commit "the earlier fix" and the session cannot tell which files that means
+- **THEN** it asks which files to commit and does not commit everything
+
+#### Scenario: No scope is named
+- **WHEN** the user asks to commit without naming what
+- **THEN** all uncommitted changes are committed
+
+### Requirement: The commit scope comes from the change id or the feature branch
+`git-commit-writer` SHALL use a supplied `change_id` as the commit scope, and otherwise the `<name>` of a current branch that is exactly `feature/<name>`. `archive_path` SHALL be supplied only together with `change_id` and SHALL exist before staging. The writer MUST NOT derive a change from the list of active changes or from staged paths. It SHALL read the scope's proposal for intent when one exists.
+
+#### Scenario: Archive path provided explicitly
+- **WHEN** `archive_path` and `change_id` are passed by `openspec-commit`
+- **THEN** the skill verifies that `<archive_path>` exists
+- **AND** reads `<archive_path>/proposal.md`
+- **AND** formats `<type>(<change_id>): <subject>`
+
+#### Scenario: Explicit archive path is missing
+- **WHEN** a supplied `archive_path` does not exist
+- **THEN** the skill stops before staging or committing
+
+#### Scenario: Archive path without a change id
+- **WHEN** `archive_path` is supplied without `change_id`
+- **THEN** the skill stops before staging and reports the invalid input
+
+#### Scenario: Change id supplied alone
+- **WHEN** the caller passes `change_id=add-export` and `paths=openspec/changes/add-export/` for an unarchived change
+- **THEN** the skill formats `<type>(add-export): <subject>`
+
+#### Scenario: Scope from a feature branch
+- **WHEN** no `change_id` is supplied and the current branch is `feature/add-export`
+- **THEN** the skill formats `<type>(add-export): <subject>`
+
+#### Scenario: Active change on another branch
+- **WHEN** no `change_id` is supplied, the current branch is `main`, and exactly one active change exists
+- **THEN** the skill formats the message without a scope and does not read that change's proposal
+
+### Requirement: A commit with no change id and no feature branch has no scope
+When no `change_id` is supplied and the current branch is not `feature/<name>`, the skill SHALL generate a Conventional Commits message without scope, derived from the staged diff.
+
+#### Scenario: Commit on the default branch
+- **WHEN** no `change_id` is supplied and the current branch is `main`
+- **THEN** the skill formats `<type>: <subject>` using the staged diff as context
+
+#### Scenario: Staged paths belong to a change
+- **WHEN** no `change_id` is supplied, the current branch is `main`, and the staged diff contains paths under `openspec/changes/add-export/`
+- **THEN** the skill formats `<type>: <subject>` without a scope
+
+### Requirement: The caller supplies the commit references
+The writer SHALL write the Issues and PRs its caller passes as `refs` in a single `Refs: ...` line before the attribution trailers, and no `Refs:` line without them. Deciding what the work directly addresses is the caller's responsibility: the writer MUST NOT add, look up, or infer a reference. A value that is neither `#N` nor an Issue or PR URL SHALL be omitted and reported without blocking the commit.
+
+#### Scenario: Only an Issue is passed
+- **WHEN** the caller passes `refs=#19` and the commit repository is verified
+- **THEN** the message includes `Refs: #19` and no guessed PR number
+
+#### Scenario: Issue and PR are passed
+- **WHEN** the caller passes Issue #19 and PR #20 of the verified commit repository
+- **THEN** the message includes `Refs: #19, #20` once before the unchanged attribution trailers
+
+#### Scenario: No references are passed
+- **WHEN** the caller passes no `refs` and the proposal mentions Issues #13 and #17
+- **THEN** the message has no `Refs:` line
+
+#### Scenario: A passed value is not a reference
+- **WHEN** the caller passes `refs=#19, the export ticket` and the commit repository is verified
+- **THEN** the message includes `Refs: #19`
+- **AND** the writer reports the omitted value and still commits
+
+#### Scenario: The fetch repository differs from the verified push destination
+- **WHEN** origin fetches from `upstream/project` and the verified push destination is `me/project`
+- **THEN** an Issue URL for `upstream/project` retains its full URL, even if it shares a number with a shortened local reference
+
+#### Scenario: The push destination is unverified
+- **WHEN** the writer has no verified commit repository and receives a full Issue or PR URL and a bare `#N`
+- **THEN** the writer preserves the full URL and reports the omission of `#N`

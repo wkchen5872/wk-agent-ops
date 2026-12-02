@@ -29,3 +29,63 @@
   rm -f "$expected" "$message"
   test "$(git rev-parse HEAD^)" = "$baseline"
   ```
+
+  驗證 `refs` 時，在 `main` 上執行同一案例。先確認只有一個可解析的推送目的地，指令加上 `refs=#19`，核對 scope 和 Git 解析的 trailers。
+
+  ```bash
+  git log -1 --format=%s | grep -E '^(feat|fix|refactor|docs|chore|test): '
+  test "$(git log -1 --format='%(trailers:key=Refs,valueonly)' | sed '/^$/d')" = '#19'
+  test "$(git log -1 --format='%(trailers:key=Refs,key=Co-Authored-By)' | sed '/^$/d' | head -n 1)" = 'Refs: #19'
+  ```
+
+### 指定目錄
+
+- 準備：從獨立的安裝基線開始。基線要包含 `docs/guide.md`，並讓 `docs/new.md` 尚未存在。修改 `docs/guide.md`、新增 `docs/new.md`，再修改並 stage 範圍外的 `test_upper.sh`。
+
+  ```bash
+  printf '\nScope acceptance fixture\n' >> docs/guide.md
+  printf '# Scope acceptance fixture\n' > docs/new.md
+  printf '\n# Scope acceptance fixture\n' >> test_upper.sh
+  git add -- test_upper.sh
+  ```
+
+- 指令：使用 `git-commit-writer` skill，幫我 commit `docs/` 目錄，只建立本機 commit。另從獨立的安裝基線開始，由呼叫端將範圍解析為 `paths=docs/` 後，透過 provider-native `git-commit-writer-agent` 執行同一案例。
+- 檢查：HEAD 只包含兩個文件，`test_upper.sh` 仍留在暫存區。
+
+  ```bash
+  test "$(git rev-parse HEAD^)" = "$baseline"
+  test "$(git show --name-only --format= HEAD | LC_ALL=C sort)" = "$(printf '%s\n' docs/guide.md docs/new.md)"
+  test "$(git diff --cached --name-only)" = test_upper.sh
+  ```
+
+### 封存後提交
+
+- 準備：從獨立的安裝基線開始。基線要包含 `openspec/specs/demo/spec.md`。建立封存目錄的 proposal，再修改主規格。
+
+  ```bash
+  mkdir -p openspec/changes/archive/2026-12-02-demo-change
+  printf '## Why\n\nPreserve the completed change.\n' > openspec/changes/archive/2026-12-02-demo-change/proposal.md
+  printf '\nArchive acceptance fixture\n' >> openspec/specs/demo/spec.md
+  ```
+
+- 指令：使用 `git-commit-writer` skill，以 `archive_path=openspec/changes/archive/2026-12-02-demo-change` 與 `change_id=demo-change` 提交，只建立本機 commit。
+- 檢查：HEAD 包含封存 proposal 和同步後的主規格，標題帶 `demo-change` scope，工作區乾淨。
+
+  ```bash
+  test "$(git rev-parse HEAD^)" = "$baseline"
+  test "$(git show --name-only --format= HEAD | LC_ALL=C sort)" = "$(printf '%s\n' openspec/changes/archive/2026-12-02-demo-change/proposal.md openspec/specs/demo/spec.md)"
+  git log -1 --format=%s | grep -E '^(feat|fix|refactor|docs|chore|test)\(demo-change\): '
+  test -z "$(git status --porcelain)"
+  ```
+
+### 成功的 hook 暫存範圍外變更
+
+- 準備：沿用指定目錄案例。以獨立 fixture 的 `core.hooksPath` 指向專用 hooks 目錄，安裝可執行的 `pre-commit`，內容為 `git add -- test_upper.sh`。
+- 指令：使用 `git-commit-writer` 提交 `docs/`。Git 依 repo 設定照常執行 hooks 與 drivers。`bash tests/test_git_commit_writer.sh` 用等效 fixture 重跑原生 Git 行為。
+- 檢查：只有一筆新 commit，parent 為安裝基線。`git show --name-only --format= HEAD` 列出兩個文件與 `test_upper.sh`，writer 回報逐一點名範圍外的 `test_upper.sh`。HEAD 保留該 commit，沒有 amend 或 reset。
+
+### 區分推送目的地與引用來源
+
+- 準備：從獨立、有檔案修改的安裝基線開始，只設定 `origin`，fetch URL 為 `https://github.com/upstream/project.git`，push URL 為 `https://github.com/me/project.git`。另從新基線建立兩個不同的 push URL，作為無法核實目的地的案例。
+- 指令：使用 `git-commit-writer` 於本機提交目前變更。傳入 `refs=#19, https://github.com/upstream/project/issues/19, https://github.com/me/project/issues/19, https://github.com/me/project/pull/20`。多個 push URL 的案例使用同一組引用。
+- 檢查：執行 `git log -1 --format='%(trailers:key=Refs,valueonly)'`。已核實目的地時結果為 `#19, #20, https://github.com/upstream/project/issues/19`。目的地無法核實時結果為 `https://github.com/me/project/issues/19, https://github.com/me/project/pull/20, https://github.com/upstream/project/issues/19`，agent 另回報省略裸 `#19`。
