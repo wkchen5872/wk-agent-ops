@@ -171,7 +171,7 @@ deny "$SVG" '既有實作待調整' "diagram is not labelled as pending implemen
 broken=""
 while read -r ref; do
   [[ -z "$ref" ]] && continue
-  [[ -e "$COMMON/docs/$ref" ]] || broken="$broken $ref"
+  [[ -e "$(dirname "$DOC")/$ref" ]] || broken="$broken $ref"
 done < <(grep -oE '\]\([^)#]+\.(md|svg)(#[^)]*)?\)' "$DOC" 2>/dev/null \
           | sed -E 's/^\]\(//; s/\)$//; s/#.*$//' | grep -vE '^https?://' | sort -u)
 [[ -z "$broken" ]] && ok "every relative link in the contract resolves" || bad "every relative link in the contract resolves (broken:$broken)"
@@ -878,7 +878,7 @@ deny "$DOC" '## Acceptance criteria' "integration guide holds no Issue layout"
 deny "$DOC" '- reviewed-head:' "integration guide holds no review layout"
 deny "$DOC" '### C-' "integration guide holds no acceptance cases"
 for t in 'Issue-first' 'Change-first' '.claude/skills/repo-issue/SKILL.md' '.agents/skills/repo-pr/SKILL.md' \
-         '](openspec-workflow.md)' '01 開立規格' '02 實作與發布' '03 Review 與修正交接' '04 封存與交付' \
+         '](../openspec-workflow.md)' '01 開立規格' '02 實作與發布' '03 Review 與修正交接' '04 封存與交付' \
          'repo-issue' 'repo-pr' 'change-design-review' 'change-impl-review' 'openspec-commit'; do
   want "$DOC" "$t" "integration guide covers '$t'"
 done
@@ -995,9 +995,11 @@ echo "SPT-10 root README follows the current post format (codex-trailers-r02/F-0
 for t in 'SESSION-ID' 'Posted-By' 'Checkpoint' '交件單作者欄位由 `handoff-author` 產生'; do
   deny "$ROOT/README.md" "$t" "README has no '$t'"
 done
-for t in '- OpenSpec change: <id>' '`- Refs #N`' '只有呼叫時' '`handoff-author` 已不再提供'; do
-  want "$ROOT/README.md" "$t" "README states '$t'"
+# The root README is an index since a6402c2; the formats live in the skill guides and AGENTS.md.
+for t in '- OpenSpec change: <id>' '`- Refs #N`'; do
+  want "$ROOT/docs/skills/repo-pr.md" "$t" "repo-pr guide states '$t'"
 done
+want "$ROOT/AGENTS.md" '`handoff-author` 已不再提供' "AGENTS states '\`handoff-author\` 已不再提供'"
 echo "SPT-8 Checkpoint folded into progress comments (4.1)"
 for s in "$ISSUE_SKILL" "$PR_SKILL"; do
   sed -n '/^description:/,/^[a-z]*:/p' "$s/SKILL.md" | grep -q 'Checkpoint' && bad "$(basename "$s") description names no Checkpoint" || ok "$(basename "$s") description names no Checkpoint"
@@ -1163,7 +1165,7 @@ scan_out="$(old_name_scan "$ROOT")"
 if [[ -z "$scan_out" ]]; then ok "no earlier entry name outside the allowlist"
 else bad "no earlier entry name outside the allowlist"; printf '%s\n' "$scan_out" | cut -c1-160 | sed 's/^/       /'; fi
 # Counterexample: a copy with one planted earlier name must be reported.
-CX="$TMPROOT/scan-cx"; mkdir -p "$CX/docs"
+CX="$TMPROOT/scan-cx"; mkdir -p "$CX/docs/repo-handoff"
 cp "$ROOT/README.md" "$CX/README.md"; printf 'Use `github-pr reply` to post.\n' > "$CX/docs/planted.md"
 cx_out="$(old_name_scan "$CX")"
 grep -qF 'docs/planted.md:1' <<<"$cx_out" && ok "a planted earlier name is reported (counterexample)" || bad "a planted earlier name is reported (counterexample)"
