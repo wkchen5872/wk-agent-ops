@@ -29,8 +29,8 @@ sources:
 
 ## 1. 架構圖與目錄結構
 
-![AI CLI 通知架構與延遲授權流程](../diagrams/notify-architecture.svg)
-*圖 1：AI CLI 通知系統整體架構與 30 秒延遲授權狀態機（[SVG 原稿](../diagrams/notify-architecture.svg)）。*
+![AI CLI 通知架構與延遲授權流程](diagrams/notify-architecture.svg)
+*圖 1：AI CLI 通知系統整體架構與 30 秒延遲授權狀態機（[SVG 原稿](diagrams/notify-architecture.svg)）。*
 
 <details>
 <summary>展開查看 Repo 原始碼與本機部署目錄對照</summary>

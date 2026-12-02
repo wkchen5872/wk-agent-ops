@@ -19,7 +19,7 @@ sources:
 
 - **單機範圍**：交件單與 hook 只存在於本機，預設不 `push`、不開 PR、不寫 GitHub。跨人協作請透過 GitHub PR（`repo-pr`、`change-impl-review`），詳見 [本機開發四階段流程](../workflow/local-development.md)。
 - **系統需求**：`git`、`jq`，以及所用宿主的 CLI（`xirp` 預設、`herdr` 或 `herdr-app` + `hc`；Pi 角色另需 `pi` CLI）。支援 Claude Code、Codex 與 Pi。
-- **流程圖稿**：[啟動流程圖（SVG）](../diagrams/agent-handoff-start.svg) · [交接迴圈圖（SVG）](../diagrams/agent-handoff-loop.svg) · [收尾清理圖（SVG）](../diagrams/agent-handoff-cleanup.svg)
+- **流程圖稿**：[啟動流程圖（SVG）](diagrams/agent-handoff-start.svg) · [交接迴圈圖（SVG）](diagrams/agent-handoff-loop.svg) · [收尾清理圖（SVG）](diagrams/agent-handoff-cleanup.svg)
 
 ---
 

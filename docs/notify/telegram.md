@@ -10,7 +10,7 @@ generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:15:00+08:00 }
 
 當 Claude Code、Codex、Antigravity CLI、Pi 或 Copilot CLI 完成任務、等待授權或輸入、或異常停止時，透過本機 Hook 或全域 Extension 發送 Telegram 通知。
 
-- 系統架構、資料流與 30 秒延遲授權原理見 [通知系統架構與整合原理](architecture.md)（[SVG 架構圖](../diagrams/notify-architecture.svg)）。
+- 系統架構、資料流與 30 秒延遲授權原理見 [通知系統架構與整合原理](architecture.md)（[SVG 架構圖](diagrams/notify-architecture.svg)）。
 
 ---
 

@@ -39,5 +39,5 @@ bash scripts/notify/telegram/update.sh status
 - [Provider hook 總覽](/docs/hooks/index.md)
 - [Telegram Notify 操作手冊](/docs/notify/telegram.md)
 - [Notify Hooks 架構手冊](/docs/notify/architecture.md)
-- [AI CLI 通知架構與延遲授權流程圖 (SVG)](/docs/diagrams/notify-architecture.svg)
+- [AI CLI 通知架構與延遲授權流程圖 (SVG)](/docs/notify/diagrams/notify-architecture.svg)
 - [OpenSpec、Git 與 Session 邊界](/docs/workflow/concepts.md)

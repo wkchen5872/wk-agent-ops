@@ -54,7 +54,7 @@ bash scripts/notify/telegram/update.sh fix-hooks
 - [Provider hook 總覽](/docs/hooks/index.md)
 - [Telegram Notify 操作手冊](/docs/notify/telegram.md)
 - [Notify Hooks 架構手冊](/docs/notify/architecture.md)
-- [AI CLI 通知架構與延遲授權流程圖 (SVG)](/docs/diagrams/notify-architecture.svg)
+- [AI CLI 通知架構與延遲授權流程圖 (SVG)](/docs/notify/diagrams/notify-architecture.svg)
 - [Agent Handoff 手冊](/docs/skills/agent-handoff.md)
 - [Workflow scripts](/scripts/workflow/README.md)
 - [Handoff scripts](/scripts/handoff/README.md)
