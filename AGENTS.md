@@ -307,8 +307,6 @@ scope 安裝，並為 Claude Code、Codex、Antigravity 建立連結。
 |---|---|---|
 | `node` | `stryker-mutation` | `mutant-survival-triage` |
 | `python` | `mutmut-mutation` | `mutant-survival-triage` |
-| `jvm` | `pitest-mutation` | `mutant-survival-triage` |
-| `dotnet` | `stryker-net-mutation` | `mutant-survival-triage` |
 
 `wk-agent-ops` 只維護 OpenSpec/TDD 整合、profile mapping、執行頻率、mutation
 score policy 與安全邊界；runner-specific 設定、執行與 survivor 分診交給

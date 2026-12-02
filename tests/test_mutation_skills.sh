@@ -24,7 +24,7 @@ for legacy in mutation-setup mutation-check; do
     && ok "legacy $legacy source removed" \
     || bad "legacy $legacy source removed"
 done
-for skill in stryker-mutation mutmut-mutation pitest-mutation stryker-net-mutation mutant-survival-triage; do
+for skill in stryker-mutation mutmut-mutation mutant-survival-triage; do
   contains "$DOC" "$skill" "playbook documents $skill"
 done
 for term in 'Five-step closed loop' missing-case weak-assertion equivalent-mutant unreachable flaky-killer baseline 'no regression' ratchet inconclusive; do
@@ -34,7 +34,6 @@ contains "$PROTO" 'Mutation Testing Playbook](mutation-testing.md)' "protocol ro
 contains "$DOC" 'The first valid run establishes a baseline' "playbook defines score baseline"
 forbids "$PROTO" '/mutation-check' "protocol drops legacy slash command"
 contains "$ROOT/docs/architecture.md" 'testland/qa' "architecture records third-party boundary"
-contains "$ROOT/docs/skills/template-profiles.md" 'stryker-net-mutation' "profile guide lists language mapping"
 contains "$ROOT/AGENTS.md" 'testland/qa mutation runner + survivor triage' "AGENTS documents current skills"
 
 SCRATCH="$(mktemp -d)"
@@ -97,19 +96,17 @@ assert_profile() {
 
 assert_profile node stryker-mutation
 assert_profile python mutmut-mutation
-assert_profile jvm pitest-mutation
-assert_profile dotnet stryker-net-mutation
 
 # Multiple profiles use one command, one runner per language, and one triage.
 target="$(new_target)"
 output="$SCRATCH/multi.out"
 : > "$SCRATCH/npx-args"
-if run_with_fake_npx "$target" "$output" python node jvm dotnet; then
+if run_with_fake_npx "$target" "$output" python node; then
   ok "multiple profiles install"
 else
   bad "multiple profiles install"
 fi
-for runner in stryker-mutation mutmut-mutation pitest-mutation stryker-net-mutation; do
+for runner in stryker-mutation mutmut-mutation; do
   count_token "$SCRATCH/npx-args" "--skill $runner" 1 "multi-profile installs $runner once"
 done
 count_token "$SCRATCH/npx-args" '--skill mutant-survival-triage' 1 "multi-profile installs triage once"
@@ -131,16 +128,21 @@ cmp -s "$PROTO" "$target/docs/agent-protocol.md" \
   && ok "protocol propagates as managed doc" \
   || bad "protocol propagates as managed doc"
 
-# Unknown profiles fail before any third-party call.
-target="$(new_target)"
-output="$SCRATCH/unknown.out"
-rm -f "$SCRATCH/npx-args" "$SCRATCH/npx-cwd"
-if run_with_fake_npx "$target" "$output" ruby; then
-  bad "unknown profile fails"
-else
-  ok "unknown profile fails"
-fi
-[[ ! -e "$SCRATCH/npx-args" ]] && ok "unknown profile skips npx" || bad "unknown profile skips npx"
+# Unsupported profiles fail before changing the target or calling npx.
+for profile in ruby jvm dotnet; do
+  target="$(new_target)"
+  output="$SCRATCH/unknown-$profile.out"
+  rm -f "$SCRATCH/npx-args" "$SCRATCH/npx-cwd"
+  if run_with_fake_npx "$target" "$output" "$profile"; then
+    bad "$profile is rejected"
+  else
+    ok "$profile is rejected"
+  fi
+  contains "$output" "Unknown profile: '$profile'" "$profile reports an unknown profile"
+  contains "$output" 'Available profiles: node python' "$profile lists supported profiles"
+  [[ ! -e "$target/AGENTS.md" && ! -e "$SCRATCH/npx-args" ]] \
+    && ok "$profile stops before install" || bad "$profile stops before install"
+done
 
 # A missing npx and a failed skills CLI both return non-zero with replayable guidance.
 target="$(new_target)"

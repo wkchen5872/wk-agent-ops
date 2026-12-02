@@ -59,7 +59,7 @@ cd /path/to/your-project
 # 僅安裝通用套件（skills、rules、commands、Codex agents 與共用規範）
 bash /path/to/wk-agent-ops/scripts/skills/install.sh
 
-# 搭配語言 Profile（支援 python、node、jvm、dotnet，可複選）
+# 搭配語言 Profile（支援 python、node，可複選）
 bash /path/to/wk-agent-ops/scripts/skills/install.sh python
 bash /path/to/wk-agent-ops/scripts/skills/install.sh python node
 ```

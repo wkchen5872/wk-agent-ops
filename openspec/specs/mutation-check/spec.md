@@ -7,7 +7,7 @@
 ## Requirements
 
 ### Requirement: 每個語言使用一個第三方 runner 與共用 triage
-系統 SHALL 依已選語言 profile 使用 `testland/qa` 的一個 mutation runner，並同時提供 `mutant-survival-triage`。對應 MUST 為：Node 使用 `stryker-mutation`、Python 使用 `mutmut-mutation`、JVM 使用 `pitest-mutation`、.NET 使用 `stryker-net-mutation`。這些 skills MUST 可由 Claude Code、Codex 與 Antigravity 在 project scope 使用。
+系統 SHALL 依已選語言 profile 使用 `testland/qa` 的一個 mutation runner，並同時提供 `mutant-survival-triage`。對應 MUST 為：Node 使用 `stryker-mutation`、Python 使用 `mutmut-mutation`。這些 skills MUST 可由 Claude Code、Codex 與 Antigravity 在 project scope 使用。
 
 #### Scenario: 安裝單一語言 profile
 - **WHEN** 使用者安裝一個支援的語言 profile

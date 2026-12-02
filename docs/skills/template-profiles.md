@@ -8,7 +8,7 @@ generated: { by: Codex/gpt-6.2-sol, at: 2026-12-02T19:01:20+08:00 }
 
 # Template Profiles 與安裝架構
 
-`template/` 採用 **Profile 分層目錄設計**。安裝至目標專案時，`common` 為必裝基礎；語言專屬 Profile（`python`、`node`、`jvm`、`dotnet`）則依需求選裝。
+`template/` 採用 **Profile 分層目錄設計**。安裝至目標專案時，`common` 為必裝基礎；語言專屬 Profile（`python`、`node`）則依需求選裝。
 
 ---
 
@@ -30,11 +30,9 @@ template/
 ├── python/                       ← 選裝：Python 專案
 │   ├── .claude/rules/            → Python 專屬規則
 │   └── hooks/pre-commit          → .git/hooks/pre-commit (chmod +x)
-├── node/                         ← 選裝：Node.js 專案
-│   ├── .claude/rules/            → Node.js 專屬規則
-│   └── hooks/pre-commit          → .git/hooks/pre-commit (chmod +x)
-├── jvm/                          ← 選裝：Java / Kotlin 專案
-└── dotnet/                       ← 選裝：.NET 專案
+└── node/                         ← 選裝：Node.js 專案
+    ├── .claude/rules/            → Node.js 專屬規則
+    └── hooks/pre-commit          → .git/hooks/pre-commit (chmod +x)
 ```
 
 ---
@@ -50,8 +48,6 @@ bash /path/to/wk-agent-ops/scripts/skills/install.sh
 # 安裝 common + 單一語言 Profile
 bash /path/to/wk-agent-ops/scripts/skills/install.sh python
 bash /path/to/wk-agent-ops/scripts/skills/install.sh node
-bash /path/to/wk-agent-ops/scripts/skills/install.sh jvm
-bash /path/to/wk-agent-ops/scripts/skills/install.sh dotnet
 
 # 同時安裝多個 Profile，或明確指定目標目錄
 bash /path/to/wk-agent-ops/scripts/skills/install.sh python node
@@ -65,8 +61,6 @@ bash /path/to/wk-agent-ops/scripts/skills/install.sh --target /path/to/project p
 |---|---|
 | `node` | `stryker-mutation` |
 | `python` | `mutmut-mutation` |
-| `jvm` | `pitest-mutation` |
-| `dotnet` | `stryker-net-mutation` |
 
 ---
 

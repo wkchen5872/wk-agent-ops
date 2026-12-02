@@ -71,9 +71,7 @@ wk-agent-ops/
 │   │   │                         architecture/conventions starters (seed)
 │   │   └── work-items/        ← AGENTS.md Work Item convention (managed; no WI-* records)
 │   ├── python/                ← Python-specific: pytest hook, style guide
-│   ├── node/                  ← Node-specific: npm test hook
-│   ├── jvm/                   ← Java/Kotlin profile; PIT mutation skill selection
-│   └── dotnet/                ← .NET profile; Stryker.NET mutation skill selection
+│   └── node/                  ← Node-specific: npm test hook
 │
 ├── scripts/
 │   ├── handoff/               ← Multi-agent handoff loop (start, role, finish, cleanup, doctor, route, lib)

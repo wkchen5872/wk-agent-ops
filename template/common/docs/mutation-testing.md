@@ -26,8 +26,6 @@ use global scope or copy mode.
 |---|---|---|---|
 | `node` | JavaScript / TypeScript | `stryker-mutation` | `mutant-survival-triage` |
 | `python` | Python | `mutmut-mutation` | `mutant-survival-triage` |
-| `jvm` | Java / Kotlin | `pitest-mutation` | `mutant-survival-triage` |
-| `dotnet` | .NET | `stryker-net-mutation` | `mutant-survival-triage` |
 
 Common-only installation does not guess a language and installs no mutation
 skills. If automatic installation fails, the installer prints the exact
@@ -125,5 +123,3 @@ transferred.
 [3] [StrykerJS documentation](https://stryker-mutator.io/docs/stryker-js/introduction/)
 [4] [StrykerJS incremental mode](https://stryker-mutator.io/docs/stryker-js/incremental/)
 [5] [mutmut documentation](https://mutmut.readthedocs.io/en/latest/)
-[6] [PIT mutation testing](https://pitest.org/)
-[7] [Stryker.NET documentation](https://stryker-mutator.io/docs/stryker-net/introduction/)

@@ -14,7 +14,7 @@ Defines the CLI interface and runtime behaviours of `install.sh` — the script 
 - **THEN** `common/` 內容複製到目標專案，語言 profile 內容與 mutation skills 不被安裝
 
 ### Requirement: profile 參數選擇安裝內容
-`install.sh` SHALL 透過位置參數接受要額外安裝的 `python`、`node`、`jvm` 或 `dotnet` profile。
+`install.sh` SHALL 透過位置參數接受要額外安裝的 `python` 或 `node` profile。
 
 #### Scenario: 指定單一 profile
 - **WHEN** `bash install.sh python`
@@ -24,17 +24,9 @@ Defines the CLI interface and runtime behaviours of `install.sh` — the script 
 - **WHEN** `bash install.sh python node`
 - **THEN** `common/` + `python/` + `node/` 內容皆安裝，並選擇兩個語言 runner 與一個共用 triage
 
-#### Scenario: 指定 JVM profile
-- **WHEN** `bash install.sh jvm`
-- **THEN** `common/` + `jvm/` 內容皆安裝，並選擇 PIT 對應的第三方 mutation skills
-
-#### Scenario: 指定 .NET profile
-- **WHEN** `bash install.sh dotnet`
-- **THEN** `common/` + `dotnet/` 內容皆安裝，並選擇 Stryker.NET 對應的第三方 mutation skills
-
 #### Scenario: 未知 profile 名稱
 - **WHEN** `bash install.sh ruby`
-- **THEN** 印出錯誤訊息，列出可用 profile，exit code 非零，且不呼叫 third-party installer
+- **THEN** 印出錯誤訊息，列出可用 profile，exit code 非零，且在寫入目標專案或呼叫 third-party installer 前停止
 
 ### Requirement: skills 複製到兩個目的地
 `common/skills/` 中由 wk-agent-ops 維護的 skills SHALL 同時複製到 `.claude/skills/` 和 `.agents/skills/`。第三方 mutation skills MUST NOT 放入或由 `common/skills/` 複製，必須經 skills CLI 以 project-local canonical install 與 Provider links 管理。
@@ -52,7 +44,7 @@ Defines the CLI interface and runtime behaviours of `install.sh` — the script 
 - **THEN** installer 逐項依下列舊版清理路徑條件移除可清理的目標，並保留其他 skill 目錄
 
 ### Requirement: 語言 profile 自動安裝第三方 mutation skills
-當使用者選擇 `node`、`python`、`jvm` 或 `dotnet` profile 時，installer SHALL 在 target repository 以 skills CLI 的 project scope，一次安裝對應 `testland/qa` runner 與去重後的 `mutant-survival-triage`，並選擇 Claude Code、Codex 與 Antigravity。installer MUST 保持預設 link mode，MUST NOT 使用 global scope 或 copy mode，也 MUST NOT 修改目標專案的 application manifest、lockfile 或 mutation runner 設定。
+當使用者選擇 `node` 或 `python` profile 時，installer SHALL 在 target repository 以 skills CLI 的 project scope，一次安裝對應 `testland/qa` runner 與去重後的 `mutant-survival-triage`，並選擇 Claude Code、Codex 與 Antigravity。installer MUST 保持預設 link mode，MUST NOT 使用 global scope 或 copy mode，也 MUST NOT 修改目標專案的 application manifest、lockfile 或 mutation runner 設定。
 
 #### Scenario: 安裝 node profile
 - **WHEN** 使用者執行 `bash install.sh node`

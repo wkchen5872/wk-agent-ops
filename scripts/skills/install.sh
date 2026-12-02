@@ -11,14 +11,11 @@
 #   (none)   — common only (language-agnostic skills, rules, workflows)
 #   python   — common + Python coding style rules + pre-commit hook
 #   node     — common + Node.js coding style rules + pre-commit hook
-#   jvm      — common + Java/Kotlin mutation testing skills
-#   dotnet   — common + .NET mutation testing skills
 #
 # Examples:
 #   bash install.sh                  # common only
 #   bash install.sh python           # common + python
 #   bash install.sh python node      # common + python + node
-#   bash install.sh jvm dotnet       # common + JVM + .NET
 
 set -euo pipefail
 
@@ -91,8 +88,6 @@ for profile in "${PROFILES[@]+"${PROFILES[@]}"}"; do
   case "$profile" in
     node) add_mutation_skill "stryker-mutation" ;;
     python) add_mutation_skill "mutmut-mutation" ;;
-    jvm) add_mutation_skill "pitest-mutation" ;;
-    dotnet) add_mutation_skill "stryker-net-mutation" ;;
   esac
 done
 if [[ ${#MUTATION_SKILLS[@]} -gt 0 ]]; then
