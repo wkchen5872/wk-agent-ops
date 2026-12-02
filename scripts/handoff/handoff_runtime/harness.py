@@ -9,15 +9,10 @@ import re
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
-from . import HandoffError, pi
-from .jsonvalues import json_values
+from . import HandoffError, kvfile
+from .jsonvalues import items, json_values
 from .kvfile import KV
-from .model import HOST_NAMES, RoleTemplate, check_line, legacy_delivery_check
-
-
-def _items(v: object) -> list:
-    """jq's .[]? : an array's elements or an object's values; nothing for anything else."""
-    return v if isinstance(v, list) else list(v.values()) if isinstance(v, dict) else []
+from .model import HOST_NAMES, Role, RoleTemplate, check_line, legacy_delivery_check
 
 
 def hook_registered(path: str) -> bool:
@@ -33,7 +28,7 @@ def hook_registered(path: str) -> bool:
         stop = v.get("hooks") if isinstance(v, dict) else None
         stop = stop.get("Stop") if isinstance(stop, dict) else None
         found = False
-        for h in (h for e in _items(stop) if isinstance(e, dict) for h in _items(e.get("hooks"))):
+        for h in (h for e in items(stop) if isinstance(e, dict) for h in items(e.get("hooks"))):
             if h is not None and not isinstance(h, dict):
                 return False
             c = h.get("command") if h is not None else None
@@ -72,6 +67,11 @@ class Harness:
     def check_trigger(self, roles: str) -> List[str]:
         """handoff-doctor's lines for what hands off when the agent stops."""
         return []
+
+    def owned_file(self, loop: KV, sec: str, worktree: str) -> Optional[str]:
+        """A file in worktree that the loop wrote for the role of template section sec and still holds what the loop
+        wrote, so cleanup removes it with the loop; None when there is none."""
+        return None
 
     def check_role(self, t: RoleTemplate, role: str, main: str) -> List[str]:
         """handoff-doctor's lines for a role whose template passed parse_template."""
@@ -114,16 +114,20 @@ class Pi(Harness):
     def argv(self, t: RoleTemplate, name: str) -> List[str]:
         return ["pi", "--provider", t.provider, "--model", t.model, "--thinking", t.effort]
 
+    # pi is imported where it is used: it runs git and pi, and prompts imports this module without them.
     def check_template(self, t: RoleTemplate, sec: str) -> None:
+        from . import pi
         pi.check_template(t, sec)
 
     def check_trigger(self, roles: str) -> List[str]:
+        from . import pi
         if os.path.isfile(pi.extension()):
             return [check_line("ok", "harness", "%s: Pi trigger %s installed" % (roles, pi.extension()))]
         return [check_line("fail", "harness", "%s: the Pi handoff trigger %s is not installed; run scripts/handoff/install.sh" % (roles, pi.extension()))]
 
     def check_role(self, t: RoleTemplate, role: str, main: str) -> List[str]:
         """The model, credential, billing and trust."""
+        from . import pi
         if not pi.repo_trusted(main):
             return [check_line("fail", "role", "%s: Pi does not trust %s yet; open Pi in that directory and run /trust" % (role, main))]
         try:
@@ -132,6 +136,11 @@ class Pi(Harness):
             return [check_line("fail", "role", str(e))]
         return [check_line("ok", "role", "%s: pi %s/%s at %s verified" % (role, t.provider, t.model, t.effort))] + (
             [check_line("warn", "role", warning)] if warning else [])
+
+    def owned_file(self, loop: KV, sec: str, worktree: str) -> Optional[str]:
+        """The .pi/settings.json the loop wrote for the role."""
+        from . import pi
+        return pi.settings_owned(loop, sec, worktree)
 
 
 HARNESSES: Dict[str, Harness] = {h.name: h for h in (Claude(), Codex(), Pi())}
@@ -202,3 +211,30 @@ def parse_template(kv: KV, sec: str) -> RoleTemplate:
     if (sec.startswith("review") or sec.startswith("finish")) and t.worktree not in ("", "shared", "new"):
         raise HandoffError("%s worktree must be shared or new, got '%s'" % (sec, t.worktree))
     return t
+
+
+def owned_files(loop_path: str, worktree: str) -> Optional[str]:
+    """The first file in worktree a role's harness owns (Harness.owned_file), across the roles of loop.yaml."""
+    loop = kvfile.load(loop_path)
+    for r in Role:
+        h = HARNESSES.get(loop.value(r.template_section + ".harness"))
+        f = h.owned_file(loop, r.template_section, worktree) if h else None
+        if f:
+            return f
+    return None
+
+
+def cleanup_files(loop_path: str, worktree: str) -> None:
+    """Remove the file owned_files names, and its directory once empty."""
+    f = owned_files(loop_path, worktree)
+    if f is None:
+        return
+    try:
+        os.remove(f)
+    except OSError:
+        pass
+    try:
+        os.rmdir(os.path.dirname(f))
+    except OSError:
+        pass
+    print("Removed " + f)

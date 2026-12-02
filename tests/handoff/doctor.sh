@@ -90,5 +90,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   pi_trust_in() { (HOME="$PTH" PATH="${PF_PATH:-$PATH}" bash "$ROOT/scripts/handoff/handoff-pi-trust" "$PT-wt" </dev/null); }
   pi_trust_in >/dev/null 2>&1; check "handoff-pi-trust trusts the handoff worktree when Python is usable"
   py_row "handoff-pi-trust on a handoff worktree it would trust" 1 : pi_trust_in
+  # handoff-cleanup gives the explanation on stderr (its stdout is dropped here) and touches nothing.
+  cleanup_in() { (cd "$D" && PATH="${PF_PATH:-$PATH}" bash "$ROOT/scripts/handoff/handoff-cleanup" add-export --yes </dev/null 2>&1 >/dev/null); }
+  cleanup_python() { grep -q '^handoff-cleanup: Python 3\.9 or later is required' <<<"$2" && { [[ "$1" != 3.8 ]] || grep -qF 3.8.18 <<<"$2"; }; }
+  py_row "handoff-cleanup prints on stderr that it needs Python 3.9 or later and" 1 cleanup_python cleanup_in
 
 finish_section doctor

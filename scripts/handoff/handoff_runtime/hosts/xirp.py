@@ -27,3 +27,8 @@ def check(kv: KV, templates: Dict[str, RoleTemplate], roles: str, main: str) -> 
     if project:
         return [check_line("ok", "host", "%s: xirp project %s for %s" % (roles, project, main))]
     return [check_line("fail", "host", "%s: no Xirp project is registered for %s (xirp project add %s)" % (roles, main, main))]
+
+
+def close(loop_dir: str, role: str, session: str) -> bool:
+    """Delete the role's session."""
+    return proc.run(["xirp", "session", "delete", session, "--yes"]).returncode == 0

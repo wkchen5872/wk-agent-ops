@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Optional, Tuple
 
 from . import HandoffError, git, kvfile, proc
 from .jsonvalues import alt_empty, jq_text, json_values
+from .model import loop_key_of
 
 if TYPE_CHECKING:
     from .model import RoleTemplate
@@ -137,3 +138,25 @@ def check_template(t: RoleTemplate, sec: str) -> None:
         raise HandoffError("%s template effort must be one of %s for Pi, got '%s'" % (sec, ", ".join(EFFORTS), t.effort))
     if "/" in t.model:
         raise HandoffError("%s template model must be the model ID without a provider/ prefix, got '%s'" % (sec, t.model))
+
+
+def settings(provider: str, model: str, effort: str) -> dict:
+    """What .pi/settings.json holds for a Pi role."""
+    return {"defaultProvider": provider, "defaultModel": model, "defaultThinkingLevel": effort}
+
+
+def settings_owned(loop: kvfile.KV, sec: str, worktree: str) -> Optional[str]:
+    """worktree's .pi/settings.json when loop.yaml records it as written for the role of template section sec and it
+    still holds what the loop wrote; a file that existed before the loop is never recorded."""
+    f = worktree + "/.pi/settings.json"
+    if loop.value(sec + ".harness") != "pi" or loop.value(loop_key_of(sec) + ".pi_settings") != f:
+        return None
+    if not os.path.isfile(f) or git.tracked(worktree, ".pi/settings.json"):
+        return None
+    try:
+        with open(f, encoding="utf-8", errors="surrogateescape") as fh:
+            values, ok = json_values(fh.read())
+    except OSError:
+        return None
+    want = settings(loop.value(sec + ".provider"), loop.value(sec + ".model"), loop.value(sec + ".effort"))
+    return f if ok and values == [want] else None

@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import os
 import shutil
-from typing import Dict, List
+import sys
+from typing import Dict, List, Optional
 
-from .. import proc
-from ..jsonvalues import json_values
+from .. import kvfile, proc
+from ..jsonvalues import json_values, raw_field
 from ..kvfile import KV
 from ..model import RoleTemplate, check_line, loop_key_of, role_of
 
@@ -58,3 +59,36 @@ def integration_lines(templates: Dict[str, RoleTemplate], harness: str) -> List[
     if any(l.startswith(harness + ": ") and "not installed" not in l for l in status):
         return [check_line("ok", "harness", "%s: herdr %s integration installed" % (rs, harness))]
     return [check_line("warn", "harness", "%s: herdr's %s integration is not installed (herdr integration install %s); herdr cannot report the native session ID" % (rs, harness, harness))]
+
+
+def _call(session: str, *args: str):
+    """herdr --session <session> <args>: its JSON answer (stdout on success, stderr on error) and exit code."""
+    return proc.run(["herdr", "--session", session] + list(args), merge_stderr=True)
+
+
+def close_target(loop_dir: str, role: str) -> Optional[str]:
+    """What cleanup closes for a herdr role: "workspace <id>" when this loop opened the workspace, otherwise only
+    "tab <id>"; None when the loop opened no tab for the role."""
+    kv = kvfile.load(loop_dir + "/loop.yaml")
+    tab = kv.value(role + ".herdr_tab")
+    if not tab:
+        return None
+    ws = tab.split(":", 1)[0]
+    return ("workspace " + ws) if (" %s " % ws) in (" %s " % kv.value("herdr.workspaces")) else ("tab " + tab)
+
+
+def close(loop_dir: str, role: str, session: str) -> bool:
+    """Close close_target; closing it ends the agents in it. True only when herdr confirms the close or reports the
+    target gone (closed earlier), so cleanup can stop otherwise."""
+    t = close_target(loop_dir, role)
+    if t is None:
+        return True
+    kind, ident = t.split(" ", 1)
+    r = _call(kvfile.load(loop_dir + "/loop.yaml").value(role + ".herdr_session") or "default", kind, "close", ident)
+    if r.returncode == 0:
+        return True
+    code = raw_field(r.stdout, "error", "code")
+    if code == kind + "_not_found":
+        return True
+    print("herdr could not close %s: %s" % (t, code or "no answer"), file=sys.stderr)
+    return False

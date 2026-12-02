@@ -43,3 +43,8 @@ def find_loop_dir(change: str, d: Optional[str] = None) -> Optional[str]:
         if impl and os.path.isfile(impl + rel):
             return impl + "/.agent-handoff/" + change
     return None
+
+
+def clean(d: str) -> bool:
+    """git status --porcelain prints nothing (also when git fails, as the bash runtime read it)."""
+    return proc.run(["git", "-C", d, "status", "--porcelain"]).stdout == ""

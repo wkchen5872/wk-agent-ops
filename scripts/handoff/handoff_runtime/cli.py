@@ -5,10 +5,10 @@ import sys
 from typing import Callable, Dict, List
 
 from . import HandoffError
-from .commands import doctor, pi_trust
+from .commands import cleanup, doctor, pi_trust
 
 # Command name (handoff-<name>) to its main(args) -> exit code.
-COMMANDS: Dict[str, Callable[[List[str]], int]] = {"doctor": doctor.main, "pi-trust": pi_trust.main}
+COMMANDS: Dict[str, Callable[[List[str]], int]] = {"cleanup": cleanup.main, "doctor": doctor.main, "pi-trust": pi_trust.main}
 
 
 def main(argv: List[str]) -> int:
@@ -17,6 +17,8 @@ def main(argv: List[str]) -> int:
     if run is None:
         print('handoff: unknown command "%s"' % cmd, file=sys.stderr)
         return 1
+    # Line by line, so stdout keeps its order with stderr and with the output of the CLIs a command passes on.
+    sys.stdout.reconfigure(line_buffering=True)
     try:
         return run(argv[1:])
     except HandoffError as e:
