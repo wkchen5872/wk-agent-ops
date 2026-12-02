@@ -4,7 +4,7 @@
 
 ## 案例索引
 
-- [change-impl-review](change-impl-review.md) 的封存首審、指定 PR 與複審證據
+- [change-impl-review](change-impl-review.md) 的對話首審、指定 PR、交接迴圈與複審證據
 - [git-commit-writer](git-commit-writer.md) 的提交範圍
 - [repo-issue](repo-issue.md) 的 Issue 協作
 - [repo-pr](repo-pr.md) 的 PR 協作

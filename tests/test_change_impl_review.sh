@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Verifies the change-impl-review skill's structure and installation: its frontmatter, the review-common block
-# shared byte for byte with change-design-review, the review-identity block, its references, its diagram and
+# Verifies the change-impl-review skill's structure and installation: its frontmatter,
+# the review-identity block, its references, its diagram and
 # the installer's handling of the earlier change-review skill.
 # Maps to openspec/changes/split-change-review specs change-impl-review and change-review.
 #
@@ -11,8 +11,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COMMON="$ROOT/template/common"
 DIR="$COMMON/skills/change-impl-review"
 SKILL="$DIR/SKILL.md"
-DESIGN="$COMMON/skills/change-design-review/SKILL.md"
-PR_SKILL="$COMMON/skills/repo-pr/SKILL.md"
+PR_REPLY="$COMMON/skills/repo-pr/references/reply.md"
 EXAMPLES="$DIR/references/examples.md"
 SVG="$DIR/references/implementation-review-flow.svg"
 fail=0
@@ -22,15 +21,12 @@ has() { grep -Fq -- "$2" "$1" 2>/dev/null; }
 want() { if has "$1" "$2"; then ok "$3"; else bad "$3"; fi; }
 block() { awk -v s="<!-- $2:start" -v e="<!-- $2:end" 'index($0,s){f=1} f; index($0,e){f=0}' "$1" 2>/dev/null; }
 
-echo "3.1 skill and shared blocks"
+echo "3.1 skill and review identity"
 [[ -f "$SKILL" ]] && ok "skill source exists" || bad "skill source exists"
 grep -qE '^name: change-impl-review$' "$SKILL" 2>/dev/null && ok "frontmatter name is change-impl-review" || bad "frontmatter name is change-impl-review"
 grep -qE '^description:' "$SKILL" 2>/dev/null && ok "skill has a description" || bad "skill has a description"
-common="$(block "$SKILL" review-common)"
-[[ -n "$common" ]] && diff <(printf '%s\n' "$common") <(block "$DESIGN" review-common) >/dev/null \
-  && ok "review-common block is identical to change-design-review's" || bad "review-common block is identical to change-design-review's"
 rid="$(block "$SKILL" review-identity | sed 1d)"
-[[ -n "$rid" ]] && diff <(printf '%s\n' "$rid") <(block "$PR_SKILL" review-identity | sed 1d) >/dev/null \
+[[ -n "$rid" ]] && diff <(printf '%s\n' "$rid") <(block "$PR_REPLY" review-identity | sed 1d) >/dev/null \
   && ok "review-identity block body is identical to repo-pr's" || bad "review-identity block body is identical to repo-pr's"
 
 echo "references"

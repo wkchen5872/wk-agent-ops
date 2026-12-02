@@ -4,6 +4,41 @@
 審查回覆相同，結尾是審查者的 trailer；發布到指定的 PR、存到指定的目錄，或只在回覆中交付，內容都一樣。
 發布到 PR 時一律以 `repo-pr reply` 新增留言並回讀，不修改 PR 正文。
 
+## 乾淨 commit 首審，在對話交付
+
+指令「實作審查 add-export 的 commit `a3f1c2e`，報告只在對話回覆」。
+
+```markdown
+## Review
+
+add-export 已封存。受審 checkout 在指定 commit 且工作區乾淨。
+
+- reviewed-head: a3f1c2e
+- review-id: rev-s01-r01
+- phase: implementation
+- result: pass
+
+### 尚待最後驗收
+
+無。
+
+## Verification
+
+- 完成度檢查對照同一 commit 的封存規格、任務、匯出程式與測試。
+- 必要測試 `pytest tests/test_export.py` 通過。
+- 實跑匯出指令得到規格要求的 CSV。測試空資料時只有表頭。
+- 故障注入確認寫入失敗會保留原檔。
+- 在暫存副本改回舊程式，新測試失敗並指出缺少表頭。
+- CLI 與排程兩個呼叫端均可處理空資料。選用品質 Skill 未執行。
+
+## Next actions
+
+實作審查通過。封存後的交付由使用者決定。報告在本對話交付。
+
+Co-Authored-By: Codex <noreply@openai.com>
+AI-Assisted-By: GPT-6.2 Sol
+```
+
 ## 交接迴圈輪次 pass：列出尚待最後驗收的 task
 
 指令：交接迴圈第 2 輪，受審 commit `c4d5e6f`，報告存到 `.agent-handoff/add-export/reviews/`，上一輪報告

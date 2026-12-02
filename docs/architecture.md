@@ -3,7 +3,7 @@ type: Architecture
 title: wk-agent-ops Architecture Guide
 description: Template propagation, provider entrypoints, and repository module boundaries.
 tags: [architecture, agents, distribution]
-generated: { by: codex/GPT-6, at: 2026-12-01T23:26:56+08:00 }
+generated: { by: codex/gpt-6.2-sol, at: "2026-12-02T22:48:18+08:00" }
 sources:
   - id: delivery-policy
     resource: /docs/openspec-workflow.md
@@ -132,7 +132,9 @@ branch 完成。每個 Worktree 同一時間只能有一個 active writer，跨 
   the Issue or PR formats (正文、Next actions、References／Dependencies 與署名 trailer，
   共用外框相同) and the write-time checks (full repository target, operation,
   authorization, readback); `repo-pr`, `change-design-review` and `change-impl-review` hold identical
-  review-identity rules, and the two review skills share one identical `review-common` block.
+  review-identity rules. Design review describes its inputs and delivery in its main file.
+  Implementation review loads version and delivery procedures when the request calls for them
+  and uses its checklist for acceptance and verdicts.
   Issue close and PR close each change only their selected target. GitHub calls use an available gh or GitHub MCP. Only `repo-pr create`
   commits and pushes — scoped to its own work, without force or hook bypass; every other
   operation leaves Git alone. Git owns commit, push, and authentication; there is no custom

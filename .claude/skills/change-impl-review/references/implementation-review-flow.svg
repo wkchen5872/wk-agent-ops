@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1240" height="2705" viewBox="0 0 1240 2705" role="img" aria-labelledby="title desc">
   <title id="title">實作審查流程</title>
-  <desc id="desc">先固定受審版本。進行中的 Change 調用 openspec-verify-change。已封存的 Change 讀取同版 archive 並核對實作。完成度或必要測試未通過即提早結束。複審按實際內容比較決定能沿用哪些證據，逐版要求的檢查在本版執行。Agent 指示有變動時，用新 session 實跑受影響情境。依指定去向交付。迴圈外指定 PR 時審其 head 並寫回。迴圈內不使用 PR。pass 時列出尚待最後驗收的 task，由使用者進行驗收。</desc>
+  <desc id="desc">依請求固定版本。乾淨 commit 首審使用主檔和 checklist。交接迴圈、指定 PR 或工作區快照各有版本程序。PR head 與 expected-head 不符時只回覆呼叫者，停止檢查。固定版本後，複審讀取證據比較規則。依序核對完成度、必要測試與五種手法，前兩關未過即結束。完成報告後才按指定去向讀取交付程序。迴圈用交件單，沒有指定去向時在對話回覆。</desc>
   <defs>
     <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#647a94" /></marker>
     <marker id="arrowr" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#a04848" /></marker>
@@ -14,8 +14,8 @@
     <circle cx="126" cy="206" r="23" fill="#dce7f2" />
     <text x="114.8" y="213" font-size="20" fill="#294761" font-weight="600">01</text>
     <text x="194" y="212" font-size="26" fill="#19344c" font-weight="650">找到 Change，讀取指定的來源</text>
-    <text x="194" y="248" font-size="20" fill="#42556d" font-weight="400">依指定的 Change 與 commit 讀取內容，不自行查找 PR</text>
-    <text x="194" y="277" font-size="20" fill="#42556d" font-weight="400">只有迴圈外才讀取指定的 PR</text>
+    <text x="194" y="248" font-size="20" fill="#42556d" font-weight="400">指定 Change 時直接採用</text>
+    <text x="194" y="277" font-size="20" fill="#42556d" font-weight="400">乾淨 commit 首審使用主檔和 checklist</text>
     <text x="194" y="306" font-size="20" fill="#42556d" font-weight="400">未指定 Change：只有一個進行中的 change 或分支同名時直接使用</text>
     <text x="194" y="335" font-size="20" fill="#42556d" font-weight="400">無法確定是哪一個：停下來詢問</text>
     <path d="M 530.0 361 V 392" fill="none" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)" />
@@ -23,13 +23,14 @@
     <circle cx="126" cy="440" r="23" fill="#dce7f2" />
     <text x="114.8" y="447" font-size="20" fill="#294761" font-weight="600">02</text>
     <text x="194" y="446" font-size="26" fill="#19344c" font-weight="650">固定受審版本</text>
-    <text x="194" y="482" font-size="20" fill="#42556d" font-weight="400">迴圈內：HEAD 等於交件單的 commit，且工作區乾淨</text>
-    <text x="194" y="511" font-size="20" fill="#42556d" font-weight="400">不計算 diff 指紋</text>
+    <text x="194" y="475" font-size="20" fill="#42556d" font-weight="400">交接迴圈核對交件 SHA 與工作區，跳過 PR</text>
+    <text x="194" y="497" font-size="20" fill="#42556d" font-weight="400">迴圈外指定 PR 時先核對 head</text>
+    <text x="194" y="519" font-size="20" fill="#42556d" font-weight="400">審查未提交內容時記錄快照</text>
     <path d="M 893 469.0 H 908" fill="none" stroke="#a04848" stroke-width="2.5" marker-end="url(#arrowr)" />
     <rect x="920" y="416.0" width="250" height="106" rx="14" fill="#fdeeee" stroke="#c98a8a" stroke-width="2" />
-    <text x="934" y="446.0" font-size="18" fill="#7a2e2e" font-weight="600">版本不符或工作區不乾淨</text>
-    <text x="934" y="472.0" font-size="18" fill="#7a2e2e" font-weight="400">結論 blocked</text>
-    <text x="934" y="498.0" font-size="18" fill="#7a2e2e" font-weight="400">本輪結束</text>
+    <text x="934" y="446.0" font-size="18" fill="#7a2e2e" font-weight="600">版本條件未滿足</text>
+    <text x="934" y="472.0" font-size="18" fill="#7a2e2e" font-weight="400">PR head 不符預期時</text>
+    <text x="934" y="498.0" font-size="18" fill="#7a2e2e" font-weight="400">停止，只回覆呼叫者</text>
     <path d="M 530.0 537 V 568" fill="none" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)" />
     <rect x="170" y="580" width="720" height="159" rx="18" fill="#ffffff" stroke="#b4c6d8" stroke-width="2" />
     <circle cx="126" cy="616" r="23" fill="#dce7f2" />
@@ -94,20 +95,20 @@
     <circle cx="126" cy="1993" r="23" fill="#dce7f2" />
     <text x="114.8" y="2000" font-size="20" fill="#294761" font-weight="600">10</text>
     <text x="194" y="1999" font-size="26" fill="#19344c" font-weight="650">依指定的去向交付報告</text>
-    <text x="194" y="2035" font-size="20" fill="#42556d" font-weight="400">迴圈外指定 PR：審該 PR 的版本，報告用 repo-pr reply 寫回並回讀</text>
-    <text x="194" y="2064" font-size="20" fill="#42556d" font-weight="400">PR 與另外指定的版本不相符：先詢問要審哪一個</text>
+    <text x="194" y="2035" font-size="20" fill="#42556d" font-weight="400">報告完成後讀取指定去向的交付程序</text>
+    <text x="194" y="2064" font-size="20" fill="#42556d" font-weight="400">迴圈外指定 PR 時用 repo-pr reply 發布並回讀</text>
     <text x="194" y="2093" font-size="20" fill="#42556d" font-weight="400">指定 Work Item 或路徑：報告寫入該位置</text>
     <text x="194" y="2122" font-size="20" fill="#42556d" font-weight="400">指定 session：把報告回傳給該 session</text>
-    <text x="194" y="2151" font-size="20" fill="#42556d" font-weight="400">交接迴圈：報告存到指定目錄，寫交件單；指令帶了 PR 也不讀取、不發布</text>
+    <text x="194" y="2151" font-size="20" fill="#42556d" font-weight="400">交接迴圈先存報告，再寫交件單，由 hook 通知</text>
     <text x="194" y="2180" font-size="20" fill="#42556d" font-weight="400">沒有指定：只在回覆中交付報告，不自行查找去向</text>
     <text x="194" y="2209" font-size="20" fill="#42556d" font-weight="400">指定的去向失敗：如實回報，不改走其他去向</text>
     <path d="M 530.0 2235 V 2266" fill="none" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)" />
     <rect x="170" y="2278" width="720" height="159" rx="18" fill="#dcf2e5" stroke="#7fb596" stroke-width="2" />
     <text x="194" y="2320" font-size="26" fill="#19344c" font-weight="650">本輪結束</text>
-    <text x="194" y="2356" font-size="20" fill="#42556d" font-weight="400">修正後進入下一輪</text>
+    <text x="194" y="2356" font-size="20" fill="#42556d" font-weight="400">修正後另啟一輪，固定版本後讀取複審程序</text>
     <text x="194" y="2385" font-size="20" fill="#42556d" font-weight="400">pass：報告列出尚待最後驗收的 task，由使用者進行驗收</text>
     <text x="194" y="2414" font-size="20" fill="#42556d" font-weight="400">收尾何時開始照交接迴圈的設定：預設通知使用者，也可設成自動</text>
-    <path d="M 893 2357.5 H 1205 V 512 H 902" fill="none" stroke="#3f7d5a" stroke-width="2.5" stroke-dasharray="4 5" stroke-linejoin="round" marker-end="url(#arrowg)" />
+    <path d="M 893 2357.5 H 1205 V 548 H 950 L 897 522" fill="none" stroke="#3f7d5a" stroke-width="2.5" stroke-dasharray="4 5" stroke-linejoin="round" marker-end="url(#arrowg)" />
     <rect x="1050.76" y="2311.5" width="144.24" height="32" rx="8" fill="#f5f7fb" stroke="#7fb596" stroke-width="1.5" />
     <text x="1062.76" y="2333.5" font-size="18" fill="#2c6044" font-weight="600">下一輪回到 02</text>
     <rect x="60" y="2477" width="1120" height="178" rx="14" fill="#eef2f7" stroke="#c7d3df" stroke-width="1.5" />

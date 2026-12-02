@@ -228,11 +228,6 @@ tr="$(git -C "$RT" log -1 --format=%B | git interpret-trailers --parse | cut -d:
 [[ "$tr" == "Co-Authored-By AI-Assisted-By " ]] && ok "verbatim message still parses its trailers ($tr)" || bad "verbatim message still parses its trailers ($tr)"
 rm -rf "$RT"
 
-printf '\ndelegated PR replies\n'
-f="$ROOT/template/common/skills/change-impl-review/SKILL.md"
-dp="$(grep -A4 -F 'repo-pr-agent`' "$f")"
-grep -qE 'Posted-By|session ID|Author' <<<"$dp" && bad "$(basename "$(dirname "$f")") delegation names no Posted-By, session ID or Author" \
-  || ok "$(basename "$(dirname "$f")") delegation names no Posted-By, session ID or Author"
 fi
 
 # ── simplify-post-format-and-trailers ────────────────────────────────────────
