@@ -13,15 +13,8 @@ fail=0
 ok()  { printf '  ok   %s\n' "$1"; }
 bad() { printf '  FAIL %s\n' "$1"; fail=1; }
 
-echo "1 case files"
-[[ -f "$BANK/README.md" ]] && ok "tests/acceptance/README.md exists" || bad "tests/acceptance/README.md exists"
-case_files=0
-for file in "$BANK"/*.md; do
-  [[ -f "$file" && "${file##*/}" != README.md ]] || continue
-  case_files=$((case_files + 1))
-  name="${file##*/}"
-  [[ -f "$COMMON/skills/${name%.md}/SKILL.md" ]] || bad "$name does not name a shipped skill"
-  if awk -v file="tests/acceptance/$name" '
+check_case_format() {
+  awk -v file="$1" '
     function check_case() {
       if (title == "") return
       for (i = 1; i <= 3; i++) {
@@ -29,6 +22,22 @@ for file in "$BANK"/*.md; do
       }
     }
     BEGIN { label[1]="準備"; label[2]="指令"; label[3]="檢查" }
+    # shortcut: Top-level fences only, use a Markdown parser if cases adopt nested blocks.
+    {
+      line = $0
+      sub(/^ ? ? ?/, "", line)
+      if (match(line, /^(```+|~~~+)/)) {
+        marker = substr(line, 1, RLENGTH)
+        suffix = substr(line, RLENGTH + 1)
+        if (fence != "") {
+          if (index(marker, fence) == 1 && suffix ~ /^[ \t]*\r?$/) fence = ""
+        } else if (marker ~ /^~/ || !index(suffix, "`")) {
+          fence = marker
+        }
+        next
+      }
+    }
+    fence != "" { next }
     /^### [^[:space:]]/ { check_case(); title = substr($0, 5); cases++; delete seen; next }
     /^## / { check_case(); title = ""; next }
     title != "" {
@@ -41,7 +50,18 @@ for file in "$BANK"/*.md; do
       if (title != "") check_case()
       if (!cases) { printf "    %s: no case headings\n", file; fail = 1 }
       exit fail
-    }' "$file"; then
+    }'
+}
+
+echo "1 case files"
+[[ -f "$BANK/README.md" ]] && ok "tests/acceptance/README.md exists" || bad "tests/acceptance/README.md exists"
+case_files=0
+for file in "$BANK"/*.md; do
+  [[ -f "$file" && "${file##*/}" != README.md ]] || continue
+  case_files=$((case_files + 1))
+  name="${file##*/}"
+  [[ -f "$COMMON/skills/${name%.md}/SKILL.md" ]] || bad "$name does not name a shipped skill"
+  if check_case_format "tests/acceptance/$name" < "$file"; then
     ok "$name cases state 準備, 指令, 檢查"
   else
     bad "$name case format"
@@ -50,6 +70,64 @@ for file in "$BANK"/*.md; do
   [[ -z "$found" ]] || bad "$name is shipped: ${found//$ROOT\//}"
 done
 [[ "$case_files" -gt 0 ]] || bad "the bank holds no case files"
+
+TMPROOT="$(mktemp -d)" || exit 1
+trap 'rm -rf "$TMPROOT"' EXIT
+# Fenced examples may contain text that resembles case structure.
+if check_case_format fixture.md > "$TMPROOT/missing-check.log" <<'MD'
+### Missing check
+
+- 準備：setup
+- 指令：instruction
+
+   ````text
+```
+- 檢查：after a shorter marker
+~~~~
+- 檢查：after a different marker
+```` trailing text
+- 檢查：after a marker with trailing text
+````
+MD
+then
+  bad "a fenced check does not satisfy a case (unexpected success)"
+elif [[ $? -eq 1 && $(cat "$TMPROOT/missing-check.log") == *'fixture.md: Missing check lacks 檢查'* ]]; then
+  ok "a fenced check does not satisfy a case"
+else
+  bad "a fenced check reports the missing field ($(cat "$TMPROOT/missing-check.log"))"
+fi
+
+if check_case_format fixture.md <<'MD'
+### First case
+
+- 準備：setup
+- 指令：instruction
+
+~~~text
+````
+## Example section
+### Example heading
+- 檢查：example only
+  ~~~~
+
+```text with a `backtick
+- 檢查：check
+
+### Second case
+
+- 準備：setup
+- 指令：instruction
+- 檢查：check
+
+```
+### Another example heading
+````
+MD
+then
+  ok "case headings and fields outside fences are checked"
+else
+  bad "case headings and fields outside fences are checked"
+fi
 
 echo "2 shipped skills"
 found="$(find "$COMMON/skills" -name 'acceptance-cases.md' 2>/dev/null)"
@@ -73,7 +151,6 @@ done
 
 # ── 3 Installer retires shipped bank copies, and only those ──────────────────
 echo "3 installer retirement"
-TMPROOT="$(mktemp -d)"; trap 'rm -rf "$TMPROOT"' EXIT
 new_target() { local d; d="$(mktemp -d "$TMPROOT/t.XXXXXX")"; mkdir -p "$d/repo"; git init -q -b main "$d/repo"; printf '%s\n' "$d/repo"; }
 run_install() { bash "$ROOT/scripts/skills/install.sh" --target "$1" > "$1/../install.log" 2>&1; }
 log_of() { cat "$1/../install.log" 2>/dev/null; }

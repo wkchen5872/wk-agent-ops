@@ -61,6 +61,8 @@ check_remove() {
   git -C "$HANDOFF_DRILL_DIR" worktree add -qb manual "$tmp/manual worktree"
   reject 'not a worktree created by drill-worktree' "$helper" remove "$tmp/manual worktree"
   [[ -d "$tmp/manual worktree" ]] || fail 'manual worktree was removed'
+  git clone -q --shared "$HANDOFF_DRILL_DIR" "$tmp/other repo"
+  reject 'not a worktree created by drill-worktree' env HANDOFF_DRILL_DIR="$tmp/other repo" "$helper" remove "$path"
   printf 'dirty worktree\n' > "$path/local.txt"
   "$helper" remove "$path"
   [[ ! -e "$path" ]] || fail 'worktree still exists'
@@ -82,11 +84,114 @@ check_failed_create() {
   check_main_checkout
 }
 
+readme_block() {
+  awk -v heading="## $1" '
+    $0 == heading { section = 1 }
+    section && /^```bash$/ { code = 1; next }
+    code && /^```$/ { found = 1; exit }
+    code { print }
+    END { if (!found) exit 1 }
+  ' "$ROOT/tests/acceptance/README.md"
+}
+
+check_readme() {
+  local index setup baseline candidate
+  git -C "$HANDOFF_DRILL_DIR" config user.name Drill
+  git -C "$HANDOFF_DRILL_DIR" config user.email drill@example.test
+  printf 'staged work\n' > "$HANDOFF_DRILL_DIR/staged.txt"
+  git -C "$HANDOFF_DRILL_DIR" add staged.txt
+  original_status="$(git -C "$HANDOFF_DRILL_DIR" status --porcelain)"
+  index="$(git -C "$HANDOFF_DRILL_DIR" ls-files --stage)"
+  baseline="$(readme_block '準備並執行案例')"
+  for candidate in '' "$tmp/missing" "$HANDOFF_DRILL_DIR"; do
+    if (cd "$HANDOFF_DRILL_DIR" && wt="$candidate" bash -c "$baseline") > "$tmp/baseline.log" 2>&1; then
+      fail "README baseline did not reject invalid worktree: ${candidate:-<empty>}"
+    fi
+    check_main_checkout
+    [[ "$(git -C "$HANDOFF_DRILL_DIR" ls-files --stage)" == "$index" ]] || fail 'README changed the main index'
+    [[ "$(cat "$HANDOFF_DRILL_DIR/staged.txt")" == 'staged work' ]] || fail 'README changed the staged file'
+  done
+  setup="$(readme_block '建立場地' | sed '/^export HANDOFF_DRILL_DIR=/d')"
+  if (cd "$ROOT" && HANDOFF_DRILL_DIR="$tmp/missing" bash -c "$setup"$'\nprintf "reached the next step\\n"') > "$tmp/setup.log" 2>&1; then
+    fail 'README continued after create failed'
+  fi
+  check_create
+  (cd "$HANDOFF_DRILL_DIR" && wt="$path" bash -c "$baseline") > "$tmp/baseline.log" 2>&1 \
+    || { cat "$tmp/baseline.log" >&2; fail 'README baseline failed in a real drill worktree'; }
+  [[ "$(git -C "$path" log -1 --format=%s)" == 'chore: prepare installed skills for acceptance' ]] || fail 'README did not create the baseline'
+  [[ "$(git -C "$path" rev-parse HEAD^)" == "$original_head" ]] || fail 'README baseline has the wrong parent'
+  [[ -z "$(git -C "$path" status --porcelain)" ]] || fail 'README baseline left changes in the drill worktree'
+  check_main_checkout
+  "$helper" remove "$path"
+  printf 'ok README stops before Git writes on invalid paths and commits the baseline only in the drill\n'
+}
+
+check_retry_remove() {
+  local lock parent
+  check_create
+  parent="${path%/*}"
+  lock="$(git -C "$HANDOFF_DRILL_DIR" rev-parse --path-format=absolute --git-path "refs/heads/$branch.lock")"
+  : > "$lock"
+  reject 'could not finish cleaning up the worktree' "$helper" remove "$path"
+  [[ ! -e "$path" ]] || fail 'the worktree should be gone before the injected branch failure'
+  git -C "$HANDOFF_DRILL_DIR" show-ref --verify --quiet "refs/heads/$branch" || fail 'the locked branch disappeared'
+  rm -- "$lock"
+  "$helper" remove "$path" || fail 'retry did not remove the unlocked branch'
+  [[ ! -e "$parent" ]] || fail 'retry left the temporary parent'
+  [[ -z "$(git -C "$HANDOFF_DRILL_DIR" branch --list 'handoff-drill.*')" ]] || fail 'retry left the temporary branch'
+  [[ "$(git -C "$HANDOFF_DRILL_DIR" worktree list --porcelain | grep -c '^worktree ')" == 1 ]] || fail 'retry left a worktree registration'
+  check_main_checkout
+  printf 'ok remove retries after Git refuses to delete a locked branch\n'
+}
+
+check_retry_failed_create() {
+  local parent lock output before
+  mkdir "$tmp/locked-hooks"
+  cat > "$tmp/locked-hooks/post-checkout" <<'EOF'
+#!/usr/bin/env bash
+set -eu
+ref=$(git symbolic-ref HEAD)
+lock=$(git rev-parse --path-format=absolute --git-path "$ref.lock")
+: > "$lock"
+exit 1
+EOF
+  chmod +x "$tmp/locked-hooks/post-checkout"
+  git -C "$HANDOFF_DRILL_DIR" config core.hooksPath "$tmp/locked-hooks"
+  before="$(git -C "$HANDOFF_DRILL_DIR" worktree list --porcelain)"
+  if output="$("$helper" create 2>&1)"; then fail 'expected create and rollback to fail'; fi
+  parent="$(find "$TMPDIR" -maxdepth 1 -type d -name 'handoff-drill.*' -print)"
+  [[ -d "$parent" ]] || fail 'rollback did not keep the temporary parent'
+  parent="$(cd "$parent" && pwd -P)"
+  [[ "$output" == *'could not clean up failed worktree creation'* && "$output" == *"$parent/worktree"* ]] || fail 'rollback did not report its retry path'
+  lock="$(git -C "$HANDOFF_DRILL_DIR" rev-parse --path-format=absolute --git-path "refs/heads/${parent##*/}.lock")"
+  [[ -f "$lock" ]] || fail 'post-checkout hook did not hold the ref lock'
+  [[ ! -e "$parent/worktree" ]] || fail 'rollback did not remove the temporary checkout'
+  rm -- "$lock"
+  "$helper" remove "$parent/worktree" || fail 'retry could not finish failed create rollback'
+  [[ ! -e "$parent" ]] || fail 'failed create retry left the temporary parent'
+  [[ -z "$(git -C "$HANDOFF_DRILL_DIR" branch --list 'handoff-drill.*')" ]] || fail 'failed create retry left the temporary branch'
+  [[ "$(git -C "$HANDOFF_DRILL_DIR" worktree list --porcelain)" == "$before" ]] || fail 'failed create retry changed registered worktrees'
+  check_main_checkout
+  printf 'ok remove retries interrupted rollback after a failed checkout\n'
+}
+
 case "${1:-all}" in
   environment) check_environment ;;
   create) setup_repo; check_create ;;
   remove) setup_repo; check_create; check_remove ;;
   failure) setup_repo; check_failed_create ;;
-  all) check_environment; setup_repo; check_create; check_remove; check_failed_create ;;
-  *) fail 'expected environment, create, remove, failure, or all' ;;
+  readme) setup_repo; check_readme ;;
+  retry-remove) setup_repo; check_retry_remove ;;
+  retry-create) setup_repo; check_retry_failed_create ;;
+  all)
+    check_environment
+    setup_repo
+    check_retry_remove
+    check_create; check_remove
+    check_failed_create
+    check_retry_failed_create
+    git -C "$HANDOFF_DRILL_DIR" config --unset core.hooksPath
+    check_readme
+    ;;
+  *) fail 'expected environment, create, remove, failure, readme, retry-remove, retry-create, or all' ;;
 esac

@@ -17,9 +17,15 @@ drill="$(cd -- "$HANDOFF_DRILL_DIR" && pwd -P)"
 common="$(git -C "$drill" rev-parse --path-format=absolute --git-common-dir)"
 
 discard_worktree() {
-  git -C "$drill" worktree remove --force -- "$path" >&2 \
-    && git -C "$drill" branch -D -- "$branch" >&2 \
-    && rm -f -- "$parent/repo" && rmdir "$parent"
+  local ref
+  if [[ -d "$path" ]]; then
+    git -C "$drill" worktree remove --force -- "$path" >&2 || return 1
+  fi
+  ref="$(git -C "$drill" for-each-ref --format='%(refname)' "refs/heads/$branch")" || return 1
+  if [[ "$ref" == "refs/heads/$branch" ]]; then
+    git -C "$drill" branch -D -- "$branch" >&2 || return 1
+  fi
+  rm -- "$parent/repo" && rmdir "$parent"
 }
 
 if [[ "$1" == create ]]; then
@@ -28,32 +34,36 @@ if [[ "$1" == create ]]; then
   parent="$(mktemp -d "$temp/handoff-drill.XXXXXXXX")"
   path="$parent/worktree"
   branch="${parent##*/}"
+  # Record ownership before checkout so an interrupted rollback can be retried.
+  printf '%s\n' "$common" > "$parent/repo"
   if ! git -C "$drill" worktree add -b "$branch" "$path" HEAD >&2; then
     # Git can register the worktree before a failing post-checkout hook returns.
     if [[ -f "$path/.git" ]]; then
-      discard_worktree || die "could not clean up failed worktree creation: $path"
+      discard_worktree || die "could not clean up failed worktree creation; retry remove with path: $path"
     else
+      rm -- "$parent/repo"
       rmdir "$parent"
     fi
     die 'could not create worktree'
   fi
-  # Keep ownership metadata outside the worktree so acceptance can check a clean status.
-  if ! printf '%s\n' "$common" > "$parent/repo" \
-    || ! WK_AGENT_OPS_SKIP_HANDOFF_ROLE_SEED=1 bash "$root/scripts/skills/install.sh" --target "$path" >&2; then
-    discard_worktree || die "could not clean up failed skill installation: $path"
+  if ! WK_AGENT_OPS_SKIP_HANDOFF_ROLE_SEED=1 bash "$root/scripts/skills/install.sh" --target "$path" >&2; then
+    discard_worktree || die "could not clean up failed skill installation; retry remove with path: $path"
     die 'could not install skills into the worktree'
   fi
   printf '%s\n' "$path"
 else
   path="${2%/}"
   unknown='not a worktree created by drill-worktree'
-  [[ "${path##*/}" == worktree && -d "$path" && ! -L "$path" && -f "$path/.git" ]] || die "$unknown: $2"
-  path="$(cd -- "$path" && pwd -P)"
-  parent="${path%/*}"
+  [[ "${path##*/}" == worktree ]] || die "$unknown: $2"
+  parent="$(cd -- "$(dirname -- "$path")" 2>/dev/null && pwd -P)" || die "$unknown: $2"
+  path="$parent/worktree"
   branch="${parent##*/}"
   [[ "$branch" == handoff-drill.???????? && -f "$parent/repo" && ! -L "$parent/repo" \
-    && "$(cat "$parent/repo")" == "$common" \
-    && "$(git -C "$path" rev-parse --path-format=absolute --git-common-dir)" == "$common" \
-    && "$(git -C "$path" symbolic-ref -q HEAD)" == "refs/heads/$branch" ]] || die "$unknown: $2"
-  discard_worktree || die "could not finish cleaning up the worktree: $path"
+    && "$(cat "$parent/repo")" == "$common" ]] || die "$unknown: $2"
+  if [[ -e "$path" || -L "$path" ]]; then
+    [[ ! -L "$path" && -f "$path/.git" \
+      && "$(git -C "$path" rev-parse --path-format=absolute --git-common-dir)" == "$common" \
+      && "$(git -C "$path" symbolic-ref -q HEAD)" == "refs/heads/$branch" ]] || die "$unknown: $2"
+  fi
+  discard_worktree || die "could not finish cleaning up the worktree; retry remove with path: $path"
 fi

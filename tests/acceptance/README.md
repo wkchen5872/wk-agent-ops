@@ -9,7 +9,7 @@
 ```bash
 export HANDOFF_DRILL_DIR="$HOME/wk_projects/handoff-drill"
 helper="$PWD/tests/acceptance/drill-worktree"
-wt=$("$helper" create)
+wt=$("$helper" create) || exit 1
 ```
 
 `create` 的標準輸出是臨時 worktree 路徑。Git 與 installer 的訊息走標準錯誤。GitHub 案例會使用 drill repo 的 remote。執行會寫入 GitHub 的案例前，確認該操作已獲授權，並把清理方式寫在該案的末尾。
@@ -19,13 +19,20 @@ wt=$("$helper" create)
 以 [git-commit-writer 的未指定範圍案例](git-commit-writer.md) 為例，先把安裝本身造成的變更放進臨時分支的基線 commit。這樣案例檢查可以準確比對 agent 提交的三個 fixture 檔案。
 
 ```bash
-cd "$wt" || exit
-git status --short
-if [ -n "$(git status --porcelain)" ]; then
-  git add -A
-  git -c commit.gpgsign=false commit -m 'chore: prepare installed skills for acceptance'
+drill_git=$(git -C "${HANDOFF_DRILL_DIR:?請先設定 HANDOFF_DRILL_DIR}" rev-parse --path-format=absolute --git-common-dir) || exit 1
+if [[ ${wt:-} != /*/handoff-drill.????????/worktree || -L "$wt" || ! -f "$wt/.git" ]] ||
+   [[ $(cat "$wt/../repo") != "$drill_git" || $(git -C "$wt" rev-parse --path-format=absolute --git-common-dir) != "$drill_git" ]] ||
+   [[ $(git -C "$wt" symbolic-ref -q HEAD) != "refs/heads/$(basename "${wt%/worktree}")" ]]; then
+  printf '%s\n' '請先取得 drill-worktree create 回傳的有效路徑。' >&2
+  exit 1
 fi
-baseline=$(git rev-parse HEAD)
+cd -- "$wt" || exit 1
+git status --short || exit 1
+changes=$(git status --porcelain) || exit 1
+if [[ -n "$changes" ]]; then
+  git add -A && git -c commit.gpgsign=false commit -m 'chore: prepare installed skills for acceptance' || exit 1
+fi
+baseline=$(git rev-parse HEAD) || exit 1
 ```
 
 依案例的「準備」建立 fixture，把「指令」原文放進 `case_prompt`。執行者用自己所在的工具，新開一個 session。在 worktree 根目錄選用對應命令。commit 案例以下列環境變數停用此次測試 commit 的簽章，設定只作用於該次執行。
@@ -73,11 +80,13 @@ GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=commit.gpgsign GIT_CONFIG_VALUE_0=false \
 逐項執行案例的「檢查」。判定依實際產出，包含 exit status 與 Git 回讀結果。失敗時可用新的 worktree 重跑一次並保留兩次結果。若案例有 GitHub 清理步驟，先處理遠端測試產物。每次執行結束都清理臨時 worktree 與分支，包括案例失敗時。
 
 ```bash
-cd "$HANDOFF_DRILL_DIR" || exit
-"$helper" remove "$wt"
+cd "$HANDOFF_DRILL_DIR" || exit 1
+"$helper" remove "$wt" || exit 1
 git status --porcelain
 git worktree list
 ```
+
+若 Git 暫時拒絕刪除分支，先處理錯誤，再以原路徑重跑 `remove`。若 `create` 的清理中斷，使用錯誤訊息所列的路徑。
 
 與執行前比對，確認 drill 主 checkout 無新增變更，臨時 worktree 無殘留。在這個 change 的 Work Item 或 PR 記錄案例名稱、CLI 版本、實際 model、每項檢查的輸出和判定，以及清理結果。每份紀錄只對應實際執行該案的工具。
 
