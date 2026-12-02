@@ -8,7 +8,7 @@ while preserving change context, provider routing, and available model attributi
 ## Requirements
 
 ### Requirement: Coordinate the completion workflow in order
-`openspec-commit` SHALL run, in this order: select the change, check the working tree, invoke exactly one archive action, invoke `git-commit-writer` for the archive, invoke `doc-updater`, and invoke `git-commit-writer` again when documentation changed. A step that fails or stops SHALL prevent every later step.
+`openspec-commit` SHALL run, in this order: select the change, check the working tree, archive and synchronize specs through its archive script, invoke `git-commit-writer` for the archive, invoke `doc-updater`, and invoke `git-commit-writer` again when documentation changed. A step that fails or stops SHALL prevent every later step.
 
 #### Scenario: Successful ordered completion
 - **WHEN** a selected OpenSpec change archives successfully
@@ -16,7 +16,7 @@ while preserving change context, provider routing, and available model attributi
 - **AND** invokes `git-commit-writer` a second time only after `doc-updater` left documentation changes
 
 #### Scenario: Archive failure
-- **WHEN** `openspec-archive-change` fails or does not return an archive path
+- **WHEN** the archive script stops or does not report `status=ok` with an archive path
 - **THEN** the workflow stops without invoking `git-commit-writer` or `doc-updater`
 
 #### Scenario: Archive commit fails
@@ -25,38 +25,12 @@ while preserving change context, provider routing, and available model attributi
 - **AND** the report states that the archive exists in the working tree and is not committed
 
 ### Requirement: Preserve exact archive context
-The workflow SHALL retain `change_id`, `archive_path`, spec sync status, and
-archive warnings returned by the archive action. It MUST pass the exact
-`archive_path` and `change_id` to downstream capabilities and MUST NOT select an
-archive by newest modification time.
+The workflow SHALL retain `change_id`, `archive_path`, and the spec synchronization result with its counts as reported by the archive script. It MUST pass the exact `archive_path` and `change_id` to downstream capabilities and MUST NOT select an archive by newest modification time.
 
 #### Scenario: Archive completes
-- **WHEN** the archive action returns
-  `openspec/changes/archive/YYYY-MM-DD-<change>/`
+- **WHEN** the archive script reports `archive_path=openspec/changes/archive/YYYY-MM-DD-<change>`
 - **THEN** documentation and commit steps use that exact path
 - **AND** no `ls -t` or equivalent newest-directory heuristic is used
-
-### Requirement: Use provider-neutral OpenSpec actions
-The workflow SHALL use `openspec-archive-change` as the portable archive
-capability and treat provider-native OPSX commands/workflows as aliases to that
-same action. It MUST invoke only one entry point.
-
-#### Scenario: Claude Code execution
-- **WHEN** the workflow runs in Claude Code
-- **THEN** it may resolve the archive capability from `.claude/skills/` or the
-  native `.claude/commands/opsx/archive.md` alias
-- **AND** performs the archive action once
-
-#### Scenario: Codex execution
-- **WHEN** the workflow runs in Codex
-- **THEN** it resolves `openspec-archive-change` from the available skill
-  integration, including OpenSpec-generated `.codex/skills/`
-
-#### Scenario: Antigravity execution
-- **WHEN** the workflow runs in Antigravity
-- **THEN** it may resolve the capability from `.agent/skills/` or the native
-  `.agent/workflows/opsx-archive.md` alias
-- **AND** performs the archive action once
 
 ### Requirement: Route documentation updates by provider capability
 `openspec-commit` SHALL invoke `doc-updater-agent` as a provider-native
@@ -240,16 +214,35 @@ The selector MUST prevent lazy fetching and Git transport throughout the check. 
 - **AND** Git starts no fetch or transport, and the object store, index, and worktree remain unchanged
 
 ### Requirement: Archive always synchronizes specs
-`openspec-commit` SHALL archive the selected change with its delta specs synchronized into the main specs, without asking whether to synchronize. A synchronization that is blocked or fails SHALL stop the workflow before any commit.
+`openspec-commit` SHALL archive the selected change through its `archive-change` script, which runs `openspec archive <change-id> -y --json` and reports the archive path and spec synchronization result from that output. The agent MUST NOT edit main specs, move the change directory, or bypass synchronization or validation. Only a `synced`, `already-synced`, or `none` result SHALL continue; anything else SHALL stop before any commit.
 
 #### Scenario: Change has delta specs
-- **WHEN** the selected change has delta specs and the archive capability offers to skip synchronization
-- **THEN** the workflow chooses synchronization without asking the user
+- **WHEN** the selected change has delta specs with ADDED, MODIFIED and REMOVED requirements and every task is complete
+- **THEN** the script reports `status=ok`, `specs=synced`, the exact `archive_path`, and the added, modified, removed and renamed counts
+- **AND** the resulting `openspec/` tree is identical to running `openspec archive <change-id> -y` directly on the same repository
+
+#### Scenario: Change has no delta specs
+- **WHEN** the selected change has no delta specs
+- **THEN** the script reports `status=ok` and `specs=none` and the change is archived
+
+#### Scenario: Delta specs are already in the main specs
+- **WHEN** every delta requirement already matches the main specs
+- **THEN** the script reports `status=ok` and `specs=already-synced` with zero counts
+
+#### Scenario: Tasks are incomplete
+- **WHEN** the selected change has an unchecked task
+- **THEN** the script stops with `reason=incomplete-tasks` and the incomplete count before running `openspec archive`
+- **AND** the change stays unarchived, main specs are unchanged, and no commit is created
 
 #### Scenario: Synchronization fails
-- **WHEN** spec synchronization is blocked or fails
-- **THEN** the workflow stops and reports the reason
-- **AND** it creates no commit and runs no documentation update
+- **WHEN** `openspec archive` fails validation or cannot apply a delta, for example an ADDED requirement that already exists with different content
+- **THEN** the script stops with `reason=archive-failed` and the CLI's error code and message
+- **AND** the workflow creates no commit and runs no documentation update
+
+#### Scenario: Synchronization is not confirmed
+- **WHEN** the CLI archives the change but its output does not match a confirmed `synced`, `already-synced`, or `none` result
+- **THEN** the script stops with `reason=sync-unconfirmed` and the archive path
+- **AND** the workflow reports the directory's state and asks the user to verify it before committing
 
 ### Requirement: Documentation is updated from the branch's commits and committed separately
 After the archive commit exists, `openspec-commit` SHALL request the documentation update for the commits of the current branch, together with the exact `archive_path`, so the scope does not depend on commit subjects. When the update leaves changes in the working tree, the workflow SHALL commit them as a second commit without asking. When the update reports no documentation impact, the workflow SHALL finish without a second commit.
