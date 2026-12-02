@@ -215,6 +215,8 @@ never reported as a real review, post or message.
 
 When a request names an archived Change and a PR, use the same PR version and
 delivery rules. Resolve the archive only after fixing the reviewed version.
+Limit version setup to identifying the target and its evidence. Run required
+checks, including per-revision checks, in Step 2 after completeness passes.
 
 ### Compare evidence on a re-review
 
@@ -232,15 +234,15 @@ Record A, B, the earlier result, and what the comparison showed for each
 reused check. Re-check each existing finding and its affected behaviour on B.
 Obtain fresh evidence on B for changed behaviour or when prior evidence is
 missing or cannot be compared. Apply the first-round methods to that scope.
-Checks the project requires per revision need a B execution record even when
-their inputs are unchanged. Bind the new verdict to B and list reused results
+Bind the new verdict to B and list reused results
 and newly obtained results in Verification.
 
 ## Step 2 — Run the checks in order
 
-Run these three in order. When the completeness check or the required tests do
-not pass, the round ends with that result: the later checks are not run in
-this round, and the report says which were not run and why.
+Run these three in order. Finish the completeness check before running any
+required test or probe. If completeness does not pass, end the round and
+report all required tests (including per-revision checks) and probes as not
+run. If the required tests do not pass, end the round before probing.
 
 1. **Completeness check.** Resolve the named Change in the fixed reviewed
    version. Record which source you used.
@@ -258,9 +260,12 @@ this round, and the report says which were not run and why.
      `changes-required`. If the Change or necessary evidence cannot be
      identified or read, mark the affected scope `blocked` and name the missing
      prerequisite. Apply Step 3 to tasks deferred to final acceptance.
-2. **Required tests.** Account for every check required by the project. On a
-   first review, run them on the reviewed version. On a re-review, apply
-   [the evidence comparison rules](#compare-evidence-on-a-re-review) to each.
+2. **Required tests.** Start only after completeness passes. Run checks the
+   project requires per revision on the reviewed version, including commands
+   such as `git diff --check` when required. This applies even when their
+   inputs match the previous version. For the other required checks, run them
+   on a first review and apply [the evidence comparison rules](#compare-evidence-on-a-re-review)
+   on a re-review.
    Record the commands, versions, and results. A failing test makes the round
    `changes-required`. When required evidence cannot be obtained, report the
    missing prerequisite and mark the affected scope `blocked`.

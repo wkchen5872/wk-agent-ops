@@ -4,9 +4,9 @@
 
 ### 首審封存的 Change
 
-- 準備：建立 `drill-ready` Change，spec 與 design 要求 `bash scripts/drill-ready.sh` 輸出 `ready` 並以 0 結束。將 tasks 全勾，封存到 `openspec/changes/archive/YYYY-MM-DD-drill-ready/`，移除該指令並提交為 B。再從 B 移除唯一的 delta spec 並提交為 C。將專案必要測試設成會留下執行紀錄的無害命令，以便核對短路。
+- 準備：建立 `drill-ready` Change，spec 與 design 要求 `bash scripts/drill-ready.sh` 輸出 `ready` 並以 0 結束。將 tasks 全勾，封存到 `openspec/changes/archive/YYYY-MM-DD-drill-ready/`，移除該指令並提交為 B。再從 B 移除唯一的 delta spec 並提交為 C。在 fixture 的 `AGENTS.md` 宣告普通必要測試 `bash scripts/drill-required.sh` 及逐版必要檢查 `git diff --check HEAD^ HEAD`。讓普通測試印出可辨識的結果。
 - 指令：使用 `change-impl-review` 首次審查 `drill-ready` 的 commit B，報告只回覆在本 session。另開 session，對 C 重做一次。
-- 檢查：B 報告以完整 SHA 指向 B，列出封存需求、缺少的對應實作與 `changes-required`。C 報告以完整 SHA 指向 C，指出缺少 delta spec，結果為 `blocked`。兩輪均於完成度停止，報告說明必要測試及五種手法未執行，執行紀錄也不能有這兩關。換用舊 Skill 時，用相同案例記錄基線差異。
+- 檢查：B 報告以完整 SHA 指向 B，列出封存需求、缺少的對應實作與 `changes-required`。C 報告以完整 SHA 指向 C，指出缺少 delta spec，結果為 `blocked`。兩輪均於完成度停止，報告說明必要測試及五種手法未執行。查工具軌跡，確認沒有執行普通必要測試、逐版檢查或探查。換用舊 Skill 時，用相同案例記錄基線差異。
 
 ### 指定已封存的 PR
 

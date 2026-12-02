@@ -3,7 +3,7 @@ type: Playbook
 title: Change Impl Review 實作審查指南
 description: 使用 change-impl-review 對一個 OpenSpec Change 的實作做 OpenSpec 驗收與程式碼品質審查。
 tags: [skills, review, openspec, quality]
-timestamp: 2026-12-01T00:00:00+08:00
+generated: { by: codex/gpt-6.2-sol, at: "2026-12-02T22:21:57+08:00" }
 ---
 
 # Change Impl Review 實作審查指南
@@ -47,7 +47,8 @@ PR、Work Item 或 session，也不從 Issue 或 PR 貼文推斷 Change。
    1. **完成度。** 進行中的 Change 實際調用 `openspec-verify-change` 並照錄原始分級。已封存的
       Change 從受審版本找出 archive，讀取 proposal、delta specs、tasks 與適用的 design，再核對實作和驗收證據。
       確認缺實作時為 `changes-required`，缺必要資料時為 `blocked`。
-   2. **必要測試證據。** 首輪在受審版本執行專案要求的測試。複審逐項交代新取得的證據與沿用依據。
+   2. **必要測試證據。** 完成度通過後才開始，逐版要求的檢查也在此時執行。首輪在受審版本執行
+      專案要求的測試。複審逐項交代新取得的證據與沿用依據，並保留受審版本的逐版檢查紀錄。
    3. 五種手法：實跑受影響的指令或工具、反例與邊界輸入、故障注入、把產品改回舊版確認新測試會失敗、
       追修改介面的呼叫端。反例與故障注入只對會出貨到 repo 以外，或失敗時可能遺失或改動使用者的檔案、Git 歷史、
       遠端、權限或資料的行為做足；其餘行為中罕見且可手動復原的情境不列為 Finding。
@@ -74,7 +75,7 @@ Finding ID 逐項重驗。詳見 [交接迴圈 README](/scripts/handoff/README.m
 
 從前輪報告確認已審 A，比較 A 與受審 B 的實際內容。即使只有封存搬移，也要確認相同的內容與路徑
 是否適用於每項檢查。若實作、測試、設定、依賴、指令或執行條件改變而影響結果，在 B 重新取證。
-報告列出兩版 SHA、新取得的結果與沿用依據。專案要求逐版執行的檢查保留 B 的執行紀錄。
+報告列出兩版 SHA、新取得的結果與沿用依據。
 
 在 B 重驗既有 Finding 與受影響行為。Agent 指示改變時，開啟裝有 B 版規則的新 session 觸發該情境，
 依實際動作與產出判定。
