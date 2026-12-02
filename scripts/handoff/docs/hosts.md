@@ -1,0 +1,81 @@
+# Session Hosts 詳細行為與疑難排解
+
+本文件詳細說明三種 Session Host（`xirp`、`herdr`、`herdr-app`）的運作細節、`handoff-finish` 受阻恢復步驟，以及常見問題排除。
+
+---
+
+## 1. Session Hosts 行為細節
+
+交接迴圈支援三種宿主：`xirp`（預設）、`herdr`（終端機 TUI）與 `herdr-app`（Herdr 桌面 App）。`handoff-start` 會將各角色的宿主記錄於 `loop.yaml`，同一條迴圈可混用不同宿主（例如實作者用 `xirp`、審查者用 `herdr`）。若設定的宿主指令不存在或服務未啟動，指令會直接停止，不會自動降級至其他宿主。
+
+### `herdr`（終端機 TUI）
+
+- **Session 選擇**：若在 herdr pane 內執行指令，沿用該 pane 的 `HERDR_SESSION`；否則依序採用 `roles.yaml` 的 `herdr_session` 或 herdr 預設 session。
+- **版面配置（Layout）**：迴圈會在專案所屬的 Workspace 下建立群組（不搶奪焦點）：
+  - 使用 `--worktree new` 或角色設為 `worktree: new` 時，會以 `<change-id>` 建立連結的 Workspace，並為每個角色開啟獨立 Tab（命名為範本的 `name`）。
+  - 在主 worktree 啟動（`--worktree here`）時，直接於專案 Workspace 開啟各角色 Tab。
+- **啟動與送出**：透過 `herdr agent start` 帶入模型與 effort 啟動後，以 `herdr agent prompt --wait --until working --until blocked --timeout <ms>` 送出首則提示（`HANDOFF_SUBMIT_TIMEOUT_MS` 預設 `15000`）。若代理尚在啟動而漏接 Enter（`agent_prompt_stalled`），會自動補按一次 Enter（絕不重送全文）。
+- **未確認送出（Unconfirmed submissions）**：若遇到逾時等無法確認代理是否已收到訊息的狀況，為避免重複執行同一輪工作，hook 會將提示暫存於 `.agent-handoff/<change-id>/<role>-unconfirmed.txt` 並發通知給你。在該檔案被刪除前，該角色不會再收到新提示；請檢查 pane 內容、手動貼上（若未收到）並刪除該檔案後繼續。
+- **對話框暫停與重試**：遇到資料夾信任或權限確認對話框時，迴圈絕不代答，而是保留 pane（標記 `<role>.pending_prompt: true`）並通知你所屬的 Workspace／Tab／Pane。手動回答對話框後，在該 worktree 執行 `handoff-route --foreground` 即可補送提示（預先信任 worktree 的上層目錄可減少此類中斷）。
+- **整合要求**：herdr 須安裝各工具的整合（`herdr integration install claude|codex|pi`）才能回報原生 Session ID 給 `routing.log`；缺少時 `handoff-doctor` 會發出警告。
+
+### `herdr-app`（Herdr 桌面 App）
+
+`herdr-app` 透過桌面 App 底層的 `herdr-core`（`hc`）運作，與終端機版 `herdr` 為獨立 runtime，兩者 Session 不互通，但可在同一迴圈混用。
+
+- **前置條件**：App 視窗必須開啟，且 `herdr-app` 與 `hc` 指令可用（`hc server status` 與 `herdr-app status` 正常）。App 關閉時所有啟動、替換與清理指令皆會拒絕執行。
+- **版面配置與啟動**：每個 worktree 的第一個 `herdr-app` 角色會以 `herdr-app do space.new` 建立 Space（命名為 `<change-id>`、`<change-id> review` 或 `<change-id> finish`），後續同 worktree 角色以 `tab.new --space` 加入。啟動時透過登入 Shell 執行 `--argv`（確保可找到 nvm 等工具）並以 `--task` 帶入首則提示，隨後輪詢 `hc get` 最長 `HANDOFF_CREATE_WAIT` 秒確認啟動；未確認則同樣存為 `<role>-unconfirmed.txt`。
+- **傳訊與對話框**：傳訊前 `hc get` 須確認終端機存活、前景程式為該角色工具，且狀態為 `idle` 或 `done`；`hc send` 須回傳 `started: true` 才算送達。若狀態為 `blocked`（等待授權／提問），會通知你至對應 Space／Tab 處理，之後執行 `handoff-route --foreground` 重試。
+- **清理（Cleanup）**：若 Space 內所有 Tab 與終端機皆屬於本迴圈，清理時會關閉整個 Space（`space.close --confirmed true`）；否則僅關閉迴圈建立的 Tab（`tab.close`）並以 `hc rm` 移除終端機。透過 `--reviewer-session` 重用的終端機絕不會被關閉。
+- **目前限制**：`handoff-role --replace` 尚不支援替換 `herdr-app` 角色；此外，不支援的訊息暫存提示字樣仍會顯示 `herdr did not confirm the prompt to pane …`（將於後續版本調整）。
+
+---
+
+## 2. `handoff-finish` 受阻恢復
+
+收尾 Session 會執行 [`openspec-commit` 的本地六步流程](../../../docs/workflow/commit.md)。完成時寫入 `finish/done`，停下時寫入 `finish/blocked` 並記錄停點步驟。
+每個 `blocked` 交件單僅允許重試一次（記錄於 `loop.yaml` 的 `finish.retried_for`），且僅在 **Change 尚未封存且 finish worktree 乾淨** 時，才能以 `handoff-finish <change-id>` 重試。
+
+| 停點步驟 | Finish worktree 狀態 | Change 狀態 | 可否重試 | 手動處理方式 |
+|---|---|---|---|---|
+| **1–2. 選定 Change 或工作區檢查** | 乾淨或有未提交變更 | 未封存 | 清理後可重試一次 | 排除原因並確認 worktree 乾淨後，執行 `handoff-finish <change-id>` |
+| **3. 封存搬移前（如 spec 同步失敗）** | 可能有主規格變更 | 未封存 | 清理後可重試一次 | 依下方步驟檢查 `openspec/specs` 差異並處理乾淨，再執行 `handoff-finish <change-id>` |
+| **3–4. 已搬移封存，封存尚未提交** | 有未提交的封存變更 | **已封存** | 拒絕重試 | 手動檢查並提交封存，執行 `doc-updater` 並提交文件變更，最後以 `handoff-cleanup <change-id> --abandon` 結束迴圈 |
+| **5. 文件更新停下（無殘留變更）** | 乾淨 | **已封存** | 拒絕重試 | 保留封存 commit；在 finish worktree 執行 `doc-updater --range <A>..<B>` 更新並提交文件，再執行 `handoff-cleanup <change-id> --abandon` |
+| **5. 文件更新停下（有部分變更）** | 有未提交的文件變更 | **已封存** | 拒絕重試 | 保留封存 commit；檢視殘留變更並決定補齊提交或還原確認捨棄的檔案，乾淨後執行 `handoff-cleanup <change-id> --abandon` |
+| **6. 文件 commit 失敗** | 有未提交的文件變更 | **已封存** | 拒絕重試 | 檢視並手動提交文件，乾淨後執行 `handoff-cleanup <change-id> --abandon` |
+
+### 步驟 3 搬移前失敗的檢查方式
+
+在 finish worktree 根目錄執行 `git status`、`git diff -- openspec/specs` 與 `git diff --cached -- openspec/specs`：
+- **僅 spec 同步寫入變更**：確認來源並決定捨棄時，可個別還原追蹤檔案或移除新增檔案。
+- **包含你自己後續的編輯**：保留所有變更；若與同步改動同一檔案，檢視 diff 後決定保留或提交方式。
+- **來源不明**：先保留現況，待確認來源後再決定提交或捨棄。
+
+執行 `handoff-cleanup <change-id> --abandon` 前，務必確認**所有迴圈 worktree 皆為乾淨狀態**（即使剩餘步驟已手動完成，`--abandon` 仍會將迴圈紀錄標記為放棄）。
+
+---
+
+## 3. 常見問題排錯（Troubleshooting）
+
+- **Agent 停下後沒有任何反應**：
+  - Session 是在安裝 hook 之前開啟的；或 Codex 尚未在 `/hooks` 信任 `Agent 交接派送`；或 Agent 沒有寫出交件單；或下一棒角色的宿主未在本機安裝。
+  - 請檢查 `.agent-handoff/<change-id>/routing.log`、交件單目錄，並執行 `handoff-doctor <change-id>`。
+- **`herdr` 角色卡住不動**：
+  - 可能停在資料夾信任或權限對話框。請依注意通知的 Workspace／Tab 找到該分頁並回答對話框，接著執行通知內的重試指令（`handoff-route --foreground`）。
+- **Xirp 看不到審查者，或實作者回合進行中顯示 `idle`**：
+  - Xirp 只列出它開啟的頂層 Session（實作者、審查者、收尾者）。Agent 在內部呼叫的 Subagent（如 Claude Code 的 Agent tool）與背景指令不會單獨顯示，此時實作者顯示 `idle` 屬正常現象，結束後會自動接續。審查者要等實作者寫出交件單並結束回合後才會開啟。
+  - Pi 角色在 Xirp 可能會顯示 `finished` 但實際仍在執行，hook 訊息仍可正常送達。請以交件單與 `routing.log` 為準。
+- **提示「`has uncommitted changes`」或「`HEAD … differs`」**：
+  - 先提交或清理 worktree 內的未提交變更，再重新寫入一筆交件單。
+- **已移除的迴圈 worktree 殘留幾乎空的目錄**（僅含 `.codex/config.toml` 或 `.claude/settings.local.json`）：
+  - TokenEconomizer 記住了該 checkout 並寫回設定。於 `wk-agent-ops` 目錄先執行 `python3 -I scripts/user/te-prune-stale-checkouts.py --dry-run` 確認，再去掉 `--dry-run` 執行並刪除該目錄。
+- **`handoff-finish` 拒絕執行**：
+  - 錯誤訊息會明確指出未滿足的條件（例如已有比通過審查更新的 commit，或尚有未完成的輪次）。
+- **審查者配額耗盡（Quota exceeded）**：
+  - 停止（或等待）審查者後，使用 `handoff-role --replace` 更換模型或工具。若主／實作 worktree 已有 Pi 收尾角色，Pi 審查者須加上 `--worktree new`：
+    ```bash
+    handoff-role add-export review pi:openai/gpt-6.2-sol:medium:api --worktree new --replace
+    ```
+- **Pi 角色被拒絕啟動**：
+  - 依錯誤訊息比對 `pi --list-models <model>` 與 `pi auth check --provider <provider> --json`；若缺少 trigger 請重跑 `scripts/handoff/install.sh`；若未信任專案請至主 worktree 的 Pi 執行 `/trust`。

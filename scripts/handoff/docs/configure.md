@@ -1,0 +1,112 @@
+# `.agent-handoff` 目錄結構與 `roles.yaml` 設定指南
+
+本文件說明交接迴圈在專案內產生的目錄結構、角色範本 `.agent-handoff/roles.yaml` 的設定方式，以及 Pi 角色的專屬規則。
+
+---
+
+## 1. `.agent-handoff/` 目錄結構
+
+所有交接狀態都存放在專案（主 worktree 及各迴圈 worktree）的 `.agent-handoff/` 目錄下，該目錄已由安裝程式加入 `.gitignore`，**不會進入 Git 版控**：
+
+```text
+<main-worktree>/.agent-handoff/
+├── roles.yaml                  ← 專案的角色範本（安裝時缺少才建立，不覆寫）
+└── archive/<change-id>/        ← handoff-cleanup 歸檔的歷史交件單、報告與 Work Items
+
+<loop-worktree>/.agent-handoff/<change-id>/
+├── loop.yaml                   ← 本次迴圈執行中的設定快照（含各角色 host、session ID）
+├── 01-implement.yaml           ← 各輪交件單（由 agent-handoff 寫入）
+├── 02-review.yaml
+├── reviews/                    ← 審查報告存放目錄（change-impl-review 產出）
+├── routing.log                 ← Stop hook 派送與重試紀錄
+├── .routed                     ← 已派送的交件單標記
+├── .notified                   ← 已發送注意通知的標記
+└── <role>-unconfirmed.txt      ← 訊息未獲宿主確認送達時暫存的提示內容
+```
+
+---
+
+## 2. 角色範本：`.agent-handoff/roles.yaml`
+
+每個專案只需在**主 worktree** 維護一份 `roles.yaml`（最多兩層的 `key: value` 格式）。
+每個角色（`implement`、`review`、`finish`）皆須設定 `harness`（`claude`、`codex` 或 `pi`）、`model`、`effort`、`name` 與 `prompt`。
+
+> [!TIP]
+> 務必明確填寫 `model` 與 `effort`，否則工具啟動時會退回本機最後一次 `/model` 儲存的預設值。
+
+### 常用設定欄位一覽
+
+| 欄位 | 說明 |
+|---|---|
+| `max_rounds` | Stop hook 自動退回修正的最大輪數，超過後停下通知你（預設 `3`） |
+| `review.worktree`<br>`finish.worktree` | `shared`（預設）：與實作者共用 worktree。<br>`new`：另開獨立 worktree（`<worktree>-review` 或 `<worktree>-finish`）。 |
+| `finish.trigger` | `ask`（預設）：審查通過後通知你手動執行 `handoff-finish`。<br>`auto`：審查通過後由 hook 自動開啟收尾 Session。 |
+| `host` / `<role>.host` | 指定 Session 宿主：`xirp`（預設）、`herdr` 或 `herdr-app`。角色層級的設定會覆蓋頂層設定。 |
+| `herdr_session` | 在 herdr 外部啟動迴圈時，指定要使用的 herdr session 名稱（預設使用 herdr 預設 session）。 |
+| `<role>.profile` | **僅 Codex**：指定 Codex 設定檔 profile（例如需要連網的收尾角色可設 `handoff-net`）。 |
+| `<role>.provider` | **僅 Pi（必填）**：擁有該模型的 Pi provider，例如 `openai-codex`。 |
+| `<role>.billing` | **僅 Pi（必填）**：計費方式，`subscription`（OAuth 登入）或 `api`（API key）。 |
+
+### Prompt 佔位符與工具呼叫語法
+
+Prompt 支援以下佔位符：
+`{change}`、`{head}`、`{round}`、`{report}`、`{handoff_write}`、`{author}`
+
+- **`{author}`**：告知角色啟動時的工具與範本模型，並提醒其報告與回覆須依對應 skill 的規範附上署名 trailer（Agents 無法在沙盒內反查 Xirp，因此由範本提供啟動資訊；若角色中途切換過模型，以當下已知模型為準）。專案若有 `docs/agent-trailers.md` 覆寫檔，迴圈內外皆一致生效。
+- **各工具呼叫 skill 的語法**：Claude Code 為 `/skill`、Codex 為 `$skill`、Pi 為 `/skill:<name>`。
+- **預設 Session 名稱**：`<tool> - <impl|review|finish> - <change-id>`。
+- **實作 prompt 與 `git-commit-writer`**：範例實作 prompt 會透過 `git-commit-writer` 提交每輪成果並傳入 `subject`（首輪 `feat({change}): <摘要>`，修正輪 `fix({change}): address <review-id>`）。當 `handoff-start --impl` 切換實作工具時，開頭的 skill 呼叫與後續的 `git-commit-writer` 呼叫都會自動轉換語法（如 `/git-commit-writer` 轉為 `$git-commit-writer`），其餘路徑如 `/tmp` 或 `$branch` 保持不變。
+
+---
+
+## 3. 舊版 `roles.yaml` 升級說明
+
+`scripts/skills/install.sh` 只會在缺少 `roles.yaml` 時建立範本，絕不覆寫你的既有設定，因此舊專案升級時須手動對照更新：
+
+### 升級 `review` prompt 至 `change-impl-review`
+
+僅把 `change-review` 改名是不夠的，迴圈輪次還需要報告目錄 `.agent-handoff/{change}/reviews/`、前一輪報告 `{report}` 與帶 `--report` 的 `{handoff_write}`：
+
+1. 先結束或清理進行中的迴圈（`loop.yaml` 會保留啟動時的舊 prompt）。
+2. 從 `.agents/skills/agent-handoff/roles.example.yaml`（或 `.claude/skills/agent-handoff/roles.example.yaml`）複製 `review:` 的 `prompt:` 整行覆蓋到你的 `roles.yaml`：
+   - **Codex**：原樣複製（`$change-impl-review ...`）。
+   - **Claude Code**：將開頭的 `$` 改為 `/`。
+   - **Pi**：使用註解中的 `/skill:` 那一行，去掉 `# ` 並保留兩格縮排。
+3. 保留你原本的 `harness`、`model`、`effort`、`host`、`worktree` 等設定。
+
+### 升級 `finish` 設定（移除 `finish.delivery`）
+
+1. 先結束進行中的迴圈，並依序重跑 `bash scripts/handoff/install.sh` 與專案內的 `bash <wk-agent-ops>/scripts/skills/install.sh`。
+2. 在主 worktree 的 `.agent-handoff/roles.yaml` 中，移除 `finish.delivery`，以及 finish `name`、`prompt` 中的 `{delivery}` 與設定交付模式的句子（可對照 `roles.example.yaml`）。
+3. 執行 `handoff-doctor` 確認範本檢查全數通過。
+
+---
+
+## 4. Pi 角色設定與檢查（Pi roles）
+
+當角色設定 `harness: pi` 時，必須同時指定 `provider` 與 `billing`。`model` 須填寫該 provider 下的**完整模型 ID**（不可加 `provider/` 前綴，也不可用 `opus` 等別名），`effort` 則對應 Pi 的 thinking 等級：`off`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max`。
+
+```yaml
+review:
+  worktree: new
+  harness: pi
+  provider: openai-codex
+  model: gpt-6.2-sol
+  effort: high
+  billing: subscription
+  name: "pi - review - {change}"
+  prompt: "/skill:change-impl-review {change} commit {head} round {round} reports .agent-handoff/{change}/reviews/ previous {report} {author}"
+```
+
+### 三道安全檢查（防止用錯 provider、模型或計費）
+
+1. **啟動前（`handoff-start`）**：對所有啟用的 Pi 角色檢查——每個 worktree 最多只能有一個 Pi 角色、Pi trigger 已安裝、Pi 已信任主 worktree（`/trust`）、`pi --list-models <model>` 確認該 provider 下有此模型（除非 `effort: off`，否則須支援 thinking），且 `pi auth check --provider <provider> --json` 回報 `ready`（`subscription` 對應 `oauth`，`api` 對應 `api_key`）。
+2. **派送時（`handoff-route`）**：Pi Session 的 `handoff-write` 會在交件單寫入實際的 `agent` 區塊。若與 `loop.yaml` 不符、缺失或為 `unknown`（例如中途執行過 `/model`），將停止派送並通知你。
+3. **Hook 開啟角色時**：開啟 Pi 審查或收尾角色前會再次執行第 1 點的檢查；失敗時列為 Retry 並發通知，修正後下次 hook 或 `handoff-route --foreground` 會自動重試。
+
+### Worktree 設定、信任與計費提醒
+
+- **`.pi/settings.json`**：開啟前會將 `defaultProvider`、`defaultModel`、`defaultThinkingLevel` 寫入該 worktree 的 `.pi/settings.json`（透過 `.git/info/exclude` 忽略，不進 Git）。因此**同一個 worktree 最多只能承載一個 Pi 角色**（可與 Claude Code／Codex 共用，但若需第二個 Pi 角色須設 `worktree: new`）。若 worktree 內已存在追蹤中或內容不同的 `.pi/settings.json`，將會拒絕啟動。
+- **資料夾信任（Trust）**：只要主 worktree 已在 Pi 執行過 `/trust`，且該 linked worktree 含有記錄該角色 worktree 的未追蹤 `loop.yaml`，Pi trigger 會在啟動該 Session 時自動通過資料夾信任提示（不寫入 `~/.pi/agent/trust.json`）。
+- **Anthropic 訂閱與 Context**：`provider: anthropic` 搭配 `billing: subscription` 時若使用 OAuth，`handoff-start` 會提醒可能消耗付費額外用量。審查者全程共用同一個 Session，Context 滿時 Pi 會自動壓縮；不同 provider 的 context window 大小可能不同（可用 `pi --list-models <model>` 確認），長迴圈建議優先選用 `subscription` 與較大 window 的 provider。
+- **注意內部 Subagent**：角色內若呼叫了預設以外的 subagent（如 `pstack-models.md` 指定了其他 provider），其用量可能會切換至該 provider；但交件單仍由外層角色寫入，不影響派送。
