@@ -9,8 +9,52 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   out="$(HOME="$HH" bash "$ROOT/scripts/handoff/install.sh" 2>&1)"; rc=$?
   HOME="$HH" bash "$ROOT/scripts/handoff/install.sh" >/dev/null 2>&1
   [[ "$rc" == 0 && -x "$HH/.local/bin/handoff-start" && -x "$HH/.local/bin/handoff-finish" && -x "$HH/.local/bin/handoff-cleanup" && -x "$HH/.local/bin/handoff-role" && -x "$HH/.local/bin/handoff-doctor" && -x "$HH/.config/wk-workflow/handoff/handoff-route" \
-    && -f "$HH/.config/wk-workflow/handoff/lib/handoff.sh" && -f "$HH/.config/wk-workflow/handoff/lib/kv.sh" ]]; check "installs the commands, the hook and its libraries" || { printf '       %s\n' "$out"; }
+    && ! -e "$HH/.config/wk-workflow/handoff/lib/handoff.sh" && ! -e "$HH/.config/wk-workflow/handoff/lib/kv.sh" ]]; check "installs the commands and the hook, without the bash libraries" || { printf '       %s\n' "$out"; }
   diff -r "$ROOT/scripts/handoff/handoff_runtime" "$HH/.config/wk-workflow/handoff/handoff_runtime"; check "installs the Python runtime package handoff_runtime/ beside the hook"
+
+  # Design D12: a rerun converges to a fresh install from any earlier or interrupted state.
+  # as_fresh <home>: every entry is the shim, handoff_runtime/ equals the source, there is no lib/, and each tool
+  # has exactly one Stop hook; prints what differs.
+  HOOK_ENTRIES=(.local/bin/handoff-start .local/bin/handoff-finish .local/bin/handoff-cleanup .local/bin/handoff-role
+    .local/bin/handoff-doctor .config/wk-workflow/handoff/handoff-route .config/wk-workflow/handoff/handoff-pi-trust)
+  as_fresh() {
+    local h="$1" e n bad=""
+    for e in "${HOOK_ENTRIES[@]}"; do [[ -x "$h/$e" ]] && cmp -s "$ROOT/scripts/handoff/handoff-shim" "$h/$e" || bad="$bad $e"; done
+    diff -r "$ROOT/scripts/handoff/handoff_runtime" "$h/.config/wk-workflow/handoff/handoff_runtime" >/dev/null 2>&1 || bad="$bad handoff_runtime"
+    [[ ! -e "$h/.config/wk-workflow/handoff/lib" ]] || bad="$bad lib"
+    for e in .claude/settings.json .codex/hooks.json; do
+      n="$(jq '[.hooks.Stop[]?.hooks[]? | select(.command | test("handoff-route"))] | length' "$h/$e" 2>/dev/null)"
+      [[ "$n" == 1 ]] || bad="$bad $e:$n"
+    done
+    [[ -z "$bad" ]] || { printf '       differs:%s\n' "$bad"; return 1; }
+  }
+  # old_layout <home>: what the bash runtime's installer left: bash entries, lib/ and both Stop hooks.
+  old_layout() {
+    local h="$1" e c="bash \"$1/.config/wk-workflow/handoff/handoff-route\""
+    rm -rf "$h"; mkdir -p "$h/.local/bin" "$h/.config/wk-workflow/handoff/lib" "$h/.claude" "$h/.codex"
+    for e in "${HOOK_ENTRIES[@]}"; do printf '#!/usr/bin/env bash\nsource "$here/lib/handoff.sh"\n' > "$h/$e"; chmod 0755 "$h/$e"; done
+    printf 'kv_set() { :; }\n' > "$h/.config/wk-workflow/handoff/lib/handoff.sh"
+    printf 'kv_get() { :; }\n' > "$h/.config/wk-workflow/handoff/lib/kv.sh"
+    jq -n --arg c "$c" '{hooks:{Stop:[{matcher:"",hooks:[{type:"command",command:$c,timeout:10}]}]}}' > "$h/.claude/settings.json"
+    jq -n --arg c "$c" '{hooks:{Stop:[{matcher:"",hooks:[{type:"command",command:$c,timeout:10,statusMessage:"Agent 交接派送"}]}]}}' > "$h/.codex/hooks.json"
+  }
+  UH="$tmp/up-home"
+  old_layout "$UH"; HOME="$UH" bash "$ROOT/scripts/handoff/install.sh" >/dev/null 2>&1
+  as_fresh "$UH"; check "upgrading from the bash runtime (lib/ and bash entries only) ends as a fresh install"
+  old_layout "$UH"; cp -R "$ROOT/scripts/handoff/handoff_runtime" "$UH/.config/wk-workflow/handoff/handoff_runtime"
+  HOME="$UH" bash "$ROOT/scripts/handoff/install.sh" >/dev/null 2>&1
+  as_fresh "$UH"; check "a half-installed runtime (handoff_runtime/ in place, old entries and lib/ still there) ends as a fresh install"
+  rm -rf "$UH"; HOME="$UH" bash "$ROOT/scripts/handoff/install.sh" >/dev/null 2>&1
+  head -c 40 "$ROOT/scripts/handoff/handoff-shim" > "$UH/.config/wk-workflow/handoff/handoff-route"
+  HOME="$UH" bash "$ROOT/scripts/handoff/install.sh" >/dev/null 2>&1
+  as_fresh "$UH"; check "an installed entry truncated by an interrupted install is replaced by a rerun"
+  head -c 40 "$ROOT/scripts/handoff/handoff_runtime/cli.py" > "$UH/.config/wk-workflow/handoff/handoff_runtime/cli.py"
+  HOME="$UH" bash "$ROOT/scripts/handoff/install.sh" >/dev/null 2>&1
+  as_fresh "$UH"; check "a truncated file in handoff_runtime/ is replaced by a rerun"
+  mkdir -p "$UH/.config/wk-workflow/handoff/handoff_runtime/gone"
+  printf 'x = 1\n' > "$UH/.config/wk-workflow/handoff/handoff_runtime/gone/old.py"; printf 'x = 1\n' > "$UH/.config/wk-workflow/handoff/handoff_runtime/old.py"
+  HOME="$UH" bash "$ROOT/scripts/handoff/install.sh" >/dev/null 2>&1
+  as_fresh "$UH"; check "files in the installed handoff_runtime/ that the source no longer has are removed by a rerun"
   n_claude="$(jq '[.hooks.Stop[]?.hooks[]? | select(.command | test("handoff-route"))] | length' "$HH/.claude/settings.json" 2>/dev/null)"
   n_codex="$(jq '[.hooks.Stop[]?.hooks[]? | select(.command | test("handoff-route"))] | length' "$HH/.codex/hooks.json" 2>/dev/null)"
   [[ "$n_claude" == 1 && "$n_codex" == 1 ]]; check "registers exactly one Stop hook for Claude Code and Codex after two runs" || printf '       %s\n' "($n_claude/$n_codex)"
