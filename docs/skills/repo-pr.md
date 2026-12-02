@@ -127,6 +127,8 @@ PR 說明的 `## References` 可以用 `- Closes #N` 列出這張 PR 完成的 I
    - 推斷 base repo 並核對 push 目的地；檢查目前分支與變更。
    - 產生只涵蓋本次工作的 Git commit 並正常 push 至遠端分支。
    - 開立 **Draft PR**（預設為草稿狀態，避免誤觸 CI 自動部署或提早合併）。
+   - 發文的 agent 用自己的工具與寫入當下已知的模型呼叫 Skill 的 `scripts/trailer`，把輸出原樣放在貼文結尾（`reply` 新增留言時亦同）。
+     署名沒有標題，也不含 Session ID。委派時由受委派的 agent 署名，收到的舊署名換成自己的；模型仍未知時只留工具署名，並回報省略模型行。人類直接發文沒有 trailer。[署名腳本用法](git-commit-writer.md#產生署名-trailer)
    - 回讀並提供 PR 連結（例如 `#21`）。
 
 ### 步驟 2：更新 PR 描述內容 (`update`)

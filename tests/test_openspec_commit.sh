@@ -15,12 +15,12 @@ bad() { printf '  FAIL %s\n' "$1"; fail=1; }
 
 require_text() {
   local file="$1" text="$2" label="$3"
-  grep -Fq "$text" "$file" && ok "$label" || bad "$label"
+  grep -Fq -- "$text" "$file" && ok "$label" || bad "$label"
 }
 
 forbid_text() {
   local file="$1" text="$2" label="$3"
-  grep -Fq "$text" "$file" && bad "$label" || ok "$label"
+  grep -Fq -- "$text" "$file" && bad "$label" || ok "$label"
 }
 
 run_section() {
@@ -29,7 +29,11 @@ run_section() {
 
 if run_section orchestrator; then
 printf 'openspec-commit orchestration\n'
-require_text "$ORCHESTRATOR" 'openspec-archive-change' "portable archive capability named"
+require_text "$ORCHESTRATOR" 'scripts/archive-change' "archive runs through the tested script"
+forbid_text "$ORCHESTRATOR" 'openspec-archive-change' "no agent-driven archive capability"
+require_text "$ORCHESTRATOR" '--skip-specs' "sync bypass flag is forbidden by name"
+require_text "$ORCHESTRATOR" '--no-validate' "validation bypass flag is forbidden by name"
+[[ "$(wc -c < "$ORCHESTRATOR")" -le 12810 ]] && ok "SKILL.md is not longer than before (12810 bytes)" || bad "SKILL.md is not longer than before (12810 bytes)"
 require_text "$ORCHESTRATOR" 'archive_path' "exact archive path retained"
 require_text "$ORCHESTRATOR" 'Do not pass a spawn `model` or `reasoning_effort`' "native agents keep configured runtime"
 [[ "$(grep -Fc 'Do not pass a spawn `model` or `reasoning_effort`' "$ORCHESTRATOR")" -eq 2 ]] \
@@ -37,11 +41,7 @@ require_text "$ORCHESTRATOR" 'Do not pass a spawn `model` or `reasoning_effort`'
 forbid_text "$ORCHESTRATOR" 'ls -t openspec/changes/archive/' "no newest-archive rediscovery"
 
 printf '\nprovider boundaries\n'
-require_text "$ORCHESTRATOR" '.claude/commands/opsx/archive.md' "Claude native alias documented"
-require_text "$ORCHESTRATOR" '.codex/skills/openspec-archive-change/' "Codex skill path documented"
-require_text "$ORCHESTRATOR" '.agent/workflows/opsx-archive.md' "Antigravity native alias documented"
 require_text "$ORCHESTRATOR" '.agents/skills/' "project-owned shared skill root documented"
-require_text "$ORCHESTRATOR" 'Do not invoke both' "provider aliases cannot double-run an action"
 require_text "$ORCHESTRATOR" 'Claude Code and Codex MUST NOT silently fall back' "known providers cannot silently use skills"
 require_text "$ORCHESTRATOR" 'provider-native `doc-updater-agent`' "documentation agent route is explicit"
 require_text "$ORCHESTRATOR" 'provider-native `git-commit-writer-agent`' "commit agent route is explicit"

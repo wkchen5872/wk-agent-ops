@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1100" height="1500" viewBox="0 0 1100 1500" role="img" aria-labelledby="title desc">
   <title id="title">openspec-commit 收尾流程（已確認，Issue #26）</title>
-  <desc id="desc">openspec-commit 只做本地收尾，依序六步：指定一個未封存的 Change；以 git status 確認工作區沒有未 commit 的內容；用 openspec-archive-change 封存並同步規格；用 git-commit-writer 提交封存；用 doc-updater 以目前分支的 commit 與 archive_path 為範圍更新文件；有文件變更時再提交一次。每一步無法繼續時停下回報；doc-updater 停下時保留封存 commit、不提交文件。不 push，也不處理 PR 或 Issue。</desc>
+  <desc id="desc">openspec-commit 只做本地收尾，依序六步：指定一個未封存的 Change；以 git status 確認工作區沒有未 commit 的內容；用 archive-change 腳本執行 openspec archive -y 封存並同步規格；用 git-commit-writer 提交封存；用 doc-updater 以目前分支的 commit 與 archive_path 為範圍更新文件；有文件變更時再提交一次。每一步無法繼續時停下回報；doc-updater 停下時保留封存 commit、不提交文件。不 push，也不處理 PR 或 Issue。</desc>
   <defs>
     <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
       <path d="M0 0 L10 5 L0 10 Z" fill="#647a94" />
@@ -45,11 +45,11 @@
     <circle cx="76" cy="485" r="22" fill="#dce7f2" />
     <text x="63" y="493" font-size="20" fill="#294761" font-weight="600">03</text>
     <text x="144" y="492" font-size="26" fill="#19344c" font-weight="650">封存 Change</text>
-    <text x="144" y="526" font-size="20" fill="#42556d">openspec-archive-change；一律同步規格</text>
+    <text x="144" y="526" font-size="20" fill="#42556d">archive-change：openspec archive -y</text>
     <path d="M 660 500 H 728" fill="none" stroke="#b5852f" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#stop)" />
     <rect x="740" y="450" width="306" height="100" rx="16" fill="#fff2db" stroke="#d0ad6a" stroke-width="2" />
     <text x="758" y="488" font-size="20" fill="#243e54" font-weight="650">停下</text>
-    <text x="758" y="522" font-size="18" fill="#42556d">封存或規格同步失敗</text>
+    <text x="758" y="522" font-size="18" fill="#42556d">任務未完成、封存或同步失敗</text>
     <path d="M 390 553 V 578" fill="none" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)" />
 
     <!-- 04 -->
