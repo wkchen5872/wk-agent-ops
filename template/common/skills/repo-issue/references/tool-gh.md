@@ -98,6 +98,20 @@ query($owner:String!,$name:String!,$endCursor:String){repository(owner:$owner,na
 For each Issue, a connection whose `nodes` count is below its `totalCount`, or a blocker without
 `state`, is incomplete: read that Issue with `issue.read`.
 
+**Input for `scripts/queue-next`.** Assemble one JSON object from the observations and pass it on
+stdin to `scripts/queue-next`:
+
+- `list_complete`: `true` only when `--paginate` finished with `pageInfo.hasNextPage == false`;
+  `false` if pagination failed or was interrupted.
+- Each Issue carries `number` (integer), `title`, `url`, `state`, and three evidence objects (omit
+  or set to `null` rather than `[]` when a set was not read):
+  - `labels`: `{ "items": [...], "total_count": <totalCount> }` from GraphQL (or `"complete": true`
+    after full REST pagination of `labels`).
+  - `assignees`: `{ "items": [{"login": ..., "type": ...}], "total_count": <totalCount>, "covers_all_actor_types": true }`
+    from `assignedActors` (set `"covers_all_actor_types": false` if any fallback could only read users).
+  - `blockers`: `{ "items": [{"id": "<owner>/<repo>#<number>", "state": "OPEN"|"CLOSED"|null}], "total_count": <totalCount> }`
+    from GraphQL (or `"complete": true` after full REST pagination of `dependencies/blocked_by`).
+
 ### `issue.create`
 
 Create the Issue from a body file, with its triage label when `SKILL.md` adds one at creation

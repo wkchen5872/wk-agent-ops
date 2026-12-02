@@ -1,0 +1,36 @@
+{
+  "list_complete": true,
+  "issues": [
+    {
+      "number": 10,
+      "title": "Second takeable",
+      "url": "https://github.com/acme/widgets/issues/10",
+      "state": "OPEN",
+      "labels": { "items": ["ready-for-agent"], "total_count": 1 },
+      "assignees": { "items": [], "total_count": 0, "covers_all_actor_types": true },
+      "blockers": { "items": [], "total_count": 0 }
+    },
+    {
+      "number": 2,
+      "title": "First takeable",
+      "url": "https://github.com/acme/widgets/issues/2",
+      "state": "OPEN",
+      "labels": { "items": ["ready-for-agent"], "total_count": 1 },
+      "assignees": { "items": [], "total_count": 0, "covers_all_actor_types": true },
+      "blockers": { "items": [], "total_count": 0 }
+    },
+    {
+      "number": 8,
+      "title": "Claimed by bot",
+      "url": "https://github.com/acme/widgets/issues/8",
+      "state": "OPEN",
+      "labels": { "items": ["ready-for-agent"], "total_count": 1 },
+      "assignees": {
+        "items": [{ "login": "renovate[bot]", "type": "Bot" }],
+        "total_count": 1,
+        "covers_all_actor_types": true
+      },
+      "blockers": { "items": [], "total_count": 0 }
+    }
+  ]
+}

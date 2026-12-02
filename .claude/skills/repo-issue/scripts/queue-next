@@ -1,0 +1,299 @@
+#!/usr/bin/env python3
+"""Read-only offline evaluator for repo-issue `next` queue observations.
+
+Reads a JSON object from stdin, evaluates takeability and completeness evidence
+without network access, credentials, or writes, and prints a deterministic JSON
+result to stdout. Requires Python 3 standard library only.
+"""
+
+import json
+import sys
+
+TRIAGE_LABELS = (
+    "needs-triage",
+    "needs-info",
+    "ready-for-agent",
+    "ready-for-human",
+    "wontfix",
+)
+TRIAGE_SET = set(TRIAGE_LABELS)
+
+REASONS = (
+    "not-ready-for-agent",
+    "inconsistent-triage-labels",
+    "claimed",
+    "blocked",
+    "unknown-state",
+    "unknown-dependency-state",
+)
+
+
+def is_int(val):
+    return isinstance(val, int) and not isinstance(val, bool)
+
+
+def fail(msg):
+    sys.stderr.write(f"queue-next: {msg}\n")
+    sys.exit(2)
+
+
+def extract_holders(items):
+    holders = []
+    for item in items:
+        if isinstance(item, str) and item:
+            holders.append(item)
+        elif isinstance(item, dict) and isinstance(item.get("login"), str) and item["login"]:
+            holders.append(item["login"])
+        else:
+            fail("invalid assignee entry: expected non-empty string or object with 'login'")
+    return holders
+
+
+def blocker_identity(item):
+    if isinstance(item.get("id"), str) and item["id"]:
+        return item["id"]
+    repo = item.get("repository")
+    num = item.get("number")
+    if isinstance(repo, str) and repo and is_int(num):
+        return f"{repo}#{num}"
+    if isinstance(item.get("url"), str) and item["url"]:
+        return item["url"]
+    if is_int(num):
+        return f"#{num}"
+    return "unknown-blocker"
+
+
+def evaluate_labels(labels):
+    """Return (complete: bool, triage_present: list[str])."""
+    if labels is None:
+        return False, []
+    if not isinstance(labels, dict):
+        fail("issue.labels must be an object or null")
+
+    triage_answers = labels.get("triage_answers")
+    if triage_answers is not None:
+        if not isinstance(triage_answers, dict):
+            fail("issue.labels.triage_answers must be an object")
+        if all(isinstance(triage_answers.get(k), bool) for k in TRIAGE_LABELS):
+            present = [k for k in TRIAGE_LABELS if triage_answers[k]]
+            return True, present
+
+    items = labels.get("items")
+    if items is None:
+        return False, []
+    if not isinstance(items, list) or not all(isinstance(x, str) for x in items):
+        fail("issue.labels.items must be a list of strings")
+
+    triage_present = [k for k in TRIAGE_LABELS if k in set(items)]
+
+    complete_flag = labels.get("complete")
+    total_count = labels.get("total_count")
+    if complete_flag is not None and not isinstance(complete_flag, bool):
+        fail("issue.labels.complete must be a boolean")
+    if total_count is not None and (not is_int(total_count) or total_count < 0):
+        fail("issue.labels.total_count must be a non-negative integer")
+
+    if complete_flag is False:
+        is_complete = False
+    elif total_count is not None:
+        is_complete = len(items) == total_count
+    elif complete_flag is True:
+        is_complete = True
+    else:
+        is_complete = False
+
+    return is_complete, triage_present
+
+
+def evaluate_assignees(assignees):
+    """Return (complete: bool, holders: list[str])."""
+    if assignees is None:
+        return False, []
+    if not isinstance(assignees, dict):
+        fail("issue.assignees must be an object or null")
+
+    items = assignees.get("items")
+    if items is None:
+        return False, []
+    if not isinstance(items, list):
+        fail("issue.assignees.items must be a list")
+
+    holders = extract_holders(items)
+    covers_all = assignees.get("covers_all_actor_types")
+    complete_flag = assignees.get("complete")
+    total_count = assignees.get("total_count")
+
+    if covers_all is not None and not isinstance(covers_all, bool):
+        fail("issue.assignees.covers_all_actor_types must be a boolean")
+    if complete_flag is not None and not isinstance(complete_flag, bool):
+        fail("issue.assignees.complete must be a boolean")
+    if total_count is not None and (not is_int(total_count) or total_count < 0):
+        fail("issue.assignees.total_count must be a non-negative integer")
+
+    if covers_all is not True:
+        is_complete = False
+    elif complete_flag is False:
+        is_complete = False
+    elif total_count is not None:
+        is_complete = len(items) == total_count
+    elif complete_flag is True:
+        is_complete = True
+    else:
+        is_complete = False
+
+    return is_complete, holders
+
+
+def evaluate_blockers(blockers):
+    """Return (complete: bool, open_blockers: list[str])."""
+    if blockers is None:
+        return False, []
+    if not isinstance(blockers, dict):
+        fail("issue.blockers must be an object or null")
+
+    items = blockers.get("items")
+    if items is None:
+        return False, []
+    if not isinstance(items, list):
+        fail("issue.blockers.items must be a list")
+
+    open_blockers = []
+    all_states_known = True
+    for item in items:
+        if not isinstance(item, dict):
+            fail("each blocker entry must be an object")
+        st = item.get("state")
+        if isinstance(st, str) and st.upper() == "OPEN":
+            open_blockers.append(blocker_identity(item))
+        elif isinstance(st, str) and st.upper() == "CLOSED":
+            pass
+        else:
+            all_states_known = False
+
+    complete_flag = blockers.get("complete")
+    total_count = blockers.get("total_count")
+    if complete_flag is not None and not isinstance(complete_flag, bool):
+        fail("issue.blockers.complete must be a boolean")
+    if total_count is not None and (not is_int(total_count) or total_count < 0):
+        fail("issue.blockers.total_count must be a non-negative integer")
+
+    if not all_states_known or complete_flag is False:
+        is_complete = False
+    elif total_count is not None:
+        is_complete = len(items) == total_count
+    elif complete_flag is True:
+        is_complete = True
+    else:
+        is_complete = False
+
+    return is_complete, open_blockers
+
+
+def evaluate_issue(issue):
+    if not isinstance(issue, dict):
+        fail("each entry in 'issues' must be an object")
+    num = issue.get("number")
+    title = issue.get("title")
+    url = issue.get("url")
+    if not is_int(num) or num <= 0:
+        fail("issue.number must be a positive integer")
+    if not isinstance(title, str):
+        fail(f"issue #{num}: title must be a string")
+    if not isinstance(url, str):
+        fail(f"issue #{num}: url must be a string")
+
+    state_raw = issue.get("state")
+    state = state_raw.upper() if isinstance(state_raw, str) else None
+
+    labels_complete, triage_present = evaluate_labels(issue.get("labels"))
+    assignees_complete, holders = evaluate_assignees(issue.get("assignees"))
+    blockers_complete, open_blockers = evaluate_blockers(issue.get("blockers"))
+
+    base = {"number": num, "title": title, "url": url}
+
+    if state == "CLOSED":
+        return False, {**base, "reason": "not-ready-for-agent"}
+
+    if len(triage_present) >= 2:
+        return False, {**base, "reason": "inconsistent-triage-labels"}
+
+    if labels_complete and triage_present != ["ready-for-agent"]:
+        return False, {**base, "reason": "not-ready-for-agent"}
+
+    if holders:
+        return False, {**base, "reason": "claimed", "holders": holders}
+
+    if open_blockers:
+        return False, {**base, "reason": "blocked", "blockers": open_blockers}
+
+    if state != "OPEN" or not labels_complete or not assignees_complete:
+        return False, {**base, "reason": "unknown-state"}
+
+    if not blockers_complete:
+        return False, {**base, "reason": "unknown-dependency-state"}
+
+    return True, base
+
+
+def main():
+    raw = sys.stdin.read()
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        fail(f"invalid JSON input: {exc}")
+
+    if not isinstance(data, dict):
+        fail("input root must be a JSON object")
+
+    list_complete = data.get("list_complete")
+    if not isinstance(list_complete, bool):
+        fail("'list_complete' must be a boolean")
+
+    issues = data.get("issues")
+    if not isinstance(issues, list):
+        fail("'issues' must be a list")
+
+    seen_numbers = set()
+    takeable = []
+    excluded = []
+    reason_counts = {r: 0 for r in REASONS}
+    attention_numbers = {
+        "inconsistent-triage-labels": [],
+        "unknown-state": [],
+        "unknown-dependency-state": [],
+    }
+
+    for issue in issues:
+        if isinstance(issue, dict) and is_int(issue.get("number")):
+            n = issue["number"]
+            if n in seen_numbers:
+                fail(f"duplicate issue number: {n}")
+            seen_numbers.add(n)
+
+        ok, entry = evaluate_issue(issue)
+        if ok:
+            takeable.append(entry)
+        else:
+            excluded.append(entry)
+            reason = entry["reason"]
+            reason_counts[reason] += 1
+            if reason in attention_numbers:
+                attention_numbers[reason].append(entry["number"])
+
+    takeable.sort(key=lambda x: x["number"])
+    excluded.sort(key=lambda x: x["number"])
+    for key in attention_numbers:
+        attention_numbers[key].sort()
+
+    result = {
+        "list_complete": list_complete,
+        "takeable": takeable,
+        "excluded": excluded,
+        "reason_counts": reason_counts,
+        "attention_numbers": attention_numbers,
+    }
+    sys.stdout.write(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
+
+
+if __name__ == "__main__":
+    main()

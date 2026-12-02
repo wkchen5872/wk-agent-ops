@@ -1,0 +1,14 @@
+{
+  "list_complete": false,
+  "issues": [
+    {
+      "number": 7,
+      "title": "Still needs triage",
+      "url": "https://github.com/acme/widgets/issues/7",
+      "state": "OPEN",
+      "labels": { "items": ["needs-triage"], "total_count": 1 },
+      "assignees": { "items": [], "total_count": 0, "covers_all_actor_types": true },
+      "blockers": { "items": [], "total_count": 0 }
+    }
+  ]
+}

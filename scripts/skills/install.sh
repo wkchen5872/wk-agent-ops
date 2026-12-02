@@ -165,6 +165,17 @@ sync_rules() (
 sync_dir "$COMMON/skills" "$TARGET/.claude/skills"
 sync_dir "$COMMON/skills" "$TARGET/.agents/skills"
 
+# shared-scripts/resolve-repo → scripts/resolve-repo inside repo-issue and repo-pr
+if [[ -f "$COMMON/shared-scripts/resolve-repo" ]]; then
+  for resolver_root in "$TARGET/.claude/skills" "$TARGET/.agents/skills"; do
+    for resolver_skill in repo-issue repo-pr; do
+      mkdir -p "$resolver_root/$resolver_skill/scripts"
+      rsync -a --itemize-changes "$COMMON/shared-scripts/resolve-repo" \
+        "$resolver_root/$resolver_skill/scripts/resolve-repo"
+    done
+  done
+fi
+
 # .claude/ and .agents/ (excluding skills/)
 mkdir -p "$TARGET/.claude" "$TARGET/.agents"
 # Remove only the project-owned agent names retired by the `-agent` migration.

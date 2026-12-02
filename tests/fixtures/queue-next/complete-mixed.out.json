@@ -1,0 +1,56 @@
+{
+  "list_complete": true,
+  "takeable": [
+    {
+      "number": 2,
+      "title": "Fix empty CSV header",
+      "url": "https://github.com/acme/widgets/issues/2"
+    },
+    {
+      "number": 10,
+      "title": "Add export limit",
+      "url": "https://github.com/acme/widgets/issues/10"
+    }
+  ],
+  "excluded": [
+    {
+      "number": 3,
+      "title": "Bot claimed issue",
+      "url": "https://github.com/acme/widgets/issues/3",
+      "reason": "claimed",
+      "holders": ["dependabot[bot]"]
+    },
+    {
+      "number": 4,
+      "title": "Double triage labels",
+      "url": "https://github.com/acme/widgets/issues/4",
+      "reason": "inconsistent-triage-labels"
+    },
+    {
+      "number": 5,
+      "title": "Blocked by open issue",
+      "url": "https://github.com/acme/widgets/issues/5",
+      "reason": "blocked",
+      "blockers": ["acme/widgets#9"]
+    },
+    {
+      "number": 6,
+      "title": "Not triaged yet",
+      "url": "https://github.com/acme/widgets/issues/6",
+      "reason": "not-ready-for-agent"
+    }
+  ],
+  "reason_counts": {
+    "not-ready-for-agent": 1,
+    "inconsistent-triage-labels": 1,
+    "claimed": 1,
+    "blocked": 1,
+    "unknown-state": 0,
+    "unknown-dependency-state": 0
+  },
+  "attention_numbers": {
+    "inconsistent-triage-labels": [4],
+    "unknown-state": [],
+    "unknown-dependency-state": []
+  }
+}

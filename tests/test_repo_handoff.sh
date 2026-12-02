@@ -8,6 +8,8 @@ PROTO="$COMMON/docs/agent-protocol.md"
 WORKFLOW="$COMMON/docs/openspec-workflow.md"
 CONVENTION="$COMMON/work-items/AGENTS.md"
 ISSUE_SKILL="$COMMON/skills/repo-issue"
+ISSUE_LIFE="$ISSUE_SKILL/references/issue-lifecycle.md"
+ISSUE_QUEUE="$ISSUE_SKILL/references/issue-queue.md"
 PR_SKILL="$COMMON/skills/repo-pr"
 APPROVAL="$PR_SKILL/references/approval-records.md"
 LEGACY="scripts/github/check-identity.sh"
@@ -42,8 +44,8 @@ frame_of() { awk '/<!-- shared-frame:start/{f=1} f; /<!-- shared-frame:end/{f=0}
 # neutralize-repo-skills 4.x: SKILL.md names actions; references/tool-*.md hold the commands.
 # ref_action <file> <action>: the section of a tool reference for that action.
 ref_action() { awk -v h="### \`$2\`" '$0 == h { f = 1; next } f && /^#{1,3} / { exit } f' "$1" 2>/dev/null; }
-# body_actions <SKILL.md>: action names the body uses; ref_actions <reference>: actions it defines.
-body_actions() { grep -oE '`(tool|issue|comment|pr|compare|viewer|label)\.[a-z-]+`' "$1" 2>/dev/null | tr -d '`' | LC_ALL=C sort -u; }
+# body_actions <files...>: action names the files use; ref_actions <reference>: actions it defines.
+body_actions() { grep -h -oE '`(tool|issue|comment|pr|compare|viewer|label)\.[a-z-]+`' "$@" 2>/dev/null | tr -d '`' | LC_ALL=C sort -u; }
 ref_actions() { grep -oE '^### `[a-z]+\.[a-z-]+`$' "$1" 2>/dev/null | sed -E 's/^### `|`$//g' | LC_ALL=C sort -u; }
 # issue-work-queue 1.2: body_actions must also see the viewer.* and label.* actions.
 BA_PROBE="$TMPROOT/body-actions-probe.md"
@@ -58,13 +60,13 @@ ba="$(body_actions "$BA_PROBE" | tr '\n' ' ')"
 want "$PR_SKILL/SKILL.md" '<!-- wk-agent-ops:handoff:start -->' "legacy managed block start marker stays readable"
 want "$PR_SKILL/SKILL.md" '<!-- wk-agent-ops:handoff:end -->'   "legacy managed block end marker stays readable"
 frame_of "$ISSUE_SKILL/SKILL.md" | grep -qF -- '- OpenSpec change: <' && ok "exact Change association line defined" || bad "exact Change association line defined"
-want "$ISSUE_SKILL/SKILL.md" 'repository:'      "exact repository association key defined"
+want "$ISSUE_LIFE" 'repository:'      "exact repository association key defined"
 want "$ISSUE_SKILL/SKILL.md" 'host, owner, and repository' "full repository target is the unit of comparison"
 want "$ISSUE_SKILL/SKILL.md" 'GitHub MCP'        "entry skill allows a configured GitHub MCP"
 want "$ISSUE_SKILL/SKILL.md" 'does not
 prove' "read access is not write permission"
 want "$ISSUE_SKILL/SKILL.md" 'Never create a test' "no probe writes to test permission"
-want "$ISSUE_SKILL/SKILL.md" 'Read the Issue back' "results are read back before completion"
+want "$ISSUE_LIFE" 'Read the Issue back' "results are read back before completion"
 want "$ISSUE_SKILL/SKILL.md" 'do not resend through another tool' "uncertain writes are reconciled before switching tools"
 want "$APPROVAL" 'design-approval'                 "design-approval record defined"
 want "$APPROVAL" 'human-github'                    "human approval source kind defined"
@@ -171,7 +173,7 @@ for skill in "$ISSUE_SKILL" "$PR_SKILL"; do
   fi
 done
 for op in create update; do
-  grep -qE "^## .*\b$op\b" "$ISSUE_SKILL/SKILL.md" 2>/dev/null \
+  grep -qE "^## .*\b$op\b" "$ISSUE_LIFE" 2>/dev/null \
     && ok "repo-issue defines $op" || bad "repo-issue defines $op"
 done
 for op in create update reply close; do
@@ -193,7 +195,7 @@ ref_action "$PR_GH" pr.create | grep -qF -- '--head <head-owner>:<head-branch>' 
 # Maps to openspec/changes/simplify-github-issue specs/github-issue.
 echo "SGI-1 Issue sources and initial body"
 # The Issue layouts live in the repo-issue skill (separate-github-contract-from-workflow).
-issue_section() { cat "$ISSUE_SKILL/SKILL.md" 2>/dev/null; }
+issue_section() { cat "$ISSUE_SKILL/SKILL.md" "$ISSUE_LIFE" "$ISSUE_QUEUE" 2>/dev/null; }
 # fence_tail <file> <heading>: the last two non-blank lines of each markdown layout holding <heading>.
 fence_tail() {
   awk -v want="$2" '/^```markdown/{f=1; a=""; b=""; has=0; next}
@@ -206,48 +208,48 @@ fence_with() {                     # $1 file, $2 heading → "## " headings of t
     f && /^```/{f=0; if (has) printf "%s", buf; next}
     f && /^## /{buf = buf $0 "\n"; if ($0 == want) has = 1}' "$1" 2>/dev/null
 }
-initial="$(fence_with "$ISSUE_SKILL/SKILL.md" '## Goal' | tr '\n' '|')"
+initial="$(fence_with "$ISSUE_LIFE" '## Goal' | tr '\n' '|')"
 [[ "$initial" == '## Goal|'*'## References|'*'## Next actions|' ]] \
   && ok "initial Issue body starts with Goal and ends with Next actions" \
   || bad "initial Issue body starts with Goal and ends with Next actions ($initial)"
-[[ "$(fence_tail "$ISSUE_SKILL/SKILL.md" '## Goal')" == "$TRAILER2" ]] && ok "initial Issue body ends with the two trailer lines" \
-  || bad "initial Issue body ends with the two trailer lines ($(fence_tail "$ISSUE_SKILL/SKILL.md" '## Goal'))"
+[[ "$(fence_tail "$ISSUE_LIFE" '## Goal')" == "$TRAILER2" ]] && ok "initial Issue body ends with the two trailer lines" \
+  || bad "initial Issue body ends with the two trailer lines ($(fence_tail "$ISSUE_LIFE" '## Goal'))"
 for field in '- OpenSpec change: <' 'Co-Authored-By:' 'AI-Assisted-By:'; do
   issue_section | grep -qF -- "$field" && ok "Issue template has '$field'" || bad "Issue template has '$field'"
 done
 for field in '## Handoff' '- work-item:' '- pull-request:' '- branch:' '- depends-on:'; do
-  awk '/^```markdown/{f=1;next} f&&/^```/{f=0} f' "$ISSUE_SKILL/SKILL.md" | grep -qF -- "$field" && bad "Issue layouts drop '$field'" || ok "Issue layouts drop '$field'"
+  awk '/^```markdown/{f=1;next} f&&/^```/{f=0} f' "$ISSUE_SKILL/SKILL.md" "$ISSUE_LIFE" "$ISSUE_QUEUE" | grep -qF -- "$field" && bad "Issue layouts drop '$field'" || ok "Issue layouts drop '$field'"
 done
 for field in 'wk-agent-ops:handoff:start' '- repository:' '### Provenance' 'Machine-Alias' 'Session:' '- owner:' '- next-action:'; do
   issue_section | grep -qF -- "$field" && bad "Issue template drops '$field'" || ok "Issue template drops '$field'"
 done
-want "$ISSUE_SKILL/SKILL.md" 'Work Item' "repo-issue accepts a Work Item source"
-want "$ISSUE_SKILL/SKILL.md" 'Session-only' "repo-issue allows session-only creation"
-want "$ISSUE_SKILL/SKILL.md" 'work-items/WI-*/README.md' "repo-issue reads Work Items directly, not via ignore-aware search"
-want "$ISSUE_SKILL/SKILL.md" 'null' "repo-issue fills absent identifiers with null"
+want "$ISSUE_LIFE" 'Work Item' "repo-issue accepts a Work Item source"
+want "$ISSUE_LIFE" 'Session-only' "repo-issue allows session-only creation"
+want "$ISSUE_LIFE" 'work-items/WI-*/README.md' "repo-issue reads Work Items directly, not via ignore-aware search"
+want "$ISSUE_LIFE" 'null' "repo-issue fills absent identifiers with null"
 sed -n '/^description:/,/^[a-z]*:/p' "$ISSUE_SKILL/SKILL.md" | grep -q 'Work Item' \
   && ok "repo-issue description names Work Item sources" || bad "repo-issue description names Work Item sources"
 
 # ── simplify-github-issue 2.1: comment-only update, legacy Issues, association ─
 echo "SGI-2 Issue update appends a comment"
-comment="$(fence_with "$ISSUE_SKILL/SKILL.md" '## Changes' | tr '\n' '|')"
+comment="$(fence_with "$ISSUE_LIFE" '## Changes' | tr '\n' '|')"
 # standardize-github-collaboration-records: every post carries Next actions before Author.
-[[ "$comment" == '## Changes|'*'## Next actions|' && "$(fence_tail "$ISSUE_SKILL/SKILL.md" '## Changes')" == "$TRAILER2" ]] \
+[[ "$comment" == '## Changes|'*'## Next actions|' && "$(fence_tail "$ISSUE_LIFE" '## Changes')" == "$TRAILER2" ]] \
   && ok "update comment is Changes → Next actions → trailer" \
   || bad "update comment is Changes → Next actions → trailer ($comment)"
-update_part() { sed -n '/^## Operation: update/,/^## Reporting/p' "$ISSUE_SKILL/SKILL.md" 2>/dev/null; }
+update_part() { sed -n '/^## Operation: update/,/^## Operation: close/p' "$ISSUE_LIFE" 2>/dev/null; }
 update_part | grep -qF '`issue.comment`' && ref_action "$ISSUE_SKILL/references/tool-gh.md" issue.comment | grep -qF 'gh issue comment' \
   && ok "repo-issue update posts a comment (issue.comment → gh issue comment)" || bad "repo-issue update posts a comment (issue.comment → gh issue comment)"
 update_part | grep -qF 'comments' && ok "repo-issue update reads existing comments" || bad "repo-issue update reads existing comments"
 # Body edits may appear only as prohibitions.
-for f in "$ISSUE_SKILL/SKILL.md" "$ISSUE_SKILL/references/examples.md" "$ISSUE_SKILL/references/tool-gh.md"; do
+for f in "$ISSUE_SKILL/SKILL.md" "$ISSUE_LIFE" "$ISSUE_QUEUE" "$ISSUE_SKILL/references/examples.md" "$ISSUE_SKILL/references/tool-gh.md"; do
   if instructions "$f" | grep -qE 'gh issue edit|issue comment .*--edit|--edit-last'; then
     bad "${f#"$ROOT"/} never instructs an Issue body or comment edit"
   else
     ok "${f#"$ROOT"/} never instructs an Issue body or comment edit"
   fi
 done
-if grep -qiE 'adopt|接管|wk-agent-ops:handoff' "$ISSUE_SKILL/SKILL.md" "$ISSUE_SKILL/references/examples.md" 2>/dev/null; then
+if grep -qiE 'adopt|接管|wk-agent-ops:handoff' "$ISSUE_SKILL/SKILL.md" "$ISSUE_LIFE" "$ISSUE_QUEUE" "$ISSUE_SKILL/references/examples.md" 2>/dev/null; then
   bad "repo-issue has no managed-block adoption"; else ok "repo-issue has no managed-block adoption"; fi
 
 # ── simplify-github-issue 3.1: shared rules separate Issue from PR / Review ──
@@ -272,8 +274,8 @@ done
 
 # ── simplify-github-issue 5.x: sources are material, the Issue is a rewritten task ─
 echo "SGI-4 source-to-content quality"
-deny "$ISSUE_SKILL/SKILL.md" 'stop at the first that applies' "explicit records do not exclude the session discussion"
-want "$ISSUE_SKILL/SKILL.md" 'Always merge the relevant current-session discussion' "repo-issue merges session decisions into named sources"
+deny "$ISSUE_LIFE" 'stop at the first that applies' "explicit records do not exclude the session discussion"
+want "$ISSUE_LIFE" 'Always merge the relevant current-session discussion' "repo-issue merges session decisions into named sources"
 issue_section | grep -qF "Do not keep the record's layout" \
   && ok "repo-issue rewrites sources into a task, not the record layout" \
   || bad "repo-issue rewrites sources into a task, not the record layout"
@@ -281,12 +283,12 @@ deny "$ISSUE_SKILL/references/examples.md" 'issues/7 合併' "example dependency
 want "$ISSUE_SKILL/references/examples.md" '/pull/' "example dependency links the PR whose merge releases it"
 
 # Review r06 replay: a Change's task plan became Issue Tasks group-for-group.
-want "$ISSUE_SKILL/SKILL.md" "not the plan's groups" "repo-issue turns a task plan into checkable outcomes"
+want "$ISSUE_LIFE" "not the plan's groups" "repo-issue turns a task plan into checkable outcomes"
 issue_section | grep -qF 'test-by-test list' \
   && ok "repo-issue Tasks are outcomes, not the implementation plan" || bad "repo-issue Tasks are outcomes, not the implementation plan"
 
 # Review r06 replay: a missing named source must halt; §3 must allow the C-20 fallback.
-want "$ISSUE_SKILL/SKILL.md" 'stop and ask the user to confirm' "a missing named source halts before any remote call"
+want "$ISSUE_LIFE" 'stop and ask the user to confirm' "a missing named source halts before any remote call"
 want "$ISSUE_SKILL/SKILL.md" 'nothing named the tool and the next tool in' "repo-issue lets the next tool in the order cover a missing capability unless a tool was named"
 
 # ── simplify-github-pr 1.x: sources, minimal PR frame, no Git writes ─────────
@@ -362,7 +364,7 @@ fi
 # codex-simplify-pr-r02/F-01: a cancelled Issue was stored as closed/completed.
 # standardize-github-collaboration-records moves Issue closure into repo-issue close.
 echo "SGP-4 Issue close reason follows the evidence"
-issue_close_part() { sed -n '/^## Operation: close/,/^## Reporting/p' "$ISSUE_SKILL/SKILL.md" 2>/dev/null; }
+issue_close_part() { sed -n '/^## Operation: close/,$p' "$ISSUE_LIFE" 2>/dev/null; }
 ISSUE_GH="$ISSUE_SKILL/references/tool-gh.md"; ISSUE_MCP="$ISSUE_SKILL/references/tool-github-mcp.md"
 ref_action "$ISSUE_GH" issue.close | grep -qE 'gh issue close .*--reason' && issue_close_part | grep -qF '`issue.close`' \
   && ok "Issue close sets an explicit close reason" || bad "Issue close sets an explicit close reason"
@@ -430,12 +432,12 @@ pr_section | grep -qF 'close 時一起關閉的 Issue' && bad "PR Handoff issue 
 
 echo "SCR-2 pause summaries and Closure"
 cp_part() { frame_of "$ISSUE_SKILL/SKILL.md"; }
-cl_part() { cat "$ISSUE_SKILL/SKILL.md" "$PR_SKILL/SKILL.md" 2>/dev/null; }
+cl_part() { cat "$ISSUE_SKILL/SKILL.md" "$ISSUE_LIFE" "$PR_SKILL/SKILL.md" 2>/dev/null; }
 # simplify-post-format-and-trailers 4.1: no Checkpoint post type; pause summaries are progress comments.
 for s in "$ISSUE_SKILL" "$PR_SKILL"; do
   [[ -z "$(fence_with "$s/SKILL.md" '## Checkpoint')" ]] && ok "$(basename "$s") has no Checkpoint layout" || bad "$(basename "$s") has no Checkpoint layout"
 done
-[[ -n "$(fence_with "$ISSUE_SKILL/SKILL.md" '## Closure')" ]] && ok "repo-issue defines the Closure layout" || bad "repo-issue defines the Closure layout"
+[[ -n "$(fence_with "$ISSUE_LIFE" '## Closure')" ]] && ok "repo-issue defines the Closure layout" || bad "repo-issue defines the Closure layout"
 for h in 'the current state' 'confirmed decisions or results' 'open questions' 'the published version or the work not yet published' \
          'the evidence' 'Next actions' 'Link the formal tasks instead of copying them' 'Routine progress stays short'; do
   cp_part | grep -qF -- "$h" && ok "pause summary states '$h'" || bad "pause summary states '$h'"
@@ -451,14 +453,14 @@ cl_part | grep -qF 'post the Closure first, confirm it' && ok "Closure is confir
 cl_part | grep -qF 'without merging' && ok "Closure never implies a merge" || bad "Closure never implies a merge"
 
 echo "SCR-3 repo-issue close, reply and work identity"
-grep -qE '^## Operation: close' "$ISSUE_SKILL/SKILL.md" && ok "repo-issue defines close" || bad "repo-issue defines close"
+grep -qE '^## Operation: close' "$ISSUE_LIFE" && ok "repo-issue defines close" || bad "repo-issue defines close"
 icp="$(issue_close_part | grep -oE '`issue\.(comment|close)`' | awk '!s[$0]++' | head -2 | tr -d '`' | tr '\n' '|')"
 [[ "$icp" == 'issue.comment|issue.close|' ]] && ok "Issue close posts Closure before closing" \
   || bad "Issue close posts Closure before closing ($icp)"
 issue_close_part | grep -vE '^- (禁止|Forbidden)：' | grep -qF 'gh pr close' \
   && bad "Issue close never closes a PR" || ok "Issue close never closes a PR"
 deny "$ISSUE_SKILL/SKILL.md" 'XIRP-SESSION-ID: <' "repo-issue writes no Xirp session field"
-want "$ISSUE_SKILL/SKILL.md" 'source hint' "local Work Item IDs are source hints"
+want "$ISSUE_LIFE" 'source hint' "local Work Item IDs are source hints"
 want "$ISSUE_SKILL/SKILL.md" 'reply to an Issue' "an Issue reply is an append-only update"
 sed -n '/^description:/,/^[a-z]*:/p' "$ISSUE_SKILL/SKILL.md" | grep -qw 'close' \
   && ok "repo-issue description names close" || bad "repo-issue description names close"
@@ -591,7 +593,7 @@ rm -rf "$VT"
 # ── simplify-github-author-format (Issue #18) ────────────────────────────────
 # Maps to openspec/changes/simplify-github-author-format specs.
 echo "SAF-1 Author drops mode and human-account lines"
-sec6_all() { cat "$ISSUE_SKILL/SKILL.md" "$PR_SKILL/SKILL.md" 2>/dev/null; }
+sec6_all() { cat "$ISSUE_SKILL/SKILL.md" "$ISSUE_LIFE" "$ISSUE_QUEUE" "$PR_SKILL/SKILL.md" 2>/dev/null; }
 in_fences() { awk '/^ *```/{f=!f; next} f'; }
 n="$(sec6_all | in_fences | grep -cE '^[[:space:]]*(方式|人類):')"
 [[ "$n" == 0 ]] && ok "no entry layout writes a mode or human-account line" || bad "no entry layout writes a mode or human-account line ($n)"
@@ -711,8 +713,10 @@ log_of "$T" | grep -q "left $LEGACY in place" \
 
 for skill in repo-issue repo-pr; do
   T="$(new_target)"; run_install "$T"
-  if diff -r "$COMMON/skills/$skill" "$T/.claude/skills/$skill" >/dev/null 2>&1 \
-    && diff -r "$COMMON/skills/$skill" "$T/.agents/skills/$skill" >/dev/null 2>&1; then
+  if diff -r --exclude=resolve-repo "$COMMON/skills/$skill" "$T/.claude/skills/$skill" >/dev/null 2>&1 \
+    && diff -r --exclude=resolve-repo "$COMMON/skills/$skill" "$T/.agents/skills/$skill" >/dev/null 2>&1 \
+    && cmp -s "$COMMON/shared-scripts/resolve-repo" "$T/.claude/skills/$skill/scripts/resolve-repo" \
+    && cmp -s "$COMMON/shared-scripts/resolve-repo" "$T/.agents/skills/$skill/scripts/resolve-repo"; then
     ok "$skill and its cases reach both skill directories"
   else
     bad "$skill and its cases reach both skill directories"
@@ -725,8 +729,10 @@ for f in $MANAGED; do
 done
 [[ ! -e "$ROOT/$LEGACY" ]] && ok "repository no longer carries the retired script" || bad "repository no longer carries the retired script"
 for skill in repo-issue repo-pr; do
-  if diff -r "$COMMON/skills/$skill" "$ROOT/.claude/skills/$skill" >/dev/null 2>&1 \
-    && diff -r "$COMMON/skills/$skill" "$ROOT/.agents/skills/$skill" >/dev/null 2>&1; then
+  if diff -r --exclude=resolve-repo "$COMMON/skills/$skill" "$ROOT/.claude/skills/$skill" >/dev/null 2>&1 \
+    && diff -r --exclude=resolve-repo "$COMMON/skills/$skill" "$ROOT/.agents/skills/$skill" >/dev/null 2>&1 \
+    && cmp -s "$COMMON/shared-scripts/resolve-repo" "$ROOT/.claude/skills/$skill/scripts/resolve-repo" \
+    && cmp -s "$COMMON/shared-scripts/resolve-repo" "$ROOT/.agents/skills/$skill/scripts/resolve-repo"; then
     ok "repository $skill synchronized"
   else
     bad "repository $skill synchronized"
@@ -753,13 +759,13 @@ self_sufficient() {               # $1 = skill dir, $2 = name
   [[ -n "$(trailer_of "$s/SKILL.md")" ]] && ok "$n holds the attribution trailer block" || bad "$n holds the attribution trailer block"
   for term in 'Fix the full target' 'authoriz' 'Account restriction' 'credential' 'before any retry' \
               'Pause and transfer summaries' '## Closure' 'read back'; do
-    grep -qiF -- "$term" "$s/SKILL.md" && ok "$n states '$term'" || bad "$n states '$term'"
+    cat "$s/SKILL.md" "$s"/references/issue-*.md 2>/dev/null | grep -qiF -- "$term" && ok "$n states '$term'" || bad "$n states '$term'"
   done
 }
 echo "SCW-3 repo-issue holds its own format and write checks"
 self_sufficient "$ISSUE_SKILL" repo-issue
 for term in '## Goal' '## Acceptance criteria' '## Changes' 'source hint' 'stateReason'; do
-  want "$ISSUE_SKILL/SKILL.md" "$term" "repo-issue states '$term'"
+  want "$ISSUE_LIFE" "$term" "repo-issue states '$term'"
 done
 
 echo "SCW-4 repo-pr holds its own format and write checks"
@@ -802,10 +808,10 @@ done <<'MAP'
 §4.1 credentials|template/common/skills/repo-pr/SKILL.md|never treat the `gh` login as
 §4.2 account restriction|template/common/skills/repo-issue/SKILL.md|**Account restriction**
 §4.3 authorization|template/common/docs/openspec-workflow.md|API account shows only who
-§5 Issue association|template/common/skills/repo-issue/SKILL.md|source hint
+§5 Issue association|template/common/skills/repo-issue/references/issue-lifecycle.md|source hint
 §5 PR association|template/common/skills/repo-pr/SKILL.md|headRepositoryOwner.login
 §6 shared frame|template/common/skills/repo-pr/SKILL.md|<!-- shared-frame:start
-§6.1 Issue layouts|template/common/skills/repo-issue/SKILL.md|## Acceptance criteria
+§6.1 Issue layouts|template/common/skills/repo-issue/references/issue-lifecycle.md|## Acceptance criteria
 §6.2 PR layouts|template/common/skills/repo-pr/SKILL.md|- reviewed-head:
 §6.3 approval event|template/common/skills/repo-pr/references/approval-records.md|<!-- wk-agent-ops:design-approval -->
 §6.4 review baseline|template/common/skills/change-impl-review/references/examples.md|## Scope and Baseline
@@ -907,7 +913,7 @@ for f in "$ISSUE_SKILL/references/examples.md" "$PR_SKILL/references/examples.md
 done
 grep -qF -- '- Refs #' "$PR_SKILL/references/examples.md" && ok "PR examples show '- Refs #'" || bad "PR examples show '- Refs #'"
 echo "SPT-5 Issue association reads both forms (3.1)"
-cstep="$(awk '/^## Operation: create/{f=1} f&&/^### Step 5/{exit} f' "$ISSUE_SKILL/SKILL.md")"
+cstep="$(awk '/^## Operation: create/{f=1} f&&/^### Step 5/{exit} f' "$ISSUE_LIFE")"
 for t in '- OpenSpec change: <change-id>' 'openspec-change: <change-id>' 'background' 'does not mean the same work' 'report both and ask'; do
   grep -qF -- "$t" <<<"$cstep" && ok "Issue association step states '$t'" || bad "Issue association step states '$t'"
 done
@@ -1799,7 +1805,7 @@ done
 
 # ── neutralize-repo-skills 6.2: Issue progress comments are confirmed from the returned URL ──
 echo "NRS-6.2 repo-issue progress comments"
-upd="$(sed -n '/^## Operation: update/,/^## Operation: close/p' "$ISSUE_SKILL/SKILL.md")"; crt="$(sed -n '/^## Operation: create/,/^## Operation: update/p' "$ISSUE_SKILL/SKILL.md")"; cls="$(issue_close_part)"
+upd="$(sed -n '/^## Operation: update/,/^## Operation: close/p' "$ISSUE_LIFE")"; crt="$(sed -n '/^## Operation: create/,/^## Operation: update/p' "$ISSUE_LIFE")"; cls="$(issue_close_part)"
 grep -qF '`comment.read`' <<<"$upd" && bad "update reads its progress comment back no more" || ok "update reads its progress comment back no more"
 grep -qF 'returned URL names the target host, owner, repository, and Issue' <<<"$upd" && ok "update confirms the returned URL" || bad "update confirms the returned URL"
 for t in 'returns no URL' 'names another Issue' 'times out'; do
@@ -1812,7 +1818,7 @@ for f in "$COMMON/.claude/agents/repo-issue-agent.md" "$COMMON/.codex/agents/rep
 done
 # One assertion over the three installed places that state the rule.
 c62="$(new_target)"; run_install "$c62"; incons=""
-grep -qF 'returned URL names the target host, owner, repository, and Issue' "$c62/.claude/skills/repo-issue/SKILL.md" || incons="$incons skill"
+grep -qF 'returned URL names the target' "$c62/.claude/skills/repo-issue/references/issue-lifecycle.md" && grep -qF 'returned-url' "$c62/.claude/skills/repo-issue/SKILL.md" || incons="$incons skill"
 grep -qF 'progress comment is confirmed by its returned URL (`returned-url`)' "$c62/.claude/agents/repo-issue-agent.md" || incons="$incons agent"
 { grep -qF 'at the level the skill defines' "$c62/docs/agent-protocol.md" && ! grep -qF 'read the result back afterward' "$c62/docs/agent-protocol.md"; } || incons="$incons protocol"
 [[ -z "$incons" ]] && ok "installed skill, agent and protocol agree on progress comments" || bad "installed skill, agent and protocol agree on progress comments (differs:$incons)"
@@ -1861,14 +1867,14 @@ grep -qF 'base and head identities' <<<"$ps2" && ok "repo-pr Step 2 keeps the fo
 
 # ── neutralize-repo-skills 3.5: the resolver ships byte-identical in both skills ──
 echo "NRS-3.5 resolver copies"
-RI="$COMMON/skills/repo-issue/scripts/resolve-repo"; RP="$COMMON/skills/repo-pr/scripts/resolve-repo"
-[[ -s "$RI" && -s "$RP" ]] && cmp -s "$RI" "$RP" && ok "repo-issue and repo-pr resolvers are byte-identical and non-empty" \
-  || bad "repo-issue and repo-pr resolvers are byte-identical and non-empty"
+RI="$COMMON/shared-scripts/resolve-repo"
+[[ -s "$RI" && -x "$RI" ]] && ok "maintained resolve-repo source is non-empty and executable" \
+  || bad "maintained resolve-repo source is non-empty and executable"
 RT="$(new_target)"; git -C "$RT" remote add origin https://github.com/acme/widgets.git; run_install "$RT"
 want_out="$(cd "$RT" && bash "$RI" 2>&1; echo "rc=$?")"
 for c in .claude/skills/repo-issue .claude/skills/repo-pr .agents/skills/repo-issue .agents/skills/repo-pr; do
   f="$RT/$c/scripts/resolve-repo"
-  [[ -x "$f" ]] && ok "$c/scripts/resolve-repo is installed executable" || bad "$c/scripts/resolve-repo is installed executable"
+  [[ -x "$f" ]] && cmp -s "$RI" "$f" && ok "$c/scripts/resolve-repo is installed executable and matches source" || bad "$c/scripts/resolve-repo is installed executable and matches source"
   [[ "$(cd "$RT" && "$f" 2>&1; echo "rc=$?")" == "$want_out" ]] && ok "$c copy gives the template's result" || bad "$c copy gives the template's result"
 done
 
@@ -1911,8 +1917,12 @@ done
 # ── issue-work-queue: queue operations in repo-issue ─────────────────────────
 # Maps to openspec/changes/issue-work-queue specs/issue-work-queue and specs/github-issue.
 IS="$ISSUE_SKILL/SKILL.md"
-# issue_op <name>: the "## Operation: <name>" section of repo-issue SKILL.md.
-issue_op() { awk -v h="## Operation: $1" '$0 == h { f = 1; print; next } f && /^```/ { c = !c } f && !c && /^## / { exit } f' "$IS" 2>/dev/null; }
+# issue_op <name>: the "## Operation: <name>" section in the group reference that owns it.
+issue_op() {
+  local f="$ISSUE_LIFE"
+  case "$1" in next|claim|release|triage|block) f="$ISSUE_QUEUE" ;; esac
+  awk -v h="## Operation: $1" '$0 == h { f = 1; print; next } f && /^```/ { c = !c } f && !c && /^## / { exit } f' "$f" 2>/dev/null
+}
 # ops_row <name>: the row of the "What this skill may change" table for that operation.
 ops_row() { awk '/^## What this skill may change/{f=1;next} f&&/^## /{exit} f' "$IS" 2>/dev/null | grep -F "| \`$1\` |"; }
 # no_writes <section text> <label> <actions...>: none of the listed actions appears.
@@ -1973,7 +1983,7 @@ done
 may="$(awk '/^## What this skill may change/{f=1;next} f&&/^## /{exit} f' "$IS")"
 grep -qF 'title, labels, or assignees' <<<"$may" && bad "no blanket ban on labels and assignees" || ok "no blanket ban on labels and assignees"
 grep -qF 'only the acting account' <<<"$may" && ok "assignee writes are limited to the acting account" || bad "assignee writes are limited to the acting account"
-grep -qF 'one item at a time' "$IS" && ok "queue writes change one item at a time" || bad "queue writes change one item at a time"
+grep -qF 'one item at a time' "$ISSUE_QUEUE" && ok "queue writes change one item at a time" || bad "queue writes change one item at a time"
 sed -n '/^description:/,/^license:/p' "$IS" | grep -qF '認領' && ok "description has the claim trigger" || bad "description has the claim trigger"
 
 echo "IWQ-3.2 release leaves a summary and removes only the own assignee"
@@ -1996,12 +2006,12 @@ for f in "$ISSUE_GH" "$ISSUE_MCP"; do
   [[ -n "$(ref_action "$f" issue.assign-history)" ]] && ok "$(basename "$f") has issue.assign-history" || bad "$(basename "$f") has issue.assign-history"
 done
 grep -qF 'Only a write clearly classified as an Issue progress comment, a PR Changes reply, or a PR progress reply' "$IS" && ok "write checks keep the three returned-URL kinds" || bad "write checks keep the three returned-URL kinds"
-sed -n '/^\*\*Write checks\.\*\*/,/^### Step 1/p' "$IS" | grep -qF '`release` comment' && ok "write checks: a release comment is read back" || bad "write checks: a release comment is read back"
+sed -n '/^\*\*Write checks\.\*\*/,/^### Step 2/p' "$IS" | grep -qF '`release` comment' && ok "write checks: a release comment is read back" || bad "write checks: a release comment is read back"
 sed -n '/^description:/,/^license:/p' "$IS" | grep -qF '放棄認領' && ok "description has the release trigger" || bad "description has the release trigger"
 
 echo "IWQ-4.1 triage sets one of five fixed labels, adding before removing"
 while IFS='|' read -r name desc; do
-  n="$(grep -cxF "| \`$name\` | $desc |" "$IS")"
+  n="$(grep -cxF "| \`$name\` | $desc |" "$ISSUE_QUEUE")"
   [[ "$n" == 1 ]] && ok "label table row for $name appears once with its fixed description" || bad "label table row for $name appears once with its fixed description ($n)"
 done <<'ROWS'
 needs-triage|Maintainer needs to evaluate this issue
@@ -2020,7 +2030,7 @@ mid="$( [[ -n "$l1" && -n "$l2" ]] && sed -n "${l1},${l2}p" <<<"$tr_" )"
 grep -qF '`issue.read`' <<<"$mid" && ok "triage: issue.read between adding and removing" || bad "triage: issue.read between adding and removing"
 grep -qF 'only after' <<<"$tr_" && ok "triage removes only after confirming the new label" || bad "triage removes only after confirming the new label"
 no_actions "$tr_" "triage names no close or assignee write" issue.close issue.assign issue.unassign issue.comment
-grep -qF 'own judgement' "$IS" && ok "the agent never promotes an Issue on its own judgement" || bad "the agent never promotes an Issue on its own judgement"
+grep -qF 'own judgement' "$ISSUE_QUEUE" && ok "the agent never promotes an Issue on its own judgement" || bad "the agent never promotes an Issue on its own judgement"
 sec="$(ref_action "$ISSUE_GH" issue.label)"
 grep -qF '/labels' <<<"$sec" && ok "tool-gh.md issue.label uses the /labels endpoints" || bad "tool-gh.md issue.label uses the /labels endpoints"
 grep -qE -- '--add-label|--remove-label' <<<"$sec" && bad "tool-gh.md issue.label has no label edit flags" || ok "tool-gh.md issue.label has no label edit flags"
@@ -2095,7 +2105,7 @@ up="$(awk '/^## Operation: update/{f=1;next} f&&/^```/{c=!c} f&&!c&&/^## /{exit}
 grep -qF 'no longer qualifies' <<<"$up" && grep -qF 'never changes a line to `Closes` on its own' <<<"$up" && ok "update reverts to Refs on its own and never upgrades on its own" || bad "update reverts to Refs on its own and never upgrades on its own"
 rp="$(awk '/^## Operation: reply/{f=1;next} f&&/^### Reply layouts/{exit} f' "$PS")"
 grep -qF 'checks every `- Closes #N` line again' <<<"$rp" && grep -qF 'is not posted' <<<"$rp" && ok "a ready-to-merge Closure re-checks and is not posted when a line fails" || bad "a ready-to-merge Closure re-checks and is not posted when a line fails"
-lay_issue="$(awk '/^## Operation: create/{f=1} /^## Queue state/{f=0} f' "$IS" | awk '/^```markdown/{f=1;next} f&&/^```/{f=0} f')"
+lay_issue="$(awk '/^## Operation: create/{f=1} f' "$ISSUE_LIFE" | awk '/^```markdown/{f=1;next} f&&/^```/{f=0} f')"
 grep -qF 'Closes #' <<<"$lay_issue" && bad "repo-issue body, comment and Closure layouts have no Closes #" || ok "repo-issue body, comment and Closure layouts have no Closes #"
 lay_reply="$(awk '/^### Reply layouts/{f=1} /^### Approval events/{f=0} f' "$PS" | awk '/^```markdown/{f=1;next} f&&/^```/{f=0} f')"
 grep -qF 'Closes #' <<<"$lay_reply" && bad "repo-pr reply layouts have no Closes #" || ok "repo-pr reply layouts have no Closes #"
@@ -2179,6 +2189,104 @@ grep -qF 'A tool that lacks only `issue.closer` is not a known blocker' <<<"$st3
 ref_action "$ISSUE_GH" issue.read | grep -qE -- '--json [a-zA-Z,]*closedAt' && ok "repo-issue tool-gh.md issue.read reads closedAt" || bad "repo-issue tool-gh.md issue.read reads closedAt"
 ref_action "$ISSUE_MCP" issue.read | grep -qF 'close time' && ok "repo-issue tool-github-mcp.md issue.read reads the close time" || bad "repo-issue tool-github-mcp.md issue.read reads the close time"
 grep -qF 'linked PRs, state, close reason, and close time' <<<"$(issue_op close)" && ok "repo-issue close Step 4 reads the close time with issue.read" || bad "repo-issue close Step 4 reads the close time with issue.read"
+
+echo "RRI-1.1 repo-issue description and operation table completion evidence"
+desc_block="$(sed -n '/^description:/,/^license:/p' "$IS")"
+grep -qF 'Every write checks' <<<"$desc_block" && grep -qF 'and is read back.' <<<"$desc_block" \
+  && bad "description no longer claims every write is read back" || ok "description no longer claims every write is read back"
+grep -qiE 'returned-url|returned URL' <<<"$desc_block" && grep -qiE 'read-back|read back' <<<"$desc_block" \
+  && ok "description distinguishes returned-url and read-back confirmation" || bad "description distinguishes returned-url and read-back confirmation"
+ops_hdr="$(awk '/^## What this skill may change/{f=1;next} f&&/^\| Operation \|/{print; exit}' "$IS")"
+grep -qiE 'confirmation|completion|evidence' <<<"$ops_hdr" \
+  && ok "operation table has a completion evidence column" || bad "operation table has a completion evidence column"
+ops_row update | grep -qF 'returned-url' && ok "operation table marks update as returned-url" || bad "operation table marks update as returned-url"
+for op in create close claim release triage block; do
+  ops_row "$op" | grep -qF 'read-back' && ok "operation table marks $op as read-back" || bad "operation table marks $op as read-back"
+done
+ops_row next | grep -qi 'read-only' && ok "operation table marks next as read-only" || bad "operation table marks next as read-only"
+grep -qF 'On a timeout or an unknown result, look up the actual state first' "$IS" \
+  && ok "shared write checks handle unknown results before any resend" || bad "shared write checks handle unknown results before any resend"
+
+echo "RRI-1.2 repo-issue splits lifecycle and queue references and routes callers"
+ISSUE_LIFE="$ISSUE_SKILL/references/issue-lifecycle.md"
+ISSUE_QUEUE="$ISSUE_SKILL/references/issue-queue.md"
+[[ -s "$ISSUE_LIFE" ]] && ok "references/issue-lifecycle.md exists" || bad "references/issue-lifecycle.md exists"
+[[ -s "$ISSUE_QUEUE" ]] && ok "references/issue-queue.md exists" || bad "references/issue-queue.md exists"
+grep -qE '^## Operation: ' "$IS" && bad "SKILL.md moves detailed Operation sections out to references" || ok "SKILL.md moves detailed Operation sections out to references"
+for op in create update close; do
+  ops_row "$op" | grep -qF 'references/issue-lifecycle.md' && ok "operation table routes $op to references/issue-lifecycle.md" || bad "operation table routes $op to references/issue-lifecycle.md"
+  grep -qE "^## Operation: $op\$" "$ISSUE_LIFE" 2>/dev/null && ok "issue-lifecycle.md defines Operation: $op" || bad "issue-lifecycle.md defines Operation: $op"
+done
+for op in next claim release triage block; do
+  ops_row "$op" | grep -qF 'references/issue-queue.md' && ok "operation table routes $op to references/issue-queue.md" || bad "operation table routes $op to references/issue-queue.md"
+  grep -qE "^## Operation: $op\$" "$ISSUE_QUEUE" 2>/dev/null && ok "issue-queue.md defines Operation: $op" || bad "issue-queue.md defines Operation: $op"
+done
+for f in "$ISSUE_LIFE" "$ISSUE_QUEUE"; do
+  [[ -z "$(cmd_lines "$f")" ]] && ok "${f#"$ROOT"/} has no line starting with a gh command" || bad "${f#"$ROOT"/} has no line starting with a gh command"
+done
+ig_all="$(body_actions "$IS" "$ISSUE_LIFE" "$ISSUE_QUEUE")"
+[[ -n "$ig_all" && "$ig_all" == "$(ref_actions "$ISSUE_GH")" && "$ig_all" == "$(ref_actions "$ISSUE_MCP")" ]] \
+  && ok "entry + lifecycle + queue actions match tool-gh.md and tool-github-mcp.md" \
+  || bad "entry + lifecycle + queue actions match tool-gh.md and tool-github-mcp.md"
+for f in "$RIA_CL" "$RIA_CX"; do
+  grep -qF 'Skill in full' "$f" && bad "$(basename "$f") no longer requires reading the Skill in full" || ok "$(basename "$f") no longer requires reading the Skill in full"
+  grep -qF 'references/issue-lifecycle.md' "$f" && grep -qF 'references/issue-queue.md' "$f" \
+    && ok "$(basename "$f") routes to lifecycle or queue reference" || bad "$(basename "$f") routes to lifecycle or queue reference"
+done
+grep -qF 'issue-lifecycle.md' "$ISSUE_SKILL/references/examples.md" && grep -qF 'issue-queue.md' "$ISSUE_SKILL/references/examples.md" \
+  && ok "examples.md references both lifecycle and queue guides" || bad "examples.md references both lifecycle and queue guides"
+
+echo "RRI-2.2 queue-next wired into tool references and issue-queue.md"
+for f in "$ISSUE_GH" "$ISSUE_MCP"; do
+  sec="$(ref_action "$f" issue.queue)"
+  grep -qF 'scripts/queue-next' <<<"$sec" && grep -qF 'list_complete' <<<"$sec" && grep -qF 'covers_all_actor_types' <<<"$sec" \
+    && ok "$(basename "$f") issue.queue maps observations and evidence for scripts/queue-next" \
+    || bad "$(basename "$f") issue.queue maps observations and evidence for scripts/queue-next"
+done
+nx2="$(issue_op next)"
+grep -qF 'scripts/queue-next' <<<"$nx2" && grep -qF 'python3' <<<"$nx2" \
+  && ok "issue-queue.md next uses scripts/queue-next and documents python3 runtime" \
+  || bad "issue-queue.md next uses scripts/queue-next and documents python3 runtime"
+cl2="$(issue_op claim)"
+grep -qF 'list_complete' <<<"$cl2" && grep -qF 'confirm again all four conditions' <<<"$cl2" \
+  && ok "issue-queue.md unnamed claim stops on list_complete=false and re-confirms candidates" \
+  || bad "issue-queue.md unnamed claim stops on list_complete=false and re-confirms candidates"
+grep -qF 'python3' "$IS" && ok "SKILL.md compatibility notes python3 runtime" || bad "SKILL.md compatibility notes python3 runtime"
+
+echo "RRI-3.1 single-source resolve-repo distribution"
+RES_SRC="$COMMON/shared-scripts/resolve-repo"
+[[ -x "$RES_SRC" ]] && ok "single source template/common/shared-scripts/resolve-repo exists and is executable" \
+  || bad "single source template/common/shared-scripts/resolve-repo exists and is executable"
+[[ ! -e "$COMMON/skills/repo-issue/scripts/resolve-repo" && ! -e "$COMMON/skills/repo-pr/scripts/resolve-repo" ]] \
+  && ok "no duplicate resolve-repo copies remain inside template/common/skills/" \
+  || bad "no duplicate resolve-repo copies remain inside template/common/skills/"
+if [[ -x "$RES_SRC" ]]; then
+  RT31="$(new_target)"; git -C "$RT31" remote add origin https://github.com/acme/widgets.git
+  run_install "$RT31"
+  want_r31="$(cd "$RT31" && "$RES_SRC" 2>&1; echo "rc=$?")"
+  for c in .claude/skills/repo-issue .claude/skills/repo-pr .agents/skills/repo-issue .agents/skills/repo-pr; do
+    f="$RT31/$c/scripts/resolve-repo"
+    [[ -x "$f" ]] && cmp -s "$RES_SRC" "$f" && ok "fresh install: $c/scripts/resolve-repo is executable and matches source" \
+      || bad "fresh install: $c/scripts/resolve-repo is executable and matches source"
+  done
+  # Upgrade from older installed copies, then repeat install
+  for c in .claude/skills/repo-issue .claude/skills/repo-pr .agents/skills/repo-issue .agents/skills/repo-pr; do
+    printf '#!/usr/bin/env bash\necho old\n' > "$RT31/$c/scripts/resolve-repo"; chmod -x "$RT31/$c/scripts/resolve-repo"
+  done
+  run_install "$RT31"
+  run_install "$RT31"
+  for c in .claude/skills/repo-issue .claude/skills/repo-pr .agents/skills/repo-issue .agents/skills/repo-pr; do
+    f="$RT31/$c/scripts/resolve-repo"
+    [[ -x "$f" ]] && cmp -s "$RES_SRC" "$f" && ok "upgrade+reinstall: $c/scripts/resolve-repo is executable and matches source" \
+      || bad "upgrade+reinstall: $c/scripts/resolve-repo is executable and matches source"
+  done
+  # Standalone copy of one installed skill resolves a test repo on its own
+  ALONE="$TMPROOT/standalone-skill"; rm -rf "$ALONE"; mkdir -p "$ALONE"
+  cp -R "$RT31/.agents/skills/repo-issue" "$ALONE/repo-issue"
+  [[ "$(cd "$RT31" && "$ALONE/repo-issue/scripts/resolve-repo" 2>&1; echo "rc=$?")" == "$want_r31" ]] \
+    && ok "standalone copied repo-issue skill resolves test repo independently" \
+    || bad "standalone copied repo-issue skill resolves test repo independently"
+fi
 
 echo
 [[ $fail -eq 0 ]] && { echo "PASS"; exit 0; } || { echo "FAIL"; exit 1; }

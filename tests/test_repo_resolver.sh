@@ -14,7 +14,7 @@
 set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-RES="$ROOT/template/common/skills/repo-issue/scripts/resolve-repo"
+RES="$ROOT/template/common/shared-scripts/resolve-repo"
 fail=0
 ok()  { printf '  ok   %s\n' "$1"; }
 bad() { printf '  FAIL %s\n' "$1"; fail=1; }
@@ -567,6 +567,19 @@ USER_SSH="$C/u/config" SYS_SSH="$C/s/ssh_config" RES_HOME="$C/home" res "$d"
 pushread=origin github.com/me/widgets unconfirmed" ]] && ok "push, read and candidate locations are judged separately with a followed Include" \
   || bad "push, read and candidate locations are judged separately with a followed Include ($(grep '^push' <<<"$OUT" | tr '\n' ' '))"
 [[ ! -e "$MARK" ]] || bad "separate locations: started $(tr '\n' ' ' < "$MARK")"
+
+echo "delivered copies match maintained source"
+ITR="$TMPROOT/delivered-target"; mkdir -p "$ITR"; git init -q -b main "$ITR"
+git -C "$ITR" remote add origin https://github.com/acme/widgets.git
+bash "$ROOT/scripts/skills/install.sh" --target "$ITR" >/dev/null 2>&1
+for rel in .claude/skills/repo-issue/scripts/resolve-repo .claude/skills/repo-pr/scripts/resolve-repo \
+           .agents/skills/repo-issue/scripts/resolve-repo .agents/skills/repo-pr/scripts/resolve-repo; do
+  if [[ -x "$ITR/$rel" ]] && cmp -s "$RES" "$ITR/$rel"; then
+    ok "delivered $rel is executable and matches maintained source"
+  else
+    bad "delivered $rel is executable and matches maintained source"
+  fi
+done
 
 echo
 [[ $fail -eq 0 ]] && { echo "PASS"; exit 0; } || { echo "FAIL"; exit 1; }

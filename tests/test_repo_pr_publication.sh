@@ -158,7 +158,7 @@ g push -q origin feature/base:refs/heads/feature/base 2>/dev/null
 # procedure map them to the bare repositories with -c url.<path>.insteadOf, the way a real host
 # would answer them. GIT_ALLOW_PROTOCOL=file makes any unmapped https access fail instead of going out.
 echo "push destinations against real repositories"
-RESOLVER="$ROOT/template/common/skills/repo-pr/scripts/resolve-repo"
+RESOLVER="$ROOT/template/common/shared-scripts/resolve-repo"
 SRV="$TMP/srv"; FAKESSH="$TMP/fake-ssh"; SSHMARK="$TMP/ssh-invoked"
 printf '#!/bin/sh\necho ssh >> "%s"\nexit 99\n' "$SSHMARK" > "$FAKESSH"; chmod +x "$FAKESSH"
 setup_pd() {
