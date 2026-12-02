@@ -927,7 +927,7 @@ for f in "$RULE" "$DOC"; do
 done
 
 echo "SCW-10 define has Issue-first and Change-first entries"
-LOCAL_DEV="$ROOT/docs/workflow/local-development.md"; DEFINE_SVG="$ROOT/docs/diagrams/local-development-define.svg"
+LOCAL_DEV="$ROOT/docs/workflow/local-development.md"; DEFINE_SVG="$ROOT/docs/workflow/diagrams/local-development-define.svg"
 define_part() { awk '/^## 01 開立規格/{f=1;next} f&&/^## /{exit} f' "$LOCAL_DEV" 2>/dev/null; }
 for t in 'Issue-first' 'Change-first' 'repo-issue update' '不另開'; do
   define_part | grep -qF -- "$t" && ok "local-development 01 covers '$t'" || bad "local-development 01 covers '$t'"

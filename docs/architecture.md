@@ -124,12 +124,6 @@ branch 完成。每個 Worktree 同一時間只能有一個 active writer，跨 
 本 repo 採用的 [本機四階段流程](workflow/local-development.md) 與
 [正式圖稿索引](diagrams/README.md) 提供各階段與團隊 GitHub 交接的圖文入口。
 
----
-
-個人流程、團隊 Skills 與 GitHub 的責任分工，依已核定的拆分設計如下。已完成實作並封存於 [Change archive](../openspec/changes/archive/2026-11-15-separate-github-contract-from-workflow/tasks.md)。
-
-![Skills、個人流程與 GitHub 協作架構](diagrams/skill-workflow-architecture.svg)
-
 ## 4. Dependency Rules
 
 - **template/ → install.sh → .claude/ / .agents/ / .codex/agents/ / managed docs / `work-items/AGENTS.md`** — one direction only; no reverse; other `.codex/` content remains external

@@ -181,9 +181,6 @@ Session 的啟動與恢復由 Provider 或使用者選用的 Session 管理工�
 history 不會跨 Provider 轉移。若改在另一台機器接手，先 commit／push named branch，
 再建立新的 Worktree。
 
-原生預設位置、path discovery 與接手命令見
-[Provider-native Worktree Reference](/docs/workflow/provider-worktrees.md)。
-
 ## Phase 3：交付、合併與清理
 
 驗收與 Git 整合分開。要求先 review 時，保留未封存、未提交的成果；要求封存提交時，
@@ -202,15 +199,6 @@ history 不會跨 Provider 轉移。若改在另一台機器接手，先 commit�
 Merge 與 cleanup 不是 OpenSpec verify、archive 或 code review gate；呼叫者須先確認
 交付條件。
 
-## 開發與交付概覽
-
-[SVG 原稿](../diagrams/development-lifecycle.svg)
-
-![開發與交付概覽](../diagrams/development-lifecycle.svg)
-
-圖中的發布、審查、交付與合併各有停止點。固定的 `planning_commit` 由交接者與
-接手者另行核對。
-
 底層概念見 [OpenSpec、Git 與 Session 邊界](/docs/workflow/concepts.md)。
 
 ## 目標 Provider 矩陣
@@ -226,9 +214,6 @@ Merge 與 cleanup 不是 OpenSpec verify、archive 或 code review gate；呼叫
 Worktree core 應保持 Provider-neutral；Provider adapter 只負責在指定 cwd 中啟動、
 恢復 session 與傳入 prompt。
 
-各 Provider surface 是否原生建立 Worktree、預設位置與 checkout 行為，集中記錄於
-[Provider-native Worktree Reference](/docs/workflow/provider-worktrees.md)。
-
 ## 已確認的實作決策
 
 本次重構採用以下邊界：
@@ -243,7 +228,6 @@ Worktree core 應保持 Provider-neutral；Provider adapter 只負責在指定 c
 ## 相關文件
 
 - [OpenSpec、Git 與 Session 邊界](/docs/workflow/concepts.md)
-- [Provider-native Worktree Reference](/docs/workflow/provider-worktrees.md)
 - [OpenSpec Commit Workflow](/docs/workflow/commit.md)
 - [本機開發四階段流程](/docs/workflow/local-development.md)
 - [Workflow 腳本手冊](/scripts/workflow/README.md)

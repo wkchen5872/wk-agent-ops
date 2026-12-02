@@ -50,9 +50,9 @@ GitHub Issue／PR 的格式、寫入前核對與結案規則在 `repo-issue`、`
 
 ## 01 開立規格
 
-[SVG 原稿](../diagrams/local-development-define.svg)
+[SVG 原稿](diagrams/local-development-define.svg)
 
-![01 開立規格](../diagrams/local-development-define.svg)
+![01 開立規格](diagrams/local-development-define.svg)
 
 開立規格有兩個入口，規劃確認後都交給實作：
 
@@ -70,9 +70,9 @@ GitHub Issue／PR 的格式、寫入前核對與結案規則在 `repo-issue`、`
 
 ## 02 實作與發布
 
-[SVG 原稿](../diagrams/local-development-implement.svg)
+[SVG 原稿](diagrams/local-development-implement.svg)
 
-![02 實作與發布](../diagrams/local-development-implement.svg)
+![02 實作與發布](diagrams/local-development-implement.svg)
 
 | 項目 | 內容 |
 | --- | --- |
@@ -84,9 +84,9 @@ GitHub Issue／PR 的格式、寫入前核對與結案規則在 `repo-issue`、`
 
 ## 03 Review 與修正交接
 
-[SVG 原稿](../diagrams/local-development-review.svg)
+[SVG 原稿](diagrams/local-development-review.svg)
 
-![03 Review 與修正交接](../diagrams/local-development-review.svg)
+![03 Review 與修正交接](diagrams/local-development-review.svg)
 
 | 項目 | 內容 |
 | --- | --- |
@@ -129,9 +129,9 @@ changes-required 由 hook 把報告路徑轉給實作者，達輪數上限或 bl
 
 ## 04 封存與交付
 
-[SVG 原稿](../diagrams/local-development-finish.svg)
+[SVG 原稿](diagrams/local-development-finish.svg)
 
-![04 封存與交付](../diagrams/local-development-finish.svg)
+![04 封存與交付](diagrams/local-development-finish.svg)
 
 在實作已提交的工作區執行 [`openspec-commit`](commit.md)。確認工作區乾淨，收尾期間只讓一個寫入者操作。
 

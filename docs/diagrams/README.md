@@ -27,12 +27,10 @@ sources:
 
 | 圖稿 | 說明與用途 | 來源與維護位置 |
 | --- | --- | --- |
-| Skills 與 GitHub 協作架構：[SVG](skill-workflow-architecture.svg) | 個人流程按需呼叫自足 Skills；說明 Git 版本、GitHub 協作紀錄、Session 通知與 Skill 行為驗收 | 本 repo 的 `docs/`；依 `separate-github-contract-from-workflow` 已核定設計完成實作並封存 |
-| 開發與交付全貌：[SVG](development-lifecycle.svg) | [多 Agent 工作流](../workflow/guide.md)；探索、規劃、checkout、實作、人工發布檢核、Review、本地收尾與另行授權的 Git 整合 | 本 repo 的 `docs/`；各階段細節由下列文件管理 |
-| 01 開立規格：[SVG](local-development-define.svg) | [本機四階段](../workflow/local-development.md#01-開立規格)；Issue-first（接手既有 Issue）與 Change-first 兩個入口，先分支再建立或沿用 Change，人工確認；既有 Issue 不重開，設計 PR 選用 | 本 repo 的 `docs/`；不新增前兩階段整合 Skill |
-| 02 實作與發布：[SVG](local-development-implement.svg) | [本機四階段](../workflow/local-development.md#02-實作與發布)；發布前人工檢核，可留在本地 Review | 本 repo 的 `docs/` |
-| 03 Review：[SVG](local-development-review.svg) | [本機四階段](../workflow/local-development.md#03-review-與修正交接)；三種結論與修正重入 | 依現行 `change-impl-review`；報告去向、迴圈輪次與後補 PR 的版本核對以該 Skill 為準[^review-source] |
-| 04 封存與交付：[SVG](local-development-finish.svg) | [Commit 工作流](../workflow/commit.md)；已確認的六步本地收尾及各步停點 | 本 repo 的 `docs/`，依收尾 Skill 維護[^commit-source] |
+| 01 開立規格：[SVG](../workflow/diagrams/local-development-define.svg) | [本機四階段](../workflow/local-development.md#01-開立規格)；Issue-first（接手既有 Issue）與 Change-first 兩個入口，先分支再建立或沿用 Change，人工確認；既有 Issue 不重開，設計 PR 選用 | 本 repo 的 `docs/workflow/`；不新增前兩階段整合 Skill |
+| 02 實作與發布：[SVG](../workflow/diagrams/local-development-implement.svg) | [本機四階段](../workflow/local-development.md#02-實作與發布)；發布前人工檢核，可留在本地 Review | 本 repo 的 `docs/workflow/` |
+| 03 Review：[SVG](../workflow/diagrams/local-development-review.svg) | [本機四階段](../workflow/local-development.md#03-review-與修正交接)；三種結論與修正重入 | 依現行 `change-impl-review`；報告去向、迴圈輪次與後補 PR 的版本核對以該 Skill 為準[^review-source] |
+| 04 封存與交付：[SVG](../workflow/diagrams/local-development-finish.svg) | [Commit 工作流](../workflow/commit.md)；已確認的六步本地收尾及各步停點 | 本 repo 的 `docs/workflow/`，依收尾 Skill 維護[^commit-source] |
 | 一輪 Review 詳細流程：[SVG](review-workflow.svg) | 設計審查與實作審查兩個入口；Change、PR 與報告去向都由請求指定，不查找 PR；指定 PR 就是審該 PR 的版本並以 `repo-pr reply` 寫回、回讀；交接迴圈輪次不讀取也不發布到 PR，報告存到 `.agent-handoff/<change-id>/reviews/` 並寫交件單 | 兩個 Skill 各自的流程圖為 [設計審查](../../template/common/skills/change-design-review/references/design-review-flow.svg) 與 [實作審查](../../template/common/skills/change-impl-review/references/implementation-review-flow.svg)；更新來源後同步本圖[^review-source] |
 | 交接迴圈：[SVG](../agent-handoff/diagrams/agent-handoff-loop.svg) | [交接迴圈手冊](../agent-handoff/README.md)；實作者、Stop hook、審查者三欄與收尾；支援 Xirp、Herdr TUI 與 Herdr App 三宿主訊息派送；審查 worktree shared／new、pass 後 ask／auto；具備進度通知與不可關閉停點保護 | 本 repo 的 `docs/agent-handoff/`；依 `add-agent-handoff-loop`、`add-handoff-notifications`、`add-herdr-handoff-host` 與 `add-herdr-app-handoff-host` 實作 |
 | 啟動交接迴圈：[SVG](../agent-handoff/diagrams/agent-handoff-start.svg) | [啟動交接](../agent-handoff/README.md#2-handoff-start-change-id--啟動交接迴圈)；三份角色範本、`handoff-doctor` 預檢、`handoff-start` 選項、`handoff-role` 角色動態置換與舊角色退出，以及誰在何時開哪個 worktree 與 Session | 本 repo 的 `docs/agent-handoff/`；依 `add-agent-handoff-loop`、`add-herdr-handoff-host`、`replace-open-handoff-roles` 與 `add-herdr-app-handoff-host` 實作 |

@@ -24,8 +24,7 @@ docs/
 │   ├── local-development.md← 本機開發四階段流程（開立規格 → 實作 → 審查 → 交付）
 │   ├── commit.md           ← OpenSpec Commit 六步收尾與本地提交流程
 │   ├── concepts.md         ← OpenSpec、Git 與 Session 責任邊界
-│   ├── guide.md            ← PM/RD 多 Agent 協作全貌指南
-│   └── provider-worktrees.md← 各 AI 工具原生 Worktree 行為比較
+│   └── guide.md            ← PM/RD 多 Agent 協作全貌指南
 │
 ├── 📂 skills/              ← 擴充工具與自動化技能手冊
 │   ├── agent-handoff.md    ← 多 Agent 自動化實作、審查與收尾交接迴圈（支援 Xirp、Herdr TUI 與 Herdr App）

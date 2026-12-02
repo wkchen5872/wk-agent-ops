@@ -89,5 +89,4 @@ Worktree checkout，會顯示該 path 並停止。
 ## 相關文件
 
 - [多 Agent 協作工作流](../../docs/workflow/guide.md)
-- [Provider-native Worktree reference](../../docs/workflow/provider-worktrees.md)
 - [OpenSpec Commit 工作流](../../docs/workflow/commit.md)
