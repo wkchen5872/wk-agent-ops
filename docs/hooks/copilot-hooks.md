@@ -1,35 +1,31 @@
 ---
 type: Reference
-title: GitHub Copilot CLI Hook Integration
-description: Repository-local Copilot CLI hooks installed or offered by wk-agent-ops.
+title: GitHub Copilot CLI Hook 整合
+description: wk-agent-ops 安裝或提供的 repository-local Copilot CLI hooks。
 tags: [hooks, github-copilot, workflow, notifications]
-timestamp: 2026-08-01T00:00:00+08:00
+generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:36:00+08:00 }
 ---
 
-# GitHub Copilot CLI Hook Integration
+# GitHub Copilot CLI Hook 整合
 
-Copilot CLI hooks 是 repository-local 設定；與 Claude、Codex 的 user-level 設定
-不同，這些檔案可能會被提交並由團隊共用。
+Copilot CLI hooks 屬於 **repository-local** 設定；與 Claude Code、Codex 的 user-level 設定不同，這些檔案位於專案目錄內，可能會被提交並由團隊共用。
 
 ## 本專案使用的設定
 
 | 功能 | 設定檔 | 事件 | 安裝方式 |
 |---|---|---|---|
-| OpenSpec branch compatibility | `.github/hooks/openspec-branch-creator.json` | `postToolUse` | `scripts/workflow/install.sh` |
-| Telegram notifications | `.github/hooks/hooks.json` | `sessionEnd`, `userPromptSubmitted` | Telegram installer opt-in |
+| OpenSpec 分支相容 | `.github/hooks/openspec-branch-creator.json` | `postToolUse` | `scripts/workflow/install.sh` |
+| Telegram 通知 | `.github/hooks/hooks.json` | `sessionEnd`、`userPromptSubmitted` | Telegram 安裝精靈 opt-in |
 
-Workflow installer 會直接維護 OpenSpec compatibility hook file。Telegram hooks 則是
-opt-in，因為 `.github/hooks/hooks.json` 是專案狀態，可能影響其他協作者。
+- Workflow 安裝程式會直接維護 OpenSpec 分支相容設定檔（僅觀察成功的 `openspec new change <change-id>` 並委派給 `opsx-branch`，不取代 Agent-mediated branch guard）。
+- Telegram hooks 採 **opt-in**，安裝後可透過以下指令補裝：
 
 ```bash
 bash scripts/notify/telegram/update.sh copilot-hooks
 ```
 
-OpenSpec compatibility hook 只觀察成功的 `openspec new change <change-id>`，並委派
-給 `opsx-branch`；它不取代 Agent-mediated branch guard。
-
 ## 相關文件
 
-- [Provider hook 總覽](/docs/hooks/index.md)
-- [Telegram Notify](/docs/notify/telegram.md)
-- [Workflow scripts](/scripts/workflow/README.md)
+- [Provider Hook 整合總覽](/docs/hooks/index.md)
+- [Telegram 通知設定與操作手冊](/docs/notify/telegram.md)
+- [Workflow 腳本手冊](/scripts/workflow/README.md)
