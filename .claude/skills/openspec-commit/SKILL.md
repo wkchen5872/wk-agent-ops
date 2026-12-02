@@ -96,22 +96,14 @@ directory, or run `openspec archive` yourself, and never use `--skip-specs` or
 
 ## Step 4 — Commit the archive
 
-Collect the GitHub Issues and PRs this Change directly addresses, as far as
-they are already confirmed: the PR already confirmed as directly associated with this Change; in a post already
-read, the References lines `- OpenSpec change: <id>` (an Issue that names this
-Change) and `- Refs #N` — in a pull request description also `- Closes #N`, an
-Issue of that pull request's base repository — or an earlier post's Handoff `openspec-change`, `issue`, or `pull-request` field; or the user's own instruction.
-Collect the corresponding URLs. A `Closes` line is passed as a directly addressed Issue like a `Refs`
-line; the commit still says `Refs:`, and closing words outside References are
-background. Dependencies entries, earlier `depends-on` lines, passing mentions,
-background links, and `references` are passed only when
-separately confirmed as directly addressed by this Change (for example, the
-user says it also fixes that dependency); otherwise leave them out, along with conflicting associations, and report why.
-When nothing is confirmed, omit the field and distinguish unknown associations
-from a known absence. Make no GitHub lookup. Confirmed URLs can be reused offline.
+Use only confirmed URLs for Issues or PRs this Change directly addresses. Make no
+GitHub lookup. Read [Issue and PR references](references/commit-refs.md) when
+an existing association, user instruction, or previously read post supplies a
+candidate. If none are confirmed, omit `refs` and distinguish
+unknown associations from a known absence.
 
 Pass the exact archive context and any confirmed references as task input.
-Omit `refs` when none is confirmed. Omit `paths` so the archive commit includes
+Omit `paths` so the archive commit includes
 both the archived change and synced main specs.
 
 ```text
@@ -124,20 +116,19 @@ The writer formats them as one `Refs:` line and shortens only URLs belonging to
 the verified push destination. Both commits follow the same rule.
 Never amend or recreate an existing commit to add a later reference.
 
-- **Claude Code:** invoke the provider-native `git-commit-writer-agent`
-  subagent with these values in its task prompt.
-- **Codex:** spawn the provider-native `git-commit-writer-agent` custom agent
-  with these values.
-- **Every other provider:** invoke the portable `git-commit-writer` skill from
-  `.agents/skills/git-commit-writer/`. If the host cannot nest a skill call,
-  follow that skill's instructions in the current context.
+Use the following delegation rules for Steps 4–6. Invoke only the role for
+the current step and pass its inputs in the task prompt.
 
-Claude Code and Codex MUST NOT silently fall back to the portable skill. If the
-required subagent is unavailable, stop and report the missing provider
-configuration. The writer generates attribution for its own tool and model.
+| Step | Claude Code or Codex native agent | Other providers' portable skill |
+| --- | --- | --- |
+| 4 and 6: commit | `git-commit-writer-agent` | `.agents/skills/git-commit-writer/` |
+| 5: update documentation | `doc-updater-agent` | `.agents/skills/doc-updater/` |
 
-For Claude Code and Codex, invoke the exact custom agent name only. Do not pass a spawn `model` or `reasoning_effort`; the provider-native agent configuration
-owns those runtime settings.
+On Claude Code or Codex, use the exact native agent name with its configured
+model and reasoning effort. Omit spawn overrides. If the agent is unavailable,
+stop and report the missing configuration. On other providers, follow the
+portable skill in the current context if the host cannot nest a skill call.
+The writer generates attribution for its own tool and model.
 
 Let the writer derive the subject from the staged diff and scope it to the
 Change ID. The writer owns final staging, empty-diff validation, commit
@@ -152,18 +143,7 @@ Run `git symbolic-ref -q HEAD` from the repository root. Remove only the
 leading `refs/heads/` to get the branch name. If there is no branch (for
 example, detached HEAD), stop this step.
 
-Invoke exactly one provider entry point:
-
-- **Claude Code:** invoke the provider-native `doc-updater-agent` subagent.
-- **Codex:** spawn the provider-native `doc-updater-agent` custom agent.
-- **Every other provider:** invoke the portable `doc-updater` skill from
-  `.agents/skills/doc-updater/`. If the host cannot nest a skill call,
-  follow its instructions in the current context.
-
-Claude Code and Codex MUST NOT silently fall back to the portable skill. If the
-required subagent is unavailable, stop and report the missing provider
-configuration. Do not pass a spawn `model` or `reasoning_effort`; the native
-agent configuration owns those runtime settings.
+Use the documentation updater from the Step 4 delegation table.
 
 Pass `--branch <branch>`, the exact `archive_path`, and `change_id`. Use
 the doc updater's default base. Branch scope includes implementation commits

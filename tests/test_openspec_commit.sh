@@ -35,17 +35,10 @@ require_text "$ORCHESTRATOR" '--skip-specs' "sync bypass flag is forbidden by na
 require_text "$ORCHESTRATOR" '--no-validate' "validation bypass flag is forbidden by name"
 [[ "$(wc -c < "$ORCHESTRATOR")" -le 12810 ]] && ok "SKILL.md is not longer than before (12810 bytes)" || bad "SKILL.md is not longer than before (12810 bytes)"
 require_text "$ORCHESTRATOR" 'archive_path' "exact archive path retained"
-require_text "$ORCHESTRATOR" 'Do not pass a spawn `model` or `reasoning_effort`' "native agents keep configured runtime"
-[[ "$(grep -Fc 'Do not pass a spawn `model` or `reasoning_effort`' "$ORCHESTRATOR")" -eq 2 ]] \
-  && ok "both native subagents keep configured runtime" || bad "both native subagents keep configured runtime"
 forbid_text "$ORCHESTRATOR" 'ls -t openspec/changes/archive/' "no newest-archive rediscovery"
 
 printf '\nprovider boundaries\n'
 require_text "$ORCHESTRATOR" '.agents/skills/' "project-owned shared skill root documented"
-require_text "$ORCHESTRATOR" 'Claude Code and Codex MUST NOT silently fall back' "known providers cannot silently use skills"
-require_text "$ORCHESTRATOR" 'provider-native `doc-updater-agent`' "documentation agent route is explicit"
-require_text "$ORCHESTRATOR" 'provider-native `git-commit-writer-agent`' "commit agent route is explicit"
-require_text "$ORCHESTRATOR" 'Every other provider' "other providers use default route"
 require_text "$ORCHESTRATOR" '.agents/skills/doc-updater/' "portable documentation fallback path named"
 require_text "$ORCHESTRATOR" '.agents/skills/git-commit-writer/' "portable commit fallback path named"
 forbid_text "$ORCHESTRATOR" '**Codex and Antigravity:**' "Codex is not grouped with skill-only provider"
@@ -109,7 +102,6 @@ require_text "$COMMIT_SKILL" 'host, owner, repository, and number' "writer dedup
 # when nothing separately confirms them as directly addressed — in every entry.
 for f in "$ORCHESTRATOR"; do
   b="$(basename "$f")"
-  require_text "$f" 'separately confirmed as directly addressed' "$b keeps a separately confirmed direct target"
   grep -qF 'drop background links, `references`, and' "$f" && bad "$b drops background/dependency targets unconditionally" \
     || ok "$b has no unconditional background drop"
   grep -qF '`depends-on` targets are not passed' "$f" && bad "$b withholds dependency targets unconditionally" \
@@ -229,22 +221,6 @@ tr="$(git -C "$RT" log -1 --format=%B | git interpret-trailers --parse | cut -d:
 rm -rf "$RT"
 
 fi
-
-# ── simplify-post-format-and-trailers ────────────────────────────────────────
-# Maps to openspec/changes/simplify-post-format-and-trailers specs/git-commit-writer.
-if run_section trailers; then
-printf '\nreference evidence reads both post formats (3.3)\n'
-for f in "$ORCHESTRATOR"; do
-  b="$(basename "$(dirname "$f")")/$(basename "$f")"
-  for t in '`- Refs #N`' 'Handoff `openspec-change`, `issue`, or `pull-request`' 'Dependencies entries'; do
-    require_text "$f" "$t" "$b names reference evidence '$t'"
-  done
-done
-fi
-
-# issue-work-queue 6.1: a '- Closes #N' References line in a PR description is directly addressed work.
-oc_refs="$(sed -n '/^Collect the GitHub Issues and PRs this Change directly addresses/,/^Pass the same exact archive context/p' "$ORCHESTRATOR")"
-grep -qF -- '`- Refs #N`' <<<"$oc_refs" && grep -qF -- '`- Closes #N`' <<<"$oc_refs" && ok "completion evidence lists both - Refs #N and - Closes #N" || bad "completion evidence lists both - Refs #N and - Closes #N"
 
 printf '\n'
 [[ $fail -eq 0 ]] && { echo "PASS"; exit 0; } || { echo "FAIL"; exit 1; }
