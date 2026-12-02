@@ -200,9 +200,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   # 3.4 roles.example.yaml Pi example
   exf="$tmp/pi-example.yaml"
   sed -n '/^# --- Pi role example ---$/,/^# --- end of Pi role example ---$/p' "$SKILL/roles.example.yaml" | grep -E '^# ?(review:|  )' | sed -E 's/^# ?//' > "$exf"
-  [[ -s "$exf" ]] && (source "$LIB"; ho_template_check "$exf" review) >/dev/null 2>&1 \
-    && v review "$(kv_get "$exf" review.provider)" "$(kv_get "$exf" review.model)" "$(kv_get "$exf" review.effort)" "$(kv_get "$exf" review.billing)" >/dev/null 2>&1 \
-    && [[ "$(kv_get "$exf" review.worktree)" == new ]] && grep -q '/skill:' "$exf"; check "the commented Pi example in roles.example.yaml passes the template check and verification" || printf '       %s\n' "($(cat "$exf" 2>/dev/null | head -3))"
+  # Its template check is in tests/handoff/unit/test_harness.py.
+  [[ -s "$exf" ]] && v review "$(kv_get "$exf" review.provider)" "$(kv_get "$exf" review.model)" "$(kv_get "$exf" review.effort)" "$(kv_get "$exf" review.billing)" >/dev/null 2>&1 \
+    && [[ "$(kv_get "$exf" review.worktree)" == new ]] && grep -q '/skill:' "$exf"; check "the commented Pi example in roles.example.yaml passes verification" || printf '       %s\n' "($(cat "$exf" 2>/dev/null | head -3))"
   grep -q 'extra usage' "$SKILL/roles.example.yaml" && grep -q '/skill:<name>' "$SKILL/roles.example.yaml" && grep -q 'subscription' "$SKILL/roles.example.yaml"; check "the example explains billing, the Pi skill syntax and the Anthropic warning"
 
   # 4.1 handoff-write agent section

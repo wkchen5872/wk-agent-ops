@@ -132,7 +132,27 @@ Error messages go to **stderr** (`>&2`); status/progress goes to **stdout**.
 
 ---
 
-## 7. Skill Tests
+## 7. Python (handoff runtime)
+
+The handoff runtime in `scripts/handoff/handoff_runtime/` is Python. These rules apply to it and its tests.
+
+- **Python 3.9 or later.** 3.9.6 is the `python3` that macOS Command Line Tools ships. Use only what 3.9 has:
+  start each module with `from __future__ import annotations`; `dataclasses`, `enum`, `typing.Protocol`,
+  `json` and `subprocess` are fine. No `match` (3.10), `tomllib` (3.11), or `X | Y` types evaluated at runtime.
+- **Standard library only.** No `pip install`, no third-party packages.
+- **Run it with `python3 -I -B`.** `-I` keeps the working directory, user site-packages and `PYTHON*` variables
+  out of imports; `-B` writes no `__pycache__`. The caller puts the runtime directory on `sys.path` itself.
+  The `unit` test section runs the same way.
+- **Errors are `HandoffError`.** Raise it with the message the user sees; `cli.main` prints
+  `handoff-<cmd>: <message>` on stderr and exits 1. Messages ported from bash keep their exact text.
+- **External CLIs only through `proc.run`.** Tests replace a CLI with a fake on `PATH`; no other injection.
+- **Dependencies point down only:** `cli` → `commands/` → `route`, `worktree`, `checks`, `prompts`, `hosts/`,
+  `harness`/`pi` → `model` → `kvfile`, with `proc`, `git` and `notify` at the bottom. `model`, `kvfile`, `route`
+  and `prompts` import no `proc`, `git` or host; hosts and harnesses import no `commands`.
+
+---
+
+## 8. Skill Tests
 
 A skill holds three kinds of content. Each is verified its own way:
 

@@ -10,6 +10,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   HOME="$HH" bash "$ROOT/scripts/handoff/install.sh" >/dev/null 2>&1
   [[ "$rc" == 0 && -x "$HH/.local/bin/handoff-start" && -x "$HH/.local/bin/handoff-finish" && -x "$HH/.local/bin/handoff-cleanup" && -x "$HH/.local/bin/handoff-role" && -x "$HH/.local/bin/handoff-doctor" && -x "$HH/.config/wk-workflow/handoff/handoff-route" \
     && -f "$HH/.config/wk-workflow/handoff/lib/handoff.sh" && -f "$HH/.config/wk-workflow/handoff/lib/kv.sh" ]]; check "installs the commands, the hook and its libraries" || { printf '       %s\n' "$out"; }
+  diff -r "$ROOT/scripts/handoff/handoff_runtime" "$HH/.config/wk-workflow/handoff/handoff_runtime"; check "installs the Python runtime package handoff_runtime/ beside the hook"
   n_claude="$(jq '[.hooks.Stop[]?.hooks[]? | select(.command | test("handoff-route"))] | length' "$HH/.claude/settings.json" 2>/dev/null)"
   n_codex="$(jq '[.hooks.Stop[]?.hooks[]? | select(.command | test("handoff-route"))] | length' "$HH/.codex/hooks.json" 2>/dev/null)"
   [[ "$n_claude" == 1 && "$n_codex" == 1 ]]; check "registers exactly one Stop hook for Claude Code and Codex after two runs" || printf '       %s\n' "($n_claude/$n_codex)"

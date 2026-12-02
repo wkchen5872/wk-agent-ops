@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install the agent handoff loop for the current user:
 #   ~/.local/bin/handoff-start, handoff-finish, handoff-cleanup, handoff-role, handoff-doctor
-#   ~/.config/wk-workflow/handoff/handoff-route, handoff-pi-trust (+ lib/)
+#   ~/.config/wk-workflow/handoff/handoff-route, handoff-pi-trust (+ handoff_runtime/ and lib/)
 #   ~/.pi/agent/extensions/wk-handoff.ts (the Pi trigger)
 # and register handoff-route as a Stop hook for Claude Code and Codex. Idempotent.
 set -euo pipefail
@@ -26,6 +26,10 @@ install -m 0755 "$SRC/handoff-route" "$HOME_DIR/handoff-route"
 install -m 0755 "$SRC/handoff-pi-trust" "$HOME_DIR/handoff-pi-trust"
 install -m 0644 "$SRC/lib/handoff.sh" "$HOME_DIR/lib/handoff.sh"
 install -m 0644 "$REPO/template/common/skills/agent-handoff/scripts/kv.sh" "$HOME_DIR/lib/kv.sh"
+# The Python runtime, beside lib/ until every entry point runs on it (design D12).
+(cd "$SRC" && find handoff_runtime -name '*.py') | while IFS= read -r f; do
+  mkdir -p "$HOME_DIR/$(dirname "$f")" && install -m 0644 "$SRC/$f" "$HOME_DIR/$f" || exit 1
+done
 echo "  ✓ Installed handoff-start, handoff-finish, handoff-cleanup, handoff-role and handoff-doctor in $BIN_DIR"
 echo "  ✓ Installed handoff-route in $HOME_DIR"
 PI_EXT_DIR="$HOME/.pi/agent/extensions"

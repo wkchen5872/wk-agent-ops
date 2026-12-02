@@ -1,0 +1,80 @@
+import unittest
+
+from handoff_runtime import HandoffError, kvfile
+from handoff_runtime.model import Loop, Record, Role, legacy_delivery_check
+
+LOOP = """change: add-export
+max_rounds: 3
+host: herdr
+implementer:
+  session: impl-1
+  worktree: /w/impl
+  pending_prompt: true
+  herdr_tab: t-1
+reviewer:
+  session:
+finish:
+  trigger: ask
+review_template:
+  worktree: new
+  harness: codex
+  model: gpt-6.1-sol
+  effort: high
+  name: "codex - review - {change}"
+  prompt: "$change-impl-review {change}"
+finish_template:
+  harness: claude
+  host: xirp
+"""
+
+RECORD = """role: review
+status: done
+verdict: changes-required
+head: abc123
+round: 2
+report: .agent-handoff/add-export/reviews/r2.md
+agent:
+  harness: pi
+  provider: openai-codex
+"""
+
+
+class ModelTest(unittest.TestCase):
+    def test_role_sections(self):
+        """model: each role names its loop.yaml section and template section"""
+        self.assertEqual([(r.value, r.loop_key, r.template_section) for r in Role], [
+            ("implement", "implementer", "implement_template"),
+            ("review", "reviewer", "review_template"),
+            ("finish", "finish", "finish_template")])
+
+    def test_loop(self):
+        """model: a loop.yaml parses into role states and templates, a template's host falling back to the file's"""
+        loop = Loop.from_kv(kvfile.KV(LOOP))
+        impl, rev = loop.roles[Role.IMPLEMENT], loop.roles[Role.REVIEW]
+        self.assertEqual((loop.change, loop.max_rounds, loop.finish_trigger), ("add-export", "3", "ask"))
+        self.assertEqual((impl.session, impl.worktree, impl.pending_prompt, impl.keys["herdr_tab"]), ("impl-1", "/w/impl", True, "t-1"))
+        self.assertEqual((rev.session, rev.pending_prompt), ("", False))
+        review = loop.templates[Role.REVIEW]
+        self.assertEqual((review.harness, review.worktree, review.name, review.host), ("codex", "new", "codex - review - {change}", "herdr"))
+        self.assertEqual(loop.templates[Role.FINISH].host, "xirp")
+
+    def test_record(self):
+        """model: a handoff record parses with its agent block"""
+        rec = Record.from_kv(kvfile.KV(RECORD))
+        self.assertEqual((rec.role, rec.status, rec.verdict, rec.round, rec.note), ("review", "done", "changes-required", "2", ""))
+        self.assertEqual(rec.agent, {"harness": "pi", "provider": "openai-codex"})
+
+    def test_legacy_delivery_in_loop(self):
+        """model: a loop.yaml still using {delivery} is refused, naming the file"""
+        kv = kvfile.KV('finish_template:\n  prompt: "ship via {delivery}"\n', "/r/.agent-handoff/x/loop.yaml")
+        with self.assertRaises(HandoffError) as e:
+            legacy_delivery_check(kv)
+        self.assertEqual(str(e.exception),
+                         "finish.delivery was removed. In /r/.agent-handoff/x/loop.yaml, delete the delivery key under "
+                         "finish or finish_template, remove {delivery} from finish_template.name and finish_template.prompt, "
+                         "and delete any 交付方式 sentence that used it. See roles.example.yaml.")
+        legacy_delivery_check(kvfile.KV(LOOP))
+
+
+if __name__ == "__main__":
+    unittest.main()
