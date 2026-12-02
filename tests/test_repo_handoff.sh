@@ -697,7 +697,8 @@ log_of "$T" | grep -q "removed retired $LEGACY" \
 T="$(new_target)"; mkdir -p "$T/scripts/github"
 git -C "$ROOT" show "$LEGACY_REV:template/common/$LEGACY" > "$T/$LEGACY"
 run_install "$T"
-[[ ! -d "$T/scripts/github" ]] && ok "a directory left empty by the removal is removed" || bad "a directory left empty by the removal is removed"
+[[ ! -e "$T/scripts/github" && ! -e "$T/scripts" ]] \
+  && ok "both empty identity script parents are removed" || bad "both empty identity script parents are removed"
 
 # A modified or unknown copy cannot be removed safely: keep it and report it.
 T="$(new_target)"; mkdir -p "$T/scripts/github"
@@ -708,6 +709,23 @@ run_install "$T"
   && ok "modified legacy script is left byte-identical" || bad "modified legacy script is left byte-identical"
 log_of "$T" | grep -q "left $LEGACY in place" \
   && ok "kept legacy script is reported as no longer used" || bad "kept legacy script is reported as no longer used"
+
+echo "3.1 retired identity symlinks"
+git -C "$ROOT" show "$LEGACY_REV:template/common/$LEGACY" > "$TMPROOT/identity-shipped" || exit 1
+for identity_link in scripts scripts/github "$LEGACY"; do
+  T="$(new_target)"
+  identity_outside="$T/../identity-outside"
+  mkdir -p "$(dirname "$T/$identity_link")" "$identity_outside/scripts/github"
+  cp "$TMPROOT/identity-shipped" "$identity_outside/$LEGACY"
+  ln -s "$identity_outside/$identity_link" "$T/$identity_link"
+  run_install "$T" || bad "installer succeeds with identity symlink at $identity_link"
+  [[ "$(readlink "$T/$identity_link")" == "$identity_outside/$identity_link" ]] \
+    && ok "identity symlink at $identity_link keeps its target" || bad "identity symlink at $identity_link keeps its target"
+  cmp -s "$TMPROOT/identity-shipped" "$identity_outside/$LEGACY" \
+    && ok "identity symlink at $identity_link preserves destination bytes" || bad "identity symlink at $identity_link preserves destination bytes"
+  grep -Fq "left $LEGACY in place: $identity_link is a symlink" "$T/../install.log" \
+    && ok "identity symlink at $identity_link is reported" || bad "identity symlink at $identity_link is reported"
+done
 
 for skill in repo-issue repo-pr; do
   T="$(new_target)"; run_install "$T"

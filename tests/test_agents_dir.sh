@@ -45,8 +45,8 @@ printf 'legacy\n' > "$T/.codex/agents/doc-updater.toml"
 printf 'keep-custom\n' > "$T/.claude/agents/custom-agent.md"
 printf 'keep-custom\n' > "$T/.codex/agents/custom-agent.toml"
 printf 'keep-me\nopenspec/.entropy-state\n' > "$T/.gitignore"
-PATH="$FAKE_NPX_DIR:$PATH" bash "$ROOT/scripts/skills/install.sh" --target "$T" python >/dev/null 2>&1
-PATH="$FAKE_NPX_DIR:$PATH" bash "$ROOT/scripts/skills/install.sh" --target "$T" python >/dev/null 2>&1
+PATH="$FAKE_NPX_DIR:$PATH" bash "$ROOT/scripts/skills/install.sh" --target "$T" python > "$FAKE_NPX_DIR/first.log" 2>&1 \
+  && ok "first install succeeds" || bad "first install succeeds"
 [[ -n "$(ls -A "$T/.agents/workflows" 2>/dev/null)" ]] && ok ".agents/workflows populated" || bad ".agents/workflows populated"
 [[ -n "$(ls -A "$T/.agents/rules" 2>/dev/null)" ]]     && ok ".agents/rules populated"     || bad ".agents/rules populated"
 cmp -s "$CLAUDE_ENTRYPOINT" "$T/.claude/commands/opsx/commit.md" \
@@ -126,7 +126,68 @@ if git -C "$T" check-ignore -q --no-index -- 'work-items/WI-20260101-x/README.md
 else
   bad "records effectively ignored and convention trackable"
 fi
+PATH="$FAKE_NPX_DIR:$PATH" bash "$ROOT/scripts/skills/install.sh" --target "$T" python > "$FAKE_NPX_DIR/second.log" 2>&1 \
+  && ok "second install succeeds" || bad "second install succeeds"
+if ! grep -Fq 'removed retired ' "$FAKE_NPX_DIR/second.log" \
+  && [[ "$(cat "$T/.claude/agents/custom-agent.md")" == "keep-custom" \
+    && "$(cat "$T/.codex/agents/custom-agent.toml")" == "keep-custom" \
+    && "$(cat "$T/.codex/config.toml")" == "user-setting = true" ]]; then
+  ok "second install has no further retirements and keeps custom content"
+else
+  bad "second install has no further retirements and keeps custom content"
+fi
 rm -rf "$T"
+
+T="$FAKE_NPX_DIR/linked-retirements"
+kept="$FAKE_NPX_DIR/kept"
+mkdir -p "$T/.claude/agents" "$T/.claude/rules" "$T/.agents/rules" "$T/.agents/skills/entropy-check" \
+  "$T/.codex" "$T/openspec" "$kept/codex" "$kept/skills/entropy-check"
+git -C "$T" init -q
+printf 'keep-agent\n' > "$kept/agent.md"
+printf 'keep-codex\n' > "$kept/codex/git-commit-writer.toml"
+printf 'keep-doc-updater\n' > "$kept/codex/doc-updater.toml"
+printf 'keep-rule\n' > "$kept/rule.md"
+printf 'keep-entropy\n' > "$kept/skills/entropy-check/SKILL.md"
+ln -s "$kept/agent.md" "$T/.claude/agents/git-commit-writer.md"
+ln -s "$kept/codex" "$T/.codex/agents"
+ln -s "$kept/rule.md" "$T/.claude/rules/openspec-commits.md"
+ln -s "$kept/rule.md" "$T/.agents/rules/openspec-commits.md"
+ln -s "$kept/skills" "$T/.claude/skills"
+ln -s "$kept/missing" "$T/openspec/.entropy-state"
+touch "$T/.claude/agents/doc-updater.md"
+linked_log="$FAKE_NPX_DIR/linked.log"
+bash "$ROOT/scripts/skills/install.sh" --target "$T" > "$linked_log" 2>&1 \
+  && ok "install with linked legacy paths succeeds" || bad "install with linked legacy paths succeeds"
+for pair in \
+  '.claude/agents/git-commit-writer.md agent.md' '.codex/agents codex' \
+  '.claude/rules/openspec-commits.md rule.md' '.agents/rules/openspec-commits.md rule.md' \
+  '.claude/skills skills' 'openspec/.entropy-state missing'; do
+  rel="${pair% *}"
+  [[ "$(readlink "$T/$rel")" == "$kept/${pair##* }" ]] \
+    && ok "$rel keeps its link target" || bad "$rel keeps its link target"
+done
+for pair in \
+  '.claude/agents/git-commit-writer.md .claude/agents/git-commit-writer.md' \
+  '.codex/agents/git-commit-writer.toml .codex/agents' '.codex/agents/doc-updater.toml .codex/agents' \
+  '.claude/rules/openspec-commits.md .claude/rules/openspec-commits.md' \
+  '.agents/rules/openspec-commits.md .agents/rules/openspec-commits.md' \
+  '.claude/skills/entropy-check .claude/skills' 'openspec/.entropy-state openspec/.entropy-state'; do
+  rel="${pair% *}"
+  grep -Fq "left $rel in place: ${pair##* } is a symlink" "$linked_log" \
+    && ok "$rel reports its protection" || bad "$rel reports its protection"
+done
+if [[ "$(cat "$kept/agent.md")" == "keep-agent" \
+  && "$(cat "$kept/codex/git-commit-writer.toml")" == "keep-codex" \
+  && "$(cat "$kept/codex/doc-updater.toml")" == "keep-doc-updater" \
+  && "$(cat "$kept/rule.md")" == "keep-rule" \
+  && "$(cat "$kept/skills/entropy-check/SKILL.md")" == "keep-entropy" ]]; then
+  ok "linked agent, rule and entropy content is retained"
+else
+  bad "linked agent, rule and entropy content is retained"
+fi
+[[ ! -e "$T/.claude/agents/doc-updater.md" && ! -e "$T/.agents/skills/entropy-check" ]] \
+  && ok "ordinary agent and entropy paths still retire in a mixed install" \
+  || bad "ordinary agent and entropy paths still retire in a mixed install"
 
 # Linked worktrees use a .git file and share the repository hooks path.
 WT_REPO="$(mktemp -d)"

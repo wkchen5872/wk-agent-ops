@@ -158,6 +158,33 @@ sync_rules() (
   fi
 )
 
+# rr_link <rel>: the first symlinked path component at or above <rel>, inside the target.
+rr_link() {
+  local walk="$TARGET" part
+  for part in ${1//\// }; do
+    walk="$walk/$part"
+    if [[ -L "$walk" ]]; then printf '%s' "${walk#"$TARGET"/}"; return; fi
+  done
+}
+
+legacy_cleanup_allowed() {
+  local rel="$1" link
+  link="$(rr_link "$rel")"
+  [[ -z "$link" ]] && return 0
+  echo "⚠️  left $rel in place: $link is a symlink."
+  return 1
+}
+
+remove_legacy_paths() {
+  local mode="$1" rel
+  shift
+  for rel in "$@"; do
+    if legacy_cleanup_allowed "$rel"; then
+      rm "$mode" -- "$TARGET/$rel"
+    fi
+  done
+}
+
 # --- Install common ---
 # Targets: Claude Code (.claude/) and Antigravity (.agents/ — flat rules/workflows).
 
@@ -168,10 +195,9 @@ sync_dir "$COMMON/skills" "$TARGET/.agents/skills"
 # .claude/ and .agents/ (excluding skills/)
 mkdir -p "$TARGET/.claude" "$TARGET/.agents"
 # Remove only the project-owned agent names retired by the `-agent` migration.
-rm -f "$TARGET/.claude/agents/git-commit-writer.md" \
-      "$TARGET/.claude/agents/doc-updater.md" \
-      "$TARGET/.codex/agents/git-commit-writer.toml" \
-      "$TARGET/.codex/agents/doc-updater.toml"
+remove_legacy_paths -f \
+  .claude/agents/git-commit-writer.md .claude/agents/doc-updater.md \
+  .codex/agents/git-commit-writer.toml .codex/agents/doc-updater.toml
 rsync -a --itemize-changes --exclude 'skills/' --exclude '/rules/' "$COMMON/.claude/" "$TARGET/.claude/"
 if ! sync_rules "$COMMON/.claude/rules" "$TARGET/.claude/rules"; then
   echo "❌ Claude Code common rules could not be installed in .claude/rules. Antigravity rules were not mirrored." >&2
@@ -235,15 +261,16 @@ if ! sync_rules "$TARGET/.claude/rules" "$TARGET/.agents/rules" --omit-retired; 
 fi
 
 # Remove the retired OpenSpec commit rule from existing installations.
-rm -f "$TARGET/.claude/rules/openspec-commits.md" \
-      "$TARGET/.agents/rules/openspec-commits.md"
+remove_legacy_paths -f .claude/rules/openspec-commits.md .agents/rules/openspec-commits.md
 
 # Retire the GitHub handoff identity-check script. Only a byte-identical copy of
 # a version this installer shipped is removed; a modified or unknown file may hold
 # local work, so it is left in place and reported. Nothing reads its contents.
 LEGACY_ID_SCRIPT="scripts/github/check-identity.sh"
 LEGACY_ID_BLOBS=" e43ee68edf95d5a408df8687764d573a9414efae "
-if [[ -f "$TARGET/$LEGACY_ID_SCRIPT" && ! -L "$TARGET/$LEGACY_ID_SCRIPT" ]]; then
+if ! legacy_cleanup_allowed "$LEGACY_ID_SCRIPT"; then
+  echo "    The GitHub handoff no longer uses it."
+elif [[ -f "$TARGET/$LEGACY_ID_SCRIPT" ]]; then
   legacy_blob="$(git hash-object --no-filters -- "$TARGET/$LEGACY_ID_SCRIPT" 2>/dev/null || true)"
   if [[ -n "$legacy_blob" && "$LEGACY_ID_BLOBS" == *" $legacy_blob "* ]]; then
     rm -f "$TARGET/$LEGACY_ID_SCRIPT"
@@ -253,8 +280,6 @@ if [[ -f "$TARGET/$LEGACY_ID_SCRIPT" && ! -L "$TARGET/$LEGACY_ID_SCRIPT" ]]; the
     echo "⚠️  left $LEGACY_ID_SCRIPT in place: it differs from every shipped version."
     echo "    The GitHub handoff no longer uses it; delete it yourself if it is not needed."
   fi
-elif [[ -L "$TARGET/$LEGACY_ID_SCRIPT" ]]; then
-  echo "⚠️  left $LEGACY_ID_SCRIPT in place: it is a symlink. The GitHub handoff no longer uses it."
 fi
 
 # Retire the acceptance-case banks that used to ship inside these skills; they now
@@ -336,14 +361,6 @@ rr_sig() {
   blob="$(GIT_DEFAULT_HASH=sha1 git --git-dir=/dev/null hash-object --no-filters -- "$1" 2>/dev/null)" || return 1
   [[ "$blob" =~ ^[0-9a-f]{40}$ ]] || return 1
   printf '%s %s' "$mode" "$blob"
-}
-# rr_link <rel>: the first symlinked path component at or above <rel>, inside the target.
-rr_link() {
-  local walk="$TARGET" part
-  for part in ${1//\// }; do
-    walk="$walk/$part"
-    if [[ -L "$walk" ]]; then printf '%s' "${walk#"$TARGET"/}"; return; fi
-  done
 }
 rr_keep() { echo "⚠️  left $1 in place: $2. $(rr_status "$1"); review the retained copy.${3:+ $3}"; }
 # rr_skill_matches <skill> <dir>: success when the directory equals one shipped version, plus only
@@ -463,9 +480,8 @@ for old_scoped_root in .claude .agents; do
 done
 
 # Remove the retired entropy audit from existing installations.
-rm -rf "$TARGET/.claude/skills/entropy-check" \
-       "$TARGET/.agents/skills/entropy-check"
-rm -f "$TARGET/openspec/.entropy-state"
+remove_legacy_paths -rf .claude/skills/entropy-check .agents/skills/entropy-check
+remove_legacy_paths -f openspec/.entropy-state
 if [[ -f "$TARGET/.gitignore" ]]; then
   IGNORE_TMP="$(mktemp)"
   grep -vFx 'openspec/.entropy-state' "$TARGET/.gitignore" > "$IGNORE_TMP" || true
@@ -715,10 +731,9 @@ fi
 
 # Remove the retired wk-agent-ops mutation skills. Third-party replacements are
 # installed below; legacy human triage state is intentionally preserved.
-rm -rf "$TARGET/.claude/skills/mutation-setup" \
-       "$TARGET/.claude/skills/mutation-check" \
-       "$TARGET/.agents/skills/mutation-setup" \
-       "$TARGET/.agents/skills/mutation-check"
+remove_legacy_paths -rf \
+  .claude/skills/mutation-setup .claude/skills/mutation-check \
+  .agents/skills/mutation-setup .agents/skills/mutation-check
 
 print_mutation_install_command() {
   printf '   Replay in target:'
