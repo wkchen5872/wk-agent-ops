@@ -189,6 +189,54 @@ fi
   && ok "ordinary agent and entropy paths still retire in a mixed install" \
   || bad "ordinary agent and entropy paths still retire in a mixed install"
 
+# Leave one operand in place and fail while forwarding any other operands.
+FAIL_RM_DIR="$FAKE_NPX_DIR/remove-failure"
+mkdir -p "$FAIL_RM_DIR"
+cat > "$FAIL_RM_DIR/rm" <<'EOF'
+#!/usr/bin/env bash
+status=0
+args=()
+for arg in "$@"; do
+  if [[ "$arg" == "$LEGACY_TEST_FAIL_PATH" ]]; then
+    printf 'injected removal failure: %s\n' "$arg" >&2
+    status=1
+  else
+    args+=("$arg")
+  fi
+done
+"$LEGACY_TEST_REAL_RM" "${args[@]}" || status=$?
+exit "$status"
+EOF
+chmod +x "$FAIL_RM_DIR/rm"
+for batch in \
+  'agent .claude/agents/git-commit-writer.md .claude/agents/doc-updater.md' \
+  'rule .claude/rules/openspec-commits.md .agents/rules/openspec-commits.md' \
+  'entropy .claude/skills/entropy-check .agents/skills/entropy-check' \
+  'mutation .claude/skills/mutation-setup .claude/skills/mutation-check'; do
+  read -r label first later <<< "$batch"
+  T="$FAKE_NPX_DIR/failing-$label"
+  mkdir -p "$T/$(dirname "$first")" "$T/$(dirname "$later")"
+  git -C "$T" init -q
+  if [[ "$first" == */skills/* ]]; then
+    mkdir -p "$T/$first" "$T/$later"
+    touch "$T/$first/fixture" "$T/$later/fixture"
+  else
+    touch "$T/$first" "$T/$later"
+  fi
+  failed_path="$(cd "$T" && pwd -P)/$first"
+  failure_log="$FAKE_NPX_DIR/$label-failure.log"
+  LEGACY_TEST_FAIL_PATH="$failed_path" LEGACY_TEST_REAL_RM="$(command -v rm)" PATH="$FAIL_RM_DIR:$PATH" \
+    bash "$ROOT/scripts/skills/install.sh" --target "$T" > "$failure_log" 2>&1
+  status=$?
+  if [[ "$status" -eq 1 && -e "$T/$first" ]] && grep -Fq "injected removal failure: $failed_path" "$failure_log"; then
+    ok "$label batch reports and returns the removal failure"
+  else
+    bad "$label batch reports and returns the removal failure"
+  fi
+  [[ ! -e "$T/$later" ]] \
+    && ok "$label batch still removes a later ordinary path" || bad "$label batch still removes a later ordinary path"
+done
+
 # Linked worktrees use a .git file and share the repository hooks path.
 WT_REPO="$(mktemp -d)"
 WT_TARGET="${WT_REPO}-linked"

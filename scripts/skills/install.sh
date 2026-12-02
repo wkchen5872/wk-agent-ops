@@ -176,13 +176,14 @@ legacy_cleanup_allowed() {
 }
 
 remove_legacy_paths() {
-  local mode="$1" rel
+  local mode="$1" rel status=0
   shift
   for rel in "$@"; do
     if legacy_cleanup_allowed "$rel"; then
-      rm "$mode" -- "$TARGET/$rel"
+      rm "$mode" -- "$TARGET/$rel" || status=$?
     fi
   done
+  return "$status"
 }
 
 # --- Install common ---
