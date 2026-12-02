@@ -132,9 +132,9 @@ branch 完成。每個 Worktree 同一時間只能有一個 active writer，跨 
   the Issue or PR formats (正文、Next actions、References／Dependencies 與署名 trailer，
   共用外框相同) and the write-time checks (full repository target, operation,
   authorization, readback); `repo-pr`, `change-design-review` and `change-impl-review` hold identical
-  review-identity rules. Design review describes its inputs and delivery in its main file.
-  Implementation review loads version and delivery procedures when the request calls for them
-  and uses its checklist for acceptance and verdicts.
+  review-identity rules. Both review Skills load version and delivery procedures when the
+  request calls for them. The design checklist holds the six review methods and finding
+  criteria. The implementation checklist holds acceptance and verdict criteria.
   Issue close and PR close each change only their selected target. GitHub calls use an available gh or GitHub MCP. Only `repo-pr create`
   commits and pushes — scoped to its own work, without force or hook bypass; every other
   operation leaves Git alone. Git owns commit, push, and authentication; there is no custom

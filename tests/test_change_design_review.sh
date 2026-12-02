@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verifies the change-design-review skill: its frontmatter, the review-common block,
+# Verifies the change-design-review skill: its frontmatter, the conditional procedures,
 # the review-identity block shared with repo-pr and change-impl-review, the input check,
 # the six methods, the boundary between a design pass and human approval, its references and its installation.
 # Maps to openspec/changes/split-change-review specs change-design-review and change-review.
@@ -20,25 +20,12 @@ want() { if has "$1" "$2"; then ok "$3"; else bad "$3"; fi; }
 deny() { if has "$1" "$2"; then bad "$3"; else ok "$3"; fi; }
 block() { awk -v s="<!-- $2:start" -v e="<!-- $2:end" 'index($0,s){f=1} f; index($0,e){f=0}' "$1" 2>/dev/null; }
 section() { awk -v h="$2" 'index($0,h)==1{f=1;print;next} f&&/^## /{exit} f' "$1" 2>/dev/null | tr '\n' ' ' | tr -s ' '; }
-flat() { tr '\n' ' ' | tr -s ' '; }
 
-echo "2.1 skill, shared block and identity"
+echo "2.1 skill, conditional procedures and identity"
 [[ -f "$SKILL" ]] && ok "skill source exists" || bad "skill source exists"
 grep -qE '^name: change-design-review$' "$SKILL" 2>/dev/null && ok "frontmatter name is change-design-review" || bad "frontmatter name is change-design-review"
 grep -qE '^description:' "$SKILL" 2>/dev/null && ok "skill has a description" || bad "skill has a description"
-common="$(block "$SKILL" review-common)"; common_flat="$(flat <<<"$common")"
-[[ -n "$common" ]] && ok "skill has a review-common block" || bad "skill has a review-common block"
-for t in 'A named Change is reviewed as named' 'exactly one active Change' "current branch is the Change's own branch" \
-         'stop and ask which Change' 'reviews its head' 'do not match' 'say so and ask which to review' \
-         'Every rule about reading, reviewing or posting to a pull request applies only outside a handoff loop round' \
-         'deliver the complete report in the reply only' 'A failed delivery' 'deliver to a destination the request did not specify as a substitute' \
-         'Announce before checking' 'not an approval gate' 'staged, unstaged and untracked' 'take the fingerprints again' \
-         'every affected location' 'check item by item' 'states the result to reach' 'evaluated against each counterexample' \
-         'first-round methods' 'not a fixed step' 'create it and write only the report file' 'One invocation is one review round' \
-         'pull request it will read if one was specified outside a loop round' \
-         'Do not resend' 'reported as failed or unconfirmed' 'the commit it comes from'; do
-  grep -qF -- "$t" <<<"$common_flat" && ok "shared block states '$t'" || bad "shared block states '$t'"
-done
+deny "$SKILL" '<!-- review-common:start' "the entry point has no mandatory shared procedure block"
 for t in 'local-only' 'notification exclusion' 'confirmed no PR' 'PR lookup' 'look for its PR' 'lookup is unknown' \
          'already reviewed' 'another Change in this session'; do
   grep -qiF -- "$t" "$SKILL" && bad "skill has no '$t'" || ok "skill has no '$t'"
@@ -48,15 +35,17 @@ grep -qF 'loop.yaml' "$SKILL" && bad "skill does not read loop.yaml" || ok "skil
 rid="$(block "$SKILL" review-identity | sed 1d)"
 [[ -n "$rid" ]] && diff <(printf '%s\n' "$rid") <(block "$PR_REPLY" review-identity | sed 1d) >/dev/null \
   && ok "review-identity block body is identical to repo-pr's" || bad "review-identity block body is identical to repo-pr's"
-for t in 'Fix the version' 'PR head' 'snapshot'; do want "$SKILL" "$t" "version fixing covers '$t'"; done
-# codex-split-change-review-r01/F-04: a specified PR is bound to its actual version with the shared evidence.
 step1="$(section "$SKILL" '## Step 1')"
-for t in 'base and head' 'the diff' 'the description' 'implementation, repair and review comments' 'expected-head' \
-         'reported to the caller only' 'never posted to the PR and never notified'; do
-  grep -qF -- "$t" <<<"$step1" && ok "design Step 1 states '$t'" || bad "design Step 1 states '$t'"
+for t in 'exactly one active Change' 'Skip all PR access' 'reply only to the caller' \
+         'references/pr-version.md' 'references/snapshot.md'; do
+  grep -qF -- "$t" <<<"$step1" && ok "version selection states '$t'" || bad "version selection states '$t'"
 done
-grep -qF 'An expected head the request gives for the specified pull request is a condition' <<<"$common_flat" \
-  && ok "shared block treats an expected head as a condition, not another version" || bad "shared block treats an expected head as a condition, not another version"
+for t in 'base and head' 'the diff' 'description' 'implementation, repair and review comments' 'condition on the PR' 'expected-head'; do
+  want "$DIR/references/pr-version.md" "$t" "conditional PR version states '$t'"
+done
+for t in 'staged, unstaged, and untracked' 'recompute the fingerprints'; do
+  want "$DIR/references/snapshot.md" "$t" "conditional snapshot procedure states '$t'"
+done
 
 echo "2.2 input check, six methods and approval boundary"
 inputs="$(section "$SKILL" '## Step 2')"
@@ -65,20 +54,28 @@ for t in 'openspec status' 'openspec validate' '--strict' 'blocked' 'task progre
 done
 grep -qF 'openspec-verify-change' <<<"$inputs" && grep -qF 'Do not run `openspec-verify-change`' <<<"$inputs" \
   && ok "input check does not run openspec-verify-change's implementation comparison" || bad "input check does not run openspec-verify-change's implementation comparison"
-grep -qF 'unimplemented tasks are not defects' "$SKILL" && ok "unimplemented tasks raise no finding" || bad "unimplemented tasks raise no finding"
+want "$SKILL" 'Unimplemented tasks are not defects' "unimplemented tasks raise no finding"
 methods="$(section "$SKILL" '## Step 3')"
-for m in 'Merged-specification comparison' 'Caller and reader consistency' 'Failure-path walkthrough' \
-         'Adjacent counterexamples' 'Task Red validity' 'External tool facts'; do
-  grep -qF -- "$m" <<<"$methods" && ok "method '$m'" || bad "method '$m'"
+checklist="$DIR/references/checklist.md"
+grep -qF 'references/checklist.md' <<<"$methods" && ok "method step loads the checklist" || bad "method step loads the checklist"
+for m in '合併規格比對' '呼叫端與讀取端一致' '失敗路徑走查' '相鄰反例' 'task Red 有效性' '外部工具事實'; do
+  want "$checklist" "$m" "checklist covers '$m'"
 done
-grep -qF 'temporary copy' <<<"$methods" && grep -qF "repository's specifications are never modified" <<<"$methods" \
-  && ok "merged comparison runs on a temporary copy" || bad "merged comparison runs on a temporary copy"
-grep -qF 'not applicable' <<<"$methods" && grep -qF 'never reported as passed' <<<"$methods" \
-  && ok "each method is run, not applicable or not run" || bad "each method is run, not applicable or not run"
+for t in '暫存副本' '不適用' '未執行' '具體後果' '維運責任' '完成條件' '權限' '耦合' '驗收條件'; do
+  want "$checklist" "$t" "checklist states '$t'"
+done
 approval="$(section "$SKILL" '## Step 4')"
-for t in 'not human design approval' "still needs the user's instruction" 'docs/openspec-workflow.md' 'approval-records.md' \
-         'date-only' 'recorder' 'acceptance gap' 'specification correction'; do
+for t in "still needs the user's instruction" 'docs/openspec-workflow.md'; do
   grep -qF -- "$t" <<<"$approval" && ok "approval boundary states '$t'" || bad "approval boundary states '$t'"
+done
+[[ -f "$DIR/references/../../repo-pr/references/approval-records.md" ]] \
+  && ok "approval record procedure resolves" || bad "approval record procedure resolves"
+for t in 'approval-records.md' 'date-only' 'recorder'; do
+  want "$DIR/references/pr-version.md" "$t" "conditional PR procedure preserves '$t'"
+done
+delivery="$(section "$SKILL" '## Step 5')"
+for t in 'current reply' 'references/pr-publication.md' 'references/delivery.md'; do
+  grep -qF -- "$t" <<<"$delivery" && ok "delivery states '$t'" || bad "delivery states '$t'"
 done
 for ref in $(grep -oE '\]\(references/[A-Za-z0-9._-]+' "$SKILL" 2>/dev/null | sed 's/^](//' | sort -u); do
   [[ -f "$DIR/$ref" ]] && ok "linked $ref exists" || bad "linked $ref exists"

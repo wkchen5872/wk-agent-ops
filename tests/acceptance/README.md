@@ -4,6 +4,7 @@
 
 ## 案例索引
 
+- [change-design-review](change-design-review.md) 的必修判定、對話首審與未提交快照
 - [change-impl-review](change-impl-review.md) 的對話首審、指定 PR、交接迴圈與複審證據
 - [git-commit-writer](git-commit-writer.md) 的提交範圍
 - [repo-issue](repo-issue.md) 的 Issue 協作

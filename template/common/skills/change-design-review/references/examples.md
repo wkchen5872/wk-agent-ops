@@ -63,3 +63,16 @@ Change `add-export`（請求中指定）。輸入確認：proposal、design、sp
 Co-Authored-By: Claude Code <noreply@anthropic.com>
 AI-Assisted-By: Claude Opus 5.5
 ```
+
+## 判定例
+
+以下各列可用於檢查 Finding 的門檻。表中的 `pass` 情境假設其他檢查均通過。
+
+| 設計位置與證據 | 具體後果 | 判定與完成條件 |
+| --- | --- | --- |
+| `design.md` 維運決策記錄了客戶同意承擔更新、備份和復原，預算涵蓋所選方案 | 採用所需的責任已有歸屬 | `pass`。單一方案已足以涵蓋限制 |
+| 同一節將客戶的維運責任列為待定，採用仍以客戶能維運為前提 | 更新、備份和復原沒有確認的負責方，方案可行性未定 | `changes-required`。請負責方確認並記錄這些責任的歸屬，以及所選方案如何滿足採用條件 |
+| `design.md` 存取規則允許任何登入者，規格只允許專案成員 | 已登入的非成員可讀取專案報告 | `changes-required`。成員可讀，已登入的非成員與未登入者無法取得內容 |
+| `design.md` 交付分支在發送失敗時用 `blocked` 覆蓋技術 verdict，報告契約要求保留原結論 | 技術審查已通過時，呼叫者無法讀回 `pass` | `changes-required`。重播技術通過、發送失敗的案例，讀回 `pass` 與交付失敗兩項結果 |
+| `design.md` 用同一個類別協調檢查與交付，Reviewer 希望拆類別 | 沒有找到既有契約或已知變更受影響 | 選用建議，無必修完成條件，維持技術結論 |
+| 缺少 schema 所需的 `tasks.md` | 無法確認規劃輸入齊全 | `blocked`。列出缺少的 artifact，在六種手法開始前停止 |

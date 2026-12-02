@@ -267,7 +267,7 @@ Issue 寫 `- Refs #N`——PR 說明在資格成立時（完成全部範圍的�
   `references/create.md`、`update.md`、`reply.md`、`close.md`，條件式規則放在 `references/closing-eligibility.md` 與
   `references/approval-records.md`；審查識別規則在 `repo-pr/references/reply.md`、`change-design-review` 與
   `change-impl-review` 各一份相同的區塊。實作審查在主檔依版本及去向選讀程序，依 `references/checklist.md`
-  判定結果。設計審查在主檔說明來源及交付規則。各 Skill 的 `references/examples.md` 提供報告範例。
+  判定結果。設計審查用 checklist 取證及判定，只在對應的步驟讀取快照、PR、複審與交付程序。各 Skill 的 `references/examples.md` 提供報告範例。
 - 收到 GitHub 操作或審查請求時，直接使用對應的 Skill。實作授權依 `docs/openspec-workflow.md` 判斷。
 - 目標 repo 不必指明：`template/common/shared-scripts/resolve-repo` 為單一維護來源，由 `scripts/skills/install.sh` 配送為
   `.claude/skills/` 與 `.agents/skills/` 下 `repo-issue`、`repo-pr` 各自的 `scripts/resolve-repo`（四份逐位元相同且可獨立執行），每次從 `git remote` 推斷
