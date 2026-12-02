@@ -122,13 +122,10 @@ review pass, a merge, or a date arriving is not acceptance.
 ## GitHub handoff (optional)
 
 A project may use GitHub Issues and pull requests to hand work between sessions
-or machines. This is optional: no Change requires an Issue or PR. When it is
-used, [GitHub 協作整合](repo-handoff/README.md) explains where each stage touches
-GitHub and which skill to invoke; the `repo-issue`, `repo-pr`,
-`change-design-review`, and `change-impl-review` skills hold the post formats, write-time checks, and approval
-records. OpenSpec remains the authority for requirements; an Issue or PR edit
-alone approves nothing, and each stage in section 5 still needs its own evidence
-and authorization. `repo-issue` also runs the Issue work queue: `next` lists the
+or machines. When asked to work on an Issue or pull request, use `repo-issue` or
+`repo-pr`. Use `change-design-review` for design review and `change-impl-review`
+for implementation review. Follow the evidence and authorization requirements in
+section 5. `repo-issue` also runs the Issue work queue: `next` lists the
 takeable Issues, `claim` and `release` take and give back one, `triage` sets its
 triage label on the user's instruction, and `block` records a native dependency.
 What happens after a claim is still decided by this workflow.

@@ -287,9 +287,8 @@ Issue, PR, Review, and comment operations SHALL use an available, already config
 - **AND** an unresolved result is reported instead of blindly repeating the write
 
 #### Scenario: Managed documentation includes a diagram
-- **WHEN** the shared handoff documentation and its referenced workflow SVG change
-- **THEN** reinstalling updates both managed assets while preserving unrelated project-owned files
-- **AND** a copied-once diagram is not reported as an updated managed artifact
+- **WHEN** an earlier installation includes a managed handoff guide and its workflow diagram
+- **THEN** upgrade applies the installer's guidance retirement rules and the entry skills remain independently usable
 
 #### Scenario: Existing custom preflight is retired
 - **WHEN** the new workflow is installed for a new or existing project
@@ -376,55 +375,6 @@ Skill references SHALL provide coherent examples of create, update, review, fix,
 #### Scenario: Human and unknown metadata
 - **WHEN** a human posts directly or the model is unknown
 - **THEN** the human example carries no trailer and the Agent example omits the model line
-
-### Requirement: Integration guide describes workflow touchpoints instead of post formats
-The managed GitHub handoff document SHALL explain only how the development workflow connects to GitHub collaboration: at which points an Issue or pull request is involved, which entry skill and operation is invoked, what information is passed in and returned, and which points are optional. It MUST NOT contain post templates or field rules; for those it SHALL name the entry skill that holds them. Reading it MUST NOT be a prerequisite for running an entry skill.
-
-#### Scenario: Reader looks for a post format
-- **WHEN** an agent opens the handoff document to learn how a pull request description or an Issue comment is written
-- **THEN** the document names the entry skill that holds that format and where the skill is installed
-- **AND** the document itself contains no body template, reply template, or Author field layout
-
-#### Scenario: Reader coordinates a Change with GitHub
-- **WHEN** an agent needs to know when the define, implement, review, or finish stage touches GitHub
-- **THEN** the document lists, for that stage, the entry skill and operation, the information handed over, the result returned, and whether the step is optional
-
-#### Scenario: Tool loads only AGENTS.md
-- **WHEN** a tool that does not load skills follows the root instruction file to the managed protocol and then to the handoff document
-- **THEN** the paths the document gives for the entry skills resolve to installed files
-- **AND** the tool can reach the format and write rules without a provider-specific rules directory
-
-#### Scenario: Existing project still points at the document
-- **WHEN** a project's own instruction file, installed before this change, tells the agent to read the handoff document before using Issues or pull requests
-- **THEN** the document at that unchanged path directs the agent to the entry skills
-
-### Requirement: Define stage accepts Issue-first and Change-first entry
-Planning SHALL be able to start either from an existing Issue or from a locally created Change. Starting from an Issue, the agent SHALL read its problem statement, acceptance information, and open questions, then create or reuse the corresponding Change. Starting from a Change, an Issue SHALL be created or reused only when tracking is wanted, and MAY be omitted. An existing Issue for the same work MUST NOT be duplicated. Both entries SHALL hand the same outputs to implementation.
-
-#### Scenario: A colleague opened the Issue first
-- **WHEN** another person has opened an Issue and the user takes it over for planning
-- **THEN** the agent reads the Issue's problem, impact, acceptance information, and open questions and creates or reuses the corresponding Change, which cites that Issue
-- **AND** no second Issue is created and the original Issue body is not rewritten
-
-#### Scenario: The Issue lacks acceptance information
-- **WHEN** the Issue taken over does not state how completion is judged
-- **THEN** the planning artifacts record the missing acceptance information as an open question
-- **AND** the agent neither invents acceptance criteria nor edits the Issue to add them without a request
-
-#### Scenario: The Change association is recorded on the Issue
-- **WHEN** the Change exists and the user asks to record it on the Issue that started the work
-- **THEN** the Issue update operation appends a comment with the confirmed Change and branch
-- **AND** nothing is written to the Issue without that request
-
-#### Scenario: The Change is created first
-- **WHEN** the user creates a Change locally with no Issue
-- **THEN** planning completes without an Issue
-- **AND** an Issue is created afterward only when the user wants tracking, reusing an existing Issue for the same work when one is found
-
-#### Scenario: Either entry hands over to implementation
-- **WHEN** planning from either entry has been confirmed by the user
-- **THEN** implementation receives the Change, the branch, the confirmed scope, and the implementation authorization
-- **AND** an Issue is included only when one exists
 
 ### Requirement: Work associations use one recognizable form
 A new post SHALL state a confirmed OpenSpec Change as the References line `- OpenSpec change: <change-id>` and work it directly addresses as `- Refs #N`, or `- Refs <full URL>` in another repository. A pull request description MAY instead state `- Closes #N` for an Issue of its base repository, which readers SHALL treat as directly addressed. Work it waits on SHALL be listed under Dependencies with the release condition. Any other mention SHALL be background, never an association or dependency.

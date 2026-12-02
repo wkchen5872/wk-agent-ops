@@ -109,9 +109,54 @@ echo ""
 sync_dir() {
   local src="$1" dst="$2"
   [[ -d "$src" ]] || return 0
-  mkdir -p "$dst"
+  mkdir -p "$dst" || return
   rsync -a --itemize-changes "$src/" "$dst/"
 }
+
+check_rules_destination() (
+  local dst="$1" source_root="$2" destination_dir
+  if [[ -d "$dst" ]]; then
+    cd -P -- "$dst" || return
+    destination_dir="$PWD"
+  else
+    cd -P -- "${dst%/*}" || return
+    destination_dir="${PWD%/}/${dst##*/}"
+  fi
+  # Compare directory identities so case aliases and separators in names do not affect the check.
+  while [[ ! . -ef "$source_root" ]]; do
+    [[ . -ef .. ]] && return 0
+    cd -P .. || return
+  done
+  printf '❌ Rules destination %q resolves to %q and overlaps source rules tree %q.\n' \
+    "$dst" "$destination_dir" "$PWD" >&2
+  return 1
+)
+
+sync_rules() (
+  local src="$1" dst="$2" entry source_root="${4:-$1}"
+  local entries=()
+  [[ -d "$src" ]] || return 0
+  [[ "$src" -ef "$dst" ]] && return 0
+  check_rules_destination "$dst" "$source_root" || return
+  mkdir -p "$dst" || return
+  shopt -s dotglob nullglob
+  for entry in "$src"/*; do
+    case "${3:-}:${entry##*/}" in
+      --omit-retired:github-handoff.md|--omit-retired:repo-handoff.md) continue ;;
+    esac
+    if [[ -d "$entry" && ! -L "$entry" ]]; then
+      sync_rules "$entry" "$dst/${entry##*/}" "" "$source_root" || return
+    else
+      entries+=("$entry")
+    fi
+  done
+  [[ -n "${entries[0]:-}" ]] || return 0
+  # Transfer leaves only. Recursive rsync can relax receiving directory modes.
+  if ! rsync -ltD --itemize-changes -- "${entries[@]}" "$dst/"; then
+    echo "❌ Rules could not be synced into $dst." >&2
+    return 1
+  fi
+)
 
 # --- Install common ---
 # Targets: Claude Code (.claude/) and Antigravity (.agents/ — flat rules/workflows).
@@ -127,7 +172,12 @@ rm -f "$TARGET/.claude/agents/git-commit-writer.md" \
       "$TARGET/.claude/agents/doc-updater.md" \
       "$TARGET/.codex/agents/git-commit-writer.toml" \
       "$TARGET/.codex/agents/doc-updater.toml"
-rsync -a --itemize-changes --exclude 'skills/' "$COMMON/.claude/" "$TARGET/.claude/"
+rsync -a --itemize-changes --exclude 'skills/' --exclude '/rules/' "$COMMON/.claude/" "$TARGET/.claude/"
+if ! sync_rules "$COMMON/.claude/rules" "$TARGET/.claude/rules"; then
+  echo "❌ Claude Code common rules could not be installed in .claude/rules. Antigravity rules were not mirrored." >&2
+  printf '    %s\n' "$COMMON"/.claude/rules/*.md >&2
+  exit 1
+fi
 sync_dir "$COMMON/.agents" "$TARGET/.agents"   # agent workflows → .agents/workflows/
 sync_dir "$COMMON/.codex/agents" "$TARGET/.codex/agents"
 
@@ -148,8 +198,6 @@ MANAGED_FILES=(
   docs/okf-conventions.md
   docs/mutation-testing.md
   docs/openspec-workflow.md
-  docs/repo-handoff/README.md
-  docs/repo-handoff/diagrams/repo-handoff.svg
   work-items/AGENTS.md
 )
 for f in "${MANAGED_FILES[@]}"; do
@@ -159,14 +207,15 @@ for f in "${MANAGED_FILES[@]}"; do
 done
 if [[ -d "$COMMON/docs" ]]; then
   mkdir -p "$TARGET/docs"
-  rsync -a --ignore-existing --itemize-changes "$COMMON/docs/" "$TARGET/docs/"
+  # A leftover empty source directory can replace a symlink on the receiving side.
+  rsync -a --ignore-existing --itemize-changes --exclude '/repo-handoff/' "$COMMON/docs/" "$TARGET/docs/"
 fi
 
 # --- Install requested profiles ---
 
 for profile in "${PROFILES[@]+"${PROFILES[@]}"}"; do
   PROFILE_DIR="$TEMPLATE/$profile"
-  sync_dir "$PROFILE_DIR/.claude/rules" "$TARGET/.claude/rules"
+  sync_rules "$PROFILE_DIR/.claude/rules" "$TARGET/.claude/rules"
   if [[ -d "$PROFILE_DIR/hooks" ]]; then
     GIT_HOOKS_DIR="$(git -C "$TARGET" rev-parse --git-path hooks)"
     if [[ "$GIT_HOOKS_DIR" != /* ]]; then
@@ -177,10 +226,13 @@ for profile in "${PROFILES[@]+"${PROFILES[@]}"}"; do
   fi
 done
 
-# --- Mirror all installed rules to Antigravity's flat .agents/rules/ ---
+# --- Mirror active rules to Antigravity's flat .agents/rules/ ---
 # Claude Code reads .claude/rules/; Antigravity reads flat .agents/rules/*.md.
-# .claude/rules/ is flat in this template, so a direct copy preserves the flat layout.
-sync_dir "$TARGET/.claude/rules" "$TARGET/.agents/rules"
+# Retired rules must keep their own contents in each provider until checked below.
+if ! sync_rules "$TARGET/.claude/rules" "$TARGET/.agents/rules" --omit-retired; then
+  echo "❌ Antigravity rules could not be mirrored into .agents/rules." >&2
+  exit 1
+fi
 
 # Remove the retired OpenSpec commit rule from existing installations.
 rm -f "$TARGET/.claude/rules/openspec-commits.md" \
@@ -250,21 +302,41 @@ for case_root in .claude/skills .agents/skills; do
   done
 done
 
-# Retire the entries renamed from github-* to repo-* (neutralize-repo-skills D8) and the change-review
-# skill split into change-design-review and change-impl-review (split-change-review D7). A copy is
+# Retire the renamed github-* entries, the split change-review skill, and the handoff guidance. A copy is
 # removed only when it matches a version this installer shipped at that same path, content and
 # executable bit both, as recorded in retired-rename-manifest.txt. A skill directory is judged as a
 # whole against one shipped version. Anything that cannot be shown to match may hold local work, so
-# it is left in place and reported with the names that replace it.
+# it is left in place and reported.
 RETIRED_RENAME_MANIFEST="$SOURCE_REPO/scripts/skills/retired-rename-manifest.txt"
 rr_new_name() {
   local b="${1##*/}"
   if [[ "$b" == change-review ]]; then printf 'change-design-review and change-impl-review'; else printf '%s' "${b/github-/repo-}"; fi
 }
-# rr_replaces <rel>: "<new name> replaces it", or "<a> and <b> replace it".
-rr_replaces() { local n; n="$(rr_new_name "$1")"; if [[ "$n" == *" and "* ]]; then printf '%s replace it' "$n"; else printf '%s replaces it' "$n"; fi; }
-rr_mode() { if [[ -x "$1" ]]; then echo 100755; else echo 100644; fi; }
-rr_sig() { printf '%s %s' "$(rr_mode "$1")" "$(git hash-object --no-filters -- "$1" 2>/dev/null)"; }
+rr_status() {
+  local n
+  case "$1" in
+    */github-handoff.md|*/repo-handoff.md|*/github-handoff.svg|*/repo-handoff.svg|docs/repo-handoff/README.md)
+      printf 'handoff guidance is retired'
+      return
+      ;;
+  esac
+  n="$(rr_new_name "$1")"
+  if [[ "$n" == *" and "* ]]; then printf '%s replace it' "$n"; else printf '%s replaces it' "$n"; fi
+}
+rr_sig() {
+  local permissions mode blob
+  permissions="$(stat -c %a -- "$1" 2>/dev/null || stat -f %Lp -- "$1" 2>/dev/null)" || return 1
+  [[ "$permissions" =~ ^[0-7]{1,4}$ ]] || return 1
+  case "$(( 8#$permissions & 0111 ))" in
+    0) mode=100644 ;;
+    "$((0111))") mode=100755 ;;
+    *) mode=partial-exec ;;
+  esac
+  # The manifest contains SHA-1 blobs. Bypass repository discovery when hashing.
+  blob="$(GIT_DEFAULT_HASH=sha1 git --git-dir=/dev/null hash-object --no-filters -- "$1" 2>/dev/null)" || return 1
+  [[ "$blob" =~ ^[0-9a-f]{40}$ ]] || return 1
+  printf '%s %s' "$mode" "$blob"
+}
 # rr_link <rel>: the first symlinked path component at or above <rel>, inside the target.
 rr_link() {
   local walk="$TARGET" part
@@ -273,15 +345,19 @@ rr_link() {
     if [[ -L "$walk" ]]; then printf '%s' "${walk#"$TARGET"/}"; return; fi
   done
 }
-rr_keep() { echo "⚠️  left $1 in place: $2. $(rr_replaces "$1"); delete it yourself if it is not needed.${3:+ $3}"; }
+rr_keep() { echo "⚠️  left $1 in place: $2. $(rr_status "$1"); review the retained copy.${3:+ $3}"; }
 # rr_skill_matches <skill> <dir>: success when the directory equals one shipped version, plus only
 # files once shipped at the same path and later dropped, and no subdirectory of its own.
+# Returns 1 for a mismatch and 2 when the comparison could not be completed.
 rr_skill_matches() {
-  local skill="$1" dir="$2" files dirs v vfiles extra rel ok
-  [[ -z "$(find "$dir" -mindepth 1 ! -type f ! -type d 2>/dev/null)" ]] || return 1
+  local skill="$1" dir="$2" files dirs specials v vfiles extra rel signature ok
+  specials="$(find "$dir" -mindepth 1 ! -type f ! -type d 2>/dev/null)" || return 2
+  [[ -z "$specials" ]] || return 1
   files="$(cd "$dir" && find . -type f | sed 's|^\./||' | LC_ALL=C sort | while IFS= read -r rel; do
-    printf '%s %s\n' "$rel" "$(rr_sig "$rel")"; done)"
-  dirs="$(cd "$dir" && find . -mindepth 1 -type d | sed 's|^\./||')"
+    signature="$(rr_sig "$rel")" || exit 1
+    printf '%s %s\n' "$rel" "$signature"
+  done)" || return 2
+  dirs="$(cd "$dir" && find . -mindepth 1 -type d | sed 's|^\./||')" || return 2
   while IFS= read -r rel; do
     [[ -n "$rel" ]] || continue
     awk -v p="$rel/" 'index($0, p) == 1 { f = 1 } END { exit !f }' <<<"$files" || return 1
@@ -301,18 +377,43 @@ rr_skill_matches() {
   return 1
 }
 if [[ -f "$RETIRED_RENAME_MANIFEST" ]]; then
-  for rr_rel in .claude/agents/github-issue-agent.md .claude/agents/github-pr-agent.md \
-                .codex/agents/github-issue-agent.toml .codex/agents/github-pr-agent.toml \
-                .claude/rules/github-handoff.md .agents/rules/github-handoff.md \
-                docs/github-handoff.md docs/diagrams/github-handoff.svg; do
+  rr_single_files=(
+    .claude/agents/github-issue-agent.md .claude/agents/github-pr-agent.md
+    .codex/agents/github-issue-agent.toml .codex/agents/github-pr-agent.toml
+    .claude/rules/github-handoff.md .agents/rules/github-handoff.md
+    .claude/rules/repo-handoff.md .agents/rules/repo-handoff.md
+    docs/github-handoff.md docs/diagrams/github-handoff.svg
+    docs/repo-handoff.md docs/diagrams/repo-handoff.svg
+    docs/repo-handoff/README.md docs/repo-handoff/diagrams/repo-handoff.svg
+  )
+  # Collect the linked paths before deleting any of their referents.
+  rr_linked_files=()
+  for rr_rel in "${rr_single_files[@]}"; do
+    if [[ -f "$TARGET/$rr_rel" && -n "$(rr_link "$rr_rel")" ]]; then
+      rr_linked_files+=("$rr_rel")
+    fi
+  done
+  for rr_rel in "${rr_single_files[@]}"; do
     rr_path="$TARGET/$rr_rel"
     [[ -e "$rr_path" || -L "$rr_path" ]] || continue
     rr_l="$(rr_link "$rr_rel")"
+    if [[ -z "$rr_l" && -f "$rr_path" ]]; then
+      for rr_alias in ${rr_linked_files[@]+"${rr_linked_files[@]}"}; do
+        if [[ "$rr_path" -ef "$TARGET/$rr_alias" ]]; then
+          rr_l="$(rr_link "$rr_alias")"
+          break
+        fi
+      done
+    fi
     if [[ -n "$rr_l" ]]; then
       rr_keep "$rr_rel" "$rr_l is a symlink"
-    elif [[ -f "$rr_path" ]] && grep -qxF "F $rr_rel $(rr_sig "$rr_path")" "$RETIRED_RENAME_MANIFEST"; then
+    elif [[ ! -f "$rr_path" ]]; then
+      rr_keep "$rr_rel" "it differs from every shipped version"
+    elif ! rr_signature="$(rr_sig "$rr_path")"; then
+      rr_keep "$rr_rel" "could not complete the shipped-version comparison"
+    elif grep -qxF "F $rr_rel $rr_signature" "$RETIRED_RENAME_MANIFEST"; then
       rm -f "$rr_path"
-      echo "ℹ️  removed retired $rr_rel (unmodified shipped copy; $(rr_replaces "$rr_rel"))"
+      echo "ℹ️  removed retired $rr_rel (unmodified shipped copy; $(rr_status "$rr_rel"))"
     else
       rr_keep "$rr_rel" "it differs from every shipped version"
     fi
@@ -328,9 +429,13 @@ if [[ -f "$RETIRED_RENAME_MANIFEST" ]]; then
         rr_keep "$rr_rel" "$rr_l is a symlink" "$rr_trig"
       elif [[ -d "$rr_path" ]] && rr_skill_matches "$rr_skill" "$rr_path"; then
         rm -rf "$rr_path"
-        echo "ℹ️  removed retired $rr_rel (unmodified shipped copy; $(rr_replaces "$rr_rel"))"
+        echo "ℹ️  removed retired $rr_rel (unmodified shipped copy; $(rr_status "$rr_rel"))"
       else
-        rr_keep "$rr_rel" "it differs from every shipped version" "$rr_trig"
+        if [[ "$?" == 2 ]]; then
+          rr_keep "$rr_rel" "could not complete the shipped-version comparison" "$rr_trig"
+        else
+          rr_keep "$rr_rel" "it differs from every shipped version" "$rr_trig"
+        fi
       fi
     done
   done
@@ -342,7 +447,11 @@ for old_scoped_root in .claude .agents; do
   old_scoped_path="$TARGET/$old_scoped_rel"
   [[ -e "$old_scoped_path" || -L "$old_scoped_path" ]] || continue
   if [[ -f "$old_scoped_path" && -z "$(rr_link "$old_scoped_rel")" ]]; then
-    case "$(rr_sig "$old_scoped_path")" in
+    if ! rr_signature="$(rr_sig "$old_scoped_path")"; then
+      echo "⚠️  left $old_scoped_rel in place: could not complete the shipped-version comparison."
+      continue
+    fi
+    case "$rr_signature" in
       '100755 0c706eda568822e3b6da8d2da74938e7b23c409f'|'100755 453e59b3be79bb268c58f904209cb45d6ed2c0b4'|'100755 105268ef1edcfad30cb2126c57dcba505d7e95f4')
         rm -f -- "$old_scoped_path"
         echo "ℹ️  removed retired $old_scoped_rel (native Git replaces it)"
@@ -559,6 +668,19 @@ for wi_candidate in AGENTS.override.md AGENTS.md; do
     break
   fi
 done
+
+if [[ -n "$WI_ROOT_INSTRUCTION" ]]; then
+  while IFS= read -r stale_path; do
+    echo "⚠️  $WI_ROOT_INSTRUCTION still references retired handoff guidance: $stale_path"
+  done < <(
+    {
+      grep -oE "[^][[:space:]<>()\"'\`#?]+" "$TARGET/$WI_ROOT_INSTRUCTION"
+      # Strip sentence-ending full stops from prose tokens, without rewriting link destinations.
+      awk '{ for (i = 1; i <= NF; i++) if (sub(/(\.|。)$/, "", $i)) print $i }' "$TARGET/$WI_ROOT_INSTRUCTION"
+    } | grep -xE '@?(\./|/)?docs/(github-handoff\.md|repo-handoff(/?|\.md|/README\.md|/diagrams/repo-handoff\.svg)|diagrams/(github|repo)-handoff\.svg)' \
+      | LC_ALL=C sort -u
+  )
+fi
 
 if [[ -z "$WI_ROOT_INSTRUCTION" ]]; then
   echo "⚠️  No non-empty root instruction file (AGENTS.override.md or AGENTS.md) was found."
