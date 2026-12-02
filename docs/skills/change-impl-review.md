@@ -3,7 +3,7 @@ type: Playbook
 title: Change Impl Review 實作審查指南
 description: 使用 change-impl-review 對一個 OpenSpec Change 的實作做 OpenSpec 驗收與程式碼品質審查。
 tags: [skills, review, openspec, quality]
-generated: { by: codex/gpt-6.2-sol, at: "2026-12-02T23:11:19+08:00" }
+generated: { by: codex/gpt-6.2-sol, at: "2026-12-02T23:22:33+08:00" }
 ---
 
 # Change Impl Review 實作審查指南
@@ -26,7 +26,7 @@ PR、Work Item 或 session，也不從 Issue 或 PR 貼文推斷 Change。
 | 受審版本 | 目前工作區；未 commit 的內容記錄快照與每個檔案的指紋 |
 | PR | 不讀也不發布到 PR。迴圈外指定 PR 就是審該 PR 的版本，報告用 `repo-pr reply` 寫回並回讀 |
 | 報告位置（Work Item、目錄或檔案） | 不寫檔，只在回覆中交付 |
-| 接收結果的 session | 不傳訊 |
+| 另一個接收結果的 session 識別值 | 不傳訊 |
 | 複審用的上一輪報告 | 取本對話中的上一輪 |
 
 範例：
@@ -40,6 +40,8 @@ PR、Work Item 或 session，也不從 Issue 或 PR 貼文推斷 Change。
 同一個請求同時指定 PR 與另一個 commit 時，skill 會指出兩者不相符並詢問。若提供的 `expected-head`
 與 PR head 不符，本輪停止並只向呼叫者回報。指定的去向失敗時如實回報，
 完整報告留在回覆中，不改走其他去向。
+
+「只在本 session 回覆」和「只在本對話回覆」都直接在目前對話交付完整報告，跳過其他交付程序。
 
 ## 一輪做什麼
 

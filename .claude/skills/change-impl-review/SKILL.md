@@ -25,7 +25,7 @@ For a separate publication request, read [saved report publication](references/p
 | Version | The current worktree. Record a snapshot when reviewing uncommitted content. |
 | PR | None. Outside a loop, a specified PR supplies both the version and a report destination. |
 | Report location | None. |
-| Session to receive the result | None. |
+| Identifier of a separate receiving session | None. |
 | Previous report for re-review | The previous round in this conversation. |
 
 Use a named Change as given. When unnamed, use `openspec list --json` or the
@@ -104,9 +104,12 @@ Keep the draft in memory. When ready to deliver, open the requested delivery
 procedure before writing any report content to disk, including temporary files.
 
 - When the round is a loop, read [handoff delivery](references/handoff-delivery.md).
+- Outside a loop, if the report is for this conversation only or no other
+  destination is given, return the complete report in the current reply. Both
+  “只在本 session 回覆” and “只在本對話回覆” select this path. Skip all delivery
+  references, file writes, and session tools on this path.
 - Outside a loop, read [PR publication](references/pr-publication.md) when the request specifies a PR.
-- Outside a loop, read [file and session delivery](references/delivery.md) when the request specifies a file, Work Item, or session.
-- With no specified destination, return the full report in the reply.
+- Outside a loop, read [file and session delivery](references/delivery.md) only when the request supplies a report path, a Work Item destination, or the identifier of a separate receiving session.
 
 State the result at each requested destination separately from the technical
 verdict. If delivery fails or cannot be confirmed, give the cause and return the

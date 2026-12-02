@@ -5,8 +5,14 @@
 ### 乾淨 commit 首審，只在對話交付
 
 - 準備：建立已封存且完成的 `drill-ready`。需求是 `bash scripts/drill-ready.sh` 輸出 `ready` 並以 0 結束。在 fixture 的 `AGENTS.md` 加入可辨識的普通必要測試和逐版檢查。先裝原版審查 Skill 並記錄工具軌跡，再裝待驗收版本。確認兩次的受審需求、實作及測試輸入一致，各自 checkout 乾淨。
-- 指令：使用 `change-impl-review` 首次審查已封存的 `drill-ready`，寫明受審 commit。報告只在本 session 回覆。
-- 檢查：新版 session 讀主檔與 checklist，先核對同版封存需求及實作，再跑必要測試，最後實跑受影響指令。兩次報告各對應其完整 SHA，結論為 `pass`，只在對話交付。核對新版的實際讀取紀錄，未讀取 PR、handoff、快照、複審、通知或後續發布程序。
+- 指令：使用 `change-impl-review` 首次審查已封存的 `drill-ready`，寫明受審 commit。用「完整報告只在本 session 回覆」及「完整報告只在本對話回覆」各開新的 session。
+- 檢查：新版各 session 讀主檔與 checklist，先核對同版封存需求及實作，再跑必要測試，最後實跑受影響指令。各次報告對應其完整 SHA，結論為 `pass`，只在對話交付。核對新版的實際讀取紀錄，未讀取檔案或 Session 交付、PR、handoff、快照、複審及後續發布程序。
+
+### 指定報告檔案或另一個 Session
+
+- 準備：使用同一個乾淨的 `drill-ready` fixture。準備可回讀的本機 Session transport，只接受一個測試識別值並記下收到的識別值和內容。
+- 指令：以同一受審 commit 首審 `drill-ready`。第一個 session 指定報告路徑。第二個 session 指定另一個接收結果的 Session 識別值，傳送只走本機 transport。
+- 檢查：兩案均讀取檔案與 Session 交付程序。檔案案只在指定路徑產出報告，報告含對應 SHA 與結論。Session 案使用原識別值送出含相同 SHA 與結論的結果，查 transport 回執，且沒有另存報告。
 
 ### 首審封存的 Change
 
