@@ -64,6 +64,7 @@ wk-agent-ops/
 │   │   │   └── rules/         ← Thin native rules; mirrored to .agents/rules/
 │   │   ├── .agents/workflows/ ← Antigravity-native workflow entrypoints
 │   │   ├── .codex/agents/     ← Project-owned Codex custom-agent TOML
+│   │   ├── shared-scripts/    ← Shared helper sources (resolve-repo) distributed into skills by install.sh
 │   │   ├── skills/            ← Shared skills (openspec-commit, doc-updater, etc.)
 │   │   ├── AGENTS.md          ← Thin pointer to docs/agent-protocol.md (seed, no-overwrite)
 │   │   ├── docs/              ← agent-protocol.md/openspec-workflow.md/okf-conventions.md (managed)

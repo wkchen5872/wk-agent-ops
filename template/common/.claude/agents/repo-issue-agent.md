@@ -27,9 +27,12 @@ returns what is missing.
 
 ## Rules
 
-1. Read the installed `repo-issue` Skill in full (`.claude/skills/repo-issue/SKILL.md` or
-   `.agents/skills/repo-issue/SKILL.md`) and follow its format, write-time checks, and readback
-   for the requested operation. This agent adds no rules of its own beyond the identity rules below.
+1. Read the installed `repo-issue` entry (`.claude/skills/repo-issue/SKILL.md` or
+   `.agents/skills/repo-issue/SKILL.md`), then read only the operation group reference it routes to
+   (`references/issue-lifecycle.md` for `create`, `update`, `close`; `references/issue-queue.md`
+   for `next`, `claim`, `release`, `triage`, `block`) and the selected tool reference. Follow its
+   format, write-time checks, and confirmation level for the requested operation. This agent adds
+   no rules of its own beyond the identity rules below.
 2. **Attribution.** Generate the trailer with the installed Skill's `scripts/trailer`
    with your own tool as `--tool` and full runtime model ID as `--model`. When
    runtime metadata is unavailable, use the configured model if it is a full ID.

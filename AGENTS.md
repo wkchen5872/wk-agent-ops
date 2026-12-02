@@ -66,6 +66,8 @@ template/common/
 │   └── agent-protocol.md ← 跨工具共用規範（managed）
 ├── work-items/
 │   └── AGENTS.md         ← Work Item 協作紀錄規範（managed）
+├── shared-scripts/
+│   └── resolve-repo      ← 單一維護來源，由 installer 配送到 repo-issue 與 repo-pr 的 scripts/resolve-repo
 ├── skills/
 │   └── <skill-name>/
 │       └── SKILL.md      ← Skill 定義
@@ -265,7 +267,8 @@ Issue 寫 `- Refs #N`——PR 說明在資格成立時（完成全部範圍的�
   `references/approval-records.md` 管批准紀錄；審查識別規則在 `repo-pr`、`change-design-review` 與
   `change-impl-review` 各一份相同的區塊，兩個審查 skill 另有一段逐位元相同的共用區塊（`review-common`）。各 Skill 的 `references/examples.md` 示範同一件工作的完整生命週期。
 - 收到 GitHub 操作或審查請求時，直接使用對應的 Skill。實作授權依 `docs/openspec-workflow.md` 判斷。
-- 目標 repo 不必指明：兩個 skill 各附一份逐位元相同的 `scripts/resolve-repo`，每次從 `git remote` 推斷
+- 目標 repo 不必指明：`template/common/shared-scripts/resolve-repo` 為單一維護來源，由 `scripts/skills/install.sh` 配送為
+  `.claude/skills/` 與 `.agents/skills/` 下 `repo-issue`、`repo-pr` 各自的 `scripts/resolve-repo`（四份逐位元相同且可獨立執行），每次從 `git remote` 推斷
   host／owner／repo 與平台（不寫檔、不連網、只執行 git；SSH 別名只從設定檔靜態判斷）。指明的 repo 與專案規則優先；
   多個 remote 時採用 `gh repo set-default`（`remote.<name>.gh-resolved`）的預設；`ambiguous`、`none` 或 host 未確認時先問。
   `repo-pr` 的推斷結果是 base，`create` 在 stage／commit／push 前核對 push 目的地恰好一個、已確認、是 base 或指明的 head，

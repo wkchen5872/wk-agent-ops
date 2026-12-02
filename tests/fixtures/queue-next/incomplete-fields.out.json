@@ -1,0 +1,55 @@
+{
+  "list_complete": true,
+  "takeable": [
+    {
+      "number": 24,
+      "title": "Triage answers complete despite truncated labels",
+      "url": "https://github.com/acme/widgets/issues/24"
+    }
+  ],
+  "excluded": [
+    {
+      "number": 20,
+      "title": "Labels truncated (total mismatch)",
+      "url": "https://github.com/acme/widgets/issues/20",
+      "reason": "unknown-state"
+    },
+    {
+      "number": 21,
+      "title": "Assignees only cover users",
+      "url": "https://github.com/acme/widgets/issues/21",
+      "reason": "unknown-state"
+    },
+    {
+      "number": 22,
+      "title": "Blocker missing state",
+      "url": "https://github.com/acme/widgets/issues/22",
+      "reason": "unknown-dependency-state"
+    },
+    {
+      "number": 23,
+      "title": "Blockers truncated (page missing)",
+      "url": "https://github.com/acme/widgets/issues/23",
+      "reason": "unknown-dependency-state"
+    },
+    {
+      "number": 25,
+      "title": "Missing labels field",
+      "url": "https://github.com/acme/widgets/issues/25",
+      "reason": "unknown-state"
+    }
+  ],
+  "reason_counts": {
+    "not-ready-for-agent": 0,
+    "inconsistent-triage-labels": 0,
+    "claimed": 0,
+    "blocked": 0,
+    "unknown-state": 3,
+    "unknown-dependency-state": 2
+  },
+  "attention_numbers": {
+    "inconsistent-triage-labels": [],
+    "unknown-state": [20, 21, 25],
+    "unknown-dependency-state": [22, 23]
+  }
+}

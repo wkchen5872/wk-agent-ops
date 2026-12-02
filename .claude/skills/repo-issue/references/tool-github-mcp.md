@@ -51,6 +51,19 @@ the response says there is no next page, then `issue.read` for each Issue's comp
 assignees, and blockers. A response that cannot show it reached the last page leaves the list
 incomplete.
 
+**Input for `scripts/queue-next`.** Assemble the same JSON object from the MCP observations and
+pass it on stdin to `scripts/queue-next`:
+
+- `list_complete`: `true` only when outer paging reached a final page with no next page; `false` if
+  paging failed, was interrupted, or cannot prove it reached the last page.
+- Each Issue carries `number` (integer), `title`, `url`, `state`, and three evidence objects (omit
+  or set to `null` rather than `[]` when a set was not read):
+  - `labels`: `{ "items": [...], "complete": true|false }` (or `"triage_answers"` with boolean values
+    for all five triage labels when queried individually).
+  - `assignees`: `{ "items": [...], "complete": true|false, "covers_all_actor_types": true|false }`
+    (`true` only when the server covers bots and all assignable actor types).
+  - `blockers`: `{ "items": [{"id": "<owner>/<repo>#<number>", "state": "OPEN"|"CLOSED"|null}], "complete": true|false }`.
+
 ### `issue.create`
 
 Capability: create an Issue with a title and body, and with one label when `SKILL.md` adds the

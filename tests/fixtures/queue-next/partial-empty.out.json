@@ -1,0 +1,25 @@
+{
+  "list_complete": false,
+  "takeable": [],
+  "excluded": [
+    {
+      "number": 7,
+      "title": "Still needs triage",
+      "url": "https://github.com/acme/widgets/issues/7",
+      "reason": "not-ready-for-agent"
+    }
+  ],
+  "reason_counts": {
+    "not-ready-for-agent": 1,
+    "inconsistent-triage-labels": 0,
+    "claimed": 0,
+    "blocked": 0,
+    "unknown-state": 0,
+    "unknown-dependency-state": 0
+  },
+  "attention_numbers": {
+    "inconsistent-triage-labels": [],
+    "unknown-state": [],
+    "unknown-dependency-state": []
+  }
+}

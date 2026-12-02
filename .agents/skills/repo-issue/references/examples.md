@@ -1,7 +1,6 @@
 # repo-issue 範例
 
-欄位、外框與缺值規則在本 Skill 的 `SKILL.md`；這裡只示範同一件工作從建立到結案的
-連續寫法，不另定格式。
+共用外框、署名與寫入確認層級在 [SKILL.md](../SKILL.md)；生命週期（`create`／`update`／`close`）的版面與規則在 [issue-lifecycle.md](issue-lifecycle.md)，佇列操作（`next`／`claim`／`release`／`triage`／`block`）在 [issue-queue.md](issue-queue.md)。這裡只示範同一件工作從建立到結案的連續寫法，不另定格式。
 
 以下人名、repo、編號、版本、Session、測試與驗收結果全部為虛構。共同情境為 Issue #42「新增
 訂單 CSV 匯出」、PR #57、Change `add-order-export`。`a1b2c3d` 是設計草案，`d4e5f6a` 是修正

@@ -1,0 +1,74 @@
+{
+  "list_complete": true,
+  "issues": [
+    {
+      "number": 20,
+      "title": "Labels truncated (total mismatch)",
+      "url": "https://github.com/acme/widgets/issues/20",
+      "state": "OPEN",
+      "labels": { "items": ["ready-for-agent"], "total_count": 105 },
+      "assignees": { "items": [], "total_count": 0, "covers_all_actor_types": true },
+      "blockers": { "items": [], "total_count": 0 }
+    },
+    {
+      "number": 21,
+      "title": "Assignees only cover users",
+      "url": "https://github.com/acme/widgets/issues/21",
+      "state": "OPEN",
+      "labels": { "items": ["ready-for-agent"], "total_count": 1 },
+      "assignees": { "items": [], "total_count": 0, "covers_all_actor_types": false },
+      "blockers": { "items": [], "total_count": 0 }
+    },
+    {
+      "number": 22,
+      "title": "Blocker missing state",
+      "url": "https://github.com/acme/widgets/issues/22",
+      "state": "OPEN",
+      "labels": { "items": ["ready-for-agent"], "total_count": 1 },
+      "assignees": { "items": [], "total_count": 0, "covers_all_actor_types": true },
+      "blockers": {
+        "items": [{ "id": "acme/widgets#9", "state": null }],
+        "total_count": 1
+      }
+    },
+    {
+      "number": 23,
+      "title": "Blockers truncated (page missing)",
+      "url": "https://github.com/acme/widgets/issues/23",
+      "state": "OPEN",
+      "labels": { "items": ["ready-for-agent"], "total_count": 1 },
+      "assignees": { "items": [], "total_count": 0, "covers_all_actor_types": true },
+      "blockers": {
+        "items": [{ "id": "acme/widgets#1", "state": "CLOSED" }],
+        "total_count": 2
+      }
+    },
+    {
+      "number": 24,
+      "title": "Triage answers complete despite truncated labels",
+      "url": "https://github.com/acme/widgets/issues/24",
+      "state": "OPEN",
+      "labels": {
+        "items": ["ready-for-agent"],
+        "total_count": 120,
+        "triage_answers": {
+          "needs-triage": false,
+          "needs-info": false,
+          "ready-for-agent": true,
+          "ready-for-human": false,
+          "wontfix": false
+        }
+      },
+      "assignees": { "items": [], "total_count": 0, "covers_all_actor_types": true },
+      "blockers": { "items": [], "total_count": 0 }
+    },
+    {
+      "number": 25,
+      "title": "Missing labels field",
+      "url": "https://github.com/acme/widgets/issues/25",
+      "state": "OPEN",
+      "assignees": { "items": [], "total_count": 0, "covers_all_actor_types": true },
+      "blockers": { "items": [], "total_count": 0 }
+    }
+  ]
+}
