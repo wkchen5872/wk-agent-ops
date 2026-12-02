@@ -3,7 +3,7 @@ type: Reference
 title: wk-agent-ops 文件導覽首頁
 description: wk-agent-ops 專案文件導航、功能目錄索引與新人起步手冊。
 tags: [docs, index, navigation, getting-started]
-generated: { by: codex/GPT-5, at: 2026-11-19T19:49:03+08:00 }
+generated: { by: codex/GPT-6, at: 2026-12-02T12:27:15+08:00 }
 ---
 
 # 📚 wk-agent-ops 文件中心
@@ -81,7 +81,7 @@ docs/
 4. **04 封存與交付**：使用 `openspec-commit` 同步規格並提交封存；有文件變更時另行提交。
 
 ### 第三步：查閱常用 Skills 工具箱（按需查閱）
-- 想手動提交代碼？閱讀 [Git Commit Writer](skills/git-commit-writer.md)（支援 `docs/agent-trailers.md` 自訂署名格式）。
+- 要手動提交代碼或查詢署名腳本用法？閱讀 [Git Commit Writer](skills/git-commit-writer.md)。
 - 代碼改動需要更新文件？閱讀 [Doc Updater](skills/doc-updater.md)。
 - 需要在 GitHub 開立、回覆或從工作佇列認領 Issue？閱讀 [GitHub Issue 操作指南](skills/repo-issue.md)（含 `next` / `claim` / `release` / `triage` / `block`）。
 - 需要發布 Draft PR、回覆 Review 或設定合併自動關票？閱讀 [GitHub PR 操作指南](skills/repo-pr.md)（含 `Closes #N` 資格規則）。

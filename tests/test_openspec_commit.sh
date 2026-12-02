@@ -37,23 +37,6 @@ if run_section orchestrator; then
 printf 'openspec-commit orchestration\n'
 require_text "$ORCHESTRATOR" 'openspec-archive-change' "portable archive capability named"
 require_text "$ORCHESTRATOR" 'archive_path' "exact archive path retained"
-require_text "$ORCHESTRATOR" 'tool_name=<executing agent tool>' "executing tool handed to commit writer"
-require_text "$ORCHESTRATOR" 'assisting_model=<current root-session model>' "primary model handed to commit writer"
-require_text "$ORCHESTRATOR" 'commit-only agent' "commit-only agent cannot replace implementation model"
-forbid_text "$ORCHESTRATOR" 'Before any delegation, record the exact attribution context' "no early attribution gate"
-require_text "$ORCHESTRATOR" '`assisting_model` is Git attribution metadata only' "orchestrator defines attribution metadata"
-require_text "$ORCHESTRATOR" 'MUST NOT be used as a subagent spawn model or reasoning-effort override' "orchestrator forbids attribution override"
-require_text "$ORCHESTRATOR" 'use the current runtime model name automatically' "same-session runtime attribution is automatic"
-require_text "$ORCHESTRATOR" 'MUST NOT ask the user to repeat it' "same-session attribution is not reconfirmed"
-require_text "$ORCHESTRATOR" 'later commits in the same session' "same-session attribution survives later commits"
-require_text "$ORCHESTRATOR" 'Provider-native documentation and commit subagents MUST NOT replace or make the root-session attribution ambiguous' "subagents do not create attribution ambiguity"
-forbid_text "$ORCHESTRATOR" 'Codex MAY use exact current-turn runtime metadata' "runtime attribution is not merely optional"
-require_text "$ORCHESTRATOR" 'Accept `GPT-5`, `GPT-5.6`, or `GPT-6`' "known family versions are accepted"
-require_text "$ORCHESTRATOR" 'Tool names are not model names' "tool identity cannot replace model identity"
-require_text "$ORCHESTRATOR" 'do not block the commit' "unknown model cannot block commit"
-require_text "$ORCHESTRATOR" 'After a root model switch, use the' "model switch uses current collaboration"
-require_text "$ORCHESTRATOR" 'MUST NOT parse session logs' "session-log parsing is forbidden"
-require_text "$ORCHESTRATOR" 'MUST NOT use documentation lookup' "documentation cannot prove runtime identity"
 require_text "$ORCHESTRATOR" 'Do not pass a spawn `model` or `reasoning_effort`' "native agents keep configured runtime"
 [[ "$(grep -Fc 'Do not pass a spawn `model` or `reasoning_effort`' "$ORCHESTRATOR")" -eq 2 ]] \
   && ok "both native subagents keep configured runtime" || bad "both native subagents keep configured runtime"
@@ -92,13 +75,6 @@ fi
 
 if run_section commit-writer; then
 printf '\ngit-commit-writer boundary\n'
-for file in "$COMMIT_SKILL" "$ORCHESTRATOR" "$COMMIT_AGENT" "$CODEX_COMMIT_AGENT"; do
-  require_text "$file" 'This records current collaboration, not original code authorship' "$(basename "$file") records collaboration rather than authorship"
-  require_text "$file" 'A known `GPT-5` MUST be recorded, not omitted' "$(basename "$file") never omits known GPT-5"
-  forbid_text "$file" 'cross-session/model-switched work has unresolved attribution' "$(basename "$file") removes original-author gate"
-done
-require_text "$COMMIT_SKILL" 'or a commit-only root session MUST NOT' "commit-only root session keeps known model"
-require_text "$ORCHESTRATOR" 'or a commit-only root session MUST NOT' "coordinator keeps known model for existing work"
 for file in "$COMMIT_SKILL" "$COMMIT_AGENT"; do
   require_text "$file" 'archive_path and change_id are provided' "$(basename "$file") explicit context is primary"
   require_text "$file" 'git add -A' "$(basename "$file") stages changes"
@@ -114,16 +90,6 @@ for file in "$COMMIT_SKILL" "$COMMIT_AGENT"; do
   require_text "$file" 'One associated candidate' "$(basename "$file") defines associated context"
   require_text "$file" 'Multiple associated candidates' "$(basename "$file") guards ambiguity"
   require_text "$file" 'Re-run `git add -A`' "$(basename "$file") restages on retry"
-  require_text "$file" 'tool_name=<executing agent tool>' "$(basename "$file") accepts tool identity"
-  require_text "$file" 'assisting_model=<current root-session model>' "$(basename "$file") accepts primary model"
-  require_text "$file" '`assisting_model` is Git attribution metadata only' "$(basename "$file") keeps attribution separate from runtime"
-  require_text "$file" 'MUST NOT select or override this writer' "$(basename "$file") forbids runtime override"
-  require_text "$file" 'Accept `GPT-5`, `GPT-5.6`, or `GPT-6`' "$(basename "$file") accepts available model precision"
-  require_text "$file" 'omit `AI-Assisted-By` and report the omission' "$(basename "$file") omits unknown model transparently"
-  forbid_text "$file" 'Reject a missing value or a generic model-family label' "$(basename "$file") removes exact-model gate"
-  require_text "$file" 'documentation' "$(basename "$file") does not resolve identity from documentation"
-  require_text "$file" 'session logs' "$(basename "$file") does not parse session logs"
-  require_text "$file" 'AI-Assisted-By: <assisting_model>' "$(basename "$file") records primary model"
   add_line="$(line_of "$file" 'git add -A')"
   diff_line="$(line_of "$file" 'git diff --cached --stat')"
   if [[ -n "$add_line" && -n "$diff_line" ]] && (( add_line < diff_line )); then
@@ -139,41 +105,8 @@ for file in "$COMMIT_SKILL" "$COMMIT_AGENT"; do
   fi
 done
 
-require_text "$COMMIT_SKILL" 'model name available in the current runtime context automatically' "standalone commit uses available runtime name"
-require_text "$COMMIT_SKILL" 'MUST NOT ask the user to repeat it' "standalone commit avoids repeated confirmation"
-require_text "$COMMIT_SKILL" 'later standalone commits in that session' "standalone attribution survives later commits"
-require_text "$COMMIT_SKILL" 'Provider-native documentation and commit subagents MUST NOT replace or make root-session attribution ambiguous' "portable writer ignores subagent model differences"
-
-require_text "$CODEX_COMMIT_AGENT" '`assisting_model` is Git attribution metadata only' "Codex agent keeps attribution separate from runtime"
-require_text "$CODEX_COMMIT_AGENT" 'MUST NOT select or override this writer' "Codex agent forbids runtime override"
-require_text "$CODEX_COMMIT_AGENT" 'root-session model supplied as `assisting_model`' "Codex agent preserves root-session attribution"
-require_text "$CODEX_COMMIT_AGENT" "MUST NOT resolve it from this commit-only agent's runtime identity" "Codex agent cannot self-attribute"
-require_text "$CODEX_COMMIT_AGENT" 'Accept `GPT-5`, `GPT-5.6`, or `GPT-6`' "Codex agent accepts available model precision"
-require_text "$CODEX_COMMIT_AGENT" 'omit `AI-Assisted-By` and report the' "Codex agent reports omitted model"
-forbid_text "$CODEX_COMMIT_AGENT" 'Reject a' "Codex agent removes exact-model gate"
-require_text "$CODEX_COMMIT_AGENT" 'documentation' "Codex agent does not resolve identity from documentation"
-require_text "$CODEX_COMMIT_AGENT" 'session logs' "Codex agent does not parse session logs"
-
 require_text "$COMMIT_SKILL" 'ask the user to select one' "portable skill asks on associated ambiguity"
-require_text "$COMMIT_SKILL" 'Codex <noreply@openai.com>' "portable skill maps Codex email"
-require_text "$COMMIT_SKILL" 'Claude Code <noreply@anthropic.com>' "portable skill maps Claude Code email"
-require_text "$COMMIT_SKILL" 'Co-Authored-By: <tool_name>' "portable skill keeps unmapped tool name"
-require_text "$COMMIT_SKILL" 'MUST NOT guess' "portable skill forbids guessed attribution"
 require_text "$COMMIT_AGENT" 'stop and list them' "Claude agent stops on associated ambiguity"
-require_text "$COMMIT_AGENT" 'Claude Code <noreply@anthropic.com>' "Claude agent uses verified tool mapping"
-require_text "$COMMIT_AGENT" 'collaborating root-session model' "Claude agent records current collaboration"
-require_text "$COMMIT_AGENT" 'root-session model supplied as `assisting_model`' "Claude agent preserves root-session attribution"
-require_text "$COMMIT_AGENT" "MUST NOT resolve it from this commit-only agent's runtime identity" "Claude agent cannot self-attribute"
-
-for file in "$COMMIT_SKILL" "$COMMIT_AGENT"; do
-  coauthor_line="$(line_of "$file" 'Co-Authored-By:')"
-  assisted_line="$(line_of "$file" 'AI-Assisted-By: <assisting_model>')"
-  if [[ -n "$coauthor_line" && -n "$assisted_line" ]] && (( coauthor_line < assisted_line )); then
-    ok "$(basename "$file") orders tool attribution before model metadata"
-  else
-    bad "$(basename "$file") orders tool attribution before model metadata"
-  fi
-done
 fi
 
 REFS="$ROOT/template/common/skills/openspec-commit/references"
@@ -209,11 +142,6 @@ for f in "$COMMIT_SKILL" "$COMMIT_AGENT" "$CODEX_COMMIT_AGENT"; do
   require_text "$f" 'never `Closes` or `Fixes`' "$b forbids closing keywords"
   require_text "$f" 'directly addressed' "$b limits references to directly addressed work"
   require_text "$f" 'never amend' "$b never rewrites commits for references"
-  refs_line="$(line_of "$f" 'Refs: <references>')"
-  if [[ "$b" == git-commit-writer-agent.md ]]; then co_line="$(line_of "$f" 'Co-Authored-By: Claude Code <noreply@anthropic.com>')"
-  else co_line="$(line_of "$f" '<resolved Co-Authored-By trailer>')"; fi
-  [[ -n "$refs_line" && -n "$co_line" ]] && (( refs_line < co_line )) \
-    && ok "$b places Refs before the attribution trailers" || bad "$b places Refs before the attribution trailers"
 done
 require_text "$COMMIT_SKILL" 'commit_repository=' "writer takes the verified commit repository"
 require_text "$COMMIT_SKILL" 'host, owner, repository, and number' "writer deduplicates by repository identity"
@@ -318,53 +246,10 @@ done
 printf '\nhandoff loop\n'
 grep -Fq -- '--role finish' "$ORCHESTRATOR" && ok "completion ends with a finish record" || bad "completion ends with a finish record"
 
-# ── add-git-commit-writer-pi-attribution ─────────────────────────────────────
-# Maps to openspec/changes/add-git-commit-writer-pi-attribution specs.
-if run_section pi; then
-printf '\nPi root-session attribution\n'
-for f in "$COMMIT_SKILL" "$ORCHESTRATOR"; do
-  b="${f#"$ROOT"/template/common/skills/}"
-  require_text "$f" '`PI_CODING_AGENT=true` with no `PI_SUBAGENT_PARENT_SESSION`' "$b identifies a Pi root session"
-  require_text "$f" 'read `PI_MODEL` at commit time' "$b reads PI_MODEL at commit time"
-  require_text "$f" 'verbatim as the model ID, without the provider' "$b records the model ID verbatim"
-  require_text "$f" 'An empty `PI_MODEL` counts as an unknown model' "$b treats empty PI_MODEL as unknown"
-  require_text "$f" "\`PI_MODEL\` is the subagent's own model and MUST NOT be used" "$b forbids a Pi subagent's own model"
-  require_text "$f" 'MUST NOT use `PI_MODEL` even when it is present' "$b keeps the exception out of other tools"
-done
-require_text "$COMMIT_SKILL" 'You MUST NOT guess attribution from environment variables' "writer keeps the environment-variable prohibition"
-require_text "$ORCHESTRATOR" 'MUST NOT use documentation lookup, environment variables, or Git history' "coordinator keeps the environment-variable prohibition"
-require_text "$COMMIT_SKILL" 'such as `Codex`, `Claude Code`, or `Pi`' "writer names Pi as a tool_name"
-require_text "$COMMIT_SKILL" "every other tool, including Pi, is written by name alone" "writer maps Pi without an email"
-require_text "$COMMIT_SKILL" 'In any Pi session, `tool_name` is `Pi`' "standalone writer in Pi resolves tool_name itself"
-require_text "$ORCHESTRATOR" '`Antigravity`, or `Pi`' "coordinator lists Pi as a root-session tool"
-forbid_text "$COMMIT_AGENT" 'PI_MODEL' "Claude commit agent does not read PI_MODEL"
-forbid_text "$CODEX_COMMIT_AGENT" 'PI_MODEL' "Codex commit agent does not read PI_MODEL"
-fi
-
-# ── record-delegated-agent-attribution ───────────────────────────────────────
-# Maps to openspec/changes/record-delegated-agent-attribution specs/git-commit-writer.
 if run_section delegated; then
-printf '\ndelegated commit agent records itself (1.1)\n'
-for f in "$COMMIT_AGENT" "$CODEX_COMMIT_AGENT"; do
-  b="$(basename "$f")"
-  require_text "$f" 'Committed-By: git-commit-writer-agent (<model>)' "$b writes Committed-By with its own model"
-  require_text "$f" 'Never take it from `assisting_model`' "$b never copies the caller's model into Committed-By"
-  require_text "$f" 'write `Committed-By: git-commit-writer-agent` and report the omission' "$b keeps the name when its model is unknown"
-  require_text "$f" 'applies only to the root-session model' "$b limits the self-attribution ban to the root model"
-  a_line="$(line_of "$f" 'AI-Assisted-By: <assisting_model>')"
-  c_line="$(line_of "$f" 'Committed-By: git-commit-writer-agent (<model>)"')"
-  [[ -n "$a_line" && -n "$c_line" ]] && (( a_line < c_line )) \
-    && ok "$b places Committed-By after AI-Assisted-By" || bad "$b places Committed-By after AI-Assisted-By"
-done
-require_text "$COMMIT_AGENT" 'never the definition alias `haiku`' "Claude agent uses its full model ID, not the alias"
-require_text "$CODEX_COMMIT_AGENT" "this definition's \`model\`" "Codex agent falls back to its definition model"
-require_text "$COMMIT_SKILL" 'Committed-By: git-commit-writer (<PI_MODEL>)' "portable skill writes Committed-By in a Pi subagent"
-require_text "$COMMIT_SKILL" 'A root-session commit MUST NOT add `Committed-By`' "portable skill adds no Committed-By as root"
-
 printf '\ncaller-supplied subject (1.4)\n'
 for f in "$COMMIT_SKILL" "$COMMIT_AGENT" "$CODEX_COMMIT_AGENT"; do
   b="$(basename "$f")"
-  require_text "$f" 'subject=<optional caller-supplied subject line>' "$b accepts a subject input"
   require_text "$f" 'use it verbatim as the subject line' "$b uses the supplied subject verbatim"
   require_text "$f" 'empty or longer than 72 characters' "$b reports and replaces an invalid subject"
   # codex-rda-r01/F-03: Git's default cleanup strips trailing whitespace from a supplied subject.
@@ -387,11 +272,9 @@ tr="$(git -C "$RT" log -1 --format=%B | git interpret-trailers --parse | cut -d:
 [[ "$tr" == "Co-Authored-By AI-Assisted-By " ]] && ok "verbatim message still parses its trailers ($tr)" || bad "verbatim message still parses its trailers ($tr)"
 rm -rf "$RT"
 
-printf '\ndelegated PR writes carry the caller tool and model (simplify-post-format-and-trailers 2.1)\n'
+printf '\ndelegated PR replies\n'
 f="$ROOT/template/common/skills/change-impl-review/SKILL.md"
 dp="$(grep -A4 -F 'repo-pr-agent`' "$f")"
-grep -qF 'own `tool` and `model`' <<<"$dp" && ok "$(basename "$(dirname "$f")") passes its own tool and model" \
-  || bad "$(basename "$(dirname "$f")") passes its own tool and model"
 grep -qE 'Posted-By|session ID|Author' <<<"$dp" && bad "$(basename "$(dirname "$f")") delegation names no Posted-By, session ID or Author" \
   || ok "$(basename "$(dirname "$f")") delegation names no Posted-By, session ID or Author"
 fi
@@ -399,21 +282,6 @@ fi
 # ── simplify-post-format-and-trailers ────────────────────────────────────────
 # Maps to openspec/changes/simplify-post-format-and-trailers specs/git-commit-writer.
 if run_section trailers; then
-printf '\ncommit path uses the repository trailer override (1.3)\n'
-for f in "$COMMIT_SKILL" "$COMMIT_AGENT" "$CODEX_COMMIT_AGENT"; do
-  b="$(basename "$f")"
-  require_text "$f" 'docs/agent-trailers.md' "$b names the override file"
-  require_text "$f" 'Trailer order: `Refs:`' "$b states the trailer order"
-  require_text "$f" 'an invalid override never blocks the commit' "$b never blocks on an invalid override"
-done
-for f in "$COMMIT_AGENT" "$CODEX_COMMIT_AGENT"; do
-  b="$(basename "$f")"
-  for t in 'exactly one `Co-Authored-By` line' 'exactly one `AI-Assisted-By` line' 'literal `Key: value`' \
-           'in any letter case' 'falls back to the default two lines' 'one `Committed-By` line after the last of them'; do
-    require_text "$f" "$t" "$b states override rule '$t'"
-  done
-done
-require_text "$COMMIT_SKILL" 'A root-session commit adds no `Committed-By`' "portable skill: root commit has no Committed-By with an override"
 printf '\nreference evidence reads both post formats (3.3)\n'
 for f in "$COMMIT_SKILL" "$COMMIT_AGENT" "$CODEX_COMMIT_AGENT" "$ORCHESTRATOR"; do
   b="$(basename "$(dirname "$f")")/$(basename "$f")"

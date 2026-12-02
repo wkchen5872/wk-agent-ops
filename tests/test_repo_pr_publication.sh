@@ -51,12 +51,6 @@ commit_step() { awk '/^4\. \*\*Commit, only if/{f=1} f&&/^5\. \*\*Push/{exit} f'
 commit_step | grep -qF 'noreply@' && bad "scoped commit step hard-codes no email mapping" || ok "scoped commit step hard-codes no email mapping"
 commit_step | grep -qF '"Attribution trailer"' && ok "scoped commit step points to the Attribution trailer block" \
   || bad "scoped commit step points to the Attribution trailer block"
-commit_step | grep -qF 'adds no `Committed-By`' && ok "scoped commit by the root session adds no Committed-By" \
-  || bad "scoped commit by the root session adds no Committed-By"
-r_line="$(commit_step | grep -nF 'Refs: <references>' | head -1 | cut -d: -f1)"
-a_line="$(commit_step | grep -nF '<attribution lines' | head -1 | cut -d: -f1)"
-[[ -n "$r_line" && -n "$a_line" ]] && (( r_line < a_line )) && ok "Refs comes before the attribution lines" \
-  || bad "Refs comes before the attribution lines"
 for t in '`- Refs #N`' 'Handoff `openspec-change`, `issue`, or `pull-request`' 'Dependencies entries'; do
   commit_step | grep -qF -- "$t" && ok "scoped commit evidence states '$t'" || bad "scoped commit evidence states '$t'"
 done
@@ -89,18 +83,17 @@ BASE_COUNT="$(g rev-list --count HEAD)"
 
 echo "scoped commit"
 # codex-trailers-r01/F-01: run the commit command exactly as the skill documents it, under a
-# cleanup setting that strips lines starting with the comment character, with a valid
-# three-line override; every trailer line must survive in order.
-g config commit.cleanup strip; g config core.commentChar T
-msg="$(printf '%s\n' 'feat: add x' '' 'Body line.' '' 'Refs: #19' \
-  'Co-Authored-By: Claude Code <noreply@anthropic.com>' 'AI-Assisted-By: Claude Opus 5.5' 'Team: platform')"
+# cleanup setting that strips lines starting with the comment character.
+# The scripted trailer must survive in order.
+g config commit.cleanup strip; g config core.commentChar A
+trailers="$("$ROOT/template/common/skills/repo-pr/scripts/trailer" --tool 'Claude Code' --model 'Claude Opus 5.5')"
+msg="$(printf '%s\n' 'feat: add x' '' 'Body line.' '' 'Refs: #19' "$trailers")"
 doc_cmd="$(create_part | grep -E '^ *git commit ' | head -1 | sed 's/^ *//')"
 run_cmd="${doc_cmd/\"<message>\"/\"\$msg\"}"; run_cmd="${run_cmd/<pr-paths>/pr_a.txt pr_new.txt}"
 g add -- pr_a.txt pr_new.txt
 if (cd "$WORK" && eval "$run_cmd" >/dev/null); then ok "scoped commit succeeds ($doc_cmd)"; else bad "scoped commit succeeds ($doc_cmd)"; fi
-tail4="$(g log -1 --format=%B | sed '/^$/d' | tail -4 | tr '\n' '|')"
-[[ "$tail4" == 'Refs: #19|Co-Authored-By: Claude Code <noreply@anthropic.com>|AI-Assisted-By: Claude Opus 5.5|Team: platform|' ]] \
-  && ok "the committed message keeps Refs and all three attribution lines in order" || bad "the committed message keeps Refs and all three attribution lines in order ($tail4)"
+g cat-file commit HEAD | tail -n 3 | diff -u <(printf '%s\n' 'Refs: #19' "$trailers") - \
+  && ok "the committed message ends with Refs followed by the scripted trailer" || bad "the committed message ends with Refs followed by the scripted trailer"
 g log -1 --format=%B | grep -q '^Committed-By:' && bad "the scoped commit has no Committed-By" || ok "the scoped commit has no Committed-By"
 g config --unset commit.cleanup; g config --unset core.commentChar
 files="$(g show --name-only --format= HEAD | sort | tr '\n' ' ')"

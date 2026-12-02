@@ -8,6 +8,8 @@
 請求：「設計審查 add-export，報告寫到 `work-items/WI-20261201-add-export/reviews/`」。規劃文件尚未
 commit，所以受審版本是基準 commit 加上文件快照。
 
+以下署名由寫入報告的 Agent 以自己的工具與 model 執行 `repo-pr` 的 `scripts/trailer` 產生。
+
 ```markdown
 ## Review
 

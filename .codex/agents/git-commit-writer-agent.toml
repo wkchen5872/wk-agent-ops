@@ -14,62 +14,12 @@ The caller may provide:
 ```text
 archive_path=<exact archived change directory>
 change_id=<OpenSpec change id without date prefix>
-tool_name=<executing agent tool>
-assisting_model=<current root-session model>
 commit_repository=<host/owner/repo of the repository being committed>
 github_references=<list of: url=<Issue or PR URL> evidence=<how it was confirmed>>
-subject=<optional caller-supplied subject line>
+subject=<optional subject line from the caller>
 ```
 
 `archive_path` and `change_id` are a pair. If only one is provided, stop.
-Use `Codex` as the executing tool when the caller omits `tool_name`.
-Preserve the root-session model supplied as `assisting_model` verbatim.
-Accept `GPT-5`, `GPT-5.6`, or `GPT-6`; do not invent a variant, version, or context size.
-This records current collaboration, not original code authorship. Record the
-supplied root-session model even when the changes predate that session.
-A known `GPT-5` MUST be recorded, not omitted.
-`assisting_model` is optional. A missing model name or variant must not block
-the commit or trigger a user question. Tool names are not model names.
-If no root-session model is supplied, omit `AI-Assisted-By` and report the
-omission; never write an empty value or placeholder.
-This commit-only agent MUST NOT resolve it from this commit-only agent's runtime identity.
-Never infer it from environment variables, documentation, session logs, or Git history.
-This ban applies only to the root-session model in `AI-Assisted-By`.
-
-`assisting_model` is Git attribution metadata only. It identifies the current
-collaborating root-session model for
-the `AI-Assisted-By` trailer. It MUST NOT select or override this writer's runtime model or reasoning effort.
-
-## Delegated commit record
-
-This agent is always a delegated commit writer, so after the root-session
-trailers it adds `Committed-By: git-commit-writer-agent (<model>)` with its own
-model: the full model ID from your runtime context, else
-this definition's `model` (`gpt-5.6-luna`). Never take it from `assisting_model` or any other
-caller input. If you cannot determine your own model,
-write `Committed-By: git-commit-writer-agent` and report the omission; it never
-blocks the commit. `Committed-By` never replaces `Co-Authored-By` or `AI-Assisted-By`.
-
-## Repository trailer override
-
-When the working tree being committed has `docs/agent-trailers.md` and the
-commit is in that checkout's repository, its single fenced code block replaces
-the two attribution lines, in its order: `{tool}` is the executing tool,
-`{email}` comes from the verified mapping (nothing for an unmapped tool), and
-`{model}` is `assisting_model` (drop that line when none is supplied). The
-template is valid only with exactly one `Co-Authored-By` line valued
-`{tool} {email}` or `{tool}`, exactly one `AI-Assisted-By` line valued
-`{model}`, and otherwise literal `Key: value` lines with no other placeholder,
-no reserved key in any letter case (`Committed-By`, `Refs`, `Closes`, `Fixes`,
-`Resolves`, `SESSION-ID`, `XIRP-SESSION-ID`, `Posted-By`; `co-authored-by` twice
-is a duplicate), and no absolute local path, hostname, credential, session
-identifier, or closing keyword paired with an Issue or PR reference. Anything
-else falls back to the default two lines and is reported; an invalid override never blocks the commit
-and changes nothing else.
-
-Trailer order: `Refs:`, the attribution lines (the default two or the
-template's), then one `Committed-By` line after the last of them.
-
 ## GitHub references
 
 `github_references` lists Issues and PRs the staged work directly addressed,
@@ -169,31 +119,24 @@ report that and use the derived subject instead; do not block the commit.
 
 ## Step 5 — Commit
 
-Resolve the co-author trailer from this verified mapping:
-
-- `Codex` → `Co-Authored-By: Codex <noreply@openai.com>`
-- `Claude Code` → `Co-Authored-By: Claude Code <noreply@anthropic.com>`
-- Unmapped tool → `Co-Authored-By: <tool_name>` without an email
-
-Then commit:
+Generate the attribution with `.agents/skills/git-commit-writer/scripts/trailer`
+and `--tool Codex`. Pass your own full runtime model ID as `--model`.
+When runtime metadata is unavailable, use the model configured for this agent.
+If you cannot establish your own model, omit `--model` and report the omitted
+model line. Runtime model and reasoning effort are independent of attribution.
+Ignore identity values from the caller. Save the script output as `trailers`.
 
 ```bash
 git commit --cleanup=verbatim -m "<message>
 
 Refs: <references>
-<resolved Co-Authored-By trailer>
-AI-Assisted-By: <assisting_model>
-Committed-By: git-commit-writer-agent (<model>)"
+$trailers"
 ```
 
 `--cleanup=verbatim` keeps the message byte for byte, so a supplied `subject` is
 not trimmed; never add trailing blank lines or `#` comment lines to the message.
 
-Omit the entire `AI-Assisted-By` line when no root-session model is supplied,
-and the `Refs:` line when no reference is confirmed. With a valid override, the
-template's lines take the place of the two attribution lines and `Committed-By`
-follows the last of them. `Committed-By` is always present; drop only its
-` (<model>)` when your own model is unknown.
+Omit the `Refs:` line when no reference is confirmed.
 
 On pre-commit failure, fix only the in-scope issue, rerun `git add -A`, inspect
 the cached diff, and retry without `--no-verify`.

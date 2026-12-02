@@ -102,117 +102,6 @@ staged diff is empty.
 - **AND** reruns `git add -A` before retrying
 - **AND** never uses `--no-verify`
 
-### Requirement: Resolve tool and assisting-model identity without guessing
-The `git-commit-writer` skill and provider-specific agent SHALL accept
-`tool_name` and an optional root-session `assisting_model` immediately before
-commit execution. `assisting_model` SHALL identify the model of the root agent
-session collaborating on the current task at the available precision and SHALL be used only as
-Git trailer metadata; it MUST NOT select or override the writer's runtime model
-or reasoning effort.
-
-An orchestrated call SHALL supply the tool and any known model name as task input.
-Preserve a user-supplied model name for the work verbatim; otherwise a standalone
-invocation in the current root session MUST use the available
-runtime model name automatically and MUST NOT ask the user to repeat it or
-provide greater precision. The same rule applies to later commits while the
-root model remains unchanged. Provider-native documentation and commit
-subagents MUST NOT replace or make root-session attribution ambiguous.
-
-The writer SHALL accept known family versions such as `GPT-5`, `GPT-5.6`, or `GPT-6`
-without inventing a variant, version, or context size. Tool names MUST NOT be
-used as model names. This records current collaboration, not original code
-authorship. Pre-existing work or a commit-only root session MUST NOT cause
-omission of a known current model. After a root model switch, use the currently
-known model rather than stale attribution. Only an unknown current model
-SHALL cause omission of the model trailer and a reported omission,
-not a user question or commit blocker. The writer MUST NOT infer identity from
-documentation, email domains, environment variables, session logs, Git history,
-or a commit-only agent's identity. The only exception is the Pi runtime model
-state of a Pi root session, as defined by "Pi root sessions read the current
-model from Pi's runtime state".
-
-#### Scenario: Orchestrated commit supplies attribution
-- **WHEN** `openspec-commit` invokes `git-commit-writer` with an exact tool name and root-session model
-- **THEN** the commit writer uses those exact values only for attribution
-
-#### Scenario: Standalone commit in unchanged root session
-- **WHEN** the root session performed the work, exposes its exact model identity, and has not switched models
-- **THEN** standalone `git-commit-writer` automatically uses that exact identity
-- **AND** it does not ask the user to provide or confirm the model name
-
-#### Scenario: Repeated standalone commit in the same session
-- **WHEN** the same root session performs more work and invokes `git-commit-writer` again without changing models
-- **THEN** the writer uses the unchanged current root-session identity
-- **AND** it does not require per-commit reconfirmation
-
-#### Scenario: Claude commit-only agent receives the implementation model
-- **WHEN** a Claude commit-only agent receives a root-session model different from its configured model
-- **THEN** `assisting_model` remains the root-session model
-- **AND** the subagent model neither replaces attribution nor creates ambiguity
-- **AND** `assisting_model` does not override the commit-only agent's runtime configuration
-
-#### Scenario: Orchestrated commit supplies a family label
-- **WHEN** the available model name is `GPT-5`, `GPT-5.6`, or `GPT-6` without a known variant
-- **THEN** the commit writer records the supplied name unchanged
-- **AND** it neither guesses a variant nor asks for greater precision
-
-#### Scenario: Work came from another session
-- **WHEN** standalone `git-commit-writer` handles pre-existing changes and the current root model is known only as `GPT-5`
-- **THEN** it records `AI-Assisted-By: GPT-5` without asking who originally implemented the changes
-- **AND** it does not omit the known model or infer a more precise variant
-
-#### Scenario: Root model changed during the work
-- **WHEN** the root model changes and the current collaboration model is known
-- **THEN** the writer records the currently known root model
-- **AND** it does not carry forward a stale model name from before the switch
-
-#### Scenario: Standalone identity is uncertain
-- **WHEN** a standalone invocation knows its executing tool but no current root-session model name
-- **THEN** it commits with tool attribution only and reports the omitted model
-- **AND** it does not use a tool name, empty value, or placeholder as the model
-
-#### Scenario: User supplies a precise model name
-- **WHEN** the user supplies `gpt-6-astra` for the current collaboration
-- **THEN** the writer preserves `gpt-6-astra` verbatim without reconfirmation
-
-#### Scenario: Codex custom agent has a configured model
-- **WHEN** `git-commit-writer-agent` receives `assisting_model=gpt-5.6-sol` as task input
-- **THEN** it retains its provider-native configured runtime model and reasoning effort
-- **AND** records `gpt-5.6-sol` only in the `AI-Assisted-By` trailer
-
-#### Scenario: Claude Code environment happens to contain a Pi model variable
-- **WHEN** the writer runs in Claude Code and the environment contains `PI_MODEL`
-- **THEN** it does not use that value as the model
-
-### Requirement: Emit tool attribution and model metadata
-The commit writer SHALL end each generated commit message with a `Co-Authored-By` trailer naming the executing tool, immediately followed by an `AI-Assisted-By` trailer when the primary assisting model is known, unless a valid repository trailer override replaces them. When unknown, the entire model trailer SHALL be omitted and the omission reported. It SHALL append an email only when the tool has an officially verified mapping: Codex maps to `noreply@openai.com`, and Claude Code maps to `noreply@anthropic.com`. An unmapped tool MUST retain its tool name without an email and MUST NOT receive a guessed provider address.
-
-#### Scenario: Codex uses a verified mapping
-- **WHEN** `tool_name` is `Codex` and `assisting_model` is `GPT-5.6 Sol`
-- **THEN** the trailers are `Co-Authored-By: Codex <noreply@openai.com>` and
-  `AI-Assisted-By: GPT-5.6 Sol`
-
-#### Scenario: Claude Code uses a verified mapping
-- **WHEN** `tool_name` is `Claude Code` and `assisting_model` is `Fable 5`
-- **THEN** the trailers are
-  `Co-Authored-By: Claude Code <noreply@anthropic.com>` and
-  `AI-Assisted-By: Fable 5`
-
-#### Scenario: Tool has no verified mapping
-- **WHEN** `tool_name` is `Antigravity` and its email is not in the verified
-  mapping allowlist
-- **THEN** the trailers are `Co-Authored-By: Antigravity` and
-  `AI-Assisted-By: <assisting model>`
-- **AND** no email address is invented
-
-#### Scenario: Repository override adds a line
-- **WHEN** `docs/agent-trailers.md` holds the two attribution lines and a literal third line `Team: platform`, and a Claude Code root session commits
-- **THEN** the message ends with `Co-Authored-By: Claude Code <noreply@anthropic.com>`, `AI-Assisted-By: <assisting model>`, and `Team: platform`, in the template's order
-
-#### Scenario: Invalid override
-- **WHEN** the override template has no `AI-Assisted-By` line
-- **THEN** the commit uses the default trailers and the writer reports that the override was ignored and why
-
 ### Requirement: Commit references identify confirmed directly addressed GitHub work
 The writer skill and provider-native commit agents SHALL include confirmed GitHub Issues and PRs directly addressed by the staged work in a single `Refs: ...` line before attribution trailers. They MUST exclude background references and dependencies unless independently confirmed as directly addressed. Unknown or conflicting associations SHALL be omitted with a reported reason, without blocking an otherwise authorized commit.
 
@@ -280,88 +169,6 @@ The writer SHALL apply reference requirements only when making an already author
 - **WHEN** a PR is created after a commit that correctly referenced its known Issue
 - **THEN** the existing commit remains unchanged and the PR association can appear in a future independently needed commit
 
-### Requirement: Pi root sessions read the current model from Pi's runtime state
-When the writer runs in a Pi root session, identified by `PI_CODING_AGENT=true` with no `PI_SUBAGENT_PARENT_SESSION`, and no user-supplied or caller-supplied model is given, it SHALL use the value of `PI_MODEL` read at commit time as the current root-session model, recorded verbatim as the model ID without the provider. An empty `PI_MODEL` SHALL count as an unknown model.
-
-#### Scenario: Standalone commit in a Pi root session
-- **WHEN** a Pi root session with `PI_MODEL=claude-opus-5-5` invokes `git-commit-writer` without `assisting_model`
-- **THEN** the trailers are `Co-Authored-By: Pi` and `AI-Assisted-By: claude-opus-5-5`
-- **AND** the writer does not ask the user for the model
-
-#### Scenario: Model switched in Pi before commit
-- **WHEN** the Pi root session switched from `claude-opus-5-5` to `gpt-6.2-sol` with `/model` before the commit
-- **THEN** the trailer is `AI-Assisted-By: gpt-6.2-sol`
-
-#### Scenario: User-supplied name wins
-- **WHEN** the user supplied `Claude Opus 5.5` for the current collaboration and `PI_MODEL` is `claude-opus-5-5`
-- **THEN** the trailer is `AI-Assisted-By: Claude Opus 5.5`
-
-#### Scenario: Pi model variable is empty
-- **WHEN** a Pi root session has an empty `PI_MODEL` and no supplied model
-- **THEN** the writer omits `AI-Assisted-By` and reports the omission
-
-### Requirement: Pi subagents do not attribute their own model
-When the writer runs in a Pi subagent, identified by `PI_SUBAGENT_PARENT_SESSION`, it MUST NOT use its own `PI_MODEL` as the root-session model. It SHALL use the caller-supplied `assisting_model`, and otherwise SHALL omit `AI-Assisted-By` and report the omission.
-
-#### Scenario: Subagent without a supplied model
-- **WHEN** a Pi subagent with `PI_MODEL=gpt-6-luna` runs the writer and the caller supplied no `assisting_model`
-- **THEN** the commit has `Co-Authored-By: Pi` and no `AI-Assisted-By`
-- **AND** the omission is reported
-
-#### Scenario: Subagent with a supplied model
-- **WHEN** a Pi subagent runs the writer with `assisting_model=claude-opus-5-5`
-- **THEN** the trailer is `AI-Assisted-By: claude-opus-5-5`, not the subagent's own model
-
-### Requirement: Pi is named without an email
-In Pi the writer SHALL use `Pi` as `tool_name` and SHALL write `Co-Authored-By: Pi` without an email address.
-
-#### Scenario: Pi trailer has no email
-- **WHEN** a commit is made from a Pi session
-- **THEN** the co-author trailer is exactly `Co-Authored-By: Pi`
-
-### Requirement: A delegated commit agent records itself in a Committed-By trailer
-When a delegated commit agent executes the commit, the message SHALL keep the root-session attribution trailer unchanged and SHALL add `Committed-By: <agent name> (<model>)` right after its last line. Delegated commit agents are the provider-native `git-commit-writer-agent` (Claude Code or Codex) and the portable skill in a Pi subagent, named `git-commit-writer`. A `Refs:` line SHALL stay before all attribution trailers.
-
-#### Scenario: Codex commit agent executes the commit
-- **WHEN** a Codex root session using `gpt-6.1-terra` delegates the commit to `git-commit-writer-agent`, whose definition uses `gpt-5.6-luna`
-- **THEN** the trailers are, in order, `Co-Authored-By: Codex <noreply@openai.com>`, `AI-Assisted-By: gpt-6.1-terra`, and `Committed-By: git-commit-writer-agent (gpt-5.6-luna)`
-
-#### Scenario: Pi subagent executes the commit
-- **WHEN** the skill runs in a Pi subagent with `PI_MODEL=gpt-6-luna` and the caller supplied `assisting_model=claude-opus-5-5`
-- **THEN** the trailers are `Co-Authored-By: Pi`, `AI-Assisted-By: claude-opus-5-5`, and `Committed-By: git-commit-writer (gpt-6-luna)`
-
-#### Scenario: Root model is unknown but the agent's is known
-- **WHEN** the caller supplies no `assisting_model` and the Codex agent runs on `gpt-5.6-luna`
-- **THEN** the commit has `Co-Authored-By: Codex <noreply@openai.com>` and `Committed-By: git-commit-writer-agent (gpt-5.6-luna)` with no `AI-Assisted-By`
-- **AND** the omitted root model is reported
-
-#### Scenario: Delegated commit with a repository override
-- **WHEN** the commit agent commits Issue #19's work in a repository whose override adds `Team: platform`
-- **THEN** the trailers are, in order, `Refs: #19`, the two attribution lines, `Team: platform`, and one `Committed-By` line
-
-### Requirement: The Committed-By model is the agent's own
-The model in `Committed-By` SHALL be the delegated agent's own: the full ID from its runtime context, else its provider-native definition, and `PI_MODEL` in a Pi subagent. It MUST NOT come from `assisting_model` or a definition alias. When unknown, the trailer SHALL be `Committed-By: <agent name>` and the omission reported without blocking. The ban on inferring identity from a commit-only agent applies only to the root-session model.
-
-#### Scenario: Claude commit agent uses its full model ID
-- **WHEN** the Claude `git-commit-writer-agent` runs on `claude-haiku-4-5` and receives `assisting_model=Claude Opus 5.5`
-- **THEN** `AI-Assisted-By` is `Claude Opus 5.5` and `Committed-By` is `git-commit-writer-agent (claude-haiku-4-5)`, not the alias `haiku`
-
-#### Scenario: Agent's own model is unknown
-- **WHEN** a delegated commit agent cannot determine its own model
-- **THEN** the trailer is `Committed-By: git-commit-writer-agent` and the omission is reported
-- **AND** the commit is not blocked and `assisting_model` is not copied into the trailer
-
-### Requirement: A root-session commit has no Committed-By
-A commit executed by the root session itself, including the portable skill in Claude Code, Codex, Antigravity, or a Pi root session, MUST NOT add `Committed-By`; its trailers stay the attribution trailer alone, which by default is `Co-Authored-By` and the optional `AI-Assisted-By`.
-
-#### Scenario: Root session commits through the portable skill
-- **WHEN** a Claude Code root session runs the `git-commit-writer` skill itself without delegating
-- **THEN** the commit has only `Co-Authored-By` and `AI-Assisted-By`, with no `Committed-By`
-
-#### Scenario: Root session commits with a repository override
-- **WHEN** a root session commits in a repository whose override adds `Team: platform`
-- **THEN** the commit ends with the two attribution lines and `Team: platform`, with no `Committed-By`
-
 ### Requirement: A caller may supply the commit subject
 The skill and the provider-native agents SHALL accept an optional `subject` input and use it verbatim as the subject line, still writing the body and trailers. Without it the subject is derived as before. An empty subject or one over 72 characters SHALL be reported and replaced by a derived subject, without blocking the commit.
 
@@ -373,3 +180,53 @@ The skill and the provider-native agents SHALL accept an optional `subject` inpu
 #### Scenario: Supplied subject is too long
 - **WHEN** the supplied subject has more than 72 characters
 - **THEN** the writer reports it and uses a derived subject instead
+
+### Requirement: The commit names the agent that executes it
+The commit writer, whether run as the skill by a root session or as a provider-native commit agent, SHALL attribute the commit to itself: its own tool in `Co-Authored-By` and its own model in `AI-Assisted-By`. It SHALL accept no tool or model from its caller, MUST NOT ask the user for a model name, and SHALL NOT let attribution select or override its runtime model or reasoning effort. An unknown own model SHALL omit the model line and be reported without blocking the commit.
+
+#### Scenario: Root session commits through the skill
+- **WHEN** a Claude Code root session running `Claude Opus 5.5` runs the skill itself
+- **THEN** the commit ends with `Co-Authored-By: Claude Code <noreply@anthropic.com>` and `AI-Assisted-By: Claude Opus 5.5`
+
+#### Scenario: Codex commit agent executes the commit
+- **WHEN** a Codex root session using `gpt-6.1-terra` delegates the commit to `git-commit-writer-agent`, which runs on `gpt-5.6-luna`
+- **THEN** the commit ends with `Co-Authored-By: Codex <noreply@openai.com>` and `AI-Assisted-By: gpt-5.6-luna`
+- **AND** it does not name `gpt-6.1-terra`
+
+#### Scenario: Caller still passes an identity
+- **WHEN** a caller passes `assisting_model=Claude Opus 5.5` to a commit agent running on `claude-haiku-4-5`
+- **THEN** the value is ignored and the commit has `AI-Assisted-By: claude-haiku-4-5`
+
+#### Scenario: Own model is unknown
+- **WHEN** the writer cannot establish its own model
+- **THEN** it commits with the `Co-Authored-By` line alone and reports the omitted model line
+- **AND** it does not ask the user for a model name
+
+### Requirement: Commit messages end with the scripted trailer
+The commit writer SHALL end each generated commit message with the output of the bundled trailer script for its own tool and model: `Co-Authored-By`, then `AI-Assisted-By` when its model is known. An unmapped tool keeps its name without an email. A `Refs:` line SHALL stay before the attribution trailers, no trailer SHALL follow them, and a repository `docs/agent-trailers.md` SHALL be ignored.
+
+#### Scenario: Codex uses a verified mapping
+- **WHEN** the writer runs in Codex on `GPT-5.6 Sol`
+- **THEN** the trailers are `Co-Authored-By: Codex <noreply@openai.com>` and
+  `AI-Assisted-By: GPT-5.6 Sol`
+
+#### Scenario: Claude Code uses a verified mapping
+- **WHEN** the writer runs in Claude Code on `Fable 5`
+- **THEN** the trailers are
+  `Co-Authored-By: Claude Code <noreply@anthropic.com>` and
+  `AI-Assisted-By: Fable 5`
+
+#### Scenario: Tool has no verified mapping
+- **WHEN** the writer runs in `Antigravity`, whose email is not in the verified
+  mapping allowlist
+- **THEN** the trailers are `Co-Authored-By: Antigravity` and
+  `AI-Assisted-By: <its model>`
+- **AND** no email address is invented
+
+#### Scenario: Commit with a reference
+- **WHEN** the writer commits work that carries `Refs: #19`
+- **THEN** the message ends with `Refs: #19` followed by the two attribution lines, and nothing after them
+
+#### Scenario: Repository has an override file
+- **WHEN** the repository contains `docs/agent-trailers.md`
+- **THEN** the file is ignored and the commit ends with the default attribution lines

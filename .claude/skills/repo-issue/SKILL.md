@@ -50,14 +50,9 @@ in.
 
 A session may delegate one operation to the `repo-issue-agent` (Claude Code
 `.claude/agents/`, Codex `.codex/agents/`). The agent follows this skill
-unchanged and posts with the caller's identity: the caller passes the
-operation, the full repository and Issue target, the content or report path, and
-its own `tool` and `model`. The trailer uses the caller's `tool` and `model`,
-never the agent's own, and the agent adds no line of its own. With a missing `tool`
-the agent posts nothing and reports it; with a missing `model` it omits the
-`AI-Assisted-By` line, reports that, and still posts. The queue operations that
-post nothing — `next`, `claim`, `triage`, `block` — need neither; `release` posts
-its summary and needs both. The caller keeps the
+for the operation, full repository and Issue target, and supplied content or
+report path. For posts, the agent generates the trailer for its own tool and
+model. The caller keeps the
 authorization and gets back `confirmed`, `unconfirmed`, or `failed` with the URL
 or reason, the confirmation level, and for `claim` its claim status.
 
@@ -397,8 +392,7 @@ AI-Assisted-By: <model>
 ```
 
 - The post ends with the attribution trailer of the session writing now, as
-  "Attribution trailer" below defines it: the default two lines, or a valid
-  repository override's lines (read `docs/agent-trailers.md` before composing).
+  "Attribution trailer" below defines it.
   It is the last block of the post, after Next actions and a blank line, with
   no heading.
 - Content a human writes and posts directly, with no Agent involved, has no trailer
@@ -427,70 +421,15 @@ AI-Assisted-By: <model>
 <!-- attribution-trailers:start — keep identical in git-commit-writer, repo-issue, and repo-pr -->
 ### Attribution trailer
 
-Content an agent composes or posts — a commit message, an Issue body or comment,
-a PR description or reply — ends with the attribution trailer. By default it is
-two lines:
+Run `scripts/trailer` in this Skill's directory with `--tool` for your own tool and
+`--model` for your own model at write time. Use the full runtime ID for a model
+configured by alias. A launcher-stated model is a fallback when newer runtime
+information is unavailable. If your model is unknown or cannot be disclosed,
+omit `--model` (pass an empty value to suppress Pi's runtime fallback when
+disclosure is restricted). Report an omitted model line and continue.
+Append stdout unchanged as the final block without a heading. Keep only this
+write's attribution and exclude private metadata. Human-direct posts carry no trailer.
 
-```text
-Co-Authored-By: <tool> <email>
-AI-Assisted-By: <model>
-```
-
-- **Tool** — the tool writing now. Add an email only from this verified
-  mapping; every other tool, including Pi, is written by name alone, and an
-  address is never guessed:
-
-  | Tool | First line |
-  |---|---|
-  | `Codex` | `Co-Authored-By: Codex <noreply@openai.com>` |
-  | `Claude Code` | `Co-Authored-By: Claude Code <noreply@anthropic.com>` |
-  | any other (`Pi`, `Antigravity`, …) | `Co-Authored-By: <tool>` |
-
-- **Model** — the model the current root session knows when it writes, at the
-  precision it is known. A model the launcher stated when starting the session
-  counts as known only while the session has no later information about its
-  model; after a switch, write the current one. Unknown: omit the whole `AI-Assisted-By` line,
-  report the omission, and still complete the write.
-  Never write a tool name, a placeholder, or a model taken from source records,
-  history, or another agent.
-- Each write describes the session writing now and never accumulates earlier
-  rounds' attribution. The trailer carries no session identifier, posting-agent
-  line, role, machine alias, time, absolute local path, hostname, or credential.
-- Content a human writes and posts with no agent involved carries no trailer.
-  Content an agent composes or posts — even at a human's request — carries that
-  agent's trailer.
-
-**Repository override.** A repository may replace the default with
-`docs/agent-trailers.md`, a repository-owned, version-controlled Markdown file
-with exactly one fenced code block; that block is the template. Read the file as
-it is in the working tree the write is made from, uncommitted edits included.
-It applies only when the write targets that checkout's own repository — for a
-PR, when the base or the head is that repository. A write to another
-repository, or one made with no working tree of the target, uses the default;
-an override is never fetched over the network. The installer never creates or
-changes this file. No file: use the default and report nothing.
-
-The template is valid only when all of these hold:
-
-- exactly one `Co-Authored-By` line, whose value is `{tool} {email}` or `{tool}`;
-- exactly one `AI-Assisted-By` line, whose value is `{model}`;
-- every other line is literal `Key: value` text with no placeholder — `{tool}`,
-  `{email}`, and `{model}` are the only placeholders, filled as in the default;
-- no line uses a reserved key: `Committed-By`, `Refs`, `Closes`, `Fixes`, `Resolves`, `SESSION-ID`, `XIRP-SESSION-ID`, `Posted-By`;
-- no literal value contains an absolute local path, a hostname, a credential, or a session identifier,
-  or pairs a closing keyword (any form of close, fix, or resolve) with an Issue
-  or PR reference — `Note: Fixes #19` is invalid, `Team: platform fixes squad`
-  is not.
-
-Keys are compared without regard to letter case, as Git does: `refs: #33` is the
-reserved `Refs`, and `Co-Authored-By` with `co-authored-by` is a duplicate. So an
-override can only reorder the lines, keep or drop the email, and add literal
-lines; it never hard-codes the tool or model or brings back a removed field.
-
-An invalid or unreadable override falls back to the default and reports the reason; the
-writer still completes the write, and only the trailer changes — the target,
-content, references, and every other decision stay as they would be with no
-override file.
 <!-- attribution-trailers:end -->
 
 ## Operation: create
@@ -1220,13 +1159,13 @@ told apart, so it is a failed write. Neither is resent through another tool;
 Say what now exists remotely (Issue, comment, or Closure URL, and the read-back
 state and reason after close), what was read but not changed, and what is still
 open — for example a source that is still local-only, an omitted
-`AI-Assisted-By`, or a trailer override that was ignored and why. When one step
-succeeded and a later one failed, report both. A simulated or replayed run is
+`AI-Assisted-By` and why. When one step succeeded and a later one failed,
+report both. A simulated or replayed run is
 never reported as a real write.
 
 ## References
 
 - Read [references/examples.md](references/examples.md) when writing a kind of body or comment you have not
   written in this session, or for a human author, an unknown model, a
-  repository trailer override, a relayed report, or a legacy Issue: it follows one piece of work from create
+  relayed report, or a legacy Issue: it follows one piece of work from create
   through progress, a handover summary, and closure.

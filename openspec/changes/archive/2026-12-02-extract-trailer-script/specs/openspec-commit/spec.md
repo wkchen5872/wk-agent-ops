@@ -50,6 +50,33 @@ The coordinator SHALL pass the exact `archive_path` and `change_id` to the commi
 - **WHEN** the archive commit is delegated
 - **THEN** the task input contains neither `tool_name` nor `assisting_model`
 
+### Requirement: Completion forwards confirmed direct GitHub references to the commit writer
+Before commit delegation, the coordinator SHALL retain confirmed directly addressed Issue and PR associations from the selected work and pass them, with repository identity and evidence, to the writer alongside the exact archive context. Missing optional references MUST NOT block local completion or authorize additional GitHub actions. Background or conflicting associations SHALL be excluded and reported.
+
+#### Scenario: Existing PR and Issue are known
+- **WHEN** completion has confirmed directly addressed Issue and PR URLs for the selected Change
+- **THEN** both are passed to the commit writer alongside the exact `archive_path` and `change_id`
+- **AND** the resulting nonempty commit retains those references under the writer's formatting rules
+
+#### Scenario: Local-only completion lacks GitHub access
+- **WHEN** local completion has no confirmed association and remote access is unavailable or outside authorization
+- **THEN** archive, docs and commit may complete without a GitHub lookup or placeholder reference
+- **AND** the report distinguishes unknown associations from a known absence
+
+#### Scenario: Previously known associations remain usable offline
+- **WHEN** the selected Change has confirmed direct target URLs and completion is local-only
+- **THEN** the coordinator retains the verified associations without requiring fresh remote authentication solely for commit metadata
+- **AND** those URLs do not authorize publication or state changes
+
+#### Scenario: Recovery finds an existing completion commit
+- **WHEN** the workflow is run again after its commits for the Change already exist
+- **THEN** it does not amend or duplicate those commits to add a subsequently discovered reference
+
+#### Scenario: Pull request names its Issue with Closes
+- **WHEN** the session has already read the selected Change's pull request and its References contain `- Closes #19`
+- **THEN** Issue 19 of the pull request's base repository is passed to the commit writer as directly addressed work, once
+- **AND** completion performs no extra GitHub lookup, amend, or commit to obtain it
+
 ## REMOVED Requirements
 
 ### Requirement: Execute git commit step
@@ -63,3 +90,11 @@ The coordinator SHALL pass the exact `archive_path` and `change_id` to the commi
 ### Requirement: A Pi root session reads its model from the runtime
 **Reason**: `openspec-commit` no longer resolves a tool or model; the trailer script reads a Pi session's own model.
 **Migration**: None.
+
+### Requirement: Root-session model attribution is resolved without asking
+**Reason**: The coordinator no longer resolves or delegates model identity.
+**Migration**: The executing writer uses its own known model without asking, as defined by the git-commit-writer capability.
+
+### Requirement: Attribution uses the available precision and is never guessed
+**Reason**: The coordinator no longer determines attribution.
+**Migration**: The attribution-trailers capability defines what model the writing session records at write time.

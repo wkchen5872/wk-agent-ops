@@ -202,18 +202,10 @@ for agent in repo-pr-agent repo-issue-agent; do
   else
     bad "Codex $agent uses Terra with medium effort"
   fi
-  # simplify-post-format-and-trailers 2.1: the agent writes only the caller's two-line trailer.
   for f in "$claude" "$codex"; do
-    grep -qF 'tool=<' "$f" 2>/dev/null && grep -qF 'model=<' "$f" 2>/dev/null && grep -qi 'caller' "$f" 2>/dev/null \
-      && ok "$(basename "$f") takes the caller's tool and model" || bad "$(basename "$f") takes the caller's tool and model"
     for t in author_file Posted-By SESSION-ID session_id; do
       grep -qF -- "$t" "$f" 2>/dev/null && bad "$(basename "$f") has no '$t'" || ok "$(basename "$f") has no '$t'"
     done
-    grep -qF 'missing `tool`: post nothing' "$f" 2>/dev/null \
-      && ok "$(basename "$f") writes nothing without the caller's tool" || bad "$(basename "$f") writes nothing without the caller's tool"
-    grep -qF 'missing `model`: omit the `AI-Assisted-By` line' "$f" 2>/dev/null \
-      && ok "$(basename "$f") omits the model line without the caller's model" || bad "$(basename "$f") omits the model line without the caller's model"
-    grep -qF 'adds no line of its own' "$f" 2>/dev/null && ok "$(basename "$f") adds no record of itself" || bad "$(basename "$f") adds no record of itself"
     # neutralize-repo-skills 6.1: confirmed means the write passed its level; the level is reported.
     grep -qF '`confirmed` (the write passed the confirmation level that applies to its kind)' "$f" 2>/dev/null \
       && ok "$(basename "$f") defines confirmed by the applicable level" || bad "$(basename "$f") defines confirmed by the applicable level"
@@ -226,13 +218,6 @@ for agent in repo-pr-agent repo-issue-agent; do
   cmp -s "$codex" "$ROOT/.codex/agents/$agent.toml" && ok "repository Codex $agent synchronized" || bad "repository Codex $agent synchronized"
 done
 rm -rf "$GH_T"
-
-# simplify-post-format-and-trailers 1.3: commit agents apply the repository trailer override.
-for f in "$CLAUDE_COMMIT_AGENT" "$CODEX_COMMIT_AGENT"; do
-  for t in 'docs/agent-trailers.md' 'Trailer order: `Refs:`, the attribution lines' 'an invalid override never blocks the commit'; do
-    grep -qF -- "$t" "$f" && ok "$(basename "$f") states '$t'" || bad "$(basename "$f") states '$t'"
-  done
-done
 
 echo
 [[ $fail -eq 0 ]] && { echo "PASS"; exit 0; } || { echo "FAIL"; exit 1; }

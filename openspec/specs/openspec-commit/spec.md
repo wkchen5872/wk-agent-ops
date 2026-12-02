@@ -58,86 +58,6 @@ same action. It MUST invoke only one entry point.
   `.agent/workflows/opsx-archive.md` alias
 - **AND** performs the archive action once
 
-### Requirement: Execute git commit step
-`openspec-commit` SHALL resolve the executing `tool_name` and optional
-root-session `assisting_model` immediately before delegating final staging and
-commit execution of the archive commit, and SHALL reuse them for the
-documentation commit. It MUST NOT request or require `assisting_model` before
-archive.
-
-#### Scenario: Codex or Antigravity environment
-- **WHEN** `openspec-commit` reaches the commit step in Codex or Antigravity
-- **THEN** Codex automatically records the available current root-session model without asking, including when only committing pre-existing work
-- **AND** Codex invokes `git-commit-writer-agent` by exact name without a spawn model or effort override
-- **AND** Antigravity invokes the portable `git-commit-writer` skill with the resolved root-session attribution
-
-#### Scenario: Claude Code environment
-- **WHEN** the current Claude Code root session performed the work, its supported runtime or session interface exposes the exact model identity, and the model has not changed
-- **THEN** `openspec-commit` automatically uses that exact model as `assisting_model`
-- **AND** it does not ask the user to provide or confirm the model name
-
-#### Scenario: Same session creates another commit
-- **WHEN** the root session performs more work after a commit and its exact model remains unchanged
-- **THEN** the next `openspec-commit` invocation uses the same current root-session identity automatically
-- **AND** it does not require per-commit reconfirmation
-
-#### Scenario: Documentation or commit subagents use other models
-- **WHEN** provider-native documentation or commit subagents run with models different from the root session
-- **THEN** the root-session model remains the `assisting_model`
-- **AND** the subagent models do not create attribution ambiguity
-
-#### Scenario: Other provider environment
-- **WHEN** `openspec-commit` reaches the commit step outside Claude Code and Codex
-- **THEN** it invokes the portable `git-commit-writer` skill with the exact archive and resolved root-session attribution context
-- **AND** it omits unknown model attribution and reports the omission without requesting user input
-
-#### Scenario: Generic family label is available
-- **WHEN** only a known family version such as `GPT-5`, `GPT-5.6`, or `GPT-6` is available
-- **THEN** `openspec-commit` passes that name unchanged to the writer
-- **AND** it does not invent a variant or request a more precise name
-
-#### Scenario: Work came from another session
-- **WHEN** the current session is only finishing work implemented in another session
-- **THEN** `openspec-commit` records the available current root-session model as collaboration attribution
-- **AND** it does not require identifying the original implementation model
-
-#### Scenario: Model changed after implementation
-- **WHEN** the root session switched models and the current model name is available
-- **THEN** `openspec-commit` passes the currently known root-session model
-- **AND** it does not reuse a stale model name or omit the known current model
-
-#### Scenario: Required commit subagent is missing
-- **WHEN** Claude Code or Codex cannot invoke `git-commit-writer-agent`
-- **THEN** the workflow stops before commit execution
-- **AND** reports the missing provider configuration without invoking `git-commit-writer`
-
-#### Scenario: Commit succeeds
-- **WHEN** `git-commit-writer` returns a commit hash for the archive
-- **THEN** `openspec-commit` continues to the documentation update and reports the exact archive and that commit hash
-
-#### Scenario: Both commits carry the same attribution
-- **WHEN** the documentation update left changes, so the archive commit and the documentation commit are both created in one run
-- **THEN** both are delegated with the same `tool_name` and `assisting_model`
-
-#### Scenario: Documentation runs before attribution is known
-- **WHEN** the root-session model is unavailable when the run starts
-- **THEN** `openspec-commit` still archives, and each commit this run creates is delegated with any known model name, omitting and reporting unknown model attribution
-- **AND** it still invokes `doc-updater-agent` or the portable `doc-updater` skill after the archive commit
-
-#### Scenario: Primary and commit-writer models differ
-- **WHEN** the root-session model is `gpt-5.6-sol` and the configured commit writer uses another model
-- **THEN** `assisting_model=gpt-5.6-sol` is passed only as commit task metadata
-- **AND** no subagent spawn model or reasoning effort is derived from that value
-
-#### Scenario: Pi root session
-- **WHEN** `openspec-commit` reaches the commit step in a Pi root session with `PI_MODEL=gpt-6.2-sol` and no user-supplied model
-- **THEN** it invokes the portable `git-commit-writer` skill with `tool_name=Pi` and `assisting_model=gpt-6.2-sol`
-- **AND** it does not ask the user for the model
-
-#### Scenario: Pi model variable outside Pi
-- **WHEN** `openspec-commit` runs in Codex and the environment contains `PI_MODEL`
-- **THEN** it does not use that value as `assisting_model`
-
 ### Requirement: Route documentation updates by provider capability
 `openspec-commit` SHALL invoke `doc-updater-agent` as a provider-native
 subagent when running in Claude Code or Codex. For every other provider, it
@@ -200,11 +120,11 @@ This repository SHALL document the four confirmed local development stages in tr
 - **THEN** it distinguishes confirmed process choices from implementation status and retains manual publication decisions without proposing new first-stage or second-stage workflow skills
 
 ### Requirement: Completion forwards confirmed direct GitHub references to the commit writer
-Before commit delegation, the coordinator SHALL retain confirmed directly addressed Issue and PR associations from the selected work and pass them, with repository identity and evidence, to the writer alongside existing archive and attribution context. Missing optional references MUST NOT block local completion or authorize additional GitHub actions. Background or conflicting associations SHALL be excluded and reported.
+Before commit delegation, the coordinator SHALL retain confirmed directly addressed Issue and PR associations from the selected work and pass them, with repository identity and evidence, to the writer alongside the exact archive context. Missing optional references MUST NOT block local completion or authorize additional GitHub actions. Background or conflicting associations SHALL be excluded and reported.
 
 #### Scenario: Existing PR and Issue are known
 - **WHEN** completion has confirmed directly addressed Issue and PR URLs for the selected Change
-- **THEN** both are passed to the commit writer without losing archive_path, change_id or root-session attribution
+- **THEN** both are passed to the commit writer alongside the exact `archive_path` and `change_id`
 - **AND** the resulting nonempty commit retains those references under the writer's formatting rules
 
 #### Scenario: Local-only completion lacks GitHub access
@@ -405,35 +325,6 @@ The workflow SHALL report change selection, the working-tree check, archive and 
 - **THEN** the report states that the archive is in the working tree uncommitted and names the commit and the documentation update as the user's remaining steps
 - **AND** it does not claim that a later run will resume them
 
-### Requirement: Root-session model attribution is resolved without asking
-The coordinator SHALL preserve a user-supplied model name for this work verbatim. Otherwise, when the current root session exposes a model name, it MUST use that name automatically and MUST NOT ask for greater precision or reconfirmation. It SHALL keep using the known root-session identity for later commits in the same session while the root model is unchanged. Provider-native documentation and commit subagents MUST NOT replace or make the root-session attribution ambiguous.
-
-#### Scenario: User supplies the model name
-- **WHEN** the user states the model name for this work before the commit step
-- **THEN** that name is passed to the writer verbatim and no other source replaces it
-
-### Requirement: Attribution uses the available precision and is never guessed
-Known family versions such as `GPT-5`, `GPT-5.6`, or `GPT-6` SHALL be accepted without inventing a variant, version, or context size. Attribution records current collaboration, not original code authorship, so existing changes from another session MUST NOT cause omission of a known current model, and after a root model switch the currently known model SHALL be used.
-
-#### Scenario: Only a family version is known
-- **WHEN** the current root session exposes only `GPT-6`
-- **THEN** `GPT-6` is recorded as the model and no variant is added
-
-### Requirement: An unknown model is omitted, not inferred
-Only when no current root-session model name is known SHALL the coordinator omit the model from delegation, reporting the omitted trailer without blocking the commit. Tool names are not model names. Environment inference, documentation lookup, session-log parsing, Git history, or commit-only agent identity MUST NOT be used to guess a model name unavailable in the current context.
-
-#### Scenario: No model name is available
-- **WHEN** the current root session exposes no model name and the user supplied none
-- **THEN** every commit this run creates has no model trailer and the report states the omission
-- **AND** no session log, Git history or environment variable is read to find one
-
-### Requirement: A Pi root session reads its model from the runtime
-In a Pi root session (`PI_CODING_AGENT=true` with no `PI_SUBAGENT_PARENT_SESSION`) the tool name SHALL be `Pi`, and the value of `PI_MODEL` read at the commit step SHALL count as the model name available in the current context, recorded as the model ID without the provider. This exception MUST NOT apply in any other tool or in a Pi subagent.
-
-#### Scenario: Pi subagent
-- **WHEN** `openspec-commit` runs in a Pi session that has `PI_SUBAGENT_PARENT_SESSION` set
-- **THEN** `PI_MODEL` is not used as the root-session model
-
 ### Requirement: Commit delegation is routed by provider
 In Claude Code and Codex the coordinator SHALL invoke the provider-native `git-commit-writer-agent` by its exact name without a spawn model or reasoning-effort override; in every other provider it SHALL invoke the portable `git-commit-writer` skill. If Claude Code or Codex cannot invoke the required subagent, the workflow MUST stop without falling back to the portable skill.
 
@@ -443,8 +334,47 @@ In Claude Code and Codex the coordinator SHALL invoke the provider-native `git-c
 - **AND** neither delegation sets a spawn model or reasoning effort
 
 ### Requirement: Commit delegation carries the archive and attribution context
-The coordinator SHALL pass the exact `archive_path`, `change_id`, `tool_name`, and any known `assisting_model` to the commit writer as task input. `assisting_model` is Git attribution metadata only and MUST NOT configure a subagent runtime.
+The coordinator SHALL pass the exact `archive_path` and `change_id` to the commit writer as task input, and SHALL pass no tool name or model name.
 
 #### Scenario: Documentation commit keeps the archive context
 - **WHEN** the documentation commit is delegated after the archive commit
 - **THEN** it receives the same `archive_path` and `change_id` as the archive commit
+
+#### Scenario: No identity is delegated
+- **WHEN** the archive commit is delegated
+- **THEN** the task input contains neither `tool_name` nor `assisting_model`
+
+### Requirement: The commit step delegates without identity
+`openspec-commit` SHALL delegate final staging and commit execution of the archive commit, and of the documentation commit, to the commit writer for the current provider. It MUST NOT resolve, request, or pass a tool name or a model name for attribution; the commit writer attributes each commit to itself.
+
+#### Scenario: Codex or Antigravity environment
+- **WHEN** `openspec-commit` reaches the commit step in Codex or Antigravity
+- **THEN** Codex invokes `git-commit-writer-agent` by exact name without a spawn model or effort override
+- **AND** Antigravity invokes the portable `git-commit-writer` skill
+
+#### Scenario: Claude Code environment
+- **WHEN** `openspec-commit` reaches the commit step in Claude Code
+- **THEN** it invokes the provider-native `git-commit-writer-agent`
+- **AND** it does not ask the user to provide or confirm a model name
+
+#### Scenario: Other provider environment
+- **WHEN** `openspec-commit` reaches the commit step outside Claude Code and Codex
+- **THEN** it invokes the portable `git-commit-writer` skill with the exact archive context
+
+#### Scenario: Commit agent runs on another model
+- **WHEN** the root session runs `gpt-6.1-terra` and the configured commit agent runs `gpt-5.6-luna`
+- **THEN** the commits this run creates carry `AI-Assisted-By: gpt-5.6-luna`
+- **AND** `openspec-commit` passes no model and derives no subagent spawn model or reasoning effort from its own
+
+#### Scenario: Required commit subagent is missing
+- **WHEN** Claude Code or Codex cannot invoke `git-commit-writer-agent`
+- **THEN** the workflow stops before commit execution
+- **AND** reports the missing provider configuration without invoking `git-commit-writer`
+
+#### Scenario: Commit succeeds
+- **WHEN** `git-commit-writer` returns a commit hash for the archive
+- **THEN** `openspec-commit` continues to the documentation update and reports the exact archive and that commit hash
+
+#### Scenario: Writer reports an omitted model line
+- **WHEN** the commit writer reports that it omitted the model line because its model is unknown
+- **THEN** `openspec-commit` relays that report and continues

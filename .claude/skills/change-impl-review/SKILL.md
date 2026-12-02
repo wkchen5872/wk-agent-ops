@@ -334,8 +334,8 @@ substitute. A posted pass never notifies anyone to fix anything.
 
 **Delegated PR reply.** The reply may be delegated to the `repo-pr-agent`
 within this round. Pass the full repository and PR target, the report, the
-Review-ID, the reviewed version, and your own `tool` and `model`; the trailer
-names you, and the agent adds no line of its own. The reply counts as a
+Review-ID, and the reviewed version. The reply ends with the posting agent's
+own trailer. The reply counts as a
 published review only when the agent reports both `confirmed` and `read-back`.
 
 Use a platform APPROVE or REQUEST_CHANGES only on a separate explicit request

@@ -74,7 +74,7 @@ Issue 時再加上 Issue URL。
 不延伸交件單。需要交給團隊時，另依授權使用 `repo-pr create` 開 PR。
 
 使用交接迴圈時，Review 結束改寫 review 交件單，由 Stop hook 交接；
-發布未確認時交件單為 blocked，不轉為本地交接。PR 回覆可委派 `repo-pr-agent`，trailer 仍是審查者的工具與 model。
+發布未確認時交件單為 blocked，不轉為本地交接。PR 回覆可委派 `repo-pr-agent`，trailer 記錄實際發布回覆的 Agent 的工具與 model。
 
 ### 找票、認領與相依（任何階段）
 

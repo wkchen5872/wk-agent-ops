@@ -219,24 +219,6 @@ Agent 無法確認目前的 model 時，省略整行 `AI-Assisted-By`，仍照�
 Co-Authored-By: Codex <noreply@openai.com>
 ```
 
-## repository 有覆寫範本
-
-repository 的 `docs/agent-trailers.md` 只有一個 fenced block，內容是兩行署名加一行固定文字
-`Team: platform`。寫入這個 repository 的貼文依範本的順序結尾；對其他 repository 發文時仍用預設兩行。
-
-```markdown
-## Next actions
-
-Reviewer 對 `d4e5f6a` 檢查上限訊息與權限。
-
-Co-Authored-By: Claude Code <noreply@anthropic.com>
-AI-Assisted-By: Claude Opus 5.5
-Team: platform
-```
-
-範本不合格（例如缺少 `AI-Assisted-By`、加回 Session 行，或固定文字寫成 `Note: Fixes #19`）時，改用預設兩行，
-在操作回報說明原因，留言照常發布。
-
 ## 摘要成功但 close 失敗
 
 這段不是貼文，而是 `repo-issue close` 的操作回報。

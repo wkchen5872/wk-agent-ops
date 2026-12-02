@@ -690,7 +690,6 @@ CRS="$COMMON/skills/change-impl-review/SKILL.md"
 for f in "$ISSUE_SKILL/SKILL.md" "$PR_SKILL/SKILL.md"; do
   if grep -qE '方式: Agent 協助`|方式: 人類直接發布|`人類` only' "$f"; then bad "${f#"$ROOT"/} no longer instructs mode/human lines"
   else ok "${f#"$ROOT"/} no longer instructs mode/human lines"; fi
-  want "$f" 'no agent involved carries no trailer' "${f#"$ROOT"/} states the human-direct exception"
 done
 deny "$CRS" '原報告作者' "change-impl-review identifies no implementer from relay lines"
 deny "$COMMON/skills/change-design-review/SKILL.md" '原報告作者' "change-design-review identifies no implementer from relay lines"
@@ -961,26 +960,19 @@ frame_of "$PR_SKILL/SKILL.md" | grep -qF 'Commit trailers follow `git-commit-wri
 echo "dedicated agents"
 want "$PR_SKILL/SKILL.md" 'repo-pr-agent' "repo-pr names its dedicated agent"
 want "$ISSUE_SKILL/SKILL.md" 'repo-issue-agent' "repo-issue names its dedicated agent"
-want "$PR_SKILL/SKILL.md" "caller's identity" "repo-pr keeps the caller's identity when delegated"
-want "$ISSUE_SKILL/SKILL.md" "caller's identity" "repo-issue keeps the caller's identity when delegated"
 
 # ── record-delegated-agent-attribution ───────────────────────────────────────
 # Maps to openspec/changes/record-delegated-agent-attribution specs/github-{issue,pr}.
-echo "RDA-2 delegated posts carry only the caller's trailer (simplify-post-format-and-trailers 2.1)"
 frame_of "$ISSUE_SKILL/SKILL.md" | grep -qF 'Posted-By: <' && bad "shared frame shows no Posted-By line" || ok "shared frame shows no Posted-By line"
 for s in "$ISSUE_SKILL" "$PR_SKILL"; do
   dp="$(sed -n '/^## Dedicated agent/,/^## [A-Z]/p' "$s/SKILL.md")"
-  grep -qF '`tool` and `model`' <<<"$dp" && ok "$(basename "$s") delegation passes the caller's tool and model" || bad "$(basename "$s") delegation passes the caller's tool and model"
   grep -qE 'Posted-By|author_file|session ID' <<<"$dp" && bad "$(basename "$s") delegation names no Posted-By, author_file or session ID" \
     || ok "$(basename "$s") delegation names no Posted-By, author_file or session ID"
-  grep -qF 'missing `tool`' <<<"$dp" && grep -qF 'missing `model`' <<<"$dp" && ok "$(basename "$s") delegation handles a missing tool and model" \
-    || bad "$(basename "$s") delegation handles a missing tool and model"
 done
 for f in "$ISSUE_SKILL/references/examples.md" "$PR_SKILL/references/examples.md"; do
   for t in '## Author' 'SESSION-ID' 'Posted-By' '原報告作者'; do
     grep -qF -- "$t" "$f" && bad "${f#"$ROOT"/} has no '$t'" || ok "${f#"$ROOT"/} has no '$t'"
   done
-  grep -qF 'Team: platform' "$f" && ok "${f#"$ROOT"/} shows a trailer override" || bad "${f#"$ROOT"/} shows a trailer override"
 done
 for f in "$ISSUE_SKILL/SKILL.md" "$PR_SKILL/SKILL.md"; do
   for t in '原報告作者' 'Posted-By:' 'XIRP-SESSION-ID: <' 'CLAUDE_CODE_SESSION_ID'; do
@@ -1003,7 +995,7 @@ echo "SPT-10 root README follows the current post format (codex-trailers-r02/F-0
 for t in 'SESSION-ID' 'Posted-By' 'Checkpoint' '交件單作者欄位由 `handoff-author` 產生'; do
   deny "$ROOT/README.md" "$t" "README has no '$t'"
 done
-for t in 'docs/agent-trailers.md' '- OpenSpec change: <id>' '`- Refs #N`' '只有呼叫時' '`handoff-author` 已不再提供'; do
+for t in '- OpenSpec change: <id>' '`- Refs #N`' '只有呼叫時' '`handoff-author` 已不再提供'; do
   want "$ROOT/README.md" "$t" "README states '$t'"
 done
 echo "SPT-8 Checkpoint folded into progress comments (4.1)"
@@ -1054,25 +1046,6 @@ for s in "$ISSUE_SKILL/SKILL.md" "$PR_SKILL/SKILL.md"; do
   if [[ -n "$b" && "$b" == "$ref_block" ]]; then ok "${s#"$ROOT"/} trailer block matches git-commit-writer"
   else bad "${s#"$ROOT"/} trailer block differs from ${COMMIT_WRITER#"$ROOT"/}"; fi
 done
-for t in 'Co-Authored-By: <tool> <email>' 'AI-Assisted-By: <model>' 'Co-Authored-By: Codex <noreply@openai.com>' \
-         'Co-Authored-By: Claude Code <noreply@anthropic.com>' 'including Pi' 'never guessed' \
-         'omit the whole `AI-Assisted-By` line' 'launcher stated' 'no agent involved carries no trailer' \
-         'never accumulates earlier'; do
-  grep -qF -- "$t" <<<"$ref_block" && ok "trailer block states '$t'" || bad "trailer block states '$t'"
-done
-for t in 'Committed-By:' 'PI_MODEL' 'assisting_model'; do
-  grep -qF -- "$t" <<<"$ref_block" && bad "commit-only rule '$t' stays outside the block" || ok "commit-only rule '$t' stays outside the block"
-done
-echo "SPT-2 repository override template"
-for t in 'docs/agent-trailers.md' 'exactly one fenced code block' 'exactly one `Co-Authored-By` line' '`{tool} {email}` or `{tool}`' \
-         'exactly one `AI-Assisted-By` line' 'literal `Key: value`' \
-         '`Committed-By`, `Refs`, `Closes`, `Fixes`, `Resolves`, `SESSION-ID`, `XIRP-SESSION-ID`, `Posted-By`' \
-         'without regard to letter case' 'absolute local path, a hostname, a credential, or a session identifier' \
-         'closing keyword' 'falls back to the default' 'still completes the write' 'reports the reason' \
-         "that checkout's own repository" 'never fetched over the network' 'base or the head'; do
-  grep -qF -- "$t" <<<"$ref_block" && ok "override rules state '$t'" || bad "override rules state '$t'"
-done
-
 echo "SPT-3 installer never writes the override file (behavior already present)"
 OT="$(new_target)"
 run_install "$OT"
@@ -1841,7 +1814,6 @@ done
 for f in "$RIA_CL" "$RIA_CX"; do for st in claimed already-claimed collision not-takeable; do
   grep -qF "\`$st\`" "$f" && ok "$(basename "$f") returns claim status $st" || bad "$(basename "$f") returns claim status $st"
 done; done
-grep -qF 'only `release` needs' "$RIA_CL" && ok "only release among the queue operations needs tool and model" || bad "only release among the queue operations needs tool and model"
 cl_body="$(awk '/^---$/{c++; next} c>=2' "$RIA_CL" | sed '/./,$!d')"
 cx_body="$(awk '/^developer_instructions = /{f=1; next} f && /^'"'''"'$/{exit} f' "$RIA_CX")"
 [[ -n "$cl_body" && "$cl_body" == "$cx_body" ]] && ok "Claude and Codex repo-issue-agent bodies are identical" || bad "Claude and Codex repo-issue-agent bodies are identical"

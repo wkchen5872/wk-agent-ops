@@ -111,7 +111,7 @@ PR 正文、一般回覆與批准事件的署名只有 `SKILL.md` 的 trailer；
 | --- | --- |
 | role | planner、implementer、publisher、reviewer 等 |
 | `Agent-Tool` | 實際執行的工具。用於批准事件與完整基線；commit 仍使用既有的 `Co-Authored-By` trailer |
-| `AI-Assisted-By` | 當次已知的 root-session model。未知時省略並回報，不猜更細的版本；已知就不省略 |
+| `AI-Assisted-By` | 實際發布這則回覆的 Agent 當下已知的 model。未知時省略並回報 |
 | 時間 | 含時區 |
 | revision | 已發布的 commit，或明確的 `unpublished` |
 
