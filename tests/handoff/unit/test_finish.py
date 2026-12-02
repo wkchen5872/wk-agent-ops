@@ -125,16 +125,16 @@ pi_template "$LD" finish_template; lset "$LD/.agent-handoff/add-export/loop.yaml
 out LD "$LD" STATE "$FAKE_XIRP_DIR" PROJECT "$FAKE_PROJECT_PATH" HOME "$PI_HOME" FAKE_PI_DIR "$FAKE_PI_DIR"''')
         ld = v["LD"]
         lf = ld + "/.agent-handoff/add-export/loop.yaml"
-        real_copy, cp_hits = finish.shutil.copyfile, []
+        real_copy, cp_hits = finish.cp, []
 
-        def copyfile(src, dst, *a, **k):
+        def copyfile(src, dst):
             if "-finish/" in dst:
                 cp_hits.append(dst)
                 raise PermissionError(errno.EACCES, "Permission denied", dst)
-            return real_copy(src, dst, *a, **k)
+            return real_copy(src, dst)
 
         mv, mv_hits = failing("replace", glob.escape(lf))
-        self.finish(ld, v, [mock.patch("shutil.copyfile", copyfile), mv])
+        self.finish(ld, v, [mock.patch.object(finish, "cp", copyfile), mv])
         rc, out = self.finish(ld, v)
         self.assertEqual(cp_hits, [ld + "-finish/.agent-handoff/add-export/loop.yaml"])
         self.assertEqual(mv_hits, [lf])
@@ -181,4 +181,3 @@ out LD "$LD" STATE "$FAKE_XIRP_DIR" PROJECT "$FAKE_PROJECT_PATH" HOME "$PI_HOME"
         self.assertEqual(hits, [r + "-finish/.agent-handoff/add-export/loop.yaml"])
         self.assertTrue(rc != 0 and frc != 0 and self.created(v) == "0", (out, fout))
         self.assertIn(v["B"][:7], fout)
-

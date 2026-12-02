@@ -263,6 +263,37 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   gu="$(jq -r .goal "$FAKE_XIRP_DIR/create-2.json" 2>/dev/null)"
   grep -qF '無法讀取' <<<"$gu"; check "a replaced reviewer is told the previous report is unreadable" || printf '       %s\n' "$out" "$gu"
 
+  # codex-handoff-python-impl-r01/F-01: under umask 022 a loop.yaml copy keeps its 0600 source's mode, as cp kept it.
+  MA="$tmp/route-mode"; new_loop "$MA" new ask; use_project "$MA"; fresh_state r17; ml="$MA/.agent-handoff/add-export/loop.yaml"
+  mc="$MA-review/.agent-handoff/add-export/loop.yaml"; chmod 600 "$ml"
+  commit_in "$MA" one; hw "$MA" --role implement --status done --head HEAD
+  : > "$FAKE_XIRP_DIR/create-fail"; (umask 022; route_in "$MA")
+  [[ "$(mode_of "$mc")" == 600 && "$(created)" == 0 ]] && ! routed "$MA" 01-implement.yaml \
+    && grep -qF '01-implement.yaml action=reviewer:open-failed' "$MA/.agent-handoff/add-export/routing.log"; check "a review worktree copy keeps the 0600 mode when the reviewer cannot be opened, and the record stays unprocessed" || printf '       %s\n' "$(mode_of "$mc")" "$(cat "$MA/.agent-handoff/add-export/routing.log" 2>/dev/null)"
+  rm "$FAKE_XIRP_DIR/create-fail"; (umask 022; route_in "$MA")
+  [[ "$(mode_of "$mc")" == 600 && "$(created)" == 1 ]] && routed "$MA" 01-implement.yaml; check "the retry opens the reviewer and the copy is still 0600" || printf '       %s\n' "$(mode_of "$mc")"
+  out="$( (umask 022; role_in "$MA" add-export review claude:opus:high --replace) 2>&1)"; rc=$?
+  [[ "$rc" == 0 && "$(mode_of "$ml")" == 600 && "$(mode_of "$mc")" == 600 && "$(kv_get "$ml" review_template.harness)" == claude ]]; check "handoff-role rewrites both loop.yaml copies and both stay 0600" || printf '       %s\n' "$rc $(mode_of "$ml") $(mode_of "$mc")" "$out"
+
+  # codex-handoff-python-impl-r01/F-02: max_rounds is read as bash (( round >= max )) read it.
+  # limit_case <dir> <max_rounds> <round>: a changes-required review of round <round>, routed.
+  limit_case() {
+    local d="$1" i; new_loop "$d" shared ask "$2"; use_project "$d"; fresh_state "$(basename "$d")"; rpt "$d"
+    for ((i = 0; i < $3; i++)); do
+      hw "$d" --role implement --status done --head HEAD; hw "$d" --role review --status done --verdict changes-required --head HEAD --report r.md
+    done
+    route_in "$d"
+  }
+  limited() { [[ -z "$(msgs)" ]] && grep -qF 'action=user:round-limit' "$1/.agent-handoff/add-export/routing.log"; }
+  repaired() { [[ "$(msgs | grep -c $'^impl-1\t')" == 1 ]] && ! grep -qF 'round-limit' "$1/.agent-handoff/add-export/routing.log" 2>/dev/null; }
+  limit_case "$tmp/limit-3-2" 3 2; repaired "$tmp/limit-3-2"; check "max_rounds 3: round 2 goes back to the implementer"
+  limit_case "$tmp/limit-3-3" 3 3; limited "$tmp/limit-3-3"; check "max_rounds 3: round 3 stops with no message to the implementer"
+  limit_case "$tmp/limit-sp-2" " 2" 2; limited "$tmp/limit-sp-2"; check "max_rounds with two spaces before 2 stops at round 2"
+  limit_case "$tmp/limit-sp-1" " 2" 1; repaired "$tmp/limit-sp-1"; check "max_rounds with two spaces before 2: round 1 goes back to the implementer"
+  limit_case "$tmp/limit-tr-2" "2 " 2; limited "$tmp/limit-tr-2"; check "max_rounds 2 with a trailing space stops at round 2"
+  limit_case "$tmp/limit-oct-7" "010" 7; repaired "$tmp/limit-oct-7"; check "max_rounds 010 (octal 8): round 7 goes back to the implementer"
+  limit_case "$tmp/limit-oct-8" "010" 8; limited "$tmp/limit-oct-8"; check "max_rounds 010 (octal 8): round 8 stops with no message to the implementer"
+
   [[ ! -e "$tmp/state-r1/gh-called" && ! -e "$tmp/state-r9/gh-called" ]] && ! compgen -G "$tmp/state-*/gh-called" >/dev/null; check "routing never calls gh"
 
 finish_section route

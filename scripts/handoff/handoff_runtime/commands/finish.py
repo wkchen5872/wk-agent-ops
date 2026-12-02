@@ -11,11 +11,10 @@ import glob
 import io
 import os
 import re
-import shutil
 import sys
 from typing import Callable, List, Optional, Tuple
 
-from .. import HandoffError, checks, git, harness, kvfile, launch, model, os_error_text, proc, worktree
+from .. import HandoffError, checks, cp, git, harness, kvfile, launch, model, os_error_text, proc, worktree
 from ..hosts.delivery import Status, guard
 from ..model import Loop, Role
 from ..prompts import HANDOFF_WRITE_REL
@@ -113,7 +112,7 @@ def finish_record(d: str, wt: str, change: str) -> bool:
             _err(os_error_text("mkdir", e))
             raise
         try:
-            shutil.copyfile(d + "/loop.yaml", copy)
+            cp(d + "/loop.yaml", copy)
         except OSError as e:
             _err(os_error_text("cp", e))
             raise

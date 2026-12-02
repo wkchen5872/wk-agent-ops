@@ -74,6 +74,29 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   out="$(clean_in "$Q" add-export --abandon --yes 2>&1)"; rc=$?
   [[ "$rc" == 0 && ! -e "$QA" && "$(deleted)" == sess-1 && -f "$Q/.agent-handoff/archive/add-export/$(basename "$QA")/01-implement.yaml" ]] \
     && git -C "$Q" show-ref --verify --quiet refs/heads/feature/add-export; check "--abandon --yes archives, deletes the sessions and worktrees, and keeps the branch" || { printf '       %s\n' "$out"; }
+  # codex-handoff-python-impl-r01/F-03: a rerun after a failed worktree removal archives the same symlink again.
+  # git that refuses "worktree remove" once, while $tmp/refuse-remove exists.
+  RG="$tmp/git-refuse-remove"; mkdir -p "$RG"
+  printf '#!/usr/bin/env bash\nif [[ -e "%s" && " $* " == *" worktree remove "* ]]; then rm -f "%s"; echo "fatal: refused" >&2; exit 1; fi\nexec "%s" "$@"\n' \
+    "$tmp/refuse-remove" "$tmp/refuse-remove" "$REAL_GIT" > "$RG/git"; chmod +x "$RG/git"
+  # rerun_case <name> <link path in the worktree> <target> <link path in the archive>: one symlink, two cleanups.
+  rerun_case() {
+    local S="$tmp/clean-$1" SA out1 out2 rc1 rc2 sarc c
+    new_project "$S"; use_project "$S"; fresh_state "c-$1"
+    start_in "$S" add-export >/dev/null 2>&1; SA="$S-add-export"
+    commit_in "$SA" impl; hw "$SA" --role implement --status done --head HEAD
+    c="$(git -C "$S" rev-parse --path-format=absolute --git-common-dir)"; mkdir -p "$c/info"; printf '/work-items/WI-*/\n' >> "$c/info/exclude"
+    mkdir -p "$SA/work-items/WI-20261203-l"; printf 'wi\n' > "$SA/work-items/WI-20261203-l/README.md"
+    ln -s "$3" "$SA/$2"; : > "$tmp/refuse-remove"
+    out1="$(PATH="$RG:$PATH" clean_in "$S" add-export --abandon --yes 2>&1)"; rc1=$?
+    [[ "$rc1" != 0 && -d "$SA" && ! -e "$tmp/refuse-remove" && "$(readlink "$SA/$2")" == "$3" ]]; check "$1: a refused worktree removal fails cleanup and leaves the worktree and its symlink" || printf '       %s\n' "rc $rc1" "$out1"
+    out2="$(PATH="$RG:$PATH" clean_in "$S" add-export --abandon --yes 2>&1)"; rc2=$?
+    sarc="$S/.agent-handoff/archive/add-export/$(basename "$SA")"
+    [[ "$rc2" == 0 && ! -e "$SA" ]] && git -C "$S" show-ref --verify --quiet refs/heads/feature/add-export; check "$1: the rerun completes, removes the worktree and keeps the branch" || printf '       %s\n' "rc $rc2" "$out2"
+    [[ -L "$sarc/$4" && "$(readlink "$sarc/$4")" == "$3" && -f "$sarc/$4" ]]; check "$1: the symlink stays a symlink with its target in the archive" || ls -l "$(dirname "$sarc/$4")"
+  }
+  rerun_case rerun-records .agent-handoff/add-export/latest 01-implement.yaml latest
+  rerun_case rerun-work-item work-items/WI-20261203-l/readme-link README.md work-items/WI-20261203-l/readme-link
   [[ -x "$ROOT/scripts/handoff/handoff-cleanup" ]] && grep -q 'handoff-cleanup' "$ROOT/scripts/handoff/install.sh" && grep -q 'handoff-cleanup' "$ROOT/docs/agent-handoff/README.md"; check "handoff-cleanup is installed and documented"
 
 finish_section cleanup

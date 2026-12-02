@@ -10,12 +10,11 @@ import glob
 import io
 import os
 import re
-import shutil
 import sys
 import tempfile
 from typing import List, Optional, Tuple
 
-from .. import HandoffError, checks, git, harness, kvfile, os_error_text, worktree
+from .. import HandoffError, checks, cp, git, harness, kvfile, os_error_text, worktree
 from ..hosts import HOSTS
 from ..model import Loop, Role, RoleTemplate, legacy_delivery_check
 from ..notify import log, notify
@@ -70,7 +69,7 @@ def _replace_from(src: str, dst: str, tmp: str, edit, copy_tool: Optional[str] =
     failed copy is reported as copy_tool reported it, when given."""
     try:
         try:
-            shutil.copyfile(src, tmp)
+            cp(src, tmp)
         except OSError as e:
             if copy_tool:
                 print(os_error_text(copy_tool, e), file=sys.stderr)
@@ -340,7 +339,7 @@ def _change(d: str, change: str, role: Role, override: str, new_worktree: bool, 
                            % (role.value, old))
     ch = Change(role, override, new_worktree, until)
     try:
-        shutil.copyfile(loop_path, scratch)
+        cp(loop_path, scratch)
         ch.apply(scratch)
     except OSError:
         raise HandoffError("cannot prepare the new settings from %s; nothing was changed" % loop_path)

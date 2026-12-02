@@ -98,6 +98,8 @@ ncount() { if [[ -f "$FAKE_XIRP_DIR/notified" ]]; then wc -l < "$FAKE_XIRP_DIR/n
 routed() { grep -qxF "$2" "$1/.agent-handoff/add-export/.routed" 2>/dev/null; }
 # lset <file> <key> <value>: write one key as the runtime does (kvfile.write_key).
 lset() { python3 -I -B -c 'import sys; sys.path.insert(0, sys.argv[1]); from handoff_runtime import kvfile; kvfile.write_key(*sys.argv[2:])' "$ROOT/scripts/handoff" "$@"; }
+# mode_of <file>: its permission bits in octal (600); stat's flags differ between BSD and GNU.
+mode_of() { python3 -I -B -c 'import os, sys; print("%o" % (os.stat(sys.argv[1]).st_mode & 0o7777))' "$1"; }
 rpt() { printf 'r\n' > "$1/r.md"; mkdir -p "$1/.git/info"; printf '/r.md\n' >> "$1/.git/info/exclude"; }
 # one_record <dir> <state> <handoff-write args...>: fresh loop and state with one record written
 one_record() { local d="$1" s="$2"; shift 2; new_loop "$d"; use_project "$d"; fresh_state "$s"; rpt "$d"; hw "$d" "$@"; }

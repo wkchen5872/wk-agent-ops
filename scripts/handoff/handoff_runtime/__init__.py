@@ -1,5 +1,14 @@
 """The agent handoff runtime. Entry points reach it through the handoff-shim (cli.main)."""
+import os
 import shutil
+
+
+def cp(src: str, dst: str) -> None:
+    """cp src dst: a new dst is created with src's mode less the umask, never wider; an existing dst keeps its own."""
+    with open(src, "rb") as fi:
+        fd = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, os.fstat(fi.fileno()).st_mode & 0o777)
+        with open(fd, "wb") as fo:
+            shutil.copyfileobj(fi, fo)
 
 
 class HandoffError(Exception):

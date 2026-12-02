@@ -3,6 +3,7 @@ step of the loop. A pure function: commands/route.py collects the facts and carr
 from __future__ import annotations
 
 import enum
+import re
 from dataclasses import dataclass
 from typing import Optional
 
@@ -33,9 +34,19 @@ class Decision:
     next: str = ""
 
 
+# An integer constant as bash arithmetic reads one: blanks around it, an optional sign, then hex, octal or decimal.
+_INTEGER = re.compile(r"[ \t\n]*(?:([+-]?)(?:0[xX]([0-9a-fA-F]+)|(0[0-7]*)|([1-9][0-9]*)))?[ \t\n]*")
+
+
 def _number(text: str) -> Optional[int]:
-    """A value as bash arithmetic reads a count: empty is 0; anything but digits is an error (None)."""
-    return 0 if text == "" else int(text) if text.isdigit() and text.isascii() else None
+    """A value as bash arithmetic reads a count: blank is 0, 0x is hex and a leading 0 octal; anything else is an error
+    (None). Names and expressions, which bash would evaluate, are errors too."""
+    m = _INTEGER.fullmatch(text)
+    if m is None:
+        return None
+    sign, hexa, octal, decimal = m.groups()
+    n = int(hexa, 16) if hexa else int(octal, 8) if octal else int(decimal) if decimal else 0
+    return -n if sign == "-" else n
 
 
 def _at_limit(round: str, max_rounds: str) -> bool:

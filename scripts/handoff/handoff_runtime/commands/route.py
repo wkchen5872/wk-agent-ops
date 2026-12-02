@@ -19,7 +19,7 @@ import sys
 from dataclasses import dataclass
 from typing import List, Optional
 
-from .. import HandoffError, git, harness, kvfile, launch, os_error_text, proc, route, worktree
+from .. import HandoffError, cp, git, harness, kvfile, launch, os_error_text, proc, route, worktree
 from ..hosts import xirp
 from ..hosts.delivery import Status
 from ..jsonvalues import field, json_values, raw_field, raw_text
@@ -159,7 +159,7 @@ def to_reviewer(d: str, root: str, change: str, head: str, round: str) -> Option
                 copy_dir = None
             if copy_dir is not None:
                 try:
-                    shutil.copyfile(loop_path, copy_dir + "/loop.yaml")
+                    cp(loop_path, copy_dir + "/loop.yaml")
                 except OSError as e:
                     print(os_error_text("cp", e), file=sys.stderr)
                     copy_dir = None

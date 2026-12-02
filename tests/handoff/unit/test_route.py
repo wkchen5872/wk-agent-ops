@@ -1,6 +1,7 @@
 """route.decide (design D9): the next step for a record, from the record, loop.yaml and the repository facts collected
 before. Cases follow the scenarios of agent-handoff-routing; the strings are the bash handoff-route's."""
 import importlib
+import subprocess
 import sys
 import unittest
 
@@ -86,6 +87,21 @@ class DecideTest(unittest.TestCase):
         for name, got, want in CASES:
             with self.subTest(name):
                 self.assertEqual(got, want)
+
+
+# max_rounds and round values the bash route read through (( round >= max )) without exiting (a name would hit set -u).
+LIMIT_VALUES = ["", " ", "0", "1", "2", "3", "8", "10", " 2", "2 ", "\t2", "  2  ", "010", "007", "08", "0x10", "0X0a",
+                "-1", "+3", " -2 ", "2x", "+", "1.5"]
+
+
+class LimitTest(unittest.TestCase):
+    def test_limit_matches_bash(self):
+        """the round limit reads max_rounds and round as bash (( round >= max )) did (codex-handoff-python-impl-r01/F-02)"""
+        script = 'set -u; for m in "$@"; do round="$m" max="$1"; if (( round >= max )); then echo 1; else echo 0; fi; done 2>/dev/null'
+        for m in LIMIT_VALUES:
+            out = subprocess.run(["bash", "-c", script, "_", m] + LIMIT_VALUES, capture_output=True, text=True).stdout.split()
+            got = ["1" if route._at_limit(r, m) else "0" for r in [m] + LIMIT_VALUES]
+            self.assertEqual(got, out, repr(m))
 
 
 class ImportTest(unittest.TestCase):

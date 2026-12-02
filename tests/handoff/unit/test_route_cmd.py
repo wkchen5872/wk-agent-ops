@@ -8,13 +8,12 @@ import errno
 import fnmatch
 import json
 import os
-import shutil
 import subprocess
 import unittest
 from unittest import mock
 
 from handoff_runtime import kvfile
-from handoff_runtime.commands import route
+from handoff_runtime.commands import finish, route
 from loopfixture import FAKES, HERE, Fixture, entry_point, run_main
 
 TRUST = os.path.abspath(os.path.join(HERE, "..", "..", "..", "scripts", "handoff", "handoff-pi-trust"))
@@ -46,16 +45,21 @@ OUT = '\nout LD "$LD" STATE "$FAKE_XIRP_DIR" PROJECT "$FAKE_PROJECT_PATH" HOME "
 
 
 def copy_failing(part):
-    """Patch shutil.copyfile to fail for a destination containing part (the fake cp's CP_FAIL_MATCH)."""
-    real, hits = shutil.copyfile, []
+    """Patch the route's and the finish's cp to fail for a destination containing part (the fake cp's CP_FAIL_MATCH)."""
+    real, hits = route.cp, []
 
-    def fake(src, dst, *args, **kwargs):
+    def fake(src, dst):
         if part in str(dst):
             hits.append(str(dst))
             raise PermissionError(errno.EACCES, "Permission denied", str(dst))
-        return real(src, dst, *args, **kwargs)
+        return real(src, dst)
 
-    return mock.patch("shutil.copyfile", fake), hits
+    @contextlib.contextmanager
+    def patch():
+        with mock.patch.object(route, "cp", fake), mock.patch.object(finish, "cp", fake):
+            yield
+
+    return patch(), hits
 
 
 def replace_failing(target):

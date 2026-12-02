@@ -12,7 +12,7 @@ import sys
 import tempfile
 from typing import List
 
-from .. import HandoffError, checks, git, kvfile, launch, proc
+from .. import HandoffError, checks, cp, git, kvfile, launch, proc
 from ..harness import HARNESSES, Harness, parse_override, shared_worktree_error
 from ..hosts import HOSTS, herdr
 from ..hosts.delivery import Status
@@ -271,7 +271,7 @@ def main(args: List[str]) -> int:
     try:
         tfile = roles
         if os.path.isfile(roles):
-            shutil.copyfile(roles, scratch)
+            cp(roles, scratch)
             tfile = scratch
             if impl_ov:
                 apply_override(scratch, "implement", impl_ov)

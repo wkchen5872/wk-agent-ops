@@ -47,8 +47,16 @@ def _copy(copy, src: str, dst: str) -> None:
 
 
 def _copy_tree(src: str, dst: str) -> None:
-    """cp -R src/. dst/: merge src's contents into dst, copying symlinks as symlinks."""
-    _copy(lambda s, d: shutil.copytree(s, d, symlinks=True, dirs_exist_ok=True), src, dst)
+    """cp -R src/. dst/: merge src's contents into dst, copying symlinks as symlinks. A symlink dst already holds where
+    src has one is replaced, as cp replaces it; copytree alone fails on it, so a rerun could never archive again."""
+    def copy(s: str, d: str) -> None:
+        for top, dirs, files in os.walk(s):
+            for n in dirs + files:
+                t = os.path.join(d, os.path.relpath(top, s), n)
+                if os.path.islink(os.path.join(top, n)) and os.path.islink(t):
+                    os.remove(t)
+        shutil.copytree(s, d, symlinks=True, dirs_exist_ok=True)
+    _copy(copy, src, dst)
 
 
 def main(args: List[str]) -> int:
