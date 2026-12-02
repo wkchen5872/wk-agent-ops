@@ -1,0 +1,161 @@
+# Design
+
+## Context
+
+動機見 proposal.md 的 Why。以下是決定做法的現況與限制。
+
+- Runtime 由 `scripts/handoff/lib/handoff.sh`（1633 行）與七個入口組成：`handoff-start`、`handoff-role`、`handoff-finish`、`handoff-cleanup`、`handoff-doctor`、`handoff-route`、`handoff-pi-trust`。入口先找同目錄的 `lib/handoff.sh`，找不到再用 `~/.config/wk-workflow/handoff/lib/handoff.sh`。
+- 入口的呼叫方式是固定的。`scripts/handoff/install.sh` 把 Stop hook 註冊為 `bash "$HOME/.config/wk-workflow/handoff/handoff-route"`；Pi trigger `wk-handoff.ts` 以 `bash` 執行 `handoff-route`（payload 走 stdin）與 `handoff-pi-trust`。
+- `handoff-route` 先讀 stdin 的 hook payload，再以 `( route ) & disown` 轉到背景，最後一律 `exit 0`。`--foreground` 與 `HANDOFF_ROUTE_WAIT=1` 改為同步執行。
+- 設定檔是兩層 `key: value` 格式。讀取器 `kv.sh` 只有一份，放在 `agent-handoff` Skill，會複製到每個目標專案；寫入器 `kv_set` 在 runtime，用 `awk -v` 傳值，而 `awk -v` 會解讀反斜線跳脫字元（已驗證 `x\ty` 被寫成真的 tab）。
+- 測試入口是 `bash tests/test_agent_handoff.sh`，共 16 個區段、611 個案例，macOS 與 Debian trixie 都全數通過。除了 `tests/handoff/harness.sh` 整段與 `tests/handoff/pi.sh` 的 5 處直接 source bash lib，其餘案例都是黑箱測試：執行真實入口，把 `tests/handoff/fakes/` 的假 CLI 放在 `PATH` 前面。
+- 這台 Mac 的 `/usr/bin/python3` 是 Xcode Command Line Tools 附的 3.9.6，是 macOS 上不另外安裝就有的版本。
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- 設定在讀取時解析成有型別的物件，下游不再重讀檔案或重複驗證。
+- host 與 harness 各由一張註冊表挑選實作，新增一個 host 或 harness 只需新增一個實作並登記。
+- route 的決策是純函式，不靠假 CLI 就能測。
+- 不可用 Python 的情況在入口就被攔下，Stop hook 仍然永遠不阻擋 agent。
+
+**Non-Goals:**
+
+- 不改任何使用者可觀察的行為，唯一例外是 specs 定義的 Python 檢查與下方 D5 記錄的反斜線處理。
+- 不改 `handoff-write`、`kv.sh`、`wk-handoff.ts` 與假 CLI。
+- 不新增 lint 規則；只移植既有的「harness 名稱只出現在 harness 層」檢查。
+- 不支援 Windows。
+
+## Decisions
+
+### D1. Python 3.9、只用標準函式庫
+
+最低版本跟著 macOS Command Line Tools 的 3.9.6。程式只用 3.9 有的功能：`from __future__ import annotations`、`dataclasses`、`enum`、`typing.Protocol`、`json`、`subprocess`。不用 `match`（3.10）與 `tomllib`（3.11）。
+
+替代方案：要求 3.11 可以用 `tomllib` 與 `match`，但 macOS 使用者得另外安裝 Python，因此不採用。使用 PyYAML 需要 `pip install`，失去目前免安裝的特性，也不採用。
+
+### D2. 單一 bash shim，依名稱分派
+
+`scripts/handoff/handoff-shim` 是唯一的 bash 入口程式。repo 內的七個入口檔是指向它的 symlink；`install.sh` 照舊以 `install -m 0755` 安裝到原位置，`install` 會複製 symlink 的目標內容（已在 macOS 驗證）。shim 依 `basename "$0"` 決定子指令，依序做三件事：
+
+1. 找 runtime 目錄。同目錄有 `handoff_runtime/` 就用它，否則用 `~/.config/wk-workflow/handoff`。
+2. 檢查 `python3` 存在且版本至少 3.9。不通過時依入口決定結果：`handoff-route` 不讀 payload、直接 `exit 0`；`handoff-pi-trust` 以 1 結束，Pi 照自己的信任流程決定，與現在 lib 載入失敗時相同；其他入口印出 `fail base` 行（doctor、start、role、finish）或錯誤訊息（cleanup），並以非零結束。
+3. `handoff-route` 在 hook 模式下保留現在的 `( ... ) & disown` 背景化，由 shim 讀 payload 再從 stdin 交給 Python；Python 端永遠同步執行。
+
+替代方案：入口直接寫成 `#!/usr/bin/env python3` 的 Python 檔。Stop hook 與 Pi trigger 都以 `bash <檔案>` 呼叫，而且 Python 不可用時必須由不依賴 Python 的程式回應，所以不採用。七個獨立 shim 會有七份相同的版本檢查，也不採用。
+
+### D3. 以 `python3 -I` 執行，只把 runtime 目錄放進 `sys.path`
+
+shim 執行 `python3 -I -c '<插入 runtime 目錄到 sys.path，呼叫 handoff_runtime.cli.main>' "$rt" "$cmd" "$@"`。指令都在 agent 可寫入的 worktree 裡執行。`-I` 讓工作目錄、使用者 site-packages 與 `PYTHON*` 環境變數都不影響匯入。已在 3.9.6 驗證：加 `-I` 時，工作目錄中預先放好的 `json.py` 不會被匯入；不加時會被匯入。
+
+### D4. 設定只解析一次
+
+`model.py` 定義資料形狀：
+
+- `Role`：implement、review、finish 三個值，各自對應 loop.yaml 的鍵（implementer、reviewer、finish）與範本 section（`*_template`）。取代 `ho_role_tsec`、`ho_role_key` 這類字串轉換。
+- `RoleTemplate`：harness、model、effort、name、prompt、host、worktree 模式、trigger，以及只有部分 harness 用到的 profile、provider、billing。
+- `Loop`：change、max_rounds、finish trigger，以及每個角色的狀態（session、worktree、native_session、pending_prompt、pi_settings 與各 host 自己的鍵）。
+- `Record`：role、status、verdict、head、round、report、note 與 agent 區塊。
+
+讀 `roles.yaml`、`loop.yaml` 與交件單時就轉成這些物件。現在的 `ho_template_check` 與 `ho_harness_template_check` 變成 parser，驗證失敗時拋出的錯誤訊息與現在逐字相同。`Loop` 的寫入經過 `kvfile`，保留檔案原本的行序與註解。
+
+替代方案：先逐字翻譯 bash，再另外重構。這會讓 122 處 `kv_get` 的寫法在 Python 裡再活一輪，之後還要再改一次，因此不採用。
+
+### D5. `kvfile` 維持同一格式，兩份實作以 fixture 對齊
+
+Python 的 `kvfile` 實作與 `kv.sh`、`kv_set` 相同的規則：只看兩層、忽略整行 `#` 註解、值是第一個 `": "` 之後的全部內容、去掉一對外層雙引號、更新時保留其他行的位置。
+
+有一處刻意的差異。Python 寫入器照字面寫入值，不像 `awk -v` 會把 `\t`、`\n` 等反斜線序列轉成控制字元。目前寫進 loop.yaml 的值是 session ID、路徑與旗標，正常情況下不含反斜線，所以這個差異只修正潛在的損毀，不影響現有行為。fixture 會包含一個帶反斜線的值，固定這個行為。
+
+### D6. Host 註冊表與明確的送達結果
+
+`hosts` 定義 `Host` Protocol，有五個操作：open、message、exists、close、close_role。`xirp`、`herdr`、`herdr-app` 各是一個實作，由 `HOSTS` 註冊表依 `loop.yaml` 的 host 欄位挑選。
+
+message 回傳 `Delivery`，值為 CONFIRMED、UNCONFIRMED 或 FAILED，FAILED 帶原因。這取代現在 exit code 0/2/1 加上全域 `HO_HOST_CODE` 的作法。未確認送達的保存與防重送（`ho_unconfirmed_keep`、`_file`、`_guard`）與 host 無關，放在共用模組。
+
+`herdr-app` 的 close_role 明確拋出「不支援」錯誤，訊息與現在相同，保留 `docs/agent-handoff/hosts.md` 記載的已知限制。
+
+### D7. Harness 註冊表，Pi 專用的 hook 有預設實作
+
+`harness` 定義 `Harness` 基底：argv、prompt 中呼叫 skill 的寫法、工具名稱、Xirp 的 effort 鍵、範本規則、doctor 檢查。Pi 專用的 hook（prepare_worktree、ready、worktree_error、record_check、owned_files、cleanup_files）在基底中是空實作，claude 與 codex 不用寫。Pi 的實作放在 `pi.py`。override 字串（`claude:<model>:<effort>`、`pi:<provider>/<model>:<effort>:<billing>`）在這一層解析成欄位。
+
+### D8. Worktree 位置規則獨立出來
+
+`ho_harness_role_change_files` 中計算角色在哪個 worktree、哪個 commit 開啟的部分（目前第 308 到 320 行），以及 `ho_finish_worktree`，搬到 `worktree.py` 成為 `placement(loop, role, mode, record_state)`，回傳路徑與 commit。Pi 只回答「這個 worktree 能不能用」。
+
+### D9. route 先決策，後執行
+
+`route.decide(record, loop, facts)` 是純函式。facts 是事先收集的 repo 事實：HEAD 是否吻合交件單、工作區是否乾淨、Pi 交件單是否與範本相符。回傳下一步：停下等使用者（附原因）、交給審查者、交給實作者、開啟收尾，或收尾完成。指令層再透過 host 執行該步，並依結果決定 delivered、stop 或 retry，寫入通知、`.routed`、`.notified` 與 `routing.log`。這三種結果的語意與現在相同。
+
+### D10. 錯誤處理與子程序
+
+- 內部以 `HandoffError` 回報錯誤。`cli.main` 統一攔截，以 `handoff-<cmd>: <訊息>` 印到 stderr 並以 1 結束。訊息文字是契約的一部分，測試會比對，所以逐字移植。
+- 所有外部 CLI 都經由 `proc.run` 執行。測試替身仍是 `PATH` 上的假 CLI，因此不需要注入機制。
+- Python 版讀取的環境變數與 bash 版相同：`HANDOFF_CREATE_WAIT`、`HANDOFF_NATIVE_WAIT`、`HANDOFF_NOTIFY`、`HANDOFF_ROUTE_WAIT`、`HANDOFF_SUBMIT_TIMEOUT_MS`、`HOME`、`CLAUDE_PROJECT_DIR`、`HERDR_ENV`、`HERDR_PANE_ID`、`HERDR_SESSION`、`HC_TERMINAL_ID`。
+
+### 模組與資料流
+
+```
+handoff-<cmd>（bash shim：找 runtime、檢查 Python、route 背景化）
+  └─ handoff_runtime/cli.py：分派子指令、攔截 HandoffError
+       └─ commands/：start、role、finish、cleanup、doctor、route、pi_trust（流程編排）
+            ├─ route.py      decide()，純函式
+            ├─ worktree.py   placement() 與 git worktree 建立、移動、移除
+            ├─ checks.py     doctor 與 preflight 的檢查行
+            ├─ prompts.py    範本渲染，輸入結構化狀態，輸出字串
+            ├─ hosts/        Host Protocol、HOSTS、xirp、herdr、herdr_app、未確認送達
+            └─ harness.py、pi.py   Harness 基底、HARNESSES、claude、codex、pi
+                 ├─ model.py   Role、RoleTemplate、Loop、Record（解析與驗證）
+                 │    └─ kvfile.py
+                 └─ proc.py、git.py、notify.py（routing log 與通知）
+```
+
+依賴只往下。`model`、`kvfile`、`route`、`prompts` 不匯入 `proc`、`git` 或任何 host。host 與 harness 不匯入 `commands`。
+
+route 的資料流：shim 讀 payload 並交給 Python；Python 用 `json` 取出 `cwd` 與 `session_id`，對每個 loop 目錄找最新且未處理的交件單，載入 `Loop` 與 `Record`，收集 facts，呼叫 `decide`，再經 host 執行，最後記錄結果。
+
+## TDD 策略與測試邊界
+
+**Spec 定義的行為變更先寫 Red。** 三個 Python 檢查的情境都先在黑箱測試中寫好，並對尚未移植的 bash 入口執行，記錄預期的失敗：
+
+- doctor：在 `PATH` 前放一個回報 3.8 的假 `python3`，以及一個只連結必要指令、不含 `python3` 的 `PATH`。bash 版不會印出 Python 的 `fail base` 行，因此失敗。
+- start：同樣條件下 bash 版會開啟 session，與規格不符，因此失敗。
+- route：同樣條件下 bash 版會把交件單標為已處理，與規格不符，因此失敗。
+
+移植對應入口時加上 shim 的檢查，讓這些案例轉綠。
+
+**移植是保留行為的重構。** 既有 611 個黑箱案例就是 characterization test。每次 Red/Green 迭代跑相關區段，task 邊界跑 `bash tests/test_agent_handoff.sh` 全部。不得放寬或刪除任何斷言。測試因 bash 的特殊行為失敗時（word splitting、`$(...)` 去尾換行、空值與未設定的差別），使用者看得到的就照樣重現；看不到的才調整實作，並記錄在本文件。
+
+**白箱案例改寫為 Python 測試，案例數不減少。**
+
+- 純單元測試放在 `tests/handoff/unit/test_*.py`，用標準函式庫的 `unittest`，涵蓋 `kvfile`、`model`、`route.decide`、harness 的純方法、`worktree.placement` 與 `prompts`。不啟動子程序，不設定 `PATH`。`route.decide` 的表格案例取自 `agent-handoff-routing` 的情境。
+- 原本需要假 CLI 的白箱案例（`pi.sh` 的 `ho_pi_verify`、`ho_pi_settings`、`ho_open_role`）改寫為 Python 元件測試，在測試內把 `PATH` 指向假 CLI 後直接呼叫 Python 函式。
+- `tests/test_agent_handoff.sh` 新增 `unit` 區段，以 `python3 -I` 執行上述測試，runner 明確把 `scripts/handoff` 加進 `sys.path`。`harness` 區段的案例全部搬完後刪除該區段。
+- 「harness 名稱只出現在 harness 層」的結構檢查改為掃描 `handoff_runtime/`，排除 `harness.py` 與 `pi.py`。
+- 這些改寫的測試一開始就是綠的，沒有 Red 可證明因果。依 agent-protocol §4.6 做條件式因果檢查：每個改寫的測試檔，暫時改掉一個預期值確認會失敗，再改回來。
+
+**兩份 `key: value` 實作對齊。** `kv` 區段新增 fixture 測試：同一組檔案分別用 `kv.sh` 的 `kv_get` 與 Python 讀取，結果必須相同；Python 寫出的檔案再用 `kv_get` 讀回，也必須得到原值，包含帶反斜線的值。
+
+**平台與版本。** 新增 `tests/run_handoff_linux.sh`，在 `debian:trixie-slim` 容器中以一般使用者身分安裝 git、jq、rsync、python3，再執行完整測試。封存前在三個環境各跑一次：macOS、這個 Linux 容器，以及 macOS 上把 `/usr/bin/python3`（3.9.6）放在 `PATH` 最前面，用來證明 3.9 下限。
+
+## Risks / Trade-offs
+
+- [bash 的隱性行為在移植中遺失] → 611 個黑箱案例守住使用者可觀察的部分，每個入口移植完都要跑全部測試；刻意的差異只有 D5 一項，記錄在本文件。
+- [兩份 `key: value` 實作逐漸不一致] → `kv` 區段的 fixture 測試在兩邊任一方改動時都會失敗。
+- [Stop hook 的 `PATH` 解析到另一個 `python3`] → 與現在依賴 `PATH` 上的 jq、git、xirp 是同一種風險；目前路由正常，表示 hook 環境的 `PATH` 是完整的。真的出問題時，再改由 installer 記錄 Python 的絕對路徑。
+- [沒有 Command Line Tools 的 Mac，`/usr/bin/python3` 只是一個會跳出安裝提示的 stub] → 互動指令會顯示這個提示，安裝後即可使用。沒有可用的 Python 就無法啟動迴圈，所以 hook 只有在 `PATH` 不同時才會遇到，處理方式同上一項。
+- [Python 3.9 已停止上游支援] → 下限跟著 macOS 內建版本；程式只用 3.9 的功能，在新版 Python 上也能執行。Apple 更新內建版本後再提高下限。
+- [Stop hook 多了 Python 啟動時間] → shim 先轉到背景再啟動 Python，agent 不會等待。
+- [單一 Change 的 diff 很大] → 每個入口一個 task、一個 commit，每個 commit 都通過全部測試。
+
+## Migration Plan
+
+1. 全部工作在 `feature/port-handoff-runtime-to-python` 上完成。七個入口都改為 Python、`lib/handoff.sh` 刪除之後才合併，main 上不會出現一半 bash、一半 Python 的狀態。
+2. branch 中途，已移植與未移植的入口並存，讀寫同一份 `loop.yaml`、交件單與 `routing.log`，不需要轉接層。順序依依賴與風險排列：doctor 與 pi-trust（只讀）、cleanup、finish、start、role，最後是 route。
+3. 使用者升級只需重跑 `bash scripts/handoff/install.sh`。installer 安裝 `handoff_runtime/` 與 shim，並移除 `lib/handoff.sh`、`lib/kv.sh` 與清空後的 `lib/`。專案 installer 不需改動。升級時機與現在相同，在沒有進行中迴圈時進行；因為格式不變，進行中的迴圈也能由新版繼續。
+4. 回退：`git revert` 合併 commit 後重跑舊版 installer，它會重新安裝 `lib/handoff.sh` 與 bash 入口。舊版 installer 不知道 `~/.config/wk-workflow/handoff/handoff_runtime/`，這個目錄留著無害，可以手動刪除。
+
+## Open Questions
+
+- `commands/`、`hosts/` 內的檔案切分可以在實作時微調，前提是遵守上方的依賴方向。這不影響規格、做法或 task 的切分。
