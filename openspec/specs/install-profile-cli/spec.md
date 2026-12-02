@@ -333,18 +333,18 @@ The installer SHALL place an example `.agent-handoff/roles.yaml` in the target r
 - **THEN** the file is unchanged
 
 ### Requirement: Issue and pull request entries install under platform-neutral names
-install.sh SHALL install the Issue and pull request skills as `repo-issue` and `repo-pr`, their dedicated agents as `repo-issue-agent` and `repo-pr-agent`, the handoff rule as `repo-handoff.md`, and the managed handoff guide and diagram as `docs/repo-handoff.md` and `docs/diagrams/repo-handoff.svg`. It MUST NOT install any of them under an earlier `github-*` name.
+install.sh SHALL install the Issue and PR skills and their dedicated agents under their repo-* names. It MUST NOT distribute a repo-handoff rule, integration guide or diagram.
 
 #### Scenario: Fresh install
-- **WHEN** install.sh runs on a project with no earlier installation
-- **THEN** only the `repo-*` names exist and nothing is reported as removed or left
+- **WHEN** a project installs the common profile
+- **THEN** the current skills and agents are available and no handoff integration rule, guide or diagram is installed under any current or historical path
 
 #### Scenario: Managed guide and diagram are refreshed
-- **WHEN** install.sh runs again after the template's handoff guide changed
-- **THEN** `docs/repo-handoff.md` and its diagram are overwritten with the new version
+- **WHEN** a project refreshes an installation containing original shipped copies
+- **THEN** the installer retires the guide and diagram and installs the current Issue and PR entries
 
 ### Requirement: Entries retired by the rename are removed only when unmodified
-install.sh SHALL remove an installed copy under an earlier `github-*` name only when it matches a shipped version of that same path in content and executable permission. A skill directory SHALL be judged as a whole against one shipped version: every file, subdirectory, and file permission must be accounted for by that version or by a file once shipped at the same relative path. Anything that cannot be shown to match SHALL be left in place and reported with the new name.
+install.sh SHALL remove a github-* entry only when its path, content and executable permissions match shipped history. A retired skill directory SHALL match one shipped version as a whole, allowing only extra files once shipped at their same relative paths. Unrecognized copies SHALL be preserved and reported with the replacement name or, for retired handoff guidance, its retirement status.
 
 #### Scenario: Paths covered
 - **WHEN** the step runs
@@ -353,7 +353,7 @@ install.sh SHALL remove an installed copy under an earlier `github-*` name only 
 
 #### Scenario: Reinstall over unmodified earlier copies
 - **WHEN** a project holds the `github-*` skills, agents, rule, guide, and diagram exactly as an earlier version shipped them
-- **THEN** install.sh removes all of them, reports each removal, and installs the `repo-*` names
+- **THEN** install.sh removes all of them, reports each removal, and installs the current Issue and PR skills and agents
 
 #### Scenario: Earlier skill with one modified file
 - **WHEN** `.claude/skills/github-pr/SKILL.md` was edited locally and the directory's other files are unmodified
@@ -497,3 +497,14 @@ When a review prompt in `.agent-handoff/roles.yaml` calls `change-impl-review` b
 #### Scenario: Another role mentions the new name
 - **WHEN** the review prompt is copied from the example and the implement prompt mentions `$change-impl-review` in its text
 - **THEN** install.sh prints no warning about missing parts, because only the review role's prompt is checked
+
+### Requirement: Retired repo-handoff guidance is removed safely
+On upgrade, the installer SHALL remove recognized shipped copies of the retired repo-handoff guidance at their original paths. It SHALL preserve and report modified, unknown or symlinked copies, including symlinked ancestors. Rule copies in different provider directories SHALL be assessed independently.
+
+#### Scenario: Mixed installation
+- **WHEN** an upgrade finds original guides at old and new paths, an original Claude rule, and a locally modified Antigravity rule
+- **THEN** only the originals are removed, the customized rule is reported, and a second install neither recreates retired files nor overwrites the retained rule
+
+#### Scenario: Project instructions reference the retired guide
+- **WHEN** a project-owned root instruction file links to the retired guide
+- **THEN** the installer leaves the instructions intact and reports the stale reference for the project owner
