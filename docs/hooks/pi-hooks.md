@@ -13,7 +13,7 @@ Pi 沒有可登記指令的 hook 設定檔，而是於啟動時自動載入 `~/.
 | 檔案 | 安裝入口 | 用途 |
 |---|---|---|
 | `ai-notify.ts` | `scripts/notify/telegram/install.sh`、`update.sh fix-hooks` | Telegram 通知（本文件） |
-| `wk-handoff.ts` | `scripts/handoff/install.sh` | 交接迴圈路由與 worktree 信任，見 [Agent Handoff 指南](/docs/handoff/README.md) |
+| `wk-handoff.ts` | `scripts/handoff/install.sh` | 交接迴圈路由與 worktree 信任，見 [Agent Handoff 指南](/docs/agent-handoff/README.md) |
 
 ## 通知事件與觸發範圍
 

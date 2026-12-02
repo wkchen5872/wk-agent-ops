@@ -45,7 +45,7 @@ generated: { by: codex/GPT-6, at: 2026-11-11T12:07:41+08:00 }
   confirm the full repository target, the operation, and its authorization with
   the available gh or GitHub MCP, and afterward confirm the result at the level the skill defines; Git
   handles commit, push, and its own authentication. When coordinating a Change
-  with Issues or pull requests, `docs/repo-handoff.md` explains where each
+  with Issues or pull requests, `docs/repo-handoff/README.md` explains where each
   stage touches GitHub and where the skills are installed. This is policy, not a
   hook. (Not needed when the project does not use this optional workflow.)
 

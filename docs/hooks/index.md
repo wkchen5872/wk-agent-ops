@@ -28,7 +28,7 @@ generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:36:00+08:00 }
 
 ### 2. Handoff 交接迴圈派送
 
-`scripts/handoff/install.sh` 部署多 Agent 交接迴圈的 `Stop` hook（`handoff-route`）。當支援的 Provider session 結束時，由 `handoff-route` 讀取 `.agent-handoff/` 紀錄並遞交至下一個角色。完整流程見 [Agent Handoff 交接迴圈指南](/docs/handoff/README.md)。
+`scripts/handoff/install.sh` 部署多 Agent 交接迴圈的 `Stop` hook（`handoff-route`）。當支援的 Provider session 結束時，由 `handoff-route` 讀取 `.agent-handoff/` 紀錄並遞交至下一個角色。完整流程見 [Agent Handoff 交接迴圈指南](/docs/agent-handoff/README.md)。
 
 Pi 沒有 Stop hook 設定檔；同一個安裝程式會安裝全域 Extension `~/.pi/agent/extensions/wk-handoff.ts`，在 `agent_settled` 時呼叫 `handoff-route`（subagent 不觸發），並只對已信任 repo 的交接 worktree 回答 `project_trust`（不保存決定）。
 

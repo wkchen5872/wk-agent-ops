@@ -12,8 +12,8 @@ set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COMMON="$ROOT/template/common"
-DOC="$COMMON/docs/repo-handoff.md"
-SVG="$COMMON/docs/diagrams/repo-handoff.svg"
+DOC="$COMMON/docs/repo-handoff/README.md"
+SVG="$COMMON/docs/repo-handoff/diagrams/repo-handoff.svg"
 RULE="$COMMON/.claude/rules/repo-handoff.md"
 PROTO="$COMMON/docs/agent-protocol.md"
 WORKFLOW="$COMMON/docs/openspec-workflow.md"
@@ -23,7 +23,7 @@ PR_SKILL="$COMMON/skills/repo-pr"
 APPROVAL="$PR_SKILL/references/approval-records.md"
 LEGACY="scripts/github/check-identity.sh"
 LEGACY_REV="5348897"               # the only revision that shipped the retired script
-MANAGED="docs/repo-handoff.md docs/diagrams/repo-handoff.svg"
+MANAGED="docs/repo-handoff/README.md docs/repo-handoff/diagrams/repo-handoff.svg"
 fail=0
 ok()  { printf '  ok   %s\n' "$1"; }
 bad() { printf '  FAIL %s\n' "$1"; fail=1; }
@@ -179,10 +179,10 @@ done < <(grep -oE '\]\([^)#]+\.(md|svg)(#[^)]*)?\)' "$DOC" 2>/dev/null \
 # ── 1.2 Entries: thin rule, protocol, workflow, Work Item boundary ───────────
 echo "1.2 entries and Work Item boundary"
 [[ -f "$RULE" ]] && ok "rule entry exists in the template" || bad "rule entry exists in the template"
-want "$RULE" 'docs/repo-handoff.md' "rule points at the integration guide for workflow touchpoints"
+want "$RULE" 'docs/repo-handoff/README.md' "rule points at the integration guide for workflow touchpoints"
 want "$RULE" 'repo-issue' "rule sends Issue work to the entry skill"
 want "$RULE" 'repo-pr' "rule sends PR work to the entry skill"
-deny "$RULE" '先讀取並遵守 `docs/repo-handoff.md`' "rule no longer requires reading the guide before every write"
+deny "$RULE" '先讀取並遵守 `docs/repo-handoff/README.md`' "rule no longer requires reading the guide before every write"
 deny "$RULE" '唯一來源' "rule no longer calls the guide the source of templates"
 if [[ -f "$RULE" ]] && [[ "$(wc -l < "$RULE" | tr -d ' ')" -le 30 ]]; then
   ok "rule entry stays short"; else bad "rule entry stays short"; fi
@@ -191,7 +191,7 @@ if [[ -f "$RULE" && "$(grep -c '^- ' "$RULE" | tr -d ' ')" == 0 ]]; then
 want "$RULE" '不是 hook' "rule does not present itself as a hook"
 if grep -qE 'openspec-change:|approved_by|Session-ID' "$RULE" 2>/dev/null; then
   bad "rule restates no contract schema"; else ok "rule restates no contract schema"; fi
-want "$PROTO" 'docs/repo-handoff.md' "protocol references the integration guide"
+want "$PROTO" 'docs/repo-handoff/README.md' "protocol references the integration guide"
 proto_gh() { awk '/closes a GitHub Issue or pull/{f=1} f&&/^## 2\./{exit} f' "$PROTO" 2>/dev/null; }
 proto_gh | grep -qF 'repo-issue' && ok "protocol sends Issue and PR work to the entry skills" || bad "protocol sends Issue and PR work to the entry skills"
 proto_gh | grep -qF 'confirm the full repository target, the operation, and its authorization' \
@@ -200,13 +200,13 @@ proto_gh | grep -qF 'confirm the result at the level the skill defines' && ok "p
 proto_gh | grep -qF 'read the result back afterward' && bad "protocol no longer reads every write back" || ok "protocol no longer reads every write back"
 proto_gh | grep -qF 'the shared handoff contract' && bad "protocol no longer calls the guide the shared contract" \
   || ok "protocol no longer calls the guide the shared contract"
-deny "$COMMON/AGENTS.md" '先讀 `docs/repo-handoff.md`' "seed AGENTS no longer requires reading the guide first"
+deny "$COMMON/AGENTS.md" '先讀 `docs/repo-handoff/README.md`' "seed AGENTS no longer requires reading the guide first"
 want "$COMMON/AGENTS.md" 'repo-pr' "seed AGENTS points at the entry skills"
 grep -qE '^\| Version \| 2\.11\.0' "$PROTO" 2>/dev/null \
   && ok "protocol version bumped" || bad "protocol version bumped"
-want "$WORKFLOW" 'repo-handoff.md' "OpenSpec workflow links the contract"
+want "$WORKFLOW" 'repo-handoff/README.md' "OpenSpec workflow links the contract"
 want "$WORKFLOW" 'optional' "OpenSpec workflow keeps GitHub handoff optional"
-deny "$CONVENTION" '../docs/repo-handoff.md' "Work Item convention does not depend on the GitHub contract"
+deny "$CONVENTION" '../docs/repo-handoff/README.md' "Work Item convention does not depend on the GitHub contract"
 deny "$DOC" '../work-items/AGENTS.md' "GitHub contract owns its schema without importing Work Item policy"
 want "$CONVENTION" 'Review 先寫在**當前目錄的 Work Item** 內' "local Review mode remains the default"
 want "$CONVENTION" '不上傳、同步或公開整個 Work Item' "Work Item is not uploaded or synchronized"
@@ -221,7 +221,7 @@ for skill in "$ISSUE_SKILL" "$PR_SKILL"; do
     && ok "$name frontmatter name matches directory" || bad "$name frontmatter name matches directory"
   grep -qE '^description:' "$skill/SKILL.md" 2>/dev/null \
     && ok "$name has a description" || bad "$name has a description"
-  deny "$skill/SKILL.md" 'docs/repo-handoff.md' "$name does not require the integration guide"
+  deny "$skill/SKILL.md" 'docs/repo-handoff/README.md' "$name does not require the integration guide"
   want "$skill/SKILL.md" 'MCP' "$name allows a configured GitHub MCP"
   # The skill holds its frame and layouts; approval and full-baseline layouts stay in references.
   if grep -qE '^- approved_by:|## Scope and Baseline' "$skill/SKILL.md" 2>/dev/null; then
@@ -778,14 +778,14 @@ else
   bad "rule reaches .claude/rules and the .agents/rules mirror"
 fi
 # A tool that reads only AGENTS.md reaches the contract through managed files.
-if has "$T/AGENTS.md" 'docs/agent-protocol.md' && has "$T/docs/agent-protocol.md" 'docs/repo-handoff.md' \
-  && [[ -f "$T/docs/repo-handoff.md" ]]; then
+if has "$T/AGENTS.md" 'docs/agent-protocol.md' && has "$T/docs/agent-protocol.md" 'docs/repo-handoff/README.md' \
+  && [[ -f "$T/docs/repo-handoff/README.md" ]]; then
   ok "AGENTS.md → protocol → integration guide chain is reachable"
 else
   bad "AGENTS.md → protocol → integration guide chain is reachable"
 fi
 for s in repo-issue repo-pr change-design-review change-impl-review openspec-commit; do
-  if has "$T/docs/repo-handoff.md" ".agents/skills/$s/SKILL.md" && [[ -f "$T/.agents/skills/$s/SKILL.md" ]]; then
+  if has "$T/docs/repo-handoff/README.md" ".agents/skills/$s/SKILL.md" && [[ -f "$T/.agents/skills/$s/SKILL.md" ]]; then
     ok "integration guide → .agents/skills/$s/SKILL.md is reachable"
   else
     bad "integration guide → .agents/skills/$s/SKILL.md is reachable"
@@ -819,7 +819,7 @@ self_sufficient() {               # $1 = skill dir, $2 = name
   local s="$1" n="$2" f
   for f in "$s/SKILL.md" "$s"/references/*.md; do
     [[ -f "$f" ]] || continue
-    if grep -qE 'docs/repo-handoff\.md|contract section [0-9]|契約第 ?[0-9]|共用契約' "$f"; then
+    if grep -qE 'docs/repo-handoff/README\.md|contract section [0-9]|契約第 ?[0-9]|共用契約' "$f"; then
       bad "${f#"$ROOT"/} depends on no external format document"
     else
       ok "${f#"$ROOT"/} depends on no external format document"
@@ -1100,7 +1100,7 @@ for a in repo-issue-agent repo-pr-agent; do
   f="$NT/.codex/agents/$a.toml"
   grep -qE "^name = \"$a\"" "$f" 2>/dev/null && ok ".codex/agents/$a.toml named $a" || bad ".codex/agents/$a.toml named $a"
 done
-for p in .claude/rules/repo-handoff.md .agents/rules/repo-handoff.md docs/repo-handoff.md docs/diagrams/repo-handoff.svg; do
+for p in .claude/rules/repo-handoff.md .agents/rules/repo-handoff.md docs/repo-handoff/README.md docs/repo-handoff/diagrams/repo-handoff.svg; do
   [[ -s "$NT/$p" ]] && ok "$p installed" || bad "$p installed"
 done
 # Reading chain: protocol → rule → guide → installed skills. Every relative Markdown link
@@ -1109,7 +1109,7 @@ done
 chain_bad=""
 # The guide's upgrade notes name the earlier entries on purpose, so they are not part of the chain.
 chain_text() { awk '$0 == "## 從舊名稱升級" { skip = 1; next } skip && /^## / { skip = 0 } !skip' "$1"; }
-for f in docs/agent-protocol.md .claude/rules/repo-handoff.md docs/repo-handoff.md; do
+for f in docs/agent-protocol.md .claude/rules/repo-handoff.md docs/repo-handoff/README.md; do
   [[ -f "$NT/$f" ]] || { chain_bad="$chain_bad $f(missing)"; continue; }
   while IFS= read -r l; do
     [[ -z "$l" || "$l" == http* || "$l" == \#* || "$l" == mailto:* ]] && continue
@@ -1157,8 +1157,8 @@ L	scripts/skills/install.sh	^RETIRED_CASE_SKILLS=|RETIRED_RENAME|github-(issue|p
 L	tests/test_acceptance_bank.sh	RETIRED_SKILLS=|github-(pr|issue)
 L	tests/handoff/install.sh	github-(pr|issue)
 L	AGENTS.md	^- 移除改名前的 `github-issue`
-S	template/common/docs/repo-handoff.md	## 從舊名稱升級
-S	docs/repo-handoff.md	## 從舊名稱升級
+S	template/common/docs/repo-handoff/README.md	## 從舊名稱升級
+S	docs/repo-handoff/README.md	## 從舊名稱升級
 S	scripts/handoff/README.md	## Upgrading from the earlier entry names
 ALLOW
 )"
@@ -1194,9 +1194,9 @@ CX="$TMPROOT/scan-cx"; mkdir -p "$CX/docs"
 cp "$ROOT/README.md" "$CX/README.md"; printf 'Use `github-pr reply` to post.\n' > "$CX/docs/planted.md"
 cx_out="$(old_name_scan "$CX")"
 grep -qF 'docs/planted.md:1' <<<"$cx_out" && ok "a planted earlier name is reported (counterexample)" || bad "a planted earlier name is reported (counterexample)"
-printf '## 從舊名稱升級\nUse `github-pr reply`.\n\n## Unrelated\nCall `github-issue close`.\n' > "$CX/docs/repo-handoff.md"
+printf '## 從舊名稱升級\nUse `github-pr reply`.\n\n## Unrelated\nCall `github-issue close`.\n' > "$CX/docs/repo-handoff/README.md"
 cx_out="$(old_name_scan "$CX")"
-grep -qF 'docs/repo-handoff.md:5' <<<"$cx_out" && ! grep -qF 'docs/repo-handoff.md:2' <<<"$cx_out" \
+grep -qF 'docs/repo-handoff/README.md:5' <<<"$cx_out" && ! grep -qF 'docs/repo-handoff/README.md:2' <<<"$cx_out" \
   && ok "an allowlisted file is still reported outside its allowed section" || bad "an allowlisted file is still reported outside its allowed section"
 
 # ── neutralize-repo-skills 2.1: shipped-version record and single-file retirement ──
@@ -1251,7 +1251,7 @@ for p in .claude/agents/github-pr-agent.md .claude/agents/github-issue-agent.md 
 done
 log_of "$T21" | grep -F 'removed retired .codex/agents/github-issue-agent.toml' | grep -qF 'repo-issue-agent.toml' \
   && ok "a removal names the replacement" || bad "a removal names the replacement"
-[[ -f "$T21/.claude/agents/repo-pr-agent.md" && -f "$T21/docs/repo-handoff.md" ]] && ok "the repo-* names are installed beside the removal" || bad "the repo-* names are installed beside the removal"
+[[ -f "$T21/.claude/agents/repo-pr-agent.md" && -f "$T21/docs/repo-handoff/README.md" ]] && ok "the repo-* names are installed beside the removal" || bad "the repo-* names are installed beside the removal"
 run_install "$T21"
 log_of "$T21" | grep -qF 'removed retired' && bad "a second run removes nothing more" || ok "a second run removes nothing more"
 

@@ -74,6 +74,6 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   out="$(clean_in "$Q" add-export --abandon --yes 2>&1)"; rc=$?
   [[ "$rc" == 0 && ! -e "$QA" && "$(deleted)" == sess-1 && -f "$Q/.agent-handoff/archive/add-export/$(basename "$QA")/01-implement.yaml" ]] \
     && git -C "$Q" show-ref --verify --quiet refs/heads/feature/add-export; check "--abandon --yes archives, deletes the sessions and worktrees, and keeps the branch" || { printf '       %s\n' "$out"; }
-  [[ -x "$ROOT/scripts/handoff/handoff-cleanup" ]] && grep -q 'handoff-cleanup' "$ROOT/scripts/handoff/install.sh" && grep -q 'handoff-cleanup' "$ROOT/docs/handoff/README.md"; check "handoff-cleanup is installed and documented"
+  [[ -x "$ROOT/scripts/handoff/handoff-cleanup" ]] && grep -q 'handoff-cleanup' "$ROOT/scripts/handoff/install.sh" && grep -q 'handoff-cleanup' "$ROOT/docs/agent-handoff/README.md"; check "handoff-cleanup is installed and documented"
 
 finish_section cleanup

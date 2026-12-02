@@ -16,7 +16,7 @@ sources:
 
 > [!TIP]
 > 本頁只說明 **`agent-handoff` Skill（`handoff-write`）本身**。
-> 安裝、CLI 指令（`handoff-start`、`handoff-role` `--worktree new` / `--replace`、`handoff-finish`、`handoff-cleanup`）、`roles.yaml` 設定與三宿主（Xirp、Herdr TUI、Herdr app）完整操作手冊，請參閱 **[Agent Handoff 交接迴圈指南](../handoff/README.md)**。
+> 安裝、CLI 指令（`handoff-start`、`handoff-role` `--worktree new` / `--replace`、`handoff-finish`、`handoff-cleanup`）、`roles.yaml` 設定與三宿主（Xirp、Herdr TUI、Herdr app）完整操作手冊，請參閱 **[Agent Handoff 交接迴圈指南](../agent-handoff/README.md)**。
 
 ---
 
@@ -60,9 +60,9 @@ author:
 
 ## 相關文件
 
-- [Agent Handoff 交接迴圈指南](../handoff/README.md)（安裝、指令、Host 總覽）
-- [架構與運作原理](../handoff/architecture.md)
-- [目錄結構與 `roles.yaml` 設定](../handoff/configure.md)
-- [Session Hosts 與疑難排解](../handoff/hosts.md)
+- [Agent Handoff 交接迴圈指南](../agent-handoff/README.md)（安裝、指令、Host 總覽）
+- [架構與運作原理](../agent-handoff/architecture.md)
+- [目錄結構與 `roles.yaml` 設定](../agent-handoff/configure.md)
+- [Session Hosts 與疑難排解](../agent-handoff/hosts.md)
 
 [^handoff-skill]: [Agent Handoff Skill 來源](../../template/common/skills/agent-handoff/SKILL.md)。

@@ -60,7 +60,7 @@ bash scripts/notify/telegram/update.sh fix-hooks
 ## 相關文件
 
 - [Provider Hook 整合總覽](/docs/hooks/index.md)
-- [Agent Handoff 交接迴圈指南](/docs/handoff/README.md)
+- [Agent Handoff 交接迴圈指南](/docs/agent-handoff/README.md)
 - [Telegram 通知設定與操作手冊](/docs/notify/telegram.md)
 - [通知系統架構與整合原理](/docs/notify/architecture.md)
 - [Workflow 腳本手冊](/scripts/workflow/README.md)

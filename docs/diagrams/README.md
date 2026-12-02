@@ -21,7 +21,7 @@ sources:
 先讀 [專案架構](../architecture.md) 了解 template 分發與責任邊界，再看開發全貌。
 需要操作某個階段時，沿下表進入該文件。Issue、PR 與 Review 的發布格式由 `repo-issue`、
 `repo-pr`、`change-design-review` 與 `change-impl-review` Skill 持有；各階段在哪些時點接上 GitHub 見
-[GitHub 協作整合](../repo-handoff.md)。圖稿只保留 SVG，不另存 PNG。
+[GitHub 協作整合](../repo-handoff/README.md)。圖稿只保留 SVG，不另存 PNG。
 
 ## 現行圖稿
 
@@ -34,11 +34,11 @@ sources:
 | 03 Review：[SVG](local-development-review.svg) | [本機四階段](../workflow/local-development.md#03-review-與修正交接)；三種結論與修正重入 | 依現行 `change-impl-review`；報告去向、迴圈輪次與後補 PR 的版本核對以該 Skill 為準[^review-source] |
 | 04 封存與交付：[SVG](local-development-finish.svg) | [Commit 工作流](../workflow/commit.md)；已確認的六步本地收尾及各步停點 | 本 repo 的 `docs/`，依收尾 Skill 維護[^commit-source] |
 | 一輪 Review 詳細流程：[SVG](review-workflow.svg) | 設計審查與實作審查兩個入口；Change、PR 與報告去向都由請求指定，不查找 PR；指定 PR 就是審該 PR 的版本並以 `repo-pr reply` 寫回、回讀；交接迴圈輪次不讀取也不發布到 PR，報告存到 `.agent-handoff/<change-id>/reviews/` 並寫交件單 | 兩個 Skill 各自的流程圖為 [設計審查](../../template/common/skills/change-design-review/references/design-review-flow.svg) 與 [實作審查](../../template/common/skills/change-impl-review/references/implementation-review-flow.svg)；更新來源後同步本圖[^review-source] |
-| 交接迴圈：[SVG](agent-handoff-loop.svg) | [交接迴圈手冊](../skills/agent-handoff.md)；實作者、Stop hook、審查者三欄與收尾；支援 Xirp、Herdr TUI 與 Herdr App 三宿主訊息派送；審查 worktree shared／new、pass 後 ask／auto；具備進度通知與不可關閉停點保護 | 本 repo 的 `docs/`；依 `add-agent-handoff-loop`、`add-handoff-notifications`、`add-herdr-handoff-host` 與 `add-herdr-app-handoff-host` 實作 |
-| 啟動交接迴圈：[SVG](agent-handoff-start.svg) | [啟動交接](../skills/agent-handoff.md#1-handoff-start-change-id)；三份角色範本、`handoff-doctor` 預檢、`handoff-start` 選項、`handoff-role` 角色動態置換與舊角色退出，以及誰在何時開哪個 worktree 與 Session | 本 repo 的 `docs/`；依 `add-agent-handoff-loop`、`add-herdr-handoff-host`、`replace-open-handoff-roles` 與 `add-herdr-app-handoff-host` 實作 |
-| 收尾與清理：[SVG](agent-handoff-cleanup.svg) | [交接迴圈收尾](../skills/agent-handoff.md#4-handoff-cleanup-change-id---abandon---yes)；三道安全防護、歷史證據歸檔（含 Work Items 與主 worktree 的 Pi 設定）、刪除 Xirp sessions、關閉 Herdr workspace/tab 或 Herdr App space/tab，移除已結束 terminal 再移除臨時 worktree、保留 feature 分支 | 本 repo 的 `docs/`；依 `scripts/handoff/handoff-cleanup` 與 `add-herdr-app-handoff-host` 實作 |
-| 通知架構與延遲授權：[SVG](notify-architecture.svg) | [通知架構手冊](../notify/architecture.md)；Claude、Codex、Antigravity、Pi、Copilot 與交接事件接入、30 秒授權防誤報狀態機、範本替換引擎與 Telegram 派送 | 本 repo 的 `docs/`；依 `refine-notify-core`、`add-handoff-notifications` 與 `add-pi-notify-hook` 實作 |
-| GitHub 協作整合（組合示例）：[SVG](repo-handoff.svg) | [GitHub 協作整合](../repo-handoff.md)；Issue-first／Change-first 兩個入口、版本審查、本地收尾後另行授權的 PR 操作與 Issue 結案 | managed；修改 `template/common/docs/diagrams/repo-handoff.svg`，再跑 installer |
+| 交接迴圈：[SVG](../agent-handoff/diagrams/agent-handoff-loop.svg) | [交接迴圈手冊](../agent-handoff/README.md)；實作者、Stop hook、審查者三欄與收尾；支援 Xirp、Herdr TUI 與 Herdr App 三宿主訊息派送；審查 worktree shared／new、pass 後 ask／auto；具備進度通知與不可關閉停點保護 | 本 repo 的 `docs/agent-handoff/`；依 `add-agent-handoff-loop`、`add-handoff-notifications`、`add-herdr-handoff-host` 與 `add-herdr-app-handoff-host` 實作 |
+| 啟動交接迴圈：[SVG](../agent-handoff/diagrams/agent-handoff-start.svg) | [啟動交接](../agent-handoff/README.md#2-handoff-start-change-id--啟動交接迴圈)；三份角色範本、`handoff-doctor` 預檢、`handoff-start` 選項、`handoff-role` 角色動態置換與舊角色退出，以及誰在何時開哪個 worktree 與 Session | 本 repo 的 `docs/agent-handoff/`；依 `add-agent-handoff-loop`、`add-herdr-handoff-host`、`replace-open-handoff-roles` 與 `add-herdr-app-handoff-host` 實作 |
+| 收尾與清理：[SVG](../agent-handoff/diagrams/agent-handoff-cleanup.svg) | [交接迴圈收尾](../agent-handoff/README.md#5-handoff-cleanup-change-id---abandon---yes--歸檔與清理)；三道安全防護、歷史證據歸檔（含 Work Items 與主 worktree 的 Pi 設定）、刪除 Xirp sessions、關閉 Herdr workspace/tab 或 Herdr App space/tab，移除已結束 terminal 再移除臨時 worktree、保留 feature 分支 | 本 repo 的 `docs/agent-handoff/`；依 `scripts/handoff/handoff-cleanup` 與 `add-herdr-app-handoff-host` 實作 |
+| 通知架構與延遲授權：[SVG](../notify/diagrams/notify-architecture.svg) | [通知架構手冊](../notify/architecture.md)；Claude、Codex、Antigravity、Pi、Copilot 與交接事件接入、30 秒授權防誤報狀態機、範本替換引擎與 Telegram 派送 | 本 repo 的 `docs/notify/`；依 `refine-notify-core`、`add-handoff-notifications` 與 `add-pi-notify-hook` 實作 |
+| GitHub 協作整合（組合示例）：[SVG](../repo-handoff/diagrams/repo-handoff.svg) | [GitHub 協作整合](../repo-handoff/README.md)；Issue-first／Change-first 兩個入口、版本審查、本地收尾後另行授權的 PR 操作與 Issue 結案 | managed；修改 `template/common/docs/repo-handoff/diagrams/repo-handoff.svg`，再跑 installer |
 
 本機四階段及開發全貌是本 repo 的操作文件，不隨 common installer 散布。
 圖稿描述規範與目前檔案；能力的實作、驗收與發布狀態見各文件及對應 Change，不由圖稿存在推定。

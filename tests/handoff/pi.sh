@@ -453,7 +453,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   rm -f "$FAKE_XIRP_DIR/delete-fail"
   [[ "$rc" != 0 && "$(sum "$rl")" == "$s0" && "$(created)" == 2 ]] && grep -q 'sess-2' <<<"$out"; check "a replacement whose old session cannot be deleted keeps loop.yaml" || { printf '       %s\n' "$out"; }
   # The README's example: the implement record already went to the old reviewer, so the new one gets it.
-  rex="$(grep -m1 -E '^ *handoff-role add-export review .*--replace' "$ROOT/docs/handoff/README.md" | sed 's/^ *//')"
+  rex="$(grep -m1 -E '^ *handoff-role add-export review .*--replace' "$ROOT/docs/agent-handoff/README.md" | sed 's/^ *//')"
   rbefore="$(cat "$PD/.agent-handoff/roles.yaml")"
   # shellcheck disable=SC2086
   out="$(prole "$PW" ${rex#handoff-role } 2>&1)"; rc=$?

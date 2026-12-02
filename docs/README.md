@@ -39,11 +39,15 @@ docs/
 │   ├── bulk-read-routing.md← 廣泛未知檔案搜尋評估
 │   └── template-profiles.md← 範本 Profile 分類與 install.sh 用法
 │
-├── 📂 handoff/             ← 多 Agent 自動交接迴圈（Route A 權威手冊）
+├── 📂 agent-handoff/       ← 多 Agent 自動交接迴圈（Route A 權威手冊）
 │   ├── README.md           ← 安裝、常用指令與 Session Hosts 總覽
 │   ├── architecture.md     ← 三軸架構、Stop hook 派送與通知整合
 │   ├── configure.md        ← .agent-handoff/ 目錄、roles.yaml 設定與 Pi 角色
 │   └── hosts.md            ← herdr / herdr-app 行為、受阻恢復與排錯
+│
+├── 📂 repo-handoff/        ← GitHub 協作整合（Managed）
+│   ├── README.md           ← 各階段接上 Issue/PR 的時點與入口對照
+│   └── diagrams/repo-handoff.svg ← GitHub 協作整合示例圖
 │
 ├── 📂 hooks/               ← Provider 生命週期整合與鉤子設定
 │   ├── index.md            ← 支援矩陣與鉤子總覽
@@ -65,7 +69,6 @@ docs/
     ├── agent-protocol.md   ← 跨工具 Agent 操作契約（Managed）
     ├── architecture.md     ← 專案模組架構與 Template 分發原則（Seed）
     ├── conventions.md      ← Bash 與腳本編寫慣例（Seed）
-    ├── repo-handoff.md   ← GitHub 協作整合：各階段接上 Issue/PR 的時點（Managed）
     ├── okf-conventions.md  ← OKF v0.2 文件與圖稿撰寫規範（Managed）
     ├── openspec-workflow.md← OpenSpec 規格驅動開發流程（Managed）
     └── mutation-testing.md ← 變異測試（Mutation Testing）操作指引（Managed）

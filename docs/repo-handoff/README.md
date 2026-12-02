@@ -15,7 +15,7 @@ Skill 的哪個操作、交出與取回什麼資訊。
 
 它不是貼文格式的規範。Issue／PR 的格式、署名 trailer、關聯寫法、寫入前核對與回讀都在各 Skill 內，執行
 Skill 時不需要先讀本文件。是否可以進到下一階段（例如開始實作），由
-[OpenSpec Workflow](openspec-workflow.md) 決定。
+[OpenSpec Workflow](../openspec-workflow.md) 決定。
 
 GitHub 協作是選用的：沒有 Issue 或 PR，四個階段一樣能在本機完成。
 
@@ -128,7 +128,7 @@ Issue 時再加上 Issue URL。
    只有原因是 `Include` 寫在 `Host` 區塊之後、它的路徑能靜態解讀（沒有引號、`#`、變數等），而且確實想讓它全域生效時，才把它移到設定檔開頭；
    這會讓原本只在該 `Host` 區塊適用時才引入的內容變成全域引入。路徑無法解讀或其他原因造成的詢問，移動 `Include` 也不會解除。
 6. 回復到舊版：以 `git revert` 回到改名前，依同樣順序重跑兩層 installer；舊名稱會重新安裝，但新名稱不在舊版 installer 的清理範圍，
-   需要手動刪除 `repo-*` 的 skill 目錄、`repo-*-agent`、`repo-handoff.md` 規則檔與 `docs/repo-handoff.md`、`docs/diagrams/repo-handoff.svg`。
+   需要手動刪除 `repo-*` 的 skill 目錄、`repo-*-agent`、`repo-handoff.md` 規則檔與 `docs/repo-handoff/README.md`、`docs/repo-handoff/diagrams/repo-handoff.svg`。
 
 ## 不在本文件
 
@@ -137,5 +137,5 @@ Issue 時再加上 Issue URL。
 | Issue／PR 的格式、署名 trailer、關聯寫法（References、Dependencies）、寫入前核對與回讀 | `repo-issue`、`repo-pr` 的 `SKILL.md` 與 `references/` |
 | 審查識別、Finding 與報告範例 | `change-design-review`、`change-impl-review` 的 `SKILL.md` 與 `references/` |
 | 批准紀錄的格式、查找與版本核對 | `repo-pr` 的 `references/approval-records.md` |
-| 是否可以開始實作、各階段的授權與證據 | [OpenSpec Workflow](openspec-workflow.md) |
+| 是否可以開始實作、各階段的授權與證據 | [OpenSpec Workflow](../openspec-workflow.md) |
 | Skill 行為驗收 | 案例與執行方法見 wk-agent-ops 來源 repo 的 `tests/acceptance/README.md`。由 Agent 在 drill worktree 實際執行，結果只記於 Work Item 或 PR。 |

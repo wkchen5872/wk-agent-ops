@@ -29,7 +29,7 @@ sources:
 
 3. 檢視回報中的封存路徑、規格同步結果與封存 commit SHA。文件步驟以目前分支相對 base 的提交為範圍。有文件變更時，另有文件 commit SHA。用 `git show --name-status --format= <sha>` 核對每個 commit 的完整 repo 相對路徑。[^commit-skill]
 
-本工作流程**只做本機 commit，不執行 push，也不讀取或寫入任何 PR／Issue**（即使請求中一併要求，也會先完成本地收尾，再請你另依授權改用 `repo-pr` 或 `repo-issue`，詳見 [GitHub 協作整合](../repo-handoff.md)）。
+本工作流程**只做本機 commit，不執行 push，也不讀取或寫入任何 PR／Issue**（即使請求中一併要求，也會先完成本地收尾，再請你另依授權改用 `repo-pr` 或 `repo-issue`，詳見 [GitHub 協作整合](../repo-handoff/README.md)）。
 
 ## 收尾停下時怎麼辦
 

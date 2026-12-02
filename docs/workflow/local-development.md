@@ -15,14 +15,14 @@ sources:
     resource: /template/common/skills/openspec-commit/SKILL.md
     title: OpenSpec Commit
   - id: github-contract
-    resource: /docs/repo-handoff.md
+    resource: /docs/repo-handoff/README.md
     title: GitHub 協作整合
 ---
 
 # 本機開發四階段流程
 
 這是本 repo 採用的本機標準開發流程。將日常開發工作收斂為清晰的四個階段：開立規格、實作與發布、Review 與修正交接、封存與交付。
-GitHub Issue／PR 的格式、寫入前核對與結案規則在 `repo-issue`、`repo-pr` Skill 內；各階段在哪些時點接上 GitHub，見 [GitHub 協作整合](../repo-handoff.md)。
+GitHub Issue／PR 的格式、寫入前核對與結案規則在 `repo-issue`、`repo-pr` Skill 內；各階段在哪些時點接上 GitHub，見 [GitHub 協作整合](../repo-handoff/README.md)。
 
 ## 四階段總覽
 
@@ -103,7 +103,7 @@ changes-required 由 hook 把報告路徑轉給實作者，達輪數上限或 bl
 （實作完成、審查退回或通過、收尾完成，可用 `NOTIFY_HANDOFF_IMPLEMENT`、`NOTIFY_HANDOFF_REVIEW`、`NOTIFY_HANDOFF_FINISH` 關閉），
 迴圈停下等你時發「需要你處理」，這一則不能關閉；訊息附 Agent 的工具／模型／effort 與下一步。傳給審查者或實作者失敗時不算交付，
 之後的 hook 執行或 `handoff-route --foreground` 會重試。流程見
-[交接流程](../diagrams/agent-handoff-loop.svg) 與 [啟動流程](../diagrams/agent-handoff-start.svg)，操作見
+[交接流程](../agent-handoff/diagrams/agent-handoff-loop.svg) 與 [啟動流程](../agent-handoff/diagrams/agent-handoff-start.svg)，操作見
 [交接迴圈說明](../../scripts/handoff/README.md)。
 
 **交接迴圈與 PR 的分界**：交件單迴圈是個人電腦上的內部流程，PR 是團隊協作的流程，兩者不混用。
@@ -165,4 +165,4 @@ changes-required 由 hook 把報告路徑轉給實作者，達輪數上限或 bl
 
 [^review-skill]: [Change Impl Review 來源](../../template/common/skills/change-impl-review/SKILL.md)；設計審查見 [Change Design Review 來源](../../template/common/skills/change-design-review/SKILL.md)。
 [^commit-skill]: [OpenSpec Commit 來源](../../template/common/skills/openspec-commit/SKILL.md)。
-[^github-contract]: [GitHub 協作整合](../repo-handoff.md)；貼文格式與關聯規則在 `repo-issue`、`repo-pr` Skill。
+[^github-contract]: [GitHub 協作整合](../repo-handoff/README.md)；貼文格式與關聯規則在 `repo-issue`、`repo-pr` Skill。

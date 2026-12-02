@@ -15,7 +15,7 @@ sources:
 
 # OpenSpec Commit Workflow
 
-`openspec-commit` 在實作已提交且工作區乾淨時，於本機收尾一個未封存的 Change。這是[本機開發四階段流程](local-development.md)第 04 階段的本地步驟。收尾期間每個 worktree 只由一個寫入者操作。需要 GitHub 協作時，另按 [GitHub 協作整合](../repo-handoff.md) 執行。[^commit-skill]
+`openspec-commit` 在實作已提交且工作區乾淨時，於本機收尾一個未封存的 Change。這是[本機開發四階段流程](local-development.md)第 04 階段的本地步驟。收尾期間每個 worktree 只由一個寫入者操作。需要 GitHub 協作時，另按 [GitHub 協作整合](../repo-handoff/README.md) 執行。[^commit-skill]
 
 [六步收尾流程圖（SVG）](../diagrams/local-development-finish.svg)
 
