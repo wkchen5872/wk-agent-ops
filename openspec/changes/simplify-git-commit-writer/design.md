@@ -41,13 +41,15 @@ subject=<選用；原樣作為標題>
 
 沿用既有的 `change_id`、`archive_path` 名稱，`openspec-commit` 只需要改引用那一項。
 
-### 2. 範圍與 hook 後檢查
+### 2. 範圍：先 add 再以路徑限定 commit，提交後回報檔案清單
 
 ```bash
 # 有 paths
-<skill>/scripts/commit-scoped --stage -- <paths>
-git diff --cached --quiet -- <paths> && { echo "Nothing to commit"; exit 0; }
-<skill>/scripts/commit-scoped "<message>" -- <paths>
+GIT_LITERAL_PATHSPECS=1 git add -A -- <paths>
+GIT_LITERAL_PATHSPECS=1 git diff --cached --quiet -- <paths> && { echo "Nothing to commit"; exit 0; }
+GIT_LITERAL_PATHSPECS=1 git diff --cached -- <paths>
+GIT_LITERAL_PATHSPECS=1 git commit --cleanup=verbatim -m "<message>" -- <paths>
+git show --name-only --format= HEAD   # 列出 commit 的檔案，範圍外的逐一點名
 
 # 沒有 paths
 git add -A
@@ -55,17 +57,19 @@ git diff --cached --quiet && { echo "Nothing to commit"; exit 0; }
 git commit --cleanup=verbatim -m "<message>"
 ```
 
-`git add -A -- <paths>` 把範圍內的新增、修改與刪除放入 index。讀取 diff 時同樣傳入這些字面路徑。
+`git add -A -- <paths>` 把範圍內的新增、修改與刪除放入 index；`git commit -- <paths>` 只提交這些路徑，範圍外原本已 staged 的變更不會被帶進去，也不會被取消 staging。
 
-原生 `git commit -- <paths>` 的暫時 index 可被成功的 hook 加入其他路徑，hook 也能在暫存前改寫既有工作樹檔案。使用者於第 3 輪確認保留完整工作樹保證。Helper 在有啟用相關 hooks 時，用 macOS `sandbox-exec` 允許選取路徑與 Git 中繼資料的寫入，阻止範圍外工作樹寫入。範圍內硬連結可能指向範圍外，因此偵測到時停止。隔離無法啟用時，操作在 hooks 執行前停止。
+**writer 只對自己做的事負責。** hooks 與 `.gitattributes` 的 drivers 是 repo 主人設定的程式碼，`git commit` 本來就會執行它們；writer 把它們視為可信任，照常執行，不攔截、不隔離，也不承諾它們不改動範圍外的檔案。這個界線與 Git 本身一致。
 
-Scoped staging 用候選 index 執行 `git add -A -- <paths>`，比對原 index 與候選 index 的範圍外項目。只有比對相同才持 index lock 發布候選結果。Scoped commit 則沿用原生 `git commit -- <paths>`。暫時 hook 目錄只負責派送，透過 `git hook run` 在原始 Git 設定下執行檔案式與設定式 hooks。最後的 `commit-msg` 檢查比對完整及限定路徑的暫時 index diff。差異存在時，列出越界路徑並拒絕提交。Post-commit 的工作樹寫入遵守相同界線，暫存使用獨立 index。
+writer 唯一的防線是提交後的檢查：比對 commit 的檔案清單與 `paths`，有範圍外的檔案就在結果中逐一點名，交給使用者決定。writer 不 amend、不 reset，也不自動復原。
 
 替代方案：只做 `git add -- <paths>` 後直接 `git commit`。範圍外已 staged 的變更會一起被提交，違反「只提交指定範圍」。
 
 替代方案：先 `git stash` 範圍外的變更。多一個會失敗且需要還原的步驟，沒有必要。
 
-一般 pre-commit 失敗後，能修正的範圍內問題先修正，再以同一組路徑重新 stage，重試仍執行 hooks。越界檢查失敗時停止並回報。路徑不存在時 `git add` 會回報錯誤，writer 停止並回報該路徑。
+替代方案（第 1 至 4 輪實作過，已放棄）：以 macOS `sandbox-exec` 隔離工作樹、自行轉送每一種 hook、以候選 index 比對範圍外項目。它只能在 macOS 執行，違反多工具相容要求；而 hooks 與 drivers 執行使用者程式碼的路徑沒有窮盡，每補一條就出現下一條。
+
+pre-commit 失敗時，能修正的範圍內問題先修正，再以同一組路徑重新 stage，重試仍執行 hooks，不使用 `--no-verify`。路徑不存在時 `git add` 會回報錯誤，writer 停止並回報該路徑。
 
 ### 3. 自然語言範圍由執行 skill 的 session 解析
 
@@ -143,13 +147,14 @@ Step 6  回報
 - **結構（自動）**：`tests/test_agents_dir.sh`（agent 定義存在、frontmatter、Codex 安裝結果與 template 相同）、`tests/test_acceptance_bank.sh`（案例格式）。
 - **舊的文字斷言**：因步驟文字改變而失敗的斷言刪除，不改寫。
 - 決策 2 的 git 指令組合在實作前先於暫存 repo 手動驗證一次（範圍外已 staged 的檔案不進 commit、仍保持 staged），結果記在 Work Item。
-- 修正輪加入成功 hook 重新暫存的反例、正常 hooks 和失敗後修正重試，以及分離 fetch／push、同號跨 repo、無法核實目的地的引用驗收。
+- 引用：保留分離 fetch／push、同號跨 repo、無法核實目的地的驗收（r01/F-02 的修正）。
+- 範圍：只驗收 writer 自己的行為與提交後的回報——成功 hook 暫存範圍外檔案時，commit 照常建立且結果點名該檔案。不為 hooks 或 drivers 改動工作樹寫測試。
 
 ## Risks / Trade-offs
 
 - [在 `feature/<名稱>` 分支提交與該 change 無關的檔案時仍帶該 scope] → 呼叫端可傳 `subject` 覆寫標題；這是以簡單規則換掉候選集合邏輯的取捨。
 - [不在 feature 分支又沒傳 `change_id` 時，提交 change 內容不再自動帶 scope] → 「把請求轉成範圍」的表要求指定 change 時同時傳 `change_id`。
-- 有啟用 Git hooks 的 scoped 寫入依賴可啟用 macOS 寫入隔離。無法提供隔離的執行環境會在 hooks 前停止。
+- [hook 或 driver 可能把範圍外的變更帶進 commit，或改動範圍外的檔案] → 這是 repo 自己的程式碼，與一般 `git commit` 相同；writer 提交後點名範圍外的檔案，由使用者處理。
 - [薄殼 agent 多一次讀取 skill 檔案] → 單一來源換來的成本；`repo-pr-agent` 已是同樣做法。
 - [交接迴圈的 runtime 內嵌 `git-commit-writer` 的呼叫方式] → 它只用 `subject`，介面不變；實作時以 `tests/test_agent_handoff.sh all` 確認。
 - [「剛剛修改的範圍」由 session 自行回想，可能漏檔或多檔] → writer 回報 commit 包含的檔案清單，使用者可立即核對。

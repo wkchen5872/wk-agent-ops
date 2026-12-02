@@ -13,7 +13,7 @@ sources:
 # Git Commit Writer
 
 用 `git-commit-writer` 建立一個本機 Conventional Commits commit。從要提交的
-Git worktree 根目錄啟動 agent，先用 `git --no-optional-locks status --short` 確認變更，再呼叫 Skill。
+Git worktree 根目錄啟動 agent，再呼叫 Skill。
 在 Claude Code 可輸入 `/git-commit-writer`，在 Codex 可說「用 git-commit-writer 提交」。
 Claude Code 和 Codex 也可透過 `git-commit-writer-agent` 委派執行。[^commit-skill]
 
@@ -23,24 +23,19 @@ Claude Code 和 Codex 也可透過 `git-commit-writer-agent` 委派執行。[^co
 Skill 將範圍解析為 `paths=docs/`。在 worktree 根目錄，對應的 Git 指令為：
 
 ```bash
-.agents/skills/git-commit-writer/scripts/commit-scoped --stage -- docs/
+GIT_LITERAL_PATHSPECS=1 git add -A -- docs/
 GIT_LITERAL_PATHSPECS=1 git diff --cached -- docs/
-.agents/skills/git-commit-writer/scripts/commit-scoped "<message>" -- docs/
+GIT_LITERAL_PATHSPECS=1 git commit --cleanup=verbatim -m "<message>" -- docs/
+git show --name-only --format= HEAD
 ```
 
-`<message>` 由 Skill 依 diff 產生，包含主旨、內文與署名。`docs/` 外的已暫存
-變更保留在暫存區。用 `git show --name-status --format= HEAD` 核對提交路徑，
-用 `git diff --cached --name-only` 查看仍在暫存區的檔案。Claude Code 可用
-`.claude/skills/git-commit-writer/scripts/commit-scoped`。
+`<message>` 由 Skill 依 diff 產生，包含主旨、內文與署名。Writer 將自己的暫存與
+提交命令限定在 `docs/`。Git hooks 與 `.gitattributes` drivers 依 repo 設定照常
+執行，可能改動其他檔案或讓它們進入 commit。
 
-Helper 以 Git 原本的設定執行檔案式與設定式 hooks。有啟用的 hooks 時，需從可啟用
-macOS `sandbox-exec` 的環境執行。寫入保護允許 hook 修改選取的路徑，並阻止它
-寫入範圍外工作樹。範圍內已有硬連結檔案、或無法啟用工作樹寫入保護時，helper
-會在執行受影響的 Git 操作前停止。
-
-若暫時 index 被 hook 加入範圍外變更，helper 會在建立 commit 前停止，並保留原有
-的範圍外暫存。若是一般 pre-commit 檢查失敗，先修正範圍內的問題，再以同一組路徑
-重新暫存和重試。[^commit-skill]
+提交後，writer 比對實際的檔案清單，逐一點名範圍外已提交的路徑，並保留該 commit
+供你處理。一般 pre-commit 檢查失敗時，先修正範圍內的問題，再用同一組路徑重新
+暫存並重試。[^commit-skill]
 
 也可以指定單一檔案、多個路徑、尚未封存的 Change，或本 session 剛完成的修改。
 當請求的範圍無法解析時，Skill 會詢問。受委派的 agent 會停下並回報呼叫端。

@@ -39,3 +39,16 @@
 
 - [x] 7.1 保護範圍外工作樹，重播 hook 嘗試覆寫既有未暫存內容的有暫存、無暫存兩案。核對檔案位元組、原 index、HEAD、提交範圍，並重跑正常 hooks 與同範圍重試。
 - [x] 7.2 保留設定式 hooks 的原始 Git 設定、參數與退出行為。與原生 Git 比對四類事件，確認設定式 commit-msg 暫存越界時仍拒絕，並比對安裝副本。
+
+## 8. 第 4 輪審查修正
+
+- [x] 8.1 將 scoped status、暫存、cached diff、提交納入同一工作樹保護。重播無 hooks 的三個 clean filter 案例與 textconv 案例，核對檔案位元組、index、HEAD、回傳碼和提交路徑。確認保留 scope 內正規化，重跑 hooks 回歸並核對兩份安裝版。
+
+## 9. 縮小範圍保證（使用者於第 4 輪審查後決定）
+
+取代 6.1、7.1、7.2、8.1 的作法：writer 只對自己 stage 與提交的路徑負責，hooks 與 drivers 視為可信任、照常執行；見 design 決策 2。6.2（引用目的地）保留。
+
+- [x] 9.1 刪除 `scripts/commit-scoped` 與其安裝副本，`SKILL.md` Step 2、5、6 改回 design 決策 2 的原生 Git 指令，並在提交後以 `git show --name-only --format= HEAD` 點名範圍外的檔案。測試要求：`test -e template/common/skills/git-commit-writer/scripts/commit-scoped` 失敗；`grep -rn "sandbox-exec\|commit-scoped" template/ .claude/ .agents/ docs/` 無結果；`bash scripts/skills/install.sh` 後安裝副本與 template 一致。
+- [x] 9.2 `tests/test_git_commit_writer.sh` 只保留 writer 自己的行為：範圍外已 staged 的檔案不進 commit 且保持 staged、範圍內新增與刪除檔案、成功 hook 暫存範圍外檔案時 commit 照常建立；刪除 hook 轉送、設定式 hook、driver 與工作樹隔離的測試。測試要求：先以「成功 hook 暫存範圍外檔案」案例取得 Red（目前的 helper 拒絕提交），改完後 `bash tests/test_git_commit_writer.sh` 通過。
+- [x] 9.3 同步 `docs/skills/git-commit-writer.md` 與 `tests/acceptance/git-commit-writer.md`：移除工作樹隔離與 macOS 限制的說明，寫明 hooks 與 drivers 照常執行、範圍外的檔案會在結果中點名。測試要求：非行為變更；`bash tests/test_acceptance_bank.sh` 與 `bash tests/test_documentation_authoring.sh` 通過。
+- [x] 9.4 在 `handoff-drill` worktree 真實執行「指定目錄」案例一次，並跑專案完整必要檢查。測試要求：自動化不可行的部分在 Work Item 記錄工具、模型與每項檢查結果；`openspec validate simplify-git-commit-writer --strict` 通過。

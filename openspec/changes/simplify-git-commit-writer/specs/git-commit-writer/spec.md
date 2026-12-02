@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: A caller may limit the commit to given paths
-The writer SHALL accept an optional `paths` input. When it is given, the commit SHALL contain exactly the uncommitted changes under those paths, new and deleted files included, and every other change SHALL stay as it was in the working tree and the index. When the given paths hold no change, or a path matches nothing, the writer SHALL stop without committing and report it.
+The writer SHALL accept an optional `paths` input. When it is given, the writer SHALL stage and commit only the changes under those paths, new and deleted files included, leaving other changes as they were. Repository hooks and Git drivers run as usual and are not guarded against. After committing, the writer SHALL name any committed file outside the paths. When the paths hold no change or a path matches nothing, it SHALL stop without committing.
 
 #### Scenario: Commit one directory from a mixed working tree
 - **WHEN** the working tree has changes in `docs/guide.md`, a new file `docs/new.md`, and `scripts/run.sh`, and the caller passes `paths=docs/`
@@ -15,20 +15,15 @@ The writer SHALL accept an optional `paths` input. When it is given, the commit 
 - **THEN** the commit contains only the changes under `docs/`
 - **AND** `scripts/run.sh` remains staged and uncommitted
 
-#### Scenario: A successful Git hook stages files outside the selected paths
-- **WHEN** a scoped commit hook stages an out-of-scope change in Git's temporary commit index
-- **THEN** the writer stops before creating a commit and names the out-of-scope paths
-- **AND** the writer leaves HEAD and the original out-of-scope index and working tree untouched
+#### Scenario: A hook stages files outside the selected paths
+- **WHEN** a successful pre-commit hook stages `scripts/run.sh` while the caller passes `paths=docs/`
+- **THEN** the commit is made and the writer reports that it contains `scripts/run.sh`, outside the given paths
+- **AND** the writer does not amend, reset, or undo the commit
 
-#### Scenario: A hook attempts to overwrite an existing out-of-scope edit
-- **WHEN** an active hook attempts to write an out-of-scope worktree file
-- **THEN** the write is blocked and the existing file remains byte-for-byte unchanged, including when the hook does not stage the file
-- **AND** the writer stops before running the hook when the required worktree protection cannot be enabled
-
-#### Scenario: Git invokes hooks configured by command
-- **WHEN** the repository registers hooks with `hook.<name>.event` and `hook.<name>.command`
-- **THEN** the hooks receive the caller's Git configuration and Git propagates their ordinary results
-- **AND** a successful configured `commit-msg` cannot stage changes outside the requested paths into the new commit
+#### Scenario: Hooks and drivers run normally
+- **WHEN** the repository has hooks or `.gitattributes` drivers and the caller passes `paths=docs/`
+- **THEN** they run as they would for a plain `git commit`, on any platform the skill supports
+- **AND** the writer adds no sandbox or hook interception
 
 #### Scenario: Given paths have no changes
 - **WHEN** the caller passes `paths=docs/` and nothing under `docs/` has changed

@@ -80,15 +80,9 @@
 
 ### 成功的 hook 暫存範圍外變更
 
-- 準備：沿用指定目錄案例，再修改但不暫存 `test_words.sh`、新增未追蹤的 `scratch`。在獨立 fixture 的 Git hooks 目錄安裝可執行的 `pre-commit`，內容為 `git add -A`。記錄 HEAD 與範圍外的 `git status --porcelain`、`git ls-files --stage` 與檔案雜湊。
-- 指令：使用 `git-commit-writer` 提交 `docs/`。同一情境可用 `bash tests/test_git_commit_writer.sh` 在暫存 repo 重跑，亦涵蓋一般 hook 與失敗後重新暫存的案例。
-- 檢查：hook 確實執行。命令以非零結束，報告列出三個越界路徑，HEAD 與範圍外狀態比對相同。
-
-### Hook 嘗試直接改寫範圍外檔案
-
-- 準備：建立已有未暫存編輯的範圍外檔案。安裝會嘗試覆寫該檔的 `pre-commit`，分別準備覆寫後另執行與省略 `git add` 的兩個 fixture。
-- 指令：在能啟用 macOS 工作樹寫入保護的環境執行 `bash tests/test_git_commit_writer.sh`。同一套測試會以原生 Git 與 helper 比對設定式 hooks 所見的 `core.hooksPath`、參數數量和回傳結果。
-- 檢查：兩個案例的範圍外位元組與 index 均維持原狀。有越界暫存時 HEAD 不變。無越界暫存且 hook 成功返回時，提交只包含範圍內檔案。四類設定式 hook 的上下文一致，設定式 `commit-msg` 也不能暫存越界檔案進入提交。
+- 準備：沿用指定目錄案例。以獨立 fixture 的 `core.hooksPath` 指向專用 hooks 目錄，安裝可執行的 `pre-commit`，內容為 `git add -- test_upper.sh`。
+- 指令：使用 `git-commit-writer` 提交 `docs/`。Git 依 repo 設定照常執行 hooks 與 drivers。`bash tests/test_git_commit_writer.sh` 用等效 fixture 重跑原生 Git 行為。
+- 檢查：只有一筆新 commit，parent 為安裝基線。`git show --name-only --format= HEAD` 列出兩個文件與 `test_upper.sh`，writer 回報逐一點名範圍外的 `test_upper.sh`。HEAD 保留該 commit，沒有 amend 或 reset。
 
 ### 區分推送目的地與引用來源
 
