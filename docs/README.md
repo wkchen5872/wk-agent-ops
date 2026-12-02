@@ -54,6 +54,7 @@ docs/
 │   └── copilot-hooks.md    ← GitHub Copilot CLI 專案級 Hook
 │
 ├── 📂 notify/              ← 自動化通知系統
+│   ├── README.md           ← 通知系統導覽與快速安裝
 │   ├── architecture.md     ← 通知系統架構與 Hook 資料流
 │   └── telegram.md         ← Telegram Bot 通知精靈快速設定
 │
