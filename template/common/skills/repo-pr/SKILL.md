@@ -1100,7 +1100,7 @@ authorized flow.
 Keep apart: what was read, what was written and confirmed by readback, what was
 written but unconfirmed, and what failed. Report the PR or comment URL, the
 published head the description refers to, the tool used, the trailer values
-(and why the model was omitted or an override ignored), and anything not yet
+(and why the model was omitted), and anything not yet
 published. After a partial failure, say exactly which targets completed so a
 rerun does not repeat them. A simulated or replayed run is never reported as a
 real write.
@@ -1109,7 +1109,7 @@ real write.
 
 - Read [references/examples.md](references/examples.md) when writing a kind of description or reply you have
   not written in this session, or for a relayed report, a human author, an
-  unknown model, a repository trailer override, or a legacy body: it follows one piece of work from create
+  unknown model, or a legacy body: it follows one piece of work from create
   through review, repair, handoff, and closure.
 - Read [references/approval-records.md](references/approval-records.md) when recording an approval on the PR or looking one up:
   it holds the event layout, discovery, version comparison, and supersession.

@@ -49,3 +49,14 @@ Agent posts SHALL record only the posting agent's own tool and known model, as t
 #### Scenario: Old Author contains removed fields
 - **WHEN** a reader opens an existing record with an Author block, session identifiers, `Posted-By`, or mode and human-account fields
 - **THEN** that record is left as written and none of those fields is copied into new output
+
+### Requirement: Reference examples demonstrate the full publication lifecycle
+Skill references SHALL provide coherent examples of create, update, review, fix, pass and closure with the shared frame. Synthetic identities, revisions and results SHALL be labeled. Examples SHALL cover human authors, an unknown model, local-only records, cancellation and partial failure. They SHALL be the complete examples for their own skill and SHALL agree with the frame that skill holds, without depending on a separate format document.
+
+#### Scenario: Full PR lifecycle
+- **WHEN** a reader follows the PR reference through repair and closure
+- **THEN** Finding IDs, versions, trailers and Next actions remain consistent across rounds
+
+#### Scenario: Human and unknown metadata
+- **WHEN** a human posts directly or the model is unknown
+- **THEN** the human example carries no trailer and the Agent example omits the model line

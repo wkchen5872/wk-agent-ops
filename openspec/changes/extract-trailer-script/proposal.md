@@ -41,7 +41,8 @@
 - `openspec-commit`: commit 步驟不再解析或傳遞工具與 model；移除 coordinator 的署名解析需求。
 - `github-pr`: 委派的 PR 操作記錄執行貼文的 agent；`create` 的 commit 不再有覆寫與 `Committed-By`。
 - `github-issue`: 委派的 Issue 操作記錄執行貼文的 agent。
-- `github-change-handoff`: 貼文的來源紀錄由「root session 的 model」改為「貼文 agent 的 model」。
+- `github-change-handoff`: 貼文的來源紀錄由「root session 的 model」改為「貼文 agent 的 model」，範例依腳本署名。
+- `agent-handoff-records`: 角色的 PR 回覆使用腳本產生的署名，忽略既有的覆寫檔。
 
 ## Impact
 

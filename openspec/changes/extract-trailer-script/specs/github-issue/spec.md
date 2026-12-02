@@ -46,6 +46,34 @@ A dedicated Issue agent named `repo-issue-agent` SHALL be available for Claude C
 - **WHEN** a session delegates an authorized release without supplying a tool or model
 - **THEN** the Issue agent posts the release summary with its own trailer and follows the release operation's existing readback and assignee rules
 
+## MODIFIED Requirements
+
+### Requirement: Issue entry holds its own format and write checks
+The repo-issue skill and its own files SHALL contain everything needed to create, update, close, triage, claim, release, and link an Issue and to list the takeable ones: the content frame, trailer rules, association and duplicate checks, queue rules, the target resolver, the tool order and one reference per supported tool, target and authorization checks, explicit account restrictions, and write confirmation. No operation MUST require the workflow handoff document or another skill's files.
+
+#### Scenario: Only the Issue skill is available
+- **WHEN** an agent has the repo-issue skill and its references but not the workflow handoff document
+- **THEN** it can complete an authorized create, update, or close with the frame, trailer, checks, and write confirmation this capability defines
+- **AND** it does not stop to look for an external format document
+
+#### Scenario: A special case needs a complete example
+- **WHEN** the post involves a human author or an unknown model
+- **THEN** the skill states that its examples reference is to be read for that case
+- **AND** the reference is one of the skill's own files
+
+#### Scenario: Legacy Issue is updated
+- **WHEN** an Issue written in an earlier format is updated
+- **THEN** the skill appends a comment in the current format without rewriting the body
+
+#### Scenario: The tool reference is read once the tool is chosen
+- **WHEN** the skill has selected its tool for an operation
+- **THEN** it reads the reference for that tool, which is one of the skill's own files, and no reference for another tool
+
+#### Scenario: Queue operation with only the Issue skill
+- **WHEN** an agent has the repo-issue skill and its references but not the workflow handoff document
+- **THEN** it can list the takeable Issues and complete an authorized claim, release, triage, or dependency write
+- **AND** each action the skill names for those operations has a section in the selected tool's reference
+
 ## REMOVED Requirements
 
 ### Requirement: Delegated Issue operations keep the caller's identity

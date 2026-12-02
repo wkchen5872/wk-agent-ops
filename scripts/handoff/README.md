@@ -61,7 +61,7 @@ each repository's project installer.
 |---|---|---|---|---|
 | new | new | yes | Posts end with the attribution trailer | — |
 | old | old | yes (not upgraded yet) | Posts keep the old Author block | — |
-| new | old | no | Old prompts tell roles to run `handoff-author` and pass `author_file`, which the new agents no longer accept and fresh installs no longer ship. A delegated PR reply can be refused for a missing `tool`, so the round posts no reply and the loop stops at `blocked` | `bash scripts/handoff/install.sh`, then restart the round |
+| new | old | no | Old prompts can direct roles to the retired `handoff-author` script or use the former PR skill name. If the referenced entry is unavailable, the round may stop at `blocked` before posting its PR reply. The current `repo-pr-agent` takes the operation, target and content, and generates its own attribution | `bash scripts/handoff/install.sh`, then restart the round |
 | old | new | no | New prompts no longer mention the script; roles write the old Author block from the old skills, with nothing to copy the Session IDs | Rerun `bash scripts/skills/install.sh` in that repository |
 | either layer upgraded while a loop runs | — | no | Prompts already sent do not change; later posts may use either format and delegated replies may be refused | Finish or `handoff-cleanup` the loop, upgrade, restart it |
 

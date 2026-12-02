@@ -1159,13 +1159,13 @@ told apart, so it is a failed write. Neither is resent through another tool;
 Say what now exists remotely (Issue, comment, or Closure URL, and the read-back
 state and reason after close), what was read but not changed, and what is still
 open — for example a source that is still local-only, an omitted
-`AI-Assisted-By`, or a trailer override that was ignored and why. When one step
-succeeded and a later one failed, report both. A simulated or replayed run is
+`AI-Assisted-By` and why. When one step succeeded and a later one failed,
+report both. A simulated or replayed run is
 never reported as a real write.
 
 ## References
 
 - Read [references/examples.md](references/examples.md) when writing a kind of body or comment you have not
   written in this session, or for a human author, an unknown model, a
-  repository trailer override, a relayed report, or a legacy Issue: it follows one piece of work from create
+  relayed report, or a legacy Issue: it follows one piece of work from create
   through progress, a handover summary, and closure.
