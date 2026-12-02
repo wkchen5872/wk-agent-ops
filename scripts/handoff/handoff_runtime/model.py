@@ -37,6 +37,11 @@ class Role(enum.Enum):
         """The role's own section in loop.yaml."""
         return {"implement": "implementer", "review": "reviewer", "finish": "finish"}[self.value]
 
+    @classmethod
+    def of_key(cls, key: str) -> Role:
+        """The role whose loop.yaml section is key (implementer, reviewer, finish)."""
+        return next(r for r in cls if r.loop_key == key)
+
     @property
     def template_section(self) -> str:
         """The section loop.yaml keeps the role's template in (roles.yaml uses the role name itself)."""

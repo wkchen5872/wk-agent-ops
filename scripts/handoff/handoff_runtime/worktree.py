@@ -1,6 +1,7 @@
 """Where a loop's directories and worktrees are, and removing a loop worktree."""
 from __future__ import annotations
 
+import glob
 import os
 import re
 import sys
@@ -22,6 +23,22 @@ def loop_dirs(d: str) -> List[str]:
         if wt and os.path.isdir(wt + "/.agent-handoff/" + change) and wt + "/.agent-handoff/" + change not in out:
             out.append(wt + "/.agent-handoff/" + change)
     return out
+
+
+def loop_set(d: str, key: str, value: str) -> bool:
+    """Write a key to every copy of loop.yaml this loop has; False when any could not be written (the others still are).
+    The list is read in full first: writing while loop_dirs still reads loop.yaml would race."""
+    ok = True
+    for x in loop_dirs(d):
+        try:
+            kvfile.write_key(x + "/loop.yaml", key, value)
+        except OSError:
+            ok = False
+    return ok
+
+
+def has_finish_record(d: str) -> bool:
+    return any(glob.glob(glob.escape(x) + "/[0-9][0-9]-finish.yaml") for x in loop_dirs(d))
 
 
 def _newest_in(d: str) -> Optional[str]:

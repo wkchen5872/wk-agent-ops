@@ -8,7 +8,7 @@ import shutil
 import sys
 from typing import List
 
-from .. import HandoffError, git, harness, kvfile, worktree
+from .. import HandoffError, git, harness, kvfile, os_error_text, worktree
 from ..hosts import HOSTS, herdr, herdr_app
 from ..model import Role, RoleTemplate
 
@@ -29,9 +29,26 @@ def _worktree_of(d: str) -> str:
     return os.path.realpath(os.path.dirname(os.path.dirname(d)))
 
 
+# The archive steps ran mkdir -p and cp, which say why they failed before the command's own error; so do these.
+def _makedirs(d: str) -> None:
+    try:
+        os.makedirs(d, exist_ok=True)
+    except OSError as e:
+        print(os_error_text("mkdir", e), file=sys.stderr)
+        raise
+
+
+def _copy(copy, src: str, dst: str) -> None:
+    try:
+        copy(src, dst)
+    except OSError as e:
+        print(os_error_text("cp", e), file=sys.stderr)
+        raise
+
+
 def _copy_tree(src: str, dst: str) -> None:
     """cp -R src/. dst/: merge src's contents into dst, copying symlinks as symlinks."""
-    shutil.copytree(src, dst, symlinks=True, dirs_exist_ok=True)
+    _copy(lambda s, d: shutil.copytree(s, d, symlinks=True, dirs_exist_ok=True), src, dst)
 
 
 def main(args: List[str]) -> int:
@@ -166,6 +183,7 @@ def main(args: List[str]) -> int:
         wt = _worktree_of(x)
         to = arc + "/" + os.path.basename(wt)
         try:
+            _makedirs(to)
             _copy_tree(x, to)
         except OSError:
             raise HandoffError("could not archive %s; nothing was removed" % x)
@@ -174,13 +192,14 @@ def main(args: List[str]) -> int:
             if not r or not os.path.isfile(wt + "/" + r):
                 continue
             try:
-                os.makedirs(os.path.dirname(to + "/" + r), exist_ok=True)
-                shutil.copy(wt + "/" + r, to + "/" + r)
+                _makedirs(os.path.dirname(to + "/" + r))
+                _copy(shutil.copy, wt + "/" + r, to + "/" + r)
             except OSError:
                 raise HandoffError("could not archive %s/%s; nothing was removed" % (wt, r))
     for w in wis:
         to = "%s/%s/work-items" % (arc, os.path.basename(w[:w.rfind("/work-items/")]))
         try:
+            _makedirs(to)
             _copy_tree(w, to + "/" + os.path.basename(w))
         except OSError:
             raise HandoffError("could not archive %s; nothing was removed" % w)

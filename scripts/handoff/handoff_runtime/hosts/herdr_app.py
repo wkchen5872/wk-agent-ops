@@ -6,10 +6,17 @@ import sys
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
-from .. import kvfile, proc
-from ..jsonvalues import alt_empty, items, jq_text, json_values, raw_field
+import json
+import os
+
+from .. import HandoffError, kvfile, proc
+from ..harness import argv
+from ..jsonvalues import alt_empty, items, jq_text, json_values, raw, raw_field
 from ..kvfile import KV
-from ..model import RoleTemplate, check_line
+from ..model import Role, RoleTemplate, check_line
+from ..worktree import loop_set
+from . import delivery
+from .delivery import Delivery, Failed, Status
 
 
 def _core_version(answer: str) -> str:
@@ -190,3 +197,186 @@ def close(loop_dir: str, role: str, session: str) -> bool:
         if not (_close_tab(kv, role, tab, ls) if t.startswith("tab") else _close_space(t.split(" ", 1)[1])):
             return False
     return all(_rm(x) for x in kv.value(role + ".session").split() + kv.value(role + ".happ_stale_terms").split())
+
+
+def _hc(*args: str):
+    return proc.run(["hc"] + list(args), merge_stderr=True)
+
+
+def _last(answer: str) -> Any:
+    """The value jq -e decides on (the last one), or None when jq would fail on the answer."""
+    values, ok = json_values(answer)
+    return values[-1] if ok and values else None
+
+
+def _runs(answer: str, harness: str) -> bool:
+    """The terminal is live and its foreground program is that harness (a Node CLI such as pi shows as node with the
+    script next). The status report is not evidence: hc keeps an agent's last status when a nested shell takes over."""
+    v = _last(answer)
+    if not isinstance(v, dict) or v.get("state") != "live":
+        return False
+    fg = v.get("foreground")
+    if fg is not None and not isinstance(fg, dict):
+        return False
+    fg = fg or {}
+    if alt_empty(fg.get("name")) == harness and isinstance(fg.get("name"), str):
+        return True
+    args = fg.get("argv")
+    args = [] if args is None or args is False else args
+    return isinstance(args, list) and any(isinstance(a, str) and a.split("/")[-1] == harness for a in args[0:2])
+
+
+def _started(answer: str) -> bool:
+    """.status.state == "working" or (.turn // 0) > 0: the agent took its task."""
+    v = _last(answer)
+    if not isinstance(v, dict):
+        return False
+    st = v.get("status")
+    if isinstance(st, dict) and st.get("state") == "working":
+        return True
+    turn = v.get("turn")
+    turn = 0 if turn is None or turn is False else turn
+    # jq orders values by type first: anything after numbers (strings, arrays, objects) is greater than 0.
+    return turn is not True and (isinstance(turn, (str, list, dict)) or turn > 0)
+
+
+def _dialog(role: str, term: str, answer: str) -> str:
+    """Where the user finds a role that waits on a dialog."""
+    w, kind = raw_field(answer, "labels", "where"), raw_field(answer, "status", "kind")
+    if " / " in w:
+        w = 'space "%s", tab "%s"' % tuple(w.rsplit(" / ", 1))
+    return "%s waits on a %sdialog in the Herdr app, %s (terminal %s); answer it there" % (
+        role, kind + " " if kind else "", w or "an unknown tab", term)
+
+
+def _space_for(kv: KV, role: str, wt: str) -> Optional[str]:
+    """A space the loop opened for another role in the same worktree."""
+    if not os.path.isdir(wt):
+        return None
+    want = os.path.realpath(wt)
+    for r in ("implementer", "reviewer", "finish"):
+        w, sp = kv.value(r + ".worktree"), kv.value(r + ".happ_space")
+        if r == role or not (w and sp and os.path.isdir(w) and os.path.realpath(w) == want):
+            continue
+        if (" %s " % sp) in (" %s " % kv.value("herdr_app.spaces")):
+            return sp
+    return None
+
+
+def _append(loop_dir: str, key: str, value: str) -> None:
+    """Add value to the space-separated list at key in every loop.yaml."""
+    cur = kvfile.load(loop_dir + "/loop.yaml").value(key)
+    if not loop_set(loop_dir, key, (cur + " " if cur else "") + value):
+        raise Failed("")
+
+
+def open(loop_dir: str, role: str, wt: str, name: str, prompt: str, t: RoleTemplate) -> Delivery:
+    """Open the role in the app with the prompt as its task, then wait for the agent to start on it. A tab left waiting
+    on a dialog by an earlier attempt (<role>.pending_prompt) is only checked again: its task is still with the app."""
+    loop = loop_dir + "/loop.yaml"
+    kv = kvfile.load(loop)
+    term = kv.value(role + ".session")
+    try:
+        refused = delivery.guard(loop_dir, role, term)
+        if refused:
+            raise Failed(refused)
+        reopen = True
+        if term and kv.value(role + ".pending_prompt") == "true":
+            # A new tab only when hc says the waiting one is gone; an unknown answer keeps it and its task.
+            r = _hc("get", "--json", term)
+            if r.returncode == 0:
+                reopen = raw_field(r.stdout, "state") == "finished"
+            else:
+                kind = raw_field(r.stdout, "error", "kind")
+                if kind != "not_found":
+                    raise Failed("herdr-core could not say whether terminal %s still waits for the %s's first prompt (%s); "
+                                 "nothing was opened" % (term, role, kind or "no answer"))
+        if reopen:
+            try:
+                command = json.dumps(argv(t, name), separators=(",", ":"), ensure_ascii=False)
+            except HandoffError as e:
+                raise Failed(str(e))
+            # A tab and terminal the role had before stay the loop's, so cleanup still closes and removes them.
+            if kv.value(role + ".happ_tab"):
+                _append(loop_dir, role + ".happ_stale_tabs", kv.value(role + ".happ_tab"))
+                if term:
+                    _append(loop_dir, role + ".happ_stale_terms", term)
+            sp = _space_for(kvfile.load(loop), role, wt)
+            if sp:
+                out, ok = _do("tab.new", "--space", sp, "--name", name, "--argv", command, "--task", prompt, "--focus", "false")
+                if not ok:
+                    raise Failed("the Herdr app could not open a tab in space %s: %s" % (sp, _last_line(out)))
+            else:
+                kv = kvfile.load(loop)
+                label = kv.value("change") + ("" if wt == kv.value("implementer.worktree") else " " + Role.of_key(role).value)
+                out, ok = _do("space.new", "--name", label, "--folder", wt, "--tab", name, "--argv", command, "--task", prompt,
+                              "--focus", "false")
+                if not ok:
+                    raise Failed("the Herdr app could not open a space for %s: %s (is the Herdr app open?)" % (wt, _last_line(out)))
+                if raw_field(out, "space"):
+                    _append(loop_dir, "herdr_app.spaces", raw_field(out, "space"))
+            term = raw_field(out, "terminal")
+            if not term:
+                raise Failed("the Herdr app did not say which terminal it opened: " + out)
+            if not (loop_set(loop_dir, role + ".happ_space", raw_field(out, "space"))
+                    and loop_set(loop_dir, role + ".happ_tab", raw_field(out, "tab"))
+                    and loop_set(loop_dir, role + ".session", term) and loop_set(loop_dir, role + ".pending_prompt", "true")):
+                raise Failed("")
+        # A new terminal starts at turn 0; working, or any finished turn, means the agent took the task.
+        waited = 0
+        while True:
+            r = _hc("get", "--json", term)
+            if r.returncode == 0:
+                if raw_field(r.stdout, "status", "state") == "blocked":
+                    raise Failed(_dialog(role, term, r.stdout))
+                if _started(r.stdout):
+                    loop_set(loop_dir, role + ".pending_prompt", "")
+                    return Delivery(Status.CONFIRMED, term)
+            if waited >= delivery.create_wait():
+                break
+            time.sleep(1)
+            waited += 1
+    except Failed as e:
+        return Delivery(Status.FAILED, reason=str(e))
+    loop_set(loop_dir, role + ".pending_prompt", "")
+    code = "no turn started within %ds" % delivery.create_wait()
+    return Delivery(Status.UNCONFIRMED, term, delivery.keep(loop_dir, role, term, prompt, code))
+
+
+def exists(loop_dir: str, role: str, term: str) -> bool:
+    """The terminal is live and runs the role's harness."""
+    r = _hc("get", "--json", term)
+    return r.returncode == 0 and _runs(r.stdout, kvfile.load(loop_dir + "/loop.yaml").value(
+        Role.of_key(role).template_section + ".harness"))
+
+
+def message(loop_dir: str, role: str, term: str, text: str) -> Delivery:
+    """Send only to the role's own idle agent."""
+    refused = delivery.guard(loop_dir, role, term)
+    if refused:
+        return Delivery(Status.FAILED, reason=refused)
+    kv = kvfile.load(loop_dir + "/loop.yaml")
+    answer = _hc("get", "--json", term).stdout
+    if not _runs(answer, kv.value(Role.of_key(role).template_section + ".harness")):
+        return Delivery(Status.FAILED, reason="terminal %s no longer runs the %s's agent (Herdr app tab %s); nothing was sent"
+                        % (term, role, kv.value(role + ".happ_tab")))
+    st = raw_field(answer, "status", "state")
+    # Only a reported idle or done is idle: an agent that reports no status cannot be checked.
+    if st == "blocked":
+        return Delivery(Status.FAILED, reason=_dialog(role, term, answer))
+    if st not in ("idle", "done"):
+        return Delivery(Status.FAILED, reason="the %s's agent in terminal %s is %s, not idle or done; nothing was sent"
+                        % (role, term, st or "not reporting its status"))
+    r = _hc("send", "--json", "--", term, text)
+    if r.returncode == 0:
+        if raw(r.stdout, "started") == "true":
+            return Delivery(Status.CONFIRMED)
+        code = "started: " + raw(r.stdout, "started")
+    else:
+        kind = raw_field(r.stdout, "error", "kind")
+        if kind == "blocked":
+            return Delivery(Status.FAILED, reason=_dialog(role, term, _hc("get", "--json", term).stdout))
+        if kind in ("not_found", "finished", "unavailable", "status_mismatch", "invalid_params", "machine_unknown"):
+            return Delivery(Status.FAILED, reason="hc send to terminal %s failed: %s; nothing was sent" % (term, kind))
+        code = kind or "no answer"
+    return Delivery(Status.UNCONFIRMED, reason=delivery.keep(loop_dir, role, term, text, code))

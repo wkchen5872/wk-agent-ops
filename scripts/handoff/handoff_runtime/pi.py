@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import glob
+import json
 import os
 import re
 import shutil
 from typing import TYPE_CHECKING, Optional, Tuple
 
-from . import HandoffError, git, kvfile, proc
+from . import HandoffError, git, kvfile, os_error_text, proc
 from .jsonvalues import alt_empty, jq_text, json_values
 from .model import loop_key_of
 
@@ -145,6 +146,85 @@ def settings(provider: str, model: str, effort: str) -> dict:
     return {"defaultProvider": provider, "defaultModel": model, "defaultThinkingLevel": effort}
 
 
+def _holds(f: str, want: dict) -> bool:
+    """f holds exactly the JSON value want (jq -cS . f compared with it)."""
+    try:
+        with open(f, encoding="utf-8", errors="surrogateescape") as fh:
+            values, ok = json_values(fh.read())
+    except OSError:
+        return False
+    return ok and values == [want]
+
+
+def write_settings(wt: str, provider: str, model: str, effort: str) -> None:
+    """Write the role's .pi/settings.json in wt, ignored through info/exclude. Identical content is reused (a retry);
+    a different or tracked file is refused and left alone (HandoffError says why)."""
+    f, want = wt + "/.pi/settings.json", settings(provider, model, effort)
+    if git.tracked(wt, ".pi/settings.json"):
+        raise HandoffError("%s is tracked by Git; a Pi role cannot use this worktree" % f)
+    if os.path.exists(f) and not _holds(f, want):
+        raise HandoffError("%s already exists with other settings; remove it or give the Pi role another worktree" % f)
+    r = proc.run(["git", "-C", wt, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude"])
+    if r.returncode != 0:
+        raise HandoffError("%s is not a Git worktree" % wt)
+    ex = r.stdout.rstrip("\n")
+    try:
+        os.makedirs(os.path.dirname(ex), exist_ok=True)
+        try:
+            with open(ex, encoding="utf-8", errors="surrogateescape") as fh:
+                text = fh.read()
+        except FileNotFoundError:
+            text = ""
+        if "/.pi/settings.json" not in text.split("\n"):
+            with open(ex, "a", encoding="utf-8", errors="surrogateescape") as fh:
+                fh.write(("\n" if text and not text.endswith("\n") else "") + "/.pi/settings.json\n")
+        if not os.path.exists(f):
+            os.makedirs(wt + "/.pi", exist_ok=True)
+            with open(f, "w", encoding="utf-8") as fh:
+                fh.write(json.dumps(want, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n")
+    except OSError as e:
+        raise HandoffError(os_error_text("mkdir", e))
+
+
+def prepare(t: RoleTemplate, wt: str) -> Optional[str]:
+    """write_settings for the role; returns the file when it created it, so the loop owns it."""
+    f = wt + "/.pi/settings.json"
+    existed = os.path.exists(f)
+    write_settings(wt, t.provider, t.model, t.effort)
+    return None if existed else f
+
+
+def ready(t: RoleTemplate, role: str, main: str) -> None:
+    """Everything a Pi role needs before it opens: its trigger, the user's trust in the repository, the model and the
+    credential (HandoffError says what failed)."""
+    if not os.path.isfile(extension()):
+        raise HandoffError("%s: the Pi handoff trigger %s is not installed; run scripts/handoff/install.sh" % (role, extension()))
+    if not repo_trusted(main):
+        raise HandoffError("%s: Pi does not trust %s yet; open Pi in that directory and run /trust" % (role, main))
+    verify(role, t.provider, t.model, t.effort, t.billing)
+
+
+def worktree_ready(wt: str, main: str) -> bool:
+    """The main worktree is trusted by the user (ready checks it); any other worktree must pass the trigger's rule, or
+    the session would wait at Pi's prompt."""
+    w, m = _physical(wt), _physical(main)
+    return w is not None and m is not None and (w == m or trusts_worktree(w))
+
+
+def record_check(loop: kvfile.KV, sec: str, rec: kvfile.KV) -> Optional[str]:
+    """Each way a record of a Pi role differs from the template section sec it answers to; None when it matches."""
+    if rec.value("agent.harness") != "pi":
+        return "交件單沒有 Pi 的 agent 區塊"
+    out = []
+    for k in ("provider", "model", "effort", "billing"):
+        want, got = loop.value(sec + "." + k), rec.value("agent." + k) or "unknown"
+        if got != want:
+            out.append("%s 範本為 %s、實際為 %s" % (k, want, got))
+    if rec.value("agent.session") in ("", "unknown"):
+        out.append("session 為 unknown")
+    return "；".join(out) or None
+
+
 def settings_owned(loop: kvfile.KV, sec: str, worktree: str) -> Optional[str]:
     """worktree's .pi/settings.json when loop.yaml records it as written for the role of template section sec and it
     still holds what the loop wrote; a file that existed before the loop is never recorded."""
@@ -153,10 +233,5 @@ def settings_owned(loop: kvfile.KV, sec: str, worktree: str) -> Optional[str]:
         return None
     if not os.path.isfile(f) or git.tracked(worktree, ".pi/settings.json"):
         return None
-    try:
-        with open(f, encoding="utf-8", errors="surrogateescape") as fh:
-            values, ok = json_values(fh.read())
-    except OSError:
-        return None
     want = settings(loop.value(sec + ".provider"), loop.value(sec + ".model"), loop.value(sec + ".effort"))
-    return f if ok and values == [want] else None
+    return f if _holds(f, want) else None

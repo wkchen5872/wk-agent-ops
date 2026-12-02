@@ -1,15 +1,23 @@
-"""The herdr host (the herdr terminal UI)."""
+"""The herdr host (the herdr terminal UI). A role is identified by its pane ID (<role>.session) and, once herdr reports
+it, the agent's native session ID (<role>.native_session). Every call names the role's herdr session explicitly."""
 from __future__ import annotations
 
+import hashlib
 import os
+import random
 import shutil
 import sys
-from typing import Dict, List, Optional
+import time
+from typing import Dict, List, Optional, Tuple
 
-from .. import kvfile, proc
-from ..jsonvalues import json_values, raw_field
+from .. import HandoffError, git, kvfile, proc
+from ..harness import argv
+from ..jsonvalues import alt_empty, items, json_values, raw, raw_field
 from ..kvfile import KV
-from ..model import RoleTemplate, check_line, loop_key_of, role_of
+from ..model import Role, RoleTemplate, check_line, loop_key_of, role_of
+from ..worktree import loop_set
+from . import delivery
+from .delivery import Delivery, Failed, Status
 
 
 def session_choice(kv: KV) -> str:
@@ -92,3 +100,205 @@ def close(loop_dir: str, role: str, session: str) -> bool:
         return True
     print("herdr could not close %s: %s" % (t, code or "no answer"), file=sys.stderr)
     return False
+
+
+def _session(kv: KV, role: str) -> str:
+    """The herdr session of a role of an open loop."""
+    return kv.value(role + ".herdr_session") or "default"
+
+
+def _code(out: str) -> str:
+    return raw_field(out, "error", "code")
+
+
+def _main_workspace(hs: str, main: str) -> str:
+    """The repository's workspace, opened when herdr has none."""
+    paths = (main, os.path.realpath(main))
+    r = _call(hs, "workspace", "list")
+    if r.returncode != 0:
+        raise Failed("herdr workspace list failed: " + _code(r.stdout))
+    found = ""
+    for v in json_values(r.stdout)[0]:
+        ws = v.get("result") if isinstance(v, dict) else None
+        ws = ws.get("workspaces") if isinstance(ws, dict) else None
+        if not isinstance(ws, (list, dict)):
+            break
+        match = [w for w in items(ws) if isinstance(w, dict) and isinstance(w.get("worktree"), dict)
+                 and w["worktree"].get("checkout_path") in paths]
+        if match and alt_empty(match[0].get("workspace_id")):
+            found = alt_empty(match[0].get("workspace_id"))
+    if found:
+        return found
+    r = _call(hs, "workspace", "create", "--cwd", main, "--label", os.path.basename(main), "--no-focus")
+    if r.returncode != 0:
+        raise Failed("herdr could not open a workspace for %s: %s" % (main, _code(r.stdout)))
+    return raw(r.stdout, "result", "workspace", "workspace_id")
+
+
+def _place(loop_dir: str, role: str, hs: str, wt: str, name: str) -> str:
+    """A pane for the role, in its own tab named name, under the repository workspace. Records the pane, the tab and
+    any workspace it opened; returns the pane."""
+    main = git.main_worktree(wt) or ""
+    mws = _main_workspace(hs, main)
+    if os.path.realpath(wt) == os.path.realpath(main):
+        r = _call(hs, "tab", "create", "--workspace", mws, "--cwd", wt, "--label", name, "--no-focus")
+        if r.returncode != 0:
+            raise Failed("herdr could not open a tab in %s: %s" % (mws, _code(r.stdout)))
+    else:
+        # --label also renames an open workspace, so a role sharing the implementer's worktree keeps its label.
+        kv = kvfile.load(loop_dir + "/loop.yaml")
+        label = kv.value("change") + ("" if wt == kv.value("implementer.worktree") else " " + role)
+        r = _call(hs, "worktree", "open", "--workspace", mws, "--path", wt, "--label", label, "--no-focus")
+        if r.returncode != 0:
+            raise Failed("herdr could not open a workspace for %s: %s" % (wt, _code(r.stdout)))
+        ws = raw(r.stdout, "result", "workspace", "workspace_id")
+        if raw(r.stdout, "result", "already_open") == "false":
+            # A workspace this loop opened: its root pane holds the first role, and cleanup closes it.
+            cur = kvfile.load(loop_dir + "/loop.yaml").value("herdr.workspaces")
+            if not loop_set(loop_dir, "herdr.workspaces", (cur + " " if cur else "") + ws):
+                raise Failed("")
+            _call(hs, "tab", "rename", raw(r.stdout, "result", "tab", "tab_id"), name)
+        else:
+            r = _call(hs, "tab", "create", "--workspace", ws, "--cwd", wt, "--label", name, "--no-focus")
+            if r.returncode != 0:
+                raise Failed("herdr could not open a tab in %s: %s" % (ws, _code(r.stdout)))
+    tab, pane = raw(r.stdout, "result", "tab", "tab_id"), raw(r.stdout, "result", "root_pane", "pane_id")
+    if not (loop_set(loop_dir, role + ".herdr_tab", tab) and loop_set(loop_dir, role + ".session", pane)):
+        raise Failed("")
+    return pane
+
+
+def _agent_get(hs: str, pane: str, harness: str) -> Optional[str]:
+    """herdr's answer about the pane's agent when the pane runs that harness."""
+    r = _call(hs, "agent", "get", pane)
+    if r.returncode != 0 or raw_field(r.stdout, "result", "agent", "agent") != harness:
+        return None
+    return r.stdout.rstrip("\n")
+
+
+def _dialog(loop_dir: str, role: str, pane: str) -> str:
+    """Where the user finds a role that waits on a dialog. Asks herdr where the pane is now, so a reused pane the loop
+    did not open is named correctly too."""
+    kv = kvfile.load(loop_dir + "/loop.yaml")
+    hs = _session(kv, role)
+    tab = raw_field(_call(hs, "pane", "get", pane).stdout, "result", "pane", "tab_id") or kv.value(role + ".herdr_tab")
+    ws = tab.split(":", 1)[0]
+    tl = raw_field(_call(hs, "tab", "get", tab).stdout, "result", "tab", "label")
+    wl = raw_field(_call(hs, "workspace", "get", ws).stdout, "result", "workspace", "label")
+    return "%s waits on a dialog in herdr workspace %s%s, tab %s%s, pane %s; answer it there" % (
+        role, ws or "unknown", ' ("%s")' % wl if wl else "", tab or "unknown", ' ("%s")' % tl if tl else "", pane)
+
+
+def _prompt(hs: str, pane: str, text: str) -> Tuple[int, str]:
+    """Submit and wait only until the agent starts working (or stops at a dialog), not for the whole turn. An agent
+    that was still starting can swallow the Enter and leave the text in its composer (agent_prompt_stalled): Enter is
+    sent once more, never the text. (0, "") when the agent took it; (1, why) when herdr says nothing was sent; (2, why)
+    when the result is unknown (a timeout, or still no activity after the extra Enter)."""
+    until = ["--until", "working", "--until", "blocked", "--timeout", os.environ.get("HANDOFF_SUBMIT_TIMEOUT_MS") or "15000"]
+    r = _call(hs, "agent", "prompt", pane, text, "--wait", *until)
+    if r.returncode == 0:
+        return 0, ""
+    code = _code(r.stdout)
+    if code in ("agent_blocked", "agent_not_found", "pane_not_found", "server_not_running"):
+        return 1, code
+    if r.returncode == 2:  # a command-line error sends nothing
+        return 1, "usage error"
+    if code == "agent_prompt_stalled":
+        if _call(hs, "agent", "send-keys", pane, "enter").returncode == 0 and _call(hs, "agent", "wait", pane, *until).returncode == 0:
+            return 0, ""
+        code = "agent_prompt_stalled, still idle after one more Enter"
+    return 2, code
+
+
+def _native_wait() -> int:
+    try:
+        return int(os.environ.get("HANDOFF_NATIVE_WAIT") or 5)
+    except ValueError:
+        return 0
+
+
+def open(loop_dir: str, role: str, wt: str, name: str, prompt: str, t: RoleTemplate) -> Delivery:
+    """Start the template's agent in the role's pane, then send the prompt. A pane left by an attempt that stopped at a
+    dialog (<role>.pending_prompt) is reused: only what is missing is done again."""
+    kv = kvfile.load(loop_dir + "/loop.yaml")
+    hs, pane = _session(kv, role), kv.value(role + ".session")
+    try:
+        refused = delivery.guard(loop_dir, role, pane)
+        if refused:
+            raise Failed(refused)
+        fresh = False
+        if not pane or kv.value(role + ".pending_prompt") != "true":
+            pane = _place(loop_dir, role, hs, wt, name)
+            loop_set(loop_dir, role + ".pending_prompt", "true")
+            fresh = True
+        if fresh or _agent_get(hs, pane, t.harness) is None:
+            # herdr starts the program itself (--kind), so only the arguments after it.
+            try:
+                args = argv(t, name)[1:]
+            except HandoffError as e:
+                raise Failed(str(e))
+            # herdr agent names must match [a-z][a-z0-9_-]{0,31}; they are labels only, the pane identifies the role.
+            aname = {"implementer": "impl", "reviewer": "review"}.get(role, role) + "-" + hashlib.sha1(
+                ("%s%d%d" % (pane, os.getpid(), random.randint(0, 32767))).encode()).hexdigest()[:6]
+            waited = 0
+            while True:
+                r = _call(hs, "agent", "start", aname, "--kind", t.harness, "--pane", pane, "--", *args)
+                if r.returncode == 0:
+                    break
+                code = _code(r.stdout)
+                if code == "agent_pane_busy" and waited < delivery.create_wait():
+                    time.sleep(1)
+                    waited += 1
+                    continue
+                raise Failed(_dialog(loop_dir, role, pane) if code == "agent_not_ready"
+                             else "herdr agent start failed in pane %s: %s" % (pane, code or "no answer"))
+        rc, code = _prompt(hs, pane, prompt)
+        if rc == 1:
+            raise Failed(_dialog(loop_dir, role, pane) if code == "agent_blocked"
+                         else "herdr agent prompt failed in pane %s: %s" % (pane, code))
+    except Failed as e:
+        return Delivery(Status.FAILED, reason=str(e))
+    loop_set(loop_dir, role + ".pending_prompt", "")
+    if rc == 2:
+        return Delivery(Status.UNCONFIRMED, pane, delivery.keep(loop_dir, role, pane, prompt, code))
+    # The native session ID arrives through herdr's integration hook, a little later.
+    for waited in range(_native_wait() + 1):
+        native = raw_field(_call(hs, "agent", "get", pane).stdout, "result", "agent", "agent_session", "value")
+        if native:
+            loop_set(loop_dir, role + ".native_session", native)
+            break
+        if waited < _native_wait():
+            time.sleep(1)
+    return Delivery(Status.CONFIRMED, pane)
+
+
+def exists(loop_dir: str, role: str, pane: str) -> bool:
+    """The pane still runs the role's agent: the same harness and, when recorded, the same native session. A native ID
+    first seen here is recorded."""
+    kv = kvfile.load(loop_dir + "/loop.yaml")
+    answer = _agent_get(_session(kv, role), pane, kv.value(Role.of_key(role).template_section + ".harness"))
+    if answer is None:
+        return False
+    have, want = raw_field(answer, "result", "agent", "agent_session", "value"), kv.value(role + ".native_session")
+    if want:
+        return have == want
+    if have:
+        loop_set(loop_dir, role + ".native_session", have)
+    return True
+
+
+def message(loop_dir: str, role: str, pane: str, text: str) -> Delivery:
+    """Submit only to the role's own agent."""
+    refused = delivery.guard(loop_dir, role, pane)
+    if refused:
+        return Delivery(Status.FAILED, reason=refused)
+    if not exists(loop_dir, role, pane):
+        return Delivery(Status.FAILED, reason="herdr pane %s no longer runs the %s's agent (tab %s); nothing was sent" % (
+            pane, role, kvfile.load(loop_dir + "/loop.yaml").value(role + ".herdr_tab")))
+    rc, code = _prompt(_session(kvfile.load(loop_dir + "/loop.yaml"), role), pane, text)
+    if rc == 0:
+        return Delivery(Status.CONFIRMED)
+    if rc == 1:
+        return Delivery(Status.FAILED, reason=_dialog(loop_dir, role, pane) if code == "agent_blocked"
+                        else "herdr agent prompt failed in pane %s: %s" % (pane, code))
+    return Delivery(Status.UNCONFIRMED, reason=delivery.keep(loop_dir, role, pane, text, code))

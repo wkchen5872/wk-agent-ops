@@ -6,7 +6,6 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 # ---------------------------------------------------------------- Pi roles
   printf 'Pi roles\n'
   source "$KV"
-  LIB="$ROOT/scripts/handoff/lib/handoff.sh"
   TRUST="$ROOT/scripts/handoff/handoff-pi-trust"
   pi_auth() { printf '{"status":"%s","provider":"%s","authType":"%s","token":"tok-SECRET-1"}\n' "$2" "$1" "$3" > "$FAKE_PI_DIR/auth-$1.json"; }
   pi_state() {
@@ -81,20 +80,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   [[ "$(trc "$PI_HOME" "$T-ok")" != 0 ]]; check "the nearest saved decision wins"
   [[ "$(cat "$th/.pi/agent/trust.json")" == "$tbefore" ]]; check "the trust check never edits trust.json"
 
-  # 3.1 ho_pi_settings
-  S="$tmp/pi-set"; new_repo "$S"; SW="$S-wt"; git -C "$S" worktree add -q --detach "$SW"
-  pset() { (source "$LIB"; ho_pi_settings "$@" 2>&1); }
-  ex="$(git -C "$S" rev-parse --path-format=absolute --git-path info/exclude)"
-  out="$(pset "$SW" openai-codex gpt-6.2-sol high)"; rc=$?
-  [[ "$rc" == 0 && "$(jq -r '[.defaultProvider, .defaultModel, .defaultThinkingLevel] | join(" ")' "$SW/.pi/settings.json" 2>/dev/null)" == "openai-codex gpt-6.2-sol high" ]]; check "the settings file names the provider, model and thinking level" || printf '       %s\n' "($out)"
-  [[ -z "$(git -C "$SW" status --porcelain)" && -z "$(git -C "$SW" ls-files .pi)" ]]; check "the settings file keeps the worktree clean and untracked"
-  pset "$SW" openai-codex gpt-6.2-sol high >/dev/null; rc=$?
-  [[ "$rc" == 0 && "$(grep -cxF '/.pi/settings.json' "$ex")" == 1 ]]; check "identical settings are reused and the exclude rule is added once"
-  before="$(cat "$SW/.pi/settings.json")"; out="$(pset "$SW" openai gpt-6.2-sol high)"; rc=$?
-  [[ "$rc" != 0 && "$(cat "$SW/.pi/settings.json")" == "$before" ]] && grep -q 'settings.json' <<<"$out"; check "different settings are refused and left unchanged" || printf '       %s\n' "($out)"
-  S2="$tmp/pi-set-tracked"; new_repo "$S2"; mkdir -p "$S2/.pi"; printf '{"defaultModel":"x"}\n' > "$S2/.pi/settings.json"; git -C "$S2" add .pi; git -C "$S2" commit -qm pi
-  out="$(pset "$S2" openai-codex gpt-6.2-sol high)"; rc=$?
-  [[ "$rc" != 0 && "$(cat "$S2/.pi/settings.json")" == '{"defaultModel":"x"}' ]] && grep -q 'tracked' <<<"$out"; check "a tracked settings file is refused and left unchanged" || printf '       %s\n' "($out)"
+  # 3.1 Pi settings in a worktree: tests/handoff/unit/test_pi.py
 
   # 3.2 handoff-start with Pi roles
   pi_project "$CX_IMPL" "$CX_REV" "$(role_block finish pi gpt-6.2-sol high worktree=new provider=openai-codex billing=api)"
@@ -311,17 +297,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   pi_review_rec "$LD" "${PIENV[@]}"; git -C "$LD" checkout -q --detach HEAD; git -C "$LD" worktree add -q "${LD}-finish" feature/add-export
   out="$(HOME="$PI_HOME" finish_in "$LD" add-export 2>&1)"; rc=$?
   [[ "$rc" != 0 && "$(created)" == 0 && ! -e "${LD}-finish/.pi/settings.json" && ! -e "${LD}-finish/.agent-handoff" && -z "$(kv_get "$lf" finish.worktree)" ]]; check "a hand-made worktree with the finish worktree's name is left alone and nothing opens" || printf '       %s\n' "($out)"
-  pf_loop; pi_finish_template "$LD"; lf="$LD/.agent-handoff/add-export/loop.yaml"; lset "$lf" finish_template.worktree new
-  pi_review_rec "$LD" "${PIENV[@]}"; export CP_FAIL_MATCH="-finish/" MV_FAIL_TARGET="$lf"; touch "$FAKE_XIRP_DIR/cp-fail" "$FAKE_XIRP_DIR/mv-fail"
-  (cd "$LD" && HOME="$PI_HOME" PATH="$CPF:$FAKES:$PATH" HANDOFF_CREATE_WAIT=2 "$FINISH" add-export </dev/null) >/dev/null 2>&1
-  rm -f "$FAKE_XIRP_DIR/cp-fail" "$FAKE_XIRP_DIR/mv-fail"; out="$(HOME="$PI_HOME" finish_in "$LD" add-export 2>&1)"; rc=$?
-  [[ "$rc" != 0 && "$(created)" == 0 ]] && grep -q 'cannot reuse' <<<"$out"; check "a finish worktree with neither the loop's record nor its loop.yaml is not reused" || printf '       %s\n' "($out)"
+  # A finish worktree with neither the loop's record nor its loop.yaml: tests/handoff/unit/test_finish.py
 
-  # Opening a Pi role checks the trust rule itself, whatever produced the worktree.
-  m=$((m + 1)); LD="$tmp/pi-tg$m"; new_loop "$LD"; use_project "$LD"; fresh_state "pitg$m"; pi_state "tg$m"; pi_home "tg$m" "$LD"; pi_review_template "$LD"
-  lset "$LD/.agent-handoff/add-export/loop.yaml" reviewer.worktree "$tmp/pi-elsewhere"; git -C "$LD" worktree add -q --detach "$tmp/pi-elsewhere"
-  out="$( (cd "$LD" && source "$LIB" && HOME="$PI_HOME" PATH="$FAKES:$PATH" HANDOFF_CREATE_WAIT=2 ho_open_role "$LD/.agent-handoff/add-export" review_template "$tmp/pi-elsewhere" "$(git -C "$LD" rev-parse HEAD)" 1 "" 2>&1) )"; rc=$?
-  [[ "$rc" != 0 && "$(created)" == 0 ]] && grep -q 'trust' <<<"$out"; check "a Pi role is not opened in a worktree the Pi trigger would not trust" || printf '       %s\n' "($out)"
+  # Opening a Pi role checks the trust rule itself: tests/handoff/unit/test_pi.py
 
   # A Pi reviewer on herdr starts from its worktree settings and runs Pi on the template's provider and model.
   m=$((m + 1)); LD="$tmp/pi-h$m"; new_loop "$LD" new; use_project "$LD"; fresh_state "pih$m"; pi_state "h$m"; pi_home "h$m" "$LD"; pi_review_template "$LD"

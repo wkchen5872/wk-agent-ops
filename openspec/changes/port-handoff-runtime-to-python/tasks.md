@@ -22,7 +22,7 @@
 ## 4. handoff-finish
 
 - [x] 4.1 實作 `prompts.py`（移植 `ho_render`、`ho_author`、`ho_retool`、`ho_skill_prefix`、`ho_apply_override`）與 `worktree.placement`（design D8，移植 `ho_harness_role_change_files` 第 308 到 320 行與 `ho_finish_worktree` 的位置規則）。以 `tests/handoff/unit/` 的表格案例固定輸出：prompts 的預期字串取自現行 bash 對同一組範本的輸出；placement 涵蓋 shared 與 new 兩種模式，以及 review、finish、finish blocked 三種情況。把 `tests/handoff/install.sh` 中只測單一函式的 `ho_apply_override`、`ho_retool` 案例改寫為這些單元測試並從原檔刪除；第 151 行依文件順序升級兩層 installer 的案例保留不動（此時安裝位置仍有舊 lib）。測試要求：`bash tests/test_agent_handoff.sh unit`、`install` 與 `all` 通過；記錄改寫前後的案例數；條件式因果檢查一次。
-- [ ] 4.2 移植 `handoff-finish`：finish 的檢查、重試、交件單、worktree 準備與開啟；三個 host 的 open、message、exists（design D6，open 與 message 回傳 `Delivery`）；與 host 無關的未確認送達模組；harness 的 prepare_worktree、ready、worktree_error。改為指向 shim 的 symlink，在 Python 檢查表加入 finish 一列。把 `pi.sh` 中直接呼叫 `ho_pi_settings`、`ho_open_role` 的案例，以及 `herdr.sh` 以假 `mkdir` 讓 finish 重試失敗的案例，改寫為 Python 元件測試（design D11），故障案例斷言注入在預期的那一次寫入觸發並保留原本的復原斷言。測試要求：`bash tests/test_agent_handoff.sh finish`、`herdr`、`happ`、`pi`、`unit`、`doctor` 與 `all` 通過；`pi.sh` 不再 source 舊 lib；記錄改寫前後的案例數；finish 列與每個改寫的測試檔各做一次條件式因果檢查。
+- [x] 4.2 移植 `handoff-finish`：finish 的檢查、重試、交件單、worktree 準備與開啟；三個 host 的 open、message、exists（design D6，open 與 message 回傳 `Delivery`）；與 host 無關的未確認送達模組；harness 的 prepare_worktree、ready、worktree_error。改為指向 shim 的 symlink，在 Python 檢查表加入 finish 一列。把 `pi.sh` 中直接呼叫 `ho_pi_settings`、`ho_open_role` 的案例，以及 `herdr.sh` 以假 `mkdir` 讓 finish 重試失敗的案例，改寫為 Python 元件測試（design D11），故障案例斷言注入在預期的那一次寫入觸發並保留原本的復原斷言。測試要求：`bash tests/test_agent_handoff.sh finish`、`herdr`、`happ`、`pi`、`unit`、`doctor` 與 `all` 通過；`pi.sh` 不再 source 舊 lib；記錄改寫前後的案例數；finish 列與每個改寫的測試檔各做一次條件式因果檢查。
 
 ## 5. handoff-start
 

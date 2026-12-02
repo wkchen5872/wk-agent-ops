@@ -1,13 +1,19 @@
-"""pi.verify against the fake pi CLI on PATH (component test). Cases moved from tests/handoff/pi.sh (2.2 and 3.4)
-keep their names and expected values."""
+"""pi.verify, pi.write_settings and opening a Pi role, against git and the fake CLIs on PATH (component tests). Cases
+moved from tests/handoff/pi.sh (2.2, 3.1, 3.4 and the trust check when a role opens) keep their names and expected values."""
+import contextlib
+import io
 import json
 import os
 import re
 import shutil
+import subprocess
 import tempfile
 import unittest
 
-from handoff_runtime import HandoffError, kvfile, pi
+from handoff_runtime import HandoffError, kvfile, launch, pi
+from handoff_runtime.hosts.delivery import Status
+from loopfixture import Fixture, entry_point
+from test_finish import PI_LOOP
 from test_harness import between, example_lines
 
 FAKES = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "fakes"))
@@ -137,6 +143,63 @@ class VerifyTest(unittest.TestCase):
                   kv.value("review.billing"))
         self.assertEqual(kv.value("review.worktree"), "new")
         self.assertIn("/skill:", text)
+
+
+def git(*args):
+    return subprocess.run(["git"] + list(args), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8").stdout
+
+
+class SettingsTest(unittest.TestCase):
+    def test_settings(self):
+        fx = Fixture()
+        self.addCleanup(fx.close)
+        v = fx.bash(r'''S="$tmp/pi-set"; new_repo "$S"; git -C "$S" worktree add -q --detach "$S-wt"
+S2="$tmp/pi-set-tracked"; new_repo "$S2"; mkdir -p "$S2/.pi"; printf '{"defaultModel":"x"}\n' > "$S2/.pi/settings.json"; git -C "$S2" add .pi; git -C "$S2" commit -qm pi
+out S "$S" SW "$S-wt" S2 "$S2"''')
+        sw, f = v["SW"], v["SW"] + "/.pi/settings.json"
+        ex = git("-C", v["S"], "rev-parse", "--path-format=absolute", "--git-path", "info/exclude").rstrip("\n")
+
+        def pset(wt, *args):
+            try:
+                pi.write_settings(wt, *args)
+                return 0, ""
+            except HandoffError as e:
+                return 1, str(e)
+
+        with self.subTest("the settings file names the provider, model and thinking level"):
+            rc, out = pset(sw, "openai-codex", "gpt-6.2-sol", "high")
+            got = json.loads(fx.read(f) or "{}")
+            self.assertEqual((rc, " ".join(got.get(k, "") for k in ("defaultProvider", "defaultModel", "defaultThinkingLevel"))),
+                             (0, "openai-codex gpt-6.2-sol high"), out)
+        with self.subTest("the settings file keeps the worktree clean and untracked"):
+            self.assertEqual((git("-C", sw, "status", "--porcelain"), git("-C", sw, "ls-files", ".pi")), ("", ""))
+        with self.subTest("identical settings are reused and the exclude rule is added once"):
+            rc, _ = pset(sw, "openai-codex", "gpt-6.2-sol", "high")
+            self.assertEqual((rc, fx.read(ex).split("\n").count("/.pi/settings.json")), (0, 1))
+        with self.subTest("different settings are refused and left unchanged"):
+            before = fx.read(f)
+            rc, out = pset(sw, "openai", "gpt-6.2-sol", "high")
+            self.assertTrue(rc != 0 and fx.read(f) == before and "settings.json" in out, out)
+        with self.subTest("a tracked settings file is refused and left unchanged"):
+            rc, out = pset(v["S2"], "openai-codex", "gpt-6.2-sol", "high")
+            self.assertTrue(rc != 0 and fx.read(v["S2"] + "/.pi/settings.json") == '{"defaultModel":"x"}\n' and "tracked" in out, out)
+
+
+class OpenRoleTrustTest(unittest.TestCase):
+    def test_untrusted_worktree(self):
+        """a Pi role is not opened in a worktree the Pi trigger would not trust"""
+        fx = Fixture()
+        self.addCleanup(fx.close)
+        v = fx.bash(PI_LOOP + '''LD="$tmp/pi-tg"; new_loop "$LD"; use_project "$LD"; fresh_state pitg; pi_state tg; pi_home tg "$LD"; pi_template "$LD" review_template
+lset "$LD/.agent-handoff/add-export/loop.yaml" reviewer.worktree "$tmp/pi-elsewhere"; git -C "$LD" worktree add -q --detach "$tmp/pi-elsewhere"
+out LD "$LD" W "$tmp/pi-elsewhere" STATE "$FAKE_XIRP_DIR" PROJECT "$FAKE_PROJECT_PATH" HOME "$PI_HOME" PI "$FAKE_PI_DIR" HEAD "$(git -C "$LD" rev-parse HEAD)"''')
+        buf = io.StringIO()
+        with entry_point(v["LD"], {"HOME": v["HOME"], "HANDOFF_CREATE_WAIT": "2", "FAKE_XIRP_DIR": v["STATE"],
+                                   "FAKE_PROJECT_PATH": v["PROJECT"], "FAKE_PI_DIR": v["PI"]}), contextlib.redirect_stderr(buf):
+            d = launch.open_role(v["LD"] + "/.agent-handoff/add-export", "review_template", v["W"], v["HEAD"], "1", "")
+        out = buf.getvalue()
+        self.assertTrue(d.status is not Status.CONFIRMED and (fx.read(v["STATE"] + "/count").strip() or "0") == "0", out)
+        self.assertIn("trust", out)
 
 
 if __name__ == "__main__":

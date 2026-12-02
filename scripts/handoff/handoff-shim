@@ -25,6 +25,7 @@ if [[ -n "$problem" ]]; then
   case "$cmd" in
     pi-trust) exit 1 ;;  # Pi then decides as usual, as when the runtime cannot load
     cleanup) printf 'handoff-cleanup: Python 3.9 or later is required as python3 (%s)\n' "$problem" >&2; exit 1 ;;
+    finish) printf 'handoff-finish: fail base Python 3.9 or later is required as python3 (%s)\n' "$problem" >&2; exit 1 ;;  # as its refused checks
     *) printf 'fail base Python 3.9 or later is required as python3 (%s)\n' "$problem"; exit 1 ;;
   esac
 fi

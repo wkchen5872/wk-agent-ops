@@ -60,8 +60,20 @@ class Harness:
             if getattr(t, k):
                 raise HandoffError("%s template sets %s, which only Pi supports" % (sec, k))
 
+    def ready(self, t: RoleTemplate, role: str, main: str) -> None:
+        """Everything the agent needs before the role opens; raises HandoffError with what is missing."""
+
     def worktree_error(self, t: RoleTemplate, worktree: str, main: str) -> Optional[str]:
         """Why the agent would wait at a prompt in that worktree instead of starting; None when it starts."""
+        return None
+
+    def prepare_worktree(self, t: RoleTemplate, worktree: str) -> Optional[str]:
+        """What the agent needs in its worktree before it opens; returns a file it created there, which the loop then
+        owns. Raises HandoffError when the worktree cannot be used."""
+        return None
+
+    def record_check(self, loop: KV, sec: str, rec: KV) -> Optional[str]:
+        """How a record differs from the template section sec it answers to; None when it matches."""
         return None
 
     def check_trigger(self, roles: str) -> List[str]:
@@ -118,6 +130,22 @@ class Pi(Harness):
     def check_template(self, t: RoleTemplate, sec: str) -> None:
         from . import pi
         pi.check_template(t, sec)
+
+    def ready(self, t: RoleTemplate, role: str, main: str) -> None:
+        from . import pi
+        pi.ready(t, role, main)
+
+    def worktree_error(self, t: RoleTemplate, worktree: str, main: str) -> Optional[str]:
+        from . import pi
+        return None if pi.worktree_ready(worktree, main) else "the Pi trigger would not trust %s (its loop.yaml does not list it)" % worktree
+
+    def prepare_worktree(self, t: RoleTemplate, worktree: str) -> Optional[str]:
+        from . import pi
+        return pi.prepare(t, worktree)
+
+    def record_check(self, loop: KV, sec: str, rec: KV) -> Optional[str]:
+        from . import pi
+        return pi.record_check(loop, sec, rec)
 
     def check_trigger(self, roles: str) -> List[str]:
         from . import pi
@@ -211,6 +239,29 @@ def parse_template(kv: KV, sec: str) -> RoleTemplate:
     if (sec.startswith("review") or sec.startswith("finish")) and t.worktree not in ("", "shared", "new"):
         raise HandoffError("%s worktree must be shared or new, got '%s'" % (sec, t.worktree))
     return t
+
+
+def record_section(loop_path: str, rec_path: str) -> str:
+    """The template section a record answers to. handoff-role keeps the template it replaces as
+    <role>_template_until_<NN> for the records numbered below NN; later records use the current one."""
+    sec, n = kvfile.load(rec_path).value("role") + "_template", int(os.path.basename(rec_path)[:2])
+    try:
+        with open(loop_path, encoding="utf-8", errors="surrogateescape") as f:
+            lines = f.read().split("\n")
+    except OSError:
+        lines = []
+    until = re.compile(re.escape(sec) + r"_until_([0-9]{2}):[ \t\n\v\f\r]*")
+    for k in sorted(m.group(1) for m in map(until.fullmatch, lines) if m):
+        if int(k) > n:
+            return "%s_until_%s" % (sec, k)
+    return sec
+
+
+def record_check(loop_path: str, rec_path: str) -> Optional[str]:
+    """How a record differs from the template it answers to (Harness.record_check); None when it matches."""
+    sec, loop = record_section(loop_path, rec_path), kvfile.load(loop_path)
+    h = HARNESSES.get(loop.value(sec + ".harness"))
+    return h.record_check(loop, sec, kvfile.load(rec_path)) if h else None
 
 
 def owned_files(loop_path: str, worktree: str) -> Optional[str]:

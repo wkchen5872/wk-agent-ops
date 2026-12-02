@@ -37,6 +37,15 @@ def items(v: Any) -> List[Any]:
 
 def raw_field(text: str, *keys: str) -> str:
     """"$(jq -r '.<k1>.<k2> // empty' <<<text 2>/dev/null)": each value's field, stopping where jq would fail."""
+    return _raw(text, keys, True)
+
+
+def raw(text: str, *keys: str) -> str:
+    """"$(jq -r '.<k1>.<k2>' <<<text 2>/dev/null)": as raw_field, but a missing field prints null (and false false)."""
+    return _raw(text, keys, False)
+
+
+def _raw(text: str, keys: Tuple[str, ...], alt: bool) -> str:
     values, _ = json_values(text)
     out = []
     for v in values:
@@ -44,6 +53,6 @@ def raw_field(text: str, *keys: str) -> str:
             if v is not None and not isinstance(v, dict):
                 return "\n".join(out).rstrip("\n")
             v = v.get(k) if v is not None else None
-        if v is not None and v is not False:
+        if not alt or (v is not None and v is not False):
             out.append(v if isinstance(v, str) else json.dumps(v, indent=2, ensure_ascii=False))
     return "\n".join(out).rstrip("\n")

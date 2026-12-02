@@ -8,7 +8,8 @@ from __future__ import annotations
 import os
 import platform
 import shutil
-from typing import Dict, List
+import sys
+from typing import Dict, List, Optional, Tuple
 
 from . import HandoffError, git, harness, kvfile, proc
 from .hosts import HOSTS, herdr
@@ -74,14 +75,11 @@ def check_notify() -> List[str]:
     return [check_line("warn", "notify", "no notifier at %s; loop notices will not be delivered (see /notify-setup)" % n)]
 
 
-def preflight(path: str, secs: List[str]) -> int:
-    """Print every check for the roles in these sections; 1 when any line is fail, else 0.
-
-    A failed base check stops the rest; a role whose template fails is not checked further."""
+def _checks(path: str, secs: List[str]) -> Tuple[List[str], Optional[List[str]]]:
+    """The base lines, then the other lines (None when a base check failed, which stops the rest)."""
     base = check_base(path)
-    print("\n".join(base))
     if any(l.startswith("fail ") for l in base):
-        return 1
+        return base, None
     kv = kvfile.load(path)
     templates: Dict[str, RoleTemplate] = {}
     tfail: List[str] = []
@@ -94,6 +92,26 @@ def preflight(path: str, secs: List[str]) -> int:
     out = (check_hosts(kv, templates, main) + check_harnesses(templates) if templates else []) + tfail
     for sec, t in templates.items():
         out += harness.HARNESSES[t.harness].check_role(t, role_of(sec), main)
-    out += check_notify()
-    print("\n".join(out))
-    return 1 if any(l.startswith("fail ") for l in out) else 0
+    return base, out + check_notify()
+
+
+def preflight(path: str, secs: List[str]) -> int:
+    """Print every check for the roles in these sections; 1 when any line is fail, else 0.
+
+    A failed base check stops the rest; a role whose template fails is not checked further."""
+    base, rest = _checks(path, secs)
+    print("\n".join(base))
+    if rest is None:
+        return 1
+    print("\n".join(rest))
+    return 1 if any(l.startswith("fail ") for l in rest) else 0
+
+
+def preflight_or_refuse(cmd: str, path: str, secs: List[str]) -> bool:
+    """The checks start, role and finish run before they change anything: their warn and fail lines go to stderr as
+    "<cmd>: <line>"; False when any check failed."""
+    base, rest = _checks(path, secs)
+    for line in "\n".join(base + (rest or [])).split("\n"):
+        if line.startswith(("warn ", "fail ")):
+            print("%s: %s" % (cmd, line), file=sys.stderr)
+    return rest is not None and not any(l.startswith("fail ") for l in rest)

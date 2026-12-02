@@ -94,5 +94,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   cleanup_in() { (cd "$D" && PATH="${PF_PATH:-$PATH}" bash "$ROOT/scripts/handoff/handoff-cleanup" add-export --yes </dev/null 2>&1 >/dev/null); }
   cleanup_python() { grep -q '^handoff-cleanup: Python 3\.9 or later is required' <<<"$2" && { [[ "$1" != 3.8 ]] || grep -qF 3.8.18 <<<"$2"; }; }
   py_row "handoff-cleanup prints on stderr that it needs Python 3.9 or later and" 1 cleanup_python cleanup_in
+  # handoff-finish refuses as it refuses a failed check: the fail base line on stderr, after its name; nothing opens.
+  finish_python() { grep -q '^handoff-finish: fail base .*Python 3\.9 or later' <<<"$2" && { [[ "$1" != 3.8 ]] || grep -qF 3.8.18 <<<"$2"; } && [[ "$(created)" == 0 ]]; }
+  fresh_state d4; py_row "handoff-finish prints the fail base line naming Python 3.9 or later and" 1 finish_python finish_in "$DF" add-export
 
 finish_section doctor

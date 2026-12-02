@@ -48,3 +48,12 @@ def find_loop_dir(change: str, d: Optional[str] = None) -> Optional[str]:
 def clean(d: str) -> bool:
     """git status --porcelain prints nothing (also when git fails, as the bash runtime read it)."""
     return proc.run(["git", "-C", d, "status", "--porcelain"]).stdout == ""
+
+
+def head(d: str) -> str:
+    """The commit d is at, or "" when git cannot say."""
+    return _out(d, "rev-parse", "HEAD") or ""
+
+
+def is_ancestor(d: str, commit: str, of: str) -> bool:
+    return proc.run(["git", "-C", d, "merge-base", "--is-ancestor", commit, of]).returncode == 0
