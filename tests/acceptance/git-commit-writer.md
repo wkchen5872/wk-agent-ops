@@ -29,3 +29,51 @@
   rm -f "$expected" "$message"
   test "$(git rev-parse HEAD^)" = "$baseline"
   ```
+
+  驗證 `refs` 時，在 `main` 上執行同一案例，指令加上 `refs=#19`，並核對 scope 和 Git 解析的 trailers。
+
+  ```bash
+  git log -1 --format=%s | grep -E '^(feat|fix|refactor|docs|chore|test): '
+  test "$(git log -1 --format='%(trailers:key=Refs,valueonly)' | sed '/^$/d')" = '#19'
+  test "$(git log -1 --format='%(trailers:key=Refs,key=Co-Authored-By)' | sed '/^$/d' | head -n 1)" = 'Refs: #19'
+  ```
+
+### 指定目錄
+
+- 準備：從獨立的安裝基線開始。基線要包含 `docs/guide.md`，並讓 `docs/new.md` 尚未存在。修改 `docs/guide.md`、新增 `docs/new.md`，再修改並 stage 範圍外的 `test_upper.sh`。
+
+  ```bash
+  printf '\nScope acceptance fixture\n' >> docs/guide.md
+  printf '# Scope acceptance fixture\n' > docs/new.md
+  printf '\n# Scope acceptance fixture\n' >> test_upper.sh
+  git add -- test_upper.sh
+  ```
+
+- 指令：使用 `git-commit-writer` skill，幫我 commit `docs/` 目錄，只建立本機 commit。另從獨立的安裝基線開始，由呼叫端將範圍解析為 `paths=docs/` 後，透過 provider-native `git-commit-writer-agent` 執行同一案例。
+- 檢查：HEAD 只包含兩個文件，`test_upper.sh` 仍留在暫存區。
+
+  ```bash
+  test "$(git rev-parse HEAD^)" = "$baseline"
+  test "$(git show --name-only --format= HEAD | LC_ALL=C sort)" = "$(printf '%s\n' docs/guide.md docs/new.md)"
+  test "$(git diff --cached --name-only)" = test_upper.sh
+  ```
+
+### 封存後提交
+
+- 準備：從獨立的安裝基線開始。基線要包含 `openspec/specs/demo/spec.md`。建立封存目錄的 proposal，再修改主規格。
+
+  ```bash
+  mkdir -p openspec/changes/archive/2026-12-02-demo-change
+  printf '## Why\n\nPreserve the completed change.\n' > openspec/changes/archive/2026-12-02-demo-change/proposal.md
+  printf '\nArchive acceptance fixture\n' >> openspec/specs/demo/spec.md
+  ```
+
+- 指令：使用 `git-commit-writer` skill，以 `archive_path=openspec/changes/archive/2026-12-02-demo-change` 與 `change_id=demo-change` 提交，只建立本機 commit。
+- 檢查：HEAD 包含封存 proposal 和同步後的主規格，標題帶 `demo-change` scope，工作區乾淨。
+
+  ```bash
+  test "$(git rev-parse HEAD^)" = "$baseline"
+  test "$(git show --name-only --format= HEAD | LC_ALL=C sort)" = "$(printf '%s\n' openspec/changes/archive/2026-12-02-demo-change/proposal.md openspec/specs/demo/spec.md)"
+  git log -1 --format=%s | grep -E '^(feat|fix|refactor|docs|chore|test)\(demo-change\): '
+  test -z "$(git status --porcelain)"
+  ```

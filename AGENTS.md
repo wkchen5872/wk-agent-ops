@@ -199,18 +199,9 @@ Codex 版本：`.codex/agents/git-commit-writer-agent.toml`（`gpt-5.6-luna`、m
 
 **用途：** 生成並執行 Conventional Commits 格式的 git commit
 
-**特性：**
+Claude Code 與 Codex 的 agent 定義載入並執行已安裝的 `git-commit-writer` Skill。接到委派後立即執行。若需要釐清輸入，停止並回報呼叫端。
 
-- 自動判斷 commit type（feat/fix/chore/docs 等）
-- 支援 openspec 上下文（有 change 時加 scope）
-- 以輕量模型（如 Claude Haiku）執行，兼顧效能與費用
-- 不需要確認，直接執行
-- 提交時以自己的工具與當下已知的 model 呼叫 `git-commit-writer` 的 `scripts/trailer`，將輸出放在已確認的 `Refs:` 之後。
-- 選填 `subject`：caller 傳入時原樣作為標題（交接迴圈實作者用來保留 `feat(<change>): …`／`fix(<change>): address <review-id>`）；
-  空字串或超過 72 字元時回報並改用自動產生的標題
-- Archive guard：若傳入 `archive_path`，在 commit 前驗證目錄存在；archive 未完成則停止
-- GitHub 引用：caller（openspec-commit、repo-pr create）傳入已確認的直接 Issue／PR，寫成 attribution 前的
-  `Refs: #N`（PR 說明 References 的 `- Closes #N` 也算直接處理，同樣寫成 `Refs:`）；背景與 `depends-on` 只在另被確認為直接處理時列入；跨 repo 用完整 URL，不猜編號、不用 `Closes`，也不為補引用 amend 或另外 commit
+呼叫端可傳 `paths` 限定提交範圍，或省略它以提交全部變更。其他選用輸入為 `change_id`、`archive_path`、`refs` 和 `subject`。`archive_path` 需搭配 `change_id`，且目錄須在 staging 前存在。Scope 優先用 `change_id`，其次取自 `feature/<名稱>`。呼叫端提供已確認的 `refs`，writer 排版後寫在實際執行者的署名之前。完成時回報 hash、標題與提交檔案。[Git Commit Writer 操作指南](docs/skills/git-commit-writer.md)
 
 **觸發方式：**
 
@@ -358,16 +349,7 @@ metadata:
 
 ### Skill 與 Agent 邏輯一致性
 
-Skill 和 Agent 應該遵循相同的邏輯和步驟，差異只在：
-
-- **Agent** 的 frontmatter 包含 `model: <model-name>`
-- **Agent** 的 system prompt 可以更精煉（假設由 agent 執行）
-- **Skill** 是通用指令集，需要更詳細的解釋
-
-例：`git-commit-writer`
-
-- Skill 與 Agent 都用 `git-commit-writer` 的 `scripts/trailer` 為實際提交者署名，並把輸出放在 commit 訊息結尾。
-- 兩者都在 commit 前確認傳入的 archive 目錄存在。
+Skill 定義共用流程，Agent 定義指定工具與模型，並載入對應的已安裝 Skill。`git-commit-writer-agent` 依 `git-commit-writer` 執行範圍檢查、staging、提交與回報。提交步驟統一維護在 Skill。
 
 ---
 

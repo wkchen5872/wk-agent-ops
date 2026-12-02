@@ -1751,14 +1751,6 @@ ref_action "$ISSUE_GH" issue.create | grep -qF -- '--label' && ok "tool-gh.md is
 frame_of "$ISSUE_SKILL/SKILL.md" | grep -qF 'native blocked-by relationship' && ok "shared-frame says Issue waits are also native relationships" || bad "shared-frame says Issue waits are also native relationships"
 
 echo "IWQ-6.1 readers treat '- Closes #N' as a direct association"
-WSKILL="$COMMON/skills/git-commit-writer/SKILL.md"; WCL="$COMMON/.claude/agents/git-commit-writer-agent.md"; WCX="$COMMON/.codex/agents/git-commit-writer-agent.toml"
-ghrefs() { awk '/^#{2,3} GitHub references/{f=1;next} f&&/^#{2,3} /{exit} f' "$1" 2>/dev/null; }
-for f in "$WSKILL" "$WCL" "$WCX"; do
-  sec="$(ghrefs "$f")"; n="${f#"$COMMON"/}"
-  grep -qF -- '`- Refs #N`' <<<"$sec" && grep -qF -- '`- Closes #N`' <<<"$sec" && ok "$n evidence lists both - Refs #N and - Closes #N" || bad "$n evidence lists both - Refs #N and - Closes #N"
-  grep -qF 'never `Closes`' "$f" && ok "$n commit rule still says never Closes" || bad "$n commit rule still says never Closes"
-done
-[[ -n "$(ghrefs "$WCL")" && "$(ghrefs "$WCL")" == "$(ghrefs "$WCX")" ]] && ok "Claude and Codex writer agents share the same GitHub references section" || bad "Claude and Codex writer agents share the same GitHub references section"
 pc="$(sed -n '/The `Refs:` line lists/,/^5\. \*\*Push/p' "$PR_SKILL/SKILL.md")"
 grep -qF -- '`- Refs #N`' <<<"$pc" && grep -qF -- '`- Closes #N`' <<<"$pc" && ok "repo-pr create's commit evidence lists both - Refs #N and - Closes #N" || bad "repo-pr create's commit evidence lists both - Refs #N and - Closes #N"
 
