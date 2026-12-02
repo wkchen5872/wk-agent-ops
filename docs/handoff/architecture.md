@@ -1,6 +1,14 @@
+---
+type: Architecture
+title: Agent Handoff Loop 架構與運作原理
+description: 交接迴圈三軸架構、Stop hook 派送流程與 Telegram 通知整合。
+tags: [handoff, architecture, workflow, notify]
+generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:09:00+08:00 }
+---
+
 # Agent Handoff Loop 架構與運作原理
 
-本文件說明交接迴圈（Agent handoff loop）的運作架構、Stop hook 派送邏輯、Telegram 通知機制，以及維護者如何擴充新的 AI 工具（Harness）。
+本文件說明交接迴圈（Agent handoff loop）的運作架構、Stop hook 派送邏輯與 Telegram 通知機制。維護者若須擴充新的 AI 工具（Harness），請見 [scripts/handoff/README.md](../../scripts/handoff/README.md)。
 
 ---
 
@@ -77,7 +85,7 @@ Stop hook 觸發 handoff-route
 
 ## 3. Telegram 通知整合
 
-若本機已安裝 [Telegram 通知系統](../../../docs/notify/telegram.md)，每筆交件單最多發送一則進度通知與一則注意通知：
+若本機已安裝 [Telegram 通知系統](../notify/telegram.md)，每筆交件單最多發送一則進度通知與一則注意通知：
 
 | 通知類型 | 觸發時機 | 設定開關（`~/.config/ai-notify/config`） |
 |---|---|---|
@@ -89,19 +97,3 @@ Stop hook 觸發 handoff-route
 - 開關未設定時預設為開啟，可用 `bash scripts/notify/telegram/update.sh types` 調整（關閉開關不影響實際派送邏輯）。
 - 當 `finish.trigger: ask` 時，審查通過會發送「🔴 需要你處理」提醒你執行 `handoff-finish <change-id>`（即使關閉審查通知仍會收到）。
 - 通知標題會顯示該 Session 的 `Agent Handoff (<tool> / <model> / <effort>)`（手動 `--foreground` 重試則不顯示 Agent 名稱；Pi 角色則從交件單的 `agent` 區塊讀取資訊）。
-
----
-
-## 4. 維護者擴充指南（For maintainers）
-
-`scripts/handoff/lib/handoff.sh` 將迴圈知識集中於兩個區塊，各指令僅呼叫這些介面：
-
-- **Hosts 區塊**（`# --- session hosts`）：`ho_host_open`、`ho_host_message`、`ho_host_exists`、`ho_host_close` 依宿主分派；未確認的提示會透過宿主中立的 `ho_unconfirmed_keep`、`ho_unconfirmed_file` 與 `ho_unconfirmed_guard` 處理。
-- **Harnesses 區塊**（`# --- harness`）：集中所有與特定 AI CLI（`claude`、`codex`、`pi`）相關的判斷（`HANDOFF_HARNESSES`、`ho_harness_*`、`ho_override_*`）。`tests/handoff/harness.sh` 會驗證此區塊之外不得直接比對 harness 名稱或呼叫 `ho_pi_*`。
-
-### 新增一個 Harness 的步驟
-
-1. 將新名稱加入 `HANDOFF_HARNESSES`，並在各 `ho_harness_*` 函式補上分支；若 override 格式或 `roles.yaml` 欄位有新增，同步更新 `ho_override_valid`、`ho_override_fields` 與 `HANDOFF_HARNESS_KEYS`。
-2. 更新 `ho_template_check` 的錯誤訊息，以及 `handoff-start`、`handoff-role` 的 `--help` 用法說明。
-3. 僅在該工具需要開立前檢查、worktree 設定檔或交件單 `agent` 區塊時（如 Pi），於對應 hook 補上分支。
-4. 在 `tests/handoff/harness.sh` 補齊測試案例，執行 `bash tests/test_agent_handoff.sh harness` 與完整測試 `bash tests/test_agent_handoff.sh`。

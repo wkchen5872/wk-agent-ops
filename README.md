@@ -27,7 +27,7 @@ bash scripts/handoff/install.sh
 ```
 
 - 安裝 `handoff-start`、`handoff-role`、`handoff-doctor`、`handoff-finish`、`handoff-cleanup`。
-- 詳細說明：[交接迴圈手冊](scripts/handoff/README.md)
+- 詳細說明：[Agent Handoff 交接迴圈指南](docs/handoff/README.md)
 
 ### 3. Telegram 通知系統（選用）
 
@@ -100,7 +100,7 @@ bash /path/to/wk-agent-ops/scripts/skills/install.sh python node
 | Tool | 簡易描述 | 說明文件 |
 |---|---|---|
 | `opsx-branch` | 建立或切換 `feature/<change-id>` 分支，並在分支已被其他 Worktree 占用時安全停止 | [Workflow 腳本手冊](scripts/workflow/README.md) |
-| `handoff-*` | `handoff-start`、`handoff-role`、`handoff-doctor`、`handoff-finish`、`handoff-cleanup` 交接迴圈指令集 | [交接迴圈手冊](scripts/handoff/README.md) |
+| `handoff-*` | `handoff-start`、`handoff-role`、`handoff-doctor`、`handoff-finish`、`handoff-cleanup` 交接迴圈指令集 | [交接迴圈指南](docs/handoff/README.md) |
 | Telegram 通知精靈 | 透過 `install.sh` / `update.sh` / `uninstall.sh` 管理各 AI 工具的完成與等待授權提醒 | [Telegram 設定](docs/notify/telegram.md) · [通知架構](docs/notify/architecture.md) · [Hooks 總覽](docs/hooks/index.md) |
 
 ### 專案規範與流程文件

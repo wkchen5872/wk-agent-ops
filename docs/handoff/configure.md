@@ -1,3 +1,11 @@
+---
+type: Playbook
+title: .agent-handoff 目錄結構與 roles.yaml 設定指南
+description: 交接迴圈的專案目錄結構、roles.yaml 設定欄位、佔位符、舊版升級與 Pi 角色檢查。
+tags: [handoff, configure, roles, pi]
+generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:09:00+08:00 }
+---
+
 # `.agent-handoff` 目錄結構與 `roles.yaml` 設定指南
 
 本文件說明交接迴圈在專案內產生的目錄結構、角色範本 `.agent-handoff/roles.yaml` 的設定方式，以及 Pi 角色的專屬規則。

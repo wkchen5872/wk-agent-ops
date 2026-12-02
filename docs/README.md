@@ -39,6 +39,12 @@ docs/
 │   ├── bulk-read-routing.md← 廣泛未知檔案搜尋評估
 │   └── template-profiles.md← 範本 Profile 分類與 install.sh 用法
 │
+├── 📂 handoff/             ← 多 Agent 自動交接迴圈（Route A 權威手冊）
+│   ├── README.md           ← 安裝、常用指令與 Session Hosts 總覽
+│   ├── architecture.md     ← 三軸架構、Stop hook 派送與通知整合
+│   ├── configure.md        ← .agent-handoff/ 目錄、roles.yaml 設定與 Pi 角色
+│   └── hosts.md            ← herdr / herdr-app 行為、受阻恢復與排錯
+│
 ├── 📂 hooks/               ← Provider 生命週期整合與鉤子設定
 │   ├── index.md            ← 支援矩陣與鉤子總覽
 │   ├── claude-hooks.md     ← Claude Code Hook 整合

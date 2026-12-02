@@ -46,7 +46,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   [[ "$(hname_of "$NH/.codex/hooks.json" "$ncmd")" == "$hname" && "$(hname_of "$NH/.codex/hooks.json" other-stop)" == "" \
     && "$(jq -S 'walk(if type == "object" then del(.statusMessage) else . end)' "$NH/.codex/hooks.json")" == "$nbefore" ]]; check "naming an existing handoff hook changes only its statusMessage"
 
-  readme="$ROOT/scripts/handoff/README.md"
+  readme="$ROOT/docs/handoff/README.md"
   missing=""
   for opt in $( { "$START" --help; "$FINISH" --help; "$ROOT/scripts/handoff/handoff-cleanup" --help; "$ROOT/scripts/handoff/handoff-role" --help; } 2>/dev/null | grep -oE -- '--[a-z][a-z-]+' | sort -u); do
     grep -q -- "$opt" "$readme" 2>/dev/null || missing="$missing $opt"
