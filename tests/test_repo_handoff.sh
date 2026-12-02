@@ -960,7 +960,6 @@ done <<'MAP'
 §9 authorization|template/common/docs/openspec-workflow.md|traceable handoff
 §9 record check|template/common/skills/repo-pr/references/approval-records.md|git ls-files --others
 §10 stage separation|template/common/docs/openspec-workflow.md|real-data acceptance
-§10 final review scope|template/common/skills/change-impl-review/SKILL.md|## Final-version review
 §11 description update|template/common/skills/repo-pr/SKILL.md|byte-identical
 §13 removed publish|template/common/skills/repo-pr/SKILL.md|`publish` operation is removed
 MAP

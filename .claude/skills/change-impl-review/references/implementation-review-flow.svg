@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1240" height="2705" viewBox="0 0 1240 2705" role="img" aria-labelledby="title desc">
   <title id="title">實作審查流程</title>
-  <desc id="desc">實作審查一輪的流程：依指定的 Change 與 commit 讀取內容，迴圈外才讀取指定的 PR，不自行查找；以 commit 固定受審版本，做完成度檢查與完整測試，依首輪或複審套用五種手法，標示設計缺口，寫出可一次修完的 Finding，作出結論，依指定的去向交付報告。迴圈外指定 PR 就是審該 PR 的版本並寫回；交接迴圈的輪次不讀取、不發布到 PR。迴圈輪次的指令即使帶了 PR 也不使用。pass 時列出尚待最後驗收的 task，由使用者進行驗收；收尾何時開始照交接迴圈的設定，預設通知使用者，也可設成自動。</desc>
+  <desc id="desc">先固定受審版本。進行中的 Change 調用 openspec-verify-change。已封存的 Change 讀取同版 archive 並核對實作。完成度或必要測試未通過即提早結束。複審按實際內容比較決定能沿用哪些證據，逐版要求的檢查在本版執行。Agent 指示有變動時，用新 session 實跑受影響情境。依指定去向交付。迴圈外指定 PR 時審其 head 並寫回。迴圈內不使用 PR。pass 時列出尚待最後驗收的 task，由使用者進行驗收。</desc>
   <defs>
     <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#647a94" /></marker>
     <marker id="arrowr" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#a04848" /></marker>
@@ -35,29 +35,29 @@
     <circle cx="126" cy="616" r="23" fill="#dce7f2" />
     <text x="114.8" y="623" font-size="20" fill="#294761" font-weight="600">03</text>
     <text x="194" y="622" font-size="26" fill="#19344c" font-weight="650">完成度檢查</text>
-    <text x="194" y="658" font-size="20" fill="#42556d" font-weight="400">openspec-verify-change：tasks、需求的對應實作、驗收證據</text>
-    <text x="194" y="687" font-size="20" fill="#42556d" font-weight="400">人工或真實環境的 task 排在最後驗收：列入清單，不影響結論</text>
-    <text x="194" y="716" font-size="20" fill="#42556d" font-weight="400">後面的 task 依賴它：依相依關係判斷</text>
+    <text x="194" y="658" font-size="20" fill="#42556d" font-weight="400">進行中：調用 openspec-verify-change，照錄原始分級</text>
+    <text x="194" y="687" font-size="20" fill="#42556d" font-weight="400">已封存：讀取同版 archive，對照實作與驗收證據</text>
+    <text x="194" y="716" font-size="20" fill="#42556d" font-weight="400">缺實作為 changes-required，缺必要資料為 blocked</text>
     <path d="M 530.0 742 V 773" fill="none" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)" />
     <rect x="170" y="785" width="720" height="101" rx="18" fill="#ffffff" stroke="#b4c6d8" stroke-width="2" />
     <circle cx="126" cy="821" r="23" fill="#dce7f2" />
     <text x="114.8" y="828" font-size="20" fill="#294761" font-weight="600">04</text>
-    <text x="194" y="827" font-size="26" fill="#19344c" font-weight="650">執行完整測試</text>
-    <text x="194" y="863" font-size="20" fill="#42556d" font-weight="400">每個新的受審版本都執行專案要求的測試</text>
+    <text x="194" y="827" font-size="26" fill="#19344c" font-weight="650">核對必要測試證據</text>
+    <text x="194" y="863" font-size="20" fill="#42556d" font-weight="400">首輪執行必要測試。複審比較輸入，逐版檢查在本版執行。</text>
     <path d="M 530.0 889 V 920" fill="none" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)" />
     <rect x="170" y="932" width="720" height="159" rx="18" fill="#fff5dc" stroke="#d2a14a" stroke-width="2" />
     <circle cx="126" cy="968" r="23" fill="#dce7f2" />
     <text x="114.8" y="975" font-size="20" fill="#294761" font-weight="600">05</text>
-    <text x="194" y="974" font-size="26" fill="#19344c" font-weight="650">判斷輪次</text>
+    <text x="194" y="974" font-size="26" fill="#19344c" font-weight="650">確認五種手法的範圍</text>
     <text x="194" y="1010" font-size="20" fill="#42556d" font-weight="400">首輪：審查全部變更</text>
     <text x="194" y="1039" font-size="20" fill="#42556d" font-weight="400">複審：逐項重驗舊 Finding</text>
-    <text x="194" y="1068" font-size="20" fill="#42556d" font-weight="400">複審：修正新寫的程式當成首輪來審</text>
+    <text x="194" y="1068" font-size="20" fill="#42556d" font-weight="400">複審：受影響行為或無法沿用的證據，按首輪方法檢查</text>
     <path d="M 530.0 1094 V 1125" fill="none" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)" />
     <rect x="170" y="1137" width="720" height="246" rx="18" fill="#e6f0fb" stroke="#7fa3cc" stroke-width="2" />
     <circle cx="126" cy="1173" r="23" fill="#dce7f2" />
     <text x="114.8" y="1180" font-size="20" fill="#294761" font-weight="600">06</text>
     <text x="194" y="1179" font-size="26" fill="#19344c" font-weight="650">五種手法</text>
-    <text x="194" y="1215" font-size="20" fill="#42556d" font-weight="400">1  實跑受影響的指令或工具</text>
+    <text x="194" y="1215" font-size="20" fill="#42556d" font-weight="400">1  實跑受影響的工具。Agent 指示變更時開新 session 驗證。</text>
     <text x="194" y="1244" font-size="20" fill="#42556d" font-weight="400">2  反例與邊界輸入</text>
     <text x="194" y="1273" font-size="20" fill="#42556d" font-weight="400">3  故障注入</text>
     <text x="194" y="1302" font-size="20" fill="#42556d" font-weight="400">4  把產品改回舊版，確認新測試會失敗</text>
@@ -115,6 +115,6 @@
     <text x="84" y="2547" font-size="19" fill="#42556d" font-weight="400">編號框依序執行；紅色側框是提前結束的分支；綠色虛線是下一輪。</text>
     <text x="84" y="2577" font-size="19" fill="#42556d" font-weight="400">黃色框是判斷；藍色框是必做的審查手法。</text>
     <text x="84" y="2607" font-size="19" fill="#42556d" font-weight="400">審查 skill 只負責審查與寫報告；報告去向由啟動的指令指定，不自行判斷。</text>
-    <text x="84" y="2637" font-size="19" fill="#42556d" font-weight="400">03、04 未通過時提早結束本輪，不進行 06。封存後的最終版本複審另有規則，不在本圖。</text>
+    <text x="84" y="2637" font-size="19" fill="#42556d" font-weight="400">03、04 未通過時提早結束。複審逐項記錄新證據與沿用依據。</text>
   </g>
 </svg>

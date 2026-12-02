@@ -1,6 +1,6 @@
 # change-impl-review 檢查清單
 
-`SKILL.md` 的 Step 2 依序執行完成度檢查（實際調用 `openspec-verify-change`）、專案要求的完整測試、
+`SKILL.md` 的 Step 2 依序檢查完成度、必要測試證據，再執行
 五種手法；前兩項未通過時本輪提早結束。選用的品質 skill（例如 `ponytail-review`、`code-review`）不是
 固定步驟，適合時才執行並分開記錄。每一項都要有結果：通過、Finding、不適用（附理由），或未執行
 （附原因）。沒有執行的項目不能寫成通過。
@@ -9,9 +9,15 @@
 
 | 步驟 | 做什麼 | 未通過時 |
 | --- | --- | --- |
-| 完成度檢查 | `openspec-verify-change` 的原始分級照錄：哪些 task 完成、哪些需求與情境有對應實作、缺哪些驗收證據；只適用於封存前 | 需求沒有對應實作：`changes-required`，本輪結束；skill 缺少或 artifacts 不可讀：`blocked` |
-| 完整測試 | 專案要求的測試在受審版本上全部執行，記下命令與結果；每個新版本都重跑 | 測試失敗：`changes-required`，本輪結束；缺憑證或環境而無法執行：該範圍 `blocked` |
+| 完成度檢查 | Active 實際調用 `openspec-verify-change` 並照錄原始分級。Archive 在受審版本定位封存目錄，讀取 proposal、delta specs、tasks 與適用的 design，核對對應實作與驗收證據。 | 需求沒有對應實作為 `changes-required`。缺少必要 Skill、artifacts 或證據為 `blocked`。 |
+| 必要測試證據 | 首輪在受審版本執行。複審按下方規則逐項核對，記下命令、版本與結果。 | 測試失敗為 `changes-required`。必要證據無法取得時，該範圍為 `blocked`。 |
 | 五種手法 | 見下表 | 依 Finding 判斷 |
+
+## 複審證據
+
+- 指明前輪報告及其受審 A，確認本輪的 B。比較實際內容，涵蓋實作、測試、設定、依賴、指令及執行條件。封存純搬移也要核對檔案內容與路徑是否影響檢查。
+- 報告逐項列出沿用的 A 結果與比較依據。受影響行為、找不到或無法比較的舊結果，在 B 重新取證。逐版要求的檢查一律保留 B 的執行紀錄。
+- 在 B 重驗既有 Finding 及受影響行為。Agent 指示改變時，以裝有 B 版規則的新真實 Agent session 觸發該情境，核對並記錄實際動作與產出。
 
 ## 五種手法
 
@@ -44,9 +50,9 @@
 
 | verdict | 何時使用 |
 | --- | --- |
-| `pass` | 完成度與完整測試通過、五種手法沒有 blocking Finding；可附尚待最後驗收的 task |
+| `pass` | 完成度與必要測試證據通過、五種手法沒有 blocking Finding；可附尚待最後驗收的 task |
 | `changes-required` | 未實作的需求、測試失敗、已證實的缺陷、安全或資料風險 |
 | `blocked` | 必用的 skill 或 artifacts 缺少、必要測試無法執行、版本不符或工作區不乾淨、同一爭議沒有新證據 |
 
 - 純風格偏好、可選的微優化、範圍外的功能建議都是非 blocking；後果不嚴重的行為中，需要不尋常條件且可手動復原的情境也是，不列為 Finding。
-- 選用品質 skill 沒有安裝不構成 `blocked`，也不能拿來省略完成度檢查與完整測試。
+- 選用品質 skill 沒有安裝不構成 `blocked`，也不能拿來省略完成度檢查與必要測試證據。
