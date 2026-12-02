@@ -1148,10 +1148,12 @@ for root in AGENTS.md AGENTS.override.md; do
     && ok "only the stale reference from the active $root is reported" || bad "only the stale reference from the active $root is reported"
 done
 printf '%s\n' 'Read docs/agent-protocol.md and [backup](docs/repo-handoff/README.md.bak).' \
-  'See [copy](docs/repo-handoff/README.md:copy) as well.' > "$TMPROOT/AGENTS.override.md"
+  'See [copy](docs/repo-handoff/README.md:copy) as well.' \
+  'See [literal filename](docs/repo-handoff/README.md. "backup") too.' > "$TMPROOT/AGENTS.override.md"
 cp "$TMPROOT/AGENTS.override.md" "$TG/AGENTS.override.md"
 printf 'local backup\n' > "$TG/docs/repo-handoff/README.md.bak"
 printf 'local copy\n' > "$TG/docs/repo-handoff/README.md:copy"
+printf 'local backup with a trailing dot\n' > "$TG/docs/repo-handoff/README.md."
 run_install "$TG" || bad "install with active override linking a backup succeeds"
 log_of "$TG" | grep -qF 'still references retired handoff guidance:' \
   && bad "backup filename in active override does not trigger retirement warning" \
@@ -1159,11 +1161,29 @@ log_of "$TG" | grep -qF 'still references retired handoff guidance:' \
 cmp -s "$TMPROOT/AGENTS.md" "$TG/AGENTS.md" && cmp -s "$TMPROOT/AGENTS.override.md" "$TG/AGENTS.override.md" \
   || bad "instructions with backup pointer are preserved byte for byte"
 
+for root in AGENTS.md AGENTS.override.md; do
+  TG="$(new_target)"
+  if [[ "$root" == AGENTS.override.md ]]; then
+    printf '%s\n' '[inactive](docs/github-handoff.md)' > "$TG/AGENTS.md"
+  fi
+  for sentence in 'Read docs/repo-handoff/README.md.' '請先看 @docs/repo-handoff/README.md。'; do
+    printf '%s\n' "$sentence" > "$TG/$root"
+    run_install "$TG" || bad "install succeeds for prose in $root"
+    reference=docs/repo-handoff/README.md
+    [[ "$sentence" != *@docs/* ]] || reference="@$reference"
+    [[ "$(log_of "$TG" | grep -F 'still references retired handoff guidance:')" == "⚠️  $root still references retired handoff guidance: $reference" ]] \
+      && ok "prose reference in $root is reported for $sentence" || bad "prose reference in $root is reported for $sentence"
+    printf '%s\n' "$sentence" | cmp -s - "$TG/$root" || bad "$root prose is preserved byte for byte"
+  done
+done
+
 TG="$(new_target)"
-mkdir -p "$TG/.claude"
+mkdir -p "$TG/.claude" "$TG/.agents/rules"
 put "$TMPROOT/linked-claude-rules/repo-handoff.md" newest template/common/.claude/rules/repo-handoff.md
 printf 'stale\n' > "$TMPROOT/linked-claude-rules/tdd-enforcement.md"
 printf 'local\n' > "$TMPROOT/linked-claude-rules/team.md"
+chmod 0644 "$TMPROOT/linked-claude-rules/team.md"
+chmod 0700 "$TMPROOT/linked-claude-rules" "$TG/.agents/rules"
 ln -s "$TMPROOT/linked-claude-rules" "$TG/.claude/rules"
 for pass in first second; do
   run_install "$TG" || bad "$pass install succeeds with linked Claude rules"
@@ -1175,12 +1195,71 @@ for pass in first second; do
   log_of "$TG" | grep -F 'left .claude/rules/repo-handoff.md in place' | grep -qF '.claude/rules is a symlink' \
     || bad "$pass install reports Claude rules symlink ancestor"
   for provider in .claude .agents; do
+    rule_mode="$(stat -L -c %a "$TG/$provider/rules" 2>/dev/null || stat -L -f %Lp "$TG/$provider/rules")"
+    [[ "$rule_mode" == 700 ]] && ok "$pass install preserves mode 0700 for $provider/rules" \
+      || bad "$pass install preserves mode 0700 for $provider/rules (got $rule_mode)"
     for rule in "$COMMON"/.claude/rules/*.md; do
       cmp -s "$rule" "$TG/$provider/rules/${rule##*/}" \
         && ok "$pass linked install delivers $provider/rules/${rule##*/}" \
         || bad "$pass linked install delivers $provider/rules/${rule##*/}"
     done
   done
+done
+
+for linked_provider in .claude .agents; do
+  TG="$(new_target)"
+  real_provider=.claude
+  [[ "$linked_provider" != .claude ]] || real_provider=.agents
+  mkdir -p "$TG/$real_provider/rules" "$TG/$linked_provider"
+  for rule in github-handoff.md repo-handoff.md; do
+    put "$TG/$real_provider/rules/$rule" newest "template/common/.claude/rules/$rule"
+  done
+  printf 'shared custom rule\n' > "$TG/$real_provider/rules/team.md"
+  printf 'stale\n' > "$TG/$real_provider/rules/tdd-enforcement.md"
+  ln -s "../$real_provider/rules" "$TG/$linked_provider/rules"
+  for pass in first second; do
+    run_install "$TG" || bad "$pass install succeeds when $linked_provider links to $real_provider rules"
+    [[ "$(readlink "$TG/$linked_provider/rules")" == "../$real_provider/rules" ]] \
+      || bad "$pass install preserves $linked_provider rules link"
+    printf 'shared custom rule\n' | cmp -s - "$TG/$real_provider/rules/team.md" \
+      || bad "$pass install preserves the shared custom rule"
+    for rule in github-handoff.md repo-handoff.md; do
+      shipped_at newest "template/common/.claude/rules/$rule" | cmp -s - "$TG/$real_provider/rules/$rule" \
+        && ok "$pass install preserves $rule shared through $linked_provider" \
+        || bad "$pass install preserves $rule shared through $linked_provider"
+      for provider in .claude .agents; do
+        log_of "$TG" | grep -F "left $provider/rules/$rule in place" | grep -qF "$linked_provider/rules is a symlink" \
+          || bad "$pass install reports $provider/rules/$rule with the shared symlink"
+      done
+    done
+    for rule in "$COMMON"/.claude/rules/*.md; do
+      cmp -s "$rule" "$TG/.claude/rules/${rule##*/}" && cmp -s "$rule" "$TG/.agents/rules/${rule##*/}" \
+        || bad "$pass install delivers ${rule##*/} through the shared directory"
+    done
+  done
+done
+
+for provider in .claude .agents; do
+  TG="$(new_target)"
+  restricted_rules="$TG/../read-only-rules"
+  mkdir -p "$TG/$provider" "$restricted_rules"
+  printf 'local\n' > "$restricted_rules/team.md"
+  ln -s "$restricted_rules" "$TG/$provider/rules"
+  chmod 0500 "$restricted_rules"
+  if [[ -w "$restricted_rules" ]]; then
+    run_install "$TG" || bad "install succeeds when permitted to update $provider/rules"
+  elif run_install "$TG"; then
+    bad "install fails when $provider/rules is not writable"
+  elif log_of "$TG" | grep -qF "$provider/rules"; then
+    ok "installer reports the blocked $provider/rules destination"
+  else
+    bad "installer reports the blocked $provider/rules destination"
+  fi
+  rule_mode="$(stat -c %a "$restricted_rules" 2>/dev/null || stat -f %Lp "$restricted_rules")"
+  [[ "$rule_mode" == 500 && -L "$TG/$provider/rules" ]] && printf 'local\n' | cmp -s - "$restricted_rules/team.md" \
+    && ok "install preserves mode 0500, symlink and custom rule for $provider/rules" \
+    || bad "install preserves mode 0500, symlink and custom rule for $provider/rules"
+  chmod u+w "$restricted_rules"
 done
 
 TG="$(new_target)"

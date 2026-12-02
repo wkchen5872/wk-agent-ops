@@ -113,6 +113,23 @@ sync_dir() {
   rsync -a --itemize-changes "$src/" "$dst/"
 }
 
+sync_rules() (
+  local src="$1" dst="$2" entry
+  local entries=()
+  [[ -d "$src" ]] || return 0
+  mkdir -p "$dst" || return
+  shopt -s dotglob nullglob
+  for entry in "$src"/*; do
+    case "${3:-}:${entry##*/}" in
+      --omit-retired:github-handoff.md|--omit-retired:repo-handoff.md) continue ;;
+    esac
+    entries+=("$entry")
+  done
+  [[ -n "${entries[0]:-}" ]] || return 0
+  # Omit the root entry so rsync cannot relax an existing destination directory's mode.
+  rsync -a --itemize-changes --no-perms --no-owner --no-group -- "${entries[@]}" "$dst/"
+)
+
 # --- Install common ---
 # Targets: Claude Code (.claude/) and Antigravity (.agents/ — flat rules/workflows).
 
@@ -128,8 +145,7 @@ rm -f "$TARGET/.claude/agents/git-commit-writer.md" \
       "$TARGET/.codex/agents/git-commit-writer.toml" \
       "$TARGET/.codex/agents/doc-updater.toml"
 rsync -a --itemize-changes --exclude 'skills/' --exclude '/rules/' "$COMMON/.claude/" "$TARGET/.claude/"
-# Sync active rules into the directory without replacing a destination symlink.
-if ! sync_dir "$COMMON/.claude/rules" "$TARGET/.claude/rules"; then
+if ! sync_rules "$COMMON/.claude/rules" "$TARGET/.claude/rules"; then
   echo "❌ Claude Code common rules could not be installed in .claude/rules. Antigravity rules were not mirrored." >&2
   printf '    %s\n' "$COMMON"/.claude/rules/*.md >&2
   exit 1
@@ -171,7 +187,7 @@ fi
 
 for profile in "${PROFILES[@]+"${PROFILES[@]}"}"; do
   PROFILE_DIR="$TEMPLATE/$profile"
-  sync_dir "$PROFILE_DIR/.claude/rules" "$TARGET/.claude/rules"
+  sync_rules "$PROFILE_DIR/.claude/rules" "$TARGET/.claude/rules"
   if [[ -d "$PROFILE_DIR/hooks" ]]; then
     GIT_HOOKS_DIR="$(git -C "$TARGET" rev-parse --git-path hooks)"
     if [[ "$GIT_HOOKS_DIR" != /* ]]; then
@@ -185,10 +201,9 @@ done
 # --- Mirror active rules to Antigravity's flat .agents/rules/ ---
 # Claude Code reads .claude/rules/; Antigravity reads flat .agents/rules/*.md.
 # Retired rules must keep their own contents in each provider until checked below.
-if [[ -d "$TARGET/.claude/rules" ]]; then
-  mkdir -p "$TARGET/.agents/rules"
-  rsync -a --itemize-changes --exclude '/github-handoff.md' --exclude '/repo-handoff.md' \
-    "$TARGET/.claude/rules/" "$TARGET/.agents/rules/"
+if ! sync_rules "$TARGET/.claude/rules" "$TARGET/.agents/rules" --omit-retired; then
+  echo "❌ Antigravity rules could not be mirrored into .agents/rules." >&2
+  exit 1
 fi
 
 # Remove the retired OpenSpec commit rule from existing installations.
@@ -334,6 +349,12 @@ rr_skill_matches() {
   return 1
 }
 if [[ -f "$RETIRED_RENAME_MANIFEST" ]]; then
+  # Deleting through either provider would also remove the linked copy.
+  rr_shared_link=""
+  if [[ "$TARGET/.claude/rules" -ef "$TARGET/.agents/rules" ]]; then
+    rr_shared_link="$(rr_link .claude/rules)"
+    [[ -n "$rr_shared_link" ]] || rr_shared_link="$(rr_link .agents/rules)"
+  fi
   for rr_rel in .claude/agents/github-issue-agent.md .claude/agents/github-pr-agent.md \
                 .codex/agents/github-issue-agent.toml .codex/agents/github-pr-agent.toml \
                 .claude/rules/github-handoff.md .agents/rules/github-handoff.md \
@@ -344,6 +365,9 @@ if [[ -f "$RETIRED_RENAME_MANIFEST" ]]; then
     rr_path="$TARGET/$rr_rel"
     [[ -e "$rr_path" || -L "$rr_path" ]] || continue
     rr_l="$(rr_link "$rr_rel")"
+    case "$rr_rel" in
+      .claude/rules/*|.agents/rules/*) rr_l="${rr_l:-$rr_shared_link}" ;;
+    esac
     if [[ -n "$rr_l" ]]; then
       rr_keep "$rr_rel" "$rr_l is a symlink"
     elif [[ ! -f "$rr_path" ]]; then
@@ -611,9 +635,14 @@ done
 if [[ -n "$WI_ROOT_INSTRUCTION" ]]; then
   while IFS= read -r stale_path; do
     echo "⚠️  $WI_ROOT_INSTRUCTION still references retired handoff guidance: $stale_path"
-  done < <(grep -oE "[^][[:space:]<>()\"'\`#?]+" "$TARGET/$WI_ROOT_INSTRUCTION" \
-    | grep -xE '@?(\./|/)?docs/(github-handoff\.md|repo-handoff(/?|\.md|/README\.md|/diagrams/repo-handoff\.svg)|diagrams/(github|repo)-handoff\.svg)' \
-    | LC_ALL=C sort -u)
+  done < <(
+    {
+      grep -oE "[^][[:space:]<>()\"'\`#?]+" "$TARGET/$WI_ROOT_INSTRUCTION"
+      # Strip sentence-ending full stops from prose tokens, without rewriting link destinations.
+      awk '{ for (i = 1; i <= NF; i++) if (sub(/(\.|。)$/, "", $i)) print $i }' "$TARGET/$WI_ROOT_INSTRUCTION"
+    } | grep -xE '@?(\./|/)?docs/(github-handoff\.md|repo-handoff(/?|\.md|/README\.md|/diagrams/repo-handoff\.svg)|diagrams/(github|repo)-handoff\.svg)' \
+      | LC_ALL=C sort -u
+  )
 fi
 
 if [[ -z "$WI_ROOT_INSTRUCTION" ]]; then

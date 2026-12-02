@@ -33,3 +33,12 @@
 - F-03（1.2、2.1）。Red 出現 `FAIL first linked install delivers .claude/rules/work-items.md` 與 Antigravity 的對應失敗。現行共用 Rule 同步至連結所指目錄，再鏡像給 Antigravity。兩次安裝皆保留 symlink、退役檔與自訂檔，補齊缺檔並更新過時的共用 Rule。斷鏈保留，指令回傳非零並列出受影響 provider 與共用 Rule。
 - F-04（1.3）。Red 出現 `FAIL only the stale reference from the active AGENTS.md is reported` 與備份檔誤報。Green 確認目錄入口、指定 README 與片段連結皆會提示，`README.md.bak` 與 `README.md:copy` 不提示。兩個根指示檔逐位元保留，override 優先順序不變。
 - 完整離線測試 22 套通過。加入冒號檔名案例並修正路徑切分後，重跑受影響的 10 項檢查，均 exit 0，包含 `test_repo_handoff.sh` 與交接套件的 install 區段。OpenSpec 嚴格驗證、Bash 語法檢查與 `git diff --check` 也通過。
+
+## 第 3 輪修正驗證
+
+依 `codex-retire-repo-handoff-guidance-r02` 修正。以 `1ff9614` 執行 `tests/test_repo_handoff.sh` 的退役區段，exit 1。
+
+- 原 F-03（1.2、2.1）。Red 出現 `FAIL first install preserves github-handoff.md shared through .claude`，另一方向與新名稱也失敗。依實體目錄識別兩個 provider 的共用檔案，從兩條路徑都保留並回報實際 symlink。涵蓋兩種連結方向、兩代規則和重裝。
+- 原 F-04（1.3）。Red 在 `AGENTS.md` 和生效的 `AGENTS.override.md` 各漏報英文句點及中文句號參照。由純文字路徑詞去除句尾標點，Markdown 目的地仍按完整檔名比對。涵蓋目錄入口、片段、`.bak`、`:copy` 和帶標題的 Markdown 連結指向句點結尾檔名，根指示逐位元保留。
+- 本輪 F-01（1.2、2.1）。Red 確認共用規則與鏡像都會把目的目錄的 `0700` 改成 `0755`。補驗證也確認本機 openrsync 即使關閉權限傳輸，傳送來源根目錄的項目時仍會把不可寫的 `0500` 目錄改為 `0700`。因此只同步來源目錄內的項目，並先從鏡像清單排除兩代退役 Rule。Green 確認兩個 provider 在初裝、重裝時均保留 `0700`，已補齊缺檔並更新過時的現行 Rule。唯讀 `0500` 的案例回傳非零、回報受阻路徑，保留模式、symlink 與自訂檔。
+- 完整離線測試 22 套通過。調整規則同步方式後，重跑會呼叫 installer 的 10 項檢查，包括交接套件的 install 區段，皆 exit 0。`bash -n`、`git diff --check` 與 OpenSpec 嚴格驗證通過。
