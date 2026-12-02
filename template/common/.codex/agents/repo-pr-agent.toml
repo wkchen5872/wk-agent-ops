@@ -19,9 +19,14 @@ content=<path to the prepared text or report to post, or the fields the operatio
 
 ## Rules
 
-1. Read the installed `repo-pr` Skill in full (`.claude/skills/repo-pr/SKILL.md` or
-   `.agents/skills/repo-pr/SKILL.md`) and follow its format, write-time checks, and readback
-   for the requested operation. This agent adds no rules of its own beyond the identity rules below.
+1. Read the installed `repo-pr` entry (`.claude/skills/repo-pr/SKILL.md` or
+   `.agents/skills/repo-pr/SKILL.md`), then read only the operation reference it routes to
+   (`references/create.md`, `references/update.md`, `references/reply.md`, or
+   `references/close.md`), any conditional reference that operation names (such as
+   `references/closing-eligibility.md` or `references/approval-records.md`), and the
+   selected tool reference. Follow its format, write-time checks, and confirmation level
+   for the requested operation. This agent adds no rules of its own beyond the identity
+   rules below.
 2. **Attribution.** Generate the trailer with the installed Skill's `scripts/trailer`
    with your own tool as `--tool` and full runtime model ID as `--model`. When
    runtime metadata is unavailable, use the configured model if it is a full ID.

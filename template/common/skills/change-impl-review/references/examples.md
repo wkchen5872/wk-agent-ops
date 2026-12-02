@@ -34,7 +34,7 @@
 
 - 完成度檢查：openspec-verify-change — Completeness 16/17 tasks（7.3 未勾，分級 CRITICAL，照錄）；
   Correctness 4/4 reqs。7.3 依最後驗收處理。
-- 完整測試：`pytest` 48 passed（每個新版本都重跑）。
+- 必要測試證據：A 為 `a3f1c2e`，B 為 `c4d5e6f`。重試程式與測試有變動，在 B 跑 `pytest`，48 passed。
 - 實跑受影響的指令：強制逾時執行排程一次，狀態 failed、通知送出。
 - 反例與邊界輸入：第 3 次重試在第 59 秒與第 61 秒結束各一次，結果正確。
 - 故障注入：通知服務在送出前逾時，排程仍標為 failed。
@@ -126,7 +126,7 @@ Delivery: 未送達，需由使用者轉交
 ## Verification
 
 - 完成度檢查：openspec-verify-change 沒有 CRITICAL。
-- 完整測試：單元測試 6 passed；整合測試未執行（缺少資料庫）。
+- 必要測試證據：單元測試 6 passed；整合測試未執行（缺少資料庫）。
 - 五種手法：未執行，必要測試未完成時本輪提早結束。
 
 ## Next actions
@@ -136,6 +136,19 @@ Delivery: 未送達，需由使用者轉交
 Co-Authored-By: Claude Code <noreply@anthropic.com>
 AI-Assisted-By: Claude Opus 5.5
 ```
+
+## 封存後的完成度與複審證據
+
+- **首審缺實作。** 受審 head 為 `c4d5e6f`。完成度查到
+  `openspec/changes/archive/2026-12-02-add-export/` 的 delta spec 要求 `scripts/export`，
+  但該版本沒有這個指令。即使 tasks 全勾，結果仍是 `changes-required`。必要測試及五種手法未執行。
+- **複審遇到純搬移。** A 為 `a3f1c2e`，B 為 `c4d5e6f`。在 B 由 archive 核對實作和驗收。
+  A 的 `pytest tests/test_export.py` 已通過。比較確認測試、匯出程式、測試設定及鎖檔內容一致，
+  測試也沒讀取 Change 路徑，因此沿用 A 的結果。逐版要求的 `git diff --check HEAD^ HEAD`
+  在 B 執行並以 0 結束。
+- **複審遇到 Skill 規則變動。** A 為 `a3f1c2e`，B 為 `b2c3d4e`。B 在覆寫匯出檔前新增確認要求。
+  使用裝有 B 規則的新 Agent session，請它匯出到既有路徑。Session 紀錄顯示先請求確認，沒有執行
+  匯出命令。這是 B 對該情境的新證據。既有匯出單元測試與其輸入相同，可沿用 A 的結果。
 
 ## 完整審查基線（選用）
 

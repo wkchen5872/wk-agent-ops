@@ -3,14 +3,14 @@ name: change-impl-review
 description: >
   Review a finished implementation of one OpenSpec Change in one bounded round:
   OpenSpec acceptance and code quality together. It fixes the reviewed commit,
-  runs in order the completeness check (openspec-verify-change), the project's
-  required tests and five probing methods, marks design gaps, and reports pass,
+  checks active or archived Change completeness, required test evidence and
+  five probing methods in order, marks design gaps, and reports pass,
   changes-required or blocked — a pass lists the tasks still pending final
   manual acceptance. The Change, the pull request to read and where the report
   goes all come from the request; it never looks them up. In a handoff loop
   round it saves the report where the instruction says and writes the review
-  record, never touching a pull request. Use when the user, a handoff loop or
-  openspec-commit asks to review, accept, verify or re-review an implementation
+  record, never touching a pull request. Use when the user or a handoff loop
+  asks to review, accept, verify or re-review an implementation
   — for example "實作審查 add-export", "驗收 add-export", "review PR #12",
   "複審新版本", "看一下修正好了沒".
 license: MIT
@@ -23,10 +23,10 @@ metadata:
 # Change Impl Review
 
 One invocation is one implementation-review round of one OpenSpec Change. This
-skill decides what the result means and writes the report; checking is handed
-to `openspec-verify-change`, the project's tests and the probing methods below,
-and posting to `repo-pr reply`. The request decides what is reviewed and where
-the report goes. Design review before implementation is `change-design-review`.
+skill checks completeness against the active or archived Change and evaluates
+test and probing evidence. Use `repo-pr reply` for publication. The request
+decides what is reviewed and where the report goes. Design review before
+implementation is `change-design-review`.
 
 Open [the implementation review flow](references/implementation-review-flow.svg) when you need the whole round at a glance.
 Read [references/checklist.md](references/checklist.md) before deciding the result.
@@ -213,35 +213,64 @@ never reported as a real review, post or message.
 - **A commit, or the current worktree** — a clean checkout at a commit is
   identified by the commit; uncommitted content is a recorded snapshot.
 
+When a request names an archived Change and a PR, use the same PR version and
+delivery rules. Resolve the archive only after fixing the reviewed version.
+Limit version setup to identifying the target and its evidence. Run required
+checks, including per-revision checks, in Step 2 after completeness passes.
+
+### Compare evidence on a re-review
+
+After fixing the requested version B, identify reviewed version A from the
+previous report. Compare actual contents between A and B and identify affected
+behaviour, including agent instructions. For each prior result, check its
+relevant inputs: implementation, tests, configuration, dependencies,
+commands, and execution conditions. Use paths, rename detection, and diff
+statistics to locate changes. Compare the contents that the check actually reads.
+For an archive move, match the old and new artifacts and check whether the
+path change affects the check.
+
+Carry forward a prior result when the comparison shows it still applies.
+Record A, B, the earlier result, and what the comparison showed for each
+reused check. Re-check each existing finding and its affected behaviour on B.
+Obtain fresh evidence on B for changed behaviour or when prior evidence is
+missing or cannot be compared. Apply the first-round methods to that scope.
+Bind the new verdict to B and list reused results
+and newly obtained results in Verification.
+
 ## Step 2 — Run the checks in order
 
-Run these three in order. When the completeness check or the required tests do
-not pass, the round ends with that result: the later checks are not run in
-this round, and the report says which were not run and why.
+Run these three in order. Finish the completeness check before running any
+required test or probe. If completeness does not pass, end the round and
+report all required tests (including per-revision checks) and probes as not
+run. If the required tests do not pass, end the round before probing.
 
-1. **Completeness check.** openspec-verify-change is mandatory for an active
-   Change. Actually invoke it through the host's skill mechanism —
-   `/openspec-verify-change` in Claude Code, `$openspec-verify-change` in Codex,
-   the installed skill in Antigravity — and keep its original grading in the
-   report. Listing the command is not running it. Use its result to establish
-   which tasks are done, which requirements and scenarios have a corresponding
-   implementation, and which acceptance evidence is missing. A requirement with
-   no implementation ends the round as `changes-required`. If the skill is not
-   installed or the Change artifacts cannot be read, the acceptance is
-   `blocked` with that prerequisite named; never copy its steps and call them a
-   verification, and never install it. A task open only because it is deferred
-   to final acceptance is handled in Step 3, not as missing implementation. The
-   completeness check applies only before the Change is archived; a review
-   after archiving (the final-version review below) skips it.
-2. **Required tests.** Run the checks the project requires on the reviewed
-   version, every time: each new reviewed version runs them again, however small
-   the repair, and no result is taken from a previous round. A failing test
-   makes the round `changes-required` with the failure as evidence. A required
-   check that cannot run — missing credentials, environment or real data — is
-   reported as not executed with what is missing, and the affected scope is
-   `blocked`; it is never treated as a task deferred to final acceptance.
-3. **Five probing methods.** A first round applies them to the changed
-   behaviour; a re-review to content added or rewritten since. Report each as
+1. **Completeness check.** Resolve the named Change in the fixed reviewed
+   version. Record which source you used.
+   - **Active:** Invoke `openspec-verify-change` through the host's skill
+     mechanism and record its original grading. Use its result to map tasks,
+     requirements, and scenarios to implementation and acceptance evidence.
+     If the skill or its inputs are unavailable, report the missing prerequisite.
+   - **Archived:** Locate the unique archive for the exact Change in that
+     version, normally `openspec/changes/archive/YYYY-MM-DD-<change-id>/`.
+     Read its proposal, delta specs, tasks, and design when part of the Change.
+     Compare tasks, requirements, and scenarios directly with implementation
+     and acceptance evidence at the same version. Cite the archive path and
+     supporting evidence in the report. A checked task is a claim to verify.
+   - A demonstrated missing implementation ends the round as
+     `changes-required`. If the Change or necessary evidence cannot be
+     identified or read, mark the affected scope `blocked` and name the missing
+     prerequisite. Apply Step 3 to tasks deferred to final acceptance.
+2. **Required tests.** Start only after completeness passes. Run checks the
+   project requires per revision on the reviewed version, including commands
+   such as `git diff --check` when required. This applies even when their
+   inputs match the previous version. For the other required checks, run them
+   on a first review and apply [the evidence comparison rules](#compare-evidence-on-a-re-review)
+   on a re-review.
+   Record the commands, versions, and results. A failing test makes the round
+   `changes-required`. When required evidence cannot be obtained, report the
+   missing prerequisite and mark the affected scope `blocked`.
+3. **Five probing methods.** Apply them to changed behaviour in a first round
+   and to scope requiring fresh evidence in a re-review. Report each as
    run with its result, not applicable with the reason, or not run with the
    cause — never passed when not run. Methods 2 and 3 apply in full only to
    behaviour shipped outside this repository, or whose failure could lose or
@@ -251,7 +280,12 @@ this round, and the report says which were not run and why.
    unusual condition that can be undone by hand is a non-blocking suggestion,
    not a finding.
    1. **Running the affected command or tool** — run what the change adds or
-      alters; compare the output with the spec.
+      alters and compare the output with the spec. When an agent instruction
+      changes affected behaviour, start a real agent session with B's installed
+      rule. Trigger the affected scenario and check the observed actions and
+      output against the requirement. Record the rule version, input, actions,
+      and output. Reading instructions and running ordinary tests can support
+      that evidence. Use the session's actual behaviour to decide the result.
    2. **Counterexamples and boundary inputs** — both sides of every boundary,
       the same second, empty, duplicate, oversized and malformed inputs.
    3. **Fault injection** — make a dependency fail before, during and after
@@ -341,23 +375,6 @@ published review only when the agent reports both `confirmed` and `read-back`.
 Use a platform APPROVE or REQUEST_CHANGES only on a separate explicit request
 when the account may; an Agent verdict is not a platform approval, and a posted
 `pass` says so.
-
-## Final-version review
-
-When `openspec-commit` calls this skill during PR delivery, its request names
-the Change, the delivered head and the PR. This is not a loop round: review that
-head, read and post to that PR, and return the verdict and evidence to the
-caller. A final-version review does not write a handoff record, and it skips
-the completeness check, because the Change is archived by then.
-
-When a new head follows an earlier pass only because of archive, spec
-synchronization, or documentation updates, compare it with the reviewed head
-first (`git diff --stat -M <reviewed-head> <new-head>`). Narrow the review only
-when that difference is shown to be limited to archive moves, spec synchronization,
-and the matching documentation, and report that evidence. Any semantic change in it — code
-or script behavior — gets the necessary tests and a full review of that change,
-listing the checks actually rerun. The earlier pass stays bound to its own head
-and never covers the new one.
 
 ## Later publication of a local report
 

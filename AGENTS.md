@@ -263,8 +263,9 @@ Issue 寫 `- Refs #N`——PR 說明在資格成立時（完成全部範圍的�
 不含 Session ID。人類直接發文沒有 trailer。舊貼文的 Handoff 與 Author 照原樣讀取。Work Item 只是本機素材，不寫進貼文。
 
 - 每個入口 Skill 自足：`repo-issue`、`repo-pr` 各自持有範本、共同外框（兩份逐位元相同，
-  測試會比對）、`scripts/trailer`（與 `git-commit-writer` 的副本逐位元相同）、關聯寫法、Closure 與寫入前核對；`repo-pr` 另有
-  `references/approval-records.md` 管批准紀錄；審查識別規則在 `repo-pr`、`change-design-review` 與
+  測試會比對）、`scripts/trailer`（與 `git-commit-writer` 的副本逐位元相同）、關聯寫法、Closure 與寫入前核對；`repo-pr` 依操作按需導向
+  `references/create.md`、`update.md`、`reply.md`、`close.md`，條件式規則放在 `references/closing-eligibility.md` 與
+  `references/approval-records.md`；審查識別規則在 `repo-pr/references/reply.md`、`change-design-review` 與
   `change-impl-review` 各一份相同的區塊，兩個審查 skill 另有一段逐位元相同的共用區塊（`review-common`）。各 Skill 的 `references/examples.md` 示範同一件工作的完整生命週期。
 - 收到 GitHub 操作或審查請求時，直接使用對應的 Skill。實作授權依 `docs/openspec-workflow.md` 判斷。
 - 目標 repo 不必指明：`template/common/shared-scripts/resolve-repo` 為單一維護來源，由 `scripts/skills/install.sh` 配送為

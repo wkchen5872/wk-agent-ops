@@ -30,7 +30,7 @@ docs/
 │   ├── repo-issue.md       ← 建立、更新與關閉 GitHub Issue
 │   ├── repo-pr.md          ← 開立 Draft PR、更新說明、回覆審查與結案
 │   ├── change-design-review.md ← 實作前的設計審查：輸入確認與六種手法
-│   ├── change-impl-review.md   ← 實作審查：OpenSpec 驗收、完整測試與五種手法
+│   ├── change-impl-review.md   ← 實作審查：OpenSpec 驗收、必要測試證據與五種手法
 │   ├── openspec-commit.md  ← 本地封存一個 Change，分開提交封存與文件變更
 │   ├── git-commit-writer.md← 依 diff 自動產生 Conventional Commit
 │   ├── doc-updater.md      ← 依明示的 Git 範圍更新受影響文件

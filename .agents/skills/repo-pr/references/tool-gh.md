@@ -1,8 +1,8 @@
 # repo-pr with `gh`
 
 Read this file only after `gh` is the tool selected for the operation. Each section is one action
-named in `SKILL.md`; the body decides when and why an action runs, this file only says how. Git
-commit and push are not here: they stay in the body and use local Git.
+named in [SKILL.md](../SKILL.md) and its operation references; those guides decide when and why an action runs, this file only says how. Git
+commit and push are not here: they stay in [create.md](create.md) and use local Git.
 Every command names the full target, `-R <host>/<owner>/<repo>` or `--hostname <host>`, with the
 base repository as `<owner>/<repo>`, so `gh` cannot fall back to another repository or its own
 default. Fill in the target the skill fixed.

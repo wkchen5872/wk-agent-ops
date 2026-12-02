@@ -151,7 +151,7 @@ One invocation SHALL perform one review round and report the result and next act
 - **AND** any remaining human approval, deployment, acceptance, or closure action remains explicit
 
 ### Requirement: OpenSpec verification is mandatory and quality extensions are optional
-An implementation review of an active Change SHALL invoke openspec-verify-change and record its actual results; a design review SHALL NOT, and neither does a review performed after the Change is archived. Quality-review skills are optional: the reviewer decides whether one fits, and none is a fixed step. Missing mandatory verification MUST prevent an unqualified implementation pass; absent optional extensions MUST NOT block review or cause fabricated execution claims.
+Active implementation reviews SHALL invoke openspec-verify-change and record its grading. Archived implementation reviews SHALL check completeness directly at the reviewed version. Design reviews skip the implementation verifier. Missing mandatory evidence precludes a pass. Quality extensions are optional and their execution status SHALL be reported accurately.
 
 #### Scenario: Optional quality skills are available
 - **WHEN** an installed ponytail-review, code-review or another review skill fits the selected target
@@ -238,19 +238,6 @@ A later request to post a local report SHALL verify the selected PR and compare 
 - **WHEN** the original reviewed content cannot be reconstructed or matched
 - **THEN** the workflow reports the limitation and does not attest current-head acceptance from the old report
 
-### Requirement: Final-version review narrows only with diff evidence
-A review of a head produced after an earlier pass by archive, spec synchronization, or documentation updates SHALL narrow its scope only when the difference from the reviewed head is shown to be limited to moves, spec synchronization, and the matching documentation. Any semantic change in that difference SHALL receive the necessary broader verification. The report SHALL bind to the new head and leave the earlier report attributed to its own head.
-
-#### Scenario: Difference is limited to finalization
-- **WHEN** the difference between the previously reviewed head and the new head contains only archive moves, spec synchronization, and documentation updates
-- **THEN** the reviewer may review the narrowed scope and reports the evidence that the difference is limited to finalization
-- **AND** the earlier pass is not claimed to cover the new head
-
-#### Scenario: Finalization includes a semantic change
-- **WHEN** the same difference also changes the behavior of code or scripts
-- **THEN** the reviewer runs the necessary tests and a full review of that change and lists the checks actually rerun
-- **AND** it neither narrows the scope as archive-only nor reuses the earlier head's test results
-
 ### Requirement: Loop reviews are pinned to the handed-over commit
 When a review is launched as an implementation round of a handoff loop, it SHALL be bound to the handed-over commit named by its instruction. Before reviewing, the workflow SHALL confirm that the worktree's `HEAD` equals that commit and that the worktree has no uncommitted non-ignored changes; otherwise the result SHALL be `blocked` with the mismatch as evidence.
 
@@ -261,14 +248,6 @@ When a review is launched as an implementation round of a handoff loop, it SHALL
 #### Scenario: Worktree moved after the handoff
 - **WHEN** the worktree's `HEAD` differs from the commit the instruction names
 - **THEN** the review result is `blocked` and states both commits
-
-### Requirement: Final-version review is bound to the delivered head
-A final-version review invoked by the completion workflow during PR delivery SHALL be bound to the delivered head supplied by the caller, SHALL NOT apply the implement-record pin, and SHALL NOT write a handoff record; its verdict and evidence SHALL be returned to the caller.
-
-#### Scenario: Final review of the archive commit
-- **WHEN** X passed its loop review and completion produced and pushed commit Y
-- **THEN** the final-version review reviews Y without being blocked by the implement record's head X
-- **AND** no `review` record is written, so the hook cannot treat it as a new pass
 
 ### Requirement: An active loop replaces direct implementer notification
 In a review launched as a handoff loop round, the workflow SHALL NOT message the implementer itself; routing to the implementer is performed by the handoff hook from the review record. Outside a loop round, the workflow sends a result only to a session the request specifies.
@@ -378,17 +357,6 @@ A review SHALL read a pull request only when the request specifies it, and SHALL
 - **WHEN** the reviewed branch has an open pull request and the request specifies none
 - **THEN** the review neither reads nor posts to that pull request
 
-### Requirement: Pull request rules apply only outside a loop round
-Every rule about reading, reviewing or posting to a pull request SHALL apply only to a review that is not a handoff loop round. A loop round SHALL NOT read or post to a pull request, even when its instruction names one.
-
-#### Scenario: Loop round instruction names a pull request
-- **WHEN** a review launched as a handoff loop round for commit X receives an instruction that also names pull request #12
-- **THEN** the review reviews X, neither reads nor posts to pull request #12, saves its report where the instruction names, and states in the report that the pull request was not used
-
-#### Scenario: Final-version review at completion
-- **WHEN** the completion workflow requests a final-version review and specifies the pull request
-- **THEN** the review is not a loop round, so it reads that pull request and posts its report to it
-
 ### Requirement: A failed delivery is reported and not rerouted
 When a specified destination cannot be written, reached or confirmed, the review SHALL report that destination's failure with the concrete cause and SHALL keep the complete report available in its reply. It MUST NOT deliver to a destination the request did not specify as a substitute, and the technical verdict SHALL stay separate from the delivery result.
 
@@ -466,3 +434,14 @@ A review launched as a handoff loop round SHALL save its report in the directory
 #### Scenario: Branch has an open pull request
 - **WHEN** a loop round reviews commit X and the branch has an open pull request
 - **THEN** the round neither reads nor posts to that pull request, and the review record is written as usual
+
+### Requirement: Requested PR reviews use ordinary routing outside handoff loops
+Every rule about reading, reviewing or posting to a pull request SHALL apply only to a review that is not a handoff loop round. A loop round SHALL NOT read or post to a pull request, even when its instruction names one.
+
+#### Scenario: Loop round instruction names a pull request
+- **WHEN** a review launched as a handoff loop round for commit X receives an instruction that also names pull request #12
+- **THEN** the review reviews X, neither reads nor posts to pull request #12, saves its report where the instruction names, and states in the report that the pull request was not used
+
+#### Scenario: Requested PR contains the archived Change
+- **WHEN** the user selects an archived Change and its PR outside a loop
+- **THEN** the reviewer uses the ordinary PR head checks, completeness review and report delivery

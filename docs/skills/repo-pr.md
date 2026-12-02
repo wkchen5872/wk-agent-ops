@@ -6,7 +6,7 @@ tags: [skills, github, pr, handoff]
 generated: { by: codex/GPT-5, at: 2026-12-01T08:58:21+08:00 }
 sources:
   - id: pr-close-reporting
-    resource: /template/common/skills/repo-pr/SKILL.md
+    resource: /template/common/skills/repo-pr/references/closing-eligibility.md
     title: repo-pr 合併後關票回報規則
 ---
 
@@ -14,7 +14,7 @@ sources:
 
 `repo-pr` 是管理 GitHub Pull Request 生命週期的薄封裝工具。它負責建立 Draft PR、更新 PR 說明內容、發布 Review 審查與修復回覆，以及在不 merge 的情況下正常關閉 PR。
 
-PR 正文、各類回覆、批准紀錄的格式與寫入前核對都由 Skill 本身持有（`SKILL.md`、`references/examples.md`、`references/approval-records.md`），執行時不需要另讀其他文件。
+共用外框、目標與工具順序、寫入確認層級與署名規則由 `SKILL.md` 持有，四個操作按需讀取各自參考檔（`references/create.md`、`references/update.md`、`references/reply.md`、`references/close.md`），條件式規則放在 `references/closing-eligibility.md` 與 `references/approval-records.md`，完整範例見 `references/examples.md`。直接呼叫與委派 `repo-pr-agent` 共用同一路由。
 
 ---
 
@@ -88,7 +88,7 @@ PR 說明的 `## References` 可以用 `- Closes #N` 列出這張 PR 完成的 I
 | 寫入結果不明（逾時等） | 先查實際狀態，確定前不重送 |
 | 權限資訊不完整但沒有已知的拒絕 | 照授權執行，以實際回應判斷 |
 
-`SKILL.md` 只寫「要做什麼」（`issue.create`、`pr.comment` 等動作名稱）；實際指令在每種工具一份的參考檔：`references/tool-gh.md`、`references/tool-github-mcp.md`，以及只說明尚未支援的 `references/tool-gitlab.md`。選定工具後只讀那一份。
+`SKILL.md` 與各操作參考檔（`references/create.md`、`update.md`、`reply.md`、`close.md`、`closing-eligibility.md`）只寫「要做什麼」（`pr.create`、`pr.comment` 等動作名稱）；實際指令在每種工具一份的參考檔：`references/tool-gh.md`、`references/tool-github-mcp.md`，以及只說明尚未支援的 `references/tool-gitlab.md`。選定工具後只讀那一份。
 
 ---
 
@@ -187,4 +187,4 @@ PR 說明的 `## References` 可以用 `- Closes #N` 列出這張 PR 完成的 I
 - [Change Impl Review 實作審查指南](/docs/skills/change-impl-review.md)
 - [本機開發四階段流程](/docs/workflow/local-development.md)
 
-[^pr-close-reporting]: [repo-pr 合併後關票回報規則](/template/common/skills/repo-pr/SKILL.md)，`Expected, not done`。
+[^pr-close-reporting]: [repo-pr 合併後關票回報規則](/template/common/skills/repo-pr/references/closing-eligibility.md)，`Expected, not done`。

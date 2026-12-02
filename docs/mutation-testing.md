@@ -113,12 +113,10 @@ not proof that the entire test suite is effective.
 ## Migration from wk-agent-ops legacy skills
 
 The installer removes only the generated `mutation-setup` and `mutation-check`
-skill directories when neither the target nor its path from the project root is
-a symlink and removal would not affect a retained symlink target. Otherwise it
-preserves the skill and reports the blocking link. Existing `.mutation-state`
-or `openspec/.mutation-state` files may contain human equivalent/deferred
-reasons, so they are preserved as legacy records. Remove them only after those
-decisions have been reviewed or transferred.
+skill directories. Existing `.mutation-state` or `openspec/.mutation-state`
+files may contain human equivalent/deferred reasons, so they are preserved as
+legacy records. Remove them only after those decisions have been reviewed or
+transferred.
 
 # Citations
 

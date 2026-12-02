@@ -2,6 +2,13 @@
 
 在專用的 [`handoff-drill`](https://github.com/wkchen5872/handoff-drill) 臨時 worktree 安裝這次要驗收的 skills，由新的 headless agent session 實際執行指令，再檢查它產生的 commit、檔案、Issue 或 PR。每次只跑變更影響到的 skills。這些案例由維護者手動執行，離線測試只檢查案例格式和腳本行為。
 
+## 案例索引
+
+- [change-impl-review](change-impl-review.md) 的封存首審、指定 PR 與複審證據
+- [git-commit-writer](git-commit-writer.md) 的提交範圍
+- [repo-issue](repo-issue.md) 的 Issue 協作
+- [repo-pr](repo-pr.md) 的 PR 協作
+
 ## 建立場地
 
 在 `wk-agent-ops` 根目錄執行。將 `HANDOFF_DRILL_DIR` 設為本機 `handoff-drill` 的 Git checkout 根目錄，並確認它是專用測試 repo。

@@ -3,7 +3,7 @@ type: Playbook
 title: Change Impl Review 實作審查指南
 description: 使用 change-impl-review 對一個 OpenSpec Change 的實作做 OpenSpec 驗收與程式碼品質審查。
 tags: [skills, review, openspec, quality]
-timestamp: 2026-12-01T00:00:00+08:00
+generated: { by: codex/gpt-6.2-sol, at: "2026-12-02T22:21:57+08:00" }
 ---
 
 # Change Impl Review 實作審查指南
@@ -35,7 +35,8 @@ PR、Work Item 或 session，也不從 Issue 或 PR 貼文推斷 Change。
 實作審查 add-export，審 PR #21，報告回覆到 PR
 ```
 
-同一個請求同時指定 PR 與另一個 commit 時，skill 會指出兩者不相符並詢問。指定的去向失敗時如實回報，
+同一個請求同時指定 PR 與另一個 commit 時，skill 會指出兩者不相符並詢問。若提供的 `expected-head`
+與 PR head 不符，本輪停止並只向呼叫者回報。指定的去向失敗時如實回報，
 完整報告留在回覆中，不改走其他去向。
 
 ## 一輪做什麼
@@ -43,8 +44,11 @@ PR、Work Item 或 session，也不從 Issue 或 PR 貼文推斷 Change。
 1. **固定版本**：交接迴圈輪次是交件的 commit（核對 `HEAD` 與工作區乾淨，不算 diff 指紋）；迴圈外
    指定 PR 時是 PR head；其他情況是 commit 或未 commit 的快照。
 2. **依序檢查**，前兩項未通過時本輪提早結束：
-   1. 完成度檢查：實際調用 `openspec-verify-change`，原始分級照錄。只適用於封存前。
-   2. 完整測試：每個新版本都重跑專案要求的測試。
+   1. **完成度。** 進行中的 Change 實際調用 `openspec-verify-change` 並照錄原始分級。已封存的
+      Change 從受審版本找出 archive，讀取 proposal、delta specs、tasks 與適用的 design，再核對實作和驗收證據。
+      確認缺實作時為 `changes-required`，缺必要資料時為 `blocked`。
+   2. **必要測試證據。** 完成度通過後才開始，逐版要求的檢查也在此時執行。首輪在受審版本執行
+      專案要求的測試。複審逐項交代新取得的證據與沿用依據，並保留受審版本的逐版檢查紀錄。
    3. 五種手法：實跑受影響的指令或工具、反例與邊界輸入、故障注入、把產品改回舊版確認新測試會失敗、
       追修改介面的呼叫端。反例與故障注入只對會出貨到 repo 以外，或失敗時可能遺失或改動使用者的檔案、Git 歷史、
       遠端、權限或資料的行為做足；其餘行為中罕見且可手動復原的情境不列為 Finding。
@@ -62,10 +66,19 @@ Finding ID 逐項重驗。詳見 [交接迴圈 README](/scripts/handoff/README.m
 
 結論為 `pass` 時，收尾何時開始照迴圈的 `finish.trigger`：預設 `ask` 通知使用者，`auto` 直接開始收尾。
 
-## 封存後的最終版本複審
+## 審查已封存的 Change
 
-`openspec-commit` 只做本地封存與提交，不推送也不更新 PR。若封存後另行推送並更新 PR，可在請求中寫明 Change、交付後的 head 與 PR，呼叫本 skill 做最終版本複審。
-這不是迴圈輪次：讀取並回覆到該 PR，不寫交件單；Change 已封存，不執行完成度檢查。
+照一般入口指定 Change 與受審版本。迴圈外指定 PR 時，按 PR head 核對同版封存內容與實作。
+報告以 `repo-pr reply` 寫回並回讀。首次審查仍按完成度、必要測試證據與五種手法的順序執行。
+
+## 複審如何沿用證據
+
+從前輪報告確認已審 A，比較 A 與受審 B 的實際內容。即使只有封存搬移，也要確認相同的內容與路徑
+是否適用於每項檢查。若實作、測試、設定、依賴、指令或執行條件改變而影響結果，在 B 重新取證。
+報告列出兩版 SHA、新取得的結果與沿用依據。
+
+在 B 重驗既有 Finding 與受影響行為。Agent 指示改變時，開啟裝有 B 版規則的新 session 觸發該情境，
+依實際動作與產出判定。
 
 ## 使用建議：一個 change 用一個審查 session
 
