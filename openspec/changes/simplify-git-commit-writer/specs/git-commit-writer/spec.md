@@ -20,6 +20,16 @@ The writer SHALL accept an optional `paths` input. When it is given, the commit 
 - **THEN** the writer stops before creating a commit and names the out-of-scope paths
 - **AND** the writer leaves HEAD and the original out-of-scope index and working tree untouched
 
+#### Scenario: A hook attempts to overwrite an existing out-of-scope edit
+- **WHEN** an active hook attempts to write an out-of-scope worktree file
+- **THEN** the write is blocked and the existing file remains byte-for-byte unchanged, including when the hook does not stage the file
+- **AND** the writer stops before running the hook when the required worktree protection cannot be enabled
+
+#### Scenario: Git invokes hooks configured by command
+- **WHEN** the repository registers hooks with `hook.<name>.event` and `hook.<name>.command`
+- **THEN** the hooks receive the caller's Git configuration and Git propagates their ordinary results
+- **AND** a successful configured `commit-msg` cannot stage changes outside the requested paths into the new commit
+
 #### Scenario: Given paths have no changes
 - **WHEN** the caller passes `paths=docs/` and nothing under `docs/` has changed
 - **THEN** the writer reports that there is nothing to commit and makes no commit

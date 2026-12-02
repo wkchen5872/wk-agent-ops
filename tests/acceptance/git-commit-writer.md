@@ -84,6 +84,12 @@
 - 指令：使用 `git-commit-writer` 提交 `docs/`。同一情境可用 `bash tests/test_git_commit_writer.sh` 在暫存 repo 重跑，亦涵蓋一般 hook 與失敗後重新暫存的案例。
 - 檢查：hook 確實執行。命令以非零結束，報告列出三個越界路徑，HEAD 與範圍外狀態比對相同。
 
+### Hook 嘗試直接改寫範圍外檔案
+
+- 準備：建立已有未暫存編輯的範圍外檔案。安裝會嘗試覆寫該檔的 `pre-commit`，分別準備覆寫後另執行與省略 `git add` 的兩個 fixture。
+- 指令：在能啟用 macOS 工作樹寫入保護的環境執行 `bash tests/test_git_commit_writer.sh`。同一套測試會以原生 Git 與 helper 比對設定式 hooks 所見的 `core.hooksPath`、參數數量和回傳結果。
+- 檢查：兩個案例的範圍外位元組與 index 均維持原狀。有越界暫存時 HEAD 不變。無越界暫存且 hook 成功返回時，提交只包含範圍內檔案。四類設定式 hook 的上下文一致，設定式 `commit-msg` 也不能暫存越界檔案進入提交。
+
 ### 區分推送目的地與引用來源
 
 - 準備：從獨立、有檔案修改的安裝基線開始，只設定 `origin`，fetch URL 為 `https://github.com/upstream/project.git`，push URL 為 `https://github.com/me/project.git`。另從新基線建立兩個不同的 push URL，作為無法核實目的地的案例。

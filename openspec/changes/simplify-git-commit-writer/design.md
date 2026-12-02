@@ -45,7 +45,7 @@ subject=<選用；原樣作為標題>
 
 ```bash
 # 有 paths
-git add -A -- <paths>
+<skill>/scripts/commit-scoped --stage -- <paths>
 git diff --cached --quiet -- <paths> && { echo "Nothing to commit"; exit 0; }
 <skill>/scripts/commit-scoped "<message>" -- <paths>
 
@@ -57,7 +57,9 @@ git commit --cleanup=verbatim -m "<message>"
 
 `git add -A -- <paths>` 把範圍內的新增、修改與刪除放入 index。讀取 diff 時同樣傳入這些字面路徑。
 
-F-01 證實原生 `git commit -- <paths>` 啟動時的暫時 index 雖然只含範圍內變更，成功的 hook 仍可在其中暫存其他路徑。Scoped commit 由 Skill 附帶的 helper 以相同路徑呼叫原生 Git，並用僅此次命令生效的 hook 目錄轉送原有 hooks。最後的 `commit-msg` 檢查在原 hook 返回成功後執行，比對暫時 index 的完整 diff 與指定路徑的 diff。若存在越界變更，列出路徑並以非零結束，讓 Git 放棄建立 commit 並保留原暫存區。Helper 不復原 hook 自行寫入工作樹檔案的副作用。
+原生 `git commit -- <paths>` 的暫時 index 可被成功的 hook 加入其他路徑，hook 也能在暫存前改寫既有工作樹檔案。使用者於第 3 輪確認保留完整工作樹保證。Helper 在有啟用相關 hooks 時，用 macOS `sandbox-exec` 允許選取路徑與 Git 中繼資料的寫入，阻止範圍外工作樹寫入。範圍內硬連結可能指向範圍外，因此偵測到時停止。隔離無法啟用時，操作在 hooks 執行前停止。
+
+Scoped staging 用候選 index 執行 `git add -A -- <paths>`，比對原 index 與候選 index 的範圍外項目。只有比對相同才持 index lock 發布候選結果。Scoped commit 則沿用原生 `git commit -- <paths>`。暫時 hook 目錄只負責派送，透過 `git hook run` 在原始 Git 設定下執行檔案式與設定式 hooks。最後的 `commit-msg` 檢查比對完整及限定路徑的暫時 index diff。差異存在時，列出越界路徑並拒絕提交。Post-commit 的工作樹寫入遵守相同界線，暫存使用獨立 index。
 
 替代方案：只做 `git add -- <paths>` 後直接 `git commit`。範圍外已 staged 的變更會一起被提交，違反「只提交指定範圍」。
 
@@ -147,7 +149,7 @@ Step 6  回報
 
 - [在 `feature/<名稱>` 分支提交與該 change 無關的檔案時仍帶該 scope] → 呼叫端可傳 `subject` 覆寫標題；這是以簡單規則換掉候選集合邏輯的取捨。
 - [不在 feature 分支又沒傳 `change_id` 時，提交 change 內容不再自動帶 scope] → 「把請求轉成範圍」的表要求指定 change 時同時傳 `change_id`。
-- Scoped helper 拒絕 hook 留下的越界 index 變更。Hook 自行寫入的工作樹檔案仍需依專案的 hook 行為處理。
+- 有啟用 Git hooks 的 scoped 寫入依賴可啟用 macOS 寫入隔離。無法提供隔離的執行環境會在 hooks 前停止。
 - [薄殼 agent 多一次讀取 skill 檔案] → 單一來源換來的成本；`repo-pr-agent` 已是同樣做法。
 - [交接迴圈的 runtime 內嵌 `git-commit-writer` 的呼叫方式] → 它只用 `subject`，介面不變；實作時以 `tests/test_agent_handoff.sh all` 確認。
 - [「剛剛修改的範圍」由 session 自行回想，可能漏檔或多檔] → writer 回報 commit 包含的檔案清單，使用者可立即核對。

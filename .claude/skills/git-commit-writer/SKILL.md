@@ -4,10 +4,10 @@ description: >
   Create one Conventional Commits commit for specified paths or the whole
   worktree. Accepts optional change context, references, and subject.
 license: MIT
-compatibility: "Requires Bash and git."
+compatibility: "Requires Bash and Git with git hook run. Scoped writes with active hooks require macOS sandbox-exec."
 metadata:
   author: wkchen
-  version: "1.10"
+  version: "1.11"
 ---
 
 # Git Commit Writer
@@ -46,13 +46,12 @@ require `change_id` and an existing archive directory. Stop on invalid input bef
 
 | | With paths | Without paths |
 | --- | --- | --- |
-| Stage | `git add -A -- <paths>` | `git add -A` |
+| Stage | This Skill's `scripts/commit-scoped --stage -- <paths>` | `git add -A` |
 | Check for changes | `git diff --cached --quiet -- <paths>` | `git diff --cached --quiet` |
 | Inspect | `git diff --cached -- <paths>` | `git diff --cached` |
 
-Quote each path separately and use `GIT_LITERAL_PATHSPECS=1` for scoped Git commands.
-Report staging errors and stop. If the quiet check returns 0, report "Nothing to
-commit" and stop. Continue only on exit 1.
+Quote paths separately. Use `GIT_LITERAL_PATHSPECS=1` for the scoped diff commands.
+Report staging errors and stop. A quiet check of 0 means "Nothing to commit". Continue only on exit 1.
 
 ## Step 3 — Choose scope and type
 
@@ -109,9 +108,10 @@ write's attribution and exclude private metadata. Human-direct posts carry no tr
 
 With paths, run this Skill's `scripts/commit-scoped "<message>" -- <paths>` using
 the same paths as Step 2. Without paths, run `git commit --cleanup=verbatim -m "<message>"`.
-Include the final attribution block. The helper runs the hooks and stops before
-committing if they stage outside paths. Report those paths and stop. On an ordinary
-pre-commit failure, fix the in-scope issue if possible, repeat Step 2 with the same
+Include the final attribution block. With active hooks, the helper requires the
+macOS write sandbox. Hooks retain their Git settings, can write selected paths,
+and cannot write the rest of the worktree. Report sandbox or outside-index
+errors and stop. On a fixable in-scope hook failure, repeat Step 2 with the same
 scope and retry with hooks enabled. Update the message if the diff warrants it.
 
 ## Step 6 — Report the result
