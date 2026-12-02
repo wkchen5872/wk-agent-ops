@@ -17,7 +17,7 @@ license: MIT
 compatibility: "Requires git, the openspec CLI and the openspec-verify-change skill. gh or a GitHub MCP only when the request specifies a pull request. Optional: quality review skills such as ponytail-review or code-review, a local session tool such as xirp."
 metadata:
   author: wkchen
-  version: "1.0"
+  version: "1.1"
 ---
 
 # Change Impl Review
@@ -240,26 +240,26 @@ this round, and the report says which were not run and why.
    check that cannot run — missing credentials, environment or real data — is
    reported as not executed with what is missing, and the affected scope is
    `blocked`; it is never treated as a task deferred to final acceptance.
-3. **Five probing methods.** A first round applies each method to the changed
-   behaviour; a re-review applies them to the content added or rewritten since
-   the previous round. Report every method as run with its result, not
-   applicable with the reason, or not run with the cause. A method that was not
-   run is never reported as passed.
-   1. **Running the affected command or tool** — run each command, script or
-      documented call the change adds or alters, as a user or a skill would,
-      and compare the actual output with what the spec and the skill text say.
+3. **Five probing methods.** A first round applies them to the changed
+   behaviour; a re-review to content added or rewritten since. Report each as
+   run with its result, not applicable with the reason, or not run with the
+   cause — never passed when not run. Methods 2 and 3 apply in full only to
+   behaviour shipped outside this repository, or whose failure could lose or
+   alter the user's files, Git history, remotes, permissions or data — judged
+   by that effect, not by file type. Elsewhere method 2 stops at inputs
+   ordinary use produces, method 3 is not applicable, and a case needing an
+   unusual condition that can be undone by hand is a non-blocking suggestion,
+   not a finding.
+   1. **Running the affected command or tool** — run what the change adds or
+      alters; compare the output with the spec.
    2. **Counterexamples and boundary inputs** — both sides of every boundary,
-      the same second, empty, duplicate, very large and malformed inputs.
+      the same second, empty, duplicate, oversized and malformed inputs.
    3. **Fault injection** — make a dependency fail before, during and after
-      its work (partial output, timeout, non-zero exit, denied write) and check
-      that the operation stops or recovers as specified.
-   4. **Reverting the product** — in a temporary copy, put the product files
-      back to their previous version while keeping the new tests, and confirm
-      that the new tests fail; a test that still passes does not cover the
-      changed behaviour.
-   5. **Tracing the callers** — for each changed interface, return value,
-      file format or message, list its callers and readers and check that each
-      handles the change.
+      its work; check that the operation stops or recovers.
+   4. **Reverting the product** — in a temporary copy, restore the previous
+      product files, keep the new tests, and confirm they fail.
+   5. **Tracing the callers** — check that every caller and reader of a
+      changed interface handles it.
 
 ## Step 3 — Final acceptance tasks and design gaps
 
