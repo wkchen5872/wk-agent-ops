@@ -159,7 +159,7 @@ Issue updates SHALL append comments. PR description updates SHALL read current c
 - **AND** read-before-write alone is not reported as a concurrency lock
 
 ### Requirement: Provenance records known event participants safely
-Agent posts SHALL record only the current tool and the known root-session model, as the trailer defined by the attribution-trailers capability. They MUST NOT record session identifiers, a posting agent, an Author mode, a human account, or a machine. An unknown model SHALL be omitted and reported. Pure human-direct posts SHALL carry no trailer or Agent metadata. Earlier records SHALL remain readable without rewriting history.
+Agent posts SHALL record only the posting agent's own tool and known model, as the trailer defined by the attribution-trailers capability. They MUST NOT record session identifiers, a separate posting-agent or delegating-session line, an Author mode, a human account, or a machine. An unknown model SHALL be omitted and reported. Pure human-direct posts SHALL carry no trailer or Agent metadata. Earlier records SHALL remain readable without rewriting history.
 
 #### Scenario: Model or session is unavailable
 - **WHEN** the current model is unknown or not approved for disclosure
@@ -178,7 +178,7 @@ Agent posts SHALL record only the current tool and the known root-session model,
 #### Scenario: Agent posts with reduced Author fields
 - **WHEN** an agent creates an Issue or PR body, adds an Issue comment, or publishes a review, repair, progress or Closure reply
 - **THEN** the post ends with `Co-Authored-By` and the known `AI-Assisted-By`, under no `## Author` heading
-- **AND** it has no `SESSION-ID`, `XIRP-SESSION-ID`, `Posted-By`, mode or human-account line
+- **AND** it has no `SESSION-ID`, `XIRP-SESSION-ID`, `Posted-By`, `Committed-By`, mode or human-account line
 
 #### Scenario: Agent updates an existing PR description
 - **WHEN** an agent updates a pull request description that already exists
@@ -197,6 +197,10 @@ Agent posts SHALL record only the current tool and the known root-session model,
 - **WHEN** an agent posts a review or implementation report that another session wrote
 - **THEN** the post carries the posting agent's trailer and links the verified source of the report when one is published
 - **AND** it records no original-author line, and the body is understandable without unreadable local paths
+
+#### Scenario: A delegated agent posts for a session
+- **WHEN** a session delegates a post to a lighter posting agent
+- **THEN** the post's trailer names the posting agent's tool and model, not the delegating session's
 
 #### Scenario: Old Author contains removed fields
 - **WHEN** a reader opens an existing record with an Author block, session identifiers, `Posted-By`, or mode and human-account fields
@@ -363,7 +367,7 @@ A close operation on an Issue or PR SHALL first publish and confirm a Closure an
 - **THEN** the Closure is published and read back before the state changes
 
 ### Requirement: Reference examples demonstrate the full publication lifecycle
-Skill references SHALL provide coherent examples of create, update, review, fix, pass and closure with the shared frame. Synthetic identities, revisions and results SHALL be labeled. Examples SHALL cover human authors, an unknown model, a repository trailer override, local-only records, cancellation and partial failure. They SHALL be the complete examples for their own skill and SHALL agree with the frame that skill holds, without depending on a separate format document.
+Skill references SHALL provide coherent examples of create, update, review, fix, pass and closure with the shared frame. Synthetic identities, revisions and results SHALL be labeled. Examples SHALL cover human authors, an unknown model, local-only records, cancellation and partial failure. They SHALL be the complete examples for their own skill and SHALL agree with the frame that skill holds, without depending on a separate format document.
 
 #### Scenario: Full PR lifecycle
 - **WHEN** a reader follows the PR reference through repair and closure

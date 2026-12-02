@@ -343,22 +343,6 @@ A dedicated PR agent named `repo-pr-agent` SHALL be available for Claude Code an
 - **THEN** it accepts the reply as that evidence only when the agent's result is `confirmed` and states the level `read-back`
 - **AND** a result that is `confirmed` at the level `returned-url` is not treated as that evidence
 
-### Requirement: Delegated operations keep the caller's identity
-When operating for a caller, the PR agent SHALL write the trailer with the caller-supplied tool and model, and MUST NOT substitute or add its own. A missing tool SHALL stop the write and be reported. A missing model SHALL omit the model line and be reported without blocking.
-
-#### Scenario: Caller identity is supplied
-- **WHEN** a review session supplies `Claude Code` and `Claude Opus 5.5`, and the Claude PR agent runs on `claude-sonnet-4-6`
-- **THEN** the reply ends with `Co-Authored-By: Claude Code <noreply@anthropic.com>` and `AI-Assisted-By: Claude Opus 5.5`
-- **AND** it names neither the PR agent nor `claude-sonnet-4-6`
-
-#### Scenario: Caller identity is missing
-- **WHEN** the caller does not supply its tool
-- **THEN** the agent posts nothing and returns that the tool is missing
-
-#### Scenario: Caller model is missing
-- **WHEN** the caller supplies its tool but not its model
-- **THEN** the agent posts with the `Co-Authored-By` line alone and reports the omitted model line
-
 ### Requirement: PR posts have no Handoff or Author block
 A new pull request description or reply MUST NOT contain a `## Handoff` or `## Author` section, the head branch, a Work Item identifier, or session identifiers. Under References, a directly addressed Issue SHALL be one line, `- Refs #N` or, in a description that qualifies, `- Closes #N`, and a confirmed OpenSpec Change `- OpenSpec change: <change-id>`; a dependency goes under Dependencies with its release condition. Agent-assisted posts SHALL end with the shared attribution trailer.
 
@@ -383,30 +367,6 @@ A new pull request description or reply MUST NOT contain a `## Handoff` or `## A
 #### Scenario: New reply follows a legacy description
 - **WHEN** a reply is added to a pull request whose description has earlier Handoff and Author blocks
 - **THEN** the description is unchanged and the new reply has neither block
-
-### Requirement: A commit made by create uses the shared trailer
-When create makes a scoped commit, its message SHALL end with the attribution trailer defined by the attribution-trailers capability, including a valid repository override, after any `Refs:` line. The commit and the description written in the same run SHALL carry the same attribution lines. A root session committing for itself SHALL add no `Committed-By`.
-
-#### Scenario: Scoped commit and description under an override
-- **WHEN** create commits selected files for Issue #19 in a mixed working tree whose repository override adds `Team: platform`
-- **THEN** the commit trailers are, in order, `Refs: #19`, the two attribution lines and `Team: platform`, with no `Committed-By`
-- **AND** the description ends with the same three attribution lines and the unrelated files stay uncommitted
-
-#### Scenario: Direct Issue is confirmed from a current-format post
-- **WHEN** the only evidence for the work's Issue is that Issue #19's References name this Change, and Issue #21 appears only under Dependencies or in prose
-- **THEN** the scoped commit has `Refs: #19` and does not list #21
-
-#### Scenario: Direct Issue is confirmed from an earlier-format post
-- **WHEN** an already read earlier-format Handoff block has `issue: <URL of #19>`
-- **THEN** the scoped commit has `Refs: #19`
-
-#### Scenario: Posts disagree about the direct Issue
-- **WHEN** the posts read give conflicting direct Issues for this work
-- **THEN** the commit carries no guessed reference and the conflict is reported without blocking the commit
-
-#### Scenario: Scoped commit without an override
-- **WHEN** create commits in a repository with no override file
-- **THEN** the commit and the description both end with the default two lines
 
 ### Requirement: Update never converts a description's format
 Update SHALL classify the description before editing. One that has a Handoff heading, an Author heading or an earlier managed marker is earlier-format: those blocks SHALL stay byte-identical and no trailer is appended. One that ends with an attribution trailer and has none of those is current-format: its trailer SHALL be replaced with the updating session's. Any other description SHALL get no trailer. Unclear boundaries MUST be asked about, never resolved by replacing the body.
@@ -705,3 +665,43 @@ Reports and replies SHALL describe a `Closes` line as an expected close. After a
 #### Scenario: Issue was reopened while its closing event was read
 - **WHEN** the earlier read showed Issue #19 closed and the read its closing event was decided on shows it open
 - **THEN** the reply reports the pull request as merged and #19 as open, and names no source
+
+### Requirement: Delegated operations name the agent that posts
+When operating for a caller, the PR agent SHALL write the trailer with its own tool and model, and SHALL accept no tool or model from the caller. An unknown own model SHALL omit the model line and be reported without blocking. When the supplied content already ends with a trailer, the agent SHALL replace it with its own and MUST NOT write two.
+
+#### Scenario: PR agent posts a reply
+- **WHEN** a review session running `Claude Opus 5.5` delegates a reply to the Claude PR agent, which runs on `claude-sonnet-4-6`
+- **THEN** the reply ends with `Co-Authored-By: Claude Code <noreply@anthropic.com>` and `AI-Assisted-By: claude-sonnet-4-6`
+- **AND** it does not name `Claude Opus 5.5`
+
+#### Scenario: Agent's own model is unknown
+- **WHEN** the PR agent cannot establish its own model
+- **THEN** it posts with the `Co-Authored-By` line alone and reports the omitted model line
+
+#### Scenario: Supplied content already has a trailer
+- **WHEN** the caller's prepared text ends with the caller's own trailer
+- **THEN** the posted reply ends with exactly one trailer, the PR agent's
+
+### Requirement: A commit made by create ends with the shared trailer
+When create makes a scoped commit, its message SHALL end with the attribution trailer defined by the attribution-trailers capability, after any `Refs:` line. The commit and the description written in the same run SHALL carry the same attribution lines, and the commit SHALL have no `Committed-By`.
+
+#### Scenario: Scoped commit and description
+- **WHEN** create commits selected files for Issue #19 in a mixed working tree
+- **THEN** the commit trailers are, in order, `Refs: #19` and the two attribution lines, with no `Committed-By`
+- **AND** the description ends with the same two attribution lines and the unrelated files stay uncommitted
+
+#### Scenario: Direct Issue is confirmed from a current-format post
+- **WHEN** the only evidence for the work's Issue is that Issue #19's References name this Change, and Issue #21 appears only under Dependencies or in prose
+- **THEN** the scoped commit has `Refs: #19` and does not list #21
+
+#### Scenario: Direct Issue is confirmed from an earlier-format post
+- **WHEN** an already read earlier-format Handoff block has `issue: <URL of #19>`
+- **THEN** the scoped commit has `Refs: #19`
+
+#### Scenario: Posts disagree about the direct Issue
+- **WHEN** the posts read give conflicting direct Issues for this work
+- **THEN** the commit carries no guessed reference and the conflict is reported without blocking the commit
+
+#### Scenario: Repository has an override file
+- **WHEN** create commits in a repository that contains `docs/agent-trailers.md`
+- **THEN** the file is ignored and the commit and the description both end with the default two lines

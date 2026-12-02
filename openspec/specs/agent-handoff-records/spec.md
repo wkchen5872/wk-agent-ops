@@ -114,8 +114,9 @@ The handoff loop SHALL replace `{author}` in a role's prompt with text that stat
 - **THEN** the reply's trailer names the model the role knows, as the shared rules require
 
 #### Scenario: Repository has a trailer override
-- **WHEN** a role writes a pull request reply in a repository whose override adds a line
-- **THEN** the reply ends with the override's lines, not only the two default ones
+- **WHEN** a role writes a pull request reply in a repository that still contains `docs/agent-trailers.md` with an extra template line
+- **THEN** the reply ends with the bundled trailer script's output for the agent posting it
+- **AND** the old file is ignored and its extra line is absent
 
 #### Scenario: Existing roles file keeps working
 - **WHEN** a repository's `.agent-handoff/roles.yaml`, written before this change, contains `{author}`

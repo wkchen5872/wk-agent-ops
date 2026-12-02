@@ -224,7 +224,7 @@ The repo-issue skill and its own files SHALL contain everything needed to create
 - **AND** it does not stop to look for an external format document
 
 #### Scenario: A special case needs a complete example
-- **WHEN** the post involves a human author, an unknown model, or a repository trailer override
+- **WHEN** the post involves a human author or an unknown model
 - **THEN** the skill states that its examples reference is to be read for that case
 - **AND** the reference is one of the skill's own files
 
@@ -240,54 +240,6 @@ The repo-issue skill and its own files SHALL contain everything needed to create
 - **WHEN** an agent has the repo-issue skill and its references but not the workflow handoff document
 - **THEN** it can list the takeable Issues and complete an authorized claim, release, triage, or dependency write
 - **AND** each action the skill names for those operations has a section in the selected tool's reference
-
-### Requirement: A dedicated Issue agent can execute Issue operations for a caller
-A dedicated Issue agent named `repo-issue-agent` SHALL be available for Claude Code and Codex to perform `repo-issue` operations, including the queue operations, on behalf of a calling session, following this capability's format, write checks, and write confirmation. The Claude Code agent SHALL use Sonnet.
-
-#### Scenario: Caller delegates an Issue update
-- **WHEN** a session asks the Issue agent to add a progress comment to a confirmed Issue
-- **THEN** the agent verifies the full repository and Issue target, appends one comment, confirms the returned URL names that Issue, and returns the URL
-- **AND** its result is `confirmed` with the level `returned-url`, meaning the comment passed the level that applies to it and was not read back
-
-#### Scenario: Caller delegates a close
-- **WHEN** a session asks the Issue agent to close a confirmed Issue
-- **THEN** the agent reads the Closure comment back before closing and its result states that the Closure and the final state were read back
-
-#### Scenario: Caller delegates a claim
-- **WHEN** a session asks the Issue agent to claim a confirmed Issue that can be taken
-- **THEN** the agent assigns the acting account, reads the Issue back, and returns `confirmed` with the level `read-back` and the claim status `claimed`
-
-#### Scenario: Delegated claim collides
-- **WHEN** the agent's read-back after assigning shows another assignee
-- **THEN** it withdraws its own assignee and returns the claim status `collision` with the other account and the withdrawal's result
-
-#### Scenario: Caller delegates the takeable list
-- **WHEN** a session asks the Issue agent for the takeable Issues
-- **THEN** the agent returns the ordered list, says whether it is complete, and writes nothing
-
-#### Scenario: Queue operation without a post needs no caller identity
-- **WHEN** a session delegates a claim, triage, or dependency write without supplying its tool or model
-- **THEN** the agent performs it, because the operation posts nothing
-
-#### Scenario: Delegated release needs the caller's tool
-- **WHEN** a session delegates a release without supplying its tool
-- **THEN** the agent writes nothing and returns that the tool is missing
-
-### Requirement: Delegated Issue operations keep the caller's identity
-When operating for a caller, the Issue agent SHALL write the trailer with the caller-supplied tool and model, and MUST NOT substitute or add its own. A missing tool SHALL stop the write and be reported. A missing model SHALL omit the model line and be reported without blocking.
-
-#### Scenario: Caller identity is supplied
-- **WHEN** a Codex session using `gpt-6.1-terra` delegates a progress comment to the Issue agent, whose definition uses `gpt-5.6-terra`
-- **THEN** the comment ends with `Co-Authored-By: Codex <noreply@openai.com>` and `AI-Assisted-By: gpt-6.1-terra`
-- **AND** it names neither the Issue agent nor `gpt-5.6-terra`
-
-#### Scenario: Caller identity is missing
-- **WHEN** the caller does not supply its tool
-- **THEN** the agent writes nothing and returns that the tool is missing
-
-#### Scenario: Caller model is missing
-- **WHEN** the caller supplies its tool but not its model
-- **THEN** the agent posts with the `Co-Authored-By` line alone and reports the omitted model line
 
 ### Requirement: Issue posts have no Handoff or Author block
 A new Issue body or comment MUST NOT contain a `## Handoff` or `## Author` section, a branch, a Work Item identifier, or session identifiers. A confirmed OpenSpec Change SHALL appear only as the optional References line `- OpenSpec change: <change-id>`. A dependency SHALL appear under Dependencies with the condition that releases it. Agent-assisted posts SHALL end with the trailer defined by the attribution-trailers capability.
@@ -323,3 +275,47 @@ The skill SHALL obtain the repository for create, update, and close from the sha
 #### Scenario: Bare number with an unresolved repository
 - **WHEN** the user asks to close `#12` and the target resolution reports several candidate repositories
 - **THEN** the skill lists the candidates and asks before any remote call
+
+### Requirement: Delegated Issue operations name the agent that posts
+When operating for a caller, the Issue agent SHALL write the trailer with its own tool and model, and SHALL accept no tool or model from the caller. An unknown own model SHALL omit the model line and be reported without blocking. When the supplied content already ends with a trailer, the agent SHALL replace it with its own and MUST NOT write two.
+
+#### Scenario: Issue agent posts a progress comment
+- **WHEN** a Codex session using `gpt-6.1-terra` delegates a progress comment to the Issue agent, which runs on `gpt-5.6-terra`
+- **THEN** the comment ends with `Co-Authored-By: Codex <noreply@openai.com>` and `AI-Assisted-By: gpt-5.6-terra`
+- **AND** it does not name `gpt-6.1-terra`
+
+#### Scenario: Agent's own model is unknown
+- **WHEN** the Issue agent cannot establish its own model
+- **THEN** it posts with the `Co-Authored-By` line alone and reports the omitted model line
+
+### Requirement: A dedicated Issue agent handles delegated Issue operations
+A dedicated Issue agent named `repo-issue-agent` SHALL be available for Claude Code and Codex to perform `repo-issue` operations, including the queue operations, on behalf of a calling session, following this capability's format, write checks, and write confirmation. The Claude Code agent SHALL use Sonnet.
+
+#### Scenario: Caller delegates an Issue update
+- **WHEN** a session asks the Issue agent to add a progress comment to a confirmed Issue
+- **THEN** the agent verifies the full repository and Issue target, appends one comment, confirms the returned URL names that Issue, and returns the URL
+- **AND** its result is `confirmed` with the level `returned-url`, meaning the comment passed the level that applies to it and was not read back
+
+#### Scenario: Caller delegates a close
+- **WHEN** a session asks the Issue agent to close a confirmed Issue
+- **THEN** the agent reads the Closure comment back before closing and its result states that the Closure and the final state were read back
+
+#### Scenario: Caller delegates a claim
+- **WHEN** a session asks the Issue agent to claim a confirmed Issue that can be taken
+- **THEN** the agent assigns the acting account, reads the Issue back, and returns `confirmed` with the level `read-back` and the claim status `claimed`
+
+#### Scenario: Delegated claim collides
+- **WHEN** the agent's read-back after assigning shows another assignee
+- **THEN** it withdraws its own assignee and returns the claim status `collision` with the other account and the withdrawal's result
+
+#### Scenario: Caller delegates the takeable list
+- **WHEN** a session asks the Issue agent for the takeable Issues
+- **THEN** the agent returns the ordered list, says whether it is complete, and writes nothing
+
+#### Scenario: Queue operation without a post needs no caller identity
+- **WHEN** a session delegates a claim, triage, or dependency write without supplying its tool or model
+- **THEN** the agent performs it, because the operation posts nothing
+
+#### Scenario: Delegated release uses the posting agent's identity
+- **WHEN** a session delegates an authorized release without supplying a tool or model
+- **THEN** the Issue agent posts the release summary with its own trailer and follows the release operation's existing readback and assignee rules
