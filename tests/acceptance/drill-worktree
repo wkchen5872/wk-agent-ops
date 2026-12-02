@@ -16,6 +16,19 @@ drill="$(cd -- "$HANDOFF_DRILL_DIR" && pwd -P)"
   || die "HANDOFF_DRILL_DIR is not a Git checkout root: $drill"
 common="$(git -C "$drill" rev-parse --path-format=absolute --git-common-dir)"
 
+discard_parent() {
+  local pending="$parent.repo"
+  if [[ -f "$parent/repo" ]]; then
+    # Keep ownership available until the parent is gone, even across an interrupted cleanup.
+    [[ ! -e "$pending" && ! -L "$pending" ]] || return 1
+    mv -n -- "$parent/repo" "$pending" || return 1
+  fi
+  if [[ -d "$parent" ]]; then
+    rmdir -- "$parent" || return 1
+  fi
+  rm -- "$pending"
+}
+
 discard_worktree() {
   local ref
   if [[ -d "$path" ]]; then
@@ -25,7 +38,7 @@ discard_worktree() {
   if [[ "$ref" == "refs/heads/$branch" ]]; then
     git -C "$drill" branch -D -- "$branch" >&2 || return 1
   fi
-  rm -- "$parent/repo" && rmdir "$parent"
+  discard_parent
 }
 
 if [[ "$1" == create ]]; then
@@ -41,8 +54,7 @@ if [[ "$1" == create ]]; then
     if [[ -f "$path/.git" ]]; then
       discard_worktree || die "could not clean up failed worktree creation; retry remove with path: $path"
     else
-      rm -- "$parent/repo"
-      rmdir "$parent"
+      discard_parent || die "could not clean up failed worktree creation; retry remove with path: $path"
     fi
     die 'could not create worktree'
   fi
@@ -55,15 +67,30 @@ else
   path="${2%/}"
   unknown='not a worktree created by drill-worktree'
   [[ "${path##*/}" == worktree ]] || die "$unknown: $2"
-  parent="$(cd -- "$(dirname -- "$path")" 2>/dev/null && pwd -P)" || die "$unknown: $2"
+  requested_parent="$(dirname -- "$path")"
+  if [[ -d "$requested_parent" ]]; then
+    parent="$(cd -- "$requested_parent" && pwd -P)" || die "$unknown: $2"
+  else
+    outer="$(cd -- "$(dirname -- "$requested_parent")" 2>/dev/null && pwd -P)" || die "$unknown: $2"
+    parent="$outer/${requested_parent##*/}"
+  fi
   path="$parent/worktree"
   branch="${parent##*/}"
-  [[ "$branch" == handoff-drill.???????? && -f "$parent/repo" && ! -L "$parent/repo" \
-    && "$(cat "$parent/repo")" == "$common" ]] || die "$unknown: $2"
+  marker="$parent/repo"
+  if [[ ! -e "$marker" && ! -L "$marker" && ! -e "$path" && ! -L "$path" ]]; then
+    marker="$parent.repo"
+  fi
+  [[ "$branch" == handoff-drill.???????? && -f "$marker" && ! -L "$marker" \
+    && "$(cat "$marker")" == "$common" ]] || die "$unknown: $2"
+  cleanup_error="could not finish cleaning up the worktree; retry remove with path: $path"
+  if [[ "$marker" == "$parent.repo" ]]; then
+    discard_parent || die "$cleanup_error"
+    exit 0
+  fi
   if [[ -e "$path" || -L "$path" ]]; then
     [[ ! -L "$path" && -f "$path/.git" \
       && "$(git -C "$path" rev-parse --path-format=absolute --git-common-dir)" == "$common" \
       && "$(git -C "$path" symbolic-ref -q HEAD)" == "refs/heads/$branch" ]] || die "$unknown: $2"
   fi
-  discard_worktree || die "could not finish cleaning up the worktree; retry remove with path: $path"
+  discard_worktree || die "$cleanup_error"
 fi

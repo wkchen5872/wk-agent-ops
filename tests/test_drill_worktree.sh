@@ -175,6 +175,57 @@ EOF
   printf 'ok remove retries interrupted rollback after a failed checkout\n'
 }
 
+block_rmdir() {
+  mkdir -p "$tmp/blocked-rmdir"
+  cat > "$tmp/blocked-rmdir/rmdir" <<'EOF'
+#!/bin/sh
+printf 'rmdir: Permission denied\n' >&2
+exit 1
+EOF
+  chmod +x "$tmp/blocked-rmdir/rmdir"
+}
+
+check_retry_parent() {
+  local parent detail
+  check_create
+  parent="${path%/*}"
+  if [[ "$1" == non-empty ]]; then
+    printf 'keep this diagnostic\n' > "$parent/acceptance.log"
+    reject 'retry remove with path' "$helper" remove "$path"
+    mv "$parent/acceptance.log" "$tmp/acceptance.log"
+    [[ "$(cat "$tmp/acceptance.log")" == 'keep this diagnostic' ]] || fail 'cleanup changed the retained diagnostic'
+  else
+    block_rmdir
+    reject 'retry remove with path' env PATH="$tmp/blocked-rmdir:$PATH" "$helper" remove "$path"
+  fi
+  [[ ! -e "$path" ]] || fail 'failed parent cleanup left the checkout'
+  [[ -z "$(git -C "$HANDOFF_DRILL_DIR" branch --list "$branch")" ]] || fail 'failed parent cleanup left the branch'
+  "$helper" remove "$path" || fail "retry failed after rmdir error: $1"
+  [[ -z "$(find "$TMPDIR" -maxdepth 1 -name "${parent##*/}*" -print)" ]] || fail 'retry left a temporary artifact'
+  detail="$(git -C "$HANDOFF_DRILL_DIR" worktree list --porcelain)"
+  [[ "$detail" != *"worktree $path"* ]] || fail 'retry left a worktree registration'
+  check_main_checkout
+  printf 'ok remove retries after rmdir fails (%s)\n' "$1"
+}
+
+check_retry_early_create() {
+  local repo="$tmp/unborn-drill" scratch="$tmp/unborn-scratch" parent output
+  mkdir "$scratch"
+  git init -q -b main "$repo"
+  block_rmdir
+  if output="$(PATH="$tmp/blocked-rmdir:$PATH" HANDOFF_DRILL_DIR="$repo" TMPDIR="$scratch" "$helper" create 2>&1)"; then
+    fail 'expected checkout and parent cleanup to fail'
+  fi
+  parent="$(find "$scratch" -maxdepth 1 -type d -name 'handoff-drill.*' -print)"
+  [[ -d "$parent" ]] || fail 'early checkout failure did not leave its temporary parent'
+  parent="$(cd "$parent" && pwd -P)"
+  [[ "$output" == *'could not clean up failed worktree creation'* && "$output" == *"$parent/worktree"* ]] \
+    || fail 'early checkout rollback did not report its retry path'
+  HANDOFF_DRILL_DIR="$repo" "$helper" remove "$parent/worktree" || fail 'retry could not clean up early checkout failure'
+  [[ -z "$(find "$scratch" -maxdepth 1 -name "${parent##*/}*" -print)" ]] || fail 'retry left an early checkout temporary artifact'
+  printf 'ok remove retries parent cleanup after checkout failed before registration\n'
+}
+
 case "${1:-all}" in
   environment) check_environment ;;
   create) setup_repo; check_create ;;
@@ -183,15 +234,20 @@ case "${1:-all}" in
   readme) setup_repo; check_readme ;;
   retry-remove) setup_repo; check_retry_remove ;;
   retry-create) setup_repo; check_retry_failed_create ;;
+  retry-parent) setup_repo; check_retry_parent "${2:-non-empty}" ;;
+  retry-early-create) check_retry_early_create ;;
   all)
     check_environment
     setup_repo
     check_retry_remove
+    check_retry_parent non-empty
+    check_retry_parent permission-denied
+    check_retry_early_create
     check_create; check_remove
     check_failed_create
     check_retry_failed_create
     git -C "$HANDOFF_DRILL_DIR" config --unset core.hooksPath
     check_readme
     ;;
-  *) fail 'expected environment, create, remove, failure, readme, retry-remove, retry-create, or all' ;;
+  *) fail 'expected environment, create, remove, failure, readme, retry-remove, retry-create, retry-parent, retry-early-create, or all' ;;
 esac

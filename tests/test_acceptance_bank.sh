@@ -22,8 +22,39 @@ check_case_format() {
       }
     }
     BEGIN { label[1]="準備"; label[2]="指令"; label[3]="檢查" }
+    # shortcut: Same-line code spans only, use a Markdown parser if cases adopt multiline spans.
+    function code_span_end(text, delimiter,  offset) {
+      while (match(text, /`+/)) {
+        offset += RSTART + RLENGTH - 1
+        if (substr(text, RSTART, RLENGTH) == delimiter) return offset
+        text = substr(text, RSTART + RLENGTH)
+      }
+      return 0
+    }
+    function visible_text(text,  visible, close_at, token, span_end) {
+      if (!in_comment && !index(text, "<!--")) return text
+      while (1) {
+        if (in_comment) {
+          close_at = index(text, "-->")
+          if (!close_at) return visible
+          text = substr(text, close_at + 3)
+          in_comment = 0
+        }
+        if (!match(text, /<!--|`+/)) return visible text
+        visible = visible substr(text, 1, RSTART - 1)
+        token = substr(text, RSTART, RLENGTH)
+        text = substr(text, RSTART + RLENGTH)
+        if (token == "<!--") {
+          in_comment = 1
+        } else {
+          span_end = code_span_end(text, token)
+          visible = visible token substr(text, 1, span_end)
+          text = substr(text, span_end + 1)
+        }
+      }
+    }
     # shortcut: Top-level fences only, use a Markdown parser if cases adopt nested blocks.
-    {
+    !in_comment {
       line = $0
       sub(/^ ? ? ?/, "", line)
       if (match(line, /^(```+|~~~+)/)) {
@@ -38,12 +69,13 @@ check_case_format() {
       }
     }
     fence != "" { next }
-    /^### [^[:space:]]/ { check_case(); title = substr($0, 5); cases++; delete seen; next }
-    /^## / { check_case(); title = ""; next }
+    { line = visible_text($0) }
+    line ~ /^### [^[:space:]]/ { check_case(); title = substr(line, 5); cases++; delete seen; next }
+    line ~ /^## / { check_case(); title = ""; next }
     title != "" {
       for (i = 1; i <= 3; i++) {
         prefix = "- " label[i] "："
-        if (index($0, prefix) == 1 && substr($0, length(prefix) + 1) ~ /[^[:space:]]/) seen[i] = 1
+        if (index(line, prefix) == 1 && substr(line, length(prefix) + 1) ~ /[^[:space:]]/) seen[i] = 1
       }
     }
     END {
@@ -127,6 +159,64 @@ then
   ok "case headings and fields outside fences are checked"
 else
   bad "case headings and fields outside fences are checked"
+fi
+
+if check_case_format fixture.md > "$TMPROOT/commented-check.log" <<'MD'
+### Multiline comment
+- 準備：setup
+- 指令：instruction
+<!--
+- 檢查：hidden field
+-->
+### Inline comment
+- 準備：setup
+- 指令：instruction
+- 檢查：<!-- hidden value -->
+MD
+then
+  bad "commented checks do not satisfy cases (unexpected success)"
+elif [[ $? -eq 1 ]] &&
+  grep -Fxq '    fixture.md: Multiline comment lacks 檢查' "$TMPROOT/commented-check.log" &&
+  grep -Fxq '    fixture.md: Inline comment lacks 檢查' "$TMPROOT/commented-check.log"; then
+  ok "commented checks do not satisfy cases"
+else
+  bad "commented checks report both missing fields ($(cat "$TMPROOT/commented-check.log"))"
+fi
+
+if check_case_format fixture.md <<'MD'
+### Visible case
+- 準備：setup
+- 指令：<!-- first comment --><!-- second comment -->visible instruction
+<!--
+### Hidden case
+~~~
+-->- 檢查：visible check
+<!-- ### Another hidden case -->
+MD
+then
+  ok "hidden headings and fence markers are ignored and text after comments is checked"
+else
+  bad "hidden headings and fence markers are ignored and text after comments is checked"
+fi
+
+if check_case_format fixture.md <<'MD'
+### Case with examples
+- 準備：setup
+- 指令：instruction
+```html
+<!--
+### Example heading
+```
+- 檢查：``literal ` and <!-- inside code``
+### Case after examples
+- 準備：setup
+- 指令：instruction
+- 檢查：check
+MD
+then
+  ok "comment markers in fenced examples and inline code stay literal"
+else
+  bad "comment markers in fenced examples and inline code stay literal"
 fi
 
 echo "2 shipped skills"

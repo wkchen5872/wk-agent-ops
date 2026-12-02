@@ -86,7 +86,7 @@ git status --porcelain
 git worktree list
 ```
 
-若 Git 暫時拒絕刪除分支，先處理錯誤，再以原路徑重跑 `remove`。若 `create` 的清理中斷，使用錯誤訊息所列的路徑。
+若清理中斷，先處理 Git 或檔案系統回報的原因，再以原路徑重跑 `remove`。例如父目錄還有要保留的檔案時，先將檔案移走，保留 helper 的所有權標記。若 `create` 的回滾中斷，使用錯誤訊息所列的路徑。
 
 與執行前比對，確認 drill 主 checkout 無新增變更，臨時 worktree 無殘留。在這個 change 的 Work Item 或 PR 記錄案例名稱、CLI 版本、實際 model、每項檢查的輸出和判定，以及清理結果。每份紀錄只對應實際執行該案的工具。
 
