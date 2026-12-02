@@ -126,9 +126,9 @@ bash scripts/skills/install.sh --target <project-path>
 - Mirror `.claude/rules/` → `.agents/rules/`
 - 更新 managed `docs/agent-protocol.md`
 - 更新 managed `docs/repo-handoff.md` 與其流程圖；移除未修改的舊版 `scripts/github/check-identity.sh`
-- 移除兩個 Skill（`openspec-commit`、`git-commit-writer`）未修改的舊 `references/acceptance-cases.md` 副本（題庫已移到 `tests/acceptance/`）；改過的副本與 symlink 保留並回報
+- 移除兩個 Skill（`openspec-commit`、`git-commit-writer`）未修改的舊 `references/acceptance-cases.md` 副本；改過的副本與 symlink 保留並回報
 - 移除改名前的 `github-issue`／`github-pr` skill 目錄、`github-*-agent`、`github-handoff` 規則與文件，以及拆分前的 `change-review`
-  skill 目錄（含其舊題庫參考檔）中，與同一路徑出貨版本（內容與執行權限）相符的副本
+  skill 目錄（含舊 `references/acceptance-cases.md`）中，與同一路徑出貨版本（內容與執行權限）相符的副本
   （出貨紀錄 `scripts/skills/retired-rename-manifest.txt`）；其餘保留並回報新名稱（`change-review` 回報
   `change-design-review` 與 `change-impl-review`）。`roles.yaml` 或 runtime 仍寫舊名稱時只警告
 
@@ -173,6 +173,21 @@ git commit -m "chore(agents): add/update <agent-name>"
 diff template/common/.claude/agents/my-agent.md \
      .claude/agents/my-agent.md
 ```
+
+---
+
+## 署名原則（後續開發必須維持）
+
+Commit 的署名只記錄**實際執行這次 commit 的 agent**：
+
+- `Co-Authored-By` 寫執行當下的 agent 工具，`AI-Assisted-By` 寫執行當下的 model。
+- 由 subagent 執行時，記錄的是該 subagent 自己的工具與 model，不是呼叫端（root session）的。
+- 不使用 `Committed-By`；不另外加任何一行來區分「委派者」與「執行者」。
+- 署名規則（`attribution-trailers` 區塊）由 `git-commit-writer`、`repo-issue`、`repo-pr` 共用，不各自分岔。
+
+> 現況尚未符合：下方 `git-commit-writer-agent` 與「Skill 與 Agent 邏輯一致性」仍描述舊行為
+> （`AI-Assisted-By` 取 root session 的 model、委派時加 `Committed-By`）。新的設計與變更以本節為準，
+> 舊敘述在對應的 OpenSpec change 實作時一併更新。
 
 ---
 
@@ -289,8 +304,8 @@ Issue 寫 `- Refs #N`——PR 說明在資格成立時（完成全部範圍的�
   其餘（建立、更新說明、關閉、Review、Closure、批准紀錄、分類不明或同時符合兩級者）完整回讀。委派 agent 回報等級
   `read-back`／`returned-url`，作為後續依據的貼文必須是 `read-back`。commit／push 用本機 Git，認證交給本機工具。預設不限制帳號，
   明示限制才核對。舊的 `check-identity.sh` 已移除，installer 只刪未修改的舊副本。
-- 這是規範與入口行為，不是 hook。可重播的驗收案例在本 repo 的 `tests/acceptance/`，不隨
-  Skill 安裝；重播與驗證的結果只寫在 Work Item 或 GitHub PR，不在 `docs/` 建立驗證文件。
+- Skill 行為驗收在 drill worktree 用 Agent 實際執行並檢查產出。
+  [案例與執行方法](tests/acceptance/README.md) 留在本 repo，驗收結果只記錄於 Work Item 或 GitHub PR。
 
 ### agent-handoff
 
@@ -431,8 +446,8 @@ not edit it here. Keep project-specific rules in this file or under `docs/`.
 - `tests/test_work_items.sh` — Work Item 投遞、忽略規則與啟用鏈的行為測試
 - `docs/repo-handoff.md` — GitHub 協作整合（managed；來源在 `template/common/docs/`）
 - `tests/test_repo_handoff.sh` — 自足的 GitHub 入口、整合說明與 managed 安裝的測試
-- `tests/acceptance/` — Skill 的可重播驗收題庫（不隨安裝散布）
-- `tests/test_acceptance_bank.sh` — 題庫結構與舊題庫副本退役的測試
+- `tests/acceptance/` — Skill 行為驗收案例與執行方法（不隨安裝散布）
+- `tests/test_acceptance_bank.sh` — 案例格式、出貨 Skill 與舊案例副本退役的測試
 - `tests/test_agent_handoff.sh` — handoff 迴圈離線測試的執行器（`[section|all]`；`all` 平行執行，
   並發數用 `HANDOFF_TEST_JOBS` 調整）；各區段在 `tests/handoff/<section>.sh`，共用 helper 在
   `tests/handoff/lib.sh`，假 CLI 在 `tests/handoff/fakes/`（檔頭註明模擬的版本與可切換的狀態檔）

@@ -1,10 +1,5 @@
 #!/usr/bin/env bash
-# Verifies the skill acceptance-case bank: replayable cases for the instruction
-# skills live under tests/acceptance/, every case is complete and uniquely
-# identified, case references resolve, removals are recorded, and the shipped
-# skills carry run-time material only.
-# Maps to openspec/changes/separate-github-contract-from-workflow
-# specs/skill-acceptance-cases and specs/install-profile-cli.
+# Verifies the acceptance bank format and keeps development cases out of shipped skills.
 set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -18,89 +13,284 @@ fail=0
 ok()  { printf '  ok   %s\n' "$1"; }
 bad() { printf '  FAIL %s\n' "$1"; fail=1; }
 
-ID_RE='(C|GI|GP|CR|CD|OC|WC|DU)-[0-9]+'
-bank_files() { local f; for f in "$BANK/shared.md" $(for s in $SKILLS; do printf '%s ' "$BANK/$s.md"; done); do [[ -f "$f" ]] && printf '%s\n' "$f"; done; }
-# Case identifiers that head a case anywhere in the bank.
-case_ids() { bank_files | xargs grep -hoE "^### $ID_RE " 2>/dev/null | awk '{print $2}'; }
-
-# ── 1 Layout ──────────────────────────────────────────────────────────────────
-echo "1 bank layout"
-for f in README.md shared.md; do
-  [[ -f "$BANK/$f" ]] && ok "tests/acceptance/$f exists" || bad "tests/acceptance/$f exists"
-done
-for s in $SKILLS; do
-  [[ -f "$BANK/$s.md" ]] && ok "tests/acceptance/$s.md exists" || bad "tests/acceptance/$s.md exists"
-done
-[[ ! -e "$BANK/change-review.md" ]] && ok "the earlier change-review bank is renamed" || bad "the earlier change-review bank is renamed"
-grep -qE '^### CD-[0-9]+ ' "$BANK/change-design-review.md" 2>/dev/null && ok "design review cases use CD-NN" || bad "design review cases use CD-NN"
-grep -qE '^### CR-[0-9]+ ' "$BANK/change-impl-review.md" 2>/dev/null && ! grep -qE '^### CD-' "$BANK/change-impl-review.md" \
-  && ok "implementation review cases keep CR-NN" || bad "implementation review cases keep CR-NN"
-
-# ── 2 Every case is complete ──────────────────────────────────────────────────
-echo "2 case fields"
-total="$(case_ids | wc -l | tr -d ' ')"
-[[ "${total:-0}" -gt 0 ]] && ok "bank holds cases ($total)" || bad "bank holds cases"
-missing="$(bank_files | while read -r f; do
-  awk -v file="${f#"$ROOT"/}" -v id_re="$ID_RE" '
-    function flush() {
-      if (id == "") return
-      for (i = 1; i <= 5; i++) if (!(lab[i] in seen)) printf "%s %s lacks %s\n", file, id, lab[i]
+check_case_format() {
+  awk -v file="$1" '
+    function check_case() {
+      if (title == "") return
+      for (i = 1; i <= 3; i++) {
+        if (!(i in seen)) { printf "    %s: %s lacks %s\n", file, title, label[i]; fail = 1 }
+      }
     }
-    BEGIN { lab[1]="Fixture："; lab[2]="模擬回覆："; lab[3]="預期呼叫："; lab[4]="禁止："; lab[5]="判定：" }
-    $0 ~ "^### " id_re " " { flush(); id = $2; delete seen; next }
-    /^## / { flush(); id = ""; next }
-    id != "" { for (i = 1; i <= 5; i++) if (index($0, "- " lab[i]) == 1) seen[lab[i]] = 1 }
-    END { flush() }' "$f"
-done)"
-if [[ -z "$missing" ]]; then ok "every case states Fixture, 模擬回覆, 預期呼叫, 禁止, 判定"
-else bad "every case states Fixture, 模擬回覆, 預期呼叫, 禁止, 判定"; printf '%s\n' "$missing" | sed 's/^/       /'; fi
+    BEGIN { label[1]="準備"; label[2]="指令"; label[3]="檢查" }
+    # shortcut: Same-line code spans only, use a Markdown parser if cases adopt multiline spans.
+    function code_span_end(text, delimiter,  offset) {
+      while (match(text, /`+/)) {
+        offset += RSTART + RLENGTH - 1
+        if (substr(text, RSTART, RLENGTH) == delimiter) return offset
+        text = substr(text, RSTART + RLENGTH)
+      }
+      return 0
+    }
+    function visible_text(text,  visible, close_at, token, span_end) {
+      if (!in_comment && !index(text, "<!--")) return text
+      while (1) {
+        if (in_comment) {
+          close_at = index(text, "-->")
+          if (!close_at) return visible
+          if (inline_literal != "") {
+            visible = inline_prefix
+            inline_literal = inline_prefix = ""
+          }
+          text = substr(text, close_at + 3)
+          in_comment = 0
+        }
+        # Consume escape pairs before interpreting comment or inline code delimiters.
+        if (!match(text, /\\[\\<`]|<!--|`+/)) return visible text
+        visible = visible substr(text, 1, RSTART - 1)
+        token = substr(text, RSTART, RLENGTH)
+        text = substr(text, RSTART + RLENGTH)
+        if (token == "<!--") {
+          in_comment = 1
+          if (visible !~ /^ ? ? ?$/ && !index(text, "-->")) {
+            inline_prefix = visible
+            inline_literal = visible token text
+            return ""
+          }
+        } else {
+          span_end = token ~ /^`/ ? code_span_end(text, token) : 0
+          visible = visible token substr(text, 1, span_end)
+          text = substr(text, span_end + 1)
+        }
+      }
+    }
+    function record_case_line(line,  field, prefix) {
+      if (line ~ /^### [^[:space:]]/) {
+        check_case(); title = substr(line, 5); cases++; delete seen
+      } else if (line ~ /^## /) {
+        check_case(); title = ""
+      } else if (title != "") {
+        for (field = 1; field <= 3; field++) {
+          prefix = "- " label[field] "："
+          if (index(line, prefix) == 1 && substr(line, length(prefix) + 1) ~ /[^[:space:]]/) seen[field] = 1
+        }
+      }
+    }
+    function flush_unclosed_inline() {
+      if (inline_literal == "") return
+      record_case_line(inline_literal)
+      inline_literal = inline_prefix = ""
+      in_comment = 0
+    }
+    # shortcut: Top-level case structure only, use a Markdown parser if cases adopt nested blocks.
+    {
+      line = $0
+      sub(/^ ? ? ?/, "", line)
+      # A sibling block prevents an unfinished inline opener from becoming a comment.
+      if (inline_literal != "" &&
+          ($0 ~ /^(#+[[:blank:]]|[-+*][[:blank:]]|>)/ ||
+           line ~ /^(<!--|```|~~~)/ || line ~ /^[[:blank:]]*$/)) flush_unclosed_inline()
+      if (!in_comment && match(line, /^(```+|~~~+)/)) {
+        marker = substr(line, 1, RLENGTH)
+        suffix = substr(line, RLENGTH + 1)
+        if (fence != "") {
+          if (index(marker, fence) == 1 && suffix ~ /^[ \t]*\r?$/) fence = ""
+        } else if (marker ~ /^~/ || !index(suffix, "`")) {
+          fence = marker
+        }
+        next
+      }
+    }
+    fence == "" { record_case_line(visible_text($0)) }
+    END {
+      flush_unclosed_inline()
+      if (title != "") check_case()
+      if (!cases) { printf "    %s: no case headings\n", file; fail = 1 }
+      exit fail
+    }'
+}
 
-# ── 3 Identifiers are unique across the bank ──────────────────────────────────
-echo "3 unique identifiers"
-dups="$(case_ids | sort | uniq -d)"
-[[ -z "$dups" ]] && ok "case identifiers are unique across the bank" || bad "case identifiers are unique across the bank: $(echo $dups)"
+echo "1 case files"
+[[ -f "$BANK/README.md" ]] && ok "tests/acceptance/README.md exists" || bad "tests/acceptance/README.md exists"
+case_files=0
+for file in "$BANK"/*.md; do
+  [[ -f "$file" && "${file##*/}" != README.md ]] || continue
+  case_files=$((case_files + 1))
+  name="${file##*/}"
+  [[ -f "$COMMON/skills/${name%.md}/SKILL.md" ]] || bad "$name does not name a shipped skill"
+  if check_case_format "tests/acceptance/$name" < "$file"; then
+    ok "$name cases state 準備, 指令, 檢查"
+  else
+    bad "$name case format"
+  fi
+  found="$(find "$COMMON/skills" -name "$name")"
+  [[ -z "$found" ]] || bad "$name is shipped: ${found//$ROOT\//}"
+done
+[[ "$case_files" -gt 0 ]] || bad "the bank holds no case files"
 
-# ── 4 Case references resolve ─────────────────────────────────────────────────
-echo "4 case references"
-known="$(case_ids | sort -u)"
-# A range such as "GP-01–GP-20" names retired identifiers, not a reference.
-refs="$(bank_files | xargs cat 2>/dev/null | sed -E "s/$ID_RE[–-]$ID_RE//g" \
-  | grep -oE "(^|[^A-Za-z0-9])$ID_RE" | grep -oE "$ID_RE" | sort -u)"
-dangling="$(comm -23 <(printf '%s\n' "$refs") <(printf '%s\n' "$known"))"
-[[ -z "$dangling" ]] && ok "every case reference resolves" || bad "every case reference resolves: $(echo $dangling)"
-c17="$(awk '/^### C-17 /{f=1;next} f&&/^##/{exit} f' "$BANK/shared.md" 2>/dev/null)"
-if [[ -n "$c17" ]] && grep -q '同 C-16' <<<"$c17"; then
-  grep -q '^### C-16 ' "$BANK/shared.md" && ok "C-17 can reuse C-16 (C-16 is kept)" || bad "C-17 can reuse C-16 (C-16 is kept)"
+TMPROOT="$(mktemp -d)" || exit 1
+trap 'rm -rf "$TMPROOT"' EXIT
+# Fenced examples may contain text that resembles case structure.
+if check_case_format fixture.md > "$TMPROOT/missing-check.log" <<'MD'
+### Missing check
+
+- 準備：setup
+- 指令：instruction
+
+   ````text
+```
+- 檢查：after a shorter marker
+~~~~
+- 檢查：after a different marker
+```` trailing text
+- 檢查：after a marker with trailing text
+````
+MD
+then
+  bad "a fenced check does not satisfy a case (unexpected success)"
+elif [[ $? -eq 1 && $(cat "$TMPROOT/missing-check.log") == *'fixture.md: Missing check lacks 檢查'* ]]; then
+  ok "a fenced check does not satisfy a case"
 else
-  [[ -n "$c17" ]] && ok "C-17 states its own fixture and calls" || bad "C-17 is present in shared.md"
+  bad "a fenced check reports the missing field ($(cat "$TMPROOT/missing-check.log"))"
 fi
 
-# ── 5 Removals are recorded ───────────────────────────────────────────────────
-echo "5 removal record"
-table="$(awk '/^## 去重對照/{f=1;next} f&&/^## /{exit} f' "$BANK/README.md" 2>/dev/null | grep -E '^\| *(C|GI|GP|CR|CD|OC|WC)-[0-9]+')"
-[[ -n "$table" ]] && ok "README records the duplicate review" || bad "README records the duplicate review"
-while IFS='|' read -r _ cand covered result _; do
-  cand="$(echo $cand)"; covered="$(echo $covered)"; result="$(echo $result)"
-  [[ -z "$cand" ]] && continue
-  grep -qx -- "$covered" <<<"$known" && ok "$cand: covering case $covered exists" || bad "$cand: covering case $covered exists"
-  case "$result" in
-    刪除*) grep -qx -- "$cand" <<<"$known" && bad "$cand removed as recorded" || ok "$cand removed as recorded" ;;
-    保留*) grep -qx -- "$cand" <<<"$known" && ok "$cand kept as recorded" || bad "$cand kept as recorded" ;;
-    *) bad "$cand has a recorded result (刪除 or 保留)" ;;
-  esac
-done <<<"$table"
-for pair in GP-58:GI-46 GP-65:GI-33 GP-46:GI-41 GP-21:GI-02 WC-14:GP-90; do
-  a="${pair%%:*}"; b="${pair##*:}"
-  grep -qx -- "$a" <<<"$known" && grep -qx -- "$b" <<<"$known" \
-    && ok "parallel entry cases $a and $b are both kept" || bad "parallel entry cases $a and $b are both kept"
-done
+if check_case_format fixture.md <<'MD'
+### First case
 
-# ── 6 Shipped skills carry run-time material only ─────────────────────────────
-echo "6 shipped skills"
+- 準備：setup
+- 指令：instruction
+
+~~~text
+````
+## Example section
+### Example heading
+- 檢查：example only
+  ~~~~
+
+```text with a `backtick
+- 檢查：check
+
+### Second case
+
+- 準備：setup
+- 指令：instruction
+- 檢查：check
+
+```
+### Another example heading
+````
+MD
+then
+  ok "case headings and fields outside fences are checked"
+else
+  bad "case headings and fields outside fences are checked"
+fi
+
+if check_case_format fixture.md > "$TMPROOT/commented-check.log" <<'MD'
+### Multiline comment
+- 準備：setup
+- 指令：instruction
+<!--
+- 檢查：hidden field
+-->
+### Inline comment
+- 準備：setup
+- 指令：instruction
+- 檢查：<!-- hidden value -->
+### Comment after an escaped backslash \\<!-- - 檢查：hidden field -->
+- 準備：setup
+- 指令：instruction
+### Comment within one list item
+- 準備：setup
+- 指令：instruction
+- 檢查：<!-- hidden
+  still hidden -->
+MD
+then
+  bad "commented checks do not satisfy cases (unexpected success)"
+elif [[ $? -eq 1 ]] &&
+  grep -Fxq '    fixture.md: Multiline comment lacks 檢查' "$TMPROOT/commented-check.log" &&
+  grep -Fxq '    fixture.md: Inline comment lacks 檢查' "$TMPROOT/commented-check.log" &&
+  grep -Fxq '    fixture.md: Comment after an escaped backslash \\ lacks 檢查' "$TMPROOT/commented-check.log" &&
+  grep -Fxq '    fixture.md: Comment within one list item lacks 檢查' "$TMPROOT/commented-check.log"; then
+  ok "commented checks do not satisfy cases"
+else
+  bad "commented checks report all missing fields ($(cat "$TMPROOT/commented-check.log"))"
+fi
+
+if check_case_format fixture.md <<'MD'
+### Visible case
+- 準備：setup
+- 指令：<!-- first comment --><!-- second comment -->visible instruction
+<!--
+### Hidden case
+~~~
+-->- 檢查：visible check
+<!-- ### Another hidden case -->
+MD
+then
+  ok "hidden headings and fence markers are ignored and text after comments is checked"
+else
+  bad "hidden headings and fence markers are ignored and text after comments is checked"
+fi
+
+if check_case_format fixture.md <<'MD'
+### Case with examples
+- 準備：setup
+- 指令：instruction
+```html
+<!--
+### Example heading
+```
+- 檢查：``literal ` and <!-- inside code``
+### Case after examples
+- 準備：setup
+- 指令：instruction
+- 檢查：check
+MD
+then
+  ok "comment markers in fenced examples and inline code stay literal"
+else
+  bad "comment markers in fenced examples and inline code stay literal"
+fi
+
+if check_case_format fixture.md <<'MD'
+### Escaped literal opener
+- 準備：setup
+- 指令：match the literal \<!-- token
+- 檢查：check
+### Case after escaped literal
+- 準備：setup
+- 指令：match the literal \\\<!-- token after a backslash
+- 檢查：check
+MD
+then
+  ok "escaped comment openers stay visible and do not hide later cases"
+else
+  bad "escaped comment openers stay visible and do not hide later cases"
+fi
+
+if check_case_format fixture.md <<'MD'
+### Comment after an escaped backslash
+- 準備：setup
+- 指令：instruction \\<!--
+- 檢查：hidden field
+-->
+### Unclosed inline opener is literal
+- 準備：setup
+- 指令：instruction
+- 檢查：<!--
+MD
+then
+  ok "unclosed inline comments cannot hide sibling fields or consume literal text"
+else
+  bad "unclosed inline comments cannot hide sibling fields or consume literal text"
+fi
+
+echo "2 shipped skills"
 found="$(find "$COMMON/skills" -name 'acceptance-cases.md' 2>/dev/null)"
 [[ -z "$found" ]] && ok "no shipped skill contains acceptance-cases.md" || bad "no shipped skill contains acceptance-cases.md: ${found//$ROOT\//}"
-mentions="$(grep -rl 'acceptance-cases' "$COMMON/skills" 2>/dev/null)"
-[[ -z "$mentions" ]] && ok "no shipped skill file mentions acceptance-cases" || bad "no shipped skill file mentions acceptance-cases: $(echo ${mentions//$ROOT\//})"
+mentions="$(grep -rlE 'acceptance-cases|tests/acceptance/' "$COMMON/skills" 2>/dev/null)"
+[[ -z "$mentions" ]] && ok "no shipped skill references the acceptance bank" || bad "shipped skill references the acceptance bank: ${mentions//$ROOT\//}"
 for s in $SKILLS; do
   dir="$COMMON/skills/$s"
   [[ -d "$dir/references" ]] || continue
@@ -116,9 +306,8 @@ for s in $SKILLS; do
   done
 done
 
-# ── 7 Installer retires shipped bank copies, and only those ──────────────────
-echo "7 installer retirement"
-TMPROOT="$(mktemp -d)"; trap 'rm -rf "$TMPROOT"' EXIT
+# ── 3 Installer retires shipped bank copies, and only those ──────────────────
+echo "3 installer retirement"
 new_target() { local d; d="$(mktemp -d "$TMPROOT/t.XXXXXX")"; mkdir -p "$d/repo"; git init -q -b main "$d/repo"; printf '%s\n' "$d/repo"; }
 run_install() { bash "$ROOT/scripts/skills/install.sh" --target "$1" > "$1/../install.log" 2>&1; }
 log_of() { cat "$1/../install.log" 2>/dev/null; }

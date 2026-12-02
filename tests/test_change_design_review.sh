@@ -4,8 +4,7 @@
 # the six methods, the boundary between a design pass and human approval, its references and its installation.
 # Maps to openspec/changes/split-change-review specs change-design-review and change-review.
 #
-# Contract presence and installer behaviour only. Agent decisions are replayed from
-# tests/acceptance/change-design-review.md; results go to the Work Item or the PR.
+# Contract presence and installer behaviour only.
 set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -100,90 +99,6 @@ want "$EX" '受影響位置' "example lists every affected location"
 want "$EX" 'Co-Authored-By:' "example ends with the trailer"
 for f in "$SKILL" "$DIR/references/checklist.md" "$EX"; do
   grep -qE 'docs/repo-handoff\.md|共用契約' "$f" 2>/dev/null && bad "${f#"$ROOT"/} cites no external format document" || ok "${f#"$ROOT"/} cites no external format document"
-done
-
-echo "2.3 shared scenarios mapped to design cases (codex-split-change-review-r01/F-05)"
-BANKD="$ROOT/tests/acceptance/change-design-review.md"
-mapt="$(awk '/^## 共用情境對照/{f=1;next} f&&/^## /{exit} f' "$BANKD")"
-# Every shared requirement and scenario of the change-review delta has a row: a design case or a stated reason.
-for r in 'The reviewed Change is specified or unambiguous' \
-         'Sources and destinations come from the request' \
-         'Pull request rules apply only outside a loop round' \
-         'A failed delivery is reported and not rerouted' \
-         'Review announces what it will review and where the report goes' \
-         'Uncommitted content is reviewed as a recorded snapshot' \
-         'Findings are written to be fixed in one round' \
-         'A loop round saves its report and writes a handoff record' \
-         'A PR review is bound to its actual implementation version' \
-         'Reports use the review format and the PR reply entry' \
-         'Re-review verifies the new version and affected behavior' \
-         'Review execution is bounded and preserves scope' \
-         'OpenSpec verification is mandatory and quality extensions are optional' \
-         'Failed PR reviews are appended through repo-pr reply' \
-         'Loop reviews are pinned to the handed-over commit' \
-         'An active loop replaces direct implementer notification'; do
-  grep -qF -- "| $r |" <<<"$mapt" && ok "mapping has the requirement '$r'" || bad "mapping has the requirement '$r'"
-done
-for t in 'Change is named' \
-         'One active Change and none named' \
-         'Implementation review on the Change'\''s branch' \
-         'Design review with several active Changes' \
-         'Only an Issue or pull request is given' \
-         'Pull request specified' \
-         'Pull request specified together with a different version' \
-         'Work Item or path specified' \
-         'Session specified' \
-         'Specified directory does not exist yet' \
-         'Several destinations specified' \
-         'Nothing specified' \
-         'Pull request exists but was not specified' \
-         'Loop round instruction names a pull request' \
-         'Final-version review at completion' \
-         'Pull request write is denied' \
-         'Session cannot be resolved' \
-         'One of two destinations fails' \
-         'Named Change with a specified path' \
-         'No destination specified' \
-         'Design artifacts are untracked' \
-         'Content moves during the round' \
-         'Content is a clean commit' \
-         'A premise is missing from several scenarios' \
-         'Completion criteria are checkable' \
-         'Reviewer proposes replacement text' \
-         'Several Changes are linked' \
-         'A target is selected while another linked Change is unfinished' \
-         'Checkout is dirty or mismatched' \
-         'Head moves during review' \
-         'Caller supplies a head different from the current PR' \
-         'A new Skill is tested against an earlier PR revision' \
-         'Publishing feedback' \
-         'Blocked review can still be reported' \
-         'Remote publication fails' \
-         'gh is unavailable but MCP can publish' \
-         'Required capability or explicit account compliance is unavailable' \
-         'Publication times out and another channel is available' \
-         'Write reports success but readback cannot confirm it' \
-         'A complete report is written' \
-         'New head includes a repair and a related regression' \
-         'A fix adds a new rule' \
-         'Unchanged inputs' \
-         'Same disagreement has no new evidence' \
-         'Repair passes the selected scope' \
-         'Optional quality skills are available' \
-         'Optional extension is absent or incompatible' \
-         'Mandatory verification is unavailable' \
-         'Necessary tests cannot run' \
-         'Real-data acceptance is still pending' \
-         'PR review does not pass' \
-         'PR review passes or publication was excluded' \
-         'Report publication fails or is uncertain' \
-         'Failed review inside a loop' \
-         'Failed review without a loop'; do
-  grep -qF -- "| $t |" <<<"$mapt" && ok "mapping has the scenario '$t'" || bad "mapping has the scenario '$t'"
-done
-grep -E '^\| [^|]+ \| [^|]+ \| *\|' <<<"$mapt" && bad "every mapping row names a case or a reason" || ok "every mapping row names a case or a reason"
-for id in $(grep -oE 'CD-[0-9]+' <<<"$mapt" | sort -u); do
-  grep -q "^### $id " "$BANKD" && ok "mapped case $id exists" || bad "mapped case $id exists"
 done
 
 echo "2.4 diagram"

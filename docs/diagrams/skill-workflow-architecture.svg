@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1320" viewBox="0 0 1600 1320" role="img" aria-labelledby="title desc">
 <title id="title">Skills、個人流程與 GitHub 協作架構</title>
-<desc id="desc">依 separate-github-contract-from-workflow 已核定設計繪製。個人流程按需呼叫自足的 Issue 與 PR Skills；整合文件說明觸點，Skills 持有格式、署名 trailer 與核對規則。Git 傳送正式檔案與版本，GitHub 保存協作紀錄；不在交接迴圈時，只有使用者指定的 Session 會收到通知。驗收題庫只在來源 repo 的 tests，不隨 Skills 安裝。</desc>
+<desc id="desc">依 separate-github-contract-from-workflow 已核定設計繪製。個人流程按需呼叫自足的 Issue 與 PR Skills；整合文件說明觸點，Skills 持有格式、署名 trailer 與核對規則。Git 傳送正式檔案與版本，GitHub 保存協作紀錄；不在交接迴圈時，只有使用者指定的 Session 會收到通知。Skill 行為驗收案例留在來源 repo，驗收時由 Agent 在 drill worktree 實際執行，檢查產出並記錄結果。Skill references 保留執行所需的範例。</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#49647e"/></marker></defs>
 <style>text{font-family:"Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif;fill:#19344c} .h{font-size:27px;font-weight:650}.body{font-size:22px;fill:#425b73}.small{font-size:19px;fill:#536b80}.edge{fill:none;stroke:#49647e;stroke-width:2.5;marker-end:url(#arrow)}.label{font-size:19px;fill:#355b79}</style>
 <rect width="1600" height="1320" fill="#f5f8fc"/>
@@ -74,10 +74,10 @@
 <text x="59" y="1082" class="body">傳報告位置、受審版本與 Finding ID；送出不等於已讀。</text>
 <text x="59" y="1115" class="body">報告只送到請求指定的去向；沒指定只在回覆中交付。</text>
 <rect x="1020" y="970" width="545" height="165" rx="16" fill="#fff" stroke="#cbd8e5"/>
-<text x="1044" y="1010" class="h">測試資料留在來源 repo</text>
-<text x="1044" y="1049" class="body">tests/acceptance/：題庫與重播方法</text>
-<text x="1044" y="1082" class="body">不隨 Skill 安裝，也不供日常執行載入</text>
-<text x="1044" y="1115" class="body">執行需要的範例留在 Skill references</text>
+<text x="1044" y="1010" class="h">Skill 行為驗收</text>
+<text x="1044" y="1049" class="body">tests/acceptance/ 的案例留在來源 repo</text>
+<text x="1044" y="1082" class="body">Agent 在 drill worktree 實際執行</text>
+<text x="1044" y="1115" class="body">檢查實際產出，結果記在 Work Item 或 PR</text>
 <rect x="35" y="1165" width="1530" height="115" rx="16" fill="#eaf0f7" stroke="#cbd8e5"/>
 <text x="60" y="1204" class="small">圖稿依據：separate-github-contract-from-workflow 與 v0.14.0（issue-work-queue 等）更新。</text>
 <text x="60" y="1237" class="small">實作與驗證進度見 Change tasks；本圖說明責任分工，不代表特定環境已完成遠端驗收。</text>

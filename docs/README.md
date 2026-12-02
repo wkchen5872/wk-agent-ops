@@ -22,7 +22,7 @@ docs/
 │
 ├── 📂 workflow/            ← 開發與協作工作流程
 │   ├── local-development.md← 本機開發四階段流程（開立規格 → 實作 → 審查 → 交付）
-│   ├── commit.md           ← OpenSpec Commit 協調流程與遠端交付
+│   ├── commit.md           ← OpenSpec Commit 六步收尾與本地提交流程
 │   ├── concepts.md         ← OpenSpec、Git 與 Session 責任邊界
 │   ├── guide.md            ← PM/RD 多 Agent 協作全貌指南
 │   └── provider-worktrees.md← 各 AI 工具原生 Worktree 行為比較

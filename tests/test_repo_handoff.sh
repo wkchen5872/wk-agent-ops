@@ -7,9 +7,7 @@
 # and the two entry skills reference it instead of restating its schema.
 # Maps to openspec/changes/add-github-change-handoff specs.
 #
-# These are contract-presence and installer-behavior checks. They do not replay
-# agent decisions or real GitHub calls; replays use tests/acceptance/ and their
-# results go to the Work Item or the PR, never to docs/.
+# These are contract-presence and installer-behavior checks.
 set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -22,8 +20,6 @@ WORKFLOW="$COMMON/docs/openspec-workflow.md"
 CONVENTION="$COMMON/work-items/AGENTS.md"
 ISSUE_SKILL="$COMMON/skills/repo-issue"
 PR_SKILL="$COMMON/skills/repo-pr"
-BANK="$ROOT/tests/acceptance"
-SHARED="$BANK/shared.md"
 APPROVAL="$PR_SKILL/references/approval-records.md"
 LEGACY="scripts/github/check-identity.sh"
 LEGACY_REV="5348897"               # the only revision that shipped the retired script
@@ -99,14 +95,6 @@ want "$PR_SKILL/SKILL.md" 'review-id'        "review identifier defined"
 # simplify-post-format-and-trailers 2.1: posts carry no session field, so there is no withheld state.
 frame_of "$ISSUE_SKILL/SKILL.md" | grep -qF 'withheld' && bad "frame defines no withheld session state" || ok "frame defines no withheld session state"
 frame_of "$ISSUE_SKILL/SKILL.md" | grep -qF 'Refs #' && ok "issue reference uses a non-closing keyword" || bad "issue reference uses a non-closing keyword"
-want "$BANK/README.md" 'repo-pr reply' "replay results go to the Work Item or the PR"
-deny "$BANK/README.md" 'docs/verification/' "replay results are not kept under docs/"
-cases="$(grep -cE '^### C-[0-9]+' "$SHARED" 2>/dev/null | tr -d ' ')"
-for label in 'Fixture：' '模擬回覆：' '預期呼叫：' '禁止：' '判定：'; do
-  n="$(grep -cF -- "- $label" "$SHARED" 2>/dev/null | tr -d ' ')"
-  [[ "${n:-0}" -ge "${cases:-999}" && "${cases:-0}" -gt 0 ]] \
-    && ok "every shared case states '$label'" || bad "every shared case states '$label' (${n:-0}/${cases:-0})"
-done
 
 # ── 1.2 Retired identity script: not shipped, not required, not called ───────
 echo "1.2 retired identity script"
@@ -117,7 +105,6 @@ else
   ok "installer no longer lists the script as managed"
 fi
 for f in "$RULE" "$PROTO" "$ISSUE_SKILL/SKILL.md" "$PR_SKILL/SKILL.md" \
-         "$BANK/repo-issue.md" "$BANK/repo-pr.md" \
          "$COMMON/AGENTS.md" "$ROOT/README.md"; do
   if grep -qE 'check-identity|policy[_-]source|script-blob|GitHub handoff identity' "$f" 2>/dev/null; then
     bad "${f#"$ROOT"/} no longer requires the script or identity policy"
@@ -132,13 +119,12 @@ deny "$DOC" 'policy_source' "contract has no mandatory policy snapshot"
 echo "F-01 secrets and credential reconstruction"
 want "$ISSUE_SKILL/SKILL.md" 'do not parse credential helpers' "entry skills forbid reconstructing credentials"
 want "$ISSUE_SKILL/SKILL.md" 'Nothing from' "entry skills keep credential configuration out of records"
-# Prohibition lists may name these actions; instructions and expected calls must not use them.
+# Prohibition lists may name these actions; instructions must not use them.
 CRED_CMD='credential fill|ssh -T|get-regexp .*credential|config .*credential\.'
-instructions() {                   # $1 file: every line except case prohibitions
+instructions() {                   # $1 file: every line except prohibitions
   grep -vE '^- (禁止|Forbidden)：' "$1" 2>/dev/null
 }
-for f in "$DOC" "$ISSUE_SKILL/SKILL.md" "$PR_SKILL/SKILL.md" \
-         "$BANK/repo-issue.md" "$BANK/repo-pr.md"; do
+for f in "$DOC" "$ISSUE_SKILL/SKILL.md" "$PR_SKILL/SKILL.md"; do
   if instructions "$f" | grep -vE '^\| ' | grep -qE "$CRED_CMD"; then
     bad "${f#"$ROOT"/} instructs no credential-reading or SSH principal command"
   else
@@ -262,13 +248,10 @@ done
 PR_GH="$PR_SKILL/references/tool-gh.md"; PR_MCP="$PR_SKILL/references/tool-github-mcp.md"
 ref_action "$PR_GH" pr.create | grep -qF -- '--head <head-owner>:<head-branch>' && grep -qF 'head owner' "$PR_SKILL/SKILL.md" \
   && ok "repo-pr create names the head owner" || bad "repo-pr create names the head owner"
-grep -E '^### GP-[0-9]+' "$BANK/repo-pr.md" 2>/dev/null | grep -qF 'fork' \
-  && ok "repo-pr has a fork replay case" || bad "repo-pr has a fork replay case"
 
 # ── simplify-github-issue 1.1: sources, minimal Issue body, Author ───────────
 # Maps to openspec/changes/simplify-github-issue specs/github-issue.
 echo "SGI-1 Issue sources and initial body"
-ISSUE_CASES="$BANK/repo-issue.md"
 # The Issue layouts live in the repo-issue skill (separate-github-contract-from-workflow).
 issue_section() { cat "$ISSUE_SKILL/SKILL.md" 2>/dev/null; }
 # fence_tail <file> <heading>: the last two non-blank lines of each markdown layout holding <heading>.
@@ -304,11 +287,6 @@ want "$ISSUE_SKILL/SKILL.md" 'work-items/WI-*/README.md' "repo-issue reads Work 
 want "$ISSUE_SKILL/SKILL.md" 'null' "repo-issue fills absent identifiers with null"
 sed -n '/^description:/,/^[a-z]*:/p' "$ISSUE_SKILL/SKILL.md" | grep -q 'Work Item' \
   && ok "repo-issue description names Work Item sources" || bad "repo-issue description names Work Item sources"
-for t in 'Work Item 單獨' 'Change 單獨' 'Work Item 與 Change' '分支唯一' '分支歧義' '指定來源不存在' \
-         'Session-only' '主題不足' '未知模型' 'local-only' '完整 tasks'; do
-  grep -E '^### GI-[0-9]+' "$ISSUE_CASES" 2>/dev/null | grep -qF -- "$t" \
-    && ok "repo-issue has a case for '$t'" || bad "repo-issue has a case for '$t'"
-done
 
 # ── simplify-github-issue 2.1: comment-only update, legacy Issues, association ─
 echo "SGI-2 Issue update appends a comment"
@@ -321,8 +299,8 @@ update_part() { sed -n '/^## Operation: update/,/^## Reporting/p' "$ISSUE_SKILL/
 update_part | grep -qF '`issue.comment`' && ref_action "$ISSUE_SKILL/references/tool-gh.md" issue.comment | grep -qF 'gh issue comment' \
   && ok "repo-issue update posts a comment (issue.comment → gh issue comment)" || bad "repo-issue update posts a comment (issue.comment → gh issue comment)"
 update_part | grep -qF 'comments' && ok "repo-issue update reads existing comments" || bad "repo-issue update reads existing comments"
-# Body edits may appear only as prohibitions; no instruction or expected call may use them.
-for f in "$ISSUE_SKILL/SKILL.md" "$ISSUE_CASES" "$ISSUE_SKILL/references/examples.md" "$ISSUE_SKILL/references/tool-gh.md"; do
+# Body edits may appear only as prohibitions.
+for f in "$ISSUE_SKILL/SKILL.md" "$ISSUE_SKILL/references/examples.md" "$ISSUE_SKILL/references/tool-gh.md"; do
   if instructions "$f" | grep -qE 'gh issue edit|issue comment .*--edit|--edit-last'; then
     bad "${f#"$ROOT"/} never instructs an Issue body or comment edit"
   else
@@ -331,11 +309,6 @@ for f in "$ISSUE_SKILL/SKILL.md" "$ISSUE_CASES" "$ISSUE_SKILL/references/example
 done
 if grep -qiE 'adopt|接管|wk-agent-ops:handoff' "$ISSUE_SKILL/SKILL.md" "$ISSUE_SKILL/references/examples.md" 2>/dev/null; then
   bad "repo-issue has no managed-block adoption"; else ok "repo-issue has no managed-block adoption"; fi
-for t in '人工正文' '完整標記' '破損標記' '連續兩輪' '留言關聯' 'null 不是' '多個候選' 'ID 衝突' \
-         '只有 comment' '留言逾時' '回讀失敗' '指定 Issue'; do
-  grep -E '^### GI-[0-9]+' "$ISSUE_CASES" 2>/dev/null | grep -qF -- "$t" \
-    && ok "repo-issue has a case for '$t'" || bad "repo-issue has a case for '$t'"
-done
 
 # ── simplify-github-issue 3.1: shared rules separate Issue from PR / Review ──
 echo "SGI-3 shared contract scopes managed-body rules to PR"
@@ -348,8 +321,8 @@ grep -qF 'Issue updates are new comments' "$PR_SKILL/SKILL.md" \
   && ok "PR body-update rules exclude Issues" || bad "PR body-update rules exclude Issues"
 deny "$ISSUE_SKILL/SKILL.md" '## Waiting' "repo-issue relies on no Issue Waiting block"
 deny "$ISSUE_SKILL/SKILL.md" 'artifacts:' "repo-issue uses References, not an artifacts field"
-for f in "$DOC" "$PR_SKILL/SKILL.md" "$BANK/repo-pr.md" \
-         "$COMMON/skills/change-design-review/SKILL.md" "$COMMON/skills/change-impl-review/SKILL.md" "$BANK/change-design-review.md" "$BANK/change-impl-review.md" \
+for f in "$DOC" "$PR_SKILL/SKILL.md" \
+         "$COMMON/skills/change-design-review/SKILL.md" "$COMMON/skills/change-impl-review/SKILL.md" \
          "$COMMON/skills/change-design-review/references/checklist.md" "$COMMON/skills/change-impl-review/references/checklist.md" "$RULE"; do
   if instructions "$f" | grep -qE 'gh issue edit|Waiting 區段'; then
     bad "${f#"$ROOT"/} asks for no Issue body rewrite"
@@ -360,15 +333,6 @@ done
 
 # ── simplify-github-issue 5.x: sources are material, the Issue is a rewritten task ─
 echo "SGI-4 source-to-content quality"
-for label in '來源實文：' '產出 Issue：' '內容判定：'; do
-  n="$(grep -cF -- "- $label" "$ISSUE_CASES" 2>/dev/null | tr -d ' ')"
-  [[ "${n:-0}" -ge 3 ]] && ok "at least 3 source-to-content cases state '$label' (${n:-0})" \
-    || bad "at least 3 source-to-content cases state '$label' (${n:-0})"
-done
-grep -E '^### GI-[0-9]+' "$ISSUE_CASES" 2>/dev/null | grep -qF '對話新決策' \
-  && ok "repo-issue has a case where the session overrides a recorded decision" \
-  || bad "repo-issue has a case where the session overrides a recorded decision"
-deny "$ISSUE_CASES" '18 項細節任務' "no content case stands on a task count without the tasks"
 deny "$ISSUE_SKILL/SKILL.md" 'stop at the first that applies' "explicit records do not exclude the session discussion"
 want "$ISSUE_SKILL/SKILL.md" 'Always merge the relevant current-session discussion' "repo-issue merges session decisions into named sources"
 issue_section | grep -qF "Do not keep the record's layout" \
@@ -389,7 +353,6 @@ want "$ISSUE_SKILL/SKILL.md" 'nothing named the tool and the next tool in' "repo
 # ── simplify-github-pr 1.x: sources, minimal PR frame, no Git writes ─────────
 # Maps to openspec/changes/simplify-github-pr specs/github-pr.
 echo "SGP-1 PR sources, frame and Git boundary"
-PR_CASES="$BANK/repo-pr.md"
 # PR layouts: the markdown layouts held by the repo-pr skill.
 pr_section() { awk '/^```markdown/{f=1;next} f&&/^```/{f=0} f' "$PR_SKILL/SKILL.md" 2>/dev/null; }
 body="$(fence_with "$PR_SKILL/SKILL.md" '## Summary' | tr '\n' '|')"
@@ -413,16 +376,6 @@ want "$PR_SKILL/SKILL.md" 'publish` operation is removed' "repo-pr keeps publish
 want "$PR_SKILL/SKILL.md" 'Always merge the relevant current-session discussion' "repo-pr merges session decisions into named sources"
 want "$PR_SKILL/SKILL.md" 'work-items/WI-*/README.md' "repo-pr reads Work Items directly"
 pr_section | grep -qE '^(XIRP-)?SESSION-ID:|^Posted-By:|^## Author' && bad "PR layouts carry no Author block or session line" || ok "PR layouts carry no Author block or session line"
-for label in '來源實文：' '產出 PR：' '內容判定：'; do
-  n="$(grep -cF -- "- $label" "$PR_CASES" 2>/dev/null | tr -d ' ')"
-  [[ "${n:-0}" -ge 3 ]] && ok "at least 3 PR source-to-content cases state '$label' (${n:-0})" \
-    || bad "at least 3 PR source-to-content cases state '$label' (${n:-0})"
-done
-for t in '對話新決策' '未發布' '設計 PR' '沒有追蹤資料' '唯一既有 PR' '多個 PR' '缺少遠端分支' '空 diff' \
-         'dirty checkout' 'plain body' 'legacy markers' '並行' '後補 Issue' '舊 publish' '未知模型'; do
-  grep -E '^### GP-[0-9]+' "$PR_CASES" 2>/dev/null | grep -qF -- "$t" \
-    && ok "repo-pr has a case for '$t'" || bad "repo-pr has a case for '$t'"
-done
 
 # Replay r01 gaps: plan enumeration, approval discovery, review next step, merged-PR close.
 want "$PR_SKILL/SKILL.md" 'without enumerating its groups' "repo-pr links a task plan without enumerating it"
@@ -447,14 +400,6 @@ reply_part() { sed -n '/^## Operation: reply/,/^## Operation: close/p' "$PR_SKIL
 reply_part | grep -qF '`pr.comment`' && ref_action "$PR_GH" pr.comment | grep -qF 'gh pr comment' \
   && ok "reply posts a top-level comment" || bad "reply posts a top-level comment"
 reply_part | grep -qF 'reviewed head' && ok "reply binds review content to the reviewed head" || bad "reply binds review content to the reviewed head"
-for label in '產出回覆：'; do
-  n="$(grep -cF -- "- $label" "$PR_CASES" 2>/dev/null | tr -d ' ')"
-  [[ "${n:-0}" -ge 2 ]] && ok "at least 2 reply generation cases (${n:-0})" || bad "at least 2 reply generation cases (${n:-0})"
-done
-for t in 'Reviewer 回覆' '實作者回覆' '沒有 finding' '無法完成' '既有留言'; do
-  grep -E '^### GP-[0-9]+' "$PR_CASES" 2>/dev/null | grep -qF -- "$t" \
-    && ok "repo-pr has a case for '$t'" || bad "repo-pr has a case for '$t'"
-done
 grep -qF -- '- status:' "$APPROVAL" \
   && ok "approval event carries its own status" || bad "approval event carries its own status"
 grep -qF '沒有正文批准區塊' "$APPROVAL" \
@@ -474,16 +419,6 @@ if cat "$PR_SKILL/SKILL.md" "$PR_GH" 2>/dev/null | instructions /dev/stdin | gre
 else
   ok "repo-pr never instructs merge, branch deletion or reopen"
 fi
-for t in '直接 Issue 與依賴' '沒有 Issue' '關聯歧義' '多個直接 Issue' 'PR close 失敗' 'Closure 已發布' '已 closed' '已 merged'; do
-  grep -E '^### GP-[0-9]+' "$PR_CASES" 2>/dev/null | grep -qF -- "$t" \
-    && ok "repo-pr has a close case for '$t'" || bad "repo-pr has a close case for '$t'"
-done
-for op in create update reply close; do
-  for t in '回讀失敗' '結果不明'; do
-    grep -E '^### GP-[0-9]+' "$PR_CASES" 2>/dev/null | grep -F -- "$op" | grep -qF -- "$t" \
-      && ok "repo-pr has a '$op $t' case" || bad "repo-pr has a '$op $t' case"
-  done
-done
 
 # codex-simplify-pr-r02/F-01: a cancelled Issue was stored as closed/completed.
 # standardize-github-collaboration-records moves Issue closure into repo-issue close.
@@ -501,13 +436,6 @@ if instructions "$ISSUE_GH" | grep -E 'gh issue close' | grep -vqF -- '--reason'
 else
   ok "every repo-issue close command carries --reason"
 fi
-if grep -E '^- 預期呼叫：' "$ISSUE_CASES" "$PR_CASES" 2>/dev/null | grep -E 'gh issue close [0-9]+' | grep -vqF -- '--reason'; then
-  bad "every expected Issue close call in the cases carries --reason"
-else
-  ok "every expected Issue close call in the cases carries --reason"
-fi
-grep -qF 'stateReason: NOT_PLANNED' "$ISSUE_CASES" && ok "an Issue case reads back NOT_PLANNED" || bad "an Issue case reads back NOT_PLANNED"
-grep -qF 'stateReason: COMPLETED' "$ISSUE_CASES" && ok "an Issue case keeps COMPLETED for finished work" || bad "an Issue case keeps COMPLETED for finished work"
 issue_section | grep -qF 'reason mismatch' && ok "repo-issue ties the stored close reason to evidence" \
   || bad "repo-issue ties the stored close reason to evidence"
 
@@ -531,21 +459,12 @@ create_part | grep -qF 'without asking again' && ok "create does not re-ask for 
   || bad "create does not re-ask for routine publication"
 deny "$DOC" 'Issue／PR 操作不 commit、不 push' "contract no longer forbids create from publishing"
 deny "$ROOT/README.md" '兩個入口都不 commit、不 push' "README no longer forbids create from publishing"
-for t in '未 commit' '已 commit 未 push' '已發布的分支' '前置 base' 'push 被拒' 'hook 失敗' 'non-fast-forward' \
-         'push 後 create 失敗' 'push 後 create 結果不明' '混合工作區'; do
-  grep -E '^### GP-[0-9]+' "$PR_CASES" 2>/dev/null | grep -qF -- "$t" \
-    && ok "repo-pr has a publication case for '$t'" || bad "repo-pr has a publication case for '$t'"
-done
 
 echo "SPP-2 posts carry no session identifiers (simplify-post-format-and-trailers 2.1)"
 n="$(pr_section | grep -cE '^(XIRP-)?SESSION-ID:')"
 [[ "$n" == 0 ]] && ok "no PR layout has a session line" || bad "no PR layout has a session line ($n)"
 deny "$PR_SKILL/SKILL.md" 'look up both IDs before' "repo-pr no longer looks up session IDs"
 deny "$PR_SKILL/SKILL.md" 'CHIRP_SESSION_ID' "repo-pr reads no session environment key"
-for t in 'Session ID 也不寫' 'Reviewer 回覆只帶自己的' '沒有已驗證 email' 'Codex 發文帶' '未知模型'; do
-  grep -E '^### GP-[0-9]+' "$PR_CASES" 2>/dev/null | grep -qF -- "$t" \
-    && ok "repo-pr has a trailer case for '$t'" || bad "repo-pr has a trailer case for '$t'"
-done
 
 # ── standardize-github-collaboration-records ─────────────────────────────────
 # Maps to openspec/changes/standardize-github-collaboration-records specs.
@@ -596,12 +515,6 @@ deny "$DOC" '關閉 PR 與直接對應的 Issue' "§10 PR close no longer closes
 deny "$DOC" '使用者要求時才把 pass 發布到 PR' "§8 remote pass is posted, not only on request"
 deny "$SVG" 'repo-pr close 關 PR 與直接 Issue' "diagram no longer closes Issues from PR close"
 want "$SVG" 'repo-issue close' "diagram shows the separate Issue close"
-# 'close 部分失敗' and '重試' were C-35, removed as a duplicate of GI-49 (see
-# tests/acceptance/README.md); the repo-issue case '摘要成功但 close 失敗' anchors it.
-for t in '接手缺本地資料' '摘要過時' '平行摘要衝突' 'target 變更' \
-         '人類直接發布' '代發' '雙 Session' '未知 metadata' 'legacy'; do
-  grep -E '^### C-[0-9]+' "$SHARED" | grep -qF -- "$t" && ok "shared case for '$t'" || bad "shared case for '$t'"
-done
 
 echo "SCR-3 repo-issue close, reply and work identity"
 grep -qE '^## Operation: close' "$ISSUE_SKILL/SKILL.md" && ok "repo-issue defines close" || bad "repo-issue defines close"
@@ -615,11 +528,6 @@ want "$ISSUE_SKILL/SKILL.md" 'source hint' "local Work Item IDs are source hints
 want "$ISSUE_SKILL/SKILL.md" 'reply to an Issue' "an Issue reply is an append-only update"
 sed -n '/^description:/,/^[a-z]*:/p' "$ISSUE_SKILL/SKILL.md" | grep -qw 'close' \
   && ok "repo-issue description names close" || bad "repo-issue description names close"
-for t in 'close 完成' 'close 取消' '驗收未完成' '已關閉' '理由不符' 'close 逾時' '摘要成功但 close 失敗' \
-         '不同 WI 同一工作' '相同本地 ID' 'Issue 回覆' '人類直接發布' '交接摘要'; do
-  grep -E '^### GI-[0-9]+' "$ISSUE_CASES" 2>/dev/null | grep -qF -- "$t" \
-    && ok "repo-issue has a case for '$t'" || bad "repo-issue has a case for '$t'"
-done
 EX="$ISSUE_SKILL/references/examples.md"
 for term in '## Next actions' '## Closure' 'Co-Authored-By: Claude Code <noreply@anthropic.com>' '虛構' 'local-only'; do
   want "$EX" "$term" "Issue examples show '$term'"
@@ -636,12 +544,6 @@ reply_part | grep -qF 'Closure' && ok "reply covers a Closure summary" || bad "r
 want "$PR_SKILL/SKILL.md" 'links the verified source of the report' "relayed reports link their source instead of naming an original author"
 sed -n '/^description:/,/^[a-z]*:/p' "$PR_SKILL/SKILL.md" | grep -qF 'corresponding Issues' \
   && bad "repo-pr description no longer closes Issues" || ok "repo-pr description no longer closes Issues"
-if grep -E '^- 預期呼叫：' "$PR_CASES" 2>/dev/null | grep -qF 'gh issue close'; then
-  bad "no PR case expects an Issue close"; else ok "no PR case expects an Issue close"; fi
-for t in '準備合併' '被取代' 'Closure 已發布' '交接摘要' '代發' '人類直接發布'; do
-  grep -E '^### GP-[0-9]+' "$PR_CASES" 2>/dev/null | grep -qF -- "$t" \
-    && ok "repo-pr has a case for '$t'" || bad "repo-pr has a case for '$t'"
-done
 PEX="$PR_SKILL/references/examples.md"
 for term in '## Closure' 'reviewer-b-r01/F-01' 'result: pass' '虛構'; do
   want "$PEX" "$term" "PR examples show '$term'"
@@ -682,28 +584,17 @@ for f in 'approved_scope:' 'artifact_revision:' 'source_kind:' 'source_ref:' 're
 done
 sec63 | grep -qF '實際作者只代表發布帳號' && ok "§6.3 actual author is the publisher, not identity proof" \
   || bad "§6.3 actual author is the publisher, not identity proof"
-deny "$SHARED" '明文指定 `octo-dev` 為可以代記人類' "shared case fixture has no recorder allowlist"
-for t in '未知人類帳號' 'API 帳號與委託者不同' '沒有 PR 事件但已有明確實作指示' '只要求建立 Change' '來源不明的批准宣稱' '授權撤回'; do
-  grep -E '^### C-[0-9]+' "$SHARED" | grep -qF -- "$t" && ok "shared case for '$t'" || bad "shared case for '$t'"
-done
 want "$WORKFLOW" 'explicit user instruction' "OpenSpec workflow accepts an explicit user instruction"
 deny "$COMMON/AGENTS.md" '批准記錄者授權' "AGENTS seed drops recorder authorization"
 
 echo "SDA-3 entries share the same approval semantics"
-CR_SKILL="$COMMON/skills/change-design-review/SKILL.md"; CR_CASES="$BANK/change-design-review.md"
+CR_SKILL="$COMMON/skills/change-design-review/SKILL.md"
 for f in "$PR_SKILL/SKILL.md" "$CR_SKILL"; do
   if grep -qE 'authorized recorder|contract 4\.3' "$f"; then bad "${f#"$ROOT"/} drops the recorder gate"; else ok "${f#"$ROOT"/} drops the recorder gate"; fi
 done
 want "$PR_SKILL/SKILL.md" 'omit the human identifier field' "repo-pr omits an unknown human identifier"
 want "$PR_SKILL/SKILL.md" 'never infer it from the API login' "repo-pr never infers identity from the API login"
 want "$CR_SKILL" 'explicit user instruction' "change-design-review recognizes an explicit instruction"
-for f in "$PR_CASES" "$CR_CASES" "$BANK/change-impl-review.md"; do
-  deny "$f" '為可以代記人類設計批准的記錄者' "${f#"$ROOT"/} fixture has no recorder allowlist"
-done
-grep -E '^### GP-[0-9]+' "$PR_CASES" | grep -qF '未知帳號的批准紀錄' && ok "repo-pr case for an unknown-account approval reply" \
-  || bad "repo-pr case for an unknown-account approval reply"
-grep -hE '^### (CD|CR)-[0-9]+' "$CR_CASES" "$BANK/change-impl-review.md" 2>/dev/null | grep -qF '明確指示涵蓋實作' && ok "a review case for an explicit implementation instruction" \
-  || bad "a review case for an explicit implementation instruction"
 deny "$SVG" '可由已授權 Agent 具名代記' "diagram drops the named-recorder wording"
 
 # codex-sgda-r01/F-01, F-02: version binding covers the real worktree and
@@ -718,9 +609,6 @@ for t in 'git diff --quiet <artifact_revision> -- openspec/changes/<change-id>/'
 done
 for t in 'unpublished-snapshot' "printf '%s\\0'" '另一台機器' '不編造 commit'; do
   sec63 | grep -qF -- "$t" && ok "§6.3 covers '$t'" || bad "§6.3 covers '$t'"
-done
-for t in '工作區設計已實質改變' '只有 tasks 勾選' '基線不可得' '本機未提交規劃記到 PR'; do
-  grep -E '^### C-[0-9]+' "$SHARED" | grep -qF -- "$t" && ok "shared case for '$t'" || bad "shared case for '$t'"
 done
 want "$PR_SKILL/SKILL.md" 'unpublished snapshot' "repo-pr records a local-only design revision honestly"
 
@@ -783,9 +671,6 @@ frame_part | grep -qF 'with no Agent involved, has no trailer' && ok "pure human
 frame_part | grep -qF 'Content an Agent composes or posts' && ok "agent-on-behalf posts keep Agent metadata" || bad "agent-on-behalf posts keep Agent metadata"
 frame_part | grep -qF 'are left as written' && ok "legacy Author blocks stay readable" || bad "legacy Author blocks stay readable"
 sec63 | grep -qF 'approved_by' && ok "approval event keeps approved_by (Issue #17 untouched)" || bad "approval event keeps approved_by (Issue #17 untouched)"
-for t in 'Agent 代人類發布' '新格式代發' '舊格式後追加新內容'; do
-  grep -E '^### C-[0-9]+' "$SHARED" | grep -qF -- "$t" && ok "shared case for '$t'" || bad "shared case for '$t'"
-done
 
 # codex-author-r01/F-01: prose rules and inline expectations, not only template fences.
 awk '/^## recorded_by/{f=1} f' "$APPROVAL" | grep -qE '方式|人類' && bad "provenance table names no mode/human Author line" || ok "provenance table names no mode/human Author line"
@@ -809,15 +694,11 @@ for f in "$ISSUE_SKILL/SKILL.md" "$PR_SKILL/SKILL.md"; do
 done
 deny "$CRS" '原報告作者' "change-impl-review identifies no implementer from relay lines"
 deny "$COMMON/skills/change-design-review/SKILL.md" '原報告作者' "change-design-review identifies no implementer from relay lines"
-for f in "$ISSUE_SKILL/references/examples.md" "$ISSUE_CASES" "$PR_SKILL/references/examples.md" "$PR_CASES" \
-         "$BANK/change-impl-review.md" "$BANK/change-design-review.md" "$COMMON/skills/openspec-commit/references/examples.md"; do
+for f in "$ISSUE_SKILL/references/examples.md" "$PR_SKILL/references/examples.md" \
+         "$COMMON/skills/openspec-commit/references/examples.md"; do
   n="$(grep -cE '^[[:space:]]*(方式|人類): ' "$f")"
   [[ "$n" == 0 ]] && ok "${f#"$ROOT"/} writes no mode/human Author line" || bad "${f#"$ROOT"/} writes no mode/human Author line ($n)"
 done
-grep -E '^### GI-[0-9]+' "$ISSUE_CASES" | grep -qF '舊格式 Issue 追加留言' && ok "repo-issue case: new comment on a legacy Issue" \
-  || bad "repo-issue case: new comment on a legacy Issue"
-grep -E '^### GP-[0-9]+' "$PR_CASES" | grep -qF '新格式代發報告' && ok "repo-pr case: relay with the new markers" \
-  || bad "repo-pr case: relay with the new markers"
 
 # ── 4.1 Managed delivery and legacy script retirement ────────────────────────
 echo "4.1 managed delivery"
@@ -1002,7 +883,7 @@ for t in 'Issue-first' 'Change-first' '.claude/skills/repo-issue/SKILL.md' '.age
          'repo-issue' 'repo-pr' 'change-design-review' 'change-impl-review' 'openspec-commit'; do
   want "$DOC" "$t" "integration guide covers '$t'"
 done
-# Every section of the old contract has a named receiver (design D2).
+# Each retained section of the old contract has a named receiver (design D2).
 while IFS='|' read -r sec file term; do
   [[ -z "$sec" ]] && continue
   grep -qF -- "$term" "$ROOT/$file" 2>/dev/null && ok "receiver for $sec: $file" || bad "receiver for $sec: $file ('$term')"
@@ -1029,9 +910,7 @@ done <<'MAP'
 §10 stage separation|template/common/docs/openspec-workflow.md|real-data acceptance
 §10 final review scope|template/common/skills/change-impl-review/SKILL.md|## Final-version review
 §11 description update|template/common/skills/repo-pr/SKILL.md|byte-identical
-§12 replay method|tests/acceptance/README.md|## 重播方式
 §13 removed publish|template/common/skills/repo-pr/SKILL.md|`publish` operation is removed
-appendix A|tests/acceptance/shared.md|### C-01
 MAP
 
 echo "split-change-review 4.3 review identity is held in three places"
@@ -1057,7 +936,6 @@ grep -F 'local-development-define.svg' "$ROOT/docs/diagrams/README.md" | grep -q
   && ok "diagram index describes both define entries" || bad "diagram index describes both define entries"
 for t in 'Issue-first' 'Change-first'; do
   want "$DEFINE_SVG" "$t" "define diagram shows the '$t' start"
-  grep -E '^### C-[0-9]+' "$SHARED" | grep -qF -- "$t" && ok "shared case for '$t'" || bad "shared case for '$t'"
 done
 
 # codex-implementation-r01/F-03: a dirty create holds its own commit-reference rules.
@@ -1078,8 +956,6 @@ for t in 'first trailer' '"Attribution trailer"'; do
 done
 frame_of "$PR_SKILL/SKILL.md" | grep -qF 'Commit trailers follow `git-commit-writer`' \
   && bad "the shared frame does not send commit trailers to another skill" || ok "the shared frame does not send commit trailers to another skill"
-grep -E '^### GP-[0-9]+' "$PR_CASES" | grep -qF 'dirty create' && ok "repo-pr case for a dirty create with references" \
-  || bad "repo-pr case for a dirty create with references"
 
 # ── add-agent-handoff-loop: dedicated agents act for a caller ───────────────
 echo "dedicated agents"
@@ -1087,8 +963,6 @@ want "$PR_SKILL/SKILL.md" 'repo-pr-agent' "repo-pr names its dedicated agent"
 want "$ISSUE_SKILL/SKILL.md" 'repo-issue-agent' "repo-issue names its dedicated agent"
 want "$PR_SKILL/SKILL.md" "caller's identity" "repo-pr keeps the caller's identity when delegated"
 want "$ISSUE_SKILL/SKILL.md" "caller's identity" "repo-issue keeps the caller's identity when delegated"
-grep -q '^### GP-93 ' "$PR_CASES" && ok "acceptance case GP-93 exists" || bad "acceptance case GP-93 exists"
-grep -q '^### GI-52 ' "$ISSUE_CASES" && ok "acceptance case GI-52 exists" || bad "acceptance case GI-52 exists"
 
 # ── record-delegated-agent-attribution ───────────────────────────────────────
 # Maps to openspec/changes/record-delegated-agent-attribution specs/github-{issue,pr}.
@@ -1102,8 +976,6 @@ for s in "$ISSUE_SKILL" "$PR_SKILL"; do
   grep -qF 'missing `tool`' <<<"$dp" && grep -qF 'missing `model`' <<<"$dp" && ok "$(basename "$s") delegation handles a missing tool and model" \
     || bad "$(basename "$s") delegation handles a missing tool and model"
 done
-for id in GI-52 GI-53 GI-54 GI-55 GI-56; do grep -q "^### $id " "$ISSUE_CASES" && ok "acceptance case $id exists" || bad "acceptance case $id exists"; done
-for id in GP-93 GP-94 GP-96 GP-97 GP-98; do grep -q "^### $id " "$PR_CASES" && ok "acceptance case $id exists" || bad "acceptance case $id exists"; done
 for f in "$ISSUE_SKILL/references/examples.md" "$PR_SKILL/references/examples.md"; do
   for t in '## Author' 'SESSION-ID' 'Posted-By' '原報告作者'; do
     grep -qF -- "$t" "$f" && bad "${f#"$ROOT"/} has no '$t'" || ok "${f#"$ROOT"/} has no '$t'"
@@ -1138,7 +1010,6 @@ echo "SPT-8 Checkpoint folded into progress comments (4.1)"
 for s in "$ISSUE_SKILL" "$PR_SKILL"; do
   sed -n '/^description:/,/^[a-z]*:/p' "$s/SKILL.md" | grep -q 'Checkpoint' && bad "$(basename "$s") description names no Checkpoint" || ok "$(basename "$s") description names no Checkpoint"
 done
-for id in GI-63 GP-115 C-74 C-75; do grep -qh "^### $id " "$ISSUE_CASES" "$PR_CASES" "$SHARED" && ok "summary case $id exists" || bad "summary case $id exists"; done
 echo "SPT-7 PR update classifies the description (3.5)"
 upd="$(sed -n '/^## Operation: update/,/^## Operation: reply/p' "$PR_SKILL/SKILL.md")"
 for t in 'Earlier format' 'Current format' 'Plain' 'only ever replaces an existing trailing trailer, never adds one' \
@@ -1147,7 +1018,6 @@ for t in 'Earlier format' 'Current format' 'Plain' 'only ever replaces an existi
          'never replace the whole body' 'name one writer'; do
   grep -qF -- "$t" <<<"$upd" && ok "PR update states '$t'" || bad "PR update states '$t'"
 done
-for id in GP-110 GP-111 GP-112 GP-113 GP-114; do grep -q "^### $id " "$PR_CASES" && ok "update case $id exists" || bad "update case $id exists"; done
 echo "SPT-6 posts use the two association forms (3.4)"
 for f in "$ISSUE_SKILL/references/examples.md" "$PR_SKILL/references/examples.md"; do
   for t in '## Handoff' '- branch:' '- work-item:' '- depends-on:' 'WI-'; do
@@ -1156,15 +1026,11 @@ for f in "$ISSUE_SKILL/references/examples.md" "$PR_SKILL/references/examples.md
   grep -qF -- '- OpenSpec change:' "$f" && ok "${f#"$ROOT"/} shows the Change line" || bad "${f#"$ROOT"/} shows the Change line"
 done
 grep -qF -- '- Refs #' "$PR_SKILL/references/examples.md" && ok "PR examples show '- Refs #'" || bad "PR examples show '- Refs #'"
-for id in GI-61 GI-62; do grep -q "^### $id " "$ISSUE_CASES" && ok "case $id exists" || bad "case $id exists"; done
-for id in GP-107 GP-108 GP-109; do grep -q "^### $id " "$PR_CASES" && ok "case $id exists" || bad "case $id exists"; done
-grep -q '^### C-73 ' "$SHARED" && ok "case C-73 exists" || bad "case C-73 exists"
 echo "SPT-5 Issue association reads both forms (3.1)"
 cstep="$(awk '/^## Operation: create/{f=1} f&&/^### Step 5/{exit} f' "$ISSUE_SKILL/SKILL.md")"
 for t in '- OpenSpec change: <change-id>' 'openspec-change: <change-id>' 'background' 'does not mean the same work' 'report both and ask'; do
   grep -qF -- "$t" <<<"$cstep" && ok "Issue association step states '$t'" || bad "Issue association step states '$t'"
 done
-for id in GI-57 GI-58 GI-59 GI-60; do grep -q "^### $id " "$ISSUE_CASES" && ok "association case $id exists" || bad "association case $id exists"; done
 echo "SPT-4 approval records carry no session reference (2.2)"
 ev="$(awk '/^```markdown/{f=1;next} f&&/^```/{exit} f' "$APPROVAL")"
 grep -qF -- '- recorded_by: Agent-Tool <工具>' <<<"$ev" && ! grep -qE 'Session|Machine-Alias|（<type>）' <<<"$ev" \
@@ -1176,8 +1042,6 @@ awk '/^## recorded_by/{f=1} f' "$APPROVAL" | grep -qE 'Session reference|Machine
   && bad "the provenance table has no Session reference or Machine-Alias row" || ok "the provenance table has no Session reference or Machine-Alias row"
 grep -qF '舊事件（`recorded_by` 帶 Session reference）照原樣有效' "$APPROVAL" && ok "earlier events with a session reference stay valid" \
   || bad "earlier events with a session reference stay valid"
-for id in C-71 C-72; do grep -q "^### $id " "$SHARED" && ok "approval case $id exists" || bad "approval case $id exists"; done
-grep -q '^### GP-99 ' "$PR_CASES" && ok "approval case GP-99 exists" || bad "approval case GP-99 exists"
 
 # ── simplify-post-format-and-trailers ────────────────────────────────────────
 # Maps to openspec/changes/simplify-post-format-and-trailers specs/attribution-trailers.
@@ -1207,9 +1071,6 @@ for t in 'docs/agent-trailers.md' 'exactly one fenced code block' 'exactly one `
          'closing keyword' 'falls back to the default' 'still completes the write' 'reports the reason' \
          "that checkout's own repository" 'never fetched over the network' 'base or the head'; do
   grep -qF -- "$t" <<<"$ref_block" && ok "override rules state '$t'" || bad "override rules state '$t'"
-done
-for id in 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67; do
-  grep -q "^### C-$id " "$SHARED" && ok "override case C-$id exists" || bad "override case C-$id exists"
 done
 
 echo "SPT-3 installer never writes the override file (behavior already present)"
@@ -1296,7 +1157,6 @@ L	scripts/skills/install.sh	^RETIRED_CASE_SKILLS=|RETIRED_RENAME|github-(issue|p
 L	tests/test_acceptance_bank.sh	RETIRED_SKILLS=|github-(pr|issue)
 L	tests/handoff/install.sh	github-(pr|issue)
 L	AGENTS.md	^- 移除改名前的 `github-issue`
-S	tests/acceptance/shared.md	## 平台中立的名稱與舊副本
 S	template/common/docs/repo-handoff.md	## 從舊名稱升級
 S	docs/repo-handoff.md	## 從舊名稱升級
 S	scripts/handoff/README.md	## Upgrading from the earlier entry names
@@ -1334,9 +1194,9 @@ CX="$TMPROOT/scan-cx"; mkdir -p "$CX/docs"
 cp "$ROOT/README.md" "$CX/README.md"; printf 'Use `github-pr reply` to post.\n' > "$CX/docs/planted.md"
 cx_out="$(old_name_scan "$CX")"
 grep -qF 'docs/planted.md:1' <<<"$cx_out" && ok "a planted earlier name is reported (counterexample)" || bad "a planted earlier name is reported (counterexample)"
-cp "$ROOT/tests/acceptance/shared.md" "$CX/shared.md" 2>/dev/null; mkdir -p "$CX/tests/acceptance"
-{ printf '## Unrelated\n\nCall `github-issue close`.\n'; } > "$CX/tests/acceptance/shared.md"
-grep -qF 'tests/acceptance/shared.md:3' <<<"$(old_name_scan "$CX")" \
+printf '## 從舊名稱升級\nUse `github-pr reply`.\n\n## Unrelated\nCall `github-issue close`.\n' > "$CX/docs/repo-handoff.md"
+cx_out="$(old_name_scan "$CX")"
+grep -qF 'docs/repo-handoff.md:5' <<<"$cx_out" && ! grep -qF 'docs/repo-handoff.md:2' <<<"$cx_out" \
   && ok "an allowlisted file is still reported outside its allowed section" || bad "an allowlisted file is still reported outside its allowed section"
 
 # ── neutralize-repo-skills 2.1: shipped-version record and single-file retirement ──
