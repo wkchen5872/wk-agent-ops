@@ -3,7 +3,7 @@ type: Reference
 title: Template Profiles 與安裝架構
 description: 說明 template/ 的 Profile 分類（common 與語言專屬）、install.sh 用法與實際安裝產物。
 tags: [skills, templates, profiles, install, mutation-testing]
-generated: { by: Codex/gpt-6.2-sol, at: 2026-12-02T16:45:30+08:00 }
+generated: { by: Codex/gpt-6.2-sol, at: 2026-12-02T17:02:00+08:00 }
 ---
 
 # Template Profiles 與安裝架構
@@ -101,7 +101,8 @@ bash /path/to/wk-agent-ops/scripts/skills/install.sh --target /path/to/project p
 
 從目標專案根目錄執行 `bash <wk-agent-ops>/scripts/skills/install.sh` 更新安裝。
 舊版 GitHub 協作 Rule、整合指南與 SVG 已退役。Installer 逐檔核對原路徑、內容與執行位，移除相符的出貨副本。
-自訂檔與經過 symlink 的檔案會保留，兩處 provider Rule 各自核對。
+自訂的退役檔與經過 symlink 的退役檔會保留，兩處 provider Rule 各自核對。
+若 `.claude/rules` 指向現有目錄，installer 會將現行共用 Rule 更新到該目錄，再鏡像到 `.agents/rules`。
 
 若安裝輸出列出保留檔案，請檢查該路徑是否仍屬於你的專案流程。若生效的 `AGENTS.md` 或
 `AGENTS.override.md` 仍指向退役指南，installer 會列出指示檔與引用路徑，由專案維護者更新。

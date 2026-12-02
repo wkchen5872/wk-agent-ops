@@ -24,7 +24,7 @@ TMPROOT="$(mktemp -d)"
 trap 'rm -rf "$TMPROOT"' EXIT
 new_target() {
   local d; d="$(mktemp -d "$TMPROOT/t.XXXXXX")"
-  mkdir -p "$d/repo"; git init -q -b main "$d/repo"
+  mkdir -p "$d/repo"; git init -q -b main "$@" "$d/repo" || return
   printf '%s\n' "$d/repo"
 }
 run_install() { bash "$ROOT/scripts/skills/install.sh" --target "$1" > "$1/../install.log" 2>&1; }
@@ -1115,10 +1115,10 @@ put "$TMPROOT/old-guidance.svg" newest template/common/docs/diagrams/github-hand
 ln -s "$TMPROOT/guidance-outside" "$TG/docs/repo-handoff"
 ln -s "$TMPROOT/old-guidance.svg" "$TG/docs/diagrams/github-handoff.svg"
 
-printf 'Read docs/agent-protocol.md and [old guide](docs/repo-handoff/README.md).\n' > "$TMPROOT/root-instructions"
-cp "$TMPROOT/root-instructions" "$TG/AGENTS.md"
+printf 'Read docs/agent-protocol.md and [old guide](docs/repo-handoff/).\n' > "$TMPROOT/AGENTS.md"
+printf 'Read docs/agent-protocol.md and [old guide](docs/repo-handoff/README.md#intro).\n' > "$TMPROOT/AGENTS.override.md"
 for root in AGENTS.md AGENTS.override.md; do
-  cp "$TMPROOT/root-instructions" "$TG/$root"
+  cp "$TMPROOT/$root" "$TG/$root"
   run_install "$TG" || bad "install preserves local guidance"
   [[ ! -e "$TG/.claude/rules/repo-handoff.md" ]] || bad "shipped Claude rule beside custom Antigravity rule is removed"
   if cmp -s "$TMPROOT/agents-repo-rule" "$TG/.agents/rules/repo-handoff.md" \
@@ -1140,22 +1140,116 @@ for root in AGENTS.md AGENTS.override.md; do
            docs/repo-handoff.md docs/diagrams/github-handoff.svg docs/repo-handoff/README.md docs/repo-handoff/diagrams/repo-handoff.svg; do
     log_of "$TG" | grep -F "left $p in place" | grep -qF 'guidance is retired' || bad "retained $p is reported as retired"
   done
-  cmp -s "$TMPROOT/root-instructions" "$TG/AGENTS.md" && cmp -s "$TMPROOT/root-instructions" "$TG/$root" \
+  cmp -s "$TMPROOT/AGENTS.md" "$TG/AGENTS.md" && cmp -s "$TMPROOT/$root" "$TG/$root" \
     || bad "root instructions are preserved byte for byte"
-  log_of "$TG" | grep -F "$root" | grep -qF 'docs/repo-handoff/README.md' || bad "stale pointer in $root is reported"
+  expected_ref=docs/repo-handoff/
+  [[ "$root" != AGENTS.override.md ]] || expected_ref=docs/repo-handoff/README.md
+  [[ "$(log_of "$TG" | grep -F 'still references retired handoff guidance:')" == "⚠️  $root still references retired handoff guidance: $expected_ref" ]] \
+    && ok "only the stale reference from the active $root is reported" || bad "only the stale reference from the active $root is reported"
 done
+printf '%s\n' 'Read docs/agent-protocol.md and [backup](docs/repo-handoff/README.md.bak).' \
+  'See [copy](docs/repo-handoff/README.md:copy) as well.' > "$TMPROOT/AGENTS.override.md"
+cp "$TMPROOT/AGENTS.override.md" "$TG/AGENTS.override.md"
+printf 'local backup\n' > "$TG/docs/repo-handoff/README.md.bak"
+printf 'local copy\n' > "$TG/docs/repo-handoff/README.md:copy"
+run_install "$TG" || bad "install with active override linking a backup succeeds"
+log_of "$TG" | grep -qF 'still references retired handoff guidance:' \
+  && bad "backup filename in active override does not trigger retirement warning" \
+  || ok "backup filename in active override does not trigger retirement warning"
+cmp -s "$TMPROOT/AGENTS.md" "$TG/AGENTS.md" && cmp -s "$TMPROOT/AGENTS.override.md" "$TG/AGENTS.override.md" \
+  || bad "instructions with backup pointer are preserved byte for byte"
 
 TG="$(new_target)"
 mkdir -p "$TG/.claude"
 put "$TMPROOT/linked-claude-rules/repo-handoff.md" newest template/common/.claude/rules/repo-handoff.md
+printf 'stale\n' > "$TMPROOT/linked-claude-rules/tdd-enforcement.md"
+printf 'local\n' > "$TMPROOT/linked-claude-rules/team.md"
 ln -s "$TMPROOT/linked-claude-rules" "$TG/.claude/rules"
-run_install "$TG" || bad "install succeeds with linked Claude rules"
-[[ -L "$TG/.claude/rules" ]] \
-  && shipped_at newest template/common/.claude/rules/repo-handoff.md | cmp -s - "$TG/.claude/rules/repo-handoff.md" \
-  && ok "Claude rules symlink and shipped file behind it are preserved" \
-  || bad "Claude rules symlink and shipped file behind it are preserved"
-log_of "$TG" | grep -F 'left .claude/rules/repo-handoff.md in place' | grep -qF '.claude/rules is a symlink' \
-  || bad "Claude rules symlink ancestor is reported"
+for pass in first second; do
+  run_install "$TG" || bad "$pass install succeeds with linked Claude rules"
+  [[ -L "$TG/.claude/rules" && ! -e "$TG/.agents/rules/repo-handoff.md" ]] \
+    && shipped_at newest template/common/.claude/rules/repo-handoff.md | cmp -s - "$TG/.claude/rules/repo-handoff.md" \
+    && printf 'local\n' | cmp -s - "$TG/.claude/rules/team.md" \
+    && ok "$pass install preserves symlink and original and custom rules" \
+    || bad "$pass install preserves symlink and original and custom rules"
+  log_of "$TG" | grep -F 'left .claude/rules/repo-handoff.md in place' | grep -qF '.claude/rules is a symlink' \
+    || bad "$pass install reports Claude rules symlink ancestor"
+  for provider in .claude .agents; do
+    for rule in "$COMMON"/.claude/rules/*.md; do
+      cmp -s "$rule" "$TG/$provider/rules/${rule##*/}" \
+        && ok "$pass linked install delivers $provider/rules/${rule##*/}" \
+        || bad "$pass linked install delivers $provider/rules/${rule##*/}"
+    done
+  done
+done
+
+TG="$(new_target)"
+mkdir -p "$TG/.claude"
+ln -s "$TMPROOT/missing-rules" "$TG/.claude/rules"
+if run_install "$TG"; then
+  bad "dangling Claude rules symlink prevents a successful install"
+else
+  [[ -L "$TG/.claude/rules" ]] && log_of "$TG" | grep -F 'Claude Code' | grep -qF 'Antigravity' \
+    && log_of "$TG" | grep -qF 'work-items.md' \
+    && ok "dangling symlink is preserved and unavailable rules are reported for both providers" \
+    || bad "dangling symlink is preserved and unavailable rules are reported for both providers"
+fi
+
+echo "retire-repo-handoff-guidance: executable permissions and hash failures"
+TG="$(new_target)"
+for owner_mode in 0744 0654 0645; do
+  guide=docs/repo-handoff/README.md
+  put "$TG/$guide" newest "template/common/$guide"
+  chmod "$owner_mode" "$TG/$guide"
+  run_install "$TG" || bad "install succeeds with changed mode $owner_mode"
+  actual_mode="$(stat -c %a "$TG/$guide" 2>/dev/null || stat -f %Lp "$TG/$guide" 2>/dev/null)"
+  [[ "$actual_mode" == "${owner_mode#0}" ]] && shipped_at newest "template/common/$guide" | cmp -s - "$TG/$guide" \
+    && ok "guide with mode $owner_mode is preserved" || bad "guide with mode $owner_mode is preserved"
+  log_of "$TG" | grep -qF "left $guide in place" || bad "guide with mode $owner_mode is reported"
+done
+mkdir -p "$TMPROOT/retire-fake-bin"
+cat > "$TMPROOT/retire-fake-bin/git" <<'EOF'
+#!/usr/bin/env bash
+if [[ " $* " == *" hash-object "* && "$PWD/${!#}" == */"$RETIRE_HASH_PATH" ]]; then
+  case "$RETIRE_HASH_FAULT" in
+    empty) ;;
+    partial) printf 'abcd\n' ;;
+    full) "$RETIRE_REAL_GIT" "$@" ;;
+  esac
+  exit 43
+fi
+exec "$RETIRE_REAL_GIT" "$@"
+EOF
+chmod +x "$TMPROOT/retire-fake-bin/git"
+real_git="$(command -v git)"
+for fault in empty partial full; do
+  put "$TG/$guide" newest "template/common/$guide"
+  chmod 0644 "$TG/$guide"
+  PATH="$TMPROOT/retire-fake-bin:$PATH" RETIRE_HASH_PATH="$guide" RETIRE_HASH_FAULT="$fault" RETIRE_REAL_GIT="$real_git" run_install "$TG" \
+    || bad "install succeeds after $fault hash failure"
+  shipped_at newest "template/common/$guide" | cmp -s - "$TG/$guide" \
+    && ok "guide is preserved after $fault hash failure" || bad "guide is preserved after $fault hash failure"
+  log_of "$TG" | grep -F "left $guide in place" | grep -qF 'could not complete the shipped-version comparison' \
+    || bad "$fault hash failure is reported as an incomplete comparison"
+done
+put "$TG/$guide" newest "template/common/$guide"
+run_install "$TG" && [[ ! -e "$TG/$guide" ]] && ok "successful hash retires the guide" || bad "successful hash retires the guide"
+
+echo "retire-repo-handoff-guidance: Git object format and invocation directory"
+for format in sha1 sha256; do
+  TG="$(new_target --object-format="$format")" || { bad "prepare $format target"; continue; }
+  mkdir -p "$TG/.agents/rules"
+  printf 'local rule\n' > "$TG/.agents/rules/repo-handoff.md"
+  put "$TG/$guide" newest "template/common/$guide"
+  (cd "$TG" && bash "$ROOT/scripts/skills/install.sh" > ../install.log 2>&1) \
+    && [[ ! -e "$TG/$guide" ]] && printf 'local rule\n' | cmp -s - "$TG/.agents/rules/repo-handoff.md" \
+    && ok "install from inside $format removes only the shipped guide" \
+    || bad "install from inside $format removes only the shipped guide"
+  put "$TG/$guide" newest "template/common/$guide"
+  run_install "$TG" && [[ ! -e "$TG/$guide" ]] && printf 'local rule\n' | cmp -s - "$TG/.agents/rules/repo-handoff.md" \
+    && ok "explicit --target reinstall also preserves the custom rule in $format" \
+    || bad "explicit --target reinstall also preserves the custom rule in $format"
+done
 
 T21="$(new_target)"; run_install "$T21"
 [[ -z "$(log_of "$T21" | grep -E 'removed retired .*github-|left .*github-.* in place')" ]] && ok "fresh install prints no removal or keep message" || bad "fresh install prints no removal or keep message"
@@ -1236,6 +1330,17 @@ removed_ok() {
   [[ ! -e "$1/$2" ]] && ok "$3: removed" || bad "$3: removed"
   log_of "$1" | grep -qF "removed retired $2" && ok "$3: removal reported" || bad "$3: removal reported"
 }
+TF="$(new_target)"
+legacy_skill=.claude/skills/github-pr
+mk_skill github-pr "$PR_NEW" "$TF/$legacy_skill"
+cp -R "$TF/$legacy_skill" "$TMPROOT/shipped-pr"
+PATH="$TMPROOT/retire-fake-bin:$PATH" RETIRE_HASH_PATH="$legacy_skill/SKILL.md" RETIRE_HASH_FAULT=full RETIRE_REAL_GIT="$real_git" \
+  run_install "$TF" && diff -r "$TMPROOT/shipped-pr" "$TF/$legacy_skill" >/dev/null \
+  && ok "whole skill is preserved after one valid-looking hash fails" \
+  || bad "whole skill is preserved after one valid-looking hash fails"
+log_of "$TF" | grep -F "left $legacy_skill in place" | grep -qF 'could not complete the shipped-version comparison' \
+  || bad "incomplete whole-skill comparison is reported"
+
 # Removable cases, one target: newest, earlier version, newest plus a dropped file in each place.
 R="$(new_target)"; run_install "$R"
 mk_skill github-pr "$PR_NEW" "$R/.claude/skills/github-pr"

@@ -109,7 +109,7 @@ echo ""
 sync_dir() {
   local src="$1" dst="$2"
   [[ -d "$src" ]] || return 0
-  mkdir -p "$dst"
+  mkdir -p "$dst" || return
   rsync -a --itemize-changes "$src/" "$dst/"
 }
 
@@ -127,12 +127,13 @@ rm -f "$TARGET/.claude/agents/git-commit-writer.md" \
       "$TARGET/.claude/agents/doc-updater.md" \
       "$TARGET/.codex/agents/git-commit-writer.toml" \
       "$TARGET/.codex/agents/doc-updater.toml"
-CLAUDE_EXCLUDES=(--exclude 'skills/')
-# Keep a linked rules directory intact so the retired copies can be reported below.
-if [[ -L "$TARGET/.claude/rules" ]]; then
-  CLAUDE_EXCLUDES+=(--exclude '/rules/')
+rsync -a --itemize-changes --exclude 'skills/' --exclude '/rules/' "$COMMON/.claude/" "$TARGET/.claude/"
+# Sync active rules into the directory without replacing a destination symlink.
+if ! sync_dir "$COMMON/.claude/rules" "$TARGET/.claude/rules"; then
+  echo "❌ Claude Code common rules could not be installed in .claude/rules. Antigravity rules were not mirrored." >&2
+  printf '    %s\n' "$COMMON"/.claude/rules/*.md >&2
+  exit 1
 fi
-rsync -a --itemize-changes "${CLAUDE_EXCLUDES[@]}" "$COMMON/.claude/" "$TARGET/.claude/"
 sync_dir "$COMMON/.agents" "$TARGET/.agents"   # agent workflows → .agents/workflows/
 sync_dir "$COMMON/.codex/agents" "$TARGET/.codex/agents"
 
@@ -279,8 +280,20 @@ rr_status() {
   n="$(rr_new_name "$1")"
   if [[ "$n" == *" and "* ]]; then printf '%s replace it' "$n"; else printf '%s replaces it' "$n"; fi
 }
-rr_mode() { if [[ -x "$1" ]]; then echo 100755; else echo 100644; fi; }
-rr_sig() { printf '%s %s' "$(rr_mode "$1")" "$(git hash-object --no-filters -- "$1" 2>/dev/null)"; }
+rr_sig() {
+  local permissions mode blob
+  permissions="$(stat -c %a -- "$1" 2>/dev/null || stat -f %Lp -- "$1" 2>/dev/null)" || return 1
+  [[ "$permissions" =~ ^[0-7]{1,4}$ ]] || return 1
+  case "$(( 8#$permissions & 0111 ))" in
+    0) mode=100644 ;;
+    "$((0111))") mode=100755 ;;
+    *) mode=partial-exec ;;
+  esac
+  # The manifest contains SHA-1 blobs. Bypass repository discovery when hashing.
+  blob="$(GIT_DEFAULT_HASH=sha1 git --git-dir=/dev/null hash-object --no-filters -- "$1" 2>/dev/null)" || return 1
+  [[ "$blob" =~ ^[0-9a-f]{40}$ ]] || return 1
+  printf '%s %s' "$mode" "$blob"
+}
 # rr_link <rel>: the first symlinked path component at or above <rel>, inside the target.
 rr_link() {
   local walk="$TARGET" part
@@ -292,12 +305,16 @@ rr_link() {
 rr_keep() { echo "⚠️  left $1 in place: $2. $(rr_status "$1"); review the retained copy.${3:+ $3}"; }
 # rr_skill_matches <skill> <dir>: success when the directory equals one shipped version, plus only
 # files once shipped at the same path and later dropped, and no subdirectory of its own.
+# Returns 1 for a mismatch and 2 when the comparison could not be completed.
 rr_skill_matches() {
-  local skill="$1" dir="$2" files dirs v vfiles extra rel ok
-  [[ -z "$(find "$dir" -mindepth 1 ! -type f ! -type d 2>/dev/null)" ]] || return 1
+  local skill="$1" dir="$2" files dirs specials v vfiles extra rel signature ok
+  specials="$(find "$dir" -mindepth 1 ! -type f ! -type d 2>/dev/null)" || return 2
+  [[ -z "$specials" ]] || return 1
   files="$(cd "$dir" && find . -type f | sed 's|^\./||' | LC_ALL=C sort | while IFS= read -r rel; do
-    printf '%s %s\n' "$rel" "$(rr_sig "$rel")"; done)"
-  dirs="$(cd "$dir" && find . -mindepth 1 -type d | sed 's|^\./||')"
+    signature="$(rr_sig "$rel")" || exit 1
+    printf '%s %s\n' "$rel" "$signature"
+  done)" || return 2
+  dirs="$(cd "$dir" && find . -mindepth 1 -type d | sed 's|^\./||')" || return 2
   while IFS= read -r rel; do
     [[ -n "$rel" ]] || continue
     awk -v p="$rel/" 'index($0, p) == 1 { f = 1 } END { exit !f }' <<<"$files" || return 1
@@ -329,7 +346,11 @@ if [[ -f "$RETIRED_RENAME_MANIFEST" ]]; then
     rr_l="$(rr_link "$rr_rel")"
     if [[ -n "$rr_l" ]]; then
       rr_keep "$rr_rel" "$rr_l is a symlink"
-    elif [[ -f "$rr_path" ]] && grep -qxF "F $rr_rel $(rr_sig "$rr_path")" "$RETIRED_RENAME_MANIFEST"; then
+    elif [[ ! -f "$rr_path" ]]; then
+      rr_keep "$rr_rel" "it differs from every shipped version"
+    elif ! rr_signature="$(rr_sig "$rr_path")"; then
+      rr_keep "$rr_rel" "could not complete the shipped-version comparison"
+    elif grep -qxF "F $rr_rel $rr_signature" "$RETIRED_RENAME_MANIFEST"; then
       rm -f "$rr_path"
       echo "ℹ️  removed retired $rr_rel (unmodified shipped copy; $(rr_status "$rr_rel"))"
     else
@@ -349,7 +370,11 @@ if [[ -f "$RETIRED_RENAME_MANIFEST" ]]; then
         rm -rf "$rr_path"
         echo "ℹ️  removed retired $rr_rel (unmodified shipped copy; $(rr_status "$rr_rel"))"
       else
-        rr_keep "$rr_rel" "it differs from every shipped version" "$rr_trig"
+        if [[ "$?" == 2 ]]; then
+          rr_keep "$rr_rel" "could not complete the shipped-version comparison" "$rr_trig"
+        else
+          rr_keep "$rr_rel" "it differs from every shipped version" "$rr_trig"
+        fi
       fi
     done
   done
@@ -361,7 +386,11 @@ for old_scoped_root in .claude .agents; do
   old_scoped_path="$TARGET/$old_scoped_rel"
   [[ -e "$old_scoped_path" || -L "$old_scoped_path" ]] || continue
   if [[ -f "$old_scoped_path" && -z "$(rr_link "$old_scoped_rel")" ]]; then
-    case "$(rr_sig "$old_scoped_path")" in
+    if ! rr_signature="$(rr_sig "$old_scoped_path")"; then
+      echo "⚠️  left $old_scoped_rel in place: could not complete the shipped-version comparison."
+      continue
+    fi
+    case "$rr_signature" in
       '100755 0c706eda568822e3b6da8d2da74938e7b23c409f'|'100755 453e59b3be79bb268c58f904209cb45d6ed2c0b4'|'100755 105268ef1edcfad30cb2126c57dcba505d7e95f4')
         rm -f -- "$old_scoped_path"
         echo "ℹ️  removed retired $old_scoped_rel (native Git replaces it)"
@@ -582,8 +611,9 @@ done
 if [[ -n "$WI_ROOT_INSTRUCTION" ]]; then
   while IFS= read -r stale_path; do
     echo "⚠️  $WI_ROOT_INSTRUCTION still references retired handoff guidance: $stale_path"
-  done < <(grep -oE 'docs/(github-handoff\.md|repo-handoff(\.md|/README\.md|/diagrams/repo-handoff\.svg)|diagrams/(github|repo)-handoff\.svg)' \
-    "$TARGET/$WI_ROOT_INSTRUCTION" | LC_ALL=C sort -u)
+  done < <(grep -oE "[^][[:space:]<>()\"'\`#?]+" "$TARGET/$WI_ROOT_INSTRUCTION" \
+    | grep -xE '@?(\./|/)?docs/(github-handoff\.md|repo-handoff(/?|\.md|/README\.md|/diagrams/repo-handoff\.svg)|diagrams/(github|repo)-handoff\.svg)' \
+    | LC_ALL=C sort -u)
 fi
 
 if [[ -z "$WI_ROOT_INSTRUCTION" ]]; then

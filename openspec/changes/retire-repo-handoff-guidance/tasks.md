@@ -23,3 +23,13 @@
 - 文件：`test_portable_agents_md.sh`、`test_documentation_authoring.sh`、`test_openspec_commit.sh` 通過。四張流程圖經 `xmllint` 檢查，以 `rsvg-convert` 渲染並逐張對照正文。檢查現行 Markdown／SVG 連結、共用指示與安裝副本。Git diff 確認四個 Skill 與專用 agents 的來源和安裝內容均無修改。
 - 整體：22 套 shell 測試的案例通過。交接迴圈的 install 區段初跑時讀到正在編輯的 installer，獨立重跑 `bash tests/test_agent_handoff.sh install` 通過。變異測試的文件斷言改讀現行 Template Profiles，重跑通過。另通過 `bash -n`、`git diff --check` 與 `openspec validate retire-repo-handoff-guidance --strict`。
 - OpenSpec 實作核對：4 個新增或修改的需求均有安裝測試或既有 Skill 證據。2 個移除需求對照主規格原文，現行指示與四階段均已移除對應行為。GitHub 寫入與遠端驗證沿用離線測試，本輪未操作遠端。
+
+## 第 2 輪修正驗證
+
+依 `codex-retire-repo-handoff-guidance-r01` 修正，以 `a932092` 為對照。先執行 `tests/test_repo_handoff.sh` 的指引退役區段，exit 1。再重跑同一套測試檔，涵蓋既有退役 agent 與整套 Skill 的案例。
+
+- F-01（1.2）。Red 出現 `FAIL guide with mode 0654 is preserved`、`FAIL guide with mode 0645 is preserved` 與 `FAIL guide is preserved after full hash failure`。比對改讀磁碟上三組執行位，並要求 hash 命令成功且回傳完整 SHA-1。Green 確認三組單獨增加的執行位各自保留。Hash 無輸出、部分輸出及印出完整值後失敗時，皆保留並回報比對未完成。整套舊 Skill 遇到單一檔案的 hash 失敗時完整保留，正常 hash 仍可退役原版。
+- F-02（1.2）。Red 出現 `FAIL install from inside sha256 removes only the shipped guide`。Git 雜湊固定使用與 manifest 相同的 SHA-1，不從呼叫目錄找 repository。Green 確認從兩種 object format 的目標 repo 根目錄安裝及用 `--target` 重裝，皆移除原版並保留自訂 Rule。
+- F-03（1.2、2.1）。Red 出現 `FAIL first linked install delivers .claude/rules/work-items.md` 與 Antigravity 的對應失敗。現行共用 Rule 同步至連結所指目錄，再鏡像給 Antigravity。兩次安裝皆保留 symlink、退役檔與自訂檔，補齊缺檔並更新過時的共用 Rule。斷鏈保留，指令回傳非零並列出受影響 provider 與共用 Rule。
+- F-04（1.3）。Red 出現 `FAIL only the stale reference from the active AGENTS.md is reported` 與備份檔誤報。Green 確認目錄入口、指定 README 與片段連結皆會提示，`README.md.bak` 與 `README.md:copy` 不提示。兩個根指示檔逐位元保留，override 優先順序不變。
+- 完整離線測試 22 套通過。加入冒號檔名案例並修正路徑切分後，重跑受影響的 10 項檢查，均 exit 0，包含 `test_repo_handoff.sh` 與交接套件的 install 區段。OpenSpec 嚴格驗證、Bash 語法檢查與 `git diff --check` 也通過。
