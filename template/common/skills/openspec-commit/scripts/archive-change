@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Archive one OpenSpec change with `openspec archive -y` and report the result as key=value.
+set -euo pipefail
+export LC_ALL=C
+
+if [[ $# -ne 1 || -z "$1" || "$1" == *$'\n'* ]]; then
+  printf 'usage: archive-change <change-id>\n' >&2
+  exit 64
+fi
+change="$1"
+
+stop() {  # reason, then extra key=value lines
+  printf 'status=stopped\nreason=%s\nchange=%s\n' "$1" "$change"
+  shift
+  [[ $# -eq 0 ]] || printf '%s\n' "$@"
+  exit 3
+}
+
+root="$(git rev-parse --show-toplevel 2>/dev/null)" || stop status-failed 'message=not a Git worktree'
+cd "$root"
+
+# 1. Tasks: `-y` would archive an incomplete change without asking.
+list="$(openspec list --json </dev/null 2>/dev/null)" || stop status-failed 'message=openspec list failed'
+incomplete="$(jq -r --arg c "$change" \
+  '[.changes[] | select(.name == $c)] | if length == 1 and (.[0].totalTasks | type) == "number"
+   then .[0].totalTasks - .[0].completedTasks else "unknown" end' <<<"$list" 2>/dev/null)" ||
+  stop status-failed 'message=openspec list returned invalid JSON'
+[[ "$incomplete" =~ ^[0-9]+$ ]] || stop status-failed 'message=change not found in openspec list'
+[[ "$incomplete" == 0 ]] || stop incomplete-tasks "incomplete=$incomplete"
+
+# 2. Delta specs must be counted before archive moves the change.
+status="$(openspec status --change "$change" --json </dev/null 2>/dev/null)" ||
+  stop status-failed 'message=openspec status failed'
+deltas="$(jq -r '.artifactPaths.specs.existingOutputPaths // [] | length' <<<"$status" 2>/dev/null)" ||
+  stop status-failed 'message=openspec status returned invalid JSON'
+
+# 3. Archive.
+rc=0
+result="$(openspec archive "$change" -y --json </dev/null 2>/dev/null)" || rc=$?
+if [[ "$rc" != 0 ]] || ! jq -e '.archive | type == "object"' <<<"$result" >/dev/null 2>&1; then
+  error="$(jq -r '.status[0] // {} | "code=\(.code // "unknown")\nmessage=\(.message // "")"' <<<"$result" 2>/dev/null)" ||
+    error=$'code=unknown\nmessage=openspec archive returned no JSON'
+  stop archive-failed "$error"
+fi
+
+# 4. The reported directory must be the repo-relative archive path.
+archived_as="$(jq -r '.archive.archivedAs // ""' <<<"$result")"
+archive_path="openspec/changes/archive/$archived_as"
+reported="$(jq -r '.archive.path // ""' <<<"$result")"
+[[ -n "$archived_as" && "$archived_as" != */* && -d "$archive_path" && "$archive_path" -ef "$reported" ]] ||
+  stop sync-unconfirmed "archive_path=$reported"
+
+# 5. Classify the synchronization.
+specs="$(jq -r --argjson d "$deltas" '.archive as $a
+  | ($a.totals | type == "object") as $t
+  | if $d > 0 and $a.specsUpdated == true and $t then "synced"
+    elif $d > 0 and $a.specsUpdated == false and $t and ([$a.totals[]] | all(. == 0)) then "already-synced"
+    elif $d == 0 and $a.specsUpdated == false and ($t | not) then "none"
+    else "unconfirmed" end' <<<"$result")"
+[[ "$specs" != unconfirmed ]] || stop sync-unconfirmed "archive_path=$archive_path"
+
+printf 'status=ok\nchange=%s\narchive_path=%s\nspecs=%s\n' "$change" "$archive_path" "$specs"
+[[ "$specs" == none ]] ||
+  jq -r '.archive.totals | "added=\(.added)\nmodified=\(.modified)\nremoved=\(.removed)\nrenamed=\(.renamed)"' <<<"$result"

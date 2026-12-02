@@ -46,7 +46,7 @@ sources:
 |---|---|
 | **1. 選定 Change** | `scripts/select-change` 從未封存的 Change 選定一個；未指定且有多個時列出候選等待指定；找不到時停止。 |
 | **2. 檢查工作區** | 同一支腳本檢查目標 worktree（若 `CLAUDE_PROJECT_DIR` 指向其他 worktree 則先停止）。排除 Git 忽略檔案後，有未提交內容即列出路徑並停止；遇到需執行 clean filter 或無法確認乾淨時亦停止。 |
-| **3. 同步規格並封存** | 呼叫 `openspec-archive-change` 將 delta specs 同步至主規格，再搬移 Change；同步失敗就停下。 |
+| **3. 同步規格並封存** | `scripts/archive-change` 確認任務全部完成後執行 `openspec archive <change-id> -y --json`，由 CLI 同步 delta specs 並搬移 Change，從輸出取得 `archive_path` 與同步結果（`synced`、`already-synced` 或 `none`）。任務未完成、CLI 失敗或無法確認同步時，在任何 commit 前停下；agent 不自行改寫主規格，也不使用 `--skip-specs`、`--no-validate`。 |
 | **4. 提交封存** | 呼叫 `git-commit-writer` 驗證 `archive_path` 並提交封存及規格變更。 |
 | **5. 更新文件** | 以 `git symbolic-ref -q HEAD` 取得目前分支（去掉 `refs/heads/`），傳入 `doc-updater --branch <分支>` 與 `archive_path`（分支含斜線或同名 tag 時仍傳完整分支名）。 |
 | **6. 提交文件** | 有文件變更時，再呼叫 `git-commit-writer` 建立獨立的文件 commit。 |
@@ -83,7 +83,7 @@ sources:
 
 ## 4. Provider 邊界
 
-OpenSpec CLI 產生的通用 skill（如 `openspec-archive-change`）與 `wk-agent-ops` 安裝的收尾入口為兩個獨立邊界：`apply`、`archive`、`bulk-archive`、`continue` 統一使用已安裝的 portable skills；唯一的專用 slash command 與 workflow alias 保留給收尾協調入口（`/opsx:commit` 與 `/opsx-commit`）。
+OpenSpec CLI 產生的通用 skill（如 `openspec-archive-change`）與 `wk-agent-ops` 安裝的收尾入口為兩個獨立邊界，收尾流程不呼叫這些 skill：`apply`、`archive`、`bulk-archive`、`continue` 統一使用已安裝的 portable skills；唯一的專用 slash command 與 workflow alias 保留給收尾協調入口（`/opsx:commit` 與 `/opsx-commit`）。
 
 `scripts/skills/install.sh` 僅管理 `template/common/skills/*`、`template/common/.claude/commands/`（含 `opsx/commit.md`、`notify-setup.md`）、`template/common/.agents/workflows/opsx-commit.md` 與 `template/common/.codex/agents/*.toml`，不修改 `.codex/config.toml`、`.codex/skills/` 或單數 `.agent/`。
 

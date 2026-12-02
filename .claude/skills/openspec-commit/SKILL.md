@@ -6,10 +6,10 @@ description: >
   the current branch's commits and commit any documentation changes separately.
   Supports Claude Code, Codex, and Antigravity.
 license: MIT
-compatibility: Requires Bash, the OpenSpec CLI, and Git.
+compatibility: Requires Bash, the OpenSpec CLI, jq, and Git.
 metadata:
   author: wkchen
-  version: "4.0"
+  version: "4.1"
 ---
 
 # OpenSpec Commit
@@ -38,29 +38,6 @@ finish by following the `agent-handoff` skill. Once the outcome is known, run
   `--note`.
 - `--head` set to the last commit created in this run, or the current `HEAD`
   when the run created none.
-
-## Provider action routing
-
-Invoke capabilities by name. Provider-native OPSX files are aliases for the
-same OpenSpec action, not additional workflow steps.
-
-| Provider | OpenSpec capability source | Native alias |
-|---|---|---|
-| Claude Code | `.claude/skills/openspec-archive-change/` | `.claude/commands/opsx/archive.md` |
-| Codex | `.codex/skills/openspec-archive-change/` | skill invocation; no project command file |
-| Antigravity | `.agent/skills/openspec-archive-change/` | `.agent/workflows/opsx-archive.md` |
-
-The same OpenSpec naming pattern applies to
-`openspec-apply-change`, `openspec-bulk-archive-change`, and
-`openspec-continue-change`; their native OPSX action IDs are `apply`,
-`bulk-archive`, and `continue`.
-
-Project-owned portable skills from wk-agent-ops are installed separately to
-`.claude/skills/` and the plural shared root `.agents/skills/`.
-
-**Do not invoke both** an `openspec-*` capability and its OPSX alias. Invoke
-exactly one provider entry point for the capability. If the host cannot nest a
-skill call, follow the named capability's instructions in the current context.
 
 ---
 
@@ -100,20 +77,22 @@ another status command to bypass the selector or permit the filter to run.
 
 ## Step 3 — Archive and synchronize specs
 
-Invoke exactly one provider entry point for `openspec-archive-change`,
-passing the selected `change_id`. Follow its artifact and task checks.
-Choose spec synchronization without asking. If it verifies that the specs
-are already synchronized, proceed to archive. If there are no delta specs,
-archive directly. If sync is blocked or fails, stop before any commit. Do
-not choose the option to archive without syncing pending specs.
+From the repository root, run [scripts/archive-change](scripts/archive-change)
+from this skill's directory with the selected `change_id` as its sole argument.
+It checks that every task is complete, runs `openspec archive <change_id> -y
+--json`, and prints `key=value` lines. Do not edit main specs, move the change
+directory, or run `openspec archive` yourself, and never use `--skip-specs` or
+`--no-validate`.
 
-Capture the exact `archive_path`, spec sync result, and any archive warnings.
-Continue only when archive succeeded, its returned directory exists, and the
-archive response confirms that the specs were synced, verified already synced,
-or that there were no delta specs. Stop before invoking the writer if any
-of that evidence is missing, including when an archive directory exists but
-sync was skipped or its result was unconfirmed. Report the directory's actual
-state and what the user needs to verify before committing it.
+- With exit 0 and `status=ok`, keep the exact `archive_path`, the `specs=`
+  result (`synced`, `already-synced`, or `none`), and any `added=`,
+  `modified=`, `removed=`, and `renamed=` counts for the report.
+- With exit 3 and `status=stopped`, stop before any commit. Report `reason=`
+  and any `incomplete=`, `code=`, `message=`, or `archive_path=` value. For
+  `sync-unconfirmed`, the archive directory may exist with an unconfirmed
+  sync: report its actual state and what the user needs to verify before
+  committing it.
+- For a usage error or any other result, report it and stop.
 
 ## Step 4 — Commit the archive
 
@@ -222,7 +201,7 @@ commit.
 ## Stage outcomes
 
 Report each step separately: the Change selection, worktree check, archive
-path and spec sync outcome with warnings, archive commit, documentation scope
+path and spec sync outcome with its counts, archive commit, documentation scope
 and outcome, and documentation commit. After the final attempted step, run
 `git show --name-status --format= <sha>` from the repository root for each
 commit created. List every complete repo-relative path under its commit SHA.

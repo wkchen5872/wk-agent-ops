@@ -9,7 +9,7 @@ Change 為 `add-export`，封存至 `openspec/changes/archive/2026-11-14-add-exp
 | --- | --- |
 | 1. 選定 Change | `add-export` |
 | 2. 檢查工作區 | 乾淨 |
-| 3. 封存 | `openspec/changes/archive/2026-11-14-add-export`，已同步主規格，無警告 |
+| 3. 封存 | `openspec/changes/archive/2026-11-14-add-export`，`specs=synced`（新增 1、修改 1、移除 0、改名 0） |
 | 4. 提交封存 | `a1` |
 | 5. 更新文件 | `--branch feature/add-export`，base 為 `main`。檢視三個 commit（`i1`、`i2`、`a1`），更新兩份指南。排除 merge commit `m1`，未檢視該 merge 帶進的變更。略過 `docs/agent-protocol.md`，需更新 managed 來源 |
 | 6. 提交文件 | `d1` |
@@ -30,7 +30,7 @@ Change 為 `add-export`，封存至 `openspec/changes/archive/2026-11-14-add-exp
 | --- | --- |
 | 1. 選定 Change | `add-export` |
 | 2. 檢查工作區 | 乾淨 |
-| 3. 封存 | `openspec/changes/archive/2026-11-14-add-export`，已同步主規格，無警告 |
+| 3. 封存 | `openspec/changes/archive/2026-11-14-add-export`，`specs=synced`（新增 1、修改 1、移除 0、改名 0） |
 | 4. 提交封存 | `a1` |
 | 5. 更新文件 | 文件未更新。`--branch main` 相對預設 base `main` 沒有 commit，工作區乾淨 |
 | 6. 提交文件 | 未執行 |
