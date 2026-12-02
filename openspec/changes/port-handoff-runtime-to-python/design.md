@@ -49,7 +49,7 @@
 
 | 入口 | 結果 |
 |---|---|
-| `handoff-route`（hook 模式） | 先轉到背景，再在背景中檢查 Python；不可用就結束。背景工作照現在的寫法把 stdin、stdout、stderr 都導向 `/dev/null`，所以擷取輸出的呼叫端不會等它結束。前景程序讀完 payload 後一律 `exit 0`，agent 不等待檢查或啟動。 |
+| `handoff-route`（hook 模式） | 前景只讀 payload，然後把同步模式的同一段程式（檢查 Python、啟動 runtime）整段放到背景執行，前景一律 `exit 0`。背景工作照現在的寫法把 stdin、stdout、stderr 都導向 `/dev/null`，所以擷取輸出的呼叫端不會等它結束，agent 也不等待檢查或啟動。 |
 | `handoff-route --foreground`、`HANDOFF_ROUTE_WAIT=1` | 同步檢查；不可用或 Python 啟動失敗都以 `exit 0` 結束。 |
 | `handoff-pi-trust` | `exit 1`，交回 Pi 自己的信任流程，與現在 lib 載入失敗時相同。 |
 | `handoff-doctor`、`handoff-start`、`handoff-role`、`handoff-finish` | 印出一行 `fail base`，說明需要 Python 3.9 以上與實際找到的情況，`exit 1`。 |
@@ -129,7 +129,7 @@ Python 從 stdin 讀 payload，以 `json` 取出 `cwd` 與 `session_id`，規則
 ### D11. 測試讀取端的遷移
 
 - `lset` 改用 Python 的 `kvfile` 寫入。`pf` 改為以 `python3 -I -B` 呼叫 `checks.preflight`。
-- `install.sh` 的 fixture 拆成兩個用途。`new_rt` 改為安裝新版的 shim 與 package，代表「目前版本」；`rt_oldname` 不再借用 `new_rt`，自行建立含 `github-pr update` 的舊版 `lib/handoff.sh`，代表「舊版」。只測單一函式的 `ho_apply_override`、`ho_retool` 案例改寫為 `prompts` 與 harness 的單元測試。第 151 行依文件順序升級兩層 installer 的案例保留，它的 render 斷言在舊 lib 刪除後改為執行安裝位置的 Python runtime。`start.sh:127` 與 `pi.sh` 的 `ho_template_check` 案例改寫為 `model` 的單元測試。
+- `install.sh` 的 fixture 拆成兩個用途。`new_rt` 改為安裝新版的 shim 與 package，代表「目前版本」；`rt_oldname` 不再借用 `new_rt`，自行建立含 `github-pr update` 的舊版 `lib/handoff.sh`，代表「舊版」。只測單一函式的 `ho_apply_override`、`ho_retool` 案例改寫為 `prompts` 與 harness 的單元測試。第 151 行依文件順序升級兩層 installer 的案例保留，它的 render 斷言在 installer 停止安裝舊 lib 的同一個 task 改為執行安裝位置的 Python runtime。`new_rt` 與 `rt_oldname` 複製或依賴 repo 內的舊 lib，所以在刪除 repo 內舊 lib 的 task 一起改。`start.sh:127` 與 `pi.sh` 的 `ho_template_check` 案例改寫為 `model` 的單元測試。
 - 故障注入改寫為 Python 元件測試：在 process 內以 `unittest.mock` 讓 `os.replace` 或 `os.mkdir` 在原本相同的條件下失敗，包括目標路徑、來源、第幾次呼叫，以及來源內容包含特定文字。每個案例保留原本的復原斷言，並斷言注入確實在預期的那一次寫入觸發。
 
 ### D12. Installer 的安裝順序
@@ -159,14 +159,18 @@ handoff-<cmd>（bash shim：找 runtime、檢查 Python、route 背景化）
 
 ## TDD 策略與測試邊界
 
-**Spec 定義的行為變更先寫 Red。** `agent-handoff-doctor` 的情境先寫成黑箱案例，對尚未移植的 bash 入口執行並記錄預期的失敗。輔助設定有兩個：一個只連結必要指令、不含 `python3` 的 `PATH` 目錄；一個可設定的假 `python3`，由狀態檔決定版本探測的 exit code 與輸出、runtime 呼叫的 exit code，並把每次呼叫的參數記到 log。doctor 的案例涵蓋缺少、exit 非零、exit 0 但沒有版本輸出、3.8 與可用版本。
+**Spec 定義的行為變更先寫 Red。** `agent-handoff-doctor` 的情境先寫成黑箱案例，對尚未移植的 bash 入口執行並記錄預期的失敗。輔助設定有兩個：一個只連結必要指令、不含 `python3` 的 `PATH` 目錄；一個可設定的假 `python3`，由狀態檔決定版本探測的 exit code 與輸出、runtime 呼叫的 exit code、每次呼叫前的延遲秒數，並把每次呼叫的參數記到 log。doctor 的案例涵蓋缺少、exit 非零、exit 0 但沒有版本輸出、3.8 與可用版本。
 
 - doctor：bash 版不會印出 Python 的 `fail base` 或 `ok base` 行，因此失敗。
 - start：bash 版在 Python 不可用時仍會開啟 session，與規格不符，因此失敗。
 
-**其他入口的 Python 檢查以同一張表測試。** `tests/handoff/doctor.sh` 維護一張「Python 不可用時各入口的結果」表，每移植一個入口就加入它的一列，預期值照 D2 的表格。這些列不是 spec 變更，而是 D2 的實作；新增時不要求 Red，改做條件式因果檢查：暫時拿掉 shim 的 Python 檢查，確認該列失敗後還原。每一列都斷言假 `python3` 的 log 只有版本探測、沒有 runtime 呼叫，所以拿掉檢查後 runtime 被啟動的差異一定看得到。route 列另外驗證三種模式都以 0 結束，且沒有寫入 `.routed`、`.notified`、`routing.log`；兩個同步模式再加一個情況：版本探測成功但 runtime 啟動失敗，仍以 0 結束且不寫入。
+**其他入口的 Python 檢查以同一張表測試。** `tests/handoff/doctor.sh` 維護一張「Python 不可用時各入口的結果」表，每移植一個入口就加入它的一列，預期值照 D2 的表格。這些列不是 spec 變更，而是 D2 的實作；新增時不要求 Red，改做條件式因果檢查：暫時拿掉 shim 的 Python 檢查，確認該列失敗後還原。每一列都斷言假 `python3` 的 log 只有版本探測、沒有 runtime 呼叫，所以拿掉檢查後 runtime 被啟動的差異一定看得到。
 
-**hook 立即返回以 characterization 案例守住。** 移植 route 前先新增案例：以擷取輸出的方式呼叫 hook 模式的 `handoff-route`，並讓背景工作中的 `git` 延遲 5 秒，斷言呼叫端在 2 秒內返回。這個案例對現行 bash 入口通過，移植後也必須通過。
+route 的行為斷言都在兩個同步模式進行，因為同步模式返回時背景沒有殘留工作，log 與檔案都已完整：Python 不可用時以 0 結束、沒有寫入 `.routed`、`.notified`、`routing.log`，且假 `python3` 的 log 只有版本探測；版本探測成功但 runtime 啟動失敗時，仍以 0 結束且不寫入。hook 模式執行的是同一段程式（D2），所以只另外驗證它立即返回。
+
+**hook 立即返回以兩個計時案例守住。** 兩者都以擷取輸出的方式呼叫 hook 模式的 `handoff-route`，斷言在 2 秒內以 0 返回。
+- 慢 `git`：讓背景工作中的 `git` 延遲 5 秒。移植 route 前先新增，對現行 bash 入口通過，移植後也必須通過。
+- 慢 `python3`：讓假 `python3` 的每次呼叫（含版本探測）都延遲 5 秒。移植 route 時新增。因果檢查：暫時把版本探測移到背景之外，確認這個案例失敗後還原。
 
 **移植是保留行為的重構。** 既有 611 個黑箱案例就是 characterization test。每次 Red/Green 迭代跑相關區段，task 邊界跑 `bash tests/test_agent_handoff.sh` 全部。不得放寬或刪除任何斷言。測試因 bash 的特殊行為失敗時（word splitting、`$(...)` 去尾換行、空值與未設定的差別），使用者看得到的就照樣重現；看不到的才調整實作，並記錄在本文件。只有 D12 規定的 installer 行為改變時，才更新 `hookinstall.sh` 第 12 行要求安裝舊 lib 的斷言。
 
