@@ -76,5 +76,13 @@ class ModelTest(unittest.TestCase):
         legacy_delivery_check(kvfile.KV(LOOP))
 
 
+class HostNamesTest(unittest.TestCase):
+    def test_host_names_match_registry(self):
+        """the hosts a template may name are the hosts registered in hosts/, in the same order"""
+        from handoff_runtime.hosts import HOSTS
+        from handoff_runtime.model import HOST_NAMES
+        self.assertEqual(tuple(HOSTS), HOST_NAMES)
+
+
 if __name__ == "__main__":
     unittest.main()

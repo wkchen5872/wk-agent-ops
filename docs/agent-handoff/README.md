@@ -18,7 +18,7 @@ sources:
 實作（Implement）、審查（Review）與收尾（Finish）三個 Agent 透過本機交件單自動接力，不需人工轉貼訊息。每個 Agent 完成一輪後以 `agent-handoff` 寫入交件單，Stop hook 隨即讀取並透過工作階段宿主（`xirp`、`herdr` 或 `herdr-app`）通知下一棒，或在需要人工介入時透過 Telegram 提醒你。[^handoff-scripts]
 
 - **單機範圍**：交件單與 hook 只存在於本機，預設不 `push`、不開 PR、不寫 GitHub。跨人協作請透過 GitHub PR（`repo-pr`、`change-impl-review`），詳見 [本機開發四階段流程](../workflow/local-development.md)。
-- **系統需求**：`git`、`jq`，以及所用宿主的 CLI（`xirp` 預設、`herdr` 或 `herdr-app` + `hc`；Pi 角色另需 `pi` CLI）。支援 Claude Code、Codex 與 Pi。
+- **系統需求**：`git`、`jq`、Python 3.9 以上（以 `python3` 執行；macOS Command Line Tools 內建的 3.9.6 即可，`handoff-doctor` 會檢查），以及所用宿主的 CLI（`xirp` 預設、`herdr` 或 `herdr-app` + `hc`；Pi 角色另需 `pi` CLI）。支援 Claude Code、Codex 與 Pi。
 - **流程圖稿**：[啟動流程圖（SVG）](diagrams/agent-handoff-start.svg) · [交接迴圈圖（SVG）](diagrams/agent-handoff-loop.svg) · [收尾清理圖（SVG）](diagrams/agent-handoff-cleanup.svg)
 
 ---

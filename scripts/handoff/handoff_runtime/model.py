@@ -12,6 +12,21 @@ from .kvfile import KV
 HOST_NAMES = ("xirp", "herdr", "herdr-app")
 
 
+def role_of(sec: str) -> str:
+    """The role a template section names: the section without its _template suffix."""
+    return sec[:-len("_template")] if sec.endswith("_template") else sec
+
+
+def loop_key_of(sec: str) -> str:
+    """The loop.yaml section of the role a template section (implement, review_template, ...) names, or ""."""
+    return next((r.loop_key for r in Role if sec.startswith(r.value)), "")
+
+
+def check_line(status: str, area: str, message: str) -> str:
+    """One environment check line: "<ok|warn|fail> <base|host|harness|role|notify> <message>"."""
+    return "%s %s %s" % (status, area, message)
+
+
 class Role(enum.Enum):
     IMPLEMENT = "implement"
     REVIEW = "review"

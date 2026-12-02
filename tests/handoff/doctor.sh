@@ -63,4 +63,32 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   out="$(doctor_in "$D" no-such-change 2>&1)"; rc=$?
   [[ "$rc" != 0 ]] && grep -q 'no-such-change' <<<"$out"; check "handoff-doctor refuses an unknown change"
 
+  # Python 3.9 or later as python3 (agent-handoff-doctor)
+  pyver="$(python3 -I -B -c 'import platform; print(platform.python_version())')"
+  use_project "$D"; out="$(doctor_in "$D" 2>&1)"; rc=$?
+  [[ "$rc" == 0 && "$(grep -c '^ok base python3 ' <<<"$out")" == 1 ]] && grep -qxF "ok base python3 $pyver" <<<"$out"; check "with Python 3.9 or later, an ok base line shows the Python version" || { printf '       %s\n' "$out"; }
+  # Python 不可用時各入口的結果 (design D2): one row per ported entry point, one case per way python3 is unusable;
+  # every case also checks the fake python3 was only asked for its version.
+  py_label() { case "$1" in missing) echo "no python3" ;; exit-nonzero) echo "a python3 that exits non-zero" ;; no-version) echo "a python3 that prints no version" ;; 3.8) echo "Python 3.8" ;; esac; }
+  # py_row <entry> <exit-code> <expect-fn> <command...>: <expect-fn> <condition> <output> checks the output.
+  py_row() {
+    local entry="$1" want="$2" expect="$3" c name out rc; shift 3
+    for c in missing exit-nonzero no-version 3.8; do
+      name="$entry with $(py_label "$c") exits $want without starting the runtime"
+      py_unusable "$c"; out="$(PF_PATH="$PY_PATH" "$@" 2>&1)"; rc=$?
+      [[ "$rc" == "$want" ]] && "$expect" "$c" "$out" && py_only_probed "$c"
+      check "$name" || printf '       %s\n' "exit $rc" "$out" "$(cat "$FAKE_PY_DIR/calls" 2>/dev/null)"
+    done
+  }
+  # A fail base line names Python 3.9 or later; for Python 3.8 it also shows the version found.
+  fail_base_python() { grep -q '^fail base .*Python 3\.9 or later' <<<"$2" && { [[ "$1" != 3.8 ]] || grep '^fail base ' <<<"$2" | grep -qF 3.8.18; }; }
+  py_row "handoff-doctor prints a fail base line naming Python 3.9 or later and" 1 fail_base_python doctor_in "$D"
+  # handoff-pi-trust on a handoff worktree it trusts when Python is usable
+  PT="$tmp/py-trust"; new_repo "$PT"; git -C "$PT" worktree add -q --detach "$PT-wt"; mkdir -p "$PT-wt/.agent-handoff/add-export"
+  printf 'change: add-export\nimplementer:\n  worktree: %s\n' "$PT-wt" > "$PT-wt/.agent-handoff/add-export/loop.yaml"
+  PTH="$tmp/py-trust-home"; mkdir -p "$PTH/.pi/agent"; printf '{"%s": true}\n' "$PT" > "$PTH/.pi/agent/trust.json"
+  pi_trust_in() { (HOME="$PTH" PATH="${PF_PATH:-$PATH}" bash "$ROOT/scripts/handoff/handoff-pi-trust" "$PT-wt" </dev/null); }
+  pi_trust_in >/dev/null 2>&1; check "handoff-pi-trust trusts the handoff worktree when Python is usable"
+  py_row "handoff-pi-trust on a handoff worktree it would trust" 1 : pi_trust_in
+
 finish_section doctor

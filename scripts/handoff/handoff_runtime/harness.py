@@ -4,13 +4,44 @@ A new harness is one Harness subclass and its entry in HARNESSES.
 """
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
 from . import HandoffError, pi
+from .jsonvalues import json_values
 from .kvfile import KV
-from .model import HOST_NAMES, RoleTemplate, legacy_delivery_check
+from .model import HOST_NAMES, RoleTemplate, check_line, legacy_delivery_check
+
+
+def _items(v: object) -> list:
+    """jq's .[]? : an array's elements or an object's values; nothing for anything else."""
+    return v if isinstance(v, list) else list(v.values()) if isinstance(v, dict) else []
+
+
+def hook_registered(path: str) -> bool:
+    """handoff-route is a Stop hook in that settings file
+    (jq -e '[.hooks.Stop[]?.hooks[]? | select((.command // "") | test("handoff-route"))] | length > 0')."""
+    try:
+        with open(path, encoding="utf-8", errors="surrogateescape") as f:
+            values, ok = json_values(f.read())
+    except OSError:
+        return False
+    found = False
+    for v in values:
+        stop = v.get("hooks") if isinstance(v, dict) else None
+        stop = stop.get("Stop") if isinstance(stop, dict) else None
+        found = False
+        for h in (h for e in _items(stop) if isinstance(e, dict) for h in _items(e.get("hooks"))):
+            if h is not None and not isinstance(h, dict):
+                return False
+            c = h.get("command") if h is not None else None
+            c = "" if c is None or c is False else c
+            if not isinstance(c, str):
+                return False
+            found = found or "handoff-route" in c
+    return ok and bool(values) and found
 
 
 class Harness:
@@ -38,12 +69,29 @@ class Harness:
         """Why the agent would wait at a prompt in that worktree instead of starting; None when it starts."""
         return None
 
+    def check_trigger(self, roles: str) -> List[str]:
+        """handoff-doctor's lines for what hands off when the agent stops."""
+        return []
+
+    def check_role(self, t: RoleTemplate, role: str, main: str) -> List[str]:
+        """handoff-doctor's lines for a role whose template passed parse_template."""
+        return [check_line("ok", "role", "%s: %s model %s at %s (model not verified)" % (role, self.name, t.model, t.effort))]
+
+
+def _stop_hook_lines(roles: str, tool: str, settings: str) -> List[str]:
+    if hook_registered(os.environ.get("HOME", "") + "/" + settings):
+        return [check_line("ok", "harness", "%s: %s Stop hook registered" % (roles, tool))]
+    return [check_line("fail", "harness", "%s: handoff-route is not a Stop hook in ~/%s (run scripts/handoff/install.sh)" % (roles, settings))]
+
 
 class Claude(Harness):
     name, tool, skill_prefix, xirp_effort_key = "claude", "Claude Code", "/", "effort"
 
     def argv(self, t: RoleTemplate, name: str) -> List[str]:
         return ["claude", "--model", t.model, "--effort", t.effort, "--name", name]
+
+    def check_trigger(self, roles: str) -> List[str]:
+        return _stop_hook_lines(roles, self.tool, ".claude/settings.json")
 
 
 class Codex(Harness):
@@ -52,6 +100,11 @@ class Codex(Harness):
 
     def argv(self, t: RoleTemplate, name: str) -> List[str]:
         return ["codex", "-m", t.model, "-c", "model_reasoning_effort=" + t.effort] + (["-p", t.profile] if t.profile else [])
+
+    def check_trigger(self, roles: str) -> List[str]:
+        return _stop_hook_lines(roles, self.tool, ".codex/hooks.json") + [check_line(
+            "warn", "harness", '%s: codex hook trust cannot be checked from outside Codex; confirm "Agent 交接派送" is trusted '
+            "and enabled in /hooks" % roles)]
 
 
 class Pi(Harness):
@@ -63,6 +116,22 @@ class Pi(Harness):
 
     def check_template(self, t: RoleTemplate, sec: str) -> None:
         pi.check_template(t, sec)
+
+    def check_trigger(self, roles: str) -> List[str]:
+        if os.path.isfile(pi.extension()):
+            return [check_line("ok", "harness", "%s: Pi trigger %s installed" % (roles, pi.extension()))]
+        return [check_line("fail", "harness", "%s: the Pi handoff trigger %s is not installed; run scripts/handoff/install.sh" % (roles, pi.extension()))]
+
+    def check_role(self, t: RoleTemplate, role: str, main: str) -> List[str]:
+        """The model, credential, billing and trust."""
+        if not pi.repo_trusted(main):
+            return [check_line("fail", "role", "%s: Pi does not trust %s yet; open Pi in that directory and run /trust" % (role, main))]
+        try:
+            warning = pi.verify(role, t.provider, t.model, t.effort, t.billing, warn=True)
+        except HandoffError as e:
+            return [check_line("fail", "role", str(e))]
+        return [check_line("ok", "role", "%s: pi %s/%s at %s verified" % (role, t.provider, t.model, t.effort))] + (
+            [check_line("warn", "role", warning)] if warning else [])
 
 
 HARNESSES: Dict[str, Harness] = {h.name: h for h in (Claude(), Codex(), Pi())}

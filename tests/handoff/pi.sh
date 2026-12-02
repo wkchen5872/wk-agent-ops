@@ -58,48 +58,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   refuse_case "a Pi model with a provider/ prefix is refused" "provider/" \
     "$(role_block implement pi openai-codex/gpt-6.2-sol high provider=openai-codex billing=subscription)" "$CX_REV" "$CX_FIN"
 
-  # 2.2 ho_pi_verify
-  v() { (source "$LIB"; PATH="$FAKES:$PATH" ho_pi_verify "$@" 2>&1); }
-  all=""
-  out="$(v implement openai-codex gpt-6.2-sol high subscription)"; rc=$?; all+="$out"
-  [[ "$rc" == 0 ]]; check "a model listed under two providers is accepted for the declared one" || printf '       %s\n' "($out)"
-  out="$(v implement openai-codex gpt-api-only high subscription)"; rc=$?; all+="$out"
-  [[ "$rc" != 0 ]] && grep -q 'not listed' <<<"$out" && grep -q openai-codex <<<"$out"; check "a model listed only under another provider is refused" || printf '       %s\n' "($out)"
-  out="$(v implement anthropic opus high api)"; rc=$?; all+="$out"
-  [[ "$rc" != 0 ]] && grep -q 'not listed' <<<"$out"; check "an alias is not a model ID" || printf '       %s\n' "($out)"
-  out="$(v implement openai-codex plain-1 high subscription)"; rc=$?; all+="$out"
-  [[ "$rc" != 0 ]] && grep -q 'thinking' <<<"$out"; check "a model without thinking is refused unless effort is off" || printf '       %s\n' "($out)"
-  out="$(v implement openai-codex plain-1 off subscription)"; rc=$?; all+="$out"
-  [[ "$rc" == 0 ]]; check "effort off accepts a model without thinking" || printf '       %s\n' "($out)"
-  out="$(v review openai-codex gpt-6.2-sol high api)"; rc=$?; all+="$out"
-  [[ "$rc" != 0 ]] && grep -q review <<<"$out" && grep -q "'api'" <<<"$out" && grep -q subscription <<<"$out"; check "oauth with billing api is refused naming the role, the declared and the actual billing" || printf '       %s\n' "($out)"
-  out="$(v review openai gpt-6.2-sol high api)"; rc=$?; all+="$out"
-  [[ "$rc" == 0 ]]; check "api_key with billing api is accepted" || printf '       %s\n' "($out)"
-  out="$(v review openai gpt-6.2-sol high subscription)"; rc=$?; all+="$out"
-  [[ "$rc" != 0 ]] && grep -q "'subscription'" <<<"$out"; check "api_key with billing subscription is refused" || printf '       %s\n' "($out)"
-  for st in not_ready invalid; do
-    pi_auth openai-codex "$st" oauth; out="$(v implement openai-codex gpt-6.2-sol high subscription)"; rc=$?; all+="$out"
-    [[ "$rc" != 0 ]] && grep -q "$st" <<<"$out"; check "a $st credential is refused" || printf '       %s\n' "($out)"
-  done
-  pi_auth openai-codex ready aws-sso; out="$(v implement openai-codex gpt-6.2-sol high subscription)"; rc=$?; all+="$out"
-  [[ "$rc" != 0 ]] && grep -q 'aws-sso' <<<"$out"; check "an unknown credential type is a mismatch" || printf '       %s\n' "($out)"
-  pi_auth openai-codex ready oauth
-  nopi="$tmp/nopi-bin"; mkdir -p "$nopi"; ln -sf "$(command -v jq)" "$nopi/jq"
-  out="$( (source "$LIB"; PATH="$nopi:/usr/bin:/bin" ho_pi_verify implement openai-codex gpt-6.2-sol high subscription 2>&1) )"; rc=$?; all+="$out"
-  [[ "$rc" != 0 ]] && grep -q 'pi' <<<"$out"; check "without the pi command every Pi role is refused" || printf '       %s\n' "($out)"
-  pi_auth anthropic ready oauth
-  out="$(v implement anthropic claude-opus-4-7 high subscription warn)"; rc=$?; all+="$out"
-  [[ "$rc" == 0 ]] && grep -q 'extra usage' <<<"$out"; check "a matching Anthropic subscription is accepted with the extra usage warning" || printf '       %s\n' "($out)"
-  pi_auth anthropic ready api_key
-  out="$(v implement anthropic claude-opus-4-7 high api warn)$(v implement openai-codex gpt-6.2-sol high subscription warn)"; all+="$out"
-  ! grep -q 'extra usage' <<<"$out"; check "Anthropic API keys and other subscriptions get no warning" || printf '       %s\n' "($out)"
-  out="$(v implement anthropic claude-opus-4-7 high subscription warn)"; rc=$?; all+="$out"
-  [[ "$rc" != 0 ]] && ! grep -q 'extra usage' <<<"$out"; check "a mismatched Anthropic subscription is refused without the warning" || printf '       %s\n' "($out)"
-  printf '9\n' > "$FAKE_PI_DIR/auth-rc"; out="$(v implement openai-codex gpt-6.2-sol high subscription)"; rc=$?; all+="$out"; rm -f "$FAKE_PI_DIR/auth-rc"
-  [[ "$rc" != 0 ]] && grep -q 'credential check' <<<"$out"; check "a failing credential check is refused even when it prints ready (codex-pi-handoff-r03/F-04)" || printf '       %s\n' "($out)"
-  printf '{"status":' > "$FAKE_PI_DIR/auth-tail"; out="$(v implement openai-codex gpt-6.2-sol high subscription)"; rc=$?; all+="$out"; rm -f "$FAKE_PI_DIR/auth-tail"
-  [[ "$rc" != 0 ]] && grep -q 'unreadable' <<<"$out"; check "a credential answer that is not one complete JSON object is refused (codex-pi-handoff-r04/F-02)" || printf '       %s\n' "($out)"
-  ! grep -q 'SECRET' <<<"$all"; check "verification output never contains credential values"
+  # 2.2 Pi model, credential and billing verification: tests/handoff/unit/test_pi.py
 
   # 2.3 handoff-pi-trust
   T="$tmp/pi-trust"; new_repo "$T"
@@ -197,12 +156,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   pi_project "$CX_IMPL" "$PI_REV_NEW" "$CX_FIN"
   out="$(HOME="$PI_HOME" pf "$PD" "$PD/.agent-handoff/roles.yaml" implement review finish)"; rc=$?
   [[ "$rc" == 0 ]] && grep -q '^ok role review: .*openai-codex/gpt-6.2-sol' <<<"$out" && grep -q '^ok harness .*pi 0.80.0' <<<"$out"; check "a ready Pi role passes with its verified model and Pi version" || { printf '       %s\n' "$out"; }
-  # 3.4 roles.example.yaml Pi example
-  exf="$tmp/pi-example.yaml"
-  sed -n '/^# --- Pi role example ---$/,/^# --- end of Pi role example ---$/p' "$SKILL/roles.example.yaml" | grep -E '^# ?(review:|  )' | sed -E 's/^# ?//' > "$exf"
-  # Its template check is in tests/handoff/unit/test_harness.py.
-  [[ -s "$exf" ]] && v review "$(kv_get "$exf" review.provider)" "$(kv_get "$exf" review.model)" "$(kv_get "$exf" review.effort)" "$(kv_get "$exf" review.billing)" >/dev/null 2>&1 \
-    && [[ "$(kv_get "$exf" review.worktree)" == new ]] && grep -q '/skill:' "$exf"; check "the commented Pi example in roles.example.yaml passes verification" || printf '       %s\n' "($(cat "$exf" 2>/dev/null | head -3))"
+  # 3.4 roles.example.yaml Pi example: its template check and verification are in tests/handoff/unit/.
   grep -q 'extra usage' "$SKILL/roles.example.yaml" && grep -q '/skill:<name>' "$SKILL/roles.example.yaml" && grep -q 'subscription' "$SKILL/roles.example.yaml"; check "the example explains billing, the Pi skill syntax and the Anthropic warning"
 
   # 4.1 handoff-write agent section

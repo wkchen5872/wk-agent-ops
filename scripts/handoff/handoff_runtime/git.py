@@ -1,0 +1,45 @@
+"""Repository facts the runtime reads through git."""
+from __future__ import annotations
+
+import os
+from typing import Optional
+
+from . import kvfile, proc
+
+
+def _out(d: Optional[str], *args: str) -> Optional[str]:
+    """git -C <d> <args>'s stdout without trailing newlines, or None when git fails (d defaults to the cwd)."""
+    r = proc.run(["git", "-C", d or os.getcwd()] + list(args))
+    return r.stdout.rstrip("\n") if r.returncode == 0 else None
+
+
+def toplevel(d: Optional[str] = None) -> Optional[str]:
+    return _out(d, "rev-parse", "--show-toplevel")
+
+
+def main_worktree(d: Optional[str] = None) -> Optional[str]:
+    """The repository's main worktree, seen from any of its worktrees."""
+    common = _out(d, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    if common is None:
+        return None
+    return os.path.dirname(common) if os.path.basename(common) == ".git" else toplevel(d)
+
+
+def tracked(d: str, path: str) -> bool:
+    """git ls-files lists path (relative to d)."""
+    return proc.run(["git", "-C", d, "ls-files", "--", path]).stdout != ""
+
+
+def find_loop_dir(change: str, d: Optional[str] = None) -> Optional[str]:
+    """The implementer's change directory of <change>'s loop, found from any worktree of the repository."""
+    out = proc.run(["git", "-C", d or os.getcwd(), "worktree", "list", "--porcelain"]).stdout
+    for line in out.split("\n"):
+        if not line.startswith("worktree "):
+            continue
+        rel = "/.agent-handoff/" + change + "/loop.yaml"
+        if not os.path.isfile(line[9:] + rel):
+            continue
+        impl = kvfile.load(line[9:] + rel).value("implementer.worktree")
+        if impl and os.path.isfile(impl + rel):
+            return impl + "/.agent-handoff/" + change
+    return None

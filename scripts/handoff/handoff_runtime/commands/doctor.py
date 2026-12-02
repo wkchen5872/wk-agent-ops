@@ -1,0 +1,36 @@
+"""handoff-doctor: check that this machine can run an agent handoff loop, before any session opens."""
+from __future__ import annotations
+
+import re
+import sys
+from typing import List
+
+from .. import HandoffError, checks, git
+
+HELP = """Check that this machine can run an agent handoff loop, before any session opens.
+Usage: handoff-doctor [change-id]
+  no change id: check the three roles of <main worktree>/.agent-handoff/roles.yaml
+  change id:    check the roles recorded in that loop's loop.yaml
+Prints one line per check: <ok|warn|fail> <base|host|harness|role|notify> <message>.
+Exits non-zero when any check fails. Changes no file and touches no session.
+handoff-start, handoff-role and handoff-finish run the same checks and refuse on a failure.
+"""
+
+
+def main(args: List[str]) -> int:
+    if args and args[0] in ("-h", "--help"):
+        sys.stdout.write(HELP)
+        return 0
+    if len(args) > 1:
+        raise HandoffError("usage: handoff-doctor [change-id]")
+    if not args or not args[0]:
+        main_wt = git.main_worktree()
+        if main_wt is None:
+            raise HandoffError("not inside a Git repository")
+        return checks.preflight(main_wt + "/.agent-handoff/roles.yaml", ["implement", "review", "finish"])
+    if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", args[0]):
+        raise HandoffError("change must be a kebab-case id")
+    d = git.find_loop_dir(args[0])
+    if d is None:
+        raise HandoffError("no loop for '%s' in this repository's worktrees" % args[0])
+    return checks.preflight(d + "/loop.yaml", ["implement_template", "review_template", "finish_template"])
