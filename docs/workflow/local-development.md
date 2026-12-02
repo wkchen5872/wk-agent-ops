@@ -15,14 +15,14 @@ sources:
     resource: /template/common/skills/openspec-commit/SKILL.md
     title: OpenSpec Commit
   - id: github-contract
-    resource: /docs/repo-handoff.md
+    resource: /docs/repo-handoff/README.md
     title: GitHub 協作整合
 ---
 
 # 本機開發四階段流程
 
 這是本 repo 採用的本機標準開發流程。將日常開發工作收斂為清晰的四個階段：開立規格、實作與發布、Review 與修正交接、封存與交付。
-GitHub Issue／PR 的格式、寫入前核對與結案規則在 `repo-issue`、`repo-pr` Skill 內；各階段在哪些時點接上 GitHub，見 [GitHub 協作整合](../repo-handoff.md)。
+GitHub Issue／PR 的格式、寫入前核對與結案規則在 `repo-issue`、`repo-pr` Skill 內；各階段在哪些時點接上 GitHub，見 [GitHub 協作整合](../repo-handoff/README.md)。
 
 ## 四階段總覽
 
@@ -50,9 +50,9 @@ GitHub Issue／PR 的格式、寫入前核對與結案規則在 `repo-issue`、`
 
 ## 01 開立規格
 
-[SVG 原稿](../diagrams/local-development-define.svg)
+[SVG 原稿](diagrams/local-development-define.svg)
 
-![01 開立規格](../diagrams/local-development-define.svg)
+![01 開立規格](diagrams/local-development-define.svg)
 
 開立規格有兩個入口，規劃確認後都交給實作：
 
@@ -70,9 +70,9 @@ GitHub Issue／PR 的格式、寫入前核對與結案規則在 `repo-issue`、`
 
 ## 02 實作與發布
 
-[SVG 原稿](../diagrams/local-development-implement.svg)
+[SVG 原稿](diagrams/local-development-implement.svg)
 
-![02 實作與發布](../diagrams/local-development-implement.svg)
+![02 實作與發布](diagrams/local-development-implement.svg)
 
 | 項目 | 內容 |
 | --- | --- |
@@ -84,9 +84,9 @@ GitHub Issue／PR 的格式、寫入前核對與結案規則在 `repo-issue`、`
 
 ## 03 Review 與修正交接
 
-[SVG 原稿](../diagrams/local-development-review.svg)
+[SVG 原稿](diagrams/local-development-review.svg)
 
-![03 Review 與修正交接](../diagrams/local-development-review.svg)
+![03 Review 與修正交接](diagrams/local-development-review.svg)
 
 | 項目 | 內容 |
 | --- | --- |
@@ -103,7 +103,7 @@ changes-required 由 hook 把報告路徑轉給實作者，達輪數上限或 bl
 （實作完成、審查退回或通過、收尾完成，可用 `NOTIFY_HANDOFF_IMPLEMENT`、`NOTIFY_HANDOFF_REVIEW`、`NOTIFY_HANDOFF_FINISH` 關閉），
 迴圈停下等你時發「需要你處理」，這一則不能關閉；訊息附 Agent 的工具／模型／effort 與下一步。傳給審查者或實作者失敗時不算交付，
 之後的 hook 執行或 `handoff-route --foreground` 會重試。流程見
-[交接流程](../diagrams/agent-handoff-loop.svg) 與 [啟動流程](../diagrams/agent-handoff-start.svg)，操作見
+[交接流程](../agent-handoff/diagrams/agent-handoff-loop.svg) 與 [啟動流程](../agent-handoff/diagrams/agent-handoff-start.svg)，操作見
 [交接迴圈說明](../../scripts/handoff/README.md)。
 
 **交接迴圈與 PR 的分界**：交件單迴圈是個人電腦上的內部流程，PR 是團隊協作的流程，兩者不混用。
@@ -129,11 +129,11 @@ changes-required 由 hook 把報告路徑轉給實作者，達輪數上限或 bl
 
 ## 04 封存與交付
 
-[SVG 原稿](../diagrams/local-development-finish.svg)
+[SVG 原稿](diagrams/local-development-finish.svg)
 
-![04 封存與交付](../diagrams/local-development-finish.svg)
+![04 封存與交付](diagrams/local-development-finish.svg)
 
-在實作已提交的工作區執行 [`openspec-commit`](commit.md)。確認工作區乾淨，收尾期間只讓一個寫入者操作。
+在實作已提交的工作區執行 [`openspec-commit`](../skills/openspec-commit.md)。確認工作區乾淨，收尾期間只讓一個寫入者操作。
 
 1. 選定一個未封存的 Change。
 2. 檢查工作區沒有未提交的變更。
@@ -150,7 +150,7 @@ changes-required 由 hook 把報告路徑轉給實作者，達輪數上限或 bl
 
 **交接迴圈中的收尾**。pass 後預設通知你執行 `handoff-finish`。它確認 pass 對應實作者 worktree 目前乾淨的 HEAD，再開收尾 Session。六步走完寫 `finish/done`，中途停下寫 `finish/blocked` 並指出停點。
 
-**收尾停下**。Change 未封存時，處理原因並恢復乾淨工作區後可重試。已封存時，依回報的封存路徑、已有的 commit 及工作區狀態手動補完。若文件步驟停下，保留封存 commit，再以明確範圍更新及提交文件。細節見 [OpenSpec Commit Workflow](commit.md) 與[交接迴圈收尾](../skills/agent-handoff.md#3-handoff-finish-change-id)。
+**收尾停下**。Change 未封存時，處理原因並恢復乾淨工作區後可重試。已封存時，依回報的封存路徑、已有的 commit 及工作區狀態手動補完。若文件步驟停下，保留封存 commit，再以明確範圍更新及提交文件。細節見 [OpenSpec Commit 操作指南](../skills/openspec-commit.md) 與[交接迴圈收尾](../skills/agent-handoff.md#3-handoff-finish-change-id)。
 
 ## 不在本流程內
 
@@ -161,8 +161,7 @@ changes-required 由 hook 把報告路徑轉給實作者，達輪數上限或 bl
 ## 來源與驗收範圍
 
 - Review 的現行規則見 `change-design-review` 與 `change-impl-review`；報告去向、迴圈輪次與後補 PR 的版本核對以這兩個 Skill 為準。
-- 圖稿索引與維護位置見 [正式圖稿索引](../diagrams/README.md)。
 
 [^review-skill]: [Change Impl Review 來源](../../template/common/skills/change-impl-review/SKILL.md)；設計審查見 [Change Design Review 來源](../../template/common/skills/change-design-review/SKILL.md)。
 [^commit-skill]: [OpenSpec Commit 來源](../../template/common/skills/openspec-commit/SKILL.md)。
-[^github-contract]: [GitHub 協作整合](../repo-handoff.md)；貼文格式與關聯規則在 `repo-issue`、`repo-pr` Skill。
+[^github-contract]: [GitHub 協作整合](../repo-handoff/README.md)；貼文格式與關聯規則在 `repo-issue`、`repo-pr` Skill。

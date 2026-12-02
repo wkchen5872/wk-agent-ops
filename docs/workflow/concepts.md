@@ -233,8 +233,7 @@ Session ID 是 Provider adapter 的資料，不應成為 Git 或 OpenSpec lifecy
 ## 相關文件
 
 - [PM/RD 多 Agent 協作工作流](/docs/workflow/guide.md)
-- [Provider-native Worktree Reference](/docs/workflow/provider-worktrees.md)
-- [OpenSpec Commit Workflow](/docs/workflow/commit.md)
+- [OpenSpec Commit 操作指南](/docs/skills/openspec-commit.md)
 
 # Citations
 

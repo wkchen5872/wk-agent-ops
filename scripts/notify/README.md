@@ -1,84 +1,70 @@
-# Provider Extension Guide — scripts/notify/
+# Provider 擴充指南 — `scripts/notify/`
 
-This directory contains the shared infrastructure for notification destinations.
-Telegram is a destination provider; Claude Code, Codex, Antigravity CLI, Pi, and
-Copilot CLI are host runtimes registered by `lib/registry.sh`.
+本目錄存放通知系統的共用基礎設施與各通知管道（Provider）實作：
+- **Telegram** 為目前內建的通知管道（`scripts/notify/telegram/`）。
+- **Claude Code、Codex、Antigravity CLI、Pi、Copilot CLI** 為宿主端，由 `lib/registry.sh` 統一註冊。
+
+> [!TIP]
+> **使用者設定與系統架構請見 `docs/notify/`**：
+> - 安裝、開關設定、範本與排錯：[docs/notify/telegram.md](../../docs/notify/telegram.md)
+> - 系統架構、資料流與 30 秒延遲授權原理：[docs/notify/architecture.md](../../docs/notify/architecture.md)
 
 ---
 
-## Adding a New Provider
+## 如何新增一個通知 Provider
 
-To add a new notification provider (e.g., Line Notify, Slack), follow these steps:
+以下以新增 `line`（或 `slack`）為例說明標準實作步驟：
 
-### 1. Copy the directory structure
+### 1. 建立目錄結構
 
+參考 `scripts/notify/telegram/` 建立以下檔案：
+
+```text
+scripts/notify/<provider-name>/
+├── hook.sh       # AI CLI 觸發的通知腳本
+├── install.sh    # 互動式安裝精靈
+├── update.sh     # 更新個別設定鍵
+└── uninstall.sh  # 移除 hook 與設定
 ```
-scripts/
-  notify/
-    <provider-name>/
-      hook.sh       # The notification hook called by AI CLI
-      install.sh    # Interactive install wizard
-      update.sh     # Update individual config keys
-      uninstall.sh  # Remove hook and config entries
-```
 
-Use `scripts/notify/telegram/` as your reference implementation.
+### 2. 實作 `hook.sh`
 
-### 2. Implement `hook.sh`
-
-The hook script is called by AI CLI with the event type as `$1` and a JSON payload on stdin.
-
-**Required interface:**
+Hook 會接收事件類型 `$1`，並從 `stdin` 讀取 AI CLI 傳入的 JSON payload：
 
 ```bash
 #!/usr/bin/env bash
-# $1 = normalized or native provider event type
-# stdin = JSON payload from AI CLI
+# $1 = 正規化或原生的 provider 事件類型
+# stdin = AI CLI 傳入的 JSON payload
 
-# 1. Source shared config
+# 1. 載入共用設定
 source ~/.config/ai-notify/config 2>/dev/null || true
 
-# 2. Read ENABLED flag (e.g., LINE_ENABLED)
+# 2. 檢查總開關（例如 LINE_ENABLED）
 [[ "${LINE_ENABLED}" != "true" ]] && exit 0
 
-# 3. Read event type from $1 (with jq fallback for stdin)
-# 4. Apply the explicit category switch, using NOTIFY_LEVEL as legacy fallback
-# 5. Call your provider API silently (curl --silent --max-time 4 ... || true)
+# 3. 從 $1（或 stdin jq fallback）讀取事件類型
+# 4. 套用分類開關（NOTIFY_COMPLETION 缺省時沿用 NOTIFY_LEVEL）
+# 5. 靜默呼叫外部 API（curl --silent --max-time 4 ... || true）
 ```
 
-**Exit rules:**
-- Always exit 0 (silent failure — never block AI CLI)
-- Return the native host's required neutral stdout contract
-- Never return an approval or continuation decision from a notification hook
-- No other stdout/stderr unless debugging
+**退出與回傳規則**：
+- **永遠以 `exit 0` 結束**（靜默失敗，絕不阻擋 AI CLI 運作）。
+- 依宿主規範回傳中立的 JSON stdout（例如 `{}`），**絕不**從通知 hook 回傳核准或繼續執行的決策。
+- 非除錯模式下不輸出多餘的 stdout／stderr。
 
-### 3. Config key naming convention
+### 3. 設定鍵命名規範
 
-All provider keys in `~/.config/ai-notify/config` must follow:
+所有存放於 `~/.config/ai-notify/config`（`chmod 600`）的鍵須遵循以下慣例：
 
-| Key | Description |
-|-----|-------------|
-| `{PROVIDER}_ENABLED` | `true` / `false` master switch |
-| `{PROVIDER}_<CREDENTIAL>` | Provider-specific credential (e.g., `TELEGRAM_BOT_TOKEN`) |
-| `NOTIFY_LEVEL` | Shared: `all` (default) or `attention_required`; defaults completion only |
+| 設定鍵 | 說明 |
+|---|---|
+| `{PROVIDER}_ENABLED` | `true` / `false` 總開關（例如 `TELEGRAM_ENABLED=true`） |
+| `{PROVIDER}_<CREDENTIAL>` | Provider 專屬憑證（例如 `TELEGRAM_BOT_TOKEN`） |
+| `NOTIFY_LEVEL` | 共用預設：`all`（預設）或 `attention_required`（僅影響 `NOTIFY_COMPLETION` 的預設值） |
 
-Examples:
-- `TELEGRAM_ENABLED=true`
-- `TELEGRAM_BOT_TOKEN="..."`
-- `LINE_ENABLED=false`
-- `LINE_NOTIFY_TOKEN="..."`
+共用分類開關（`NOTIFY_COMPLETION`、`NOTIFY_AUTHORIZATION`、`NOTIFY_USER_INPUT`、`NOTIFY_FAILURE`）、Handoff 進度開關（`NOTIFY_HANDOFF_IMPLEMENT`、`NOTIFY_HANDOFF_REVIEW`、`NOTIFY_HANDOFF_FINISH`）、延遲秒數與範本格式定義，請參閱 [docs/notify/architecture.md](../../docs/notify/architecture.md)。
 
-`NOTIFY_LEVEL` supplies only the default for completion when `NOTIFY_COMPLETION` is absent (`attention_required`, legacy `notify_only`, turns it off).
-
-Four boolean category keys are supported: `NOTIFY_COMPLETION`, `NOTIFY_AUTHORIZATION`, `NOTIFY_USER_INPUT`, `NOTIFY_FAILURE`; the last three default on. Handoff loop progress has three more, `NOTIFY_HANDOFF_IMPLEMENT`, `NOTIFY_HANDOFF_REVIEW`, `NOTIFY_HANDOFF_FINISH` (default on); its attention notices are always sent. Legacy `NOTIFY_ACTION_REQUIRED`, `NOTIFY_CODEX_HUMAN_APPROVAL`, `NOTIFY_CODEX_USER_INPUT` are still read (environment new → environment legacy → file new → file legacy → default; only exact `true`/`false`), and the category menu replaces them on save. `NOTIFY_AUTHORIZATION_DELAY_SECONDS` (default 30) and `NOTIFY_AUTHORIZATION_REARM_SECONDS` (default 600) tune delayed authorization notices; `NOTIFY_DELIVERY_LOG=true` appends Telegram delivery responses to `state/deliveries.log` (capped at 500 lines); credentials reach curl on stdin (`--config -`) keeping them off `ps`. See [Telegram setup](../../docs/notify/telegram.md).
-
-Messages render from `telegram/events.tsv` and `telegram/templates/` through `lib/template.sh`; users override a template with `~/.config/ai-notify/templates/<name>.md`. Placeholders: `{title_suffix} {tool} {model_suffix} {model_family_suffix} {project} {time} {tag} {message} {reason} {request_tool} {delay}`, plus `{agent} {change} {round} {verdict} {commit} {next} {detail}` for the four `handoff-*` templates.
-
-Use `bash scripts/notify/telegram/update.sh types` for grouped Traditional Chinese settings, and `status` for support/connection diagnostics. Codex inspection is hook-triggered and turn-scoped, with no LaunchAgent. It never launches/resumes Codex or reads full transcripts. Confirmed approval and synchronous-input inspection use the local daemon; without it, authorization falls back to the session record. Async questions notify from a successful `request_user_input_async` PostToolUse result without daemon access; plain-text questions are unsupported.
-
-### 4. Use shared libraries
-
-Source these helpers in your scripts:
+### 4. 引入共用函式庫
 
 ```bash
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -88,83 +74,40 @@ source "${LIB_DIR}/config.sh"   # read_config, write_config, update_config_key
 source "${LIB_DIR}/registry.sh" # register_hook, unregister_hook
 ```
 
-### 5. Deploy path
+### 5. 部署路徑與註冊
 
-`install.sh` must copy `hook.sh` to:
-```
+`install.sh` 須將 `hook.sh` 複製到本機部署路徑，並呼叫 `register_hook`：
+
+```bash
 ~/.config/ai-notify/hooks/<provider-name>.sh
 ```
 
-And call `register_hook` with that deployed path:
 ```bash
 register_hook "${HOME}/.config/ai-notify/hooks/<provider-name>.sh"
 ```
 
-`register_hook` covers Claude Code plus detected Codex and Antigravity hooks.
-For Antigravity it also attempts approval observation automatically, but never
-overwrites a different custom `statusLine.command`. Notification-owned legacy
-Gemini entries are removed when found; no new Gemini hooks are registered.
-Copilot remains repository-local and opt-in. When Pi is detected (`pi` on PATH or
-`${PI_CODING_AGENT_DIR:-~/.pi/agent}` exists), it also copies `pi/ai-notify.ts` into Pi's global
-extension directory; that file starts with an ownership marker and is the only Pi file registry
-functions overwrite or remove (see [Pi Extension Integration](../../docs/hooks/pi-hooks.md)).
-
-Codex registration only writes `~/.codex/hooks.json`. Users must also open
-`/hooks`, trust all four owned definitions, and enable their checkboxes before the
-commands run. Registry status cannot verify those Codex-managed runtime states.
-
-Each owned Codex handler gets a default `statusMessage` (its `/hooks` name; see
-[Telegram setup](../../docs/notify/telegram.md#codex-requires-configuration-trust-and-enablement)).
-Ordinary registration only fills missing or blank names and keeps custom ones;
-`update.sh fix-hooks` recreates the handlers and resets them to the defaults.
-After either, open a new Codex session and trust and enable the changed hooks
-in `/hooks`.
-
-Host event mappings belong in the existing deployed hook and registry. Do not
-create a second destination directory merely to support another CLI.
+- `register_hook` 會自動處理 Claude Code、偵測到的 Codex 與 Antigravity（含狀態列授權觀察，不覆寫既有自訂 `statusLine.command`）、清理舊版 Gemini 通知項目，並在偵測到 Pi 時安裝 `scripts/notify/pi/ai-notify.ts`。Copilot CLI（`.github/hooks/hooks.json`）則由 `register_hook_copilot` 依使用者同意選裝。
+- 宿主的事件對應應統一維護在既有部署的 hook 與 `registry.sh` 中，不要為了支援特定 CLI 而另開第二個通知目錄。
 
 ---
 
-## Directory Layout Reference
-
-```
-~/.config/ai-notify/
-  config                      # Shell-sourceable key=value (chmod 600)
-  hooks/
-    telegram-notify.sh        # Deployed from scripts/notify/telegram/hook.sh
-    codex-wait.py             # Optional on-demand daemon inspector
-    events.tsv                # Deployed event table
-    templates/                # Built-in templates (replaced on update)
-  templates/                  # Optional user overrides (never touched)
-  lib/config.sh              # Shared category logic
-  lib/template.sh            # Template rendering
-  lib/authorization.sh       # Delayed authorization logic
-  runtime/codex-wait/         # Isolated dependency when inspection is enabled
-  state/codex-*              # Owned locks, sanitized requests and diagnostics
-  state/{claude,antigravity}-*.pending[.lock]  # Authorization wait markers
-    <provider-name>.sh        # Your provider's deployed hook
-```
-
----
-
-## Testing Your Hook
+## 測試你的 Hook
 
 ```bash
-# Test Stop event
+# 測試 Stop 事件
 echo '{"hook_event_name":"Stop"}' \
   | CLAUDE_PROJECT_DIR=$(pwd) bash ~/.config/ai-notify/hooks/<provider-name>.sh stop
 
-# Test Notification event
+# 測試 Notification 事件
 echo '{"hook_event_name":"Notification","message":"Please approve this action"}' \
   | CLAUDE_PROJECT_DIR=$(pwd) bash ~/.config/ai-notify/hooks/<provider-name>.sh notification
 ```
 
-Run both suites before delivery:
+交付前請執行完整測試套件：
 
 ```bash
 bash scripts/notify/telegram/test.sh
 python3 -m unittest discover -s scripts/notify/tests -v
 ```
 
-The `PI-EXT-*` tests load `pi/ai-notify.ts` with Node and need TypeScript type stripping (Node 22.18+ or
-23.6+). On an older Node they are reported as `Skipped: ... NOT RUN`, never as passing.
+> 備註：`test.sh` 中的 `PI-EXT-*` 測試會以 Node 直接載入 `scripts/notify/pi/ai-notify.ts`，須使用支援 TypeScript type stripping 的 Node（22.18+ 或 23.6+）；版本不足時會標示 `Skipped: ... NOT RUN`。

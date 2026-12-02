@@ -1,124 +1,104 @@
-# Template Profiles
+---
+type: Reference
+title: Template Profiles 與安裝架構
+description: 說明 template/ 的 Profile 分類（common 與語言專屬）、install.sh 用法與實際安裝產物。
+tags: [skills, templates, profiles, install, mutation-testing]
+generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:53:00+08:00 }
+---
 
-`template/` uses a **profile-based** directory layout. When installing into a target project, you choose which profiles to include. `common` is always installed; language-specific profiles are opt-in.
+# Template Profiles 與安裝架構
 
-## Directory Structure
+`template/` 採用 **Profile 分層目錄設計**。安裝至目標專案時，`common` 為必裝基礎；語言專屬 Profile（`python`、`node`、`jvm`、`dotnet`）則依需求選裝。
 
-```
+---
+
+## 1. 目錄結構
+
+```text
 template/
-├── common/                       ← always installed
-│   ├── skills/                   → .claude/skills/ and .agents/skills/
+├── common/                       ← 永遠安裝（語言無關）
+│   ├── skills/                   → .claude/skills/ 與 .agents/skills/
 │   ├── .claude/
 │   │   ├── agents/               → Claude Code subagents
 │   │   ├── commands/             → slash commands (/opsx:commit, /notify-setup)
-│   │   └── rules/                → always-on rules (mirrored to .agents/rules/)
-│   ├── .agents/workflows/        → agent workflow definitions
+│   │   └── rules/                → 常駐規則（同步鏡像至 .agents/rules/）
+│   ├── .agents/workflows/        → Agent workflow 定義
 │   ├── .codex/agents/            → Codex custom-agent TOML
-│   ├── AGENTS.md                 → seed root agent protocol entry
-│   ├── docs/                     → managed policies & seed documentation
-│   └── work-items/               → managed Work Item protocol (AGENTS.md)
-├── python/                       ← opt-in: Python projects
-│   ├── .claude/rules/            → Python-specific Claude rules
-│   └── hooks/
-│       └── pre-commit            → .git/hooks/pre-commit (chmod +x)
-├── node/                         ← opt-in: Node.js projects
-│   ├── .claude/rules/            → Node.js-specific Claude rules
-│   └── hooks/
-│       └── pre-commit            → .git/hooks/pre-commit (chmod +x)
-├── jvm/                          ← opt-in: Java / Kotlin projects
-└── dotnet/                       ← opt-in: .NET projects
+│   ├── AGENTS.md                 → 根目錄操作契約入口（僅缺少時複製，不覆寫）
+│   ├── docs/                     → 受管理規範（managed）與初始範本（seed）
+│   └── work-items/               → Work Item 協作紀錄規範（AGENTS.md）
+├── python/                       ← 選裝：Python 專案
+│   ├── .claude/rules/            → Python 專屬規則
+│   └── hooks/pre-commit          → .git/hooks/pre-commit (chmod +x)
+├── node/                         ← 選裝：Node.js 專案
+│   ├── .claude/rules/            → Node.js 專屬規則
+│   └── hooks/pre-commit          → .git/hooks/pre-commit (chmod +x)
+├── jvm/                          ← 選裝：Java / Kotlin 專案
+└── dotnet/                       ← 選裝：.NET 專案
 ```
 
-## Install Usage
+---
 
-Run `install.sh` from **inside the target project**, or pass `--target`:
+## 2. 安裝用法
+
+在**目標 Git 專案根目錄**執行，或透過 `--target` 指定路徑：
 
 ```bash
-# common only (language-agnostic)
+# 僅安裝通用套件（common）
 bash /path/to/wk-agent-ops/scripts/skills/install.sh
 
-# common + python profile
+# 安裝 common + 單一語言 Profile
 bash /path/to/wk-agent-ops/scripts/skills/install.sh python
-
-# common + node profile
 bash /path/to/wk-agent-ops/scripts/skills/install.sh node
-
-# common + Java / Kotlin profile
 bash /path/to/wk-agent-ops/scripts/skills/install.sh jvm
-
-# common + .NET profile
 bash /path/to/wk-agent-ops/scripts/skills/install.sh dotnet
 
-# common + python + node
+# 同時安裝多個 Profile，或明確指定目標目錄
 bash /path/to/wk-agent-ops/scripts/skills/install.sh python node
-
-# explicit target directory
 bash /path/to/wk-agent-ops/scripts/skills/install.sh --target /path/to/project python
 ```
 
-`common` is always installed and does not need to be specified.
+- **目標限制**：必須是 Git repository 根目錄（支援 primary checkout 與 linked worktree；子目錄會被拒絕）。Linked worktree 的 `.git` 為檔案，安裝程式會透過 Git 解析實際共用 hooks 路徑。
+- **變異測試整合**：選用語言 Profile 時，安裝程式會以 project scope 執行 `npx skills add testland/qa`，為 Claude Code、Codex 與 Antigravity 安裝對應的 mutation runner 與 `mutant-survival-triage`（只選 `common` 不會呼叫 `npx`）。若 `npx` 不可用或失敗，會直接中止並印出可重播命令，不會靜默降級為全域安裝。
 
-The target must be the Git repository top-level. Both a primary checkout and a
-linked worktree root are valid; a subdirectory inside either one is rejected.
-For linked worktrees, `.git` is a file, so the installer resolves repository and
-hook paths through Git instead of assuming `<target>/.git` is a directory.
-
-Selecting a language profile also runs `npx skills add testland/qa` in the
-target repository. It installs one profile-specific mutation runner plus
-`mutant-survival-triage` for Claude Code, Codex, and Antigravity using project
-scope and the skills CLI default link mode. Common-only installation does not
-call `npx`.
-
-| Profile | Mutation runner |
+| Profile | Mutation Runner |
 |---|---|
 | `node` | `stryker-mutation` |
 | `python` | `mutmut-mutation` |
 | `jvm` | `pitest-mutation` |
 | `dotnet` | `stryker-net-mutation` |
 
-If the third-party install fails or `npx` is unavailable, the installer exits
-non-zero and prints the exact command to replay. It does not fall back to a
-global or copied installation.
+---
 
-## What Gets Installed
+## 3. 安裝對照表
 
-| Source | Destination | Notes |
-|--------|-------------|-------|
-| `common/skills/` | `.claude/skills/`, `.agents/skills/` | agent skills |
-| `common/.claude/` | `.claude/` | subagents, rules, commands |
-| `common/.claude/rules/` | `.agents/rules/` | mirrored native rules |
+| 來源 (`template/`) | 目標專案路徑 | 說明 |
+|---|---|---|
+| `common/skills/` | `.claude/skills/`、`.agents/skills/` | 跨工具 Agent skills |
+| `common/.claude/` | `.claude/` | subagents、rules、commands |
+| `common/.claude/rules/` | `.agents/rules/` | 鏡像規則檔 |
 | `common/.agents/` | `.agents/` | workflows |
-| `common/.codex/agents/` | `.codex/agents/` | project-owned Codex custom agents only |
-| `common/AGENTS.md` | `AGENTS.md` | seed root protocol entry (only if absent) |
-| `common/docs/` (managed) | `docs/` | managed policies (`agent-protocol.md`, `okf-conventions.md`, etc.) |
-| `common/docs/` (seed) | `docs/` | seed documentation (only if absent) |
-| `common/work-items/AGENTS.md` | `work-items/AGENTS.md` | managed Work Item protocol |
-| `<profile>/.claude/rules/` | `.claude/rules/` | per-profile rules |
-| `<profile>/hooks/` | Git-resolved hooks path | shared git hooks, auto chmod +x |
-| `testland/qa` selected skills | project-local Agent skill paths | one language runner plus deduplicated triage |
+| `common/.codex/agents/` | `.codex/agents/` | 專案擁有的 Codex custom agents |
+| `common/AGENTS.md` | `AGENTS.md` | Seed 入口（僅缺少時建立） |
+| `common/docs/`（managed） | `docs/` | 受管理規範（`agent-protocol.md`、`okf-conventions.md`、`repo-handoff/` 等） |
+| `common/docs/`（seed） | `docs/` | 初始範本（僅缺少時建立） |
+| `common/work-items/AGENTS.md` | `work-items/AGENTS.md` | 受管理的 Work Item 規範 |
+| `<profile>/.claude/rules/` | `.claude/rules/` | 語言專屬規則 |
+| `<profile>/hooks/` | Git 解析的 hooks 目錄 | 共用 Git hooks（自動 `chmod +x`） |
+| `testland/qa` 選定 skills | 專案層級 skill 路徑 | 語言專屬 runner 與去重後的 triage |
 
-## Adding a New Profile
+---
 
-1. Create `template/<profile>/` with subdirs as needed:
-   ```
-   template/<profile>/
-   ├── .claude/rules/    ← optional: profile-specific Claude rules
-   └── hooks/            ← optional: git hook scripts
-       └── pre-commit
-   ```
-2. Add only required content. Add a hook only when the profile has a reliable
-   test command; do not create placeholder hooks.
-3. `install.sh` auto-discovers profiles from subdirectories of `template/` (excluding `common/`).
-4. Document the new profile in this file.
+## 4. 新增一個 Profile
 
-## Notes
+1. 建立 `template/<profile>/` 目錄（依需要加入 `.claude/rules/` 與 `hooks/`；只有具備可靠測試指令時才加入 hook，勿建空殼腳本）。
+2. `install.sh` 會自動掃描 `template/` 下的子目錄（`common/` 除外），不需修改安裝腳本。
+3. 在本文件補充新 Profile 的說明。
 
-- Installing does not remove arbitrary project files. It may remove explicitly
-  retired wk-agent-ops artifacts, including the legacy `mutation-setup` and
-  `mutation-check` skills; other user and third-party skills are preserved.
-- Codex ownership is limited to `.codex/agents/`; `.codex/config.toml` and
-  `.codex/skills/` are preserved.
-- Hook scripts are installed at `git rev-parse --git-path hooks` and made
-  executable (`chmod +x`). Linked worktrees therefore use the repository's
-  shared hooks directory.
-- `common` is always required; there is no way to skip it.
+---
+
+## 注意事項
+
+- 安裝不會刪除無關的專案檔案，但會安全移除已明確退役的舊版 `wk-agent-ops` 產物（如舊版 `mutation-setup`、`mutation-check`）。
+- 對 Codex 的管理僅限於 `.codex/agents/`；`.codex/config.toml` 與 `.codex/skills/` 會完整保留。
+- `common` 永遠必裝，無法略過。

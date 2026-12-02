@@ -64,8 +64,9 @@ template/common/
 ├── AGENTS.md             ← 跨工具 managed protocol 入口（seed，只在不存在時複製）
 ├── docs/
 │   ├── agent-protocol.md ← 跨工具共用規範（managed）
-│   ├── repo-handoff.md   ← GitHub 協作整合：各階段接上 Issue／PR 的時點（managed）
-│   └── diagrams/repo-handoff.svg ← 協作整合示例圖（managed）
+│   ├── repo-handoff/
+│   │   ├── README.md     ← GitHub 協作整合：各階段接上 Issue／PR 的時點（managed）
+│   │   └── diagrams/repo-handoff.svg ← 協作整合示例圖（managed）
 ├── work-items/
 │   └── AGENTS.md         ← Work Item 協作紀錄規範（managed）
 ├── skills/
@@ -125,7 +126,7 @@ bash scripts/skills/install.sh --target <project-path>
 - 複製 `template/common/.codex/agents/` → `.codex/agents/`
 - Mirror `.claude/rules/` → `.agents/rules/`
 - 更新 managed `docs/agent-protocol.md`
-- 更新 managed `docs/repo-handoff.md` 與其流程圖；移除未修改的舊版 `scripts/github/check-identity.sh`
+- 更新 managed `docs/repo-handoff/README.md` 與其流程圖；移除未修改的舊版 `scripts/github/check-identity.sh`
 - 移除兩個 Skill（`openspec-commit`、`git-commit-writer`）未修改的舊 `references/acceptance-cases.md` 副本；改過的副本與 symlink 保留並回報
 - 移除改名前的 `github-issue`／`github-pr` skill 目錄、`github-*-agent`、`github-handoff` 規則與文件，以及拆分前的 `change-review`
   skill 目錄（含舊 `references/acceptance-cases.md`）中，與同一路徑出貨版本（內容與執行權限）相符的副本
@@ -165,7 +166,7 @@ git commit -m "chore(agents): add/update <agent-name>"
 | Rules | `template/common/.claude/rules/` | `.claude/rules/`、`.agents/rules/` | 單一 template source |
 | Commands | `template/common/.claude/commands/` | `.claude/commands/` | CC 專用 |
 | Work Item 規範 | `template/common/work-items/AGENTS.md` | `work-items/AGENTS.md` | managed；重跑 installer 會覆寫 |
-| GitHub 協作整合 | `template/common/docs/repo-handoff.md`、`docs/diagrams/repo-handoff.svg` | `docs/` 同路徑 | managed；兩個檔案一起更新 |
+| GitHub 協作整合 | `template/common/docs/repo-handoff/README.md`、`repo-handoff/diagrams/repo-handoff.svg` | `docs/` 同路徑 | managed；兩個檔案一起更新 |
 
 **重要：** 修改後務必確認三個位置內容一致。使用 `diff` 或 `git diff` 檢查：
 
@@ -274,7 +275,7 @@ Issue 寫 `- Refs #N`——PR 說明在資格成立時（完成全部範圍的�
   測試會比對）、`scripts/trailer`（與 `git-commit-writer` 的副本逐位元相同）、關聯寫法、Closure 與寫入前核對；`repo-pr` 另有
   `references/approval-records.md` 管批准紀錄；審查識別規則在 `repo-pr`、`change-design-review` 與
   `change-impl-review` 各一份相同的區塊，兩個審查 skill 另有一段逐位元相同的共用區塊（`review-common`）。各 Skill 的 `references/examples.md` 示範同一件工作的完整生命週期。
-- managed `docs/repo-handoff.md` 只是整合說明：開發流程的各階段在哪些時點接上 GitHub、呼叫
+- managed `docs/repo-handoff/README.md` 只是整合說明：開發流程的各階段在哪些時點接上 GitHub、呼叫
   哪個 Skill；執行 Skill 不需要先讀它。是否可以開始實作由 `docs/openspec-workflow.md` 決定。
 - 目標 repo 不必指明：兩個 skill 各附一份逐位元相同的 `scripts/resolve-repo`，每次從 `git remote` 推斷
   host／owner／repo 與平台（不寫檔、不連網、只執行 git；SSH 別名只從設定檔靜態判斷）。指明的 repo 與專案規則優先；
@@ -419,7 +420,7 @@ not edit it here. Keep project-specific rules in this file or under `docs/`.
 - `scripts/skills/install.sh` — 安裝腳本
 - `template/common/work-items/AGENTS.md` — Work Item 協作紀錄規範（managed；唯一來源）
 - `tests/test_work_items.sh` — Work Item 投遞、忽略規則與啟用鏈的行為測試
-- `docs/repo-handoff.md` — GitHub 協作整合（managed；來源在 `template/common/docs/`）
+- `docs/repo-handoff/README.md` — GitHub 協作整合（managed；來源在 `template/common/docs/`）
 - `tests/test_repo_handoff.sh` — 自足的 GitHub 入口、整合說明與 managed 安裝的測試
 - `tests/acceptance/` — Skill 行為驗收案例與執行方法（不隨安裝散布）
 - `tests/test_acceptance_bank.sh` — 案例格式、出貨 Skill 與舊案例副本退役的測試

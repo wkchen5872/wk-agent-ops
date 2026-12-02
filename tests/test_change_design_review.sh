@@ -98,7 +98,7 @@ grep -cE '^ *- \[ \]' "$EX" 2>/dev/null | grep -qvx '0' && ok "example completio
 want "$EX" '受影響位置' "example lists every affected location"
 want "$EX" 'Co-Authored-By:' "example ends with the trailer"
 for f in "$SKILL" "$DIR/references/checklist.md" "$EX"; do
-  grep -qE 'docs/repo-handoff\.md|共用契約' "$f" 2>/dev/null && bad "${f#"$ROOT"/} cites no external format document" || ok "${f#"$ROOT"/} cites no external format document"
+  grep -qE 'docs/repo-handoff/README\.md|docs/repo-handoff\.md|共用契約' "$f" 2>/dev/null && bad "${f#"$ROOT"/} cites no external format document" || ok "${f#"$ROOT"/} cites no external format document"
 done
 
 echo "2.4 diagram"

@@ -22,10 +22,8 @@ docs/
 │
 ├── 📂 workflow/            ← 開發與協作工作流程
 │   ├── local-development.md← 本機開發四階段流程（開立規格 → 實作 → 審查 → 交付）
-│   ├── commit.md           ← OpenSpec Commit 六步收尾與本地提交流程
 │   ├── concepts.md         ← OpenSpec、Git 與 Session 責任邊界
-│   ├── guide.md            ← PM/RD 多 Agent 協作全貌指南
-│   └── provider-worktrees.md← 各 AI 工具原生 Worktree 行為比較
+│   └── guide.md            ← PM/RD 多 Agent 協作全貌指南
 │
 ├── 📂 skills/              ← 擴充工具與自動化技能手冊
 │   ├── agent-handoff.md    ← 多 Agent 自動化實作、審查與收尾交接迴圈（支援 Xirp、Herdr TUI 與 Herdr App）
@@ -39,6 +37,16 @@ docs/
 │   ├── bulk-read-routing.md← 廣泛未知檔案搜尋評估
 │   └── template-profiles.md← 範本 Profile 分類與 install.sh 用法
 │
+├── 📂 agent-handoff/       ← 多 Agent 自動交接迴圈（Route A 權威手冊）
+│   ├── README.md           ← 安裝、常用指令與 Session Hosts 總覽
+│   ├── architecture.md     ← 三軸架構、Stop hook 派送與通知整合
+│   ├── configure.md        ← .agent-handoff/ 目錄、roles.yaml 設定與 Pi 角色
+│   └── hosts.md            ← herdr / herdr-app 行為、受阻恢復與排錯
+│
+├── 📂 repo-handoff/        ← GitHub 協作整合（Managed）
+│   ├── README.md           ← 各階段接上 Issue/PR 的時點與入口對照
+│   └── diagrams/repo-handoff.svg ← GitHub 協作整合示例圖
+│
 ├── 📂 hooks/               ← Provider 生命週期整合與鉤子設定
 │   ├── index.md            ← 支援矩陣與鉤子總覽
 │   ├── claude-hooks.md     ← Claude Code Hook 整合
@@ -48,17 +56,14 @@ docs/
 │   └── copilot-hooks.md    ← GitHub Copilot CLI 專案級 Hook
 │
 ├── 📂 notify/              ← 自動化通知系統
+│   ├── README.md           ← 通知系統導覽與快速安裝
 │   ├── architecture.md     ← 通知系統架構與 Hook 資料流
 │   └── telegram.md         ← Telegram Bot 通知精靈快速設定
-│
-├── 📂 diagrams/            ← 高解析度流程圖與 SVG 原稿
-│   └── README.md           ← 圖稿清單、閱讀順序與維護原則
 │
 └── 📋 專案核心契約與規範
     ├── agent-protocol.md   ← 跨工具 Agent 操作契約（Managed）
     ├── architecture.md     ← 專案模組架構與 Template 分發原則（Seed）
     ├── conventions.md      ← Bash 與腳本編寫慣例（Seed）
-    ├── repo-handoff.md   ← GitHub 協作整合：各階段接上 Issue/PR 的時點（Managed）
     ├── okf-conventions.md  ← OKF v0.2 文件與圖稿撰寫規範（Managed）
     ├── openspec-workflow.md← OpenSpec 規格驅動開發流程（Managed）
     └── mutation-testing.md ← 變異測試（Mutation Testing）操作指引（Managed）
@@ -102,7 +107,7 @@ docs/
 
 為確保所有人在終端機、瀏覽器與手機端都能輕鬆理解架構，本專案嚴格遵循以下規範：
 - **簡易流程與狀態分支**：直接在 Markdown 中以清晰的 **ASCII 方塊圖** 呈現。
-- **全局架構與跨模組流程**：繪製為標準 **SVG 向量圖** 存放於 `docs/diagrams/`，只保留 SVG 原稿，不另存 PNG。
+- **全局架構與跨模組流程**：繪製為標準 **SVG 向量圖** 存放於各所屬模組的 `diagrams/`，只保留 SVG 原稿，不另存 PNG。
 - **嚴禁 Mermaid**：不使用語法脆弱且在不同 Markdown 渲染器易破版的 Mermaid 語法。
 
 ---

@@ -174,6 +174,6 @@ AI-Assisted-By: claude-opus-5-5
 - **Claude Agent**：`template/common/.claude/agents/git-commit-writer-agent.md`
 - **Codex Agent**：`template/common/.codex/agents/git-commit-writer-agent.toml`
 - **安裝目標**：`.claude/skills/git-commit-writer/` 與 `.agents/skills/git-commit-writer/`
-- **上層工作流**：[OpenSpec Commit 工作流程](/docs/workflow/commit.md)
+- **上層工作流**：[OpenSpec Commit 操作指南](/docs/skills/openspec-commit.md)
 
 [^commit-skill]: [Git Commit Writer Skill](/template/common/skills/git-commit-writer/SKILL.md)

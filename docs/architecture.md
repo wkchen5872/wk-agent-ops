@@ -9,8 +9,8 @@ sources:
     resource: /docs/openspec-workflow.md
     title: OpenSpec Workflow
   - id: commit-workflow
-    resource: /docs/workflow/commit.md
-    title: OpenSpec Commit Workflow
+    resource: /docs/skills/openspec-commit.md
+    title: OpenSpec Commit 操作指南
 ---
 
 # 🏗️ wk-agent-ops Architecture Guide
@@ -68,7 +68,7 @@ wk-agent-ops/
 │   │   ├── AGENTS.md          ← Thin pointer to docs/agent-protocol.md (seed, no-overwrite)
 │   │   ├── docs/              ← agent-protocol.md/openspec-workflow.md/okf-conventions.md (managed)
 │   │   │                         architecture/conventions starters (seed)
-│   │   │                         repo-handoff.md + diagrams/repo-handoff.svg (managed GitHub integration guide)
+│   │   │                         repo-handoff/README.md + repo-handoff/diagrams/repo-handoff.svg (managed GitHub integration guide)
 │   │   └── work-items/        ← AGENTS.md Work Item convention (managed; no WI-* records)
 │   ├── python/                ← Python-specific: pytest hook, style guide
 │   ├── node/                  ← Node-specific: npm test hook
@@ -113,7 +113,7 @@ session 各自管理獨立 lifecycle；`change-id` 與 `planning_commit` 是 han
 | 遠端交付、Git 整合與清理 | 由獲授權的操作者及 merge／cleanup owner 處理 | PR 更新、merge、branch／Worktree cleanup 各依授權 |
 
 實作、封存、提交、遠端交付、合併與部署各有自己的完成證據；一個階段完成不代表下一個
-已完成。GitHub 的交付觸點見 [GitHub 協作整合](repo-handoff.md)。[^delivery-policy][^commit-workflow]
+已完成。GitHub 的交付觸點見 [GitHub 協作整合](repo-handoff/README.md)。[^delivery-policy][^commit-workflow]
 
 Worktree 只在需要同時 checkout 多個工作時使用；單一 Session 可直接在 feature
 branch 完成。每個 Worktree 同一時間只能有一個 active writer，跨 Provider 接手
@@ -122,13 +122,7 @@ branch 完成。每個 Worktree 同一時間只能有一個 active writer，跨 
 完整流程見 [PM/RD 多 Agent 協作工作流](/docs/workflow/guide.md)，狀態與 ownership
 規則見 [OpenSpec、Git 與 Session 邊界](/docs/workflow/concepts.md)。
 本 repo 採用的 [本機四階段流程](workflow/local-development.md) 與
-[正式圖稿索引](diagrams/README.md) 提供各階段與團隊 GitHub 交接的圖文入口。
-
----
-
-個人流程、團隊 Skills 與 GitHub 的責任分工，依已核定的拆分設計如下。已完成實作並封存於 [Change archive](../openspec/changes/archive/2026-11-15-separate-github-contract-from-workflow/tasks.md)。
-
-![Skills、個人流程與 GitHub 協作架構](diagrams/skill-workflow-architecture.svg)
+[文件導覽首頁](README.md) 提供各模組與階段的圖文入口。
 
 ## 4. Dependency Rules
 
@@ -139,7 +133,7 @@ branch 完成。每個 Worktree 同一時間只能有一個 active writer，跨 
   the Issue or PR formats (正文、Next actions、References／Dependencies 與署名 trailer，
   共用外框相同) and the write-time checks (full repository target, operation,
   authorization, readback); `repo-pr`, `change-design-review` and `change-impl-review` hold identical
-  review-identity rules, and the two review skills share one identical `review-common` block. `docs/repo-handoff.md` is only the integration guide that says where each stage
+  review-identity rules, and the two review skills share one identical `review-common` block. `docs/repo-handoff/README.md` is only the integration guide that says where each stage
   touches GitHub; the thin rule and the protocol point at the skills. Issue close and PR close each change only their selected target. GitHub calls use an available gh or GitHub MCP. Only `repo-pr create`
   commits and pushes — scoped to its own work, without force or hook bypass; every other
   operation leaves Git alone. Git owns commit, push, and authentication; there is no custom
@@ -169,4 +163,4 @@ branch 完成。每個 Worktree 同一時間只能有一個 active writer，跨 
 | `bash tests/test_acceptance_bank.sh` | Case format in `tests/acceptance/`, exclusion from shipped Skills, and installer retirement of legacy copies |
 
 [^delivery-policy]: [OpenSpec Workflow](openspec-workflow.md)，§4–5。
-[^commit-workflow]: [OpenSpec Commit Workflow](workflow/commit.md)，六步本地收尾。
+[^commit-workflow]: [OpenSpec Commit 操作指南](skills/openspec-commit.md)，六步本地收尾。

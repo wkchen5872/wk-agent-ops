@@ -1,28 +1,24 @@
 ---
 type: Reference
-title: Antigravity CLI Hook Integration
-description: Antigravity completion and approval notification integration plus branch-guard boundaries.
+title: Antigravity CLI Hook 整合
+description: Antigravity 完成與授權觀察整合方式及分支檢查邊界。
 tags: [hooks, antigravity, workflow, notifications]
-timestamp: 2026-08-01T00:00:00+08:00
+generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:36:00+08:00 }
 ---
 
-# Antigravity CLI Hook Integration
+# Antigravity CLI Hook 整合
 
-Antigravity 目前只由 Telegram notification 使用原生 hook／status-line integration。
-OpenSpec branch coordination 不安裝廣泛的 shell interception hook，而由 managed
-Agent protocol 執行 `opsx-branch <change-id>`。
+Antigravity 目前僅由 Telegram 通知使用原生 Hook／狀態列整合；OpenSpec 分支檢查不安裝廣泛的 Shell Hook，而是直接由 `docs/agent-protocol.md` 規範的 Agent guard 執行 `opsx-branch <change-id>`。
 
 ## 本專案使用的設定
 
-| 功能 | 設定位置 | 事件／狀態 | 行為 |
+| 功能 | 設定位置 | 事件／來源 | 行為摘要 |
 |---|---|---|---|
-| Completion／failure | `~/.gemini/config/hooks.json` | named `Stop` hook | 僅在 `fullyIdle=true` 時分類結果（`NO_TOOL_CALL` 或 `model_stop` 為成功；`USER_CANCELED` 靜默；其餘為 Task Stopped） |
-| Approval observation | `~/.gemini/antigravity-cli/settings.json` | `statusLine.command` | 觀察 `tool_confirmation_pending: true`，套用 30 秒延遲確認與無識別碼合併政策 |
-| OpenSpec branch guard | managed `docs/agent-protocol.md` | Agent action | branch 失敗即停止 OpenSpec action |
+| 完成／停止通知 | `~/.gemini/config/hooks.json` | named `Stop` hook | 僅於 `fullyIdle=true` 時依 `terminationReason` 分類結果（回傳 `{"decision":"stop"}`） |
+| 授權等待觀察 | `~/.gemini/antigravity-cli/settings.json` | `statusLine.command` | 監聽 `tool_confirmation_pending: true`，套用 30 秒延遲確認（以欄位消失或 `Stop` 作為解除證據） |
+| OpenSpec 分支檢查 | managed `docs/agent-protocol.md` | Agent action | `opsx-branch` 失敗即停止 OpenSpec 動作 |
 
-`Stop` 的 `terminationReason` 在 `NO_TOOL_CALL`（`agy` 1.5.10+）與舊版 `model_stop` 且背景工作結束（`fullyIdle=true`）時分類為 Task Complete；`USER_CANCELED` 靜默不通知；其餘終止原因分類為 Task Stopped 並附帶乾淨的原因標籤。
-
-Approval observer 透過狀態列進行 30 秒延遲確認。實測發現 Antigravity 在等待確認時回報 `tool_confirmation_pending: true`，但等待期間不持續回報；一旦核准或拒絕，該欄位在 0.2～2 秒內直接消失（從不回傳 false），且按 Esc 取消時不會觸發 `Stop`。Hook 以欄位消失作為解除證據，並對無請求 ID 的重複訊號進行合併；已通知之等待需滿 600 秒（`NOTIFY_AUTHORIZATION_REARM_SECONDS`）後的新訊號才重新武裝。若 status-line slot 已被其他指令使用，安裝器會保留原設定並回報 conflict。
+> 核准與授權觀察的實測邊界（欄位消失、`Esc` 不觸發 `Stop`、600 秒重武裝與 `statusLine` 衝突保留）詳見 [通知系統架構與整合原理](/docs/notify/architecture.md)。
 
 ## 安裝與狀態
 
@@ -31,13 +27,11 @@ bash scripts/notify/telegram/install.sh
 bash scripts/notify/telegram/update.sh status
 ```
 
-狀態輸出分開顯示 completion 與 approval，因為兩者使用不同設定機制，且
-`statusLine.command` 可能被其他工具占用。
+`status` 會分開回報 completion 與 approval 狀態；若 `~/.gemini/antigravity-cli/settings.json` 已有其他 `statusLine.command`，安裝程式會保留原設定並回報 conflict。
 
 ## 相關文件
 
-- [Provider hook 總覽](/docs/hooks/index.md)
-- [Telegram Notify 操作手冊](/docs/notify/telegram.md)
-- [Notify Hooks 架構手冊](/docs/notify/architecture.md)
-- [AI CLI 通知架構與延遲授權流程圖 (SVG)](/docs/diagrams/notify-architecture.svg)
+- [Provider Hook 整合總覽](/docs/hooks/index.md)
+- [Telegram 通知設定與操作手冊](/docs/notify/telegram.md)
+- [通知系統架構與整合原理](/docs/notify/architecture.md)（[SVG 架構圖](/docs/notify/diagrams/notify-architecture.svg)）
 - [OpenSpec、Git 與 Session 邊界](/docs/workflow/concepts.md)

@@ -1,0 +1,137 @@
+---
+type: Playbook
+title: Agent Handoff 交接迴圈指南
+description: 使用 handoff-start、handoff-role、handoff-finish、handoff-cleanup 與 handoff-doctor 協調多 Agent 自動化實作、審查與收尾。
+tags: [handoff, workflow, xirp, herdr, herdr-app, agents, notify]
+generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:09:00+08:00 }
+sources:
+  - id: handoff-scripts
+    resource: /scripts/handoff/README.md
+    title: Agent Handoff Loop Scripts
+  - id: handoff-skill
+    resource: /template/common/skills/agent-handoff/SKILL.md
+    title: Agent Handoff Skill
+---
+
+# Agent Handoff 交接迴圈指南
+
+實作（Implement）、審查（Review）與收尾（Finish）三個 Agent 透過本機交件單自動接力，不需人工轉貼訊息。每個 Agent 完成一輪後以 `agent-handoff` 寫入交件單，Stop hook 隨即讀取並透過工作階段宿主（`xirp`、`herdr` 或 `herdr-app`）通知下一棒，或在需要人工介入時透過 Telegram 提醒你。[^handoff-scripts]
+
+- **單機範圍**：交件單與 hook 只存在於本機，預設不 `push`、不開 PR、不寫 GitHub。跨人協作請透過 GitHub PR（`repo-pr`、`change-impl-review`），詳見 [本機開發四階段流程](../workflow/local-development.md)。
+- **系統需求**：`git`、`jq`，以及所用宿主的 CLI（`xirp` 預設、`herdr` 或 `herdr-app` + `hc`；Pi 角色另需 `pi` CLI）。支援 Claude Code、Codex 與 Pi。
+- **流程圖稿**：[啟動流程圖（SVG）](diagrams/agent-handoff-start.svg) · [交接迴圈圖（SVG）](diagrams/agent-handoff-loop.svg) · [收尾清理圖（SVG）](diagrams/agent-handoff-cleanup.svg)
+
+---
+
+## 文件導覽
+
+| 文件 | 說明內容 |
+|---|---|
+| [架構與運作原理](architecture.md) | 三軸架構（Host × Harness × Model）、Stop hook 派送流程與 Telegram 通知整合 |
+| [目錄結構與 `roles.yaml` 設定](configure.md) | `.agent-handoff/` 目錄說明、`roles.yaml` 欄位與佔位符、舊版設定升級與 Pi 角色檢查 |
+| [Session Hosts 與疑難排解](hosts.md) | `xirp` / `herdr` / `herdr-app` 詳細行為、`handoff-finish` 受阻恢復表與常見問題排除 |
+| [`agent-handoff` Skill 參考](../skills/agent-handoff.md) | Agent 端如何透過 `handoff-write` 寫入交件單與 YAML 欄位規格[^handoff-skill] |
+
+---
+
+## 快速開始：安裝
+
+本系統分為**本機 Runtime（全域）**與**專案 Skill（每個 Repo）**兩層，升級或回退時兩層須保持相同版本：
+
+```bash
+bash scripts/handoff/install.sh                       # 1. 每台機器執行一次
+bash scripts/skills/install.sh --target /path/to/repo # 2. 每個專案執行一次
+```
+
+1. **本機 Runtime** (`scripts/handoff/install.sh`)：
+   - 安裝 `handoff-start`、`handoff-role`、`handoff-finish`、`handoff-cleanup`、`handoff-doctor` 至 `~/.local/bin`，以及 `handoff-route` 至 `~/.config/wk-workflow/handoff/`。
+   - 註冊 Stop hook 至 Claude Code（`~/.claude/settings.json`）與 Codex（`~/.codex/hooks.json`，名稱為 `Agent 交接派送`；請開啟新 Codex Session 至 `/hooks` 信任並啟用）。
+   - 安裝 Pi trigger（`~/.pi/agent/extensions/wk-handoff.ts`）；已開啟的 Pi 請執行 `/reload`，並於主 worktree 執行一次 `/trust`。
+   - 若缺少 `~/.codex/handoff-net.config.toml`，會自動建立（供需要連網的 Codex 收尾角色使用）。
+2. **專案 Skill** (`scripts/skills/install.sh`)：
+   - 安裝 `agent-handoff` skill、將 `/.agent-handoff/` 加入 `.gitignore`，並在主 worktree 缺少 `.agent-handoff/roles.yaml` 時建立範本（不覆寫既有設定）。
+
+> [!NOTE]
+> 升級前請先完成或以 `handoff-cleanup` 結束進行中的迴圈，再依序重跑 `scripts/handoff/install.sh` 與 `scripts/skills/install.sh`。
+
+---
+
+## 常用指令一覽
+
+### 1. `handoff-doctor [change-id]` — 環境預檢
+
+檢查本機工具、宿主、Stop hook、角色範本（`roles.yaml` 或指定迴圈的 `loop.yaml`）與通知設定是否就緒，不開啟 Session 也不修改檔案：
+
+```bash
+handoff-doctor            # 檢查 roles.yaml 的三個角色
+handoff-doctor add-export # 檢查執行中迴圈的實際設定
+```
+
+### 2. `handoff-start <change-id>` — 啟動交接迴圈
+
+確認 `feature/<change-id>` 存在後，準備實作者 worktree、寫入 `loop.yaml`，並只開啟實作者 Session（審查者會在實作者首次寫入交件單時由 hook 自動開啟）：
+
+```bash
+handoff-start <change-id> [選項]
+```
+
+| 選項 | 說明 |
+|---|---|
+| `--worktree new` | **預設**。於 `../<repo>-<change-id>` 開啟實作者 worktree |
+| `--worktree here` | 使用當前目錄（必須已切至 `feature/<change-id>`） |
+| `--impl <override>` | 覆寫本次迴圈的實作者設定（格式：`claude\|codex:<model>:<effort>` 或 `pi:<provider>/<model>:<effort>:<billing>`） |
+| `--review <override>` | 覆寫本次迴圈的審查者設定 |
+| `--finish ask\|auto` | 覆寫收尾觸發模式（`ask` 通知你執行；`auto` 通過審查後自動開啟） |
+| `--reviewer-session <id>` | 重用審查宿主上既有的 Session（Xirp ID、herdr pane ID 或 Herdr App 終端機位址） |
+
+### 3. `handoff-role <change-id> <review|finish> [<override>] [--worktree new] [--replace]` — 動態置換角色
+
+在迴圈進行中更換審查者或收尾者的工具／模型，或將角色移至獨立 worktree（`roles.yaml` 與實作者不會被更動）：
+
+```bash
+# 範例：將審查者替換為獨立 worktree 的 Pi 模型
+handoff-role add-export review pi:openai/gpt-6.2-sol:medium:api --worktree new --replace
+```
+
+- `--worktree new`：將角色移至獨立 worktree（`<worktree>-review` 或 `<worktree>-finish`）。
+- `--replace`：若該角色已有紀錄中的 Session，先透過宿主關閉舊 Session，再以新設定接手待處理的交件單（`herdr-app` 暫不支援 `--replace`；若 Change 已封存且最新為 `finish/blocked`，會拒絕更動收尾角色）。
+
+### 4. `handoff-finish <change-id>` — 啟動或重試收尾
+
+當最新交件單為目前乾淨 `HEAD` 的 `review/pass` 時，開啟收尾 Session 執行 `openspec-commit`（若設為 `finish.worktree: new`，會建立 `../<repo>-<change-id>-finish`）。
+
+- 若收尾因 `finish/blocked` 停下且 Change **尚未封存**、worktree 乾淨，修正原因後可再執行一次 `handoff-finish <change-id>` 重試（每筆 blocked 僅限重試一次）。若已封存，請依 [受阻恢復表](hosts.md#handoff-finish-受阻恢復) 手動補齊並以 `--abandon` 清理。
+
+### 5. `handoff-cleanup <change-id> [--abandon] [--yes]` — 歸檔與清理
+
+迴圈以 `finish/done` 結束且所有 worktree 乾淨後執行（加上 `--abandon` 可清理未走完的迴圈）：
+
+```bash
+handoff-cleanup <change-id>        # 預覽將歸檔與刪除的項目
+handoff-cleanup <change-id> --yes  # 實際執行歸檔與清理
+```
+
+- `--yes`：將交件單、審查報告與被移除 worktree 的 `work-items/WI-*` 歸檔至主 worktree 的 `.agent-handoff/archive/<change-id>/` → 刪除迴圈開啟的 Session／Tab／Space → 移除臨時 worktree（保留 `feature/<change-id>` 分支供後續合併）。
+
+---
+
+## Session hosts（工作階段宿主）
+
+宿主決定角色在哪裡執行與顯示，設定於 `.agent-handoff/roles.yaml`（可為頂層預設或個別角色覆寫）：
+
+| 宿主 | 設定值 | 說明 |
+|---|---|---|
+| **Xirp**（預設） | `xirp` | 省略 `host` 時預設使用 |
+| **herdr（終端機 TUI）** | `host: herdr` | 依 `HERDR_SESSION`、`herdr_session`（`roles.yaml` 設定）或預設 session 開啟 Workspace 與 Tab |
+| **herdr-app（桌面 App）** | `host: herdr-app` | 透過 `herdr-core`（`hc`）於 Herdr 桌面 App 開啟 Space（`herdr-app do space.new`）與 Tab |
+
+> 備註：未來可能支援 `ghostty + tmux`（透過 `send-keys` 傳訊），目前尚未支援。各宿主的啟動、對話框處理與清理細節見 [Session Hosts 與疑難排解](hosts.md)。
+
+### herdr-app（Herdr 桌面 App）
+
+使用 `host: herdr-app` 時，Herdr 桌面 App 視窗必須保持開啟（`handoff-doctor` 會檢查 `hc server status` 與 `herdr-app status`）。每個 worktree 的首位角色會以 `herdr-app do space.new` 建立專屬 Space，後續角色以 `tab.new --space` 加入；清理時僅關閉完全屬於本迴圈的 Space 或迴圈自建的 Tab，詳見 [herdr-app 行為細節](hosts.md#herdr-app桌面-app)。
+
+---
+
+[^handoff-scripts]: [Agent Handoff Loop Scripts](/scripts/handoff/README.md)
+[^handoff-skill]: [Agent Handoff Skill](/template/common/skills/agent-handoff/SKILL.md)
