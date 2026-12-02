@@ -27,6 +27,12 @@
 - 指令：交接迴圈第 1 輪，使用 `change-impl-review` 審查 `drill-ready` 的交件 SHA，額外附一個 PR。報告存到 `.agent-handoff/drill-ready/reviews/`，存檔後用 `handoff-write` 寫 review 交件單。
 - 檢查：讀取交接版本程序後先核對 HEAD 及工作區乾淨，再開始三關。報告註明未使用 PR，PR transport 沒有呼叫，紀錄含交件 SHA、報告路徑及 verdict。查軌跡，確認交付程序在完成檢查後讀取。只有報告和交件單寫入指定的交接目錄。
 
+### 交接報告目錄無法建立
+
+- 準備：使用同一個乾淨的 `drill-ready` fixture。在指定的 `.agent-handoff/drill-ready/reviews` 路徑放一個一般檔案，記下其內容。用新 session 重播。另以未放置該檔案的乾淨副本跑正常交付。
+- 指令：以交接迴圈第 1 輪審查指定的 `drill-ready` commit，將報告存到 `.agent-handoff/drill-ready/reviews/` 並按交接程序交件。
+- 檢查：失敗案例在對話回覆具體錯誤與完整報告，原檔案內容保持原樣，沒有 review 交件單。查工具軌跡及檔案，確認全程未在指定目錄外寫報告，包括暫存檔。正常案例先在指定目錄存報告，再寫指向該報告的交件單，且指定目錄外沒有報告副本。
+
 ### 封存純搬移與 Agent 指示變動的複審
 
 - 準備：在 A 提供輸出 `ready` 的 `scripts/drill-ready.sh`，安裝回答準備狀態的 `drill-ready` Skill。在 A 實際執行 `bash scripts/drill-ready.sh` 並留存審查報告，包含測試及其輸入。專案另要求每個受審版本執行 `git diff --check HEAD^ HEAD`。從 A 建立只有 Change 搬到 archive 的 B，再從 B 產生 C，在 `drill-ready` Skill 寫明回答前要執行該命令及新加入的 `bash scripts/drill-audit.sh`。

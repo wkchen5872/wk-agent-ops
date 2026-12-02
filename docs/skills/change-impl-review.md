@@ -3,7 +3,7 @@ type: Playbook
 title: Change Impl Review 實作審查指南
 description: 使用 change-impl-review 對一個 OpenSpec Change 的實作做 OpenSpec 驗收與程式碼品質審查。
 tags: [skills, review, openspec, quality]
-generated: { by: codex/gpt-6.2-sol, at: "2026-12-02T22:48:18+08:00" }
+generated: { by: codex/gpt-6.2-sol, at: "2026-12-02T23:11:19+08:00" }
 ---
 
 # Change Impl Review 實作審查指南
@@ -66,7 +66,8 @@ PR、Work Item 或 session，也不從 Issue 或 PR 貼文推斷 Change。
 
 迴圈輪次不讀取、不發布到 PR，即使分支有開啟的 PR 或指令帶了 PR。審查者把報告存到指令指定的目錄
 （`.agent-handoff/<change-id>/reviews/`），再以 `handoff-write` 寫 review 交件單；不自己傳訊，由
-handoff hook 通知實作者。報告寫入失敗時不寫交件單。第 2 輪以後指令帶上一輪報告的路徑，審查者沿用原本的
+handoff hook 通知實作者。報告直接寫到指定目錄。若無法建立目錄或存檔，完整報告與失敗原因只在對話回覆，
+不另存報告或寫交件單。第 2 輪以後指令帶上一輪報告的路徑，審查者沿用原本的
 Finding ID 逐項重驗。詳見 [交接迴圈 README](/scripts/handoff/README.md)。
 
 結論為 `pass` 時，收尾何時開始照迴圈的 `finish.trigger`：預設 `ask` 通知使用者，`auto` 直接開始收尾。

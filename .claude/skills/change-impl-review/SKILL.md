@@ -100,7 +100,8 @@ fallback. Report an omitted model line. Exclude Handoff and Author sections
 and native Session IDs.
 
 If you recorded a snapshot, follow its recheck instructions before finalizing.
-Open the requested delivery procedure only when the report is ready:
+Keep the draft in memory. When ready to deliver, open the requested delivery
+procedure before writing any report content to disk, including temporary files.
 
 - When the round is a loop, read [handoff delivery](references/handoff-delivery.md).
 - Outside a loop, read [PR publication](references/pr-publication.md) when the request specifies a PR.
