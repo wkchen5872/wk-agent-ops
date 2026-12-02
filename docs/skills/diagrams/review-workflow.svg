@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1870" viewBox="0 0 1400 1870" role="img" aria-labelledby="title desc">
-<title id="title">審查一輪：設計審查與實作審查</title><desc id="desc">實作前用 change-design-review，實作後用 change-impl-review。Change 由請求指定；未指定時只在只有一個進行中的 change，或實作審查的分支與 change 同名時採用，否則詢問。受審版本：迴圈輪次是交件的 commit，迴圈外指定 PR 時是該 PR 的 head，其他是 commit 或未提交內容的快照；PR 與另外指定的版本不符時先詢問。設計審查確認輸入後套用六種手法；實作審查依序做完成度檢查、完整測試、五種手法，前兩項未過提早結束，pass 時列出尚待最後驗收的 task。交接迴圈輪次不讀取、不發布到 PR，報告存到 .agent-handoff/&lt;change-id&gt;/reviews/ 並以 handoff-write 寫交件單。迴圈外依請求指定的去向交付：指定 PR 以 repo-pr reply 發布並回讀，指定 Work Item 或路徑就寫入，指定 session 就送出，沒有指定只在回覆中交付；去向失敗時如實回報，不改走其他去向。一次只做一輪，舊 pass 不涵蓋新版本。</desc>
+<title id="title">審查一輪：設計審查與實作審查</title><desc id="desc">實作前用 change-design-review，實作後用 change-impl-review。Change 由請求指定；未指定時只在只有一個進行中的 change，或實作審查的分支與 change 同名時採用，否則詢問。受審版本：迴圈輪次是交件的 commit，迴圈外指定 PR 時是該 PR 的 head，其他是 commit 或未提交內容的快照；PR 與另外指定的版本不符時先詢問。設計審查確認輸入後套用六種手法；實作審查依序核對完成度、必要測試證據與五種手法。完成度取自進行中 Change 的 verifier 或受審版本的 archive，前兩項未過提早結束，pass 時列出尚待最後驗收的 task。交接迴圈輪次不讀取、不發布到 PR，報告存到 .agent-handoff/&lt;change-id&gt;/reviews/ 並以 handoff-write 寫交件單。迴圈外依請求指定的去向交付：指定 PR 以 repo-pr reply 發布並回讀，指定 Work Item 或路徑就寫入，指定 session 就送出，沒有指定只在回覆中交付；去向失敗時如實回報，不改走其他去向。一次只做一輪，舊 pass 不涵蓋新版本。</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#52708c"/></marker></defs>
 <style>text{font-family:"PingFang TC","Noto Sans CJK TC",sans-serif;fill:#17324d} .title{font-size:36px;font-weight:700}.h{font-size:26px;font-weight:650}.p{font-size:21px}.small{font-size:19px;fill:#526b83}.line{fill:none;stroke:#52708c;stroke-width:2.5;marker-end:url(#arrow);stroke-linejoin:round}.label{font-size:20px;fill:#385b79;font-weight:600}.box{stroke-width:1.8} </style>
 <rect width="1400" height="1870" fill="#f5f8fc"/>
@@ -39,7 +39,7 @@
 <rect class="box" x="100" y="760" width="1210" height="205" rx="16" fill="#eaf2ff" stroke="#6c96ce"/>
 <text x="126" y="798" class="h">03  執行檢查</text>
 <text x="126" y="836" class="p">設計審查：openspec status 與 validate --strict 確認輸入（缺少即 blocked），再套用六種手法</text>
-<text x="126" y="867" class="p">實作審查：完成度檢查（openspec-verify-change）→ 完整測試 → 五種手法；前兩項未過即提早結束</text>
+<text x="126" y="867" class="p">實作審查：完成度（active verifier 或同版 archive）→ 必要測試證據 → 五種手法，前兩項未過即結束</text>
 <text x="126" y="898" class="p">Finding：一類問題列出所有位置；完成條件可逐項核對</text>
 <text x="126" y="929" class="p">實作審查 pass 時列出尚待最後驗收的 task，由使用者驗收</text>
 <path d="M480 965 V1010" class="line"/>
