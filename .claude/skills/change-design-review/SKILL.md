@@ -28,7 +28,7 @@ review is `change-impl-review`.
 Open [the design review flow](references/design-review-flow.svg) when you need the whole round at a glance.
 Read [references/checklist.md](references/checklist.md) for what each method looks for.
 
-<!-- review-common:start — keep identical in change-design-review and change-impl-review -->
+<!-- review-common:start -->
 ## Inputs, sources and destinations
 
 Everything this review reads and every place its report goes come from the

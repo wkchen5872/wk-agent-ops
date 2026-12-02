@@ -3,7 +3,7 @@ type: Playbook
 title: Change Impl Review 實作審查指南
 description: 使用 change-impl-review 對一個 OpenSpec Change 的實作做 OpenSpec 驗收與程式碼品質審查。
 tags: [skills, review, openspec, quality]
-generated: { by: codex/gpt-6.2-sol, at: "2026-12-02T22:21:57+08:00" }
+generated: { by: codex/gpt-6.2-sol, at: "2026-12-02T23:22:33+08:00" }
 ---
 
 # Change Impl Review 實作審查指南
@@ -26,11 +26,13 @@ PR、Work Item 或 session，也不從 Issue 或 PR 貼文推斷 Change。
 | 受審版本 | 目前工作區；未 commit 的內容記錄快照與每個檔案的指紋 |
 | PR | 不讀也不發布到 PR。迴圈外指定 PR 就是審該 PR 的版本，報告用 `repo-pr reply` 寫回並回讀 |
 | 報告位置（Work Item、目錄或檔案） | 不寫檔，只在回覆中交付 |
-| 接收結果的 session | 不傳訊 |
+| 另一個接收結果的 session 識別值 | 不傳訊 |
+| 複審用的上一輪報告 | 取本對話中的上一輪 |
 
 範例：
 
 ```text
+實作審查 add-export 的 commit <SHA>，報告只在對話回覆
 實作審查 add-export，報告寫到 work-items/WI-20261201-add-export/reviews/
 實作審查 add-export，審 PR #21，報告回覆到 PR
 ```
@@ -39,7 +41,12 @@ PR、Work Item 或 session，也不從 Issue 或 PR 貼文推斷 Change。
 與 PR head 不符，本輪停止並只向呼叫者回報。指定的去向失敗時如實回報，
 完整報告留在回覆中，不改走其他去向。
 
+「只在本 session 回覆」和「只在本對話回覆」都直接在目前對話交付完整報告，跳過其他交付程序。
+
 ## 一輪做什麼
+
+乾淨 commit 的對話首審依 Skill 主檔和檢查清單完成。指定 PR、交接迴圈或未提交內容時，在固定版本前
+讀取對應的版本程序。複審在固定版本後讀取證據比較規則。報告完成時才按指定去向讀取交付程序。
 
 1. **固定版本**：交接迴圈輪次是交件的 commit（核對 `HEAD` 與工作區乾淨，不算 diff 指紋）；迴圈外
    指定 PR 時是 PR head；其他情況是 commit 或未 commit 的快照。
@@ -61,7 +68,8 @@ PR、Work Item 或 session，也不從 Issue 或 PR 貼文推斷 Change。
 
 迴圈輪次不讀取、不發布到 PR，即使分支有開啟的 PR 或指令帶了 PR。審查者把報告存到指令指定的目錄
 （`.agent-handoff/<change-id>/reviews/`），再以 `handoff-write` 寫 review 交件單；不自己傳訊，由
-handoff hook 通知實作者。報告寫入失敗時不寫交件單。第 2 輪以後指令帶上一輪報告的路徑，審查者沿用原本的
+handoff hook 通知實作者。報告直接寫到指定目錄。若無法建立目錄或存檔，完整報告與失敗原因只在對話回覆，
+不另存報告或寫交件單。第 2 輪以後指令帶上一輪報告的路徑，審查者沿用原本的
 Finding ID 逐項重驗。詳見 [交接迴圈 README](/scripts/handoff/README.md)。
 
 結論為 `pass` 時，收尾何時開始照迴圈的 `finish.trigger`：預設 `ask` 通知使用者，`auto` 直接開始收尾。

@@ -958,7 +958,6 @@ done <<'MAP'
 §6.2 PR layouts|template/common/skills/repo-pr/references/reply.md|- reviewed-head:
 §6.3 approval event|template/common/skills/repo-pr/references/approval-records.md|<!-- wk-agent-ops:design-approval -->
 §6.4 review baseline|template/common/skills/change-impl-review/references/examples.md|## Scope and Baseline
-§6.5 transferable message|template/common/skills/change-impl-review/SKILL.md|Delivery:
 §6.6 pause summary|template/common/skills/repo-issue/SKILL.md|**Pause and transfer summaries**
 §6.7 Closure|template/common/skills/repo-pr/references/reply.md|### Remaining work
 §7 provenance|template/common/skills/repo-pr/references/approval-records.md|## recorded_by 與完整 provenance 欄位

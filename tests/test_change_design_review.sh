@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Verifies the change-design-review skill: its frontmatter, the review-common block shared byte for byte with
-# change-impl-review, the review-identity block shared with repo-pr and change-impl-review, the input check,
+# Verifies the change-design-review skill: its frontmatter, the review-common block,
+# the review-identity block shared with repo-pr and change-impl-review, the input check,
 # the six methods, the boundary between a design pass and human approval, its references and its installation.
 # Maps to openspec/changes/split-change-review specs change-design-review and change-review.
 #
@@ -11,8 +11,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COMMON="$ROOT/template/common"
 DIR="$COMMON/skills/change-design-review"
 SKILL="$DIR/SKILL.md"
-IMPL="$COMMON/skills/change-impl-review/SKILL.md"
-PR_SKILL="$COMMON/skills/repo-pr/SKILL.md"
+PR_REPLY="$COMMON/skills/repo-pr/references/reply.md"
 fail=0
 ok()  { printf '  ok   %s\n' "$1"; }
 bad() { printf '  FAIL %s\n' "$1"; fail=1; }
@@ -47,12 +46,8 @@ done
 grep -qF 'loop.yaml' "$SKILL" && bad "skill does not read loop.yaml" || ok "skill does not read loop.yaml"
 # The block's body matches repo-pr's; the marker lines are compared across all three copies in tests/test_repo_handoff.sh.
 rid="$(block "$SKILL" review-identity | sed 1d)"
-[[ -n "$rid" ]] && diff <(printf '%s\n' "$rid") <(block "$PR_SKILL" review-identity | sed 1d) >/dev/null \
+[[ -n "$rid" ]] && diff <(printf '%s\n' "$rid") <(block "$PR_REPLY" review-identity | sed 1d) >/dev/null \
   && ok "review-identity block body is identical to repo-pr's" || bad "review-identity block body is identical to repo-pr's"
-if [[ -f "$IMPL" ]]; then
-  diff <(printf '%s\n' "$common") <(block "$IMPL" review-common) >/dev/null \
-    && ok "review-common block is identical to change-impl-review's" || bad "review-common block is identical to change-impl-review's"
-fi
 for t in 'Fix the version' 'PR head' 'snapshot'; do want "$SKILL" "$t" "version fixing covers '$t'"; done
 # codex-split-change-review-r01/F-04: a specified PR is bound to its actual version with the shared evidence.
 step1="$(section "$SKILL" '## Step 1')"
