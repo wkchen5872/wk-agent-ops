@@ -1378,8 +1378,8 @@ for layout in source-root source-sibling top-overlap external corresponding; do
   esac
   mkdir -p "$(dirname "$TG/$link")"
   ln -s "$link_target" "$TG/$link"
-  resolved_rules="$(cd "$TG/$link" && pwd -P)"
-  source_rules="$(cd "$TG/.claude/rules" && pwd -P)"
+  resolved_rules="$(cd -P -- "$TG/$link" && printf '%q' "$PWD")"
+  source_rules="$(cd -P -- "$TG/.claude/rules" && printf '%q' "$PWD")"
   for pass in first second; do
     case "$layout" in
       external|corresponding)
@@ -1399,6 +1399,57 @@ for layout in source-root source-sibling top-overlap external corresponding; do
         ;;
     esac
     [[ "$(readlink "$TG/$link")" == "$link_target" ]] && diff -r "$TG/../source-before" "$TG/.claude/rules" >/dev/null \
+      && ok "$pass install preserves $layout symlink and complete source rules tree" \
+      || bad "$pass install preserves $layout symlink and complete source rules tree"
+  done
+done
+
+for layout in case-alias trailing-newline prefix-external; do
+  TG="$(new_target)"
+  src="$TG/.claude/rules"
+  mkdir -p "$TG/.claude" "$TG/.agents/rules/team"
+  if [[ "$layout" == case-alias ]]; then
+    mkdir "$src"
+    if [[ ! "$src" -ef "$TG/.claude/RULES" ]]; then
+      echo "  skip case-alias fixture on a case-sensitive volume"
+      continue
+    fi
+    link_target=../../../.claude/RULES/another
+  else
+    source_target="$TG/../external rules"
+    if [[ "$layout" == trailing-newline ]]; then
+      source_target+=$'\n'
+      link_target="$source_target/another"
+    else
+      link_target="$source_target mirror"
+      mkdir "$link_target"
+    fi
+    mkdir "$source_target"
+    ln -s "$source_target" "$src"
+  fi
+  mkdir -p "$src/team/level2" "$src/another"
+  cp "$COMMON"/.claude/rules/*.md "$src/"
+  printf 'source team rule\n' > "$src/team/level2/sample.md"
+  printf 'source sibling rule\n' > "$src/another/sample.md"
+  cp -R "$src/" "$TG/../source-before"
+
+  link=.agents/rules/team/level2
+  ln -s "$link_target" "$TG/$link"
+  resolved_rules="$(cd -P -- "$TG/$link" && printf '%q' "$PWD")"
+  overlap_root="$(cd -P -- "$TG/$link" && cd -P .. && printf '%q' "$PWD")"
+  for pass in first second; do
+    if [[ "$layout" == prefix-external ]]; then
+      run_install "$TG" && cmp -s "$src/team/level2/sample.md" "$TG/$link/sample.md" \
+        && ok "$pass install mirrors independent path with the same prefix" \
+        || bad "$pass install mirrors independent path with the same prefix"
+    elif run_install "$TG"; then
+      bad "$pass install rejects $layout mirror overlap"
+    elif log_of "$TG" | grep -F "$link" | grep -qF "$resolved_rules and overlaps source rules tree $overlap_root."; then
+      ok "$pass install reports destination and source for $layout mirror overlap"
+    else
+      bad "$pass install reports destination and source for $layout mirror overlap"
+    fi
+    [[ "$(readlink "$TG/$link")" == "$link_target" ]] && diff -r "$TG/../source-before" "$src/" >/dev/null \
       && ok "$pass install preserves $layout symlink and complete source rules tree" \
       || bad "$pass install preserves $layout symlink and complete source rules tree"
   done

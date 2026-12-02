@@ -113,25 +113,31 @@ sync_dir() {
   rsync -a --itemize-changes "$src/" "$dst/"
 }
 
+check_rules_destination() (
+  local dst="$1" source_root="$2" destination_dir
+  if [[ -d "$dst" ]]; then
+    cd -P -- "$dst" || return
+    destination_dir="$PWD"
+  else
+    cd -P -- "${dst%/*}" || return
+    destination_dir="${PWD%/}/${dst##*/}"
+  fi
+  # Compare directory identities so case aliases and separators in names do not affect the check.
+  while [[ ! . -ef "$source_root" ]]; do
+    [[ . -ef .. ]] && return 0
+    cd -P .. || return
+  done
+  printf '❌ Rules destination %q resolves to %q and overlaps source rules tree %q.\n' \
+    "$dst" "$destination_dir" "$PWD" >&2
+  return 1
+)
+
 sync_rules() (
-  local src="$1" dst="$2" entry source_root="${4:-}" destination_dir
+  local src="$1" dst="$2" entry source_root="${4:-$1}"
   local entries=()
   [[ -d "$src" ]] || return 0
   [[ "$src" -ef "$dst" ]] && return 0
-  # A destination symlink can point into a different branch of the original source.
-  if [[ -z "$source_root" ]]; then
-    source_root="$(cd "$src" && pwd -P)" || return
-  fi
-  if [[ -d "$dst" ]]; then
-    destination_dir="$(cd "$dst" && pwd -P)" || return
-  else
-    destination_dir="$(cd "${dst%/*}" && pwd -P)" || return
-    destination_dir="${destination_dir%/}/${dst##*/}"
-  fi
-  if [[ "$destination_dir/" == "${source_root%/}/"* ]]; then
-    echo "❌ Rules destination $dst resolves to $destination_dir and overlaps source rules tree $source_root." >&2
-    return 1
-  fi
+  check_rules_destination "$dst" "$source_root" || return
   mkdir -p "$dst" || return
   shopt -s dotglob nullglob
   for entry in "$src"/*; do
