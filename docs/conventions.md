@@ -1,14 +1,14 @@
 ---
 type: Reference
 title: wk-agent-ops Coding Conventions
-description: Bash, installer, hook, and workflow implementation conventions.
-tags: [conventions, bash, hooks, installers]
-timestamp: 2026-08-01T00:00:00+08:00
+description: Conventions for Bash, installers, hooks, workflows, and skill design and testing.
+tags: [conventions, bash, hooks, installers, skills]
+generated: { by: codex/GPT-6, at: 2026-12-03T06:29:16+08:00 }
 ---
 
 # 📝 wk-agent-ops Coding Conventions
 
-*This file defines the "Muscle Memory" for AI agents working in this repo. These conventions apply to bash scripts, install logic, hooks, and workflow tooling.*
+These conventions apply to this repository's Bash scripts, installers, hooks, workflows, and skills.
 
 ---
 
@@ -132,7 +132,32 @@ Error messages go to **stderr** (`>&2`); status/progress goes to **stdout**.
 
 ---
 
-## 7. Skill Tests
+## 7. Skill Design and Tests
+
+Use these rules when creating or updating skills maintained here, including project skills in
+`template/common/skills/` and user-level skills in `template/user/`.
+
+1. **Describe when to use the skill.** In `description`, name the request it handles and the
+   result it produces. When two skills serve similar requests, give the distinction that lets
+   the agent choose, such as reviewing a plan before implementation or checking the finished work.
+2. **Keep the common path easy to follow.** Put the inputs, usual steps, necessary stop conditions,
+   and expected output in `SKILL.md`. Link a longer procedure where the agent decides whether it
+   applies, and state when to read it. For example, chat-only review can skip PR publication
+   instructions. Keep short exceptions beside their step. A simple skill can fit in one file.
+3. **Give each instruction a reason.** Add a rule when a user requirement, known tool limitation,
+   or observed failure changes what the agent should do. Put a gotcha at the decision it affects
+   and say what to do when it occurs.
+4. **Choose the form that fits the work.** Use a template for a fixed output format. Reuse a
+   script for repeatable, error-prone operations. Describe the evidence the agent needs for
+   judgment calls. When one step depends on another, state which result allows it to proceed.
+5. **Verify the scenario that changed.** For a trigger change, check which skill a representative
+   request selects. For conditional loading, check which files the agent reads on the common path.
+   For delivery, inspect the actual destination and output. Use the verification methods below.
+
+When reviewing an edit, ask which request needs the new instruction, what extra material a
+routine run will read, and which observable result shows the change works.
+
+### Verification
 
 A skill holds three kinds of content. Each is verified its own way:
 

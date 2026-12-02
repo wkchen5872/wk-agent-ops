@@ -323,13 +323,15 @@ no-regression 或關鍵模組 threshold。完整流程與 migration 見
 
 ## Skill 開發指南
 
+新增或修改本 repo 維護的 Skill 時，請依[Skill 設計與驗收規範](docs/conventions.md#7-skill-design-and-tests)確認觸發條件、常見執行路徑，以及本次變更如何驗收。
+
 ### Skill 檔案結構
 
 ```markdown
 ---
 name: <skill-name>
 description: >
-  一句話說明此 skill 的用途
+  說明使用者在什麼情境需要這個 Skill，以及它會完成什麼任務。
 license: MIT
 compatibility: Required tools/CLI (e.g., git, openspec)
 metadata:
