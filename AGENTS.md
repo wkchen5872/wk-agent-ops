@@ -125,7 +125,7 @@ bash scripts/skills/install.sh --target <project-path>
 - 複製 `template/common/.codex/agents/` → `.codex/agents/`
 - Mirror `.claude/rules/` → `.agents/rules/`
 - 更新 managed `docs/agent-protocol.md`
-- 移除未修改的舊版 `scripts/github/check-identity.sh`
+- 清理舊版 agent、rule、mutation／entropy 項目及未修改的 `scripts/github/check-identity.sh` 時，若路徑任一層為 symlink，或目標仍為保留 symlink 所需，保留該項及其指向內容並回報
 - 移除兩個 Skill（`openspec-commit`、`git-commit-writer`）未修改的舊 `references/acceptance-cases.md` 副本；改過的副本與 symlink 保留並回報
 - 移除改名前的 `github-issue`／`github-pr` skill 目錄、`github-*-agent`，以及拆分前的 `change-review`
   skill 目錄（含舊 `references/acceptance-cases.md`）中，與同一路徑出貨版本（內容與執行權限）相符的副本

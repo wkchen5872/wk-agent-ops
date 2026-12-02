@@ -699,7 +699,8 @@ log_of "$T" | grep -q "removed retired $LEGACY" \
 T="$(new_target)"; mkdir -p "$T/scripts/github"
 git -C "$ROOT" show "$LEGACY_REV:template/common/$LEGACY" > "$T/$LEGACY"
 run_install "$T"
-[[ ! -d "$T/scripts/github" ]] && ok "a directory left empty by the removal is removed" || bad "a directory left empty by the removal is removed"
+[[ ! -e "$T/scripts/github" && ! -e "$T/scripts" ]] \
+  && ok "both empty identity script parents are removed" || bad "both empty identity script parents are removed"
 
 # A modified or unknown copy cannot be removed safely: keep it and report it.
 T="$(new_target)"; mkdir -p "$T/scripts/github"
@@ -710,6 +711,142 @@ run_install "$T"
   && ok "modified legacy script is left byte-identical" || bad "modified legacy script is left byte-identical"
 log_of "$T" | grep -q "left $LEGACY in place" \
   && ok "kept legacy script is reported as no longer used" || bad "kept legacy script is reported as no longer used"
+
+echo "3.1 retired identity symlinks"
+git -C "$ROOT" show "$LEGACY_REV:template/common/$LEGACY" > "$TMPROOT/identity-shipped" || exit 1
+for identity_link in scripts scripts/github "$LEGACY"; do
+  T="$(new_target)"
+  identity_outside="$T/../identity-outside"
+  mkdir -p "$(dirname "$T/$identity_link")" "$identity_outside/scripts/github"
+  cp "$TMPROOT/identity-shipped" "$identity_outside/$LEGACY"
+  ln -s "$identity_outside/$identity_link" "$T/$identity_link"
+  run_install "$T" || bad "installer succeeds with identity symlink at $identity_link"
+  [[ "$(readlink "$T/$identity_link")" == "$identity_outside/$identity_link" ]] \
+    && ok "identity symlink at $identity_link keeps its target" || bad "identity symlink at $identity_link keeps its target"
+  cmp -s "$TMPROOT/identity-shipped" "$identity_outside/$LEGACY" \
+    && ok "identity symlink at $identity_link preserves destination bytes" || bad "identity symlink at $identity_link preserves destination bytes"
+  grep -Fq "left $LEGACY in place: $identity_link is a symlink" "$T/../install.log" \
+    && ok "identity symlink at $identity_link is reported" || bad "identity symlink at $identity_link is reported"
+done
+
+echo "F-01 referenced identity cleanup paths"
+identity_link=.claude/agents/git-commit-writer.md
+identity_case_alias=scripts/github/CHECK-IDENTITY.SH
+for identity_referent in "$LEGACY" scripts/github "$identity_case_alias"; do
+  T="$(new_target)"
+  mkdir -p "$T/scripts/github" "$T/.claude/agents"
+  cp "$TMPROOT/identity-shipped" "$T/$LEGACY"
+  chmod +x "$T/$LEGACY"
+  if [[ "$identity_referent" == "$identity_case_alias" && ! "$T/$LEGACY" -ef "$T/$identity_case_alias" ]]; then
+    echo "  skip identity case alias on a case-sensitive volume"
+    continue
+  fi
+  ln -s "../../$identity_referent" "$T/$identity_link"
+  run_install "$T" || bad "installer succeeds with a symlink to $identity_referent"
+  [[ "$(readlink "$T/$identity_link")" == "../../$identity_referent" ]] \
+    && ok "symlink to $identity_referent keeps its exact destination" \
+    || bad "symlink to $identity_referent keeps its exact destination"
+  if [[ "$identity_referent" != scripts/github ]]; then
+    identity_cleanup="$LEGACY"
+    cmp -s "$TMPROOT/identity-shipped" "$T/$identity_link" \
+      && ok "symlink to $identity_referent keeps the shipped identity bytes" \
+      || bad "symlink to $identity_referent keeps the shipped identity bytes"
+  else
+    identity_cleanup="$identity_referent"
+    [[ -d "$T/$identity_link" && -d "$T/scripts/github" && ! -L "$T/scripts/github" ]] \
+      && ok "referenced scripts/github directory survives" || bad "referenced scripts/github directory survives"
+    [[ ! -e "$T/$LEGACY" && ! -L "$T/$LEGACY" ]] \
+      && ok "ordinary identity script inside the referenced directory is removed" \
+      || bad "ordinary identity script inside the referenced directory is removed"
+  fi
+  want "$T/../install.log" "left $identity_cleanup in place: it is needed by symlink $identity_link." \
+    "warning identifies $identity_cleanup and $identity_link for $identity_referent"
+done
+
+echo "r03/F-03 hardlinked cleanup paths"
+T="$(new_target)" || exit 1
+hardlink_kept=.claude/agents/local-note
+hardlink_destination=local-note
+hardlink_cleanup=(.claude/agents/doc-updater.md .agents/rules/openspec-commits.md "$LEGACY" openspec/.entropy-state)
+mkdir -p "$T/.claude/agents" "$T/.agents/rules" "$T/scripts/github" "$T/openspec" \
+  && cp "$TMPROOT/identity-shipped" "$T/$hardlink_kept" \
+  && ln -s "$hardlink_destination" "$T/$identity_link" || exit 1
+for hardlink_path in "${hardlink_cleanup[@]}"; do
+  ln "$T/$hardlink_kept" "$T/$hardlink_path" || exit 1
+done
+run_install "$T" && ok "installer succeeds with hardlinked cleanup paths" \
+  || bad "installer succeeds with hardlinked cleanup paths"
+for hardlink_path in "${hardlink_cleanup[@]}"; do
+  [[ ! -e "$T/$hardlink_path" && ! -L "$T/$hardlink_path" ]] \
+    && ok "hardlinked cleanup path $hardlink_path is removed" \
+    || bad "hardlinked cleanup path $hardlink_path is removed"
+done
+[[ "$(readlink "$T/$identity_link")" == "$hardlink_destination" ]] \
+  && ok "symlink to the kept hardlink name keeps its exact destination" \
+  || bad "symlink to the kept hardlink name keeps its exact destination"
+cmp -s "$TMPROOT/identity-shipped" "$T/$identity_link" \
+  && ok "symlink to the kept hardlink name keeps the shipped bytes" \
+  || bad "symlink to the kept hardlink name keeps the shipped bytes"
+deny "$T/../install.log" "it is needed by symlink" "no dependency warning for distinct hardlink names"
+
+echo "r04/F-01 Unicode aliases of cleanup paths"
+printf 'retired fixture\n' > "$TMPROOT/unicode-payload" || exit 1
+# Columns: locale, cleanup path, alias basename, optional same-parent hardlink role.
+while IFS='|' read -r case_locale cleanup alias_name hardlink_role; do
+  case_name="r04/F-01 $case_locale $cleanup via $alias_name${hardlink_role:+ ($hardlink_role hardlink)}"
+  if [[ "$case_locale" != C && "$(LC_ALL="$case_locale" locale charmap 2>/dev/null)" != UTF-8 ]]; then
+    printf '  skip %s (locale unavailable)\n' "$case_name"
+    continue
+  fi
+
+  T="$(new_target)" || exit 1
+  parent="${cleanup%/*}"
+  fixture="$TMPROOT/unicode-payload"
+  [[ "$cleanup" != "$LEGACY" ]] || fixture="$TMPROOT/identity-shipped"
+  mkdir -p "$T/$parent" "$T/${identity_link%/*}" && cp "$fixture" "$T/$cleanup" || exit 1
+  referent="$cleanup"
+  if [[ -n "$hardlink_role" ]]; then
+    sibling="$parent/local-notes.sh"
+    ln "$T/$cleanup" "$T/$sibling" || exit 1
+    [[ "$hardlink_role" != referent ]] || referent="$sibling"
+  fi
+  if [[ ! "$T/$referent" -ef "$T/$parent/$alias_name" ]]; then
+    printf '  skip %s (alias unavailable on fixture volume)\n' "$case_name"
+    continue
+  fi
+  destination="../../$parent/$alias_name"
+  ln -s "$destination" "$T/$identity_link" || exit 1
+
+  LC_ALL="$case_locale" run_install "$T" && ok "$case_name installer succeeds" \
+    || bad "$case_name installer succeeds"
+  cmp -s <(printf '%s\n' "$destination") <(readlink "$T/$identity_link") \
+    && ok "$case_name keeps the exact link target" || bad "$case_name keeps the exact link target"
+  cmp -s "$fixture" "$T/$identity_link" \
+    && ok "$case_name keeps the linked bytes" || bad "$case_name keeps the linked bytes"
+  if [[ "$hardlink_role" == referent ]]; then
+    [[ ! -e "$T/$cleanup" && ! -L "$T/$cleanup" ]] \
+      && ok "$case_name removes the separate cleanup name" || bad "$case_name removes the separate cleanup name"
+    deny "$T/../install.log" "left $cleanup in place: it is needed by symlink" "$case_name has no dependency warning"
+  else
+    cmp -s "$fixture" "$T/$cleanup" \
+      && ok "$case_name keeps the cleanup entry" || bad "$case_name keeps the cleanup entry"
+    if [[ "$hardlink_role" == sibling ]]; then
+      [[ "$T/$cleanup" -ef "$T/$sibling" ]] \
+        && ok "$case_name preserves the distinct hardlink" || bad "$case_name preserves the distinct hardlink"
+    fi
+    want "$T/../install.log" "left $cleanup in place: it is needed by symlink $identity_link." \
+      "$case_name warning names $cleanup and $identity_link"
+  fi
+done <<'UNICODE_ALIAS_CASES'
+C|scripts/github/check-identity.sh|checK-identity.sh|
+C|scripts/github/check-identity.sh|check-identity.ſh|
+en_US.UTF-8|scripts/github/check-identity.sh|check-identity.ſh|
+C|.claude/rules/openspec-commits.md|openspec-commitſ.md|
+C|.agents/rules/openspec-commits.md|openspec-commitſ.md|
+C|openspec/.entropy-state|.entropy-ſtate|
+C|scripts/github/check-identity.sh|check-identity.ſh|sibling
+C|scripts/github/check-identity.sh|local-noteſ.sh|referent
+UNICODE_ALIAS_CASES
 
 for skill in repo-issue repo-pr; do
   T="$(new_target)"; run_install "$T"

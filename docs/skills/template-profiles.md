@@ -103,6 +103,7 @@ bash /path/to/wk-agent-ops/scripts/skills/install.sh --target /path/to/project p
 舊版 GitHub 協作 Rule、整合指南與 SVG 已退役。Installer 逐檔核對原路徑、內容與執行位，移除相符的出貨副本。
 自訂的退役檔與經過 symlink 的退役檔會保留，兩處 provider Rule 各自核對。
 若退役候選檔被另一個退役候選路徑經由 symlink 指向，installer 會保留兩個路徑並回報。目錄連結與逐檔連結皆適用。
+這項保護也適用於舊版 agent、`openspec-commits.md`、`mutation-setup`、`mutation-check`、`entropy-check`、`openspec/.entropy-state` 與 `scripts/github/check-identity.sh` 的清理；從目標根目錄到清理目標任一層為 symlink 時，installer 會保留連結及其指向內容。
 現行 Rule 仍會更新到各 provider 的規則目錄，包含 symlink 指向的目錄。同步與鏡像會保留既有目的目錄和子目錄的模式、擁有者及群組。遇到無法更新的位置時，installer 會回報該路徑並停止。
 若目的路徑經解析後落在原始來源規則樹內，installer 會回報重疊位置並停止。同一層的來源與目的已是同一實體目錄時，該層無需同步。
 

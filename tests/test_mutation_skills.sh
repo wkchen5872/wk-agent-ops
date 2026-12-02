@@ -178,5 +178,37 @@ for provider in .claude .agents; do
   [[ -d "$target/$provider/skills/user-skill" ]] && ok "$provider preserves user skill" || bad "$provider preserves user skill"
 done
 
+target="$(new_target)"
+kept="$SCRATCH/kept"
+mkdir -p "$target/.claude" "$target/.agents/skills/mutation-check" "$target/openspec" \
+  "$kept/skills/mutation-setup" "$kept/skills/mutation-check" "$kept/setup"
+ln -s "$kept/skills" "$target/.claude/skills"
+ln -s "$kept/setup" "$target/.agents/skills/mutation-setup"
+printf 'claude-setup\n' > "$kept/skills/mutation-setup/SKILL.md"
+printf 'claude-check\n' > "$kept/skills/mutation-check/SKILL.md"
+printf 'agents-setup\n' > "$kept/setup/SKILL.md"
+printf 'equivalent: manually reviewed\n' > "$target/.mutation-state"
+printf 'deferred: next run\n' > "$target/openspec/.mutation-state"
+output="$SCRATCH/linked-cleanup.out"
+run_with_fake_npx "$target" "$output" node \
+  && ok "mutation install with linked legacy paths succeeds" || bad "mutation install with linked legacy paths succeeds"
+contains "$output" 'left .claude/skills/mutation-setup in place: .claude/skills is a symlink' "reports ancestor of mutation-setup"
+contains "$output" 'left .claude/skills/mutation-check in place: .claude/skills is a symlink' "reports ancestor of mutation-check"
+contains "$output" 'left .agents/skills/mutation-setup in place: .agents/skills/mutation-setup is a symlink' "reports linked mutation-setup"
+if [[ "$(readlink "$target/.claude/skills")" == "$kept/skills" \
+  && "$(readlink "$target/.agents/skills/mutation-setup")" == "$kept/setup" \
+  && "$(cat "$kept/skills/mutation-setup/SKILL.md")" == "claude-setup" \
+  && "$(cat "$kept/skills/mutation-check/SKILL.md")" == "claude-check" \
+  && "$(cat "$kept/setup/SKILL.md")" == "agents-setup" ]]; then
+  ok "mutation links and their contents are retained"
+else
+  bad "mutation links and their contents are retained"
+fi
+[[ ! -e "$target/.agents/skills/mutation-check" ]] \
+  && ok "ordinary mutation-check still retires" || bad "ordinary mutation-check still retires"
+[[ "$(cat "$target/.mutation-state")" == "equivalent: manually reviewed" \
+  && "$(cat "$target/openspec/.mutation-state")" == "deferred: next run" ]] \
+  && ok "manual mutation decisions remain readable" || bad "manual mutation decisions remain readable"
+
 printf '\n'
 [[ $fail -eq 0 ]] && { printf 'PASS\n'; exit 0; } || { printf 'FAIL\n'; exit 1; }

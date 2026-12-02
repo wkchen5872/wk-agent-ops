@@ -45,8 +45,8 @@ printf 'legacy\n' > "$T/.codex/agents/doc-updater.toml"
 printf 'keep-custom\n' > "$T/.claude/agents/custom-agent.md"
 printf 'keep-custom\n' > "$T/.codex/agents/custom-agent.toml"
 printf 'keep-me\nopenspec/.entropy-state\n' > "$T/.gitignore"
-PATH="$FAKE_NPX_DIR:$PATH" bash "$ROOT/scripts/skills/install.sh" --target "$T" python >/dev/null 2>&1
-PATH="$FAKE_NPX_DIR:$PATH" bash "$ROOT/scripts/skills/install.sh" --target "$T" python >/dev/null 2>&1
+PATH="$FAKE_NPX_DIR:$PATH" bash "$ROOT/scripts/skills/install.sh" --target "$T" python > "$FAKE_NPX_DIR/first.log" 2>&1 \
+  && ok "first install succeeds" || bad "first install succeeds"
 [[ -n "$(ls -A "$T/.agents/workflows" 2>/dev/null)" ]] && ok ".agents/workflows populated" || bad ".agents/workflows populated"
 [[ -n "$(ls -A "$T/.agents/rules" 2>/dev/null)" ]]     && ok ".agents/rules populated"     || bad ".agents/rules populated"
 cmp -s "$CLAUDE_ENTRYPOINT" "$T/.claude/commands/opsx/commit.md" \
@@ -126,7 +126,232 @@ if git -C "$T" check-ignore -q --no-index -- 'work-items/WI-20260101-x/README.md
 else
   bad "records effectively ignored and convention trackable"
 fi
+PATH="$FAKE_NPX_DIR:$PATH" bash "$ROOT/scripts/skills/install.sh" --target "$T" python > "$FAKE_NPX_DIR/second.log" 2>&1 \
+  && ok "second install succeeds" || bad "second install succeeds"
+if ! grep -Fq 'removed retired ' "$FAKE_NPX_DIR/second.log" \
+  && [[ "$(cat "$T/.claude/agents/custom-agent.md")" == "keep-custom" \
+    && "$(cat "$T/.codex/agents/custom-agent.toml")" == "keep-custom" \
+    && "$(cat "$T/.codex/config.toml")" == "user-setting = true" ]]; then
+  ok "second install has no further retirements and keeps custom content"
+else
+  bad "second install has no further retirements and keeps custom content"
+fi
 rm -rf "$T"
+
+T="$FAKE_NPX_DIR/linked-retirements"
+kept="$FAKE_NPX_DIR/kept"
+mkdir -p "$T/.claude/agents" "$T/.claude/rules" "$T/.agents/rules" "$T/.agents/skills/entropy-check" \
+  "$T/.codex" "$T/openspec" "$kept/codex" "$kept/skills/entropy-check"
+git -C "$T" init -q
+printf 'keep-agent\n' > "$kept/agent.md"
+printf 'keep-codex\n' > "$kept/codex/git-commit-writer.toml"
+printf 'keep-doc-updater\n' > "$kept/codex/doc-updater.toml"
+printf 'keep-rule\n' > "$kept/rule.md"
+printf 'keep-entropy\n' > "$kept/skills/entropy-check/SKILL.md"
+ln -s "$kept/agent.md" "$T/.claude/agents/git-commit-writer.md"
+ln -s "$kept/codex" "$T/.codex/agents"
+ln -s "$kept/rule.md" "$T/.claude/rules/openspec-commits.md"
+ln -s "$kept/rule.md" "$T/.agents/rules/openspec-commits.md"
+ln -s "$kept/skills" "$T/.claude/skills"
+ln -s "$kept/missing" "$T/openspec/.entropy-state"
+touch "$T/.claude/agents/doc-updater.md"
+linked_log="$FAKE_NPX_DIR/linked.log"
+bash "$ROOT/scripts/skills/install.sh" --target "$T" > "$linked_log" 2>&1 \
+  && ok "install with linked legacy paths succeeds" || bad "install with linked legacy paths succeeds"
+for pair in \
+  '.claude/agents/git-commit-writer.md agent.md' '.codex/agents codex' \
+  '.claude/rules/openspec-commits.md rule.md' '.agents/rules/openspec-commits.md rule.md' \
+  '.claude/skills skills' 'openspec/.entropy-state missing'; do
+  rel="${pair% *}"
+  [[ "$(readlink "$T/$rel")" == "$kept/${pair##* }" ]] \
+    && ok "$rel keeps its link target" || bad "$rel keeps its link target"
+done
+for pair in \
+  '.claude/agents/git-commit-writer.md .claude/agents/git-commit-writer.md' \
+  '.codex/agents/git-commit-writer.toml .codex/agents' '.codex/agents/doc-updater.toml .codex/agents' \
+  '.claude/rules/openspec-commits.md .claude/rules/openspec-commits.md' \
+  '.agents/rules/openspec-commits.md .agents/rules/openspec-commits.md' \
+  '.claude/skills/entropy-check .claude/skills' 'openspec/.entropy-state openspec/.entropy-state'; do
+  rel="${pair% *}"
+  grep -Fq "left $rel in place: ${pair##* } is a symlink" "$linked_log" \
+    && ok "$rel reports its protection" || bad "$rel reports its protection"
+done
+if [[ "$(cat "$kept/agent.md")" == "keep-agent" \
+  && "$(cat "$kept/codex/git-commit-writer.toml")" == "keep-codex" \
+  && "$(cat "$kept/codex/doc-updater.toml")" == "keep-doc-updater" \
+  && "$(cat "$kept/rule.md")" == "keep-rule" \
+  && "$(cat "$kept/skills/entropy-check/SKILL.md")" == "keep-entropy" ]]; then
+  ok "linked agent, rule and entropy content is retained"
+else
+  bad "linked agent, rule and entropy content is retained"
+fi
+[[ ! -e "$T/.claude/agents/doc-updater.md" && ! -e "$T/.agents/skills/entropy-check" ]] \
+  && ok "ordinary agent and entropy paths still retire in a mixed install" \
+  || bad "ordinary agent and entropy paths still retire in a mixed install"
+
+T="$FAKE_NPX_DIR/referenced-retirements"
+mkdir -p "$T/.claude/agents" "$T/.claude/skills/entropy-check" "$T/.claude/skills/mutation-check" \
+  "$T/.codex/agents" "$T/.agents/skills/entropy-check" "$T/.agents/skills/mutation-check" "$T/openspec"
+git -C "$T" init -q
+printf 'agent-content\n' > "$T/.claude/agents/doc-updater.md"
+printf 'entropy-content\n' > "$T/.claude/skills/entropy-check/notes"
+printf 'mutation-content\n' > "$T/.claude/skills/mutation-check/notes"
+ln -s doc-updater.md "$T/.claude/agents/git-commit-writer.md"
+ln -s ../.claude/skills/entropy-check/notes "$T/openspec/.entropy-state"
+ln -s ../../openspec/mutation-reference "$T/.agents/skills/mutation-setup"
+ln -s "$T/.claude//skills/mutation-check/notes" "$T/openspec/mutation-reference"
+touch "$T/.codex/agents/doc-updater.toml"
+reference_log="$FAKE_NPX_DIR/referenced.log"
+bash "$ROOT/scripts/skills/install.sh" --target "$T" > "$reference_log" 2>&1 \
+  && ok "install with referenced retirement targets succeeds" || bad "install with referenced retirement targets succeeds"
+for reference in \
+  '.claude/agents/git-commit-writer.md doc-updater.md agent-content .claude/agents/doc-updater.md' \
+  'openspec/.entropy-state ../.claude/skills/entropy-check/notes entropy-content .claude/skills/entropy-check' \
+  '.agents/skills/mutation-setup ../../openspec/mutation-reference mutation-content .claude/skills/mutation-check'; do
+  read -r link destination content cleanup <<< "$reference"
+  if [[ "$(readlink "$T/$link")" == "$destination" && "$(cat "$T/$link")" == "$content" ]]; then
+    ok "$link keeps its destination and content"
+  else
+    bad "$link keeps its destination and content"
+  fi
+  grep -Fq "left $cleanup in place: it is needed by symlink $link." "$reference_log" \
+    && ok "$cleanup reports the referring symlink" || bad "$cleanup reports the referring symlink"
+done
+[[ ! -e "$T/.codex/agents/doc-updater.toml" && ! -e "$T/.agents/skills/entropy-check" \
+  && ! -e "$T/.agents/skills/mutation-check" ]] \
+  && ok "unrelated retirements still complete" || bad "unrelated retirements still complete"
+
+old_rule=rules/openspec-commits.md
+old_entropy=skills/entropy-check
+for transition in added replaced; do
+  T="$FAKE_NPX_DIR/mirror-$transition"
+  mkdir -p "$T/.claude/rules" "$T/.agents/rules" "$T/.claude/$old_entropy" "$T/.agents/$old_entropy"
+  git -C "$T" init -q
+  printf 'claude-notes\n' > "$T/.claude/$old_entropy/notes"
+  printf 'agents-notes\n' > "$T/.agents/$old_entropy/notes"
+  if [[ "$transition" == added ]]; then
+    ln -s "../$old_entropy/notes" "$T/.claude/$old_rule"
+  else
+    printf 'ordinary rule\n' > "$T/.claude/$old_rule"
+    ln -s "../$old_entropy/notes" "$T/.agents/$old_rule"
+  fi
+  mirror_log="$FAKE_NPX_DIR/mirror-$transition.log"
+  bash "$ROOT/scripts/skills/install.sh" --target "$T" > "$mirror_log" 2>&1 \
+    && ok "install with $transition mirror link succeeds" || bad "install with $transition mirror link succeeds"
+  mirror_warning="left .agents/$old_entropy in place: it is needed by symlink .agents/$old_rule."
+  if [[ "$transition" == added ]]; then
+    if [[ "$(readlink "$T/.agents/$old_rule")" == "../$old_entropy/notes" \
+      && "$(cat "$T/.agents/$old_rule")" == agents-notes && "$(cat "$T/.claude/$old_rule")" == claude-notes ]]; then
+      ok "mirrored rule link and both references survive"
+    else
+      bad "mirrored rule link and both references survive"
+    fi
+    grep -Fq "$mirror_warning" "$mirror_log" \
+      && ok "added mirror link is reported as an entropy dependency" || bad "added mirror link is reported as an entropy dependency"
+  else
+    [[ ! -e "$T/.agents/$old_entropy" && ! -L "$T/.agents/$old_rule" && ! -e "$T/.agents/$old_rule" ]] \
+      && ok "replaced mirror link no longer prevents entropy cleanup" || bad "replaced mirror link no longer prevents entropy cleanup"
+    if grep -Fq "$mirror_warning" "$mirror_log"; then bad "replaced mirror link still reported as a dependency"; fi
+  fi
+done
+
+mutation_link=.agents/skills/mutation-setup
+mutation_dependency=.claude/skills/mutation-check
+mutation_warning="left $mutation_dependency in place: it is needed by symlink $mutation_link."
+for kind in plain trailing-newline; do
+  relay=relay
+  if [[ "$kind" == trailing-newline ]]; then relay+=$'\n'; fi
+  T="$FAKE_NPX_DIR/mutation-$kind"
+  mkdir -p "$T/.agents/skills" "$T/$mutation_dependency" "$T/openspec"
+  git -C "$T" init -q
+  printf 'mutation notes\n' > "$T/$mutation_dependency/notes"
+  ln -s "../../openspec/$relay" "$T/$mutation_link"
+  ln -s "../$mutation_dependency/notes" "$T/openspec/$relay"
+  newline_log="$FAKE_NPX_DIR/mutation-$kind.log"
+  bash "$ROOT/scripts/skills/install.sh" --target "$T" > "$newline_log" 2>&1 \
+    && ok "$kind link install succeeds" || bad "$kind link install succeeds"
+  if [[ "$(readlink -n "$T/$mutation_link" && printf '.')" == "../../openspec/$relay." \
+    && "$(readlink -n "$T/openspec/$relay")" == "../$mutation_dependency/notes" \
+    && "$(cat "$T/$mutation_link")" == 'mutation notes' ]]; then
+    ok "$kind link keeps exact target and content"
+  else
+    bad "$kind link keeps exact target and content"
+  fi
+  grep -Fq "$mutation_warning" "$newline_log" \
+    && ok "$kind link is reported as a mutation dependency" || bad "$kind link is reported as a mutation dependency"
+done
+
+FAIL_READLINK_DIR="$FAKE_NPX_DIR/readlink-failure"
+mkdir -p "$FAIL_READLINK_DIR"
+cat > "$FAIL_READLINK_DIR/readlink" <<'EOF'
+#!/usr/bin/env bash
+printf '%s' "$READLINK_PARTIAL"
+printf 'injected readlink failure\n' >&2
+exit 67
+EOF
+chmod +x "$FAIL_READLINK_DIR/readlink"
+T="$FAKE_NPX_DIR/mutation-plain"
+mkdir -p "$T/.claude/agents"
+touch "$T/.claude/agents/doc-updater.md"
+for partial in '' relay; do
+  READLINK_PARTIAL="$partial" PATH="$FAIL_READLINK_DIR:$PATH" \
+    bash "$ROOT/scripts/skills/install.sh" --target "$T" > "$FAKE_NPX_DIR/readlink-error.log" 2>&1
+  status=$?
+  if [[ "$status" -ne 0 && -f "$T/.claude/agents/doc-updater.md" && "$(cat "$T/$mutation_link")" == 'mutation notes' ]] \
+    && grep -Fq 'injected readlink failure' "$FAKE_NPX_DIR/readlink-error.log"; then
+    ok "readlink error stops cleanup with ${#partial} output bytes"
+  else
+    bad "readlink error stops cleanup with ${#partial} output bytes"
+  fi
+done
+
+# Leave one operand in place and fail while forwarding any other operands.
+FAIL_RM_DIR="$FAKE_NPX_DIR/remove-failure"
+mkdir -p "$FAIL_RM_DIR"
+cat > "$FAIL_RM_DIR/rm" <<'EOF'
+#!/usr/bin/env bash
+status=0
+args=()
+for arg in "$@"; do
+  if [[ "$arg" == "$LEGACY_TEST_FAIL_PATH" ]]; then
+    printf 'injected removal failure: %s\n' "$arg" >&2
+    status=1
+  else
+    args+=("$arg")
+  fi
+done
+"$LEGACY_TEST_REAL_RM" "${args[@]}" || status=$?
+exit "$status"
+EOF
+chmod +x "$FAIL_RM_DIR/rm"
+for batch in \
+  'agent .claude/agents/git-commit-writer.md .claude/agents/doc-updater.md' \
+  'rule .claude/rules/openspec-commits.md .agents/rules/openspec-commits.md' \
+  'entropy .claude/skills/entropy-check .agents/skills/entropy-check' \
+  'mutation .claude/skills/mutation-setup .claude/skills/mutation-check'; do
+  read -r label first later <<< "$batch"
+  T="$FAKE_NPX_DIR/failing-$label"
+  mkdir -p "$T/$(dirname "$first")" "$T/$(dirname "$later")"
+  git -C "$T" init -q
+  if [[ "$first" == */skills/* ]]; then
+    mkdir -p "$T/$first" "$T/$later"
+    touch "$T/$first/fixture" "$T/$later/fixture"
+  else
+    touch "$T/$first" "$T/$later"
+  fi
+  failed_path="$(cd "$T" && pwd -P)/$first"
+  failure_log="$FAKE_NPX_DIR/$label-failure.log"
+  LEGACY_TEST_FAIL_PATH="$failed_path" LEGACY_TEST_REAL_RM="$(command -v rm)" PATH="$FAIL_RM_DIR:$PATH" \
+    bash "$ROOT/scripts/skills/install.sh" --target "$T" > "$failure_log" 2>&1
+  status=$?
+  if [[ "$status" -eq 1 && -e "$T/$first" ]] && grep -Fq "injected removal failure: $failed_path" "$failure_log"; then
+    ok "$label batch reports and returns the removal failure"
+  else
+    bad "$label batch reports and returns the removal failure"
+  fi
+  [[ ! -e "$T/$later" ]] \
+    && ok "$label batch still removes a later ordinary path" || bad "$label batch still removes a later ordinary path"
+done
 
 # Linked worktrees use a .git file and share the repository hooks path.
 WT_REPO="$(mktemp -d)"
