@@ -72,6 +72,10 @@ class Harness:
         owns. Raises HandoffError when the worktree cannot be used."""
         return None
 
+    def branch_error(self, repo: str, branch: str) -> Optional[str]:
+        """Why an implementer of this harness cannot work on a checkout of branch; None when it can."""
+        return None
+
     def record_check(self, loop: KV, sec: str, rec: KV) -> Optional[str]:
         """How a record differs from the template section sec it answers to; None when it matches."""
         return None
@@ -142,6 +146,10 @@ class Pi(Harness):
     def prepare_worktree(self, t: RoleTemplate, worktree: str) -> Optional[str]:
         from . import pi
         return pi.prepare(t, worktree)
+
+    def branch_error(self, repo: str, branch: str) -> Optional[str]:
+        from . import pi
+        return pi.branch_error(repo, branch)
 
     def record_check(self, loop: KV, sec: str, rec: KV) -> Optional[str]:
         from . import pi
@@ -239,6 +247,17 @@ def parse_template(kv: KV, sec: str) -> RoleTemplate:
     if (sec.startswith("review") or sec.startswith("finish")) and t.worktree not in ("", "shared", "new"):
         raise HandoffError("%s worktree must be shared or new, got '%s'" % (sec, t.worktree))
     return t
+
+
+def shared_worktree_error(kv: KV, suffix: str) -> Optional[str]:
+    """A worktree holds one Pi role (design decisions 1, 2, 8): the implementer, plus every review or finish role not in
+    a worktree of its own. suffix is "" for roles.yaml and _template for loop.yaml."""
+    shared = [r.value for r in Role if kv.value(r.value + suffix + ".harness") == "pi"
+              and (r is Role.IMPLEMENT or kv.value(r.value + suffix + ".worktree") != "new")]
+    if len(shared) < 2:
+        return None
+    return ("Pi roles %s would share the implementer worktree; a worktree holds one Pi role, so set worktree: new for "
+            "the Pi review or finish role" % " and ".join(shared))
 
 
 def record_section(loop_path: str, rec_path: str) -> str:

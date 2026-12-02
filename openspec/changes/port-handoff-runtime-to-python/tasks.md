@@ -26,8 +26,8 @@
 
 ## 5. handoff-start
 
-- [ ] 5.1 先寫案例（Red）：在 Python 檢查表加入 start 一列，依 `agent-handoff-doctor` 的情境 Start without a usable Python 斷言：印出 `fail base`、以非零結束，不開啟 session、不建立 worktree、不寫 `loop.yaml`。測試要求：`bash tests/test_agent_handoff.sh doctor` 對現行 bash 入口在這一列失敗；記錄指令、案例名稱、exit code 與失敗原因。
-- [ ] 5.2 移植 `handoff-start`：Change 與 feature branch 的檢查、worktree 建立、`loop.yaml` 寫入、harness 的 shared_worktree_error 與 branch_error、開啟實作者、啟動通知。改為指向 shim 的 symlink。測試要求：5.1 的列轉綠；`bash tests/test_agent_handoff.sh start`、`mixed`、`herdr`、`happ`、`pi`、`notify`、`doctor` 與 `all` 通過。
+- [x] 5.1 先寫案例（Red）：在 Python 檢查表加入 start 一列，依 `agent-handoff-doctor` 的情境 Start without a usable Python 斷言：印出 `fail base`、以非零結束，不開啟 session、不建立 worktree、不寫 `loop.yaml`。測試要求：`bash tests/test_agent_handoff.sh doctor` 對現行 bash 入口在這一列失敗；記錄指令、案例名稱、exit code 與失敗原因。
+- [x] 5.2 移植 `handoff-start`：Change 與 feature branch 的檢查、worktree 建立、`loop.yaml` 寫入、harness 的 shared_worktree_error 與 branch_error、開啟實作者、啟動通知。改為指向 shim 的 symlink。測試要求：5.1 的列轉綠；`bash tests/test_agent_handoff.sh start`、`mixed`、`herdr`、`happ`、`pi`、`notify`、`doctor` 與 `all` 通過。
 
 ## 6. handoff-role
 

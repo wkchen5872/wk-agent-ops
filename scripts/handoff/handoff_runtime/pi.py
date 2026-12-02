@@ -186,6 +186,13 @@ def write_settings(wt: str, provider: str, model: str, effort: str) -> None:
         raise HandoffError(os_error_text("mkdir", e))
 
 
+def branch_error(repo: str, branch: str) -> Optional[str]:
+    """A branch that tracks .pi/settings.json cannot hold a Pi implementer's settings."""
+    if proc.run(["git", "-C", repo, "cat-file", "-e", branch + ":.pi/settings.json"]).returncode != 0:
+        return None
+    return "%s tracks .pi/settings.json; a Pi implementer cannot use this branch's worktree" % branch
+
+
 def prepare(t: RoleTemplate, wt: str) -> Optional[str]:
     """write_settings for the role; returns the file when it created it, so the loop owns it."""
     f = wt + "/.pi/settings.json"

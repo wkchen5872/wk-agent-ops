@@ -5,11 +5,11 @@ import sys
 from typing import Callable, Dict, List
 
 from . import HandoffError
-from .commands import cleanup, doctor, finish, pi_trust
+from .commands import cleanup, doctor, finish, pi_trust, start
 
 # Command name (handoff-<name>) to its main(args) -> exit code.
 COMMANDS: Dict[str, Callable[[List[str]], int]] = {"cleanup": cleanup.main, "doctor": doctor.main, "finish": finish.main,
-                                                   "pi-trust": pi_trust.main}
+                                                   "pi-trust": pi_trust.main, "start": start.main}
 
 
 def main(argv: List[str]) -> int:

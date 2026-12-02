@@ -41,6 +41,11 @@ def open_role(loop_dir: str, sec: str, wt: str, head: str, round: str, report: s
         loop_set(loop_dir, role + ".pi_settings", owned)
     name = render(t.name, kv.value("change"), head, round, report)
     prompt = render(t.prompt, kv.value("change"), head, round, report, t.harness, t.model)
+    return open_host(loop_dir, role, wt, name, prompt, t)
+
+
+def open_host(loop_dir: str, role: str, wt: str, name: str, prompt: str, t: RoleTemplate) -> Delivery:
+    """Open the role (its loop.yaml key) on the template's host, with this name and first prompt."""
     host = HOSTS.get(t.host)
     if host is None:
         return _told(Delivery(Status.FAILED, reason="unknown host: " + t.host))

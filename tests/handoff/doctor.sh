@@ -97,5 +97,12 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   # handoff-finish refuses as it refuses a failed check: the fail base line on stderr, after its name; nothing opens.
   finish_python() { grep -q '^handoff-finish: fail base .*Python 3\.9 or later' <<<"$2" && { [[ "$1" != 3.8 ]] || grep -qF 3.8.18 <<<"$2"; } && [[ "$(created)" == 0 ]]; }
   fresh_state d4; py_row "handoff-finish prints the fail base line naming Python 3.9 or later and" 1 finish_python finish_in "$DF" add-export
+  # handoff-start (Start without a usable Python): the same refusal; no session, no worktree, no loop.yaml.
+  PS="$tmp/py-start"; new_project "$PS"; use_project "$PS"
+  start_python() {
+    grep -q '^handoff-start: fail base .*Python 3\.9 or later' <<<"$2" && { [[ "$1" != 3.8 ]] || grep -qF 3.8.18 <<<"$2"; } \
+      && [[ "$(created)" == 0 && ! -e "$PS-add-export" && -z "$(find "$PS" -name loop.yaml)" ]]
+  }
+  fresh_state d5; py_row "handoff-start prints the fail base line naming Python 3.9 or later and" 1 start_python start_in "$PS" add-export
 
 finish_section doctor

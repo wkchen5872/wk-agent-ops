@@ -12,12 +12,9 @@ import sys
 from typing import Dict, List, Optional, Tuple
 
 from . import HandoffError, git, harness, kvfile, proc
+from .notify import notifier
 from .hosts import HOSTS, herdr
 from .model import RoleTemplate, check_line, role_of
-
-
-def notifier() -> str:
-    return os.environ.get("HANDOFF_NOTIFY") or os.environ.get("HOME", "") + "/.config/ai-notify/hooks/telegram-notify.sh"
 
 
 def check_base(path: str) -> List[str]:
