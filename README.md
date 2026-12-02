@@ -86,7 +86,7 @@ bash /path/to/wk-agent-ops/scripts/skills/install.sh python node
 | Skill / Agent | 簡易描述 | 說明文件 |
 |---|---|---|
 | `repo-issue` | 建立、更新與關閉 GitHub Issue，並管理工作佇列（`next`、`claim`、`release`、`triage`、`block`） | [操作指南](docs/skills/repo-issue.md) |
-| `repo-pr` | 建立 Draft PR、更新說明、回覆審查、關閉 PR，以及符合資格時的 `Closes #N` 合併關票 | [操作指南](docs/skills/repo-pr.md) · [GitHub 協作整合](docs/repo-handoff/README.md) |
+| `repo-pr` | 建立 Draft PR、更新說明、回覆審查、關閉 PR，以及符合資格時的 `Closes #N` 合併關票 | [操作指南](docs/skills/repo-pr.md) |
 
 ### 多 Agent 交接與探索 Skills
 
@@ -107,6 +107,6 @@ bash /path/to/wk-agent-ops/scripts/skills/install.sh python node
 
 - [Agent Operating Protocol](docs/agent-protocol.md) — 跨工具共用的任務分級、TDD 與完成閘門規範
 - [OpenSpec Workflow](docs/openspec-workflow.md) — 規劃、設計審查、垂直切片任務與交付邊界
-- [本機開發四階段流程](docs/workflow/local-development.md) — 開立規格 → 實作與發布 → Review → 封存與交付
+- [本機開發四階段流程](docs/workflow/local-development.md) — 開立規格 → 實作 → Review 與修正交接 → 封存與交付
 - [PM/RD 多 Agent 協作工作流](docs/workflow/guide.md) — OpenSpec、Git 與 Session 邊界及平行開發指南
 - [OKF 文件與圖稿規範](docs/okf-conventions.md) — 文件分類、metadata 與 SVG／HTML 圖稿要求

@@ -14,7 +14,7 @@ sources:
 
 `repo-issue` 是將本機工作（Work Item、OpenSpec Change、分支或當前對話）登錄至 GitHub 的薄封裝工具。它的目的是讓只看 GitHub 的其他協作者或 Agent 能一眼看懂問題背景、驗收標準與下一步進度。
 
-格式、欄位與寫入前核對都由 Skill 本身持有（`SKILL.md` 與 `references/examples.md`），執行時不需要另讀其他文件；各階段在哪些時點接上 GitHub 見 [GitHub 協作整合](/docs/repo-handoff/README.md)。
+格式、欄位與寫入前核對都由 Skill 本身持有（`SKILL.md` 與 `references/examples.md`），執行時不需要另讀其他文件。
 
 ---
 
@@ -189,7 +189,6 @@ assignee（有人在做）、GitHub 原生的 blocked-by 相依（被擋住）�
 ## 相關文件
 
 - [GitHub PR 操作指南](/docs/skills/repo-pr.md)
-- [GitHub 協作整合](/docs/repo-handoff/README.md)
 - [本機開發四階段流程](/docs/workflow/local-development.md)
 
 [^issue-close-source]: [repo-issue 關閉來源讀取規則](/template/common/skills/repo-issue/references/tool-gh.md)，`issue.closer`。

@@ -43,10 +43,6 @@ docs/
 │   ├── configure.md        ← .agent-handoff/ 目錄、roles.yaml 設定與 Pi 角色
 │   └── hosts.md            ← herdr / herdr-app 行為、受阻恢復與排錯
 │
-├── 📂 repo-handoff/        ← GitHub 協作整合（Managed）
-│   ├── README.md           ← 各階段接上 Issue/PR 的時點與入口對照
-│   └── diagrams/repo-handoff.svg ← GitHub 協作整合示例圖
-│
 ├── 📂 hooks/               ← Provider 生命週期整合與鉤子設定
 │   ├── index.md            ← 支援矩陣與鉤子總覽
 │   ├── claude-hooks.md     ← Claude Code Hook 整合

@@ -1,5 +1,5 @@
 # Shipped versions of the entries retired by the github-* -> repo-* rename (neutralize-repo-skills D8)
-# and of the change-review skill split in two (split-change-review D7).
+# and of the change-review skill split in two (split-change-review D7), plus retired handoff guidance.
 # Generated; do not edit. Regenerate with:
 #   bash scripts/skills/gen-retired-rename-manifest.sh main > scripts/skills/retired-rename-manifest.txt
 # F <target path> <mode> <blob> | S <skill> <version> <relative path> <mode> <blob> | X <skill> <relative path> <mode> <blob>
@@ -7,6 +7,11 @@ F .agents/rules/github-handoff.md 100644 14956bdcccf0f0888458cf5d7a25fbaf6782f13
 F .agents/rules/github-handoff.md 100644 367f35b347c8cbe695a0911500d428789a918ac9
 F .agents/rules/github-handoff.md 100644 377615727040d9959fd55b6252bd5f91253f19a7
 F .agents/rules/github-handoff.md 100644 b137c276aac20e309a94e1e0a49618bfd575f2e4
+F .agents/rules/repo-handoff.md 100644 220f1ffe0f9f5d858e6f81d3394c8d6cda45a90d
+F .agents/rules/repo-handoff.md 100644 34395e14accabe052fadac6820829fd55814bd3f
+F .agents/rules/repo-handoff.md 100644 452e4b638812460fd56e8f93bc63bd9ebb8dada4
+F .agents/rules/repo-handoff.md 100644 7ab73ee4c5c4782ee8bb5774bdc419152819a8a7
+F .agents/rules/repo-handoff.md 100644 bdf5ffe466b1168b61f525f7444a14dcd90d326f
 F .claude/agents/github-issue-agent.md 100644 60efb45b4ed9c369d82e4e7457064295ef697bdf
 F .claude/agents/github-issue-agent.md 100644 8757c7e8b0c3d9604242db0e486ff689aafc35e2
 F .claude/agents/github-issue-agent.md 100644 d4a8f6846f77b296165eb424086d19ae3281ae52
@@ -17,6 +22,11 @@ F .claude/rules/github-handoff.md 100644 14956bdcccf0f0888458cf5d7a25fbaf6782f13
 F .claude/rules/github-handoff.md 100644 367f35b347c8cbe695a0911500d428789a918ac9
 F .claude/rules/github-handoff.md 100644 377615727040d9959fd55b6252bd5f91253f19a7
 F .claude/rules/github-handoff.md 100644 b137c276aac20e309a94e1e0a49618bfd575f2e4
+F .claude/rules/repo-handoff.md 100644 220f1ffe0f9f5d858e6f81d3394c8d6cda45a90d
+F .claude/rules/repo-handoff.md 100644 34395e14accabe052fadac6820829fd55814bd3f
+F .claude/rules/repo-handoff.md 100644 452e4b638812460fd56e8f93bc63bd9ebb8dada4
+F .claude/rules/repo-handoff.md 100644 7ab73ee4c5c4782ee8bb5774bdc419152819a8a7
+F .claude/rules/repo-handoff.md 100644 bdf5ffe466b1168b61f525f7444a14dcd90d326f
 F .codex/agents/github-issue-agent.toml 100644 06043d374e7fd95396b969f4ae2f624ce864006b
 F .codex/agents/github-issue-agent.toml 100644 0c2d602b7a3650a60290e3d2c12e39fc0878104f
 F .codex/agents/github-issue-agent.toml 100644 f9f087f8de5816622dbebce6683008c684bc484a
@@ -33,6 +43,9 @@ F docs/diagrams/github-handoff.svg 100644 918c2b390e36d2cba1369c1238c916ce9bdbfb
 F docs/diagrams/github-handoff.svg 100644 d5c0eeae5013db724610d34c3ccfd59079c1289e
 F docs/diagrams/github-handoff.svg 100644 edbcfe51f312c06dba295e348141bc8687c34b29
 F docs/diagrams/github-handoff.svg 100644 f04bffe83105f73248ea0c6691ccc080c1ff0529
+F docs/diagrams/repo-handoff.svg 100644 0a67e2317709744f9e3d5be2fc7051287476f5d5
+F docs/diagrams/repo-handoff.svg 100644 7c581e89b8860862b12c6d94e5d89d3404ef0f93
+F docs/diagrams/repo-handoff.svg 100644 ca4bd402f4dc5f4cc4d73b7391c636000895c9b6
 F docs/github-handoff.md 100644 063f07c38c3be8d6e9e99e60f19c8c143a065b6e
 F docs/github-handoff.md 100644 1638c759c2cd8a800d2296bedfd3c800d08f280c
 F docs/github-handoff.md 100644 360d0fadf763f1794b8feb3b872993793237c127
@@ -50,6 +63,17 @@ F docs/github-handoff.md 100644 e73e77a2eebfa3a4c5a216593a771afeba6b38be
 F docs/github-handoff.md 100644 e834662163f065a9ea5c1b331310aae10456249e
 F docs/github-handoff.md 100644 eb90fe8d7669230ae70f29399557df0d45e14812
 F docs/github-handoff.md 100644 f290e1573d3921ab11275497967c0991de14fdda
+F docs/repo-handoff.md 100644 3f7b3bc0ad225a173506718048bfc6d9d50115ec
+F docs/repo-handoff.md 100644 47e0cf81652da2cec0a6b4c830e4424d3f3bd642
+F docs/repo-handoff.md 100644 519b20206d04ad5ab5fcfe594cc9834658b635ce
+F docs/repo-handoff.md 100644 77d6a5f2295c5ea194aac262096a1475cb6a63f6
+F docs/repo-handoff.md 100644 83b520f9d9a965f8c6174bcf9d4ff09d7288f005
+F docs/repo-handoff.md 100644 93f25a22a791c6fe3cdd521c31eeb7244975f342
+F docs/repo-handoff.md 100644 958c968c60b3d0ca857f0f43e772c119e4c63309
+F docs/repo-handoff.md 100644 9e560f2f7dc7ae910bb5754bffc96345e609cd51
+F docs/repo-handoff/README.md 100644 56dd367f9866fb7f26904ce38ea85c95870e1ab3
+F docs/repo-handoff/README.md 100644 919d95ec196826d41cbcdfa6b3359cefd101d611
+F docs/repo-handoff/diagrams/repo-handoff.svg 100644 0a67e2317709744f9e3d5be2fc7051287476f5d5
 S change-review 0636cb400324 SKILL.md 100644 cd87a299b93d36badc875a2c0d2098b20cf5d89d
 S change-review 0636cb400324 references/checklists.md 100644 c68519d389213c39df09dae9fa16874f324437a7
 S change-review 0636cb400324 references/examples.md 100644 b0cfcbe2e0438a99d5da82768af79d36b97eca24

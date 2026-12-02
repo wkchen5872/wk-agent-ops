@@ -1,20 +1,9 @@
 #!/usr/bin/env bash
-# Verifies the GitHub change-handoff capability (revision transport-native-r01):
-# the shared contract and its diagram are managed assets that reinstall refreshes;
-# the retired identity-check script is no longer shipped, required, or called, and
-# an unmodified legacy copy is removed while anything else is left and reported;
-# the thin rule and protocol point at the single contract; Work Items stay independent;
-# and the two entry skills reference it instead of restating its schema.
-# Maps to openspec/changes/add-github-change-handoff specs.
-#
-# These are contract-presence and installer-behavior checks.
+# Checks the GitHub entry skills and the installer’s guidance retirement.
 set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COMMON="$ROOT/template/common"
-DOC="$COMMON/docs/repo-handoff/README.md"
-SVG="$COMMON/docs/repo-handoff/diagrams/repo-handoff.svg"
-RULE="$COMMON/.claude/rules/repo-handoff.md"
 PROTO="$COMMON/docs/agent-protocol.md"
 WORKFLOW="$COMMON/docs/openspec-workflow.md"
 CONVENTION="$COMMON/work-items/AGENTS.md"
@@ -23,7 +12,7 @@ PR_SKILL="$COMMON/skills/repo-pr"
 APPROVAL="$PR_SKILL/references/approval-records.md"
 LEGACY="scripts/github/check-identity.sh"
 LEGACY_REV="5348897"               # the only revision that shipped the retired script
-MANAGED="docs/repo-handoff/README.md docs/repo-handoff/diagrams/repo-handoff.svg"
+MANAGED="docs/agent-protocol.md docs/openspec-workflow.md"
 fail=0
 ok()  { printf '  ok   %s\n' "$1"; }
 bad() { printf '  FAIL %s\n' "$1"; fail=1; }
@@ -35,11 +24,18 @@ TMPROOT="$(mktemp -d)"
 trap 'rm -rf "$TMPROOT"' EXIT
 new_target() {
   local d; d="$(mktemp -d "$TMPROOT/t.XXXXXX")"
-  mkdir -p "$d/repo"; git init -q -b main "$d/repo"
+  mkdir -p "$d/repo"; git init -q -b main "$@" "$d/repo" || return
   printf '%s\n' "$d/repo"
 }
 run_install() { bash "$ROOT/scripts/skills/install.sh" --target "$1" > "$1/../install.log" 2>&1; }
 log_of() { cat "$1/../install.log" 2>/dev/null; }
+GUIDANCE_PATHS=(
+  .claude/rules/github-handoff.md .agents/rules/github-handoff.md
+  .claude/rules/repo-handoff.md .agents/rules/repo-handoff.md
+  docs/github-handoff.md docs/diagrams/github-handoff.svg
+  docs/repo-handoff.md docs/diagrams/repo-handoff.svg
+  docs/repo-handoff/README.md docs/repo-handoff/diagrams/repo-handoff.svg
+)
 sum1() { shasum "$1" 2>/dev/null | awk '{print $1}'; }
 # The shared content / Next actions / trailer block, identical in both entry skills.
 frame_of() { awk '/<!-- shared-frame:start/{f=1} f; /<!-- shared-frame:end/{f=0}' "$1" 2>/dev/null; }
@@ -59,22 +55,6 @@ echo "IWQ-1.2 body_actions sees every action prefix"
 ba="$(body_actions "$BA_PROBE" | tr '\n' ' ')"
 [[ "$ba" == "issue.read label.ensure viewer.read " ]] && ok "body_actions returns viewer.read and label.ensure" || bad "body_actions returns viewer.read and label.ensure (got: $ba)"
 
-# ── 1.1 Shared contract: target, operation, authorization, readback ──────────
-echo "1.1 shared contract"
-[[ -f "$DOC" ]] && ok "contract source exists" || bad "contract source exists"
-want "$DOC" 'Managed by wk-agent-ops' "contract carries the managed banner"
-missing=""
-for field in type title description tags generated; do
-  grep -qE "^${field}:" "$DOC" 2>/dev/null || missing="$missing $field"
-done
-[[ -z "$missing" ]] && ok "contract frontmatter complete" || bad "contract frontmatter complete (missing:$missing)"
-if grep -qiE '\bcodex\b|antigravity' "$DOC" "$RULE" 2>/dev/null; then
-  bad "contract and rule name no secondary tool"
-else
-  ok "contract and rule name no secondary tool"
-fi
-# The rules these assertions anchor moved from the contract to the entry skills
-# and the approval-record reference (separate-github-contract-from-workflow).
 want "$PR_SKILL/SKILL.md" '<!-- wk-agent-ops:handoff:start -->' "legacy managed block start marker stays readable"
 want "$PR_SKILL/SKILL.md" '<!-- wk-agent-ops:handoff:end -->'   "legacy managed block end marker stays readable"
 frame_of "$ISSUE_SKILL/SKILL.md" | grep -qF -- '- OpenSpec change: <' && ok "exact Change association line defined" || bad "exact Change association line defined"
@@ -104,7 +84,7 @@ if awk '/^MANAGED_FILES=\(/{f=1} f&&/^\)/{exit} f' "$ROOT/scripts/skills/install
 else
   ok "installer no longer lists the script as managed"
 fi
-for f in "$RULE" "$PROTO" "$ISSUE_SKILL/SKILL.md" "$PR_SKILL/SKILL.md" \
+for f in "$PROTO" "$ISSUE_SKILL/SKILL.md" "$PR_SKILL/SKILL.md" \
          "$COMMON/AGENTS.md" "$ROOT/README.md"; do
   if grep -qE 'check-identity|policy[_-]source|script-blob|GitHub handoff identity' "$f" 2>/dev/null; then
     bad "${f#"$ROOT"/} no longer requires the script or identity policy"
@@ -112,8 +92,6 @@ for f in "$RULE" "$PROTO" "$ISSUE_SKILL/SKILL.md" "$PR_SKILL/SKILL.md" \
     ok "${f#"$ROOT"/} no longer requires the script or identity policy"
   fi
 done
-deny "$DOC" 'bash scripts/github/check-identity.sh' "contract does not tell anyone to run the script"
-deny "$DOC" 'policy_source' "contract has no mandatory policy snapshot"
 
 # ── F-01 / 1.4 Secrets never enter output, records or commands ───────────────
 echo "F-01 secrets and credential reconstruction"
@@ -124,7 +102,7 @@ CRED_CMD='credential fill|ssh -T|get-regexp .*credential|config .*credential\.'
 instructions() {                   # $1 file: every line except prohibitions
   grep -vE '^- (禁止|Forbidden)：' "$1" 2>/dev/null
 }
-for f in "$DOC" "$ISSUE_SKILL/SKILL.md" "$PR_SKILL/SKILL.md"; do
+for f in "$ISSUE_SKILL/SKILL.md" "$PR_SKILL/SKILL.md"; do
   if instructions "$f" | grep -vE '^\| ' | grep -qE "$CRED_CMD"; then
     bad "${f#"$ROOT"/} instructs no credential-reading or SSH principal command"
   else
@@ -155,43 +133,7 @@ for field in 'Reviewer：' '版本依據：' \
   want "$CR_EXAMPLES" "$field" "baseline field '$field'"
 done
 
-# ── 3.3 Lifecycle manual and diagram ─────────────────────────────────────────
-echo "3.3 lifecycle manual and diagram"
-want "$DOC" 'diagrams/repo-handoff.svg' "contract links its diagram"
-[[ -f "$SVG" ]] && ok "diagram source exists" || bad "diagram source exists"
-if command -v xmllint >/dev/null 2>&1; then
-  xmllint --noout "$SVG" 2>/dev/null && ok "diagram is well-formed XML" || bad "diagram is well-formed XML"
-fi
-want "$SVG" '<title' "diagram has a title"
-want "$SVG" '<desc'  "diagram has a description"
-want "$SVG" '圖例'   "diagram has a text legend"
-want "$SVG" 'MCP'    "diagram shows the gh or MCP channel"
-deny "$SVG" '共用腳本' "diagram no longer shows the retired script"
-deny "$SVG" '既有實作待調整' "diagram is not labelled as pending implementation"
-broken=""
-while read -r ref; do
-  [[ -z "$ref" ]] && continue
-  [[ -e "$COMMON/docs/$ref" ]] || broken="$broken $ref"
-done < <(grep -oE '\]\([^)#]+\.(md|svg)(#[^)]*)?\)' "$DOC" 2>/dev/null \
-          | sed -E 's/^\]\(//; s/\)$//; s/#.*$//' | grep -vE '^https?://' | sort -u)
-[[ -z "$broken" ]] && ok "every relative link in the contract resolves" || bad "every relative link in the contract resolves (broken:$broken)"
-
-# ── 1.2 Entries: thin rule, protocol, workflow, Work Item boundary ───────────
-echo "1.2 entries and Work Item boundary"
-[[ -f "$RULE" ]] && ok "rule entry exists in the template" || bad "rule entry exists in the template"
-want "$RULE" 'docs/repo-handoff/README.md' "rule points at the integration guide for workflow touchpoints"
-want "$RULE" 'repo-issue' "rule sends Issue work to the entry skill"
-want "$RULE" 'repo-pr' "rule sends PR work to the entry skill"
-deny "$RULE" '先讀取並遵守 `docs/repo-handoff/README.md`' "rule no longer requires reading the guide before every write"
-deny "$RULE" '唯一來源' "rule no longer calls the guide the source of templates"
-if [[ -f "$RULE" ]] && [[ "$(wc -l < "$RULE" | tr -d ' ')" -le 30 ]]; then
-  ok "rule entry stays short"; else bad "rule entry stays short"; fi
-if [[ -f "$RULE" && "$(grep -c '^- ' "$RULE" | tr -d ' ')" == 0 ]]; then
-  ok "rule entry carries no rule list"; else bad "rule entry carries no rule list"; fi
-want "$RULE" '不是 hook' "rule does not present itself as a hook"
-if grep -qE 'openspec-change:|approved_by|Session-ID' "$RULE" 2>/dev/null; then
-  bad "rule restates no contract schema"; else ok "rule restates no contract schema"; fi
-want "$PROTO" 'docs/repo-handoff/README.md' "protocol references the integration guide"
+echo "1.2 protocol and Work Item boundary"
 proto_gh() { awk '/closes a GitHub Issue or pull/{f=1} f&&/^## 2\./{exit} f' "$PROTO" 2>/dev/null; }
 proto_gh | grep -qF 'repo-issue' && ok "protocol sends Issue and PR work to the entry skills" || bad "protocol sends Issue and PR work to the entry skills"
 proto_gh | grep -qF 'confirm the full repository target, the operation, and its authorization' \
@@ -204,10 +146,8 @@ deny "$COMMON/AGENTS.md" '先讀 `docs/repo-handoff/README.md`' "seed AGENTS no 
 want "$COMMON/AGENTS.md" 'repo-pr' "seed AGENTS points at the entry skills"
 grep -qE '^\| Version \| 2\.11\.0' "$PROTO" 2>/dev/null \
   && ok "protocol version bumped" || bad "protocol version bumped"
-want "$WORKFLOW" 'repo-handoff/README.md' "OpenSpec workflow links the contract"
 want "$WORKFLOW" 'optional' "OpenSpec workflow keeps GitHub handoff optional"
 deny "$CONVENTION" '../docs/repo-handoff/README.md' "Work Item convention does not depend on the GitHub contract"
-deny "$DOC" '../work-items/AGENTS.md' "GitHub contract owns its schema without importing Work Item policy"
 want "$CONVENTION" 'Review 先寫在**當前目錄的 Work Item** 內' "local Review mode remains the default"
 want "$CONVENTION" '不上傳、同步或公開整個 Work Item' "Work Item is not uploaded or synchronized"
 want "$CONVENTION" '不跨 worktree 自動搬移、複製、搜尋補回或同步' "existing no-sync rule preserved"
@@ -312,7 +252,6 @@ if grep -qiE 'adopt|接管|wk-agent-ops:handoff' "$ISSUE_SKILL/SKILL.md" "$ISSUE
 
 # ── simplify-github-issue 3.1: shared rules separate Issue from PR / Review ──
 echo "SGI-3 shared contract scopes managed-body rules to PR"
-doc_section() { awk -v s="^## $1\\\\." -v e="^## $2\\\\." '$0~s{f=1} $0~e{f=0} f' "$DOC" 2>/dev/null; }
 grep -qF '已知明確的 Issue／PR URL' "$PR_SKILL/SKILL.md" \
   && bad "PR lookup does not cover Issues" || ok "PR lookup does not cover Issues"
 frame_of "$ISSUE_SKILL/SKILL.md" | grep -qF 'A post records no session identifier' \
@@ -321,9 +260,9 @@ grep -qF 'Issue updates are new comments' "$PR_SKILL/SKILL.md" \
   && ok "PR body-update rules exclude Issues" || bad "PR body-update rules exclude Issues"
 deny "$ISSUE_SKILL/SKILL.md" '## Waiting' "repo-issue relies on no Issue Waiting block"
 deny "$ISSUE_SKILL/SKILL.md" 'artifacts:' "repo-issue uses References, not an artifacts field"
-for f in "$DOC" "$PR_SKILL/SKILL.md" \
+for f in "$PR_SKILL/SKILL.md" \
          "$COMMON/skills/change-design-review/SKILL.md" "$COMMON/skills/change-impl-review/SKILL.md" \
-         "$COMMON/skills/change-design-review/references/checklist.md" "$COMMON/skills/change-impl-review/references/checklist.md" "$RULE"; do
+         "$COMMON/skills/change-design-review/references/checklist.md" "$COMMON/skills/change-impl-review/references/checklist.md"; do
   if instructions "$f" | grep -qE 'gh issue edit|Waiting 區段'; then
     bad "${f#"$ROOT"/} asks for no Issue body rewrite"
   else
@@ -457,7 +396,6 @@ create_part | grep -qF 'whole-worktree' && ok "create limits the whole-worktree 
   || bad "create limits the whole-worktree commit writer to all-PR worktrees"
 create_part | grep -qF 'without asking again' && ok "create does not re-ask for routine publication" \
   || bad "create does not re-ask for routine publication"
-deny "$DOC" 'Issue／PR 操作不 commit、不 push' "contract no longer forbids create from publishing"
 deny "$ROOT/README.md" '兩個入口都不 commit、不 push' "README no longer forbids create from publishing"
 
 echo "SPP-2 posts carry no session identifiers (simplify-post-format-and-trailers 2.1)"
@@ -511,10 +449,6 @@ done
 cl_part | grep -qF 'post the Closure first, confirm it' && ok "Closure is confirmed before the state change" \
   || bad "Closure is confirmed before the state change"
 cl_part | grep -qF 'without merging' && ok "Closure never implies a merge" || bad "Closure never implies a merge"
-deny "$DOC" '關閉 PR 與直接對應的 Issue' "§10 PR close no longer closes Issues"
-deny "$DOC" '使用者要求時才把 pass 發布到 PR' "§8 remote pass is posted, not only on request"
-deny "$SVG" 'repo-pr close 關 PR 與直接 Issue' "diagram no longer closes Issues from PR close"
-want "$SVG" 'repo-issue close' "diagram shows the separate Issue close"
 
 echo "SCR-3 repo-issue close, reply and work identity"
 grep -qE '^## Operation: close' "$ISSUE_SKILL/SKILL.md" && ok "repo-issue defines close" || bad "repo-issue defines close"
@@ -595,7 +529,6 @@ done
 want "$PR_SKILL/SKILL.md" 'omit the human identifier field' "repo-pr omits an unknown human identifier"
 want "$PR_SKILL/SKILL.md" 'never infer it from the API login' "repo-pr never infers identity from the API login"
 want "$CR_SKILL" 'explicit user instruction' "change-design-review recognizes an explicit instruction"
-deny "$SVG" '可由已授權 Agent 具名代記' "diagram drops the named-recorder wording"
 
 # codex-sgda-r01/F-01, F-02: version binding covers the real worktree and
 # local-only design revisions.
@@ -677,7 +610,7 @@ awk '/^## recorded_by/{f=1} f' "$APPROVAL" | grep -qE '方式|人類' && bad "pr
 deny "$ISSUE_SKILL/SKILL.md" 'Goal, Next actions, and Author are always' "repo-issue does not require Author unconditionally"
 issue_section | grep -qF 'is left out of a human-direct post' && ok "repo-issue requires the trailer only when an Agent posts" || bad "repo-issue requires the trailer only when an Agent posts"
 inline_old() { grep -hE '^- (判定|預期呼叫|產出[^：]*)：' "$@" 2>/dev/null | grep -E '`(方式|人類): '; }
-if inline_old "$DOC" "$ISSUE_SKILL"/references/*.md "$PR_SKILL"/references/*.md \
+if inline_old "$ISSUE_SKILL"/references/*.md "$PR_SKILL"/references/*.md \
      "$COMMON/skills/change-design-review"/references/*.md "$COMMON/skills/change-impl-review"/references/*.md "$COMMON"/skills/openspec-commit/references/*.md >/dev/null; then
   bad "no expected output or judgement asks for a mode/human Author line"
 else
@@ -711,6 +644,20 @@ git -C "$T" config credential.helper 'store --file=/home/u/FAKE_SECRET_INSTALL_T
 KEEP_BEFORE="$(cat "$T/scripts/github/local-helper.sh" "$T/scripts/own.sh" "$T/docs/diagrams/own.svg" \
   "$T/work-items/WI-20260101-keep/README.md" "$T/.git/config" | shasum | awk '{print $1}')"
 run_install "$T"
+for p in "${GUIDANCE_PATHS[@]}"; do
+  [[ ! -e "$T/$p" && ! -L "$T/$p" ]] && ok "fresh install omits $p" || bad "fresh install omits $p"
+done
+for name in repo-issue repo-pr change-design-review change-impl-review; do
+  for provider in .claude .agents; do
+    cmp -s "$COMMON/skills/$name/SKILL.md" "$T/$provider/skills/$name/SKILL.md" \
+      && ok "fresh install delivers $provider/skills/$name" || bad "fresh install delivers $provider/skills/$name"
+  done
+done
+for name in repo-issue-agent repo-pr-agent; do
+  for p in ".claude/agents/$name.md" ".codex/agents/$name.toml"; do
+    cmp -s "$COMMON/$p" "$T/$p" && ok "fresh install delivers $p" || bad "fresh install delivers $p"
+  done
+done
 for f in $MANAGED; do
   cmp -s "$COMMON/$f" "$T/$f" && ok "first install delivers $f" || bad "first install delivers $f"
 done
@@ -771,26 +718,6 @@ for skill in repo-issue repo-pr; do
     bad "$skill and its cases reach both skill directories"
   fi
 done
-if cmp -s "$RULE" "$T/.claude/rules/repo-handoff.md" && cmp -s "$RULE" "$T/.agents/rules/repo-handoff.md"; then
-  ok "rule reaches .claude/rules and the .agents/rules mirror"
-else
-  bad "rule reaches .claude/rules and the .agents/rules mirror"
-fi
-# A tool that reads only AGENTS.md reaches the contract through managed files.
-if has "$T/AGENTS.md" 'docs/agent-protocol.md' && has "$T/docs/agent-protocol.md" 'docs/repo-handoff/README.md' \
-  && [[ -f "$T/docs/repo-handoff/README.md" ]]; then
-  ok "AGENTS.md → protocol → integration guide chain is reachable"
-else
-  bad "AGENTS.md → protocol → integration guide chain is reachable"
-fi
-for s in repo-issue repo-pr change-design-review change-impl-review openspec-commit; do
-  if has "$T/docs/repo-handoff/README.md" ".agents/skills/$s/SKILL.md" && [[ -f "$T/.agents/skills/$s/SKILL.md" ]]; then
-    ok "integration guide → .agents/skills/$s/SKILL.md is reachable"
-  else
-    bad "integration guide → .agents/skills/$s/SKILL.md is reachable"
-  fi
-done
-
 # ── 4.2 This repository's installed copies match their sources ───────────────
 echo "4.2 repository installation"
 for f in $MANAGED; do
@@ -805,12 +732,6 @@ for skill in repo-issue repo-pr; do
     bad "repository $skill synchronized"
   fi
 done
-if cmp -s "$RULE" "$ROOT/.claude/rules/repo-handoff.md" && cmp -s "$RULE" "$ROOT/.agents/rules/repo-handoff.md"; then
-  ok "repository rule synchronized"
-else
-  bad "repository rule synchronized"
-fi
-
 # ── separate-github-contract-from-workflow: entry skills hold their own rules ──
 # Maps to openspec/changes/separate-github-contract-from-workflow
 # specs/github-issue, specs/github-pr and specs/github-change-handoff.
@@ -871,17 +792,6 @@ for t in 'design review' 'implementation review' 'real-data acceptance' 'Issue c
 done
 deny "$WORKFLOW" 'git diff --quiet' "workflow carries no version-comparison commands"
 
-echo "SCW-7 the integration guide describes touchpoints, not post formats"
-if grep -qE '^## [0-9]+\. ' "$DOC"; then bad "integration guide drops the numbered contract sections"; else ok "integration guide drops the numbered contract sections"; fi
-deny "$DOC" 'Co-Authored-By: <' "integration guide holds no Author layout"
-deny "$DOC" '## Acceptance criteria' "integration guide holds no Issue layout"
-deny "$DOC" '- reviewed-head:' "integration guide holds no review layout"
-deny "$DOC" '### C-' "integration guide holds no acceptance cases"
-for t in 'Issue-first' 'Change-first' '.claude/skills/repo-issue/SKILL.md' '.agents/skills/repo-pr/SKILL.md' \
-         '](openspec-workflow.md)' '01 開立規格' '02 實作與發布' '03 Review 與修正交接' '04 封存與交付' \
-         'repo-issue' 'repo-pr' 'change-design-review' 'change-impl-review' 'openspec-commit'; do
-  want "$DOC" "$t" "integration guide covers '$t'"
-done
 # Each retained section of the old contract has a named receiver (design D2).
 while IFS='|' read -r sec file term; do
   [[ -z "$sec" ]] && continue
@@ -919,23 +829,6 @@ r_pr="$(rid3 "$PR_SKILL/SKILL.md")"
   && [[ "$r_pr" == "$(rid3 "$COMMON/skills/change-design-review/SKILL.md")" && "$r_pr" == "$(rid3 "$COMMON/skills/change-impl-review/SKILL.md")" ]] \
   && ok "repo-pr, change-design-review and change-impl-review hold identical review-identity blocks" \
   || bad "repo-pr, change-design-review and change-impl-review hold identical review-identity blocks"
-
-for f in "$RULE" "$DOC"; do
-  grep -qF 'change-design-review' "$f" && grep -qF 'change-impl-review' "$f" && ! grep -qF 'change-review' "$f" \
-    && ok "${f#"$ROOT"/} names the two review skills, not change-review" || bad "${f#"$ROOT"/} names the two review skills, not change-review"
-done
-
-echo "SCW-10 define has Issue-first and Change-first entries"
-LOCAL_DEV="$ROOT/docs/workflow/local-development.md"; DEFINE_SVG="$ROOT/docs/workflow/diagrams/local-development-define.svg"
-define_part() { awk '/^## 01 開立規格/{f=1;next} f&&/^## /{exit} f' "$LOCAL_DEV" 2>/dev/null; }
-for t in 'Issue-first' 'Change-first' 'repo-issue update' '不另開'; do
-  define_part | grep -qF -- "$t" && ok "local-development 01 covers '$t'" || bad "local-development 01 covers '$t'"
-done
-define_part | grep -qF 'local-development-define.svg' \
-  && ok "local-development 01 links define diagram" || bad "local-development 01 links define diagram"
-for t in 'Issue-first' 'Change-first'; do
-  want "$DEFINE_SVG" "$t" "define diagram shows the '$t' start"
-done
 
 # codex-implementation-r01/F-03: a dirty create holds its own commit-reference rules.
 echo "SCW-11 repo-pr create holds its own Refs rules"
@@ -982,21 +875,16 @@ done
 sed -n '/^### Approval events/,/^## Operation: close/p' "$PR_SKILL/SKILL.md" | grep -qF "ending with the recorder's trailer" \
   && ok "approval events end with the recorder's trailer" || bad "approval events end with the recorder's trailer"
 grep -qF '結尾是本輪記錄者的 trailer' "$APPROVAL" && ok "approval-records outer frame ends with the trailer" || bad "approval-records outer frame ends with the trailer"
-echo "SPT-9 integration guide drops Author, Session and Checkpoint (7.1)"
-for f in "$DOC" "$SVG"; do
-  for t in 'SESSION-ID' 'Checkpoint' '## Author' 'Author' 'Session'; do
-    grep -qF -- "$t" "$f" && bad "${f#"$ROOT"/} has no '$t'" || ok "${f#"$ROOT"/} has no '$t'"
-  done
-done
-want "$DOC" '結果留在 PR' "review stage keeps the result on the PR"
-grep -qF '指定的接收對象' "$DOC" && ok "review stage notifies only the loop or a named recipient" || bad "review stage notifies only the loop or a named recipient"
-want "$DOC" 'References' "the guide points to the association forms in the entry skills"
-echo "SPT-10 root README follows the current post format (codex-trailers-r02/F-05)"
+echo "SPT-10 root instructions follow the current post format (codex-trailers-r02/F-05)"
 for t in 'SESSION-ID' 'Posted-By' 'Checkpoint' '交件單作者欄位由 `handoff-author` 產生'; do
   deny "$ROOT/README.md" "$t" "README has no '$t'"
 done
-for t in '- OpenSpec change: <id>' '`- Refs #N`' '只有呼叫時' '`handoff-author` 已不再提供'; do
-  want "$ROOT/README.md" "$t" "README states '$t'"
+# The root README is an index since a6402c2; the formats live in the skill guides and AGENTS.md.
+for t in '- OpenSpec change: <id>' '`- Refs #N`'; do
+  want "$ROOT/docs/skills/repo-pr.md" "$t" "repo-pr guide states '$t'"
+done
+for t in '- OpenSpec change: <id>' '`- Refs #N`' '`handoff-author` 已不再提供'; do
+  want "$ROOT/AGENTS.md" "$t" "AGENTS.md states '$t'"
 done
 echo "SPT-8 Checkpoint folded into progress comments (4.1)"
 for s in "$ISSUE_SKILL" "$PR_SKILL"; do
@@ -1073,30 +961,23 @@ for a in repo-issue-agent repo-pr-agent; do
   f="$NT/.codex/agents/$a.toml"
   grep -qE "^name = \"$a\"" "$f" 2>/dev/null && ok ".codex/agents/$a.toml named $a" || bad ".codex/agents/$a.toml named $a"
 done
-for p in .claude/rules/repo-handoff.md .agents/rules/repo-handoff.md docs/repo-handoff/README.md docs/repo-handoff/diagrams/repo-handoff.svg; do
-  [[ -s "$NT/$p" ]] && ok "$p installed" || bad "$p installed"
-done
-# Reading chain: protocol → rule → guide → installed skills. Every relative Markdown link
-# resolves next to its file; every backticked docs path resolves from the project root;
-# every Issue/PR entry name is an installed skill or agent.
+# Validate links from the installed root instructions and shared workflow.
 chain_bad=""
-# The guide's upgrade notes name the earlier entries on purpose, so they are not part of the chain.
-chain_text() { awk '$0 == "## 從舊名稱升級" { skip = 1; next } skip && /^## / { skip = 0 } !skip' "$1"; }
-for f in docs/agent-protocol.md .claude/rules/repo-handoff.md docs/repo-handoff/README.md; do
+for f in AGENTS.md docs/agent-protocol.md docs/openspec-workflow.md; do
   [[ -f "$NT/$f" ]] || { chain_bad="$chain_bad $f(missing)"; continue; }
   while IFS= read -r l; do
     [[ -z "$l" || "$l" == http* || "$l" == \#* || "$l" == mailto:* ]] && continue
     l="${l%%#*}"
     [[ -e "$NT/$(dirname "$f")/$l" ]] || chain_bad="$chain_bad ${f}→$l"
-  done < <(chain_text "$NT/$f" | grep -oE '\]\([^)]+\)' | sed -E 's/^\]\(//; s/\)$//; s/ .*//')
+  done < <(grep -oE '\]\([^)]+\)' "$NT/$f" | sed -E 's/^\]\(//; s/\)$//; s/ .*//')
   while IFS= read -r l; do
     [[ -e "$NT/$l" ]] || chain_bad="$chain_bad ${f}→$l"
-  done < <(chain_text "$NT/$f" | grep -oE '`(docs|work-items)/[^` ]+\.(md|svg)`' | tr -d '`')
+  done < <(grep -oE '`(docs|work-items)/[^` ]+\.(md|svg)`' "$NT/$f" | tr -d '`')
   while IFS= read -r e; do
     [[ -d "$NT/.claude/skills/$e" || -f "$NT/.claude/agents/$e.md" ]] || chain_bad="$chain_bad ${f}→$e"
-  done < <(chain_text "$NT/$f" | grep -oE '`(github|repo)-(issue|pr)(-agent)?`' | tr -d '`' | sort -u)
+  done < <(grep -oE '`((github|repo)-(issue|pr)(-agent)?|change-(design|impl)-review)`' "$NT/$f" | tr -d '`' | sort -u)
 done
-[[ -z "$chain_bad" ]] && ok "protocol → rule → guide reading chain resolves" || bad "protocol → rule → guide reading chain resolves:$chain_bad"
+[[ -z "$chain_bad" ]] && ok "installed instruction and workflow links resolve" || bad "installed instruction and workflow links resolve:$chain_bad"
 
 # ── neutralize-repo-skills 1.2 (b): every caller names an installed entry ────
 echo "NRS-1.2 (b) callers name installed Issue/PR entries"
@@ -1130,8 +1011,6 @@ L	scripts/skills/install.sh	^RETIRED_CASE_SKILLS=|RETIRED_RENAME|github-(issue|p
 L	tests/test_acceptance_bank.sh	RETIRED_SKILLS=|github-(pr|issue)
 L	tests/handoff/install.sh	github-(pr|issue)
 L	AGENTS.md	^- 移除改名前的 `github-issue`
-S	template/common/docs/repo-handoff/README.md	## 從舊名稱升級
-S	docs/repo-handoff/README.md	## 從舊名稱升級
 S	scripts/handoff/README.md	## Upgrading from the earlier entry names
 ALLOW
 )"
@@ -1167,9 +1046,10 @@ CX="$TMPROOT/scan-cx"; mkdir -p "$CX/docs"
 cp "$ROOT/README.md" "$CX/README.md"; printf 'Use `github-pr reply` to post.\n' > "$CX/docs/planted.md"
 cx_out="$(old_name_scan "$CX")"
 grep -qF 'docs/planted.md:1' <<<"$cx_out" && ok "a planted earlier name is reported (counterexample)" || bad "a planted earlier name is reported (counterexample)"
-printf '## 從舊名稱升級\nUse `github-pr reply`.\n\n## Unrelated\nCall `github-issue close`.\n' > "$CX/docs/repo-handoff/README.md"
+mkdir -p "$CX/scripts/handoff"
+printf '## Upgrading from the earlier entry names\nUse `github-pr reply`.\n\n## Unrelated\nCall `github-issue close`.\n' > "$CX/scripts/handoff/README.md"
 cx_out="$(old_name_scan "$CX")"
-grep -qF 'docs/repo-handoff/README.md:5' <<<"$cx_out" && ! grep -qF 'docs/repo-handoff/README.md:2' <<<"$cx_out" \
+grep -qF 'scripts/handoff/README.md:5' <<<"$cx_out" && ! grep -qF 'scripts/handoff/README.md:2' <<<"$cx_out" \
   && ok "an allowlisted file is still reported outside its allowed section" || bad "an allowlisted file is still reported outside its allowed section"
 
 # ── neutralize-repo-skills 2.1: shipped-version record and single-file retirement ──
@@ -1204,6 +1084,449 @@ SRC_SVG=template/common/docs/diagrams/github-handoff.svg
 put() { mkdir -p "$(dirname "$1")"; shipped_at "$2" "$3" > "$1"; }
 retire_log_lines() { log_of "$1" | grep -E 'retired|left .*(github-|in place)' ; }
 
+echo "retire-repo-handoff-guidance: historical copies"
+TG="$(new_target)"
+for p in "${GUIDANCE_PATHS[@]}"; do
+  src="template/common/${p/#.agents\//.claude/}"
+  version=oldest
+  [[ "$p" != docs/repo-handoff/* ]] || version=newest
+  put "$TG/$p" "$version" "$src" || bad "historical fixture exists for $p"
+done
+printf 'team note\n' > "$TG/docs/repo-handoff/team.md"
+printf 'team note\n' > "$TMPROOT/team.md"
+run_install "$TG" || bad "install over historical guidance succeeds"
+for p in "${GUIDANCE_PATHS[@]}"; do
+  [[ ! -e "$TG/$p" ]] && ok "upgrade removes shipped $p" || bad "upgrade removes shipped $p"
+  log_of "$TG" | grep -qF "removed retired $p" || bad "upgrade reports removal of $p"
+done
+cmp -s "$TMPROOT/team.md" "$TG/docs/repo-handoff/team.md" || bad "sibling of retired guide is preserved"
+
+echo "retire-repo-handoff-guidance: local copies and repeat install"
+TG="$(new_target)"
+put "$TG/.claude/rules/repo-handoff.md" newest template/common/.claude/rules/repo-handoff.md
+mkdir -p "$TG/.agents/rules" "$TG/docs/diagrams" "$TMPROOT/guidance-outside/diagrams"
+printf 'custom Antigravity repo rule\n' > "$TMPROOT/agents-repo-rule"
+printf 'custom Antigravity GitHub rule\n' > "$TMPROOT/agents-github-rule"
+printf 'custom Claude GitHub rule\n' > "$TMPROOT/claude-github-rule"
+cp "$TMPROOT/agents-repo-rule" "$TG/.agents/rules/repo-handoff.md"
+cp "$TMPROOT/agents-github-rule" "$TG/.agents/rules/github-handoff.md"
+cp "$TMPROOT/claude-github-rule" "$TG/.claude/rules/github-handoff.md"
+put "$TG/docs/repo-handoff.md" newest template/common/docs/repo-handoff.md
+chmod +x "$TG/docs/repo-handoff.md"
+put "$TMPROOT/guidance-outside/README.md" newest template/common/docs/repo-handoff/README.md
+put "$TMPROOT/guidance-outside/diagrams/repo-handoff.svg" newest template/common/docs/repo-handoff/diagrams/repo-handoff.svg
+put "$TMPROOT/old-guidance.svg" newest template/common/docs/diagrams/github-handoff.svg
+ln -s "$TMPROOT/guidance-outside" "$TG/docs/repo-handoff"
+ln -s "$TMPROOT/old-guidance.svg" "$TG/docs/diagrams/github-handoff.svg"
+
+printf 'Read docs/agent-protocol.md and [old guide](docs/repo-handoff/).\n' > "$TMPROOT/AGENTS.md"
+printf 'Read docs/agent-protocol.md and [old guide](docs/repo-handoff/README.md#intro).\n' > "$TMPROOT/AGENTS.override.md"
+for root in AGENTS.md AGENTS.override.md; do
+  cp "$TMPROOT/$root" "$TG/$root"
+  run_install "$TG" || bad "install preserves local guidance"
+  [[ ! -e "$TG/.claude/rules/repo-handoff.md" ]] || bad "shipped Claude rule beside custom Antigravity rule is removed"
+  if cmp -s "$TMPROOT/agents-repo-rule" "$TG/.agents/rules/repo-handoff.md" \
+    && cmp -s "$TMPROOT/agents-github-rule" "$TG/.agents/rules/github-handoff.md" \
+    && cmp -s "$TMPROOT/claude-github-rule" "$TG/.claude/rules/github-handoff.md"; then
+    ok "both providers keep their own rules on $root install"
+  else
+    bad "both providers keep their own rules on $root install"
+  fi
+  [[ -x "$TG/docs/repo-handoff.md" ]] \
+    && shipped_at newest template/common/docs/repo-handoff.md | cmp -s - "$TG/docs/repo-handoff.md" \
+    || bad "guide with changed executable bit is preserved"
+  [[ -L "$TG/docs/repo-handoff" && -L "$TG/docs/diagrams/github-handoff.svg" ]] \
+    && shipped_at newest template/common/docs/repo-handoff/README.md | cmp -s - "$TG/docs/repo-handoff/README.md" \
+    && shipped_at newest template/common/docs/repo-handoff/diagrams/repo-handoff.svg | cmp -s - "$TG/docs/repo-handoff/diagrams/repo-handoff.svg" \
+    && shipped_at newest template/common/docs/diagrams/github-handoff.svg | cmp -s - "$TG/docs/diagrams/github-handoff.svg" \
+    || bad "symlinks and guidance reached through them are preserved"
+  for p in .agents/rules/repo-handoff.md .claude/rules/github-handoff.md .agents/rules/github-handoff.md \
+           docs/repo-handoff.md docs/diagrams/github-handoff.svg docs/repo-handoff/README.md docs/repo-handoff/diagrams/repo-handoff.svg; do
+    log_of "$TG" | grep -F "left $p in place" | grep -qF 'guidance is retired' || bad "retained $p is reported as retired"
+  done
+  cmp -s "$TMPROOT/AGENTS.md" "$TG/AGENTS.md" && cmp -s "$TMPROOT/$root" "$TG/$root" \
+    || bad "root instructions are preserved byte for byte"
+  expected_ref=docs/repo-handoff/
+  [[ "$root" != AGENTS.override.md ]] || expected_ref=docs/repo-handoff/README.md
+  [[ "$(log_of "$TG" | grep -F 'still references retired handoff guidance:')" == "⚠️  $root still references retired handoff guidance: $expected_ref" ]] \
+    && ok "only the stale reference from the active $root is reported" || bad "only the stale reference from the active $root is reported"
+done
+printf '%s\n' 'Read docs/agent-protocol.md and [backup](docs/repo-handoff/README.md.bak).' \
+  'See [copy](docs/repo-handoff/README.md:copy) as well.' \
+  'See [literal filename](docs/repo-handoff/README.md. "backup") too.' > "$TMPROOT/AGENTS.override.md"
+cp "$TMPROOT/AGENTS.override.md" "$TG/AGENTS.override.md"
+printf 'local backup\n' > "$TG/docs/repo-handoff/README.md.bak"
+printf 'local copy\n' > "$TG/docs/repo-handoff/README.md:copy"
+printf 'local backup with a trailing dot\n' > "$TG/docs/repo-handoff/README.md."
+run_install "$TG" || bad "install with active override linking a backup succeeds"
+log_of "$TG" | grep -qF 'still references retired handoff guidance:' \
+  && bad "backup filename in active override does not trigger retirement warning" \
+  || ok "backup filename in active override does not trigger retirement warning"
+cmp -s "$TMPROOT/AGENTS.md" "$TG/AGENTS.md" && cmp -s "$TMPROOT/AGENTS.override.md" "$TG/AGENTS.override.md" \
+  || bad "instructions with backup pointer are preserved byte for byte"
+
+for root in AGENTS.md AGENTS.override.md; do
+  TG="$(new_target)"
+  if [[ "$root" == AGENTS.override.md ]]; then
+    printf '%s\n' '[inactive](docs/github-handoff.md)' > "$TG/AGENTS.md"
+  fi
+  for sentence in 'Read docs/repo-handoff/README.md.' '請先看 @docs/repo-handoff/README.md。'; do
+    printf '%s\n' "$sentence" > "$TG/$root"
+    run_install "$TG" || bad "install succeeds for prose in $root"
+    reference=docs/repo-handoff/README.md
+    [[ "$sentence" != *@docs/* ]] || reference="@$reference"
+    [[ "$(log_of "$TG" | grep -F 'still references retired handoff guidance:')" == "⚠️  $root still references retired handoff guidance: $reference" ]] \
+      && ok "prose reference in $root is reported for $sentence" || bad "prose reference in $root is reported for $sentence"
+    printf '%s\n' "$sentence" | cmp -s - "$TG/$root" || bad "$root prose is preserved byte for byte"
+  done
+done
+
+TG="$(new_target)"
+mkdir -p "$TG/.claude" "$TG/.agents/rules"
+put "$TMPROOT/linked-claude-rules/repo-handoff.md" newest template/common/.claude/rules/repo-handoff.md
+printf 'stale\n' > "$TMPROOT/linked-claude-rules/tdd-enforcement.md"
+printf 'local\n' > "$TMPROOT/linked-claude-rules/team.md"
+chmod 0644 "$TMPROOT/linked-claude-rules/team.md"
+chmod 0700 "$TMPROOT/linked-claude-rules" "$TG/.agents/rules"
+ln -s "$TMPROOT/linked-claude-rules" "$TG/.claude/rules"
+for pass in first second; do
+  run_install "$TG" || bad "$pass install succeeds with linked Claude rules"
+  [[ -L "$TG/.claude/rules" && ! -e "$TG/.agents/rules/repo-handoff.md" ]] \
+    && shipped_at newest template/common/.claude/rules/repo-handoff.md | cmp -s - "$TG/.claude/rules/repo-handoff.md" \
+    && printf 'local\n' | cmp -s - "$TG/.claude/rules/team.md" \
+    && ok "$pass install preserves symlink and original and custom rules" \
+    || bad "$pass install preserves symlink and original and custom rules"
+  log_of "$TG" | grep -F 'left .claude/rules/repo-handoff.md in place' | grep -qF '.claude/rules is a symlink' \
+    || bad "$pass install reports Claude rules symlink ancestor"
+  for provider in .claude .agents; do
+    rule_mode="$(stat -L -c %a "$TG/$provider/rules" 2>/dev/null || stat -L -f %Lp "$TG/$provider/rules")"
+    [[ "$rule_mode" == 700 ]] && ok "$pass install preserves mode 0700 for $provider/rules" \
+      || bad "$pass install preserves mode 0700 for $provider/rules (got $rule_mode)"
+    for rule in "$COMMON"/.claude/rules/*.md; do
+      cmp -s "$rule" "$TG/$provider/rules/${rule##*/}" \
+        && ok "$pass linked install delivers $provider/rules/${rule##*/}" \
+        || bad "$pass linked install delivers $provider/rules/${rule##*/}"
+    done
+  done
+done
+
+for linked_provider in .claude .agents; do
+  TG="$(new_target)"
+  real_provider=.claude
+  [[ "$linked_provider" != .claude ]] || real_provider=.agents
+  mkdir -p "$TG/$real_provider/rules" "$TG/$linked_provider"
+  for rule in github-handoff.md repo-handoff.md; do
+    put "$TG/$real_provider/rules/$rule" newest "template/common/.claude/rules/$rule"
+  done
+  printf 'shared custom rule\n' > "$TG/$real_provider/rules/team.md"
+  printf 'stale\n' > "$TG/$real_provider/rules/tdd-enforcement.md"
+  ln -s "../$real_provider/rules" "$TG/$linked_provider/rules"
+  for pass in first second; do
+    run_install "$TG" || bad "$pass install succeeds when $linked_provider links to $real_provider rules"
+    [[ "$(readlink "$TG/$linked_provider/rules")" == "../$real_provider/rules" ]] \
+      || bad "$pass install preserves $linked_provider rules link"
+    printf 'shared custom rule\n' | cmp -s - "$TG/$real_provider/rules/team.md" \
+      || bad "$pass install preserves the shared custom rule"
+    for rule in github-handoff.md repo-handoff.md; do
+      shipped_at newest "template/common/.claude/rules/$rule" | cmp -s - "$TG/$real_provider/rules/$rule" \
+        && ok "$pass install preserves $rule shared through $linked_provider" \
+        || bad "$pass install preserves $rule shared through $linked_provider"
+      for provider in .claude .agents; do
+        log_of "$TG" | grep -F "left $provider/rules/$rule in place" | grep -qF "$linked_provider/rules is a symlink" \
+          || bad "$pass install reports $provider/rules/$rule with the shared symlink"
+      done
+    done
+    for rule in "$COMMON"/.claude/rules/*.md; do
+      cmp -s "$rule" "$TG/.claude/rules/${rule##*/}" && cmp -s "$rule" "$TG/.agents/rules/${rule##*/}" \
+        || bad "$pass install delivers ${rule##*/} through the shared directory"
+    done
+  done
+done
+
+for provider in .claude .agents; do
+  TG="$(new_target)"
+  restricted_rules="$TG/../read-only-rules"
+  mkdir -p "$TG/$provider" "$restricted_rules"
+  printf 'local\n' > "$restricted_rules/team.md"
+  ln -s "$restricted_rules" "$TG/$provider/rules"
+  chmod 0500 "$restricted_rules"
+  if [[ -w "$restricted_rules" ]]; then
+    run_install "$TG" || bad "install succeeds when permitted to update $provider/rules"
+  elif run_install "$TG"; then
+    bad "install fails when $provider/rules is not writable"
+  elif log_of "$TG" | grep -qF "$provider/rules"; then
+    ok "installer reports the blocked $provider/rules destination"
+  else
+    bad "installer reports the blocked $provider/rules destination"
+  fi
+  rule_mode="$(stat -c %a "$restricted_rules" 2>/dev/null || stat -f %Lp "$restricted_rules")"
+  [[ "$rule_mode" == 500 && -L "$TG/$provider/rules" ]] && printf 'local\n' | cmp -s - "$restricted_rules/team.md" \
+    && ok "install preserves mode 0500, symlink and custom rule for $provider/rules" \
+    || bad "install preserves mode 0500, symlink and custom rule for $provider/rules"
+  chmod u+w "$restricted_rules"
+done
+
+for linked_provider in .claude .agents; do
+  TG="$(new_target)"
+  real_provider=.claude
+  [[ "$linked_provider" != .claude ]] || real_provider=.agents
+  mkdir -p "$TG/$linked_provider/rules"
+  for rule in github-handoff.md repo-handoff.md; do
+    put "$TG/$real_provider/rules/$rule" newest "template/common/.claude/rules/$rule"
+    ln -s "../../$real_provider/rules/$rule" "$TG/$linked_provider/rules/$rule"
+  done
+  for pass in first second; do
+    run_install "$TG" || bad "$pass install succeeds with retired rules linked from $linked_provider"
+    for rule in github-handoff.md repo-handoff.md; do
+      alias_path="$linked_provider/rules/$rule"
+      original="$real_provider/rules/$rule"
+      [[ "$(readlink "$TG/$alias_path")" == "../../$original" ]] \
+        && shipped_at newest "template/common/.claude/rules/$rule" | cmp -s - "$TG/$alias_path" \
+        && ok "$pass install preserves $alias_path and its shipped target" \
+        || bad "$pass install preserves $alias_path and its shipped target"
+      for kept_path in "$alias_path" "$original"; do
+        log_of "$TG" | grep -F "left $kept_path in place" | grep -qF "$alias_path is a symlink" \
+          || bad "$pass install reports $kept_path with its protecting link"
+      done
+    done
+  done
+done
+
+TG="$(new_target)"
+put "$TG/docs/repo-handoff.md" newest template/common/docs/repo-handoff.md
+put "$TG/docs/diagrams/repo-handoff.svg" newest template/common/docs/diagrams/repo-handoff.svg
+put "$TG/docs/github-handoff.md" newest template/common/docs/github-handoff.md
+printf 'local diagram\n' > "$TG/docs/diagrams/github-handoff.svg"
+mkdir -p "$TG/docs/repo-handoff/diagrams"
+ln -s ../repo-handoff.md "$TG/docs/repo-handoff/README.md"
+ln -s ../../diagrams/repo-handoff.svg "$TG/docs/repo-handoff/diagrams/repo-handoff.svg"
+for pass in first second; do
+  run_install "$TG" || bad "$pass install succeeds with linked guidance"
+  while read -r alias_path original; do
+    [[ -L "$TG/$alias_path" ]] && [[ "$TG/$alias_path" -ef "$TG/$original" ]] \
+      && shipped_at newest "template/common/$original" | cmp -s - "$TG/$alias_path" \
+      && ok "$pass install preserves linked $alias_path and its target" \
+      || bad "$pass install preserves linked $alias_path and its target"
+    for kept_path in "$alias_path" "$original"; do
+      log_of "$TG" | grep -F "left $kept_path in place" | grep -qF "$alias_path is a symlink" \
+        || bad "$pass install reports $kept_path with its protecting link"
+    done
+  done <<'ALIASES'
+docs/repo-handoff/README.md docs/repo-handoff.md
+docs/repo-handoff/diagrams/repo-handoff.svg docs/diagrams/repo-handoff.svg
+ALIASES
+  [[ ! -e "$TG/docs/github-handoff.md" ]] && printf 'local diagram\n' | cmp -s - "$TG/docs/diagrams/github-handoff.svg" \
+    || bad "$pass install retires the unrelated original and preserves a custom diagram"
+done
+
+for layout in plain linked; do
+  TG="$(new_target)"
+  mkdir -p "$TG/.claude/rules/team" "$TG/.agents"
+  rules="$TG/.agents/rules"
+  if [[ "$layout" == linked ]]; then
+    rules="$TG/../linked-agents-rules"
+    ln -s "$rules" "$TG/.agents/rules"
+  fi
+  mkdir -p "$rules/team"
+  printf 'source rule\n' > "$TG/.claude/rules/team/source.md"
+  printf 'private rule\n' > "$rules/team/private.md"
+  chmod 0750 "$TG/.claude/rules"
+  chmod 0700 "$rules"
+  chmod 0500 "$rules/team"
+  if [[ -w "$rules/team" ]]; then
+    run_install "$TG" || bad "install succeeds when permitted to mirror the $layout subtree"
+  elif run_install "$TG"; then
+    bad "install fails when the $layout team subtree is not writable"
+  else
+    log_of "$TG" | grep -qF 'Antigravity rules could not be mirrored' \
+      && log_of "$TG" | grep -qF '.agents/rules/team' && [[ ! -e "$rules/team/source.md" ]] \
+      || bad "installer reports and leaves the blocked $layout team subtree unwritten"
+  fi
+  rule_mode="$(stat -c %a "$rules/team" 2>/dev/null || stat -f %Lp "$rules/team")"
+  [[ "$rule_mode" == 500 ]] && printf 'private rule\n' | cmp -s - "$rules/team/private.md" \
+    && ok "install preserves mode 0500 and content in the $layout team subtree" \
+    || bad "install preserves mode 0500 and content in the $layout team subtree"
+
+  chmod 0750 "$rules/team"
+  for pass in first second; do
+    run_install "$TG" || bad "$pass writable install succeeds with $layout nested rules"
+    rule_mode="$(stat -c %a "$rules/team" 2>/dev/null || stat -f %Lp "$rules/team")"
+    claude_mode="$(stat -c %a "$TG/.claude/rules" 2>/dev/null || stat -f %Lp "$TG/.claude/rules")"
+    agents_mode="$(stat -c %a "$rules" 2>/dev/null || stat -f %Lp "$rules")"
+    [[ "$rule_mode:$claude_mode:$agents_mode" == 750:750:700 ]] \
+      && cmp -s "$TG/.claude/rules/team/source.md" "$rules/team/source.md" \
+      && printf 'private rule\n' | cmp -s - "$rules/team/private.md" \
+      && ok "$pass install syncs the $layout team subtree and preserves all modes" \
+      || bad "$pass install syncs the $layout team subtree and preserves all modes"
+  done
+  if [[ "$layout" == linked && ! -L "$TG/.agents/rules" ]]; then
+    bad "install preserves the Antigravity rules link"
+  fi
+done
+
+for layout in source-root source-sibling top-overlap external corresponding; do
+  TG="$(new_target)"
+  mkdir -p "$TG/.claude/rules/team" "$TG/.claude/rules/another" "$TG/.agents"
+  cp "$COMMON"/.claude/rules/*.md "$TG/.claude/rules/"
+  printf 'custom team rule\n' > "$TG/.claude/rules/team/work-items.md"
+  printf 'custom sibling rule\n' > "$TG/.claude/rules/another/work-items.md"
+  cp -R "$TG/.claude/rules" "$TG/../source-before"
+
+  link=.agents/rules/team
+  case "$layout" in
+    source-root) link_target=../../.claude/rules ;;
+    source-sibling) link_target=../../.claude/rules/another ;;
+    top-overlap) link=.agents/rules; link_target=../.claude/rules/another ;;
+    external) link_target="$TG/../external-team"; mkdir "$link_target" ;;
+    corresponding) link_target=../../.claude/rules/team ;;
+  esac
+  mkdir -p "$(dirname "$TG/$link")"
+  ln -s "$link_target" "$TG/$link"
+  resolved_rules="$(cd -P -- "$TG/$link" && printf '%q' "$PWD")"
+  source_rules="$(cd -P -- "$TG/.claude/rules" && printf '%q' "$PWD")"
+  for pass in first second; do
+    case "$layout" in
+      external|corresponding)
+        run_install "$TG" && cmp -s "$TG/.claude/rules/team/work-items.md" "$TG/$link/work-items.md" \
+          && cmp -s "$COMMON/.claude/rules/work-items.md" "$TG/.agents/rules/work-items.md" \
+          && ok "$pass install mirrors writable $layout layout" \
+          || bad "$pass install mirrors writable $layout layout"
+        ;;
+      *)
+        if run_install "$TG"; then
+          bad "$pass install rejects $layout mirror overlap"
+        elif log_of "$TG" | grep -F "$link" | grep -qF "$resolved_rules and overlaps source rules tree $source_rules."; then
+          ok "$pass install reports destination and source for $layout mirror overlap"
+        else
+          bad "$pass install reports destination and source for $layout mirror overlap"
+        fi
+        ;;
+    esac
+    [[ "$(readlink "$TG/$link")" == "$link_target" ]] && diff -r "$TG/../source-before" "$TG/.claude/rules" >/dev/null \
+      && ok "$pass install preserves $layout symlink and complete source rules tree" \
+      || bad "$pass install preserves $layout symlink and complete source rules tree"
+  done
+done
+
+for layout in case-alias trailing-newline prefix-external; do
+  TG="$(new_target)"
+  src="$TG/.claude/rules"
+  mkdir -p "$TG/.claude" "$TG/.agents/rules/team"
+  if [[ "$layout" == case-alias ]]; then
+    mkdir "$src"
+    if [[ ! "$src" -ef "$TG/.claude/RULES" ]]; then
+      echo "  skip case-alias fixture on a case-sensitive volume"
+      continue
+    fi
+    link_target=../../../.claude/RULES/another
+  else
+    source_target="$TG/../external rules"
+    if [[ "$layout" == trailing-newline ]]; then
+      source_target+=$'\n'
+      link_target="$source_target/another"
+    else
+      link_target="$source_target mirror"
+      mkdir "$link_target"
+    fi
+    mkdir "$source_target"
+    ln -s "$source_target" "$src"
+  fi
+  mkdir -p "$src/team/level2" "$src/another"
+  cp "$COMMON"/.claude/rules/*.md "$src/"
+  printf 'source team rule\n' > "$src/team/level2/sample.md"
+  printf 'source sibling rule\n' > "$src/another/sample.md"
+  cp -R "$src/" "$TG/../source-before"
+
+  link=.agents/rules/team/level2
+  ln -s "$link_target" "$TG/$link"
+  resolved_rules="$(cd -P -- "$TG/$link" && printf '%q' "$PWD")"
+  overlap_root="$(cd -P -- "$TG/$link" && cd -P .. && printf '%q' "$PWD")"
+  for pass in first second; do
+    if [[ "$layout" == prefix-external ]]; then
+      run_install "$TG" && cmp -s "$src/team/level2/sample.md" "$TG/$link/sample.md" \
+        && ok "$pass install mirrors independent path with the same prefix" \
+        || bad "$pass install mirrors independent path with the same prefix"
+    elif run_install "$TG"; then
+      bad "$pass install rejects $layout mirror overlap"
+    elif log_of "$TG" | grep -F "$link" | grep -qF "$resolved_rules and overlaps source rules tree $overlap_root."; then
+      ok "$pass install reports destination and source for $layout mirror overlap"
+    else
+      bad "$pass install reports destination and source for $layout mirror overlap"
+    fi
+    [[ "$(readlink "$TG/$link")" == "$link_target" ]] && diff -r "$TG/../source-before" "$src/" >/dev/null \
+      && ok "$pass install preserves $layout symlink and complete source rules tree" \
+      || bad "$pass install preserves $layout symlink and complete source rules tree"
+  done
+done
+
+TG="$(new_target)"
+mkdir -p "$TG/.claude"
+ln -s "$TMPROOT/missing-rules" "$TG/.claude/rules"
+if run_install "$TG"; then
+  bad "dangling Claude rules symlink prevents a successful install"
+else
+  [[ -L "$TG/.claude/rules" ]] && log_of "$TG" | grep -F 'Claude Code' | grep -qF 'Antigravity' \
+    && log_of "$TG" | grep -qF 'work-items.md' \
+    && ok "dangling symlink is preserved and unavailable rules are reported for both providers" \
+    || bad "dangling symlink is preserved and unavailable rules are reported for both providers"
+fi
+
+echo "retire-repo-handoff-guidance: executable permissions and hash failures"
+TG="$(new_target)"
+for owner_mode in 0744 0654 0645; do
+  guide=docs/repo-handoff/README.md
+  put "$TG/$guide" newest "template/common/$guide"
+  chmod "$owner_mode" "$TG/$guide"
+  run_install "$TG" || bad "install succeeds with changed mode $owner_mode"
+  actual_mode="$(stat -c %a "$TG/$guide" 2>/dev/null || stat -f %Lp "$TG/$guide" 2>/dev/null)"
+  [[ "$actual_mode" == "${owner_mode#0}" ]] && shipped_at newest "template/common/$guide" | cmp -s - "$TG/$guide" \
+    && ok "guide with mode $owner_mode is preserved" || bad "guide with mode $owner_mode is preserved"
+  log_of "$TG" | grep -qF "left $guide in place" || bad "guide with mode $owner_mode is reported"
+done
+mkdir -p "$TMPROOT/retire-fake-bin"
+cat > "$TMPROOT/retire-fake-bin/git" <<'EOF'
+#!/usr/bin/env bash
+if [[ " $* " == *" hash-object "* && "$PWD/${!#}" == */"$RETIRE_HASH_PATH" ]]; then
+  case "$RETIRE_HASH_FAULT" in
+    empty) ;;
+    partial) printf 'abcd\n' ;;
+    full) "$RETIRE_REAL_GIT" "$@" ;;
+  esac
+  exit 43
+fi
+exec "$RETIRE_REAL_GIT" "$@"
+EOF
+chmod +x "$TMPROOT/retire-fake-bin/git"
+real_git="$(command -v git)"
+for fault in empty partial full; do
+  put "$TG/$guide" newest "template/common/$guide"
+  chmod 0644 "$TG/$guide"
+  PATH="$TMPROOT/retire-fake-bin:$PATH" RETIRE_HASH_PATH="$guide" RETIRE_HASH_FAULT="$fault" RETIRE_REAL_GIT="$real_git" run_install "$TG" \
+    || bad "install succeeds after $fault hash failure"
+  shipped_at newest "template/common/$guide" | cmp -s - "$TG/$guide" \
+    && ok "guide is preserved after $fault hash failure" || bad "guide is preserved after $fault hash failure"
+  log_of "$TG" | grep -F "left $guide in place" | grep -qF 'could not complete the shipped-version comparison' \
+    || bad "$fault hash failure is reported as an incomplete comparison"
+done
+put "$TG/$guide" newest "template/common/$guide"
+run_install "$TG" && [[ ! -e "$TG/$guide" ]] && ok "successful hash retires the guide" || bad "successful hash retires the guide"
+
+echo "retire-repo-handoff-guidance: Git object format and invocation directory"
+for format in sha1 sha256; do
+  TG="$(new_target --object-format="$format")" || { bad "prepare $format target"; continue; }
+  mkdir -p "$TG/.agents/rules"
+  printf 'local rule\n' > "$TG/.agents/rules/repo-handoff.md"
+  put "$TG/$guide" newest "template/common/$guide"
+  (cd "$TG" && bash "$ROOT/scripts/skills/install.sh" > ../install.log 2>&1) \
+    && [[ ! -e "$TG/$guide" ]] && printf 'local rule\n' | cmp -s - "$TG/.agents/rules/repo-handoff.md" \
+    && ok "install from inside $format removes only the shipped guide" \
+    || bad "install from inside $format removes only the shipped guide"
+  put "$TG/$guide" newest "template/common/$guide"
+  run_install "$TG" && [[ ! -e "$TG/$guide" ]] && printf 'local rule\n' | cmp -s - "$TG/.agents/rules/repo-handoff.md" \
+    && ok "explicit --target reinstall also preserves the custom rule in $format" \
+    || bad "explicit --target reinstall also preserves the custom rule in $format"
+done
+
 T21="$(new_target)"; run_install "$T21"
 [[ -z "$(log_of "$T21" | grep -E 'removed retired .*github-|left .*github-.* in place')" ]] && ok "fresh install prints no removal or keep message" || bad "fresh install prints no removal or keep message"
 # All retired single files, exactly as the newest version shipped them.
@@ -1224,7 +1547,7 @@ for p in .claude/agents/github-pr-agent.md .claude/agents/github-issue-agent.md 
 done
 log_of "$T21" | grep -F 'removed retired .codex/agents/github-issue-agent.toml' | grep -qF 'repo-issue-agent.toml' \
   && ok "a removal names the replacement" || bad "a removal names the replacement"
-[[ -f "$T21/.claude/agents/repo-pr-agent.md" && -f "$T21/docs/repo-handoff/README.md" ]] && ok "the repo-* names are installed beside the removal" || bad "the repo-* names are installed beside the removal"
+[[ -f "$T21/.claude/agents/repo-pr-agent.md" ]] && ok "the repo-* names are installed beside the removal" || bad "the repo-* names are installed beside the removal"
 run_install "$T21"
 log_of "$T21" | grep -qF 'removed retired' && bad "a second run removes nothing more" || ok "a second run removes nothing more"
 
@@ -1237,8 +1560,8 @@ before_list="$(cd "$T21K" && find . -path ./.git -prune -o -print | LC_ALL=C sor
 run_install "$T21K"; k_log1="$(retire_log_lines "$T21K")"
 [[ -f "$T21K/.claude/rules/github-handoff.md" ]] && grep -qF 'local note' "$T21K/.claude/rules/github-handoff.md" \
   && ok "a rule with one changed line is kept" || bad "a rule with one changed line is kept"
-log_of "$T21K" | grep -F 'left .claude/rules/github-handoff.md in place' | grep -qF 'repo-handoff.md' \
-  && ok "the kept rule is reported with its new name" || bad "the kept rule is reported with its new name"
+log_of "$T21K" | grep -F 'left .claude/rules/github-handoff.md in place' | grep -qF 'guidance is retired' \
+  && ok "the kept rule is reported as retired" || bad "the kept rule is reported as retired"
 [[ -f "$T21K/.claude/agents/github-pr-agent.md" ]] && ok "an agent holding another path's shipped content is kept" || bad "an agent holding another path's shipped content is kept"
 log_of "$T21K" | grep -qF 'left .claude/agents/github-pr-agent.md in place' && ok "that agent is reported" || bad "that agent is reported"
 [[ -f "$T21K/.codex/agents/github-pr-agent.toml" ]] && ok "an agent whose only change is the executable bit is kept" || bad "an agent whose only change is the executable bit is kept"
@@ -1283,6 +1606,17 @@ removed_ok() {
   [[ ! -e "$1/$2" ]] && ok "$3: removed" || bad "$3: removed"
   log_of "$1" | grep -qF "removed retired $2" && ok "$3: removal reported" || bad "$3: removal reported"
 }
+TF="$(new_target)"
+legacy_skill=.claude/skills/github-pr
+mk_skill github-pr "$PR_NEW" "$TF/$legacy_skill"
+cp -R "$TF/$legacy_skill" "$TMPROOT/shipped-pr"
+PATH="$TMPROOT/retire-fake-bin:$PATH" RETIRE_HASH_PATH="$legacy_skill/SKILL.md" RETIRE_HASH_FAULT=full RETIRE_REAL_GIT="$real_git" \
+  run_install "$TF" && diff -r "$TMPROOT/shipped-pr" "$TF/$legacy_skill" >/dev/null \
+  && ok "whole skill is preserved after one valid-looking hash fails" \
+  || bad "whole skill is preserved after one valid-looking hash fails"
+log_of "$TF" | grep -F "left $legacy_skill in place" | grep -qF 'could not complete the shipped-version comparison' \
+  || bad "incomplete whole-skill comparison is reported"
+
 # Removable cases, one target: newest, earlier version, newest plus a dropped file in each place.
 R="$(new_target)"; run_install "$R"
 mk_skill github-pr "$PR_NEW" "$R/.claude/skills/github-pr"
@@ -1454,12 +1788,7 @@ grep -qF 'The resolved target is the base repository' "$PR_SKILL/SKILL.md" && ok
 grep -qF 'head repository is where the head branch is published' "$PR_SKILL/SKILL.md" && ok "the head repository comes from where the head is published" || bad "the head repository comes from where the head is published"
 
 # ── neutralize-repo-skills 6.1: write confirmation has two levels everywhere ──
-echo "NRS-6.1 confirmation levels in policy, guide and skills"
-want "$RULE" '寫入後依 skill 定義的等級確認結果' "rule confirms each write at the level the skill defines"
-deny "$RULE" '寫入後回讀結果' "rule no longer reads every write back"
-for t in 'read-back' 'returned-url' 'Issue 的進度留言' 'Changes' '同時符合兩級'; do
-  want "$DOC" "$t" "guide defines the confirmation levels ('$t')"
-done
+echo "NRS-6.1 confirmation levels in policy and skills"
 for sk in "$ISSUE_SKILL" "$PR_SKILL"; do
   n="$(basename "$sk")"
   for t in 'at the level its kind of write requires' '**Read back**' '**Returned result**' \
@@ -1481,13 +1810,12 @@ grep -qF '`comment.read`' <<<"$cls" && grep -qF 'stateReason' <<<"$cls" && ok "c
 for f in "$COMMON/.claude/agents/repo-issue-agent.md" "$COMMON/.codex/agents/repo-issue-agent.toml"; do
   grep -qF 'progress comment is confirmed by its returned URL (`returned-url`)' "$f" && ok "$(basename "$f") reports returned-url for progress comments" || bad "$(basename "$f") reports returned-url for progress comments"
 done
-# One assertion over the four installed places that state the rule.
+# One assertion over the three installed places that state the rule.
 c62="$(new_target)"; run_install "$c62"; incons=""
 grep -qF 'returned URL names the target host, owner, repository, and Issue' "$c62/.claude/skills/repo-issue/SKILL.md" || incons="$incons skill"
 grep -qF 'progress comment is confirmed by its returned URL (`returned-url`)' "$c62/.claude/agents/repo-issue-agent.md" || incons="$incons agent"
 { grep -qF 'at the level the skill defines' "$c62/docs/agent-protocol.md" && ! grep -qF 'read the result back afterward' "$c62/docs/agent-protocol.md"; } || incons="$incons protocol"
-{ grep -qF '依 skill 定義的等級確認結果' "$c62/.claude/rules/repo-handoff.md" && ! grep -qF '寫入後回讀結果' "$c62/.claude/rules/repo-handoff.md"; } || incons="$incons rule"
-[[ -z "$incons" ]] && ok "installed skill, agent, protocol and rule agree on progress comments" || bad "installed skill, agent, protocol and rule agree on progress comments (differs:$incons)"
+[[ -z "$incons" ]] && ok "installed skill, agent and protocol agree on progress comments" || bad "installed skill, agent and protocol agree on progress comments (differs:$incons)"
 
 # ── neutralize-repo-skills 6.3: PR Changes and progress replies are confirmed from the returned URL ──
 echo "NRS-6.3 repo-pr reply confirmation levels"
@@ -1509,20 +1837,11 @@ c63="$(new_target)"; run_install "$c63"; incons=""
 grep -qF '| Changes reply (fix report) | Returned result |' "$c63/.claude/skills/repo-pr/SKILL.md" || incons="$incons skill"
 grep -qF 'Changes or progress reply is confirmed by its returned URL (`returned-url`)' "$c63/.claude/agents/repo-pr-agent.md" || incons="$incons agent"
 { grep -qF 'at the level the skill defines' "$c63/docs/agent-protocol.md" && ! grep -qF 'read the result back afterward' "$c63/docs/agent-protocol.md"; } || incons="$incons protocol"
-{ grep -qF '依 skill 定義的等級確認結果' "$c63/.claude/rules/repo-handoff.md" && ! grep -qF '寫入後回讀結果' "$c63/.claude/rules/repo-handoff.md"; } || incons="$incons rule"
-[[ -z "$incons" ]] && ok "installed skill, agent, protocol and rule agree on fix reports" || bad "installed skill, agent, protocol and rule agree on fix reports (differs:$incons)"
+[[ -z "$incons" ]] && ok "installed skill, agent and protocol agree on fix reports" || bad "installed skill, agent and protocol agree on fix reports (differs:$incons)"
 
 # ── neutralize-repo-skills 7.2: upgrade notes ─────────────────────────────────
 echo "NRS-7.2 upgrade notes"
-up_doc="$(awk '$0 == "## 從舊名稱升級" { f = 1; next } f && /^## / { exit } f' "$DOC")"
 up_rt="$(awk '$0 == "## Upgrading from the earlier entry names" { f = 1; next } f && /^## / { exit } f' "$ROOT/scripts/handoff/README.md")"
-for pair in 'installer order|scripts/handoff/install.sh' 'removed and kept|保留並回報' 'roles.yaml and own rules|roles.yaml' \
-            'default repository|gh repo set-default' 'SSH alias|SSH' 'rollback|repo-*'; do
-  label="${pair%%|*}"; t="${pair#*|}"
-  grep -qF -- "$t" <<<"$up_doc" && ok "guide upgrade notes cover $label" || bad "guide upgrade notes cover $label"
-done
-grep -qF 'scripts/skills/install.sh' <<<"$up_doc" && ok "guide upgrade notes name both installers" || bad "guide upgrade notes name both installers"
-grep -qF 'git config remote.<name>.gh-resolved base' <<<"$up_doc" && ok "guide upgrade notes give the git-only default" || bad "guide upgrade notes give the git-only default"
 for t in 'scripts/handoff/install.sh' 'scripts/skills/install.sh' 'roles.yaml' 'repo-pr'; do
   grep -qF -- "$t" <<<"$up_rt" && ok "runtime README upgrade notes state '$t'" || bad "runtime README upgrade notes state '$t'"
 done
@@ -1576,10 +1895,6 @@ for f in "$ISSUE_SKILL/SKILL.md" "$PR_SKILL/SKILL.md"; do
   grep -qF 'Only when the sole cause is an `Include` after a `Host` line' "$f" && ok "$n limits moving the Include to an Include after a Host line" || bad "$n limits moving the Include to an Include after a Host line"
   grep -qF 'does not help with a path the resolver cannot read' "$f" && ok "$n says moving does not help with an unreadable path" || bad "$n says moving does not help with an unreadable path"
 done
-grep -qF '把 remote 改成完整 host 的 URL（例如 `git@github.com:owner/repo.git`）。' "$DOC" && bad "repo-handoff.md does not offer a full-host SSH URL as a general remedy" || ok "repo-handoff.md does not offer a full-host SSH URL as a general remedy"
-grep -qF '完整 host 的 SSH URL 仍會讀 SSH 設定' "$DOC" && ok "repo-handoff.md says a full-host SSH URL still reads the SSH configuration" || bad "repo-handoff.md says a full-host SSH URL still reads the SSH configuration"
-grep -qF '路徑能靜態解讀' "$DOC" && grep -qF '移動 `Include` 也不會解除' "$DOC" \
-  && ok "repo-handoff.md limits moving the Include to a readable Include after a Host line" || bad "repo-handoff.md limits moving the Include to a readable Include after a Host line"
 # codex-ssh-includes-r02/F-02: recording a default repository is offered only for ambiguity, never for an unconfirmed host.
 for f in "$ISSUE_SKILL/SKILL.md" "$PR_SKILL/SKILL.md"; do
   n="${f#"$COMMON"/skills/}"
@@ -1593,12 +1908,6 @@ for f in "$ISSUE_SKILL/SKILL.md" "$PR_SKILL/SKILL.md"; do
   grep -qF 'Only for `reason=several-repositories`' "$f" && ok "$n limits the default-repository advice to several-repositories" || bad "$n limits the default-repository advice to several-repositories"
   grep -qF 'For any other reason' "$f" && ok "$n keeps asking for other reasons" || bad "$n keeps asking for other reasons"
 done
-grep -qF '`Match`、`Include`' "$DOC" && bad "repo-handoff.md no longer says any Include leaves the host unconfirmed" || ok "repo-handoff.md no longer says any Include leaves the host unconfirmed"
-grep -qF '全域範圍的 `Include`' "$DOC" && ok "repo-handoff.md says a global-scope Include is followed" || bad "repo-handoff.md says a global-scope Include is followed"
-grep -qF '專案規則中寫明 repo' "$DOC" && ok "repo-handoff.md names the project-rules way" || bad "repo-handoff.md names the project-rules way"
-grep -qF '移到設定檔開頭' "$DOC" && grep -qF '變成全域引入' "$DOC" \
-  && ok "repo-handoff.md warns that moving the Include to the top makes it global" || bad "repo-handoff.md warns that moving the Include to the top makes it global"
-
 # ── issue-work-queue: queue operations in repo-issue ─────────────────────────
 # Maps to openspec/changes/issue-work-queue specs/issue-work-queue and specs/github-issue.
 IS="$ISSUE_SKILL/SKILL.md"
@@ -1759,11 +2068,8 @@ sec5="$(awk '/^## 5\./{f=1} f&&/^## GitHub handoff/{exit} f' "$WORKFLOW")"
 grep -qF 'authorizing the merge of a pull request whose description states `Closes #N`' <<<"$sec5" && ok "section 5 states the Closes exception" || bad "section 5 states the Closes exception"
 grep -qF 'must not state `Closes`' <<<"$sec5" && ok "section 5: work needing acceptance after merge must not state Closes" || bad "section 5: work needing acceptance after merge must not state Closes"
 awk '/^## GitHub handoff/{f=1;next} f&&/^## /{exit} f' "$WORKFLOW" | grep -qF '`next`' && ok "GitHub handoff names the queue operations" || bad "GitHub handoff names the queue operations"
-deny "$DOC" '不跟著 PR 一起關閉' "repo-handoff.md no longer says the Issue never closes with the PR"
-grep -qF 'claim' "$DOC" && grep -qF 'triage' "$DOC" && grep -qF 'release' "$DOC" && grep -qF 'block' "$DOC" && ok "repo-handoff.md names the queue touchpoints" || bad "repo-handoff.md names the queue touchpoints"
 grep -qE '^\| Version \| 2\.11\.0 ' "$PROTO" && ok "agent protocol is version 2.11.0" || bad "agent protocol is version 2.11.0"
 proto_gh | grep -qF 'claim' && proto_gh | grep -qF 'triage' && ok "agent protocol's Issue item covers claim and triage" || bad "agent protocol's Issue item covers claim and triage"
-grep -qF 'claim' "$RULE" && grep -qF 'triage' "$RULE" && ok "repo-handoff rule lists the queue operations" || bad "repo-handoff rule lists the queue operations"
 grep -qF '不使用 `Closes`／`Fixes`' "$ROOT/docs/workflow/local-development.md" && bad "local-development.md no longer forbids Closes outright" || ok "local-development.md no longer forbids Closes outright"
 
 echo "IWQ-6.3 Closes is written only where eligibility holds"

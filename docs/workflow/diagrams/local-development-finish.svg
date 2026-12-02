@@ -98,10 +98,9 @@
     <rect x="54" y="1140" width="992" height="270" rx="20" fill="#eaf0f7" />
     <text x="80" y="1180" font-size="24" fill="#294761" font-weight="650">執行邊界</text>
     <text x="80" y="1220" font-size="20" fill="#42556d">• 一次只收尾一個未封存的 Change；前提是 worktree 同時間只有一個寫入者。</text>
-    <text x="80" y="1258" font-size="20" fill="#42556d">• 不 push，不建立或更新 PR／Issue；需要時另外呼叫 repo-pr、repo-issue。</text>
-    <text x="80" y="1296" font-size="20" fill="#42556d">• 封存已搬移時，回報剩下的步驟，由使用者手動接手。</text>
-    <text x="80" y="1334" font-size="20" fill="#42556d">• 交接迴圈：走完記 finish 交件單 done；任何一步停下記 blocked 並寫明停在哪一步。</text>
-    <text x="80" y="1372" font-size="20" fill="#42556d">• 圖例：實線為順序，虛線為停下回報；顏色僅輔助。</text>
+    <text x="80" y="1258" font-size="20" fill="#42556d">• 封存已搬移時，回報剩下的步驟，由使用者手動接手。</text>
+    <text x="80" y="1296" font-size="20" fill="#42556d">• 交接迴圈：走完記 finish 交件單 done；任何一步停下記 blocked 並寫明停在哪一步。</text>
+    <text x="80" y="1334" font-size="20" fill="#42556d">• 圖例：實線為順序，虛線為停下回報；顏色僅輔助。</text>
     <text x="54" y="1455" font-size="18" fill="#6c7c90">狀態：已確認（Issue #26）。</text>
   </g>
 </svg>
