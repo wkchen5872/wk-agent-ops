@@ -6,7 +6,7 @@ Let an agent review a finished implementation of an OpenSpec Change against its 
 ## Requirements
 
 ### Requirement: Implementation review runs its checks in a fixed order
-An implementation review of an active Change SHALL run, in this order, the completeness check, the project's required tests, and its probing methods. When the completeness check or the required tests do not pass, the round SHALL end with that result and the probing methods SHALL NOT be run in that round. The required tests SHALL be run for every new reviewed version. The completeness check does not apply to a review performed after the Change is archived.
+For an active or archived Change the reviewer SHALL check completeness, required test evidence and probing methods in order. Failure of either of the first two gates ends the round. Checks required per revision SHALL run on the reviewed version. Other evidence may be reused under the implementation re-review requirement.
 
 #### Scenario: Tests fail
 - **WHEN** the completeness check passes and a required test fails on the reviewed version
@@ -18,7 +18,7 @@ An implementation review of an active Change SHALL run, in this order, the compl
 
 #### Scenario: New version after a repair
 - **WHEN** a repair produces a new commit that changes only two files
-- **THEN** the required tests are run again on the new commit, not taken from the previous round
+- **THEN** the reviewer obtains new evidence for the affected behavior and lists checks rerun and earlier results reused with their comparison basis
 
 ### Requirement: The completeness check uses openspec-verify-change
 The completeness check of an active Change SHALL invoke openspec-verify-change and SHALL use its result to establish which tasks are done, which requirements and scenarios have a corresponding implementation, and which acceptance evidence is missing. Its original grading SHALL be recorded. A task that remains open only because it is deferred to final acceptance SHALL be handled by the final-acceptance requirement and not as an incomplete implementation.
@@ -31,6 +31,10 @@ The completeness check of an active Change SHALL invoke openspec-verify-change a
 - **WHEN** openspec-verify-change grades an unchecked real-environment task as critical and that task is deferred to final acceptance
 - **THEN** the report records the verifier's grading as given and lists the task under pending final acceptance
 - **AND** the review verdict is not `changes-required` or `blocked` on account of that task alone
+
+#### Scenario: First review of archived B
+- **WHEN** the named Change is archived in B
+- **THEN** the reviewer SHALL compare its archived tasks, requirements and scenarios at B with implementation and evidence at B before continuing; an unimplemented requirement ends the round as changes-required and unavailable necessary evidence blocks the affected scope
 
 ### Requirement: Implementation review applies five probing methods
 A first-round implementation review SHALL apply these methods to the changed behaviour, each within its stated scope, and SHALL report each as run with its result, not applicable with a reason, or not run with the cause: running the affected command or tool, counterexamples and boundary inputs, fault injection, reverting the product to confirm that the new tests fail, and tracing the callers of each changed interface. A method that was not run MUST NOT be reported as passed.
@@ -129,3 +133,14 @@ For behaviour that is not high-consequence, a case that needs an unusual conditi
 #### Scenario: Defect in ordinary use of a development-time tool
 - **WHEN** a development-time helper fails on the input its own documentation tells the user to give
 - **THEN** the review reports it as a required finding
+
+### Requirement: Implementation re-review accounts for evidence by behavior
+The reviewer SHALL compare reviewed A with requested B, identify affected behavior including changes to agent instructions, explain evidence reused and obtained, and bind the new verdict to B. Without comparable prior evidence it SHALL obtain the evidence needed for a first review of that scope.
+
+#### Scenario: Agent instruction changes
+- **WHEN** B changes when an agent must perform a required check
+- **THEN** the reviewer verifies a real agent using B's rule in the affected situation and compares its recorded action to the expected action
+
+#### Scenario: Archive move with identical content
+- **WHEN** comparison establishes that only an archive move occurred and the inputs to a prior check are unchanged
+- **THEN** the reviewer may reuse its result, recording A, B and the comparison; a check required per revision still runs on B
