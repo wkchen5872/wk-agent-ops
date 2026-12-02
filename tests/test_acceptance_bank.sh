@@ -37,6 +37,10 @@ check_case_format() {
         if (in_comment) {
           close_at = index(text, "-->")
           if (!close_at) return visible
+          if (inline_literal != "") {
+            visible = inline_prefix
+            inline_literal = inline_prefix = ""
+          }
           text = substr(text, close_at + 3)
           in_comment = 0
         }
@@ -47,6 +51,11 @@ check_case_format() {
         text = substr(text, RSTART + RLENGTH)
         if (token == "<!--") {
           in_comment = 1
+          if (visible !~ /^ ? ? ?$/ && !index(text, "-->")) {
+            inline_prefix = visible
+            inline_literal = visible token text
+            return ""
+          }
         } else {
           span_end = token ~ /^`/ ? code_span_end(text, token) : 0
           visible = visible token substr(text, 1, span_end)
@@ -54,11 +63,33 @@ check_case_format() {
         }
       }
     }
-    # shortcut: Top-level fences only, use a Markdown parser if cases adopt nested blocks.
-    !in_comment {
+    function record_case_line(line,  field, prefix) {
+      if (line ~ /^### [^[:space:]]/) {
+        check_case(); title = substr(line, 5); cases++; delete seen
+      } else if (line ~ /^## /) {
+        check_case(); title = ""
+      } else if (title != "") {
+        for (field = 1; field <= 3; field++) {
+          prefix = "- " label[field] "："
+          if (index(line, prefix) == 1 && substr(line, length(prefix) + 1) ~ /[^[:space:]]/) seen[field] = 1
+        }
+      }
+    }
+    function flush_unclosed_inline() {
+      if (inline_literal == "") return
+      record_case_line(inline_literal)
+      inline_literal = inline_prefix = ""
+      in_comment = 0
+    }
+    # shortcut: Top-level case structure only, use a Markdown parser if cases adopt nested blocks.
+    {
       line = $0
       sub(/^ ? ? ?/, "", line)
-      if (match(line, /^(```+|~~~+)/)) {
+      # A sibling block prevents an unfinished inline opener from becoming a comment.
+      if (inline_literal != "" &&
+          ($0 ~ /^(#+[[:blank:]]|[-+*][[:blank:]]|>)/ ||
+           line ~ /^(<!--|```|~~~)/ || line ~ /^[[:blank:]]*$/)) flush_unclosed_inline()
+      if (!in_comment && match(line, /^(```+|~~~+)/)) {
         marker = substr(line, 1, RLENGTH)
         suffix = substr(line, RLENGTH + 1)
         if (fence != "") {
@@ -69,17 +100,9 @@ check_case_format() {
         next
       }
     }
-    fence != "" { next }
-    { line = visible_text($0) }
-    line ~ /^### [^[:space:]]/ { check_case(); title = substr(line, 5); cases++; delete seen; next }
-    line ~ /^## / { check_case(); title = ""; next }
-    title != "" {
-      for (i = 1; i <= 3; i++) {
-        prefix = "- " label[i] "："
-        if (index(line, prefix) == 1 && substr(line, length(prefix) + 1) ~ /[^[:space:]]/) seen[i] = 1
-      }
-    }
+    fence == "" { record_case_line(visible_text($0)) }
     END {
+      flush_unclosed_inline()
       if (title != "") check_case()
       if (!cases) { printf "    %s: no case headings\n", file; fail = 1 }
       exit fail
@@ -173,18 +196,22 @@ if check_case_format fixture.md > "$TMPROOT/commented-check.log" <<'MD'
 - 準備：setup
 - 指令：instruction
 - 檢查：<!-- hidden value -->
-### Comment after an escaped backslash
+### Comment after an escaped backslash \\<!-- - 檢查：hidden field -->
 - 準備：setup
-- 指令：instruction \\<!--
-- 檢查：hidden field
--->
+- 指令：instruction
+### Comment within one list item
+- 準備：setup
+- 指令：instruction
+- 檢查：<!-- hidden
+  still hidden -->
 MD
 then
   bad "commented checks do not satisfy cases (unexpected success)"
 elif [[ $? -eq 1 ]] &&
   grep -Fxq '    fixture.md: Multiline comment lacks 檢查' "$TMPROOT/commented-check.log" &&
   grep -Fxq '    fixture.md: Inline comment lacks 檢查' "$TMPROOT/commented-check.log" &&
-  grep -Fxq '    fixture.md: Comment after an escaped backslash lacks 檢查' "$TMPROOT/commented-check.log"; then
+  grep -Fxq '    fixture.md: Comment after an escaped backslash \\ lacks 檢查' "$TMPROOT/commented-check.log" &&
+  grep -Fxq '    fixture.md: Comment within one list item lacks 檢查' "$TMPROOT/commented-check.log"; then
   ok "commented checks do not satisfy cases"
 else
   bad "commented checks report all missing fields ($(cat "$TMPROOT/commented-check.log"))"
@@ -240,6 +267,23 @@ then
   ok "escaped comment openers stay visible and do not hide later cases"
 else
   bad "escaped comment openers stay visible and do not hide later cases"
+fi
+
+if check_case_format fixture.md <<'MD'
+### Comment after an escaped backslash
+- 準備：setup
+- 指令：instruction \\<!--
+- 檢查：hidden field
+-->
+### Unclosed inline opener is literal
+- 準備：setup
+- 指令：instruction
+- 檢查：<!--
+MD
+then
+  ok "unclosed inline comments cannot hide sibling fields or consume literal text"
+else
+  bad "unclosed inline comments cannot hide sibling fields or consume literal text"
 fi
 
 echo "2 shipped skills"
