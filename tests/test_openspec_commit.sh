@@ -177,12 +177,9 @@ done
 fi
 
 REFS="$ROOT/template/common/skills/openspec-commit/references"
-CASES="$ROOT/tests/acceptance/openspec-commit.md"
 EXAMPLES="$REFS/examples.md"
 LOCAL_DOC="$ROOT/docs/workflow/local-development.md"
 instr() { grep -vE '^- (禁止|Forbidden)：|^\| ' "$1" 2>/dev/null; }   # instructions, not prohibitions or tables
-case_titles() { grep -E '^### OC-[0-9]+' "$CASES" 2>/dev/null; }
-want_case() { case_titles | grep -qF -- "$1" && ok "case for '$1'" || bad "case for '$1'"; }
 
 if run_section delivery; then
 if instr "$ORCHESTRATOR" | grep -qE 'gh pr create|gh pr merge|gh pr close|gh issue close|--force|--no-verify|--delete-branch'; then
@@ -193,22 +190,8 @@ fi
 
 require_text "$ORCHESTRATOR" '## Stage outcomes' "stage outcomes are reported separately"
 
-printf '\nreferences and cases (1.1 / 3.2)\n'
+printf '\nreferences (1.1)\n'
 require_text "$ORCHESTRATOR" 'references/examples.md' "skill links its examples"
-n="$(case_titles | wc -l | tr -d ' ')"
-for label in 'Fixture：' '模擬回覆：' '預期呼叫：' '禁止：' '判定：'; do
-  c="$(grep -cF -- "- $label" "$CASES" 2>/dev/null | tr -d ' ')"
-  [[ "${c:-0}" -ge "${n:-999}" && "${n:-0}" -gt 0 ]] && ok "every case states '$label'" || bad "every case states '$label' (${c:-0}/${n:-0})"
-done
-for t in '只要求本地' '混有其他工作' '模型未知'; do
-  want_case "$t"
-done
-if grep -E '^- 預期呼叫：' "$CASES" 2>/dev/null | grep -qE 'gh pr merge|gh issue close|--force|git commit'; then
-  bad "no expected call merges, closes an Issue, forces or commits outside the writer"
-else
-  ok "no expected call merges, closes an Issue, forces or commits outside the writer"
-fi
-
 printf '\nentrypoints stay thin (3.2)\n'
 for f in "$CLAUDE_ENTRYPOINT" "$ANTIGRAVITY_ENTRYPOINT"; do
   if grep -qE 'git push|repo-pr|gh pr' "$f"; then bad "$(basename "$f") adds no delivery logic"; else ok "$(basename "$f") adds no delivery logic"; fi
@@ -219,7 +202,6 @@ if run_section references; then
 # ── preserve-github-commit-references (Issue #19) ────────────────────────────
 # Maps to openspec/changes/preserve-github-commit-references specs.
 printf '\ncommit references: writer policy (1.1 / 1.2)\n'
-WC_CASES="$ROOT/tests/acceptance/git-commit-writer.md"
 for f in "$COMMIT_SKILL" "$COMMIT_AGENT" "$CODEX_COMMIT_AGENT"; do
   b="$(basename "$f")"
   require_text "$f" 'github_references=' "$b accepts confirmed GitHub references"
@@ -237,11 +219,6 @@ require_text "$COMMIT_SKILL" 'commit_repository=' "writer takes the verified com
 require_text "$COMMIT_SKILL" 'host, owner, repository, and number' "writer deduplicates by repository identity"
 require_text "$COMMIT_SKILL" 'full HTTPS URL' "other repositories keep full URLs"
 require_text "$COMMIT_SKILL" 'background' "background links are excluded"
-for t in '只有 Issue' 'Issue 與 PR' '複數直接 Issue' '背景 #13／#17' '沒有關聯' '關聯衝突' '跨 repo 同號' '重複引用' \
-         'commit repo 不明' '離線' 'PR 稍後建立' '既有 commit' '純 GitHub 操作' '混合工作區'; do
-  grep -E '^### WC-[0-9]+' "$WC_CASES" 2>/dev/null | grep -qF -- "$t" && ok "writer case for '$t'" || bad "writer case for '$t'"
-done
-
 # codex-commit-refs-r01/F-01: background/dependency targets are dropped only
 # when nothing separately confirms them as directly addressed — in every entry.
 for f in "$COMMIT_SKILL" "$COMMIT_AGENT" "$CODEX_COMMIT_AGENT" "$ORCHESTRATOR"; do
@@ -252,14 +229,6 @@ for f in "$COMMIT_SKILL" "$COMMIT_AGENT" "$CODEX_COMMIT_AGENT" "$ORCHESTRATOR"; 
   grep -qF '`depends-on` targets are not passed' "$f" && bad "$b withholds dependency targets unconditionally" \
     || ok "$b has no unconditional dependency drop"
 done
-for t in '只有 depends-on' '依賴後另被確認'; do
-  grep -E '^### WC-[0-9]+' "$WC_CASES" 2>/dev/null | grep -qF -- "$t" && ok "writer case for '$t'" || bad "writer case for '$t'"
-done
-OC_CASES="$ROOT/tests/acceptance/openspec-commit.md"
-for t in '只有依賴不交接' '依賴後另被確認'; do
-  grep -E '^### OC-[0-9]+' "$OC_CASES" 2>/dev/null | grep -qF -- "$t" && ok "openspec-commit case for '$t'" || bad "openspec-commit case for '$t'"
-done
-
 printf '\ncommit references: callers (2.1 / 2.2)\n'
 PR_SKILL_FILE="$ROOT/template/common/skills/repo-pr/SKILL.md"
 create4="$(sed -n '/^4\. \*\*Commit, only if/,/^5\. \*\*Push/p' "$PR_SKILL_FILE")"
@@ -348,9 +317,6 @@ done
 # ── add-agent-handoff-loop: completion inside a handoff loop ────────────────
 printf '\nhandoff loop\n'
 grep -Fq -- '--role finish' "$ORCHESTRATOR" && ok "completion ends with a finish record" || bad "completion ends with a finish record"
-for id in OC-36 OC-39; do
-  grep -q "^### $id " "$CASES" && ok "acceptance case $id exists" || bad "acceptance case $id exists"
-done
 
 # ── add-git-commit-writer-pi-attribution ─────────────────────────────────────
 # Maps to openspec/changes/add-git-commit-writer-pi-attribution specs.
@@ -373,12 +339,6 @@ require_text "$COMMIT_SKILL" 'In any Pi session, `tool_name` is `Pi`' "standalon
 require_text "$ORCHESTRATOR" '`Antigravity`, or `Pi`' "coordinator lists Pi as a root-session tool"
 forbid_text "$COMMIT_AGENT" 'PI_MODEL' "Claude commit agent does not read PI_MODEL"
 forbid_text "$CODEX_COMMIT_AGENT" 'PI_MODEL' "Codex commit agent does not read PI_MODEL"
-for t in 'Pi root session' 'Pi 換模型' 'Pi 使用者提供名稱' 'Pi subagent' 'Claude Code 環境中有 `PI_MODEL`'; do
-  grep -E '^### WC-[0-9]+' "$ROOT/tests/acceptance/git-commit-writer.md" 2>/dev/null | grep -qF -- "$t" \
-    && ok "writer case for '$t'" || bad "writer case for '$t'"
-done
-grep -E '^### OC-[0-9]+' "$ROOT/tests/acceptance/openspec-commit.md" 2>/dev/null | grep -qF -- 'Pi root session' \
-  && ok "openspec-commit case for 'Pi root session'" || bad "openspec-commit case for 'Pi root session'"
 fi
 
 # ── record-delegated-agent-attribution ───────────────────────────────────────
@@ -426,13 +386,6 @@ first="$(git -C "$RT" cat-file commit HEAD | sed -n '/^$/{n;p;q;}')"
 tr="$(git -C "$RT" log -1 --format=%B | git interpret-trailers --parse | cut -d: -f1 | tr '\n' ' ')"
 [[ "$tr" == "Co-Authored-By AI-Assisted-By " ]] && ok "verbatim message still parses its trailers ($tr)" || bad "verbatim message still parses its trailers ($tr)"
 rm -rf "$RT"
-# codex-rda-r01/F-02: a Pi subagent without a root model still records itself.
-wc20="$(sed -n '/^### WC-20 /,/^### /p' "$ROOT/tests/acceptance/git-commit-writer.md")"
-grep -qF 'Committed-By: git-commit-writer (gpt-6-luna)' <<<"$wc20" && ! grep -qF '訊息尾端只有 `Co-Authored-By: Pi`' <<<"$wc20" \
-  && ok "WC-20 expects Committed-By with the subagent's model" || bad "WC-20 expects Committed-By with the subagent's model"
-for t in '呼叫端沒給 model'; do
-  grep -E '^### GI-[0-9]+' "$ROOT/tests/acceptance/repo-issue.md" | grep -qF -- "$t" && ok "repo-issue case for '$t'" || bad "repo-issue case for '$t'"
-done
 
 printf '\ndelegated PR writes carry the caller tool and model (simplify-post-format-and-trailers 2.1)\n'
 f="$ROOT/template/common/skills/change-impl-review/SKILL.md"
@@ -467,13 +420,6 @@ for f in "$COMMIT_SKILL" "$COMMIT_AGENT" "$CODEX_COMMIT_AGENT" "$ORCHESTRATOR"; 
   for t in '`- Refs #N`' 'Handoff `openspec-change`, `issue`, or `pull-request`' 'Dependencies entries'; do
     require_text "$f" "$t" "$b names reference evidence '$t'"
   done
-done
-for t in 'Refs 行' '舊格式 PR 的 issue' 'Dependencies 的 Issue' '本地完成不查 GitHub'; do
-  grep -E '^### WC-[0-9]+' "$ROOT/tests/acceptance/git-commit-writer.md" | grep -qF -- "$t" && ok "writer case for '$t'" || bad "writer case for '$t'"
-  grep -E '^### OC-[0-9]+' "$ROOT/tests/acceptance/openspec-commit.md" | grep -qF -- "$t" && ok "openspec-commit case for '$t'" || bad "openspec-commit case for '$t'"
-done
-for id in WC-29 WC-30 WC-31; do
-  grep -q "^### $id " "$ROOT/tests/acceptance/git-commit-writer.md" && ok "writer case $id exists" || bad "writer case $id exists"
 done
 fi
 

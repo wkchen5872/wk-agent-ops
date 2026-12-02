@@ -138,4 +138,4 @@ Issue 時再加上 Issue URL。
 | 審查識別、Finding 與報告範例 | `change-design-review`、`change-impl-review` 的 `SKILL.md` 與 `references/` |
 | 批准紀錄的格式、查找與版本核對 | `repo-pr` 的 `references/approval-records.md` |
 | 是否可以開始實作、各階段的授權與證據 | [OpenSpec Workflow](openspec-workflow.md) |
-| 驗收案例與重播方法 | wk-agent-ops 來源 repo 的 `tests/acceptance/`，不隨安裝散布 |
+| Skill 行為驗收 | 案例與執行方法見 wk-agent-ops 來源 repo 的 `tests/acceptance/README.md`。由 Agent 在 drill worktree 實際執行，結果只記於 Work Item 或 PR。 |

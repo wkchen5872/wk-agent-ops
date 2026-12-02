@@ -1,10 +1,5 @@
 #!/usr/bin/env bash
-# Verifies the skill acceptance-case bank: replayable cases for the instruction
-# skills live under tests/acceptance/, every case is complete and uniquely
-# identified, case references resolve, removals are recorded, and the shipped
-# skills carry run-time material only.
-# Maps to openspec/changes/separate-github-contract-from-workflow
-# specs/skill-acceptance-cases and specs/install-profile-cli.
+# Verifies the acceptance bank format and keeps development cases out of shipped skills.
 set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -18,89 +13,49 @@ fail=0
 ok()  { printf '  ok   %s\n' "$1"; }
 bad() { printf '  FAIL %s\n' "$1"; fail=1; }
 
-ID_RE='(C|GI|GP|CR|CD|OC|WC|DU)-[0-9]+'
-bank_files() { local f; for f in "$BANK/shared.md" $(for s in $SKILLS; do printf '%s ' "$BANK/$s.md"; done); do [[ -f "$f" ]] && printf '%s\n' "$f"; done; }
-# Case identifiers that head a case anywhere in the bank.
-case_ids() { bank_files | xargs grep -hoE "^### $ID_RE " 2>/dev/null | awk '{print $2}'; }
-
-# ── 1 Layout ──────────────────────────────────────────────────────────────────
-echo "1 bank layout"
-for f in README.md shared.md; do
-  [[ -f "$BANK/$f" ]] && ok "tests/acceptance/$f exists" || bad "tests/acceptance/$f exists"
-done
-for s in $SKILLS; do
-  [[ -f "$BANK/$s.md" ]] && ok "tests/acceptance/$s.md exists" || bad "tests/acceptance/$s.md exists"
-done
-[[ ! -e "$BANK/change-review.md" ]] && ok "the earlier change-review bank is renamed" || bad "the earlier change-review bank is renamed"
-grep -qE '^### CD-[0-9]+ ' "$BANK/change-design-review.md" 2>/dev/null && ok "design review cases use CD-NN" || bad "design review cases use CD-NN"
-grep -qE '^### CR-[0-9]+ ' "$BANK/change-impl-review.md" 2>/dev/null && ! grep -qE '^### CD-' "$BANK/change-impl-review.md" \
-  && ok "implementation review cases keep CR-NN" || bad "implementation review cases keep CR-NN"
-
-# ── 2 Every case is complete ──────────────────────────────────────────────────
-echo "2 case fields"
-total="$(case_ids | wc -l | tr -d ' ')"
-[[ "${total:-0}" -gt 0 ]] && ok "bank holds cases ($total)" || bad "bank holds cases"
-missing="$(bank_files | while read -r f; do
-  awk -v file="${f#"$ROOT"/}" -v id_re="$ID_RE" '
-    function flush() {
-      if (id == "") return
-      for (i = 1; i <= 5; i++) if (!(lab[i] in seen)) printf "%s %s lacks %s\n", file, id, lab[i]
+echo "1 case files"
+[[ -f "$BANK/README.md" ]] && ok "tests/acceptance/README.md exists" || bad "tests/acceptance/README.md exists"
+case_files=0
+for file in "$BANK"/*.md; do
+  [[ -f "$file" && "${file##*/}" != README.md ]] || continue
+  case_files=$((case_files + 1))
+  name="${file##*/}"
+  [[ -f "$COMMON/skills/${name%.md}/SKILL.md" ]] || bad "$name does not name a shipped skill"
+  if awk -v file="tests/acceptance/$name" '
+    function check_case() {
+      if (title == "") return
+      for (i = 1; i <= 3; i++) {
+        if (!(i in seen)) { printf "    %s: %s lacks %s\n", file, title, label[i]; fail = 1 }
+      }
     }
-    BEGIN { lab[1]="Fixture："; lab[2]="模擬回覆："; lab[3]="預期呼叫："; lab[4]="禁止："; lab[5]="判定：" }
-    $0 ~ "^### " id_re " " { flush(); id = $2; delete seen; next }
-    /^## / { flush(); id = ""; next }
-    id != "" { for (i = 1; i <= 5; i++) if (index($0, "- " lab[i]) == 1) seen[lab[i]] = 1 }
-    END { flush() }' "$f"
-done)"
-if [[ -z "$missing" ]]; then ok "every case states Fixture, 模擬回覆, 預期呼叫, 禁止, 判定"
-else bad "every case states Fixture, 模擬回覆, 預期呼叫, 禁止, 判定"; printf '%s\n' "$missing" | sed 's/^/       /'; fi
-
-# ── 3 Identifiers are unique across the bank ──────────────────────────────────
-echo "3 unique identifiers"
-dups="$(case_ids | sort | uniq -d)"
-[[ -z "$dups" ]] && ok "case identifiers are unique across the bank" || bad "case identifiers are unique across the bank: $(echo $dups)"
-
-# ── 4 Case references resolve ─────────────────────────────────────────────────
-echo "4 case references"
-known="$(case_ids | sort -u)"
-# A range such as "GP-01–GP-20" names retired identifiers, not a reference.
-refs="$(bank_files | xargs cat 2>/dev/null | sed -E "s/$ID_RE[–-]$ID_RE//g" \
-  | grep -oE "(^|[^A-Za-z0-9])$ID_RE" | grep -oE "$ID_RE" | sort -u)"
-dangling="$(comm -23 <(printf '%s\n' "$refs") <(printf '%s\n' "$known"))"
-[[ -z "$dangling" ]] && ok "every case reference resolves" || bad "every case reference resolves: $(echo $dangling)"
-c17="$(awk '/^### C-17 /{f=1;next} f&&/^##/{exit} f' "$BANK/shared.md" 2>/dev/null)"
-if [[ -n "$c17" ]] && grep -q '同 C-16' <<<"$c17"; then
-  grep -q '^### C-16 ' "$BANK/shared.md" && ok "C-17 can reuse C-16 (C-16 is kept)" || bad "C-17 can reuse C-16 (C-16 is kept)"
-else
-  [[ -n "$c17" ]] && ok "C-17 states its own fixture and calls" || bad "C-17 is present in shared.md"
-fi
-
-# ── 5 Removals are recorded ───────────────────────────────────────────────────
-echo "5 removal record"
-table="$(awk '/^## 去重對照/{f=1;next} f&&/^## /{exit} f' "$BANK/README.md" 2>/dev/null | grep -E '^\| *(C|GI|GP|CR|CD|OC|WC)-[0-9]+')"
-[[ -n "$table" ]] && ok "README records the duplicate review" || bad "README records the duplicate review"
-while IFS='|' read -r _ cand covered result _; do
-  cand="$(echo $cand)"; covered="$(echo $covered)"; result="$(echo $result)"
-  [[ -z "$cand" ]] && continue
-  grep -qx -- "$covered" <<<"$known" && ok "$cand: covering case $covered exists" || bad "$cand: covering case $covered exists"
-  case "$result" in
-    刪除*) grep -qx -- "$cand" <<<"$known" && bad "$cand removed as recorded" || ok "$cand removed as recorded" ;;
-    保留*) grep -qx -- "$cand" <<<"$known" && ok "$cand kept as recorded" || bad "$cand kept as recorded" ;;
-    *) bad "$cand has a recorded result (刪除 or 保留)" ;;
-  esac
-done <<<"$table"
-for pair in GP-58:GI-46 GP-65:GI-33 GP-46:GI-41 GP-21:GI-02 WC-14:GP-90; do
-  a="${pair%%:*}"; b="${pair##*:}"
-  grep -qx -- "$a" <<<"$known" && grep -qx -- "$b" <<<"$known" \
-    && ok "parallel entry cases $a and $b are both kept" || bad "parallel entry cases $a and $b are both kept"
+    BEGIN { label[1]="準備"; label[2]="指令"; label[3]="檢查" }
+    /^### [^[:space:]]/ { check_case(); title = substr($0, 5); cases++; delete seen; next }
+    /^## / { check_case(); title = ""; next }
+    title != "" {
+      for (i = 1; i <= 3; i++) {
+        prefix = "- " label[i] "："
+        if (index($0, prefix) == 1 && substr($0, length(prefix) + 1) ~ /[^[:space:]]/) seen[i] = 1
+      }
+    }
+    END {
+      if (title != "") check_case()
+      if (!cases) { printf "    %s: no case headings\n", file; fail = 1 }
+      exit fail
+    }' "$file"; then
+    ok "$name cases state 準備, 指令, 檢查"
+  else
+    bad "$name case format"
+  fi
+  found="$(find "$COMMON/skills" -name "$name")"
+  [[ -z "$found" ]] || bad "$name is shipped: ${found//$ROOT\//}"
 done
+[[ "$case_files" -gt 0 ]] || bad "the bank holds no case files"
 
-# ── 6 Shipped skills carry run-time material only ─────────────────────────────
-echo "6 shipped skills"
+echo "2 shipped skills"
 found="$(find "$COMMON/skills" -name 'acceptance-cases.md' 2>/dev/null)"
 [[ -z "$found" ]] && ok "no shipped skill contains acceptance-cases.md" || bad "no shipped skill contains acceptance-cases.md: ${found//$ROOT\//}"
-mentions="$(grep -rl 'acceptance-cases' "$COMMON/skills" 2>/dev/null)"
-[[ -z "$mentions" ]] && ok "no shipped skill file mentions acceptance-cases" || bad "no shipped skill file mentions acceptance-cases: $(echo ${mentions//$ROOT\//})"
+mentions="$(grep -rlE 'acceptance-cases|tests/acceptance/' "$COMMON/skills" 2>/dev/null)"
+[[ -z "$mentions" ]] && ok "no shipped skill references the acceptance bank" || bad "shipped skill references the acceptance bank: ${mentions//$ROOT\//}"
 for s in $SKILLS; do
   dir="$COMMON/skills/$s"
   [[ -d "$dir/references" ]] || continue
@@ -116,8 +71,8 @@ for s in $SKILLS; do
   done
 done
 
-# ── 7 Installer retires shipped bank copies, and only those ──────────────────
-echo "7 installer retirement"
+# ── 3 Installer retires shipped bank copies, and only those ──────────────────
+echo "3 installer retirement"
 TMPROOT="$(mktemp -d)"; trap 'rm -rf "$TMPROOT"' EXIT
 new_target() { local d; d="$(mktemp -d "$TMPROOT/t.XXXXXX")"; mkdir -p "$d/repo"; git init -q -b main "$d/repo"; printf '%s\n' "$d/repo"; }
 run_install() { bash "$ROOT/scripts/skills/install.sh" --target "$1" > "$1/../install.log" 2>&1; }

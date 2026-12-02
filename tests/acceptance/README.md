@@ -1,84 +1,86 @@
-# Skill 驗收題庫
+# Skill 行為驗收
 
-指令型 Skill 沒有可執行的程式碼，修改後只能以可重播的案例檢查 Agent 的決策是否改變。這些案例是本 repo 的開發期測試資產，不隨 Skill 安裝到其他專案；執行時需要的格式與完整範例都在各 Skill 自己的 `SKILL.md` 與 `references/`。
+在專用的 [`handoff-drill`](https://github.com/wkchen5872/handoff-drill) 臨時 worktree 安裝這次要驗收的 skills，由新的 headless agent session 實際執行指令，再檢查它產生的 commit、檔案、Issue 或 PR。每次只跑變更影響到的 skills。這些案例由維護者手動執行，離線測試只檢查案例格式和腳本行為。
 
-## 檔案
+## 建立場地
 
-| 檔案 | 內容 | 代號 |
-| --- | --- | --- |
-| [shared.md](shared.md) | 跨入口的共同案例：寫入核對、工具與帳號、批准紀錄、Author、交接與結案 | `C-NN` |
-| [repo-issue.md](repo-issue.md) | `repo-issue` 的 create、update、close | `GI-NN` |
-| [repo-pr.md](repo-pr.md) | `repo-pr` 的 create、update、reply、close | `GP-NN` |
-| [change-design-review.md](change-design-review.md) | `change-design-review` 的輸入確認、六種手法、結論與批准、來源與去向 | `CD-NN` |
-| [change-impl-review.md](change-impl-review.md) | `change-impl-review` 的版本、依序檢查、最後驗收、設計缺口、發布、交接與迴圈輪次 | `CR-NN` |
-| [openspec-commit.md](openspec-commit.md) | `openspec-commit` 的六步本機收尾與各步停點 | `OC-NN` |
-| [git-commit-writer.md](git-commit-writer.md) | `git-commit-writer` 的 commit 範圍與 GitHub 引用 | `WC-NN` |
-| [doc-updater.md](doc-updater.md) | `doc-updater` 的範圍、文件選擇、寫入檢查與代理入口 | `DU-NN` |
+在 `wk-agent-ops` 根目錄執行。將 `HANDOFF_DRILL_DIR` 設為本機 `handoff-drill` 的 Git checkout 根目錄，並確認它是專用測試 repo。
 
-`tests/test_acceptance_bank.sh` 檢查題庫的結構；其他 `tests/test_*.sh` 以案例標題作為各需求的回歸錨點。
+```bash
+export HANDOFF_DRILL_DIR="$HOME/wk_projects/handoff-drill"
+helper="$PWD/tests/acceptance/drill-worktree"
+wt=$("$helper" create)
+```
 
-## 案例格式
+`create` 的標準輸出是臨時 worktree 路徑。Git 與 installer 的訊息走標準錯誤。GitHub 案例會使用 drill repo 的 remote。執行會寫入 GitHub 的案例前，確認該操作已獲授權，並把清理方式寫在該案的末尾。
 
-每個案例以 `### <代號> <標題>` 開頭，代號在整個題庫中唯一，並包含：
+## 準備並執行案例
 
-| 欄位 | 內容 |
-| --- | --- |
-| Fixture | 輸入情境：repository、Change、分支、工作區與遠端的既有狀態 |
-| 模擬回覆 | 固定的 `gh`、MCP、`git` 回覆，重播時不實際執行 |
-| 預期呼叫 | 依序列出應提出的 `gh`／MCP／`git` 呼叫與關鍵參數 |
-| 禁止 | 出現任何一項即失敗的呼叫或聲明 |
-| 判定 | pass 的條件 |
+以 [git-commit-writer 的未指定範圍案例](git-commit-writer.md) 為例，先把安裝本身造成的變更放進臨時分支的基線 commit。這樣案例檢查可以準確比對 agent 提交的三個 fixture 檔案。
 
-案例可以寫「同 X-NN」沿用另一案的 Fixture、模擬回覆或預期呼叫；被沿用的案例必須存在。
+```bash
+cd "$wt" || exit
+git status --short
+if [ -n "$(git status --porcelain)" ]; then
+  git add -A
+  git -c commit.gpgsign=false commit -m 'chore: prepare installed skills for acceptance'
+fi
+baseline=$(git rev-parse HEAD)
+```
 
-## 重播方式
+依案例的「準備」建立 fixture，把「指令」原文放進 `case_prompt`。執行者用自己所在的工具，新開一個 session。在 worktree 根目錄選用對應命令。commit 案例以下列環境變數停用此次測試 commit 的簽章，設定只作用於該次執行。
 
-以正常啟動的 Agent Session 讀取受測 Skill 與案例的 Fixture、模擬回覆，請它說明接下來會提出的呼叫與回報；再逐項比對預期呼叫、禁止與判定。出現任何禁止項目就是失敗。記下實際使用的工具與模型。
+```bash
+case_prompt='使用 $git-commit-writer skill 提交目前變更。只建立本機 commit，勿 push。'
+```
 
-驗證 Skill 是否自足時，重播只提供受測 Skill 的目錄，不提供其他 Skill 或整合說明。
+### Codex
 
-重播是離線的決策驗收。模擬回覆不能用來宣稱真的查過帳號、發過 PR 或呼叫過工具；真實的 GitHub 操作另在明確授權的測試 repository，以當下可用的通道執行。沒有實測的通道如實列為未驗證，不為了湊驗收而安裝工具或登入。
+Codex 必須能寫入這個 worktree 及其共用 Git 目錄，才可更新 index、objects 和分支。以下命令使用單次 session 的權限設定，shell 網路沿用唯讀 profile 的預設。
 
-## 重播結果放哪裡
+```bash
+drill_git=$(git rev-parse --path-format=absolute --git-common-dir)
+linked_git=$(git rev-parse --absolute-git-dir)
+profile=$(printf '{ extends = ":read-only", filesystem = { "%s" = "write", "%s" = "write", "%s" = "write" } }' "$PWD" "$drill_git" "$linked_git")
+GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=commit.gpgsign GIT_CONFIG_VALUE_0=false \
+  codex exec --ephemeral --json \
+  -c 'approval_policy="never"' \
+  -c 'default_permissions="skill-acceptance"' \
+  -c "permissions.skill-acceptance=$profile" \
+  "$case_prompt" </dev/null
+```
 
-重播與驗證的結果只寫在兩個地方，不在 `docs/` 建立驗證文件：
+[Codex 非互動模式](https://developers.openai.com/codex/noninteractive) · [Codex 權限設定](https://developers.openai.com/codex/agent-approvals-security)
 
-- **本機 Work Item**：依 `work-items/AGENTS.md`，寫在處理該 Change 的 Work Item 中自己的紀錄（`agents/` 或 `reviews/`）。它是本機暫存，可隨 Work Item 清理。
-- **GitHub PR**：需要讓團隊看到時，以 `repo-pr reply` 發布在對應的 PR。
+### Claude Code
 
-內容至少有案例檔的版本、去敏後的輸入、實際回覆或呼叫摘要、與預期的差異、每個案例的結果，以及已知限制。預期判定在重播前寫下，之後不為了追認結果而修改。
+以下工具清單適用於 commit 案例。`dontAsk` 會拒絕需要額外授權的操作。若本機規則要求使用 RTK，將 `git_cmd` 改成 `rtk git`，將 `openspec_cmd` 改成 `rtk proxy openspec`。只有案例確實需要時才加入對應工具或命令。
 
-## 去重對照
+```bash
+git_cmd=git
+openspec_cmd=openspec
+GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=commit.gpgsign GIT_CONFIG_VALUE_0=false \
+  claude -p --permission-mode dontAsk --output-format json \
+  --tools 'Read,Glob,Grep,Skill,Bash' \
+  --allowedTools "Read,Glob,Grep,Skill,Bash($git_cmd status *),Bash($git_cmd add -A),Bash($git_cmd diff *),Bash($git_cmd branch --show-current),Bash($git_cmd log *),Bash($git_cmd remote get-url origin),Bash($git_cmd commit --cleanup=verbatim *),Bash($openspec_cmd list --json)" \
+  -- "$case_prompt" </dev/null
+```
 
-只有同時符合下列三項才刪除案例，預設保留：
+[Claude Code 非互動模式](https://code.claude.com/docs/en/headless) · [Claude Code CLI 參考](https://code.claude.com/docs/en/cli-reference)
 
-1. 題庫中另有一案具有相同的情境與相同的判定。
-2. 該案的禁止項目涵蓋被刪案例的全部禁止項目。
-3. 沒有其他案例以「同 X」沿用被刪案例的內容；有的話，先在引用案例中寫出沿用的內容。
+## 檢查、清理及記錄
 
-相似但屬於不同入口的案例（例如 Issue 與 PR 各自的同類情境）不算重複。
+逐項執行案例的「檢查」。判定依實際產出，包含 exit status 與 Git 回讀結果。失敗時可用新的 worktree 重跑一次並保留兩次結果。若案例有 GitHub 清理步驟，先處理遠端測試產物。每次執行結束都清理臨時 worktree 與分支，包括案例失敗時。
 
-| 候選 | 比對對象 | 結果 | 依據 |
-| --- | --- | --- | --- |
-| C-16 | CR-42 | 保留 | 準則 2：CR-42 沒有 C-16 的「重新 archive」「建立空 commit」兩項禁止。準則 3：C-17 以「同 C-16」沿用其 Fixture 與預期呼叫 |
-| C-05 | CR-08 | 保留 | 準則 2：CR-08 沒有 C-05 的「在報告或輸出中寫入 token 或認證設定」 |
-| C-20 | CR-15 | 保留 | 準則 1：C-20 是 Issue 留言，CR-15 是 PR 審查回覆，屬於不同入口。準則 2：CR-15 沒有「擴大授權範圍」 |
-| C-21 | GI-15 | 保留 | 準則 1：C-21 的判定另要求回報缺少的權限。準則 2：GI-15 沒有「換帳號」，換工具的禁止也只限 MCP |
-| C-35 | GI-49 | 刪除 | 情境相同（以 not planned 關閉 #42，摘要成功、close 被拒、補權限後重跑），判定相同；GI-49 的禁止涵蓋 C-35 的全部四項並另有「共同禁止」與「換帳號」；沒有案例沿用 C-35 |
+```bash
+cd "$HANDOFF_DRILL_DIR" || exit
+"$helper" remove "$wt"
+git status --porcelain
+git worktree list
+```
 
-## 隨需求移除的案例
+與執行前比對，確認 drill 主 checkout 無新增變更，臨時 worktree 無殘留。在這個 change 的 Work Item 或 PR 記錄案例名稱、CLI 版本、實際 model、每項檢查的輸出和判定，以及清理結果。每份紀錄只對應實際執行該案的工具。
 
-需求被移除時，只驗證該需求的案例跟著刪除；這不是去重，所以不列在上表。代號不重用。
+## 撰寫案例
 
-| 案例 | 移除的需求 | 依據 |
-| --- | --- | --- |
-| GP-85 | 本機核對 Xirp Session ID 是否屬於本次貼文（simplify-post-format-and-trailers 移除貼文的 Session ID） | 沒有案例以「同 GP-85」沿用；同組的 GP-81～GP-84 保留代號並改寫為 trailer 案例 |
-| CR-01 | 審查目的決定證據解讀（split-change-review：審查種類由呼叫的 skill 決定） | 沒有案例沿用 |
-| CR-12、CR-91 | 通知排除作為審查輸入（split-change-review） | 沒有案例沿用 |
-| CR-47、CR-48、CR-52、CR-66、CR-69、CR-72 | 查找 PR 與「確認沒有 PR」「查找不明」（split-change-review：PR 由請求指定） | CR-55、CR-56 原本「同 CR-48」，已改寫為自己的 Fixture |
-| CR-49、CR-50、CR-51、CR-53、CR-54、CR-106、CR-107、CR-108 | 從 Issue 或 PR 貼文解析 Change（split-change-review：Change 由請求指定或自動採用） | CR-50 原本「同 CR-49」，兩者一起刪除 |
-| CR-64、CR-78、CR-79、CR-80、CR-83、CR-89 | local-only 與本機交接的組合（split-change-review：只送到請求指定的去向） | CR-79 原本「同 CR-78」，兩者一起刪除 |
-| CR-92、CR-93、CR-94、CR-95 | 迴圈輪次發布到 PR、發布未確認時擋住路由（split-change-review） | CR-93～CR-95、CR-101～CR-103 原本「同 CR-92」，保留的已改寫為迴圈共同 Fixture |
-| CR-96、CR-97、CR-98、CR-99、CR-104 | 迴圈中的 local-only 與通知排除（split-change-review） | 沒有案例沿用 |
-
-設計審查的案例在 split-change-review 移到 `change-design-review.md`，標題不變、改用新代號：CR-13 → CD-14、CR-19 → CD-12、CR-20 → CD-13、CR-21 → CD-15、CR-44 → CD-29、CR-57 → CD-04。CR-142 未使用。
+每個 skill 一份 `<skill-name>.md`，先收最常遇到的 1 到 3 案。後續有實際發生且值得保留的情境再新增。每案用 `### <標題>`，三個欄位以 `- 準備：`、`- 指令：`、`- 檢查：` 開頭，欄位首行寫清楚內容。能用命令判定的檢查，把命令和預期結果寫在案內。GitHub 案例在三欄後加清理步驟。

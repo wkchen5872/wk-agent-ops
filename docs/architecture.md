@@ -82,7 +82,7 @@ wk-agent-ops/
 │   │   └── openspec-branch-creator/  ← PostToolUse hook: auto-creates feature branches
 │   └── notify/telegram/       ← Telegram notification hook setup
 │
-├── tests/                     ← Offline test suites (tests/handoff/*.sh in 16 parallel sections, acceptance bank, etc.)
+├── tests/                     ← Offline test suites (16 handoff sections) and Skill acceptance cases for manual drill runs
 │
 ├── openspec/
 │   ├── specs/                 ← Canonical requirements (source of truth for behaviour)
@@ -166,7 +166,7 @@ branch 完成。每個 Worktree 同一時間只能有一個 active writer，跨 
 | `diff template/common/docs/agent-protocol.md docs/agent-protocol.md` | Confirm managed policy matches source |
 | `diff template/common/work-items/AGENTS.md work-items/AGENTS.md` | Confirm the managed Work Item convention matches its source |
 | `bash tests/test_repo_handoff.sh` | Self-contained GitHub entry skills, the integration guide, and managed delivery of the GitHub assets |
-| `bash tests/test_acceptance_bank.sh` | Skill acceptance cases in `tests/acceptance/` and the installer's retirement of shipped bank copies |
+| `bash tests/test_acceptance_bank.sh` | Case format in `tests/acceptance/`, exclusion from shipped Skills, and installer retirement of legacy copies |
 
 [^delivery-policy]: [OpenSpec Workflow](openspec-workflow.md)，§4–5。
 [^commit-workflow]: [OpenSpec Commit Workflow](workflow/commit.md)，六步本地收尾。
