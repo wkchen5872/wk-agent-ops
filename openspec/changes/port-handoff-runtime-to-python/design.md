@@ -49,7 +49,7 @@
 
 | 入口 | 結果 |
 |---|---|
-| `handoff-route`（hook 模式） | 先轉到背景，再在背景中檢查 Python；不可用就結束。前景程序讀完 payload 後一律 `exit 0`，agent 不等待檢查或啟動。 |
+| `handoff-route`（hook 模式） | 先轉到背景，再在背景中檢查 Python；不可用就結束。背景工作照現在的寫法把 stdin、stdout、stderr 都導向 `/dev/null`，所以擷取輸出的呼叫端不會等它結束。前景程序讀完 payload 後一律 `exit 0`，agent 不等待檢查或啟動。 |
 | `handoff-route --foreground`、`HANDOFF_ROUTE_WAIT=1` | 同步檢查；不可用或 Python 啟動失敗都以 `exit 0` 結束。 |
 | `handoff-pi-trust` | `exit 1`，交回 Pi 自己的信任流程，與現在 lib 載入失敗時相同。 |
 | `handoff-doctor`、`handoff-start`、`handoff-role`、`handoff-finish` | 印出一行 `fail base`，說明需要 Python 3.9 以上與實際找到的情況，`exit 1`。 |
@@ -116,7 +116,7 @@ open 與 message 都回傳送達結果 `Delivery`，值為 CONFIRMED、UNCONFIRM
 
 ### D9. route 先決策，後執行
 
-Python 從 stdin 讀 payload，以 `json` 取出 `cwd` 與 `session_id`。payload 是空的、無法解析，或沒有 `cwd` 時，依序改用 `CLAUDE_PROJECT_DIR` 與 `PWD`，與現在相同。
+Python 從 stdin 讀 payload，以 `json` 取出 `cwd` 與 `session_id`，規則與現在的 `jq -r '.cwd // empty'` 加上 bash 的 `${cwd:-…}` 相同：payload 是空的、無法解析，或欄位缺少、為 `null`、`false`、空字串時視為沒有值；`cwd` 沒有值就依序改用 `CLAUDE_PROJECT_DIR` 與 `PWD`。有效的 `cwd` 字串優先。
 
 `route.decide(record, loop, facts)` 是純函式。facts 是事先收集的 repo 事實：HEAD 是否吻合交件單、工作區是否乾淨、Pi 交件單是否與範本相符。回傳下一步：停下等使用者（附原因）、交給審查者、交給實作者、開啟收尾，或收尾完成。指令層再透過 host 執行該步，並依結果決定 delivered、stop 或 retry，寫入通知、`.routed`、`.notified` 與 `routing.log`。這三種結果的語意、寫入順序，以及 routing log 與通知中的 session 身分規則（含 `CHIRP_SESSION_ID` 的使用條件）都與現在相同。
 
@@ -129,13 +129,14 @@ Python 從 stdin 讀 payload，以 `json` 取出 `cwd` 與 `session_id`。payloa
 ### D11. 測試讀取端的遷移
 
 - `lset` 改用 Python 的 `kvfile` 寫入。`pf` 改為以 `python3 -I -B` 呼叫 `checks.preflight`。
-- `install.sh` 的 `new_rt` fixture 改為安裝新版的 shim 與 package；`ho_render`、`ho_apply_override`、`ho_retool` 的案例改寫為 `prompts` 與 harness 的單元測試。`start.sh:127` 與 `pi.sh` 的 `ho_template_check` 案例改寫為 `model` 的單元測試。
+- `install.sh` 的 fixture 拆成兩個用途。`new_rt` 改為安裝新版的 shim 與 package，代表「目前版本」；`rt_oldname` 不再借用 `new_rt`，自行建立含 `github-pr update` 的舊版 `lib/handoff.sh`，代表「舊版」。只測單一函式的 `ho_apply_override`、`ho_retool` 案例改寫為 `prompts` 與 harness 的單元測試。第 151 行依文件順序升級兩層 installer 的案例保留，它的 render 斷言在舊 lib 刪除後改為執行安裝位置的 Python runtime。`start.sh:127` 與 `pi.sh` 的 `ho_template_check` 案例改寫為 `model` 的單元測試。
 - 故障注入改寫為 Python 元件測試：在 process 內以 `unittest.mock` 讓 `os.replace` 或 `os.mkdir` 在原本相同的條件下失敗，包括目標路徑、來源、第幾次呼叫，以及來源內容包含特定文字。每個案例保留原本的復原斷言，並斷言注入確實在預期的那一次寫入觸發。
 
 ### D12. Installer 的安裝順序
 
 - 在第一個入口改為 shim 之前，installer 就開始安裝 `handoff_runtime/`，同時照舊安裝 `lib/handoff.sh` 與 `lib/kv.sh`，讓尚未移植的 bash 入口與已移植的 shim 都能從安裝位置執行。已移植的入口是指向 shim 的 symlink，`install` 會安裝 shim 的內容，不需另外安裝 shim。
-- 全部入口移植後，installer 依序執行三步：安裝 `handoff_runtime/`、安裝七個入口、移除 `lib/handoff.sh`、`lib/kv.sh` 與清空後的 `lib/`。任一步中斷時，留下的都是可執行的組合：舊入口加舊 lib，或新入口加 package。重跑 installer 會收斂到相同的最終狀態。
+- 全部入口移植後，installer 依序執行三步：安裝 `handoff_runtime/`、安裝七個入口、移除 `lib/handoff.sh`、`lib/kv.sh` 與清空後的 `lib/`。
+- 安裝中斷時，runtime 可能暫時無法執行。例如 GNU `install` 寫入失敗時會留下截斷的入口（設計審查 `codex-handoff-python-r02` 以 coreutils 9.12 實測）。保證的是重跑 installer 會收斂到與全新安裝相同的狀態，不保證中途可用；這也是升級須在沒有進行中迴圈時進行的原因。
 
 ### 模組與資料流
 
@@ -158,12 +159,14 @@ handoff-<cmd>（bash shim：找 runtime、檢查 Python、route 背景化）
 
 ## TDD 策略與測試邊界
 
-**Spec 定義的行為變更先寫 Red。** `agent-handoff-doctor` 的情境先寫成黑箱案例，對尚未移植的 bash 入口執行並記錄預期的失敗。輔助設定有三個：一個只連結必要指令、不含 `python3` 的 `PATH` 目錄；一個回報 3.8 的假 `python3`；一個 exit 非零的假 `python3`。
+**Spec 定義的行為變更先寫 Red。** `agent-handoff-doctor` 的情境先寫成黑箱案例，對尚未移植的 bash 入口執行並記錄預期的失敗。輔助設定有兩個：一個只連結必要指令、不含 `python3` 的 `PATH` 目錄；一個可設定的假 `python3`，由狀態檔決定版本探測的 exit code 與輸出、runtime 呼叫的 exit code，並把每次呼叫的參數記到 log。doctor 的案例涵蓋缺少、exit 非零、exit 0 但沒有版本輸出、3.8 與可用版本。
 
 - doctor：bash 版不會印出 Python 的 `fail base` 或 `ok base` 行，因此失敗。
 - start：bash 版在 Python 不可用時仍會開啟 session，與規格不符，因此失敗。
 
-**其他入口的 Python 檢查以同一張表測試。** `tests/handoff/doctor.sh` 維護一張「Python 不可用時各入口的結果」表，每移植一個入口就加入它的一列，預期值照 D2 的表格。這些列不是 spec 變更，而是 D2 的實作；新增時不要求 Red，改做條件式因果檢查：暫時拿掉 shim 的 Python 檢查，確認該列失敗後還原。route 列同時驗證三種模式都以 0 結束，且沒有寫入 `.routed`、`.notified`、`routing.log`。
+**其他入口的 Python 檢查以同一張表測試。** `tests/handoff/doctor.sh` 維護一張「Python 不可用時各入口的結果」表，每移植一個入口就加入它的一列，預期值照 D2 的表格。這些列不是 spec 變更，而是 D2 的實作；新增時不要求 Red，改做條件式因果檢查：暫時拿掉 shim 的 Python 檢查，確認該列失敗後還原。每一列都斷言假 `python3` 的 log 只有版本探測、沒有 runtime 呼叫，所以拿掉檢查後 runtime 被啟動的差異一定看得到。route 列另外驗證三種模式都以 0 結束，且沒有寫入 `.routed`、`.notified`、`routing.log`；兩個同步模式再加一個情況：版本探測成功但 runtime 啟動失敗，仍以 0 結束且不寫入。
+
+**hook 立即返回以 characterization 案例守住。** 移植 route 前先新增案例：以擷取輸出的方式呼叫 hook 模式的 `handoff-route`，並讓背景工作中的 `git` 延遲 5 秒，斷言呼叫端在 2 秒內返回。這個案例對現行 bash 入口通過，移植後也必須通過。
 
 **移植是保留行為的重構。** 既有 611 個黑箱案例就是 characterization test。每次 Red/Green 迭代跑相關區段，task 邊界跑 `bash tests/test_agent_handoff.sh` 全部。不得放寬或刪除任何斷言。測試因 bash 的特殊行為失敗時（word splitting、`$(...)` 去尾換行、空值與未設定的差別），使用者看得到的就照樣重現；看不到的才調整實作，並記錄在本文件。只有 D12 規定的 installer 行為改變時，才更新 `hookinstall.sh` 第 12 行要求安裝舊 lib 的斷言。
 
@@ -196,7 +199,7 @@ handoff-<cmd>（bash shim：找 runtime、檢查 Python、route 背景化）
 
 1. 全部工作在 `feature/port-handoff-runtime-to-python` 上完成。七個入口都改為 Python、`lib/handoff.sh` 刪除之後才合併，main 上不會出現一半 bash、一半 Python 的狀態。
 2. branch 中途，已移植與未移植的入口並存，讀寫同一份 `loop.yaml`、交件單與 `routing.log`，不需要轉接層；installer 依 D12 同時安裝兩者需要的檔案。順序依依賴與風險排列：doctor 與 pi-trust（只讀）、cleanup、finish、start、role，最後是 route。
-3. 使用者升級：在沒有進行中迴圈時重跑 `bash scripts/handoff/install.sh`。專案 installer 不需改動，也不需重跑。升級中斷時直接重跑同一個指令。
+3. 使用者升級：在沒有進行中迴圈時重跑 `bash scripts/handoff/install.sh`。專案 installer 不需改動，也不需重跑。升級中斷時 runtime 可能暫時無法執行，直接重跑同一個指令即可恢復（D12）。
 4. 回退（手動，不做自動測試）：`git revert` 合併 commit 後，在沒有進行中迴圈時重跑舊版 installer，它會重新安裝 `lib/handoff.sh` 與 bash 入口。舊版 installer 不知道 `~/.config/wk-workflow/handoff/handoff_runtime/`，這個目錄留著無害，可以手動刪除。
 
 ## Open Questions
