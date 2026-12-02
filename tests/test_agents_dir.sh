@@ -221,6 +221,90 @@ done
   && ! -e "$T/.agents/skills/mutation-check" ]] \
   && ok "unrelated retirements still complete" || bad "unrelated retirements still complete"
 
+old_rule=rules/openspec-commits.md
+old_entropy=skills/entropy-check
+for transition in added replaced; do
+  T="$FAKE_NPX_DIR/mirror-$transition"
+  mkdir -p "$T/.claude/rules" "$T/.agents/rules" "$T/.claude/$old_entropy" "$T/.agents/$old_entropy"
+  git -C "$T" init -q
+  printf 'claude-notes\n' > "$T/.claude/$old_entropy/notes"
+  printf 'agents-notes\n' > "$T/.agents/$old_entropy/notes"
+  if [[ "$transition" == added ]]; then
+    ln -s "../$old_entropy/notes" "$T/.claude/$old_rule"
+  else
+    printf 'ordinary rule\n' > "$T/.claude/$old_rule"
+    ln -s "../$old_entropy/notes" "$T/.agents/$old_rule"
+  fi
+  mirror_log="$FAKE_NPX_DIR/mirror-$transition.log"
+  bash "$ROOT/scripts/skills/install.sh" --target "$T" > "$mirror_log" 2>&1 \
+    && ok "install with $transition mirror link succeeds" || bad "install with $transition mirror link succeeds"
+  mirror_warning="left .agents/$old_entropy in place: it is needed by symlink .agents/$old_rule."
+  if [[ "$transition" == added ]]; then
+    if [[ "$(readlink "$T/.agents/$old_rule")" == "../$old_entropy/notes" \
+      && "$(cat "$T/.agents/$old_rule")" == agents-notes && "$(cat "$T/.claude/$old_rule")" == claude-notes ]]; then
+      ok "mirrored rule link and both references survive"
+    else
+      bad "mirrored rule link and both references survive"
+    fi
+    grep -Fq "$mirror_warning" "$mirror_log" \
+      && ok "added mirror link is reported as an entropy dependency" || bad "added mirror link is reported as an entropy dependency"
+  else
+    [[ ! -e "$T/.agents/$old_entropy" && ! -L "$T/.agents/$old_rule" && ! -e "$T/.agents/$old_rule" ]] \
+      && ok "replaced mirror link no longer prevents entropy cleanup" || bad "replaced mirror link no longer prevents entropy cleanup"
+    if grep -Fq "$mirror_warning" "$mirror_log"; then bad "replaced mirror link still reported as a dependency"; fi
+  fi
+done
+
+mutation_link=.agents/skills/mutation-setup
+mutation_dependency=.claude/skills/mutation-check
+mutation_warning="left $mutation_dependency in place: it is needed by symlink $mutation_link."
+for kind in plain trailing-newline; do
+  relay=relay
+  if [[ "$kind" == trailing-newline ]]; then relay+=$'\n'; fi
+  T="$FAKE_NPX_DIR/mutation-$kind"
+  mkdir -p "$T/.agents/skills" "$T/$mutation_dependency" "$T/openspec"
+  git -C "$T" init -q
+  printf 'mutation notes\n' > "$T/$mutation_dependency/notes"
+  ln -s "../../openspec/$relay" "$T/$mutation_link"
+  ln -s "../$mutation_dependency/notes" "$T/openspec/$relay"
+  newline_log="$FAKE_NPX_DIR/mutation-$kind.log"
+  bash "$ROOT/scripts/skills/install.sh" --target "$T" > "$newline_log" 2>&1 \
+    && ok "$kind link install succeeds" || bad "$kind link install succeeds"
+  if [[ "$(readlink -n "$T/$mutation_link" && printf '.')" == "../../openspec/$relay." \
+    && "$(readlink -n "$T/openspec/$relay")" == "../$mutation_dependency/notes" \
+    && "$(cat "$T/$mutation_link")" == 'mutation notes' ]]; then
+    ok "$kind link keeps exact target and content"
+  else
+    bad "$kind link keeps exact target and content"
+  fi
+  grep -Fq "$mutation_warning" "$newline_log" \
+    && ok "$kind link is reported as a mutation dependency" || bad "$kind link is reported as a mutation dependency"
+done
+
+FAIL_READLINK_DIR="$FAKE_NPX_DIR/readlink-failure"
+mkdir -p "$FAIL_READLINK_DIR"
+cat > "$FAIL_READLINK_DIR/readlink" <<'EOF'
+#!/usr/bin/env bash
+printf '%s' "$READLINK_PARTIAL"
+printf 'injected readlink failure\n' >&2
+exit 67
+EOF
+chmod +x "$FAIL_READLINK_DIR/readlink"
+T="$FAKE_NPX_DIR/mutation-plain"
+mkdir -p "$T/.claude/agents"
+touch "$T/.claude/agents/doc-updater.md"
+for partial in '' relay; do
+  READLINK_PARTIAL="$partial" PATH="$FAIL_READLINK_DIR:$PATH" \
+    bash "$ROOT/scripts/skills/install.sh" --target "$T" > "$FAKE_NPX_DIR/readlink-error.log" 2>&1
+  status=$?
+  if [[ "$status" -ne 0 && -f "$T/.claude/agents/doc-updater.md" && "$(cat "$T/$mutation_link")" == 'mutation notes' ]] \
+    && grep -Fq 'injected readlink failure' "$FAKE_NPX_DIR/readlink-error.log"; then
+    ok "readlink error stops cleanup with ${#partial} output bytes"
+  else
+    bad "readlink error stops cleanup with ${#partial} output bytes"
+  fi
+done
+
 # Leave one operand in place and fail while forwarding any other operands.
 FAIL_RM_DIR="$FAKE_NPX_DIR/remove-failure"
 mkdir -p "$FAIL_RM_DIR"

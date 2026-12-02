@@ -196,8 +196,8 @@ collect_legacy_link_paths() {
           (( hops < 40 )) || break
           hops=$((hops + 1))
           # Preserve trailing newlines in the link target during command substitution.
-          destination="$(readlink -- "$next" && printf '.')" || return 1
-          destination="${destination%$'\n.'}"
+          destination="$(readlink -n -- "$next" && printf '.')" || return 1
+          destination="${destination%.}"
           if [[ "$destination" == /* ]]; then path=""; fi
           rest="$destination${rest:+/$rest}"
           continue
@@ -213,6 +213,29 @@ collect_legacy_link_paths() {
   done
 }
 
+legacy_same_entry() {
+  local candidate="$1" reference="$2" parent="${1%/*}"
+  [[ "$candidate" == "$reference" ]] && return 0
+  [[ "$candidate" -ef "$reference" ]] || return 1
+  [[ -d "$candidate" ]] && return 0
+  [[ "$parent" -ef "${reference%/*}" ]] || return 1
+  [[ "${candidate##*/}" == "${reference##*/}" ]] && return 0
+  (
+    local entry matches=0
+    shopt -s nocasematch dotglob nullglob
+    [[ "${candidate##*/}" == "${reference##*/}" ]] || return 1
+    # Case aliases can resolve to one entry. Hard links still have separate names.
+    [[ -r "$parent" ]] || return 0
+    for entry in "$parent"/*; do
+      if [[ "${entry##*/}" == "${candidate##*/}" && "$entry" -ef "$candidate" ]]; then
+        matches=$((matches + 1))
+        (( matches < 2 )) || return 1
+      fi
+    done
+    (( matches == 1 ))
+  )
+}
+
 legacy_cleanup_allowed() {
   local rel="$1" link index
   link="$(rr_link "$rel")"
@@ -220,8 +243,9 @@ legacy_cleanup_allowed() {
     echo "⚠️  left $rel in place: $link is a symlink."
     return 1
   fi
+  [[ -e "$TARGET/$rel" ]] || return 0
   for index in "${!legacy_referenced_paths[@]}"; do
-    if [[ "$TARGET/$rel" -ef "${legacy_referenced_paths[index]}" ]]; then
+    if legacy_same_entry "$TARGET/$rel" "${legacy_referenced_paths[index]}"; then
       echo "⚠️  left $rel in place: it is needed by symlink ${legacy_referencing_links[index]}."
       return 1
     fi
@@ -240,14 +264,18 @@ remove_legacy_paths() {
   return "$status"
 }
 
-# A later cleanup can encounter a link whose content an earlier cleanup would remove.
-for legacy_rel in "${LEGACY_AGENT_PATHS[@]}" "${LEGACY_RULE_PATHS[@]}" "$LEGACY_ID_SCRIPT" \
-  "${LEGACY_ENTROPY_PATHS[@]}" "$LEGACY_ENTROPY_STATE" "${LEGACY_MUTATION_PATHS[@]}"; do
-  legacy_link="$(rr_link "$legacy_rel")"
-  [[ -n "$legacy_link" && -e "$TARGET/$legacy_link" ]] || continue
-  if [[ ! -e "$TARGET/$legacy_rel" ]]; then legacy_rel="$legacy_link"; fi
-  collect_legacy_link_paths "$legacy_rel" "$legacy_link"
-done
+refresh_legacy_link_paths() {
+  local rel link
+  legacy_referenced_paths=()
+  legacy_referencing_links=()
+  for rel in "${LEGACY_AGENT_PATHS[@]}" "${LEGACY_RULE_PATHS[@]}" "$LEGACY_ID_SCRIPT" \
+    "${LEGACY_ENTROPY_PATHS[@]}" "$LEGACY_ENTROPY_STATE" "${LEGACY_MUTATION_PATHS[@]}"; do
+    link="$(rr_link "$rel")"
+    [[ -n "$link" && -e "$TARGET/$link" ]] || continue
+    if [[ ! -e "$TARGET/$rel" ]]; then rel="$link"; fi
+    collect_legacy_link_paths "$rel" "$link"
+  done
+}
 
 # --- Install common ---
 # Targets: Claude Code (.claude/) and Antigravity (.agents/ — flat rules/workflows).
@@ -259,6 +287,7 @@ sync_dir "$COMMON/skills" "$TARGET/.agents/skills"
 # .claude/ and .agents/ (excluding skills/)
 mkdir -p "$TARGET/.claude" "$TARGET/.agents"
 # Remove only the project-owned agent names retired by the `-agent` migration.
+refresh_legacy_link_paths
 remove_legacy_paths -f "${LEGACY_AGENT_PATHS[@]}"
 rsync -a --itemize-changes --exclude 'skills/' --exclude '/rules/' "$COMMON/.claude/" "$TARGET/.claude/"
 if ! sync_rules "$COMMON/.claude/rules" "$TARGET/.claude/rules"; then
@@ -323,6 +352,7 @@ if ! sync_rules "$TARGET/.claude/rules" "$TARGET/.agents/rules" --omit-retired; 
 fi
 
 # Remove the retired OpenSpec commit rule from existing installations.
+refresh_legacy_link_paths
 remove_legacy_paths -f "${LEGACY_RULE_PATHS[@]}"
 
 # Retire the GitHub handoff identity-check script. Only a byte-identical copy of
@@ -545,6 +575,7 @@ for old_scoped_root in .claude .agents; do
 done
 
 # Remove the retired entropy audit from existing installations.
+refresh_legacy_link_paths
 remove_legacy_paths -rf "${LEGACY_ENTROPY_PATHS[@]}"
 remove_legacy_paths -f "$LEGACY_ENTROPY_STATE"
 if [[ -f "$TARGET/.gitignore" ]]; then
@@ -796,6 +827,7 @@ fi
 
 # Remove the retired wk-agent-ops mutation skills. Third-party replacements are
 # installed below; legacy human triage state is intentionally preserved.
+refresh_legacy_link_paths
 remove_legacy_paths -rf "${LEGACY_MUTATION_PATHS[@]}"
 
 print_mutation_install_command() {

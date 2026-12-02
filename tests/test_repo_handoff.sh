@@ -729,30 +729,63 @@ done
 
 echo "F-01 referenced identity cleanup paths"
 identity_link=.claude/agents/git-commit-writer.md
-for identity_referent in "$LEGACY" scripts/github; do
+identity_case_alias=scripts/github/CHECK-IDENTITY.SH
+for identity_referent in "$LEGACY" scripts/github "$identity_case_alias"; do
   T="$(new_target)"
   mkdir -p "$T/scripts/github" "$T/.claude/agents"
   cp "$TMPROOT/identity-shipped" "$T/$LEGACY"
   chmod +x "$T/$LEGACY"
+  if [[ "$identity_referent" == "$identity_case_alias" && ! "$T/$LEGACY" -ef "$T/$identity_case_alias" ]]; then
+    echo "  skip identity case alias on a case-sensitive volume"
+    continue
+  fi
   ln -s "../../$identity_referent" "$T/$identity_link"
   run_install "$T" || bad "installer succeeds with a symlink to $identity_referent"
   [[ "$(readlink "$T/$identity_link")" == "../../$identity_referent" ]] \
     && ok "symlink to $identity_referent keeps its exact destination" \
     || bad "symlink to $identity_referent keeps its exact destination"
-  if [[ "$identity_referent" == "$LEGACY" ]]; then
+  if [[ "$identity_referent" != scripts/github ]]; then
+    identity_cleanup="$LEGACY"
     cmp -s "$TMPROOT/identity-shipped" "$T/$identity_link" \
-      && ok "referenced identity script keeps its shipped bytes" \
-      || bad "referenced identity script keeps its shipped bytes"
+      && ok "symlink to $identity_referent keeps the shipped identity bytes" \
+      || bad "symlink to $identity_referent keeps the shipped identity bytes"
   else
+    identity_cleanup="$identity_referent"
     [[ -d "$T/$identity_link" && -d "$T/scripts/github" && ! -L "$T/scripts/github" ]] \
       && ok "referenced scripts/github directory survives" || bad "referenced scripts/github directory survives"
     [[ ! -e "$T/$LEGACY" && ! -L "$T/$LEGACY" ]] \
       && ok "ordinary identity script inside the referenced directory is removed" \
       || bad "ordinary identity script inside the referenced directory is removed"
   fi
-  want "$T/../install.log" "left $identity_referent in place: it is needed by symlink $identity_link." \
-    "warning identifies $identity_referent and $identity_link"
+  want "$T/../install.log" "left $identity_cleanup in place: it is needed by symlink $identity_link." \
+    "warning identifies $identity_cleanup and $identity_link for $identity_referent"
 done
+
+echo "r03/F-03 hardlinked cleanup paths"
+T="$(new_target)" || exit 1
+hardlink_kept=.claude/agents/local-note
+hardlink_destination=local-note
+hardlink_cleanup=(.claude/agents/doc-updater.md .agents/rules/openspec-commits.md "$LEGACY" openspec/.entropy-state)
+mkdir -p "$T/.claude/agents" "$T/.agents/rules" "$T/scripts/github" "$T/openspec" \
+  && cp "$TMPROOT/identity-shipped" "$T/$hardlink_kept" \
+  && ln -s "$hardlink_destination" "$T/$identity_link" || exit 1
+for hardlink_path in "${hardlink_cleanup[@]}"; do
+  ln "$T/$hardlink_kept" "$T/$hardlink_path" || exit 1
+done
+run_install "$T" && ok "installer succeeds with hardlinked cleanup paths" \
+  || bad "installer succeeds with hardlinked cleanup paths"
+for hardlink_path in "${hardlink_cleanup[@]}"; do
+  [[ ! -e "$T/$hardlink_path" && ! -L "$T/$hardlink_path" ]] \
+    && ok "hardlinked cleanup path $hardlink_path is removed" \
+    || bad "hardlinked cleanup path $hardlink_path is removed"
+done
+[[ "$(readlink "$T/$identity_link")" == "$hardlink_destination" ]] \
+  && ok "symlink to the kept hardlink name keeps its exact destination" \
+  || bad "symlink to the kept hardlink name keeps its exact destination"
+cmp -s "$TMPROOT/identity-shipped" "$T/$identity_link" \
+  && ok "symlink to the kept hardlink name keeps the shipped bytes" \
+  || bad "symlink to the kept hardlink name keeps the shipped bytes"
+deny "$T/../install.log" "it is needed by symlink" "no dependency warning for distinct hardlink names"
 
 for skill in repo-issue repo-pr; do
   T="$(new_target)"; run_install "$T"

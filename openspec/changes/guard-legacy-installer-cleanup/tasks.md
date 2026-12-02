@@ -47,3 +47,15 @@
 - F-01 Red。將新版測試套到 `effc835` 的臨時 checkout，以刪除攔截保護測試資料。`bash tests/test_agents_dir.sh` 回傳 1，同批 agent、entropy 遞迴刪除及經中繼連結的 mutation 案例缺少保留訊息。例如 `FAIL .claude/agents/doc-updater.md reports the referring symlink`。`tests/test_repo_handoff.sh` 的 identity 區段回傳 1，腳本與空目錄案例缺少保留訊息。
 - F-01 Green。`bash tests/test_agents_dir.sh` 與 `bash tests/test_repo_handoff.sh` 均回傳 0。連結仍指向原位置且內容一致，保留訊息均指出相關連結。無關項目及指向空目錄案例中的一般舊 identity 腳本照常移除。另在含空白的臨時路徑驗證中繼連結與循環連結仍保留。
 - F-01 整合。逐一執行 `bash` 搭配 `tests/test_*.sh`，23 支腳本均回傳 0。`openspec validate guard-legacy-installer-cleanup --strict` 通過，OpenSpec 顯示 7/7 項完成。
+
+## 6. 第 3 輪審查修正
+
+- [x] 6.1 重新檢查鏡像後的清理依賴（F-01）。驗證鏡像新增的連結保護其指向，鏡像移除的依賴不再阻止清理。
+- [x] 6.2 保留連結指向的末端換行（F-02）。驗證一般及含末端換行的中繼名稱，並確認 `readlink` 失敗時停止清理。
+- [x] 6.3 依實際目錄項目判斷清理依賴（F-03）。驗證四類無關硬連結可清理，真正的連結依賴仍受保護。
+
+### 第 4 輪驗證紀錄
+
+- Red，基準 `7e27002`。`bash tests/test_agents_dir.sh` 回傳 1，未報告鏡像新增的依賴、誤報已消失的依賴，且含尾端換行案例缺少保留訊息。測試攔截對相關臨時內容的刪除。`tests/test_repo_handoff.sh` 的硬連結區段回傳 1，四類普通路徑被保留且出現依賴警告。
+- Green。`bash tests/test_agents_dir.sh` 回傳 0，鏡像兩種轉換、兩種中繼連結名稱及兩種 `readlink` 故障注入均通過。`bash tests/test_repo_handoff.sh` 回傳 0。四類硬連結照常清理、目標及內容可讀且沒有誤報，直接引用、大小寫別名與父目錄仍受保護。
+- 整合。23 支 `tests/test_*.sh` 分別以 `bash` 執行，全部回傳 0。另在臨時 repo 注入鏡像後的 `readlink` 故障，確認未刪除相關清理項目。解除故障後連跑兩次，兩個 provider 的連結與指向內容都保留。OpenSpec 嚴格驗證通過，10/10 項完成。
