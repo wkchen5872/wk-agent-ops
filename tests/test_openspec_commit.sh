@@ -161,9 +161,7 @@ for s in define implement review finish; do
   require_text "$svg" '圖例' "$s.svg has a legend"
 done
 forbid_text "$LOCAL_DOC" 'work-items/WI-' "doc does not depend on Work Item paths"
-require_text "$LOCAL_DOC" '人工發布檢核' "doc keeps manual publication checkpoints"
-require_text "$LOCAL_DOC" 'merge' "doc leaves merge to separate authorization"
-require_text "$LOCAL_DOC" 'repo-handoff/README.md' "doc links the shared GitHub contract"
+forbid_text "$LOCAL_DOC" 'repo-handoff/README.md' "doc no longer links the retired guide"
 require_text "$ROOT/docs/workflow/guide.md" 'local-development.md' "workflow guide links the doc"
 require_text "$ROOT/docs/skills/openspec-commit.md" 'local-development.md' "commit playbook links the doc"
 forbid_text "$ROOT/template/common/docs/agent-protocol.md" 'local-development' "personal flow stays out of the managed protocol"

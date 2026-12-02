@@ -3,7 +3,7 @@ type: Reference
 title: Template Profiles 與安裝架構
 description: 說明 template/ 的 Profile 分類（common 與語言專屬）、install.sh 用法與實際安裝產物。
 tags: [skills, templates, profiles, install, mutation-testing]
-generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:53:00+08:00 }
+generated: { by: Codex/gpt-6.2-sol, at: 2026-12-02T16:45:30+08:00 }
 ---
 
 # Template Profiles 與安裝架構
@@ -80,7 +80,7 @@ bash /path/to/wk-agent-ops/scripts/skills/install.sh --target /path/to/project p
 | `common/.agents/` | `.agents/` | workflows |
 | `common/.codex/agents/` | `.codex/agents/` | 專案擁有的 Codex custom agents |
 | `common/AGENTS.md` | `AGENTS.md` | Seed 入口（僅缺少時建立） |
-| `common/docs/`（managed） | `docs/` | 受管理規範（`agent-protocol.md`、`okf-conventions.md`、`repo-handoff/` 等） |
+| `common/docs/`（managed） | `docs/` | 受管理規範（`agent-protocol.md`、`okf-conventions.md`、`openspec-workflow.md` 等） |
 | `common/docs/`（seed） | `docs/` | 初始範本（僅缺少時建立） |
 | `common/work-items/AGENTS.md` | `work-items/AGENTS.md` | 受管理的 Work Item 規範 |
 | `<profile>/.claude/rules/` | `.claude/rules/` | 語言專屬規則 |
@@ -96,6 +96,16 @@ bash /path/to/wk-agent-ops/scripts/skills/install.sh --target /path/to/project p
 3. 在本文件補充新 Profile 的說明。
 
 ---
+
+## 升級時檢查退役檔案
+
+從目標專案根目錄執行 `bash <wk-agent-ops>/scripts/skills/install.sh` 更新安裝。
+舊版 GitHub 協作 Rule、整合指南與 SVG 已退役。Installer 逐檔核對原路徑、內容與執行位，移除相符的出貨副本。
+自訂檔與經過 symlink 的檔案會保留，兩處 provider Rule 各自核對。
+
+若安裝輸出列出保留檔案，請檢查該路徑是否仍屬於你的專案流程。若生效的 `AGENTS.md` 或
+`AGENTS.override.md` 仍指向退役指南，installer 會列出指示檔與引用路徑，由專案維護者更新。
+需要執行 GitHub 操作時，依需求使用 [repo-issue](repo-issue.md)、[repo-pr](repo-pr.md) 或對應的審查 Skill。
 
 ## 注意事項
 

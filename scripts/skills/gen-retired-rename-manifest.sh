@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # gen-retired-rename-manifest.sh [ref] — print the shipped-version record of the entries retired by
 # the github-* → repo-* rename (neutralize-repo-skills, design D8) and of the change-review skill split
-# into change-design-review and change-impl-review (split-change-review, design D7). Default ref: main.
+# into change-design-review and change-impl-review (split-change-review, design D7), plus the
+# retired handoff guidance. Default ref: main.
 #
 #   bash scripts/skills/gen-retired-rename-manifest.sh main > scripts/skills/retired-rename-manifest.txt
 #
@@ -24,7 +25,7 @@ single() {  # $1 target path, $2 source path
 
 printf '%s\n' \
   '# Shipped versions of the entries retired by the github-* -> repo-* rename (neutralize-repo-skills D8)' \
-  '# and of the change-review skill split in two (split-change-review D7).' \
+  '# and of the change-review skill split in two (split-change-review D7), plus retired handoff guidance.' \
   '# Generated; do not edit. Regenerate with:' \
   '#   bash scripts/skills/gen-retired-rename-manifest.sh main > scripts/skills/retired-rename-manifest.txt' \
   '# F <target path> <mode> <blob> | S <skill> <version> <relative path> <mode> <blob> | X <skill> <relative path> <mode> <blob>'
@@ -35,8 +36,14 @@ printf '%s\n' \
   done
   single .claude/rules/github-handoff.md template/common/.claude/rules/github-handoff.md
   single .agents/rules/github-handoff.md template/common/.claude/rules/github-handoff.md
+  single .claude/rules/repo-handoff.md template/common/.claude/rules/repo-handoff.md
+  single .agents/rules/repo-handoff.md template/common/.claude/rules/repo-handoff.md
   single docs/github-handoff.md template/common/docs/github-handoff.md
   single docs/diagrams/github-handoff.svg template/common/docs/diagrams/github-handoff.svg
+  single docs/repo-handoff.md template/common/docs/repo-handoff.md
+  single docs/diagrams/repo-handoff.svg template/common/docs/diagrams/repo-handoff.svg
+  single docs/repo-handoff/README.md template/common/docs/repo-handoff/README.md
+  single docs/repo-handoff/diagrams/repo-handoff.svg template/common/docs/repo-handoff/diagrams/repo-handoff.svg
 
   for s in github-issue github-pr change-review; do
     src="template/common/skills/$s/"

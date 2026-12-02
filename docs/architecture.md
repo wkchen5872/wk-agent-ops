@@ -68,7 +68,6 @@ wk-agent-ops/
 │   │   ├── AGENTS.md          ← Thin pointer to docs/agent-protocol.md (seed, no-overwrite)
 │   │   ├── docs/              ← agent-protocol.md/openspec-workflow.md/okf-conventions.md (managed)
 │   │   │                         architecture/conventions starters (seed)
-│   │   │                         repo-handoff/README.md + repo-handoff/diagrams/repo-handoff.svg (managed GitHub integration guide)
 │   │   └── work-items/        ← AGENTS.md Work Item convention (managed; no WI-* records)
 │   ├── python/                ← Python-specific: pytest hook, style guide
 │   ├── node/                  ← Node-specific: npm test hook
@@ -112,8 +111,7 @@ session 各自管理獨立 lifecycle；`change-id` 與 `planning_commit` 是 han
 | Finish | 原工作 checkout | 本地同步規格並提交封存，再依文件變更另建 commit |
 | 遠端交付、Git 整合與清理 | 由獲授權的操作者及 merge／cleanup owner 處理 | PR 更新、merge、branch／Worktree cleanup 各依授權 |
 
-實作、封存、提交、遠端交付、合併與部署各有自己的完成證據；一個階段完成不代表下一個
-已完成。GitHub 的交付觸點見 [GitHub 協作整合](repo-handoff/README.md)。[^delivery-policy][^commit-workflow]
+實作、封存、提交、遠端交付、合併與部署各有自己的完成證據。[^delivery-policy][^commit-workflow]
 
 Worktree 只在需要同時 checkout 多個工作時使用；單一 Session 可直接在 feature
 branch 完成。每個 Worktree 同一時間只能有一個 active writer，跨 Provider 接手
@@ -133,8 +131,8 @@ branch 完成。每個 Worktree 同一時間只能有一個 active writer，跨 
   the Issue or PR formats (正文、Next actions、References／Dependencies 與署名 trailer，
   共用外框相同) and the write-time checks (full repository target, operation,
   authorization, readback); `repo-pr`, `change-design-review` and `change-impl-review` hold identical
-  review-identity rules, and the two review skills share one identical `review-common` block. `docs/repo-handoff/README.md` is only the integration guide that says where each stage
-  touches GitHub; the thin rule and the protocol point at the skills. Issue close and PR close each change only their selected target. GitHub calls use an available gh or GitHub MCP. Only `repo-pr create`
+  review-identity rules, and the two review skills share one identical `review-common` block.
+  Issue close and PR close each change only their selected target. GitHub calls use an available gh or GitHub MCP. Only `repo-pr create`
   commits and pushes — scoped to its own work, without force or hook bypass; every other
   operation leaves Git alone. Git owns commit, push, and authentication; there is no custom
   identity script. No hook enforces this
@@ -159,7 +157,7 @@ branch 完成。每個 Worktree 同一時間只能有一個 active writer，跨 
 | `diff template/common/.codex/agents/... .codex/agents/...` | Confirm Codex custom agents match their templates |
 | `diff template/common/docs/agent-protocol.md docs/agent-protocol.md` | Confirm managed policy matches source |
 | `diff template/common/work-items/AGENTS.md work-items/AGENTS.md` | Confirm the managed Work Item convention matches its source |
-| `bash tests/test_repo_handoff.sh` | Self-contained GitHub entry skills, the integration guide, and managed delivery of the GitHub assets |
+| `bash tests/test_repo_handoff.sh` | GitHub entry skills, their installation, and safe retirement of shipped guidance |
 | `bash tests/test_acceptance_bank.sh` | Case format in `tests/acceptance/`, exclusion from shipped Skills, and installer retirement of legacy copies |
 
 [^delivery-policy]: [OpenSpec Workflow](openspec-workflow.md)，§4–5。

@@ -30,4 +30,4 @@ Issue 與 PR 入口已從 `github-issue`、`github-pr` 更名為 `repo-issue`、
 
 1. 先執行 `bash scripts/handoff/install.sh` 升級本機 Runtime，再於各專案執行 `bash scripts/skills/install.sh` 升級專案 Skill。在 Runtime 未升級前，專案安裝程式會警告其仍指向 `github-pr`。
 2. 專案內的 `.agent-handoff/roles.yaml` 由你自行維護，安裝程式僅會警告不會自動修改；請手動將其中的 `github-pr`、`github-issue` 改為 `repo-pr`、`repo-issue`。
-3. 若須回退至舊版，請 `git revert` 後依相同順序重跑兩支安裝程式，並手動刪除新產生的 `repo-*` 目錄與檔案（詳見專案內的 `docs/repo-handoff/README.md`）。
+3. 若須回退至舊版，請 `git revert` 後依相同順序重跑兩支安裝程式，再檢查並手動移除新版安裝的 `repo-*` Skills 與 agents。

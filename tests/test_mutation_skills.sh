@@ -34,7 +34,7 @@ contains "$PROTO" 'Mutation Testing Playbook](mutation-testing.md)' "protocol ro
 contains "$DOC" 'The first valid run establishes a baseline' "playbook defines score baseline"
 forbids "$PROTO" '/mutation-check' "protocol drops legacy slash command"
 contains "$ROOT/docs/architecture.md" 'testland/qa' "architecture records third-party boundary"
-contains "$ROOT/README.md" 'stryker-net-mutation' "README lists language mapping"
+contains "$ROOT/docs/skills/template-profiles.md" 'stryker-net-mutation' "Template Profiles lists language mapping"
 contains "$ROOT/AGENTS.md" 'testland/qa mutation runner + survivor triage' "AGENTS documents current skills"
 
 SCRATCH="$(mktemp -d)"

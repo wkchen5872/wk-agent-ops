@@ -14,7 +14,7 @@ sources:
 
 `repo-pr` 是管理 GitHub Pull Request 生命週期的薄封裝工具。它負責建立 Draft PR、更新 PR 說明內容、發布 Review 審查與修復回覆，以及在不 merge 的情況下正常關閉 PR。
 
-PR 正文、各類回覆、批准紀錄的格式與寫入前核對都由 Skill 本身持有（`SKILL.md`、`references/examples.md`、`references/approval-records.md`），執行時不需要另讀其他文件；各階段在哪些時點接上 GitHub 見 [GitHub 協作整合](/docs/repo-handoff/README.md)。
+PR 正文、各類回覆、批准紀錄的格式與寫入前核對都由 Skill 本身持有（`SKILL.md`、`references/examples.md`、`references/approval-records.md`），執行時不需要另讀其他文件。
 
 ---
 
@@ -183,7 +183,6 @@ PR 說明的 `## References` 可以用 `- Closes #N` 列出這張 PR 完成的 I
 - [GitHub Issue 操作指南](/docs/skills/repo-issue.md)
 - [Change Design Review 設計審查指南](/docs/skills/change-design-review.md)
 - [Change Impl Review 實作審查指南](/docs/skills/change-impl-review.md)
-- [GitHub 協作整合](/docs/repo-handoff/README.md)
 - [本機開發四階段流程](/docs/workflow/local-development.md)
 
 [^pr-close-reporting]: [repo-pr 合併後關票回報規則](/template/common/skills/repo-pr/SKILL.md)，`Expected, not done`。
