@@ -787,6 +787,65 @@ cmp -s "$TMPROOT/identity-shipped" "$T/$identity_link" \
   || bad "symlink to the kept hardlink name keeps the shipped bytes"
 deny "$T/../install.log" "it is needed by symlink" "no dependency warning for distinct hardlink names"
 
+echo "r04/F-01 Unicode aliases of cleanup paths"
+printf 'retired fixture\n' > "$TMPROOT/unicode-payload" || exit 1
+# Columns: locale, cleanup path, alias basename, optional same-parent hardlink role.
+while IFS='|' read -r case_locale cleanup alias_name hardlink_role; do
+  case_name="r04/F-01 $case_locale $cleanup via $alias_name${hardlink_role:+ ($hardlink_role hardlink)}"
+  if [[ "$case_locale" != C && "$(LC_ALL="$case_locale" locale charmap 2>/dev/null)" != UTF-8 ]]; then
+    printf '  skip %s (locale unavailable)\n' "$case_name"
+    continue
+  fi
+
+  T="$(new_target)" || exit 1
+  parent="${cleanup%/*}"
+  fixture="$TMPROOT/unicode-payload"
+  [[ "$cleanup" != "$LEGACY" ]] || fixture="$TMPROOT/identity-shipped"
+  mkdir -p "$T/$parent" "$T/${identity_link%/*}" && cp "$fixture" "$T/$cleanup" || exit 1
+  referent="$cleanup"
+  if [[ -n "$hardlink_role" ]]; then
+    sibling="$parent/local-notes.sh"
+    ln "$T/$cleanup" "$T/$sibling" || exit 1
+    [[ "$hardlink_role" != referent ]] || referent="$sibling"
+  fi
+  if [[ ! "$T/$referent" -ef "$T/$parent/$alias_name" ]]; then
+    printf '  skip %s (alias unavailable on fixture volume)\n' "$case_name"
+    continue
+  fi
+  destination="../../$parent/$alias_name"
+  ln -s "$destination" "$T/$identity_link" || exit 1
+
+  LC_ALL="$case_locale" run_install "$T" && ok "$case_name installer succeeds" \
+    || bad "$case_name installer succeeds"
+  cmp -s <(printf '%s\n' "$destination") <(readlink "$T/$identity_link") \
+    && ok "$case_name keeps the exact link target" || bad "$case_name keeps the exact link target"
+  cmp -s "$fixture" "$T/$identity_link" \
+    && ok "$case_name keeps the linked bytes" || bad "$case_name keeps the linked bytes"
+  if [[ "$hardlink_role" == referent ]]; then
+    [[ ! -e "$T/$cleanup" && ! -L "$T/$cleanup" ]] \
+      && ok "$case_name removes the separate cleanup name" || bad "$case_name removes the separate cleanup name"
+    deny "$T/../install.log" "left $cleanup in place: it is needed by symlink" "$case_name has no dependency warning"
+  else
+    cmp -s "$fixture" "$T/$cleanup" \
+      && ok "$case_name keeps the cleanup entry" || bad "$case_name keeps the cleanup entry"
+    if [[ "$hardlink_role" == sibling ]]; then
+      [[ "$T/$cleanup" -ef "$T/$sibling" ]] \
+        && ok "$case_name preserves the distinct hardlink" || bad "$case_name preserves the distinct hardlink"
+    fi
+    want "$T/../install.log" "left $cleanup in place: it is needed by symlink $identity_link." \
+      "$case_name warning names $cleanup and $identity_link"
+  fi
+done <<'UNICODE_ALIAS_CASES'
+C|scripts/github/check-identity.sh|checK-identity.sh|
+C|scripts/github/check-identity.sh|check-identity.ſh|
+en_US.UTF-8|scripts/github/check-identity.sh|check-identity.ſh|
+C|.claude/rules/openspec-commits.md|openspec-commitſ.md|
+C|.agents/rules/openspec-commits.md|openspec-commitſ.md|
+C|openspec/.entropy-state|.entropy-ſtate|
+C|scripts/github/check-identity.sh|check-identity.ſh|sibling
+C|scripts/github/check-identity.sh|local-noteſ.sh|referent
+UNICODE_ALIAS_CASES
+
 for skill in repo-issue repo-pr; do
   T="$(new_target)"; run_install "$T"
   if diff -r "$COMMON/skills/$skill" "$T/.claude/skills/$skill" >/dev/null 2>&1 \

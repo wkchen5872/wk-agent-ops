@@ -59,3 +59,14 @@
 - Red，基準 `7e27002`。`bash tests/test_agents_dir.sh` 回傳 1，未報告鏡像新增的依賴、誤報已消失的依賴，且含尾端換行案例缺少保留訊息。測試攔截對相關臨時內容的刪除。`tests/test_repo_handoff.sh` 的硬連結區段回傳 1，四類普通路徑被保留且出現依賴警告。
 - Green。`bash tests/test_agents_dir.sh` 回傳 0，鏡像兩種轉換、兩種中繼連結名稱及兩種 `readlink` 故障注入均通過。`bash tests/test_repo_handoff.sh` 回傳 0。四類硬連結照常清理、目標及內容可讀且沒有誤報，直接引用、大小寫別名與父目錄仍受保護。
 - 整合。23 支 `tests/test_*.sh` 分別以 `bash` 執行，全部回傳 0。另在臨時 repo 注入鏡像後的 `readlink` 故障，確認未刪除相關清理項目。解除故障後連跑兩次，兩個 provider 的連結與指向內容都保留。OpenSpec 嚴格驗證通過，10/10 項完成。
+
+## 7. 第 4 輪審查修正
+
+- [x] 7.1 依檔案系統實際目錄項目處理 Unicode 名稱別名（F-01）。驗證審查列出的名稱與 locale、真正依賴及無關硬連結。
+
+### 第 5 輪驗證紀錄
+
+- Red，基準 `dee7696`。在臨時 repo 用 `LC_ALL=C bash scripts/skills/install.sh --target <repo>` 執行 entropy-state 別名案例。攔截舊版對測試檔的刪除後，保留訊息的斷言回傳 1。`tests/test_repo_handoff.sh` 的 `r04/F-01` 區段在相同刪除保護下回傳 1。七個應保留的案例都缺少依賴訊息，指向另一個硬連結名稱的反例通過。
+- Green。`bash tests/test_repo_handoff.sh` 的 `r04/F-01` 區段在 `C` 及 `en_US.UTF-8` 涵蓋審查表中的全部案例。各連結的指向、內容及依賴訊息均相符。同父目錄同時有多個硬連結時，真正的 Unicode 別名受保護，另一個硬連結名稱仍可清理。既有四類硬連結、原名、ASCII 別名與父目錄案例均通過。
+- 另在臨時 repo 保留含 Kelvin 符號的 entropy 目錄別名。在 `PATH` 優先使用 GNU `readlink` 時，兩個同父目錄硬連結案例仍依 macOS 的目錄項目正確判定。
+- 整合。23 支 `tests/test_*.sh` 分別以 `bash` 執行，全部回傳 0，包含 handoff 的 16 個區段。OpenSpec 嚴格驗證通過，11/11 項完成。

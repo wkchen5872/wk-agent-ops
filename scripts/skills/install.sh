@@ -215,24 +215,35 @@ collect_legacy_link_paths() {
 
 legacy_same_entry() {
   local candidate="$1" reference="$2" parent="${1%/*}"
-  [[ "$candidate" == "$reference" ]] && return 0
+  [ "$candidate" = "$reference" ] && return 0
   [[ "$candidate" -ef "$reference" ]] || return 1
   [[ -d "$candidate" ]] && return 0
   [[ "$parent" -ef "${reference%/*}" ]] || return 1
-  [[ "${candidate##*/}" == "${reference##*/}" ]] && return 0
+  [ "${candidate##*/}" = "${reference##*/}" ] && return 0
   (
-    local entry matches=0
-    shopt -s nocasematch dotglob nullglob
-    [[ "${candidate##*/}" == "${reference##*/}" ]] || return 1
-    # Case aliases can resolve to one entry. Hard links still have separate names.
-    [[ -r "$parent" ]] || return 0
+    local entry names=() candidate_path reference_path candidate_name reference_name
+    local candidate_found=false reference_found=false
+    shopt -s dotglob nullglob
+    # Only actual hardlink names make same-inode lookups ambiguous.
     for entry in "$parent"/*; do
-      if [[ "${entry##*/}" == "${candidate##*/}" && "$entry" -ef "$candidate" ]]; then
-        matches=$((matches + 1))
-        (( matches < 2 )) || return 1
+      if [[ ! -L "$entry" && "$entry" -ef "$candidate" ]]; then
+        names+=("${entry##*/}")
       fi
     done
-    (( matches == 1 ))
+    [[ -n "${names[1]:-}" ]] || return 0
+
+    # Check native canonical spellings against the directory entries before deleting.
+    candidate_path="$(command -p readlink -f -n -- "$candidate" 2>/dev/null && printf '.')" || candidate_path="$candidate."
+    reference_path="$(command -p readlink -f -n -- "$reference" 2>/dev/null && printf '.')" || reference_path="$reference."
+    candidate_name="${candidate_path##*/}"
+    reference_name="${reference_path##*/}"
+    candidate_name="${candidate_name%.}"
+    reference_name="${reference_name%.}"
+    for entry in "${names[@]}"; do
+      if [ "$entry" = "$candidate_name" ]; then candidate_found=true; fi
+      if [ "$entry" = "$reference_name" ]; then reference_found=true; fi
+    done
+    [[ "$candidate_found" == false || "$reference_found" == false ]] || [ "$candidate_name" = "$reference_name" ]
   )
 }
 
