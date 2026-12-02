@@ -1262,6 +1262,104 @@ for provider in .claude .agents; do
   chmod u+w "$restricted_rules"
 done
 
+for linked_provider in .claude .agents; do
+  TG="$(new_target)"
+  real_provider=.claude
+  [[ "$linked_provider" != .claude ]] || real_provider=.agents
+  mkdir -p "$TG/$linked_provider/rules"
+  for rule in github-handoff.md repo-handoff.md; do
+    put "$TG/$real_provider/rules/$rule" newest "template/common/.claude/rules/$rule"
+    ln -s "../../$real_provider/rules/$rule" "$TG/$linked_provider/rules/$rule"
+  done
+  for pass in first second; do
+    run_install "$TG" || bad "$pass install succeeds with retired rules linked from $linked_provider"
+    for rule in github-handoff.md repo-handoff.md; do
+      alias_path="$linked_provider/rules/$rule"
+      original="$real_provider/rules/$rule"
+      [[ "$(readlink "$TG/$alias_path")" == "../../$original" ]] \
+        && shipped_at newest "template/common/.claude/rules/$rule" | cmp -s - "$TG/$alias_path" \
+        && ok "$pass install preserves $alias_path and its shipped target" \
+        || bad "$pass install preserves $alias_path and its shipped target"
+      for kept_path in "$alias_path" "$original"; do
+        log_of "$TG" | grep -F "left $kept_path in place" | grep -qF "$alias_path is a symlink" \
+          || bad "$pass install reports $kept_path with its protecting link"
+      done
+    done
+  done
+done
+
+TG="$(new_target)"
+put "$TG/docs/repo-handoff.md" newest template/common/docs/repo-handoff.md
+put "$TG/docs/diagrams/repo-handoff.svg" newest template/common/docs/diagrams/repo-handoff.svg
+put "$TG/docs/github-handoff.md" newest template/common/docs/github-handoff.md
+printf 'local diagram\n' > "$TG/docs/diagrams/github-handoff.svg"
+mkdir -p "$TG/docs/repo-handoff/diagrams"
+ln -s ../repo-handoff.md "$TG/docs/repo-handoff/README.md"
+ln -s ../../diagrams/repo-handoff.svg "$TG/docs/repo-handoff/diagrams/repo-handoff.svg"
+for pass in first second; do
+  run_install "$TG" || bad "$pass install succeeds with linked guidance"
+  while read -r alias_path original; do
+    [[ -L "$TG/$alias_path" ]] && [[ "$TG/$alias_path" -ef "$TG/$original" ]] \
+      && shipped_at newest "template/common/$original" | cmp -s - "$TG/$alias_path" \
+      && ok "$pass install preserves linked $alias_path and its target" \
+      || bad "$pass install preserves linked $alias_path and its target"
+    for kept_path in "$alias_path" "$original"; do
+      log_of "$TG" | grep -F "left $kept_path in place" | grep -qF "$alias_path is a symlink" \
+        || bad "$pass install reports $kept_path with its protecting link"
+    done
+  done <<'ALIASES'
+docs/repo-handoff/README.md docs/repo-handoff.md
+docs/repo-handoff/diagrams/repo-handoff.svg docs/diagrams/repo-handoff.svg
+ALIASES
+  [[ ! -e "$TG/docs/github-handoff.md" ]] && printf 'local diagram\n' | cmp -s - "$TG/docs/diagrams/github-handoff.svg" \
+    || bad "$pass install retires the unrelated original and preserves a custom diagram"
+done
+
+for layout in plain linked; do
+  TG="$(new_target)"
+  mkdir -p "$TG/.claude/rules/team" "$TG/.agents"
+  rules="$TG/.agents/rules"
+  if [[ "$layout" == linked ]]; then
+    rules="$TG/../linked-agents-rules"
+    ln -s "$rules" "$TG/.agents/rules"
+  fi
+  mkdir -p "$rules/team"
+  printf 'source rule\n' > "$TG/.claude/rules/team/source.md"
+  printf 'private rule\n' > "$rules/team/private.md"
+  chmod 0750 "$TG/.claude/rules"
+  chmod 0700 "$rules"
+  chmod 0500 "$rules/team"
+  if [[ -w "$rules/team" ]]; then
+    run_install "$TG" || bad "install succeeds when permitted to mirror the $layout subtree"
+  elif run_install "$TG"; then
+    bad "install fails when the $layout team subtree is not writable"
+  else
+    log_of "$TG" | grep -qF 'Antigravity rules could not be mirrored' \
+      && log_of "$TG" | grep -qF '.agents/rules/team' && [[ ! -e "$rules/team/source.md" ]] \
+      || bad "installer reports and leaves the blocked $layout team subtree unwritten"
+  fi
+  rule_mode="$(stat -c %a "$rules/team" 2>/dev/null || stat -f %Lp "$rules/team")"
+  [[ "$rule_mode" == 500 ]] && printf 'private rule\n' | cmp -s - "$rules/team/private.md" \
+    && ok "install preserves mode 0500 and content in the $layout team subtree" \
+    || bad "install preserves mode 0500 and content in the $layout team subtree"
+
+  chmod 0750 "$rules/team"
+  for pass in first second; do
+    run_install "$TG" || bad "$pass writable install succeeds with $layout nested rules"
+    rule_mode="$(stat -c %a "$rules/team" 2>/dev/null || stat -f %Lp "$rules/team")"
+    claude_mode="$(stat -c %a "$TG/.claude/rules" 2>/dev/null || stat -f %Lp "$TG/.claude/rules")"
+    agents_mode="$(stat -c %a "$rules" 2>/dev/null || stat -f %Lp "$rules")"
+    [[ "$rule_mode:$claude_mode:$agents_mode" == 750:750:700 ]] \
+      && cmp -s "$TG/.claude/rules/team/source.md" "$rules/team/source.md" \
+      && printf 'private rule\n' | cmp -s - "$rules/team/private.md" \
+      && ok "$pass install syncs the $layout team subtree and preserves all modes" \
+      || bad "$pass install syncs the $layout team subtree and preserves all modes"
+  done
+  if [[ "$layout" == linked && ! -L "$TG/.agents/rules" ]]; then
+    bad "install preserves the Antigravity rules link"
+  fi
+done
+
 TG="$(new_target)"
 mkdir -p "$TG/.claude"
 ln -s "$TMPROOT/missing-rules" "$TG/.claude/rules"

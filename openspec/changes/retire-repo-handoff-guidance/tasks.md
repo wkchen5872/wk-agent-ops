@@ -42,3 +42,11 @@
 - 原 F-04（1.3）。Red 在 `AGENTS.md` 和生效的 `AGENTS.override.md` 各漏報英文句點及中文句號參照。由純文字路徑詞去除句尾標點，Markdown 目的地仍按完整檔名比對。涵蓋目錄入口、片段、`.bak`、`:copy` 和帶標題的 Markdown 連結指向句點結尾檔名，根指示逐位元保留。
 - 本輪 F-01（1.2、2.1）。Red 確認共用規則與鏡像都會把目的目錄的 `0700` 改成 `0755`。補驗證也確認本機 openrsync 即使關閉權限傳輸，傳送來源根目錄的項目時仍會把不可寫的 `0500` 目錄改為 `0700`。因此只同步來源目錄內的項目，並先從鏡像清單排除兩代退役 Rule。Green 確認兩個 provider 在初裝、重裝時均保留 `0700`，已補齊缺檔並更新過時的現行 Rule。唯讀 `0500` 的案例回傳非零、回報受阻路徑，保留模式、symlink 與自訂檔。
 - 完整離線測試 22 套通過。調整規則同步方式後，重跑會呼叫 installer 的 10 項檢查，包括交接套件的 install 區段，皆 exit 0。`bash -n`、`git diff --check` 與 OpenSpec 嚴格驗證通過。
+
+## 第 4 輪修正驗證
+
+依 `codex-retire-repo-handoff-guidance-r03` 修正兩項阻擋。以 `e64b0c8` 執行 `tests/test_repo_handoff.sh` 的退役區段，exit 1，修正後重跑同區段 exit 0。
+
+- F-01（1.2）。Red 出現 `FAIL first install preserves .claude/rules/github-handoff.md and its shipped target`，反向連結、另一代 Rule、README 和 SVG 也都失敗。清理改為先辨識連結，再依實體檔比對其他候選。Green 核對兩種方向的兩代 Rule 和跨版本 README／SVG 初裝與重裝都可解析，目標逐位元保留，兩條路徑均回報保護它們的連結。其他獨立原版仍可退役，自訂檔保留。
+- F-02（1.2、2.1）。Red 確認一般及連結的 Antigravity 規則目錄內，`0500` 子目錄都被放寬並寫入。同步改為逐層建立缺少的目錄，用 rsync 只傳輸該層的非目錄項目。Green 核對兩種 `0500` 配置均保留原內容與模式、回報受阻的 `.agents/rules/team` 並回傳非零。恢復子目錄可寫後，初裝與重裝都收到來源規則且三個目錄模式維持 `0750`、`0750`、`0700`。既有根目錄測試仍通過。另以暫存 repo 確認鏡像目的地位於來源目錄內時回報錯誤，沒有建立重複的子目錄。
+- 22 套離線測試均 exit 0，含整套 installer 與本機 handoff 測試。Installer 與測試的 Bash 語法檢查、`git diff --check` 及 OpenSpec 嚴格驗證通過。本輪範圍為報告列出的兩項阻擋。

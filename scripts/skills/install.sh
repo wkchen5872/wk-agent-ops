@@ -114,20 +114,34 @@ sync_dir() {
 }
 
 sync_rules() (
-  local src="$1" dst="$2" entry
+  local src="$1" dst="$2" entry source_dir destination_dir
   local entries=()
   [[ -d "$src" ]] || return 0
+  [[ "$src" -ef "$dst" ]] && return 0
   mkdir -p "$dst" || return
+  source_dir="$(cd "$src" && pwd -P)" || return
+  destination_dir="$(cd "$dst" && pwd -P)" || return
+  if [[ "$destination_dir" == "$source_dir/"* ]]; then
+    echo "❌ Cannot sync rules into $dst inside the source directory $src." >&2
+    return 1
+  fi
   shopt -s dotglob nullglob
   for entry in "$src"/*; do
     case "${3:-}:${entry##*/}" in
       --omit-retired:github-handoff.md|--omit-retired:repo-handoff.md) continue ;;
     esac
-    entries+=("$entry")
+    if [[ -d "$entry" && ! -L "$entry" ]]; then
+      sync_rules "$entry" "$dst/${entry##*/}" || return
+    else
+      entries+=("$entry")
+    fi
   done
   [[ -n "${entries[0]:-}" ]] || return 0
-  # Omit the root entry so rsync cannot relax an existing destination directory's mode.
-  rsync -a --itemize-changes --no-perms --no-owner --no-group -- "${entries[@]}" "$dst/"
+  # Transfer leaves only. Recursive rsync can relax receiving directory modes.
+  if ! rsync -ltD --itemize-changes -- "${entries[@]}" "$dst/"; then
+    echo "❌ Rules could not be synced into $dst." >&2
+    return 1
+  fi
 )
 
 # --- Install common ---
@@ -349,25 +363,34 @@ rr_skill_matches() {
   return 1
 }
 if [[ -f "$RETIRED_RENAME_MANIFEST" ]]; then
-  # Deleting through either provider would also remove the linked copy.
-  rr_shared_link=""
-  if [[ "$TARGET/.claude/rules" -ef "$TARGET/.agents/rules" ]]; then
-    rr_shared_link="$(rr_link .claude/rules)"
-    [[ -n "$rr_shared_link" ]] || rr_shared_link="$(rr_link .agents/rules)"
-  fi
-  for rr_rel in .claude/agents/github-issue-agent.md .claude/agents/github-pr-agent.md \
-                .codex/agents/github-issue-agent.toml .codex/agents/github-pr-agent.toml \
-                .claude/rules/github-handoff.md .agents/rules/github-handoff.md \
-                .claude/rules/repo-handoff.md .agents/rules/repo-handoff.md \
-                docs/github-handoff.md docs/diagrams/github-handoff.svg \
-                docs/repo-handoff.md docs/diagrams/repo-handoff.svg \
-                docs/repo-handoff/README.md docs/repo-handoff/diagrams/repo-handoff.svg; do
+  rr_single_files=(
+    .claude/agents/github-issue-agent.md .claude/agents/github-pr-agent.md
+    .codex/agents/github-issue-agent.toml .codex/agents/github-pr-agent.toml
+    .claude/rules/github-handoff.md .agents/rules/github-handoff.md
+    .claude/rules/repo-handoff.md .agents/rules/repo-handoff.md
+    docs/github-handoff.md docs/diagrams/github-handoff.svg
+    docs/repo-handoff.md docs/diagrams/repo-handoff.svg
+    docs/repo-handoff/README.md docs/repo-handoff/diagrams/repo-handoff.svg
+  )
+  # Collect the linked paths before deleting any of their referents.
+  rr_linked_files=()
+  for rr_rel in "${rr_single_files[@]}"; do
+    if [[ -f "$TARGET/$rr_rel" && -n "$(rr_link "$rr_rel")" ]]; then
+      rr_linked_files+=("$rr_rel")
+    fi
+  done
+  for rr_rel in "${rr_single_files[@]}"; do
     rr_path="$TARGET/$rr_rel"
     [[ -e "$rr_path" || -L "$rr_path" ]] || continue
     rr_l="$(rr_link "$rr_rel")"
-    case "$rr_rel" in
-      .claude/rules/*|.agents/rules/*) rr_l="${rr_l:-$rr_shared_link}" ;;
-    esac
+    if [[ -z "$rr_l" && -f "$rr_path" ]]; then
+      for rr_alias in ${rr_linked_files[@]+"${rr_linked_files[@]}"}; do
+        if [[ "$rr_path" -ef "$TARGET/$rr_alias" ]]; then
+          rr_l="$(rr_link "$rr_alias")"
+          break
+        fi
+      done
+    fi
     if [[ -n "$rr_l" ]]; then
       rr_keep "$rr_rel" "$rr_l is a symlink"
     elif [[ ! -f "$rr_path" ]]; then
