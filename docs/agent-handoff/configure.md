@@ -60,7 +60,7 @@ generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:09:00+08:00 }
 Prompt 支援以下佔位符：
 `{change}`、`{head}`、`{round}`、`{report}`、`{handoff_write}`、`{author}`
 
-- **`{author}`**：告知角色啟動時的工具與範本模型，並提醒其報告與回覆須依對應 skill 的規範附上署名 trailer（Agents 無法在沙盒內反查 Xirp，因此由範本提供啟動資訊；若角色中途切換過模型，以當下已知模型為準）。專案若有 `docs/agent-trailers.md` 覆寫檔，迴圈內外皆一致生效。
+- **`{author}`**：告知角色啟動時的工具與範本模型，並提醒其報告與回覆須依對應 skill 的規範附上署名 trailer（Agents 無法在沙盒內反查 Xirp，因此由範本提供啟動資訊；若角色中途切換過模型，以當下已知模型為準）。
 - **各工具呼叫 skill 的語法**：Claude Code 為 `/skill`、Codex 為 `$skill`、Pi 為 `/skill:<name>`。
 - **預設 Session 名稱**：`<tool> - <impl|review|finish> - <change-id>`。
 - **實作 prompt 與 `git-commit-writer`**：範例實作 prompt 會透過 `git-commit-writer` 提交每輪成果並傳入 `subject`（首輪 `feat({change}): <摘要>`，修正輪 `fix({change}): address <review-id>`）。當 `handoff-start --impl` 切換實作工具時，開頭的 skill 呼叫與後續的 `git-commit-writer` 呼叫都會自動轉換語法（如 `/git-commit-writer` 轉為 `$git-commit-writer`），其餘路徑如 `/tmp` 或 `$branch` 保持不變。
