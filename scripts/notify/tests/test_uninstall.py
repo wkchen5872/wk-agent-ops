@@ -51,6 +51,21 @@ class UninstallTest(unittest.TestCase):
         result = self.setup("update", "fix-hooks")
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def copilot_curl_calls(self):
+        marker = self.home / "curl-invocations"
+        marker.unlink(missing_ok=True)
+        curl = self.home / "bin/curl"
+        self.write(curl, '#!/bin/sh\nprintf "called\\n" >> "$HOME/curl-invocations"\n')
+        curl.chmod(0o755)
+        env = {**self.env, "PATH": str(curl.parent) + os.pathsep + self.env["PATH"],
+               "TELEGRAM_ENABLED": "true", "TELEGRAM_BOT_TOKEN": "fixture-token", "TELEGRAM_CHAT_ID": "123"}
+        result = subprocess.run(
+            ["bash", str(self.hook), "sessionEnd", "Copilot CLI"], input="{}", env=env,
+            capture_output=True, text=True, timeout=10,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return marker.read_text().splitlines() if marker.exists() else []
+
     def test_invalid_claude_settings_does_not_block_codex_cleanup(self):
         bad = '{"hooks": {"Stop": [{"command": ' + json.dumps(f'bash "{self.hook}" stop') + '},]}}'
         self.write(self.claude, bad)
@@ -86,24 +101,7 @@ class UninstallTest(unittest.TestCase):
         with config.open("a") as stream:
             stream.write("TELEGRAM_BOT_TOKEN=stored-token\nTELEGRAM_CHAT_ID=456\n")
 
-        marker = self.home / "curl-invocations"
-        curl = self.home / "bin/curl"
-        self.write(curl, '#!/bin/sh\nprintf "called\\n" >> "$HOME/curl-invocations"\n')
-        curl.chmod(0o755)
-        env = {**self.env, "PATH": str(curl.parent) + os.pathsep + self.env["PATH"],
-               "TELEGRAM_ENABLED": "true", "TELEGRAM_BOT_TOKEN": "fixture-token", "TELEGRAM_CHAT_ID": "123"}
-        env.pop("TELEGRAM_DRY_RUN", None)
-
-        def invoke_hook():
-            result = subprocess.run(
-                ["bash", str(self.hook), "sessionEnd", "Copilot CLI"], input="{}", env=env,
-                capture_output=True, text=True, timeout=10,
-            )
-            self.assertEqual(result.returncode, 0, result.stderr)
-
-        invoke_hook()
-        self.assertEqual(marker.read_text(), "called\n")
-        marker.unlink()
+        self.assertEqual(self.copilot_curl_calls(), ["called"])
         result = self.uninstall("y\nn\n")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.copilot.read_bytes(), registered)
@@ -113,8 +111,7 @@ class UninstallTest(unittest.TestCase):
             [line for line in config.read_text().splitlines() if line.startswith("TELEGRAM_")],
             ["TELEGRAM_ENABLED=false"],
         )
-        invoke_hook()
-        self.assertFalse(marker.exists(), "the retained hook called curl with inherited credentials")
+        self.assertEqual(self.copilot_curl_calls(), [], "the retained hook called curl with inherited credentials")
 
         templates = self.hook.parent / "templates"
         mode = templates.stat().st_mode & 0o777
@@ -133,6 +130,71 @@ class UninstallTest(unittest.TestCase):
         self.assertEqual(json.loads(self.copilot.read_text()), original)
         self.assertFalse(self.hook.exists())
         self.assertNotIn("TELEGRAM_", (self.notify / "config").read_text())
+
+    def assert_cleanup_failure_leaves_hook_disabled(self, blocked, accessible):
+        original = {"version": 1, "hooks": {"sessionStart": [{"type": "command", "bash": "other"}]}}
+        self.write(self.copilot, json.dumps(original))
+        self.deploy()
+        result = self.setup("update", "copilot-hooks")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        registered = self.copilot.read_bytes()
+        deployed = self.hook.read_bytes()
+        config = self.notify / "config"
+        with config.open("a") as stream:
+            stream.write("TELEGRAM_BOT_TOKEN=stored-token\nTELEGRAM_CHAT_ID=456\n")
+
+        # No Codex worker ran. Isolate runtime deletion from the stop command's state writes.
+        (self.hook.parent / "codex-wait.py").unlink()
+        self.write(blocked, "pending")
+        self.write(accessible, "pending")
+        self.assertEqual(self.copilot_curl_calls(), ["called"])
+        directory = blocked.parent
+        mode = directory.stat().st_mode & 0o777
+        try:
+            directory.chmod(0o500)
+            if os.access(directory, os.W_OK):
+                self.skipTest("user can write to a mode 0500 directory")
+            result = self.uninstall("y\nn\n")
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertEqual(self.copilot.read_bytes(), registered)
+            self.assertEqual(self.hook.read_bytes(), deployed)
+            self.assertTrue(blocked.exists())
+            with self.subTest(check="retained hook does not call curl"):
+                self.assertEqual(self.copilot_curl_calls(), [])
+            with self.subTest(check="only the disable value remains"):
+                self.assertEqual(
+                    [line for line in config.read_text().splitlines() if line.startswith("TELEGRAM_")],
+                    ["TELEGRAM_ENABLED=false"],
+                )
+            with self.subTest(check="accessible cleanup continues"):
+                self.assertFalse(accessible.exists())
+            with self.subTest(check="failure and retry are reported"):
+                self.assertIn(blocked.name, result.stderr)
+                self.assertIn("Permission denied", result.stderr)
+                self.assertIn(str(self.copilot), result.stdout)
+                self.assertIn("重跑", result.stdout)
+        finally:
+            directory.chmod(mode)
+
+        result = self.uninstall("y\ny\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(self.copilot.read_text()), original)
+        self.assertFalse(self.hook.exists())
+        self.assertFalse(blocked.exists())
+        self.assertFalse(accessible.exists())
+        self.assertNotIn("TELEGRAM_", config.read_text())
+
+    def test_antigravity_cleanup_failure_leaves_hook_disabled(self):
+        self.assert_cleanup_failure_leaves_hook_disabled(
+            self.notify / "state/antigravity-fixture.pending",
+            self.notify / "runtime/codex-wait/fixture",
+        )
+
+    def test_codex_cleanup_failure_leaves_hook_disabled(self):
+        self.assert_cleanup_failure_leaves_hook_disabled(
+            self.notify / "runtime/codex-wait/fixture",
+            self.notify / "state/antigravity-fixture.pending",
+        )
 
     def test_inaccessible_copilot_settings_are_skipped_until_permissions_restored(self):
         self.deploy()

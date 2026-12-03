@@ -296,6 +296,24 @@ Telegram 連線設定
             else:
                 print("Invalid choice.")
 
+    def _disable_retained_hook(self) -> None:
+        self.config.remove_prefix("TELEGRAM_", replacement={"TELEGRAM_ENABLED": "false"})
+        print(f"✓ Removed TELEGRAM_* keys from {self.config.path}")
+        print("✓ 已寫入 TELEGRAM_ENABLED=false，停用保留的通知 hook。")
+
+    def _remove_deployed_hook(self) -> None:
+        for directory in (self.hook.parent / "templates", self.root / "lib"):
+            if directory.is_symlink():
+                directory.unlink()
+            elif directory.exists():
+                shutil.rmtree(directory)
+        (self.hook.parent / "events.tsv").unlink(missing_ok=True)
+        if self.hook.is_file():
+            self.hook.unlink()
+            print(f"✓ Removed {self.hook}")
+        else:
+            print("  (Hook file not found — already removed)")
+
     def uninstall(self) -> int:
         print(f"""
 ── Telegram Notify — Uninstall ──
@@ -330,31 +348,42 @@ This will:
             else:
                 results.append(hosts.skipped_copilot())
         remaining = hosts.remaining_hosts(self.hook)
-        hosts.clear_antigravity_notify_state()
-        print("✓ Removed Antigravity notification state")
-        stopped = deploy.remove_codex_notify_runtime(self.root)
-        if remaining or not stopped:
-            self.config.remove_prefix("TELEGRAM_", replacement={"TELEGRAM_ENABLED": "false"})
-            print(f"✓ Removed TELEGRAM_* keys from {self.config.path}")
-            print("✓ 已寫入 TELEGRAM_ENABLED=false，停用保留的通知 hook。")
+        if remaining:
+            self._disable_retained_hook()
+
+        cleanup_failed = False
+        try:
+            hosts.clear_antigravity_notify_state()
+        except OSError as error:
+            cleanup_failed = True
+            print(f"ERROR: Could not remove Antigravity notification state: {error}", file=sys.stderr)
+        else:
+            print("✓ Removed Antigravity notification state")
+        try:
+            if not deploy.remove_codex_notify_runtime(self.root):
+                cleanup_failed = True
+        except OSError as error:
+            cleanup_failed = True
+            print(f"ERROR: Could not remove Codex notification runtime at {self.root / deploy.RUNTIME}: {error}",
+                  file=sys.stderr)
+
+        if not remaining and not cleanup_failed:
+            try:
+                self._remove_deployed_hook()
+            except OSError as error:
+                cleanup_failed = True
+                print(f"ERROR: Could not remove deployed notification files: {error}", file=sys.stderr)
+
+        if remaining or cleanup_failed:
+            if not remaining:
+                self._disable_retained_hook()
             hosts.print_summary(results)
             if remaining:
                 print("\n以下設定仍有通知項目或無法確認，已保留部署的 hook：")
                 for path, reason in remaining:
                     print(f"  • {path} ({reason})")
-                print(f"請處理後重跑 {SETUP} uninstall。")
-            return 0 if stopped else 1
-        for directory in (self.hook.parent / "templates", self.root / "lib"):
-            if directory.is_symlink():
-                directory.unlink()
-            elif directory.exists():
-                shutil.rmtree(directory)
-        (self.hook.parent / "events.tsv").unlink(missing_ok=True)
-        if self.hook.is_file():
-            self.hook.unlink()
-            print(f"✓ Removed {self.hook}")
-        else:
-            print("  (Hook file not found — already removed)")
+            print(f"請處理後重跑 {SETUP} uninstall。")
+            return int(cleanup_failed)
         self.config.remove_prefix("TELEGRAM_")
         print(f"✓ Removed TELEGRAM_* keys from {self.config.path}")
         hosts.print_summary(results)

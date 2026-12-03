@@ -98,3 +98,12 @@ Task 結束時執行受影響的測試；全部 task 結束時執行完整檢查
 - `openspec validate port-notify-installer-to-python --strict` 與 `git diff --check` 通過。OpenSpec 22/22。Git 差異確認 Bash hook、部署 Bash 共用 config、Codex checker 和 Pi extension 來源未變動。
 - `bash scripts/notify/telegram/test.sh` exit 0，329/329。
 - `bash tests/run_all.sh` exit 0，25/25 測試檔，含 handoff 的 `mixed` 與 `pi`。
+
+## 第 3 輪審查修正
+
+- [x] R03.1，`codex-port-notify-installer-to-python-r02/F-02`：有剩餘宿主引用時，先原子寫入停用值，再執行可能失敗的清理。個別清理失敗時回報未完成的項目並繼續其他可執行的清理，保留部署檔與停用值，提示重跑。以獨立的 Antigravity 狀態及 Codex runtime 權限故障驗收首次部分卸載，確認保留的 hook 不呼叫假 curl，並驗證恢復權限後可完整卸載。
+
+- Red。在暫存目錄匯出受審版 `dff6ce11260d763ceb1737ca5d79721840b316d4` 的通知模組，只套用兩個新案例後執行 `python3 -I -B -m unittest discover -s scripts/notify/tests -p test_uninstall.py -k cleanup_failure_leaves_hook_disabled -v`，exit 1。兩個 mode `0500` 案例都保留舊 Telegram 憑證並各呼叫一次假 curl。
+- Green。受影響的 Python 43 項均通過，涵蓋 config、hosts、no-jq、uninstall、settings、setup entry、Codex status probe。兩個權限案例都回傳 1 並列出失敗與重跑提示、清除可處理的項目、保留 Copilot 設定與部署檔、呼叫假 curl 零次，恢復權限後可完整卸載。Python 3.9.6 的卸載套件另通過 6 項。
+- 沿用 `dff6ce1` 的 84 項 Python 授權等待、Codex checker 與 JSON 結果。三份測試及其直接用到的 Bash hook、部署 Bash 函式庫、事件表、範本、Codex checker 與 JSON 模組經 Git 差異確認一致。經 Python setup 的 Codex status 案例已重跑。
+- `bash scripts/notify/telegram/test.sh` exit 0，329/329。`bash tests/run_all.sh` exit 0，25/25。OpenSpec 23/23，strict validation 與 `git diff --check` 均通過。
