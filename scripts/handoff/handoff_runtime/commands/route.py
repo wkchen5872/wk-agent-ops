@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import glob
 import os
+import shlex
 import shutil
 import sys
 from dataclasses import dataclass
@@ -128,6 +129,32 @@ def _write(path: str, key: str, value: str) -> bool:
     return True
 
 
+def _review_text(phase: str, change: str, round: str, head: str, wt: str, prev: str) -> str:
+    """What the open reviewer is asked for a round: an implementation review, or a design review in a design loop."""
+    if phase == "design":
+        text = ("[agent-handoff] {c} 第 {r} 輪：這是交接迴圈第 {r} 輪的設計審查，請以 change-design-review 審查 commit {h}（worktree {w}）。"
+                "報告存到 {w}/.agent-handoff/{c}/reviews/，完成後依 agent-handoff Skill 以 {hw} --change {c} --role review 記錄結果"
+                "（--report 指向該報告）；作者由 handoff hook 通知，你不要自己傳訊。")
+    else:
+        text = ("[agent-handoff] {c} 第 {r} 輪：這是交接迴圈第 {r} 輪的實作審查，請以 change-impl-review 審查 commit {h}（worktree {w}）。"
+                "報告存到 {w}/.agent-handoff/{c}/reviews/，完成後依 agent-handoff Skill 以 {hw} --change {c} --role review 記錄結果"
+                "（--report 指向該報告）；實作者由 handoff hook 通知，你不要自己傳訊。")
+    text = text.format(c=change, r=round, h=head, w=wt, hw=HANDOFF_WRITE_REL)
+    return text + ("上一輪報告：%s。" % prev if prev else "")
+
+
+def _repair_text(phase: str, change: str, round: str, head: str, root: str, report: str) -> str:
+    """What the implementer, or a design loop's author, is told after changes-required. The author never had a role
+    prompt, so the design text gives both handoff-write commands in full."""
+    if phase != "design":
+        return ("[agent-handoff] %s 第 %s 輪審查結果為 changes-required。受審 commit：%s。報告：%s/%s。請依報告修正，測試通過後本機 "
+                "commit，再寫 implement 交件單。" % (change, round, head, root, report))
+    hw = "%s --change %s --role implement" % (shlex.quote(root + "/" + HANDOFF_WRITE_REL), change)
+    return ("[agent-handoff] %s 第 %s 輪設計審查結果為 changes-required。受審 commit：%s。報告：%s/%s。請依報告修正 planning artifacts，"
+            "本機 commit（不要 push），再執行：%s --status done --head HEAD。需要使用者決定時改執行：%s --status blocked --head HEAD "
+            '--note "<需要使用者決定的事>"。' % (change, round, head, root, report, hw, hw))
+
+
 def to_reviewer(d: str, root: str, change: str, head: str, round: str) -> Optional[Outcome]:
     """Open the reviewer with the round, or message the open one; None when its host is not installed."""
     loop_path = d + "/loop.yaml"
@@ -207,12 +234,7 @@ def to_reviewer(d: str, root: str, change: str, head: str, round: str) -> Option
             o.action = "user:review-move-failed"
             o.detail = "無法把審查 worktree %s 移到 %s，第 %s 輪未交給審查者，迴圈已停住。" % (wt, head[:7], round)
             return o
-    text = ("[agent-handoff] {c} 第 {r} 輪：這是交接迴圈第 {r} 輪的實作審查，請以 change-impl-review 審查 commit {h}（worktree {w}）。"
-            "報告存到 {w}/.agent-handoff/{c}/reviews/，完成後依 agent-handoff Skill 以 {hw} --change {c} --role review 記錄結果"
-            "（--report 指向該報告）；實作者由 handoff hook 通知，你不要自己傳訊。").format(c=change, r=round, h=head, w=wt,
-                                                                       hw=HANDOFF_WRITE_REL)
-    if prev:
-        text += "上一輪報告：%s。" % prev
+    text = _review_text(kv.value("phase"), change, round, head, wt, prev)
     dv, out = captured(launch.message, d, "reviewer", sess, text)
     if dv.status is Status.CONFIRMED:
         o.action, o.outcome, o.kind = "reviewer:messaged:" + sess, "delivered", "implement"
@@ -231,9 +253,9 @@ def to_implementer(d: str, root: str, change: str, head: str, round: str, report
     if host_missing(loop_path, "implementer"):
         return None
     o = Outcome()
-    sess = kvfile.load(loop_path).value("implementer.session")
-    text = ("[agent-handoff] %s 第 %s 輪審查結果為 changes-required。受審 commit：%s。報告：%s/%s。請依報告修正，測試通過後本機 "
-            "commit，再寫 implement 交件單。" % (change, round, head, root, report))
+    kv = kvfile.load(loop_path)
+    sess = kv.value("implementer.session")
+    text = _repair_text(kv.value("phase"), change, round, head, root, report)
     dv, out = captured(launch.message, d, "implementer", sess, text)
     if dv.status is Status.CONFIRMED:
         o.action, o.outcome, o.kind, o.verdict = "implementer:messaged:" + sess, "delivered", "review", "changes-required"

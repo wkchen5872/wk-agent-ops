@@ -1,9 +1,9 @@
 ---
 type: Playbook
 title: Agent Handoff 交接迴圈指南
-description: 使用 handoff-start、handoff-role、handoff-finish、handoff-cleanup 與 handoff-doctor 協調多 Agent 自動化實作、審查與收尾。
+description: 使用 handoff-start、handoff-role、handoff-finish、handoff-cleanup 與 handoff-doctor 協調多 Agent 自動化實作、審查與收尾，以及建立 Change 後的設計審查迴圈。
 tags: [handoff, workflow, xirp, herdr, herdr-app, agents, notify]
-generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:09:00+08:00 }
+generated: { by: Claude Code/Claude Opus 5.5, at: 2026-12-03T16:30:19+08:00 }
 sources:
   - id: handoff-scripts
     resource: /scripts/handoff/README.md
@@ -81,8 +81,8 @@ Installer 依序安裝 `~/.config/wk-workflow/handoff/handoff_runtime/`、七個
 檢查本機工具、宿主、Stop hook、角色範本（`roles.yaml` 或指定迴圈的 `loop.yaml`）與通知設定是否就緒，不開啟 Session 也不修改檔案：
 
 ```bash
-handoff-doctor            # 檢查 roles.yaml 的三個角色
-handoff-doctor add-export # 檢查執行中迴圈的實際設定
+handoff-doctor            # 檢查 roles.yaml 的三個角色（有 design_review 時一併檢查）
+handoff-doctor add-export # 檢查執行中迴圈的實際設定（設計迴圈只檢查審查者）
 ```
 
 ### 2. `handoff-start <change-id>` — 啟動交接迴圈
@@ -130,6 +130,26 @@ handoff-cleanup <change-id> --yes  # 實際執行歸檔與清理
 ```
 
 - `--yes`：將交件單、審查報告與被移除 worktree 的 `work-items/WI-*` 歸檔至主 worktree 的 `.agent-handoff/archive/<change-id>/` → 刪除迴圈開啟的 Session／Tab／Space → 移除臨時 worktree（保留 `feature/<change-id>` 分支供後續合併）。
+
+### 6. `handoff-start <change-id> --design` — 設計審查迴圈
+
+建立 Change 並 commit planning artifacts 之後，在**作者自己的 Session** 內執行（Herdr App 終端機、herdr pane 或 Xirp Session）。執行指令的 Session 就是作者，工具以宿主回報的 agent 判斷，須為 Claude Code、Codex 或 Antigravity CLI。指令不建 worktree，也不開作者 Session：
+
+```bash
+handoff-start add-export --design [--review <override>] [--reviewer-session <id>]
+```
+
+1. **檢查**：目前 checkout 在 `feature/<change-id>`、乾淨、`HEAD` 含 `openspec/changes/<change-id>`；任何 worktree 都沒有該 Change 的迴圈；`roles.yaml` 有 `design_review` 且 `worktree: shared`；環境預檢通過；辨識得出作者。任一不符即停下，不寫任何檔案。
+2. **第 1 輪**：寫入 `phase: design` 的 `loop.yaml`，以 checkout 內的 `handoff-write` 替作者寫 `01-implement.yaml`，再立即派送：審查者在作者的 checkout 開啟，以 `change-design-review` 審查該 commit。
+3. **之後的輪次**：審查回 `changes-required` 時，作者收到報告絕對路徑與兩行完整指令（修正 artifacts、commit 後寫 `implement`/`done`；需要你決定時寫 `blocked` 並附 `--note`）。作者交件後審查者收到下一輪，含上一輪報告路徑。
+4. **通過**：`pass` 只發通知，不開任何 Session。通知附上後續指令：先 `handoff-cleanup <change-id> --yes`，再在作者 checkout 執行 `handoff-start <change-id> --worktree here`（作者 checkout 仍占用 `feature/<change-id>`，預設的 `--worktree new` 會被拒絕）。
+
+- **輪次**：與實作迴圈相同。輪號是作者交件數，`blocked` 也占一輪；`max_rounds` 只限制 `changes-required` 的自動退回。遇到 blocked 時自動流程能送審的次數會少一次，必要時提高 `max_rounds`。
+- **啟動到一半**：交件單寫入前失敗時，已寫的檔案會被移除，可直接重跑。交件單寫入後若開不了審查者，迴圈保留並發一則注意通知；排除原因後執行通知中的 `handoff-route --foreground` 重試。此時重跑 `--design` 會拒絕，並列出重試指令與 `handoff-cleanup <change-id> --abandon`。
+- **`--reviewer-session <id>`**：只接受宿主回報為審查工具、工作目錄就是作者 checkout、且不是作者本人的 Session。herdr 不回報目錄時拒絕，改由迴圈開新的審查者。
+- **換審查者**：設計迴圈不支援 `handoff-role`。執行 `handoff-cleanup <change-id> --abandon --yes` 後重新 `--design`。`handoff-finish` 也會拒絕設計迴圈。
+- **清理**：設計迴圈在最新交件單為 `review`/`done`/`pass` 時可清理。作者 checkout 須乾淨。紀錄歸檔到新的 `.agent-handoff/archive/<change-id>/design-NN/`，不覆寫前一次；只關閉迴圈開的審查者，**作者 Session、`--reviewer-session` 接手的審查者與作者 checkout 都保留**。設計迴圈未清理前，實作迴圈的 `handoff-start` 會拒絕。
+- **之後的實作迴圈照實作規則清理**：以 `--worktree here` 在 linked worktree 啟動的實作迴圈，清理時會移除該 worktree（分支保留）。
 
 ---
 

@@ -3,7 +3,7 @@ type: Playbook
 title: .agent-handoff 目錄結構與 roles.yaml 設定指南
 description: 交接迴圈的專案目錄、roles.yaml 設定、佔位符、舊版升級及 Pi 與 Antigravity 角色。
 tags: [handoff, configure, roles, pi, antigravity]
-generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:09:00+08:00 }
+generated: { by: Claude Code/Claude Opus 5.5, at: 2026-12-03T16:30:19+08:00 }
 ---
 
 # `.agent-handoff` 目錄結構與 `roles.yaml` 設定指南
@@ -20,9 +20,10 @@ generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:09:00+08:00 }
 <main-worktree>/.agent-handoff/
 ├── roles.yaml                  ← 專案的角色範本（安裝時缺少才建立，不覆寫）
 └── archive/<change-id>/        ← handoff-cleanup 歸檔的歷史交件單、報告與 Work Items
+    └── design-NN/              ← 每次設計迴圈各自的歸檔（01 起取第一個未用的編號）
 
 <loop-worktree>/.agent-handoff/<change-id>/
-├── loop.yaml                   ← 本次迴圈執行中的設定快照（含各角色 host、session ID）
+├── loop.yaml                   ← 本次迴圈執行中的設定快照（含各角色 host、session ID；設計迴圈另記 phase 與 adopted）
 ├── 01-implement.yaml           ← 各輪交件單（由 agent-handoff 寫入）
 ├── 02-review.yaml
 ├── reviews/                    ← 審查報告存放目錄（change-impl-review 產出）
@@ -54,6 +55,9 @@ generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:09:00+08:00 }
 | `<role>.profile` | **僅 Codex**：指定 Codex 設定檔 profile（例如需要連網的收尾角色可設 `handoff-net`）。 |
 | `<role>.provider` | **僅 Pi（必填）**：擁有該模型的 Pi provider，例如 `openai-codex`。 |
 | `<role>.billing` | **僅 Pi（必填）**：計費方式，`subscription`（OAuth 登入）或 `api`（API key）。 |
+| `design_review` | 設計審查迴圈（`handoff-start <id> --design`）的審查者範本，欄位與 `review` 相同；`worktree` 只能是 `shared`（審查者在作者的 checkout 工作）。範例使用 Codex 與 `$change-design-review`。**既有的 `roles.yaml` 不會被覆寫**，請從 `roles.example.yaml` 手動複製這一段。 |
+
+設計迴圈的 `loop.yaml` 另有兩種紀錄：頂層 `phase: design`（沒有這個鍵的舊 `loop.yaml` 視為實作迴圈），以及角色區段的 `adopted: true`，代表該 Session 不是迴圈開的（作者，或以 `--reviewer-session` 接手的審查者），清理時不會關閉。設計迴圈的 `implement_template` 只記錄作者的 `host` 與 `harness`，`review_template` 從 `design_review` 複製，沒有 `finish` 區段。
 
 ### Prompt 佔位符與工具呼叫語法
 

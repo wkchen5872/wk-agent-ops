@@ -20,10 +20,12 @@ from ..kvfile import KV
 from ..model import Role, RoleTemplate
 from ..notify import notify
 from ..prompts import apply_override, render
+from . import design
 
 HELP = """Start an implement–review–finish loop for one OpenSpec change.
 Usage: handoff-start <change-id> [--worktree new|here] [--impl <override>]
                      [--review <override>] [--finish ask|auto] [--reviewer-session <id>]
+       handoff-start <change-id> --design [--review <override>] [--reviewer-session <id>]
   --worktree new|here         new (default): open the implementer in ../<repo>-<change-id>;
                               here: use the current checkout, which must be on feature/<change-id>
   --impl <override>           override the implement template for this loop
@@ -31,6 +33,9 @@ Usage: handoff-start <change-id> [--worktree new|here] [--impl <override>]
                               <override>: %s
   --finish ask|auto           override finish.trigger for this loop
   --reviewer-session <id>     reuse an existing session (Xirp ID, herdr pane or Herdr app terminal) as the reviewer
+  --design                    start a design review loop instead: the session running this command, in a clean
+                              checkout on feature/<change-id> with the change committed, is the author; the
+                              reviewer opens from design_review in that checkout (--review overrides it)
 Role templates: <main worktree>/.agent-handoff/roles.yaml (not tracked by Git).
 The handoff-doctor checks run first for all three roles; any failure opens nothing.
 """ % OVERRIDE_FORMAT
@@ -51,9 +56,9 @@ def _unconfirmed(change: str, loop_dir: str, session: str, wt: str, head: str) -
            "無法確認交給 implementer 的第一則 prompt 是否送達（Session %s），未重送。" % session)
 
 
-def _copy_template(src: KV, sec: str, loop: str) -> None:
-    """Copy one role template from the roles file into loop.yaml under <sec>_template."""
-    dest = sec + "_template"
+def _copy_template(src: KV, sec: str, loop: str, dest: str = "") -> None:
+    """Copy one role template from the roles file into loop.yaml under dest (default <sec>_template)."""
+    dest = dest or sec + "_template"
     for k in TEMPLATE_KEYS:
         v = src.get(sec + "." + k)
         if v is None or (k in ("provider", "billing") and v == ""):
@@ -61,7 +66,7 @@ def _copy_template(src: KV, sec: str, loop: str) -> None:
         if k == "worktree" and v == "":
             v = "shared"
         kvfile.write_key(loop, "%s.%s" % (dest, k), '"%s"' % v)
-    if sec != "implement" and kvfile.load(loop).get(dest + ".worktree") is None:
+    if dest != "implement_template" and kvfile.load(loop).get(dest + ".worktree") is None:
         kvfile.write_key(loop, dest + ".worktree", "shared")
 
 
@@ -138,6 +143,9 @@ def _create_worktree(main: str, change: str, mode: str) -> str:
 
 
 def _start(change: str, mode: str, main: str, scratch: str, tfile: str, finish_ov: str, reviewer: str) -> int:
+    d = git.find_any_loop(change, main)
+    if d is not None and kvfile.load(d + "/loop.yaml").value("phase") == "design":
+        raise HandoffError("the design loop of %s is not cleaned up (%s); run handoff-cleanup %s first" % (change, d, change))
     if not checks.preflight_or_refuse("handoff-start", tfile, ["implement", "review", "finish"]):
         return 1
     branch = "feature/" + change
@@ -224,12 +232,17 @@ def _start(change: str, mode: str, main: str, scratch: str, tfile: str, finish_o
 
 def main(args: List[str]) -> int:
     change, mode, impl_ov, review_ov, finish_ov, reviewer = "", "new", "", "", "", ""
+    design_loop, given = False, []
     i = 0
     while i < len(args):
         a, v = args[i], args[i + 1] if i + 1 < len(args) else ""
         if a in ("-h", "--help"):
             sys.stdout.write(HELP)
             return 0
+        if a == "--design":
+            design_loop = True
+            i += 1
+            continue
         if a in ("--worktree", "--impl", "--review", "--finish", "--reviewer-session"):
             if a == "--worktree":
                 mode = v
@@ -241,6 +254,7 @@ def main(args: List[str]) -> int:
                 finish_ov = v
             else:
                 reviewer = v
+            given.append(a)
             i += 2
             continue
         if a.startswith("-"):
@@ -254,6 +268,9 @@ def main(args: List[str]) -> int:
         return 1
     if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", change):
         raise HandoffError("change must be a kebab-case id")
+    refused = [a for a in given if a in ("--worktree", "--impl", "--finish")]
+    if design_loop and refused:
+        raise HandoffError("--design does not take %s (only --review and --reviewer-session)" % ", ".join(refused))
     if mode not in ("new", "here"):
         raise HandoffError("--worktree must be new or here")
     if finish_ov not in ("", "ask", "auto"):
@@ -275,7 +292,11 @@ def main(args: List[str]) -> int:
             if impl_ov:
                 apply_override(scratch, "implement", impl_ov)
             if review_ov:
-                apply_override(scratch, "review", review_ov)
+                apply_override(scratch, "design_review" if design_loop else "review", review_ov)
+        if design_loop:
+            # Whether roles.yaml itself has design_review: --review above writes the section into the scratch copy.
+            has = os.path.isfile(roles) and bool(kvfile.load(roles).section("design_review"))
+            return design.start_design(change, main_wt, scratch, tfile, reviewer, has)
         return _start(change, mode, main_wt, scratch, tfile, finish_ov, reviewer)
     finally:
         os.remove(scratch)

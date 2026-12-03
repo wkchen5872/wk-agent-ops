@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass
 from typing import Optional
 
-from .model import Loop, Record
+from .model import Loop, Record, Role
 
 
 class Step(enum.Enum):
@@ -94,6 +94,11 @@ def decide(base: str, record: Record, loop: Loop, facts: Facts) -> Decision:
                         "已達 %s 輪上限，第 %s 輪審查仍為 changes-required；不再自動退回。" % (loop.max_rounds, r.round),
                         "決定是否繼續：提高 max_rounds 後請實作者修正，或結束迴圈。")
     if r.verdict == "pass":
+        if loop.phase == "design":
+            return Decision(Step.STOP, "user:design-pass",
+                            "第 %s 輪設計審查通過（commit %s）。實作需要你的指示。" % (r.round, r.head[:7]),
+                            "handoff-cleanup %s --yes，再在 %s 執行 handoff-start %s --worktree here"
+                            % (change, loop.roles[Role.IMPLEMENT].worktree, change))
         if loop.finish_trigger == "auto":
             return Decision(Step.OPEN_FINISH)
         return Decision(Step.STOP, "user:pass-ask", "第 %s 輪審查通過（commit %s）。" % (r.round, r.head[:7]),

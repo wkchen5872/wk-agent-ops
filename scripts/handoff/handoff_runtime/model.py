@@ -81,6 +81,7 @@ class RoleState:
     native_session: str = ""
     pending_prompt: bool = False
     pi_settings: str = ""
+    adopted: bool = False  # a session the loop did not open (a design loop's author or reused reviewer): never closed
     keys: Dict[str, str] = field(default_factory=dict)
 
     @classmethod
@@ -88,7 +89,7 @@ class RoleState:
         keys = kv.section(sec)
         return cls(session=keys.get("session", ""), worktree=keys.get("worktree", ""),
                    native_session=keys.get("native_session", ""), pending_prompt=keys.get("pending_prompt") == "true",
-                   pi_settings=keys.get("pi_settings", ""), keys=keys)
+                   pi_settings=keys.get("pi_settings", ""), adopted=keys.get("adopted") == "true", keys=keys)
 
 
 @dataclass(frozen=True)
@@ -98,6 +99,7 @@ class Loop:
     finish_trigger: str
     roles: Dict[Role, RoleState]
     templates: Dict[Role, RoleTemplate]
+    phase: str = "implement"  # design: a design review loop (agent-handoff-design-loop)
 
     @classmethod
     def from_kv(cls, kv: KV) -> Loop:
@@ -106,7 +108,8 @@ class Loop:
         return cls(change=kv.value("change"), max_rounds="3" if max_rounds is None else max_rounds,
                    finish_trigger="ask" if trigger is None else trigger,
                    roles={r: RoleState.from_kv(kv, r.loop_key) for r in Role},
-                   templates={r: RoleTemplate.from_kv(kv, r.template_section) for r in Role})
+                   templates={r: RoleTemplate.from_kv(kv, r.template_section) for r in Role},
+                   phase=kv.value("phase") or "implement")
 
 
 @dataclass(frozen=True)

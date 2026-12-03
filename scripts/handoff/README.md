@@ -15,8 +15,10 @@
 
 支援的 harness 為 `claude`、`codex`、`pi` 與 `agy`。`agy` 只在 `herdr` 和 `herdr-app` 啟動。
 
-- **Host 註冊表**（`hosts/__init__.py` 的 `HOSTS`）：每個 host 是一個模組（`xirp.py`、`herdr.py`、`herdr_app.py`），提供 `check`（doctor 的 host 檢查行）、`open`、`message`、`exists`、`close`、`close_role`。`open` 與 `message` 回傳 `hosts/delivery.py` 的 `Delivery`（CONFIRMED、UNCONFIRMED 或 FAILED）；未確認送達的保存與防重送（`keep`、`pending_file`、`guard`）在同一個模組，與 host 無關。
+- **Host 註冊表**（`hosts/__init__.py` 的 `HOSTS`）：每個 host 是一個模組（`xirp.py`、`herdr.py`、`herdr_app.py`），提供 `check`（doctor 的 host 檢查行）、`open`、`message`、`exists`、`close`、`close_role`，以及設計迴圈用的 `agent_of`、`cwd_of`：宿主回報的該 Session 本身的 agent 與工作目錄（Herdr app 讀 `hc get` 的 foreground 與 `cwd`、Xirp 讀 `currentAgent` 與 `worktreePath`、herdr 讀 `agent get` 與 `pane get`），無法判斷時回傳 `None`。`open` 與 `message` 回傳 `hosts/delivery.py` 的 `Delivery`（CONFIRMED、UNCONFIRMED 或 FAILED）；未確認送達的保存與防重送（`keep`、`pending_file`、`guard`）在同一個模組，與 host 無關。
 - **Harness 註冊表**（`harness.py` 的 `HARNESSES`）：每個 harness 是 `Harness` 的子類別，宣告 `name`、`tool`、`skill_prefix`、`xirp_effort_key`、範本需要的欄位，並實作 `argv`、`check_trigger` 等方法。Pi 專用的 hook（`ready`、`prepare_worktree`、`record_check`、`owned_file` 等）在基底是空實作，Pi 的實作在 `pi.py`。override 字串在 `parse_override` 解析。`tests/handoff/unit/test_structure.py` 檢查 `harness.py`、`pi.py`（與 Pi trigger 專用的 `commands/pi_trust.py`）之外沒有程式寫出 harness 名稱或使用 `pi` 模組。
+
+- **設計審查迴圈**（`commands/design.py`）：`handoff-start --design` 交給 `start_design`，辨識作者（`author`）、檢查 `--reviewer-session`、寫 `phase: design` 的 `loop.yaml`、執行 checkout 內的 `handoff-write`，再以 `commands/route.py` 的 `route_dir` 就地派送。派送決策（`route.decide`）只在 `pass` 分支看 phase；訊息由 `_review_text`／`_repair_text` 依 phase 產生；`commands/cleanup.py` 依 `adopted` 決定保留哪些 Session。作者可用的工具由 harness 的 `can_author` 決定（Pi 為否）。
 
 ### 新增一個 Harness 的步驟
 
@@ -27,7 +29,7 @@
 
 ### 新增一個 Host 的步驟
 
-1. 在 `hosts/` 新增模組，實作上述六個操作，加入 `HOSTS`，並把名稱加入 `model.HOST_NAMES`（`unit` 區段檢查兩者一致）。
+1. 在 `hosts/` 新增模組，實作上述操作（含 `agent_of`、`cwd_of`），加入 `HOSTS`，並把名稱加入 `model.HOST_NAMES`（`unit` 區段檢查兩者一致）。
 2. host 不支援某個操作時明確拋出 `HandoffError`（如 `herdr-app` 的 `close_role`），並記錄在 `docs/agent-handoff/hosts.md`。
 3. 在 `tests/handoff/fakes/` 新增該 host 的假 CLI，補齊黑箱案例，再執行完整測試。
 

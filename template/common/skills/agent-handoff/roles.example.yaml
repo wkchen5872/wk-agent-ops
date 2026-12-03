@@ -35,6 +35,17 @@ review:
   name: "codex - review - {change}"
   prompt: "$change-impl-review {change}：這是交接迴圈第 {round} 輪的實作審查，受審版本為 commit {head}。報告存到 .agent-handoff/{change}/reviews/；若有上一輪報告，先讀 {report}。結束時依 agent-handoff Skill 以 {handoff_write} --change {change} --role review 記錄結果（--report 指向該報告）。實作者由 handoff hook 通知，你不要自己傳訊。{author}"
 
+# Design review loop (handoff-start <change-id> --design): the session running the command is the author, and this
+# reviewer works in the author's checkout, so worktree must be shared. An existing roles.yaml is never overwritten:
+# copy this section into it by hand.
+design_review:
+  worktree: shared
+  harness: codex
+  model: gpt-6.1-sol
+  effort: high
+  name: "codex - design-review - {change}"
+  prompt: "$change-design-review {change}：這是交接迴圈第 {round} 輪的設計審查，受審版本為 commit {head}。報告存到 .agent-handoff/{change}/reviews/；若有上一輪報告，先讀 {report}。結束時依 agent-handoff Skill 以 {handoff_write} --change {change} --role review 記錄結果（--report 指向該報告）。作者由 handoff hook 通知，你不要自己傳訊。{author}"
+
 # A Codex role that needs network access can use the profile created by scripts/handoff/install.sh:
 #   profile: handoff-net
 # (~/.codex/handoff-net.config.toml: workspace-write sandbox with network access).

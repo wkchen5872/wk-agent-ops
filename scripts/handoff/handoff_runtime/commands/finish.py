@@ -347,6 +347,9 @@ def main(args: List[str]) -> int:
     d = git.find_loop_dir(change)
     if d is None:
         raise HandoffError("no loop for '%s' in this repository's worktrees" % change)
+    if kvfile.load(d + "/loop.yaml").value("phase") == "design":
+        raise HandoffError("'%s' has a design loop, which has no finish role; after a pass run handoff-cleanup %s --yes"
+                           % (change, change))
     model.legacy_delivery_check(kvfile.load(d + "/loop.yaml"))
     if not checks.preflight_or_refuse("handoff-finish", d + "/loop.yaml", ["finish_template"]):
         return 1

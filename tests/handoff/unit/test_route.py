@@ -13,6 +13,7 @@ from handoff_runtime.route import Decision, Facts, Step
 HEAD = "0123456789abcdef0123456789abcdef01234567"
 ROOT = "/w/repo"
 LOOP = "change: add-export\nmax_rounds: 3\nfinish:\n  trigger: ask\n"
+DESIGN = "change: add-export\nphase: design\nmax_rounds: 3\nimplementer:\n  worktree: /w/author\n"
 
 
 def rec(**fields):
@@ -87,7 +88,18 @@ CASES = [
      decide(rec(role="review", status="done", verdict="maybe")),
      stop("user:unknown-record", "無法判讀交件單 02-review.yaml。", "請 Agent 依 agent-handoff Skill 寫新的交件單。")),
     ("a record without a role is unreadable", decide(rec(status="done")).action, "user:unknown-record"),
+    ("a design pass stops for the user with the cleanup and --worktree here commands",
+     decide(rec(role="review", status="done", verdict="pass", round="2"), loop=DESIGN),
+     stop("user:design-pass", "第 2 輪設計審查通過（commit 0123456）。實作需要你的指示。",
+          "handoff-cleanup add-export --yes，再在 /w/author 執行 handoff-start add-export --worktree here")),
+    ("a design pass ignores the finish trigger",
+     decide(rec(role="review", status="done", verdict="pass"), loop=DESIGN + "finish:\n  trigger: auto\n").action,
+     "user:design-pass"),
 ]
+# Every other branch decides the same in a design loop as in an implementation loop.
+SAME = [rec(role="implement", status="done"), rec(role="implement", status="blocked", note="ask"), rec(**CHANGES),
+        rec(**dict(CHANGES, round="3")), rec(role="review", status="blocked", verdict="pass"),
+        rec(role="review", status="done", verdict="maybe")]
 
 
 class DecideTest(unittest.TestCase):
@@ -95,6 +107,12 @@ class DecideTest(unittest.TestCase):
         for name, got, want in CASES:
             with self.subTest(name):
                 self.assertEqual(got, want)
+
+    def test_design_shares_other_branches(self):
+        """a design loop decides every branch but pass as an implementation loop does"""
+        for r in SAME:
+            for kw in ({}, {"head": "feed"}, {"clean": False}):
+                self.assertEqual(decide(r, loop=DESIGN, **kw), decide(r, **kw), (r, kw))
 
 
 # max_rounds and round values the bash route read through (( round >= max )) without exiting (a name would hit set -u).

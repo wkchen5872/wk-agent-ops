@@ -45,6 +45,15 @@ def find_loop_dir(change: str, d: Optional[str] = None) -> Optional[str]:
     return None
 
 
+def find_any_loop(change: str, d: Optional[str] = None) -> Optional[str]:
+    """The first change directory of <change> holding a loop.yaml, in any worktree of the repository."""
+    out = proc.run(["git", "-C", d or os.getcwd(), "worktree", "list", "--porcelain"]).stdout
+    for line in out.split("\n"):
+        if line.startswith("worktree ") and os.path.isfile(line[9:] + "/.agent-handoff/" + change + "/loop.yaml"):
+            return line[9:] + "/.agent-handoff/" + change
+    return None
+
+
 def clean(d: str) -> bool:
     """git status --porcelain prints nothing (also when git fails, as the bash runtime read it)."""
     return proc.run(["git", "-C", d, "status", "--porcelain"]).stdout == ""

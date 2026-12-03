@@ -491,4 +491,25 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   [[ "$rc" == 0 && "$(created)" == 0 && "$(happ_opt "$c" argv)" == '["pi","--provider","openai-codex","--model","gpt-6.2-sol","--thinking","high"]' \
     && "$(jq -c . "$PW/.pi/settings.json" 2>/dev/null)" == '{"defaultModel":"gpt-6.2-sol","defaultProvider":"openai-codex","defaultThinkingLevel":"high"}' ]]; check "a Pi implementer on the Herdr app starts with provider, model and thinking, and its worktree gets the Pi settings" || { printf '       %s\n' "$out" "$c"; }
 
+  # design loop: a Pi design reviewer in a linked author checkout (add-design-review-loop 4.1)
+  PI_DREV() { printf 'design_review:\n  host: xirp\n  worktree: shared\n  harness: pi\n  provider: openai-codex\n  model: %s\n  effort: high\n  billing: subscription\n  name: "pi - design-review - {change}"\n  prompt: "/skill:change-design-review {change} {head} {round} {report} {handoff_write} {author}"\n' "$1"; }
+  pd_rv() { wrpt "$1"; hw "$1" --role review --status done --verdict pass --head HEAD --report r.md; }
+  PDD="$tmp/pi-design"; design_project "$PDD"; git -C "$PDD" switch -q main; git -C "$PDD" worktree add -q "$PDD-wt" feature/add-export; PDW="$PDD-wt"
+  { printf 'max_rounds: 3\n'; PI_DREV gpt-6.2-sol; } > "$PDD/.agent-handoff/roles.yaml"; fresh_state pid1; pi_state pid1; pi_home pid1 "$PDD"; author_term tA claude "$PDW"
+  out="$(HOME="$PI_HOME" dstart "$PDW" 2>&1)"; rc=$?
+  [[ "$rc" == 0 && "$(created)" == 1 && "$(jq -r .defaultModel "$PDW/.pi/settings.json" 2>/dev/null)" == gpt-6.2-sol ]]; check "a Pi design reviewer opens in the linked author checkout with its settings" || printf '       %s\n' "$out"
+  pd_rv "$PDW"; out="$(hclean "$PDW" add-export --yes 2>&1)"; rc=$?
+  [[ "$rc" == 0 && ! -e "$PDW/.pi/settings.json" && -d "$PDW" ]] && deleted | grep -qx sess-1; check "design cleanup removes the Pi settings the loop wrote and keeps the checkout" || printf '       %s\n' "$out"
+  { printf 'max_rounds: 3\n'; PI_DREV gpt-6.1-terra; } > "$PDD/.agent-handoff/roles.yaml"
+  out="$(HOME="$PI_HOME" dstart "$PDW" 2>&1)"; rc=$?
+  [[ "$rc" == 0 && "$(created)" == 2 && "$(jq -r .defaultModel "$PDW/.pi/settings.json" 2>/dev/null)" == gpt-6.1-terra ]]; check "a second design loop with another Pi model opens with its own settings" || printf '       %s\n' "$out"
+  pd_rv "$PDW"; hclean "$PDW" add-export --yes >/dev/null 2>&1; [[ ! -e "$PDW/.pi/settings.json" ]]; check "the second design cleanup removes its Pi settings too"
+  out="$(HOME="$PI_HOME" dstart "$PDW" 2>&1)"; printf '{"defaultModel":"changed"}\n' > "$PDW/.pi/settings.json"; pd_rv "$PDW"; hclean "$PDW" add-export --yes >/dev/null 2>&1
+  [[ "$(cat "$PDW/.pi/settings.json")" == '{"defaultModel":"changed"}' ]]; check "design cleanup keeps Pi settings the user changed" || printf '       %s\n' "$out"
+  out="$(HOME="$PI_HOME" dstart "$PDW" 2>&1)"; n="$(created)"; hclean "$PDW" add-export --abandon --yes >/dev/null 2>&1
+  [[ "$n" == 3 && "$(cat "$PDW/.pi/settings.json")" == '{"defaultModel":"changed"}' ]]; check "Pi settings that existed before the loop are kept and the reviewer is not opened" || printf '       %s\n' "$out"
+  { printf 'max_rounds: 3\n'; PI_DREV not-a-model; } > "$PDD/.agent-handoff/roles.yaml"; rm -f "$PDW/.pi/settings.json"
+  out="$(HOME="$PI_HOME" dstart "$PDW" 2>&1)"; rc=$?
+  [[ "$rc" != 0 && "$(created)" == 3 && -z "$(ls -A "$PDW/.agent-handoff/add-export" 2>/dev/null)" ]] && grep -q 'design_review' <<<"$out"; check "a Pi design reviewer whose model is not listed is refused naming the role, writing nothing" || printf '       %s\n' "$out"
+
 finish_section pi
