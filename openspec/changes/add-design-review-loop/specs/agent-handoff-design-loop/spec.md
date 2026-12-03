@@ -8,7 +8,7 @@ reviewer, so that review rounds, repairs, and stops for the user follow handoff 
 ## ADDED Requirements
 
 ### Requirement: Design review templates come from roles.yaml
-The design reviewer SHALL be opened from the `design_review` section of `.agent-handoff/roles.yaml`, which defines the same fields as the `review` template. `--review <override>` SHALL override it for one design loop, and `--reviewer-session <id>` SHALL reuse an existing session as the design reviewer.
+The design reviewer SHALL be opened from the `design_review` section of `.agent-handoff/roles.yaml`, which defines the same fields as the `review` template. `--review <override>` SHALL override it for one design loop. A `design_review` template whose `worktree` is not `shared` SHALL be refused, because the design reviewer works in the author's checkout.
 
 #### Scenario: Missing design review template
 - **WHEN** `handoff-start <id> --design` runs and `roles.yaml` has no `design_review` section
@@ -18,6 +18,10 @@ The design reviewer SHALL be opened from the `design_review` section of `.agent-
 - **WHEN** `handoff-start <id> --design --review claude:opus:high` runs
 - **THEN** the loop's recorded review template uses Claude Code with `opus` and `high`, the prompt's skill call follows the new tool, and `roles.yaml` is unchanged
 
+#### Scenario: Separate review worktree refused
+- **WHEN** the `design_review` template sets `worktree: new`
+- **THEN** design start refuses, writes no file, and opens no session
+
 ### Requirement: The example roles file has a design review template
 The example roles file SHALL include a `design_review` template whose prompt calls `change-design-review` and passes the change, round, commit, report directory, previous report, handoff writer, and author line.
 
@@ -26,21 +30,40 @@ The example roles file SHALL include a `design_review` template whose prompt cal
 - **THEN** `handoff-doctor` checks a `design_review` role and its prompt names `change-design-review`
 
 ### Requirement: Design start adopts the current session as author
-`handoff-start <change-id> --design` SHALL record the session running the command as the author (the loop's implementer): a Herdr app terminal first, then a herdr pane, then a Xirp session. It SHALL take the author's tool from what the host reports for that session. It MUST NOT create a worktree or open an author session.
+`handoff-start <change-id> --design` SHALL record the session running the command as the author (the loop's implementer): a Herdr app terminal first, then a herdr pane, then a Xirp session. It SHALL take the author's tool from what that host reports for the session itself: the agent the Herdr app terminal or herdr pane runs, or the current agent of the Xirp session. It MUST NOT create a worktree or open an author session.
 
 #### Scenario: Started from Claude Code in the Herdr app
 - **WHEN** a Claude Code session in a Herdr app terminal runs `handoff-start <id> --design`
 - **THEN** `loop.yaml` records that terminal as the implementer session with host `herdr-app` and harness `claude`, and the implementer worktree is the current checkout
 
+#### Scenario: Started from Codex in Xirp
+- **WHEN** a Codex session managed by Xirp runs `handoff-start <id> --design`
+- **THEN** `loop.yaml` records that Xirp session as the implementer with host `xirp` and harness `codex`
+
 ### Requirement: Design start refuses an unidentified author
-Design start SHALL refuse, writing no file and opening no session, when it does not run inside a supported host session, when the host does not report exactly one supported author tool, or when the author tool is Pi.
+Design start SHALL refuse, writing no file and opening no session, when it does not run inside a supported host session, when the host cannot be queried, when the host reports no agent or an agent other than Claude Code, Codex, or Antigravity CLI, or when the author is a Pi session.
 
 #### Scenario: Started outside any host
 - **WHEN** `handoff-start <id> --design` runs in a terminal that is not a Herdr app terminal, herdr pane, or Xirp session
 - **THEN** it refuses and says that the command must run in the author's host session
 
+#### Scenario: Host reports an unsupported agent
+- **WHEN** the Xirp session running the command reports a current agent that is not a supported author tool
+- **THEN** design start refuses and names the reported agent
+
+### Requirement: A reused design reviewer must work in the author's checkout
+`--reviewer-session <id>` SHALL be accepted only when the design review role's host confirms that the session runs the design review tool and reports that its working directory is the author's checkout. Otherwise design start SHALL refuse and change nothing.
+
+#### Scenario: Reviewer session in another checkout
+- **WHEN** `--reviewer-session <id>` names a live session whose working directory is another worktree
+- **THEN** design start refuses, names both directories, and writes no file
+
+#### Scenario: Reviewer session in the author's checkout
+- **WHEN** `--reviewer-session <id>` names a live session of the design review tool working in the author's checkout
+- **THEN** that session receives the round 1 design review message, its report and record are written in the author's checkout, and the record is routed
+
 ### Requirement: Design start verifies the planning version
-Before writing anything, design start SHALL check that the current checkout is on `feature/<change-id>`, is clean, has the Change committed at `HEAD`, and that no loop for the Change exists in any worktree. It SHALL run the environment checks for `design_review`, and with `--then-impl` also for `implement`, `review`, and `finish`. On failure it SHALL report the cause and change nothing.
+Before writing anything, design start SHALL check that the current checkout is on `feature/<change-id>`, is clean, has the Change committed at `HEAD`, and that no loop for the Change exists in any worktree, and SHALL run the environment checks for `design_review`. On failure it SHALL report the cause and change nothing.
 
 #### Scenario: Planning artifacts not committed
 - **WHEN** the Change directory has uncommitted edits
@@ -51,33 +74,44 @@ Before writing anything, design start SHALL check that the current checkout is o
 - **THEN** start refuses and names the expected branch `feature/<change-id>`
 
 ### Requirement: Design start hands round 1 to the reviewer
-After its checks pass, design start SHALL write `loop.yaml` with `phase: design`, the round limit, the author, the recorded templates, and whether `--then-impl` was given. It SHALL then write the author's round 1 `implement`/`done` record at `HEAD` through the installed handoff writer and route it at once as the Stop hook would. Design loop records SHALL use the existing record format and roles.
+After its checks pass, design start SHALL write `loop.yaml` with `phase: design`, the round limit, the author, and the recorded templates, then write the author's round 1 `implement`/`done` record at `HEAD` through the installed handoff writer, then route that record at once as the Stop hook would. Design loop records SHALL use the existing record format and roles.
 
 #### Scenario: One command starts the review
 - **WHEN** design start succeeds with no reviewer session given
-- **THEN** `01-implement.yaml` names the current `HEAD`, a reviewer session is opened from the design review template for round 1, and `loop.yaml` records it
+- **THEN** `01-implement.yaml` names the current `HEAD`, a reviewer session is opened in the author's checkout from the design review template for round 1, and `loop.yaml` records it
 
-#### Scenario: Existing reviewer session
-- **WHEN** design start runs with `--reviewer-session <id>` for a live session of the design review tool
-- **THEN** that session receives a round 1 design review message and no reviewer session is opened
+### Requirement: A design start that stops part way can be continued
+If design start fails before the round 1 record exists, it SHALL remove the `loop.yaml` it wrote. Once the round 1 record exists, a failed or unconfirmed routing of it SHALL have the same outcome, notice, and retry as a Stop hook run, and the loop SHALL be kept. Running design start again for that Change SHALL refuse, write no record, and name the retry command and `handoff-cleanup <change-id> --abandon`.
+
+#### Scenario: Reviewer could not be opened
+- **WHEN** the round 1 record was written and the reviewer session could not be opened
+- **THEN** the loop and `01-implement.yaml` remain unprocessed, the user receives one attention notice with the retry command, and a later retry opens one reviewer for round 1
+
+#### Scenario: Start run twice
+- **WHEN** design start runs again for a Change whose design loop already has `01-implement.yaml`
+- **THEN** it refuses, writes no second record, and names `handoff-route --foreground` and `handoff-cleanup <change-id> --abandon`
 
 ### Requirement: Design rounds follow the loop's routing rules
-In a loop with `phase: design`, the hook SHALL apply the same record checks, round limit, blocked handling, and delivery outcomes as an implementation loop.
+In a loop with `phase: design`, the hook SHALL apply the same record checks, blocked handling, delivery outcomes, and round counting as an implementation loop. The round of a record SHALL be the number of author records so far, so a `blocked` author record counts toward `max_rounds` as it does in an implementation loop.
 
 #### Scenario: Author needs the user
 - **WHEN** the author writes an `implement`/`blocked` record with a note
 - **THEN** the user is notified with the note and the reviewer receives no message
 
-#### Scenario: Round limit
-- **WHEN** a design review returns `changes-required` in the round equal to `max_rounds`
-- **THEN** the user is notified that the limit was reached and the author receives no message
+#### Scenario: Rounds without a blocked record
+- **WHEN** with `max_rounds: 3` the records are implement r1, review r1 `changes-required`, implement r2, review r2 `changes-required`, implement r3, review r3 `changes-required`
+- **THEN** three reviews were requested, the messages name rounds 1, 2, and 3, and after the third review the user is notified that the limit was reached
+
+#### Scenario: Rounds with one blocked record
+- **WHEN** with `max_rounds: 3` the records are implement r1, review r1 `changes-required`, implement r2 `blocked`, implement r3 `done`, review r3 `changes-required`
+- **THEN** two reviews were requested, the second names round 3, and after it the user is notified that the limit was reached
 
 ### Requirement: Design review requests name the design review
-A message asking the reviewer of a design loop to review a round SHALL ask for a design review with `change-design-review` and SHALL name the change, round, commit, report directory, handoff writer, and from round 2 on the previous report's absolute path.
+A message asking the reviewer of a design loop to review a round SHALL ask for a design review with `change-design-review` and SHALL name the change, round, commit, report directory, handoff writer, and from the second review on the previous report's absolute path.
 
 #### Scenario: Resume after the user decides
-- **WHEN** after a `blocked` record the author commits revised artifacts and writes an `implement`/`done` record
-- **THEN** the reviewer is asked for a design review of the new commit in the next round with the previous report's path
+- **WHEN** after a `blocked` record the author commits revised artifacts and writes an `implement`/`done` record within the round limit
+- **THEN** the reviewer is asked for a design review of the new commit with that record's round and the previous report's path
 
 ### Requirement: Design repair requests give the author the handoff commands
 After a design review returns `changes-required`, the message to the author SHALL name the change, round, reviewed commit, and report's absolute path. It SHALL tell the author to revise the planning artifacts and commit them without pushing, and SHALL give the full handoff writer commands for an `implement`/`done` record and for a `blocked` record with a note. It MUST NOT restate the findings.
@@ -86,45 +120,37 @@ After a design review returns `changes-required`, the message to the author SHAL
 - **WHEN** the design reviewer's round 1 record is `changes-required`
 - **THEN** the author session receives the report path and both handoff commands, and no implementation is requested
 
-### Requirement: A design pass stops unless implementation was pre-authorized
-On a `review`/`pass` record in a design loop started without `--then-impl`, the hook SHALL notify the user that the design review passed for the reviewed commit and that implementation needs the user's instruction, and MUST NOT open or message any session.
+### Requirement: A design pass stops for the user
+On a `review`/`done`/`pass` record in a design loop, the hook SHALL notify the user that the design review passed for the reviewed commit and that implementation needs the user's instruction, and MUST NOT open or message any session. The notice SHALL give the commands that fit the loop: `handoff-cleanup <change-id> --yes`, then `handoff-start <change-id> --worktree here` from the author's checkout, which still holds `feature/<change-id>`.
 
-#### Scenario: Pass without pre-authorization
-- **WHEN** a design review passes in a loop started without `--then-impl`
-- **THEN** the user receives one notice naming the commit and saying implementation needs their instruction, and no session is opened
-
-### Requirement: A pre-authorized design pass starts implementation
-On a `review`/`pass` record in a design loop started with `--then-impl`, the hook SHALL clean up the design loop as `handoff-cleanup` does, except that it MUST NOT close the reviewer session whose stop triggered it and SHALL name that session in the notice. It SHALL then start the implementation loop in the author's checkout as `handoff-start <change-id> --worktree here` does. On any failure it SHALL stop and notify the user with the cause and the command to run.
-
-#### Scenario: Pass with pre-authorization
-- **WHEN** a design review passes in a loop started with `--then-impl`
-- **THEN** the design records are archived under `archive/<id>/design/`, the author session is kept, and an implementer session opens in the author's checkout from the implement template
-
-#### Scenario: Implementation start fails after the pass
-- **WHEN** the design loop was archived but the implementation start fails its checks
-- **THEN** the user is notified with the reason and told to run `handoff-start <id> --worktree here` after fixing it
+#### Scenario: Pass
+- **WHEN** a design review passes
+- **THEN** the user receives one notice naming the commit, saying implementation needs their instruction, and giving the cleanup and `--worktree here` start commands, and no session is opened
 
 ### Requirement: Design loop cleanup keeps what the loop did not open
-`handoff-cleanup <change-id>` on a design loop SHALL archive its records and review reports to `<main worktree>/.agent-handoff/archive/<change-id>/design/`, close the reviewer session the loop opened, remove a separate review worktree it created, and remove the loop's change directory. It MUST NOT close the author session or a reviewer supplied with `--reviewer-session`, or remove the author's checkout.
+`handoff-cleanup <change-id>` on a design loop SHALL archive its records and review reports, close the reviewer session the loop opened, and remove the loop's change directory from the author's checkout. It MUST NOT close the author session or a reviewer supplied with `--reviewer-session`, and MUST NOT remove the author's checkout. These guarantees cover the design loop only; a later implementation loop follows its own cleanup rules.
 
 #### Scenario: Author worktree is not the main worktree
 - **WHEN** a design loop whose author works in a linked worktree passes and `handoff-cleanup <id> --yes` runs
-- **THEN** the linked worktree and the author session remain, and the records are in `archive/<id>/design/`
+- **THEN** the linked worktree and the author session remain, and the reviewer session the loop opened is closed
 
 #### Scenario: Reused reviewer is kept
 - **WHEN** the design loop was started with `--reviewer-session <id>` and is cleaned up
 - **THEN** that reviewer session is not closed
 
+### Requirement: Each design loop is archived separately
+Each design loop of a Change SHALL be archived to a new directory `<main worktree>/.agent-handoff/archive/<change-id>/design-NN/`, where `NN` is the next unused two-digit number, and MUST NOT merge into or overwrite an earlier archive.
+
+#### Scenario: Two design loops for one Change
+- **WHEN** a design loop of `<id>` is cleaned up, a second design loop of `<id>` runs in the same checkout, and it is cleaned up too
+- **THEN** `design-01/` and `design-02/` each hold their own `01-implement.yaml`, records, and reports, and the first archive is unchanged
+
 ### Requirement: Other loop commands respect the design phase
-While a design loop exists for a Change, `handoff-start <change-id>` without `--design` SHALL refuse and suggest `handoff-cleanup <change-id>`; `handoff-finish` SHALL refuse; and `handoff-role` SHALL accept only the `review` role.
+While a design loop exists for a Change, `handoff-start <change-id>` without `--design` SHALL refuse and suggest `handoff-cleanup <change-id>`.
 
 #### Scenario: Implementation start during a design loop
-- **WHEN** a design loop for `<id>` has not been cleaned up and `handoff-start <id>` runs
+- **WHEN** a design loop for `<id>` has not been cleaned up and `handoff-start <id> --worktree here` runs
 - **THEN** it refuses, names the design loop, and suggests `handoff-cleanup <id>`
-
-#### Scenario: Finish in a design loop
-- **WHEN** `handoff-finish <id>` runs for a design loop
-- **THEN** it refuses and opens no session
 
 ### Requirement: Doctor checks the design review role
 `handoff-doctor` without a change SHALL also check `design_review` when `roles.yaml` defines it, and `handoff-doctor <change-id>` on a design loop SHALL check the loop's recorded review template and no finish role.
