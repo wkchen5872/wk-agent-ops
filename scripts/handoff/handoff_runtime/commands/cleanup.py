@@ -179,8 +179,10 @@ def main(args: List[str]) -> int:
         if not git.clean(wt):
             raise HandoffError("%s has uncommitted changes; commit or clean them first" % wt)
 
-    # Work Items of the worktrees that will be removed; the kept main worktree keeps its own.
-    wis = [w[:-1] for wt in wts if wt != main_wt
+    # A design loop works only in the author's checkout, which is kept like the main worktree.
+    kept = wts if design else [main_wt]
+    # Work Items of the worktrees that will be removed; a kept worktree keeps its own.
+    wis = [w[:-1] for wt in wts if wt not in kept
            for w in sorted(glob.glob(glob.escape(wt) + "/work-items/WI-*/")) if os.path.isdir(w)]
 
     if abandon:
@@ -198,8 +200,6 @@ def main(args: List[str]) -> int:
         print("  Herdr app to close:")
         for t in happ_items:
             print("    herdr-app " + t)
-    # A design loop works only in the author's checkout, which is kept like the main worktree.
-    kept = wts if design else [main_wt]
     print("  worktrees to remove:")
     for wt in wts:
         print("    %s (%s: kept)" % (wt, "author's checkout" if design else "main worktree") if wt in kept else "    " + wt)

@@ -171,4 +171,27 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   [[ "$(doctor_in "$NR" 2>&1)" == "$(pf "$NR" "$NR/.agent-handoff/roles.yaml" implement review finish 2>&1)" ]] && ! grep -q design_review "$NR/.agent-handoff/roles.yaml"
   check "handoff-doctor without design_review prints what the three-role check prints"
 
+  # r01/F-01: the repair commands run as given in a checkout whose path has a space
+  SP="$tmp/Author Checkout"; loop_at "$SP" d18; rv "$SP" changes-required; a="$(hc_sends | grep $'^tA\t' | cut -f2-)"; commit_in "$SP" fix
+  donecmd="$(grep -o "'[^']*/handoff-write' --change add-export --role implement --status done --head HEAD" <<<"$a")"
+  (cd "$SP" && bash -c "$donecmd" >/dev/null 2>&1); [[ -n "$donecmd" && "$(kv_get "$SP/.agent-handoff/add-export/03-implement.yaml" head)" == "$(git -C "$SP" rev-parse HEAD)" ]]
+  check "in a checkout with a space, the done command in the repair message writes the author's record (r01/F-01)" || { printf '       %s\n' "$a"; }
+  blkcmd="$(grep -o "'[^']*/handoff-write' --change add-export --role implement --status blocked --head HEAD --note \"[^\"]*\"" <<<"$a" | sed 's/--note "[^"]*"/--note "pick option B or C"/')"
+  (cd "$SP" && bash -c "$blkcmd" >/dev/null 2>&1); [[ -n "$blkcmd" && "$(kv_get "$SP/.agent-handoff/add-export/04-implement.yaml" note)" == "pick option B or C" ]] && grep -qF "$SP/r.md" <<<"$a"
+  check "the blocked command writes a record with the full note, and the report path is absolute (r01/F-01)" || { printf '       %s\n' "$a"; }
+  # r01/F-02: Work Items of the kept author checkout stay where they are
+  WK="$tmp/design-wi"; linked "$WK" d19; wexc="$(git -C "$WK" rev-parse --path-format=absolute --git-common-dir)/info/exclude"; mkdir -p "$(dirname "$wexc")"; printf '/work-items/WI-*/\n' >> "$wexc"
+  mkdir -p "$WK-wt/work-items/WI-unrelated"; printf 'x\n' > "$WK-wt/work-items/WI-unrelated/README.md"; rv "$WK-wt" pass
+  plan="$(hclean "$WK-wt" add-export 2>&1)"; out="$(hclean "$WK-wt" add-export --yes 2>&1)"; rc=$?
+  [[ "$rc" == 0 && -f "$WK-wt/work-items/WI-unrelated/README.md" && -z "$(find "$(ARC "$WK")" -path '*work-items*' 2>/dev/null)" ]] && ! grep -q 'WI-unrelated' <<<"$plan"
+  check "design cleanup neither lists nor archives Work Items of the kept author checkout (r01/F-02)" || { printf '       %s\n' "$plan" "$out"; }
+  # r01/F-03: a roles.yaml without design_review is named with --review too; --review overrides one loop only
+  OV="$tmp/design-ov"; design_project "$OV"; fresh_state d20; author_term tA claude "$OV"; sed -i.x '/^design_review:/,/^$/d' "$OV/.agent-handoff/roles.yaml"; rm -f "$OV/.agent-handoff/roles.yaml.x"
+  refuse "without design_review, --review still names the section and the example (r01/F-03)" "$OV" "design_review.*roles.example.yaml" --review claude:opus:high
+  OW="$tmp/design-ow"; design_project "$OW"; fresh_state d21; author_term tA claude "$OW"; rsum="$(cksum < "$OW/.agent-handoff/roles.yaml")"
+  out="$(dstart "$OW" --review claude:opus:high 2>&1)"; rc=$?; L="$(DL "$OW")"
+  [[ "$rc" == 0 && "$(kv_get "$L" review_template.harness)" == claude && "$(kv_get "$L" review_template.model)" == opus && "$(cksum < "$OW/.agent-handoff/roles.yaml")" == "$rsum" ]] \
+    && kv_get "$L" review_template.prompt | grep -q '^/change-design-review'
+  check "--review overrides design_review for this loop only, switching the skill call" || { printf '       %s\n' "$out"; }
+
 finish_section design

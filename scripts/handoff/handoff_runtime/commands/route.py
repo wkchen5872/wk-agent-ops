@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import glob
 import os
+import shlex
 import shutil
 import sys
 from dataclasses import dataclass
@@ -148,7 +149,7 @@ def _repair_text(phase: str, change: str, round: str, head: str, root: str, repo
     if phase != "design":
         return ("[agent-handoff] %s 第 %s 輪審查結果為 changes-required。受審 commit：%s。報告：%s/%s。請依報告修正，測試通過後本機 "
                 "commit，再寫 implement 交件單。" % (change, round, head, root, report))
-    hw = "%s/%s --change %s --role implement" % (root, HANDOFF_WRITE_REL, change)
+    hw = "%s --change %s --role implement" % (shlex.quote(root + "/" + HANDOFF_WRITE_REL), change)
     return ("[agent-handoff] %s 第 %s 輪設計審查結果為 changes-required。受審 commit：%s。報告：%s/%s。請依報告修正 planning artifacts，"
             "本機 commit（不要 push），再執行：%s --status done --head HEAD。需要使用者決定時改執行：%s --status blocked --head HEAD "
             '--note "<需要使用者決定的事>"。' % (change, round, head, root, report, hw, hw))

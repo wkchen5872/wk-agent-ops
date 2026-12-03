@@ -63,7 +63,7 @@ def _refuse_existing(change: str, wt: str) -> None:
     raise HandoffError("a loop for %s already exists: %s (clean it up with handoff-cleanup %s first)" % (change, d, change))
 
 
-def _checks(change: str, wt: str, roles: KV) -> None:
+def _checks(change: str, wt: str, roles: KV, has_design_review: bool) -> None:
     """Everything about the checkout and design_review that can be checked before the hosts (design D5)."""
     branch = "feature/" + change
     current = proc.run(["git", "-C", wt, "branch", "--show-current"]).stdout.rstrip("\n")
@@ -74,7 +74,7 @@ def _checks(change: str, wt: str, roles: KV) -> None:
     if proc.run(["git", "-C", wt, "cat-file", "-e", "HEAD:openspec/changes/" + change]).returncode != 0:
         raise HandoffError("HEAD has no openspec/changes/%s; commit the change's artifacts first" % change)
     _refuse_existing(change, wt)
-    if not roles.section("design_review"):
+    if not has_design_review:
         raise HandoffError("roles.yaml has no design_review section; copy it from roles.example.yaml "
                            "(.agents/skills/agent-handoff/roles.example.yaml) into .agent-handoff/roles.yaml")
     if roles.value("design_review.worktree") not in ("", "shared"):
@@ -108,7 +108,7 @@ def _write_loop(change: str, wt: str, roles: KV, a: Author, reviewer: str, revie
     return d
 
 
-def start_design(change: str, main: str, scratch: str, tfile: str, reviewer: str) -> int:
+def start_design(change: str, main: str, scratch: str, tfile: str, reviewer: str, has_design_review: bool) -> int:
     """handoff-start <change> --design: check, write loop.yaml and the author's round 1 record, then route it at once
     as the Stop hook would (design D5)."""
     from .route import Stop, route_dir
@@ -116,7 +116,7 @@ def start_design(change: str, main: str, scratch: str, tfile: str, reviewer: str
     if wt is None:
         raise HandoffError("not inside a Git worktree")
     roles = kvfile.load(scratch) if os.path.isfile(tfile) and tfile == scratch else KV("")
-    _checks(change, wt, roles)
+    _checks(change, wt, roles, has_design_review)
     if not checks.preflight_or_refuse("handoff-start", tfile, ["design_review"]):
         return 1
     a = author()

@@ -294,7 +294,9 @@ def main(args: List[str]) -> int:
             if review_ov:
                 apply_override(scratch, "design_review" if design_loop else "review", review_ov)
         if design_loop:
-            return design.start_design(change, main_wt, scratch, tfile, reviewer)
+            # Whether roles.yaml itself has design_review: --review above writes the section into the scratch copy.
+            has = os.path.isfile(roles) and bool(kvfile.load(roles).section("design_review"))
+            return design.start_design(change, main_wt, scratch, tfile, reviewer, has)
         return _start(change, mode, main_wt, scratch, tfile, finish_ov, reviewer)
     finally:
         os.remove(scratch)
