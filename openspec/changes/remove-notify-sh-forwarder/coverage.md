@@ -108,3 +108,13 @@ Replayed in a temporary HOME with a fake `curl` and a `python3` whose `-m venv` 
    "Removed the transition files" and the reminder about Copilot hooks in other repositories.
 4. Repeat step 2. Result: the three outputs are identical to step 2 (Task Complete for Claude Code and Codex;
    需要你處理 with `handoff-finish add-export` for handoff).
+
+### `/notify-setup test` (review r03/F-01)
+
+The 4.1 search did not cover `template/` or `.claude/`; there, `/notify-setup test` still ran
+`telegram-notify.sh`. It now runs `python3 ~/.config/ai-notify/hooks/telegram-notify.py stop "Claude Code"`,
+changed in `template/common/.claude/commands/notify-setup.md` and synced by `scripts/skills/install.sh`. A repo-wide
+search for invocations of the shell hook finds no other caller. Replay: a clean install from this branch in a temporary
+HOME (fake `curl`, offline venv), then the command block from the installed `.claude/commands/notify-setup.md` run
+as written with `TELEGRAM_DRY_RUN=true`. Before the fix: exit 127, `telegram-notify.sh` not found. After: exit 0,
+Task Complete for Claude Code.
