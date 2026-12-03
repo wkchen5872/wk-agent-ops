@@ -1,7 +1,6 @@
 """route.decide (design D9): the next step for a record, from the record, loop.yaml and the repository facts collected
 before. Cases follow the scenarios of agent-handoff-routing; the strings are the bash handoff-route's."""
 import importlib
-import subprocess
 import sys
 import unittest
 
@@ -115,19 +114,26 @@ class DecideTest(unittest.TestCase):
                 self.assertEqual(decide(r, loop=DESIGN, **kw), decide(r, **kw), (r, kw))
 
 
-# max_rounds and round values the bash route read through (( round >= max )) without exiting (a name would hit set -u).
-LIMIT_VALUES = ["", " ", "0", "1", "2", "3", "8", "10", " 2", "2 ", "\t2", "  2  ", "010", "007", "08", "0x10", "0X0a",
-                "-1", "+3", " -2 ", "2x", "+", "1.5"]
+# How the bash route read max_rounds and round through (( round >= max )), recorded from bash 3.2 and 5.x
+# (codex-handoff-python-impl-r01/F-02): blank is 0, a leading 0 is octal, 0x is hex; None is an arithmetic error.
+NUMBERS = {"": 0, " ": 0, "0": 0, "1": 1, "2": 2, "3": 3, "8": 8, "10": 10, " 2": 2, "2 ": 2, "\t2": 2, "  2  ": 2,
+           "010": 8, "007": 7, "08": None, "0x10": 16, "0X0a": 10, "-1": -1, "+3": 3, " -2 ": -2, "2x": None,
+           "+": None, "1.5": None}
 
 
 class LimitTest(unittest.TestCase):
-    def test_limit_matches_bash(self):
-        """the round limit reads max_rounds and round as bash (( round >= max )) did (codex-handoff-python-impl-r01/F-02)"""
-        script = 'set -u; for m in "$@"; do round="$m" max="$1"; if (( round >= max )); then echo 1; else echo 0; fi; done 2>/dev/null'
-        for m in LIMIT_VALUES:
-            out = subprocess.run(["bash", "-c", script, "_", m] + LIMIT_VALUES, capture_output=True, text=True).stdout.split()
-            got = ["1" if route._at_limit(r, m) else "0" for r in [m] + LIMIT_VALUES]
-            self.assertEqual(got, out, repr(m))
+    def test_numbers_read_as_bash_did(self):
+        """each round or max_rounds value reads as the bash route's arithmetic did"""
+        for text, want in NUMBERS.items():
+            self.assertEqual(route._number(text), want, repr(text))
+
+    def test_limit(self):
+        """the round limit is round >= max_rounds, and unknown when either is not an integer"""
+        self.assertTrue(route._at_limit("3", "3"))
+        self.assertTrue(route._at_limit("010", "8"))
+        self.assertFalse(route._at_limit("2", "3"))
+        self.assertIsNone(route._at_limit("2x", "3"))
+        self.assertIsNone(route._at_limit("2", "08"))
 
 
 class ImportTest(unittest.TestCase):

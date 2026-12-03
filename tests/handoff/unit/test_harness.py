@@ -1,5 +1,5 @@
-"""The harness layer and the template checks. Cases moved from tests/handoff/harness.sh, start.sh and pi.sh keep
-their names and expected values."""
+"""The harness layer and the template checks. Cases moved from the former bash section harness.sh and from
+tests/handoff/start.sh and pi.sh keep their names and expected values."""
 import json
 import os
 import re
