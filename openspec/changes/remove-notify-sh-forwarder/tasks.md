@@ -10,7 +10,7 @@
 測試指令縮寫：
 
 - `T-PY`：`python3 -I -B -m unittest discover -s scripts/notify/tests -v`
-- `T-SH`：`bash scripts/notify/telegram/test.sh`（task 3.4 刪除前）
+- `T-SH`：`bash scripts/notify/telegram/test.sh`
 - `T-HO`：`bash tests/test_agent_handoff.sh unit`、`notify`、`mixed`、`doctor`、`pi`
 
 ## 1. 前置
@@ -47,18 +47,19 @@
   - `bash tests/test_notify.sh` 回傳 0，輸出有具名案例；
   - 暫時放入一個必定失敗的測試，wrapper 以非 0 結束，`bash tests/run_all.sh` 的摘要把 notify 列為失敗；確認後移除；
   - 有一個測試確認選單第 7 項執行的是 Python 套件。
-- [ ] 3.2 依 design D3 建立 `openspec/changes/remove-notify-sh-forwarder/coverage.md`：`notify-test-harness` 的 41 個情境各自對應到 Python 測試（檔案與名稱），或標為缺口；`test.sh` 裡不屬於任何 spec 情境的案例列出並寫明不搬的理由。測試要求：表中每個「已涵蓋」項目以 `T-PY -k <名稱>` 執行時，`-v` 輸出出現預期的測試名稱，且 `Ran` 至少 1。
-- [ ] 3.3 依對照表補上缺口的 Python 測試（hook 層級的情境寫成資料驅動案例表）。測試要求：新測試在現有程式上直接通過，每個新測試檔做一次因果檢查並記錄；對照表不再有缺口。
-- [ ] 3.4 刪除 `scripts/notify/telegram/test.sh`。測試要求：`T-PY` 與 `bash tests/test_notify.sh` 通過；`rg -n 'telegram/test\.sh' scripts tests` 沒有結果。
+- [x] 3.2 依 design D3 建立 `openspec/changes/remove-notify-sh-forwarder/coverage.md`：`notify-test-harness` 的 41 個情境各自對應到 Python 測試（檔案與名稱），或標為缺口；`test.sh` 裡不屬於本 spec 情境、留在 `test.sh` 的群組列出。測試要求：表中每個「已涵蓋」項目以 `T-PY -k <名稱>` 執行時，`-v` 輸出出現預期的測試名稱，且 `Ran` 至少 1。
+- [x] 3.3 依對照表補上缺口的 Python 測試（hook 層級的情境寫成資料驅動案例表）。測試要求：新測試在現有程式上直接通過，每個新測試檔做一次因果檢查並記錄；對照表不再有缺口。
+- [x] 3.4 從 `test.sh` 刪除已搬到 Python 的案例，保留其餘群組；`tests/test_notify.sh` 與選單第 7 項改為依序執行 Python 套件與 `test.sh`（使用者決定保留 `test.sh`，取代原本刪除 `test.sh` 的做法）。測試要求：`T-PY`、`T-SH` 與 `bash tests/test_notify.sh` 通過；`test.sh` 失敗時 wrapper 以非 0 結束；選單第 7 項的測試確認兩者都會執行。
 
 ## 4. 文件與收尾
 
-- [ ] 4.1 依 design D4 更新文件與架構圖（含 `docs/notify/diagrams/notify-architecture.svg`）。測試要求：逐筆檢查 `rg -n 'telegram-notify\.sh|telegram/test\.sh|ai-notify-capability|forwarder' docs scripts tests AGENTS.md README.md` 的結果，不得有任何一筆仍在部署、執行或教人執行舊入口。以下引用允許保留，並在檢查紀錄中逐筆註明理由：
+- [x] 4.1 依 design D4 更新文件與架構圖（含 `docs/notify/diagrams/notify-architecture.svg`）。測試要求：逐筆檢查 `rg -n 'telegram-notify\.sh|telegram/test\.sh|ai-notify-capability|forwarder' docs scripts tests AGENTS.md README.md` 的結果，不得有任何一筆仍在部署、執行或教人執行舊入口。以下引用允許保留，並在檢查紀錄中逐筆註明理由：
   - 辨識與改寫舊形式指令；
   - 清除過渡檔案與 uninstall；
   - 負向測試 fixture；
   - 說明 Copilot 舊形式遷移的文件。
-- [ ] 4.2 完整檢查。測試要求：`bash tests/run_all.sh` 全部通過，包含 `test_notify.sh`；`openspec validate remove-notify-sh-forwarder --strict` 通過。
-- [ ] 4.3 人工驗收（可重放）：以暫存 HOME，先依 `port-notify-hook-to-python` 的方式部署（有 `.sh` 與 `lib/`），再用本分支 install。確認以下各點：
+  - 執行留下的 `test.sh`（其餘群組）的指令與說明。
+- [x] 4.2 完整檢查。測試要求：`bash tests/run_all.sh` 全部通過，包含 `test_notify.sh`；`openspec validate remove-notify-sh-forwarder --strict` 通過。
+- [x] 4.3 人工驗收（可重放）：以暫存 HOME，先依 `port-notify-hook-to-python` 的方式部署（有 `.sh` 與 `lib/`），再用本分支 install。確認以下各點：
   - 兩者都已移除，並印出 Copilot 提醒；
   - Claude Code Stop、Codex Stop、handoff attention 在 `TELEGRAM_DRY_RUN=true` 下各觸發一次，輸出與升級前相同。

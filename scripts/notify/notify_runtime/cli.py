@@ -15,6 +15,7 @@ SETUP = "python3 scripts/notify/telegram/setup.py"
 UPDATE_KEYS = "token|chat_id|types|notify_level|fix-hooks|copilot-hooks|status"
 USAGE = f"Usage: {SETUP} {{install|update [{UPDATE_KEYS}]|uninstall}}"
 TESTS = Path(__file__).resolve().parents[1] / "tests"
+TEST_SCRIPT = Path(__file__).resolve().parents[1] / "telegram/test.sh"
 
 
 def step(number: int, title: str) -> None:
@@ -299,7 +300,9 @@ Telegram 連線設定
                 print("\nDone.")
                 return 0
             if choice == "7":
-                status = proc.run([sys.executable, "-I", "-B", "-m", "unittest", "discover", "-s", TESTS, "-v"]).returncode
+                # The Python suite holds the harness scenarios; test.sh keeps the groups not yet moved.
+                suite = proc.run([sys.executable, "-I", "-B", "-m", "unittest", "discover", "-s", TESTS, "-v"]).returncode
+                status = proc.run(["bash", str(TEST_SCRIPT)]).returncode or suite
                 if status:
                     return status
             elif choice in "123456" and len(choice) == 1:

@@ -26,7 +26,7 @@
 **Goals:**
 
 - notify 與 handoff 的執行路徑不再有 Bash 通知 hook。
-- 刪除 `test.sh` 之後，`notify-test-harness` 的每個情境仍有 Python 測試驗證，並納入 `tests/run_all.sh`。
+- `notify-test-harness` 的每個情境都有 Python 測試驗證，並納入 `tests/run_all.sh`。
 
 **Non-Goals**（依 Work Item D-008）：
 
@@ -100,18 +100,19 @@ def notify(ctx, kind, verdict, next, detail):
   - 無標記的舊 hook：驗證 generic 路徑消失；
   - **有標記且會記錄呼叫的 shell fixture**：驗證 handoff 根本沒有執行 shell。前置的程式會執行它，所以這個案例能抓到「仍執行 `.sh`」的回歸；只看沒送出則抓不到，因為前置的轉呼叫在沒有 `.py` 時本來就送不出去。刪除 `tests/fixtures/notify/telegram-notify-pre-handoff.sh` 與 `tests/fixtures/notify/lib/`。
 
-### D3. 測試：先對照，只補缺的，再刪除 `test.sh`（D-009）
+### D3. 測試：先對照，只補缺的，把搬過的案例移出 `test.sh`（D-009）
 
 0. **先建立測試入口**（在對照與刪除之前）：
    - 新增 `tests/test_notify.sh`，執行 `python3 -I -B -m unittest discover -s scripts/notify/tests -v`，讓 `tests/run_all.sh` 能發現它；
    - 驗收這個入口本身（新行為）：成功時回傳 0，且輸出有具名案例；用一個暫時放入、必定失敗的測試，確認失敗會傳到 wrapper，並讓 `tests/run_all.sh` 的摘要把 notify 列為失敗，確認後移除；
-   - `update` 選單第 7 項改為執行同一個 Python 套件。
+   - `update` 選單第 7 項改為執行同一組測試（Python 套件與 `test.sh`）。
 1. **對照表**：逐一列出 `notify-test-harness` spec 的 41 個情境，各自對應到哪個 Python 測試（檔案與測試名稱）。表放在本 change 的 `coverage.md`，封存時隨 change 保存。
 2. **補缺**：
    - 沒有對應的情境，在 `scripts/notify/tests/` 新增 Python 測試；以 `test.sh` 的同一個 fixture 與斷言為準，不另創新斷言。
    - hook 層級的情境（例如 `[BUG-01]` Copilot `sessionEnd`）寫成資料驅動的案例表：事件、payload、環境、預期包含或不包含的字串。執行方式是以暫存 HOME 部署後，用 `sys.executable` 執行 `telegram-notify.py`。
-   - `test.sh` 裡不屬於任何 spec 情境的案例不搬，在對照表列為「不搬」並寫明理由：已有更細的 Python 單元測試，或只檢查 Bash 原始碼。
-3. **刪除**：對照表沒有缺口、Python 套件全數通過後，刪除 `test.sh`。
+   - `test.sh` 裡不屬於本 spec 情境的案例不搬，留在 `test.sh`。
+3. **移出**：對照表沒有缺口、Python 套件全數通過後，從 `test.sh` 刪除已搬到 Python 的案例。`test.sh` 保留其餘群組（Pi、交件單通知、模型標籤、送出紀錄等），它們目前沒有對應的 Python 測試；實作時發現保留 `test.sh` 的需要，由使用者決定（取代原本刪除 `test.sh` 的做法）。
+   - `tests/test_notify.sh` 與 `update` 選單第 7 項依序執行 Python 套件與 `test.sh`，任一失敗就以非 0 結束。
 4. **對照的驗證方式**：`unittest -k` 篩不到任何測試時仍回傳 0（`Ran 0 tests`、`OK`），只看 exit code 不足以證明有涵蓋。對照表的每一項必須在 `-v` 輸出中看到預期的測試名稱，而且 `Ran` 的數量至少為 1。
 
 **過渡層斷言的退役（與 D1 同一關卡）**：前置 change 有些測試只為了過渡層存在，例如轉呼叫的參數與輸出、capability 標記、全新安裝會建立 `.sh`。task 2.1 移除轉呼叫時，在同一個 task 裡退役或改寫它們：
@@ -128,7 +129,7 @@ def notify(ctx, kind, verdict, next, detail):
 ### D4. 文件
 
 - `docs/notify/`、`docs/hooks/*`、`docs/architecture.md`、`scripts/notify/README.md`：
-  - 刪除過渡期轉呼叫與 `test.sh` 的說明；
+  - 刪除過渡期轉呼叫的說明，`test.sh` 的說明改為只涵蓋留下的群組；
   - 寫明升級後其他 repo 的 Copilot 要重跑 `update copilot-hooks`；
   - 測試指令改為 Python 套件。
 - `docs/conventions.md`：notify 的測試執行方式。
