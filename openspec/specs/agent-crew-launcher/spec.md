@@ -74,7 +74,7 @@ Every session the core opens SHALL be created through the role's host, as specif
 - **THEN** it exits non-zero without creating a worktree or session
 
 ### Requirement: The implementer gets its own worktree by default
-By default `handoff-start` SHALL prepare a new worktree checked out on `feature/<change-id>`; `--worktree here` SHALL use the current checkout only if it is already on that branch. If the branch is checked out in another worktree, the command SHALL stop and name that path.
+By default `handoff-start` SHALL prepare a new worktree checked out on `feature/<change-id>`; `--worktree here` SHALL use the current checkout only if it is already on that branch. If the branch is checked out in another worktree, the command SHALL stop and name that path. This applies to an implementation loop. `handoff-start <change-id> --design` SHALL use the current checkout and MUST NOT create a worktree.
 
 #### Scenario: Default keeps the main worktree on its branch
 - **WHEN** `handoff-start add-export` runs from the main worktree on `main`
@@ -84,8 +84,12 @@ By default `handoff-start` SHALL prepare a new worktree checked out on `feature/
 - **WHEN** `feature/add-export` is checked out in another worktree
 - **THEN** the command exits non-zero and prints that worktree's path
 
+#### Scenario: Design start uses the current checkout
+- **WHEN** `handoff-start add-export --design` runs in a checkout on `feature/add-export`
+- **THEN** no worktree is created and the loop's implementer worktree is that checkout
+
 ### Requirement: Start opens only the implementer and records the loop
-`handoff-start` SHALL open the implementer session with the implement template's prompt, then write `loop.yaml` with the implementer's host, its session identifier on that host, and its worktree, the round limit, the finish settings, and the review and finish templates. It MUST NOT open the reviewer or finish session.
+In an implementation loop, `handoff-start` SHALL open only the implementer session, with the implement template's prompt, and write `loop.yaml` with the implementer's host, session, and worktree, the round limit, the finish settings, and the review and finish templates. A design loop starts as `agent-handoff-design-loop` specifies and opens no implementer session.
 
 #### Scenario: Loop is recorded after start
 - **WHEN** `handoff-start add-export` succeeds
@@ -95,8 +99,12 @@ By default `handoff-start` SHALL prepare a new worktree checked out on `feature/
 - **WHEN** `handoff-start add-export` succeeds with the implement role on `host: herdr`
 - **THEN** `loop.yaml` records `host: herdr`, the herdr session, and the implementer's pane ID
 
+#### Scenario: Design start opens the reviewer
+- **WHEN** `handoff-start add-export --design` succeeds with no reviewer session given
+- **THEN** no implementer session is opened and the design reviewer is opened for round 1
+
 ### Requirement: Start options override templates for one loop
-`handoff-start` SHALL accept per-loop overrides for the implement and review tool, model, and effort, the implementer worktree mode, the finish trigger, and an existing reviewer session on the review role's host to reuse. A Pi override SHALL also give the provider and billing, in the form `pi:<provider>/<model>:<effort>:<billing>`, and SHALL be verified like a Pi template. Overrides SHALL be recorded in `loop.yaml` and MUST NOT modify `roles.yaml`.
+`handoff-start` SHALL accept per-loop overrides for the implement and review tool, model, and effort, the implementer worktree mode, the finish trigger, and an existing reviewer session to reuse. A Pi override SHALL take the form `pi:<provider>/<model>:<effort>:<billing>` and be verified like a Pi template. Overrides SHALL be recorded in `loop.yaml`, never in `roles.yaml`. With `--design`, only `--review` and `--reviewer-session` SHALL be accepted.
 
 #### Scenario: Reuse an existing reviewer
 - **WHEN** `handoff-start add-export --reviewer-session <id>` runs and the review role's host confirms the session exists
@@ -106,8 +114,12 @@ By default `handoff-start` SHALL prepare a new worktree checked out on `feature/
 - **WHEN** `handoff-start add-export --review pi:openai-codex/gpt-6.2-sol:high` runs
 - **THEN** it exits non-zero, shows the expected override form, and opens nothing
 
+#### Scenario: Implementation override refused for a design loop
+- **WHEN** `handoff-start add-export --design --impl claude:opus:high` runs
+- **THEN** it exits non-zero naming the refused option and writes nothing
+
 ### Requirement: Finish requires a current passing review
-`handoff-finish <change-id>` SHALL open the finish session only when the newest record across the loop's worktrees is a `review` record with `status: done` and `verdict: pass`, its `head` equals the implementer worktree's current `HEAD`, the implementer worktree has no uncommitted non-ignored changes, and no `finish` record exists. Otherwise it SHALL exit non-zero, state the failed condition, and open nothing.
+`handoff-finish <change-id>` SHALL open the finish session only when the newest record across the loop's worktrees is a `review`/`done`/`pass` record whose `head` equals the clean implementer worktree's `HEAD` and no `finish` record exists. Otherwise, and always for a design loop (`phase: design`), it SHALL exit non-zero, state the failed condition, and open nothing.
 
 #### Scenario: Finish after a current passing review
 - **WHEN** the newest record is a `pass` review of commit X and the clean worktree is at X
@@ -137,6 +149,10 @@ By default `handoff-start` SHALL prepare a new worktree checked out on `feature/
 - **WHEN** the review worktree B holds the newest record, a `pass` of commit X, and the clean implementer worktree A is at X
 - **THEN** `handoff-finish` run from A opens the finish session
 
+#### Scenario: Finish on a design loop
+- **WHEN** `handoff-finish add-export` runs while the loop of `add-export` is a design loop
+- **THEN** it exits non-zero, says the loop is a design loop, and opens no session
+
 ### Requirement: Separate finish worktree takes over the branch
 When the finish template sets `worktree: new`, the finish entry SHALL first confirm the implementer worktree is clean at the passing head, then detach that worktree at the same commit, create a new worktree on `feature/<change-id>`, record it in `loop.yaml`, and open the finish session there. It MUST NOT delete the implementer worktree or discard any change.
 
@@ -149,26 +165,38 @@ When the finish template sets `worktree: new`, the finish entry SHALL first conf
 - **THEN** nothing is detached or created and the command exits non-zero
 
 ### Requirement: Cleanup acts only on a finished, clean loop
-`handoff-cleanup <change-id>` SHALL act only when the newest record of the loop is `finish` with `status: done`, or `--abandon` is given, and every loop worktree to remove has no uncommitted non-ignored changes; otherwise it SHALL report why and change nothing. Without `--yes` it SHALL only list what it would remove.
+`handoff-cleanup <change-id>` SHALL act only when the loop is finished or `--abandon` is given, and every worktree it would remove, plus the author's checkout of a design loop, is clean; otherwise it SHALL report why and change nothing. An implementation loop is finished at a `finish`/`done` record; a design loop (`phase: design`) at a `review`/`done`/`pass` record. Without `--yes` it SHALL only list what it would remove.
 
 #### Scenario: Plan only without --yes
 - **WHEN** `handoff-cleanup <change-id>` runs without `--yes`
 - **THEN** it lists the sessions and worktrees it would remove and changes nothing
 
 #### Scenario: Loop is not finished
-- **WHEN** the newest record is not `finish`/`done`
+- **WHEN** the newest record of an implementation loop is not `finish`/`done`
+- **THEN** cleanup refuses, names the newest record, and changes nothing
+
+#### Scenario: Design loop has not passed
+- **WHEN** the newest record of a design loop is `review` with `status: blocked` and `verdict: pass`
 - **THEN** cleanup refuses, names the newest record, and changes nothing
 
 #### Scenario: A worktree has uncommitted changes
-- **WHEN** any loop worktree has uncommitted non-ignored changes
+- **WHEN** any worktree cleanup would remove has uncommitted non-ignored changes
 - **THEN** cleanup refuses, names the worktree, and deletes no session or worktree
 
+#### Scenario: Author checkout has uncommitted changes
+- **WHEN** the author's checkout of a passed design loop has uncommitted non-ignored changes and `handoff-cleanup <change-id> --yes` runs
+- **THEN** cleanup refuses, names the checkout, archives nothing, and closes no session
+
 #### Scenario: Abandoned loop
-- **WHEN** the loop will not finish and `handoff-cleanup <change-id> --abandon --yes` runs on clean worktrees
+- **WHEN** an implementation loop will not finish and `handoff-cleanup <change-id> --abandon --yes` runs on clean worktrees
 - **THEN** cleanup archives the records, deletes the sessions and loop worktrees, and keeps the branch
 
+#### Scenario: Abandoned design loop
+- **WHEN** a design loop will not pass and `handoff-cleanup <change-id> --abandon --yes` runs on a clean author checkout
+- **THEN** cleanup archives the records, closes only the reviewer session the loop opened, keeps the author session, a reused reviewer session, the author's checkout, and the branch
+
 ### Requirement: Cleanup archives records, then removes sessions and worktrees
-With `--yes`, cleanup SHALL copy each worktree's handoff records and the review reports they reference to `<main worktree>/.agent-handoff/archive/<change-id>/<worktree name>/`, delete or close the loop's sessions on each role's host, and remove each loop worktree except the main worktree once. When the main worktree is kept and holds a `.pi/settings.json` that the loop wrote for a Pi role, cleanup SHALL remove that file. It MUST NOT delete the feature branch or force-remove a worktree.
+For an implementation loop with `--yes`, cleanup SHALL copy each worktree's records and the reports they reference to `<main worktree>/.agent-handoff/archive/<change-id>/<worktree name>/`, delete or close the loop's sessions, remove each loop worktree except the main worktree, and remove a `.pi/settings.json` the loop wrote in a kept main worktree. It MUST NOT delete the feature branch or force-remove a worktree. A design loop is cleaned up as `agent-handoff-design-loop` specifies.
 
 #### Scenario: Finished loop is cleaned up
 - **WHEN** the loop is finished and clean and `handoff-cleanup <change-id> --yes` runs
@@ -185,6 +213,10 @@ With `--yes`, cleanup SHALL copy each worktree's handoff records and the review 
 #### Scenario: Loop used both hosts
 - **WHEN** a loop whose implementer ran on Xirp and whose reviewer ran on herdr is cleaned up
 - **THEN** the Xirp session is deleted and the herdr workspace or tab the loop opened is closed
+
+#### Scenario: Design loop uses its own cleanup rules
+- **WHEN** `handoff-cleanup add-export --yes` runs on a passed design loop
+- **THEN** the author session and the author's checkout are kept
 
 ### Requirement: A blocked finish can be retried
 When the newest record is `finish` with `status: blocked`, `handoff-finish <change-id>` SHALL retry instead of refusing, provided the Change is still unarchived, the finish worktree is clean, and its `HEAD` contains the head of the newest passing review. It SHALL message the existing finish session to run the completion workflow again and write a new finish record, or open a new finish session when that one is gone. Otherwise it SHALL refuse and change nothing.
@@ -206,15 +238,23 @@ When the newest record is `finish` with `status: blocked`, `handoff-finish <chan
 - **THEN** `handoff-finish` refuses, messages or opens no session, and says to complete the remaining steps by hand and end the loop with `handoff-cleanup <change-id> --abandon`
 
 ### Requirement: Start verifies every Pi role before opening any session
-`handoff-start` SHALL verify the model, credential, and billing of every Pi role in effect for the loop, including the review and finish roles that open later, before opening the implementer session. When any Pi role fails, it SHALL exit non-zero, name the role and the failed check, and open no session and create no worktree.
+`handoff-start` SHALL verify the model, credential, and billing of every Pi role in effect for the loop, including the review and finish roles that open later, before opening the implementer session. When any Pi role fails, it SHALL exit non-zero, name the role and the failed check, and open no session and create no worktree. In a design loop (`phase: design`) the only role verified this way is the design review role, before any file is written or the reviewer is opened.
 
 #### Scenario: Finish role fails while implement role passes
 - **WHEN** the implement role passes verification and the Pi finish role declares `billing: subscription` while its provider uses an API key
 - **THEN** `handoff-start` exits non-zero naming the finish role, and no session or worktree is created
 
 #### Scenario: Every Pi role passes
-- **WHEN** all Pi roles pass verification
+- **WHEN** all Pi roles of an implementation loop pass verification
 - **THEN** `handoff-start` opens only the implementer session, as before
+
+#### Scenario: Pi design reviewer passes
+- **WHEN** `handoff-start <id> --design` runs with a Pi `design_review` template that passes verification
+- **THEN** no implementer session is opened and the Pi reviewer is opened in the author's checkout for round 1
+
+#### Scenario: Pi design reviewer fails
+- **WHEN** the Pi `design_review` template names a model not listed under its provider
+- **THEN** design start exits non-zero naming the review role, writes no file, and opens no session
 
 ### Requirement: Cleanup keeps the Work Items of removed worktrees
 Before it removes a loop worktree other than the main worktree, cleanup with `--yes` SHALL copy every `work-items/WI-*` directory in that worktree, with all its files, to `<main worktree>/.agent-handoff/archive/<change-id>/<worktree name>/work-items/`. If a copy fails, cleanup SHALL remove nothing. Without `--yes`, cleanup SHALL list those directories. Work Items in a kept main worktree SHALL stay where they are.
@@ -232,7 +272,7 @@ Before it removes a loop worktree other than the main worktree, cleanup with `--
 - **THEN** `work-items/WI-20261119-x/` is still in the main worktree
 
 ### Requirement: A role that has not opened can be changed during the loop
-`handoff-role <change-id> <review|finish> <override>` SHALL replace that role's tool, model, effort, provider and billing in the loop's `loop.yaml` while the role's session has not opened, using the override form `handoff-start` accepts. It SHALL first run the checks `handoff-start` applies to roles. When a check fails, or the role's session is already recorded and `--replace` is not given, it SHALL exit non-zero and leave `loop.yaml` unchanged. It MUST NOT modify `roles.yaml`.
+In an implementation loop, `handoff-role <change-id> <review|finish> <override>` SHALL replace that role's tool, model, effort, provider and billing in `loop.yaml` while its session has not opened, after the checks `handoff-start` applies. A failed check, or an open session without `--replace`, SHALL exit non-zero and leave `loop.yaml` unchanged; `roles.yaml` is never modified. On a design loop (`phase: design`) `handoff-role` SHALL refuse every role and change nothing.
 
 #### Scenario: Reviewer changed before the first handoff
 - **WHEN** no reviewer has opened and `handoff-role add-export review pi:openai/gpt-6.2-sol:high:api` runs with that model listed and an API-key credential ready
@@ -250,8 +290,12 @@ Before it removes a loop worktree other than the main worktree, cleanup with `--
 - **WHEN** the implementer is a Pi role, the review role uses the implementer's worktree, and `handoff-role add-export review pi:openai/gpt-6.2-sol:high:api` runs
 - **THEN** it exits non-zero explaining that a worktree holds one Pi role, and `loop.yaml` is unchanged
 
+#### Scenario: Role change on a design loop
+- **WHEN** `handoff-role add-export review codex:gpt-6.2-sol:high` runs while the loop of `add-export` is a design loop
+- **THEN** it exits non-zero, `loop.yaml` is unchanged, and no session is opened or closed
+
 ### Requirement: An open review or finish role can be replaced
-With `--replace`, `handoff-role` SHALL replace a review or finish role whose session is open. It SHALL run the same checks on the new settings first; when any fails, the old session, `loop.yaml`, and the records SHALL stay unchanged. Otherwise it SHALL delete or close the old session through the old role's host, clear the role's session in `loop.yaml`, and write the new settings. The implementer SHALL NOT be replaceable.
+In an implementation loop, with `--replace`, `handoff-role` SHALL replace an open review or finish role. It SHALL check the new settings first and change nothing when any check fails; otherwise it SHALL close the old session through its host, clear the role's session in `loop.yaml`, and write the new settings. The implementer SHALL NOT be replaceable.
 
 #### Scenario: Reviewer replaced
 - **WHEN** a Codex reviewer is open and `handoff-role add-export review pi:openai/gpt-6.2-sol:medium:api --worktree new --replace` passes its checks
@@ -289,7 +333,7 @@ With `--replace`, `handoff-role` SHALL replace a review or finish role whose ses
 - **THEN** the record stays unprocessed, the user gets one attention notice, and `handoff-route --foreground` retries it
 
 ### Requirement: A review or finish role can move to its own worktree
-`handoff-role` SHALL accept `--worktree new` to make a review or finish role that uses the implementer's worktree work in a worktree of its own, applied with the other new settings and checked by the one-Pi-role-per-worktree rule. Moving a role back to the implementer's worktree SHALL be refused.
+`handoff-role` SHALL accept `--worktree new` to make a review or finish role that uses the implementer's worktree work in a worktree of its own, applied with the other new settings and checked by the one-Pi-role-per-worktree rule. Moving a role back to the implementer's worktree SHALL be refused. This applies to an implementation loop; `handoff-role` refuses a design loop (`phase: design`).
 
 #### Scenario: Pi reviewer next to a Pi finish role
 - **WHEN** the finish role is a shared Pi role and `handoff-role add-export review pi:openai/gpt-6.2-sol:medium:api --worktree new` runs

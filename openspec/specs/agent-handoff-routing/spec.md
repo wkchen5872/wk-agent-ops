@@ -30,7 +30,7 @@ A Stop hook SHALL run when a Claude Code, Codex, or Antigravity agent stops, and
 - **THEN** the record is routed exactly once, as for Claude Code and Codex
 
 ### Requirement: Records are routed by role, status, and verdict
-The hook SHALL route an `implement`/`done` record to the reviewer, a `review`/`done`/`changes-required` record within the round limit to the implementer, a `review`/`done`/`pass` record according to the finish trigger, and every `finish` record to the user. Any `blocked` status or verdict SHALL be sent to the user only, whatever the technical verdict.
+The hook SHALL route an `implement`/`done` record to the reviewer, a `review`/`done`/`changes-required` record within the round limit to the implementer, a `review`/`done`/`pass` record according to the finish trigger, and every `finish` record to the user. Any `blocked` status or verdict SHALL be sent to the user only, whatever the technical verdict. In a design loop (`phase: design`), a `review`/`done`/`pass` record SHALL be sent to the user only, whatever the finish trigger.
 
 #### Scenario: Implementation is handed to review
 - **WHEN** the newest record is `role: implement`, `status: done`
@@ -51,6 +51,10 @@ The hook SHALL route an `implement`/`done` record to the reviewer, a `review`/`d
 #### Scenario: Finish records only inform the user
 - **WHEN** the newest record is `role: finish` with `status: done` or `status: blocked`
 - **THEN** the user is notified of the outcome and no session is started or messaged
+
+#### Scenario: Design pass goes to the user
+- **WHEN** the newest record of a design loop is `role: review`, `status: done`, `verdict: pass`
+- **THEN** the user is notified and no session is started or messaged
 
 ### Requirement: Messages point to evidence instead of restating it
 Messages sent to an agent SHALL identify the change, the round, the commit to act on, and the absolute path of the report when one exists, and MUST NOT copy or paraphrase the review report's content. A message or prompt asking a reviewer to review a round SHALL also give the loop round, the directory in which to save the report and the handoff writer, and from the second round on the absolute path of the previous review report.
@@ -95,7 +99,7 @@ Before routing, the hook SHALL check that the `HEAD` of the worktree holding the
 - **THEN** the user is notified and the implementer is not asked to continue
 
 ### Requirement: The first review opens the reviewer
-On the first `implement`/`done` record of a loop, the hook SHALL start the reviewer session from the recorded review template, unless an existing reviewer session is recorded, and SHALL record the reviewer in `loop.yaml`. With `worktree: shared` the reviewer works in the implementer's worktree; with `worktree: new` the hook first creates a detached review worktree at the recorded `head`. Later rounds SHALL message the same reviewer.
+On the first `implement`/`done` record, the hook SHALL start the reviewer from the recorded review template unless a reviewer session is recorded, and record it in `loop.yaml`. With `worktree: shared` it works in the implementer's worktree; with `worktree: new` the hook first creates a detached review worktree at `head`. Later rounds SHALL message the same reviewer. In a design loop (`phase: design`) the reviewer always works in the author's checkout.
 
 #### Scenario: Separate review worktree is prepared
 - **WHEN** the review template sets `worktree: new` and the implementer hands over commit X
@@ -105,6 +109,10 @@ On the first `implement`/`done` record of a loop, the hook SHALL start the revie
 - **WHEN** the implementer hands over round 1 and no reviewer is recorded
 - **THEN** one reviewer session is started from the review template and recorded in `loop.yaml`
 - **AND** the next implement handoff is sent to that same session
+
+#### Scenario: Design reviewer shares the author's checkout
+- **WHEN** a design loop opens its reviewer for round 1
+- **THEN** the reviewer session opens in the author's checkout and no review worktree is created
 
 ### Requirement: A separate review worktree is moved to each new handoff
 In a loop with a separate review worktree, before asking the reviewer to review a later implement record, the hook SHALL confirm that the review worktree has no uncommitted non-ignored changes and then check it out detached at the record's `head`. If the review worktree is not clean, the hook SHALL notify the user and MUST NOT move it or message the reviewer.
@@ -118,7 +126,7 @@ In a loop with a separate review worktree, before asking the reviewer to review 
 - **THEN** the user is notified and the review worktree is not moved
 
 ### Requirement: Finish follows the configured trigger
-On a `review`/`pass` record, the hook SHALL start the finish session from the finish template when `finish.trigger` is `auto`, and SHALL only notify the user that the review passed when it is `ask`. The default SHALL be `ask`.
+On a `review`/`pass` record, the hook SHALL start the finish session from the finish template when `finish.trigger` is `auto`, and SHALL only notify the user that the review passed when it is `ask`. The default SHALL be `ask`. This applies to an implementation loop; a design loop (`phase: design`) has no finish trigger.
 
 #### Scenario: Default waits for the user
 - **WHEN** a review passes in a loop with the default finish trigger
