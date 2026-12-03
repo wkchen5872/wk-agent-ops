@@ -96,6 +96,6 @@ Stop hook 觸發 handoff-route
 | 📦 收尾完成 | `finish/done` 交件單 | `NOTIFY_HANDOFF_FINISH` |
 | 🔴 需要你處理 | 迴圈停下等你介入，或發生 Retry | **無開關**（啟用 Telegram 時必定發送） |
 
-- 開關未設定時預設為開啟，可用 `bash scripts/notify/telegram/update.sh types` 調整（關閉開關不影響實際派送邏輯）。
+- 開關未設定時預設為開啟，可用 `python3 scripts/notify/telegram/setup.py update types` 調整（關閉開關不影響實際派送邏輯）。
 - 當 `finish.trigger: ask` 時，審查通過會發送「🔴 需要你處理」提醒你執行 `handoff-finish <change-id>`（即使關閉審查通知仍會收到）。
 - 通知標題會顯示該 Session 的 `Agent Handoff (<tool> / <model> / <effort>)`（手動 `--foreground` 重試則不顯示 Agent 名稱；Pi 角色則從交件單的 `agent` 區塊讀取資訊）。

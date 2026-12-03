@@ -16,7 +16,7 @@ generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:14:00+08:00 }
 
 ```bash
 # 互動式安裝精靈（推薦）
-bash scripts/notify/telegram/install.sh
+python3 scripts/notify/telegram/setup.py install
 
 # 或在 Claude Code 內執行
 /notify-setup

@@ -30,13 +30,13 @@ When invoked without arguments, present an interactive menu. When invoked with a
 
    Wait for the user to choose, then proceed with the selected action.
 
-2. **setup**: Run `bash scripts/notify/telegram/install.sh` in the terminal. Show all output to the user.
+2. **setup**: Run `python3 scripts/notify/telegram/setup.py install` in the terminal. Show all output to the user.
 
-3. **update**: Run `bash scripts/notify/telegram/update.sh` interactively. If the user specified what to update (e.g., "update my token"), pass the argument directly:
-   - token → `bash scripts/notify/telegram/update.sh token`
-   - chat_id → `bash scripts/notify/telegram/update.sh chat_id`
-   - types → `bash scripts/notify/telegram/update.sh types`
-   - fix-hooks → `bash scripts/notify/telegram/update.sh fix-hooks`
+3. **update**: Run `python3 scripts/notify/telegram/setup.py update` interactively. If the user specified what to update (e.g., "update my token"), pass the argument directly:
+   - token → `python3 scripts/notify/telegram/setup.py update token`
+   - chat_id → `python3 scripts/notify/telegram/setup.py update chat_id`
+   - types → `python3 scripts/notify/telegram/setup.py update types`
+   - fix-hooks → `python3 scripts/notify/telegram/setup.py update fix-hooks`
 
 4. **test**: Send a test notification by running:
    ```bash
@@ -45,7 +45,7 @@ When invoked without arguments, present an interactive menu. When invoked with a
    ```
    Then confirm with the user whether they received the message.
 
-5. **status**: Run `bash scripts/notify/telegram/update.sh status` or read `~/.config/ai-notify/config` and display:
+5. **status**: Run `python3 scripts/notify/telegram/setup.py update status` or read `~/.config/ai-notify/config` and display:
    - `TELEGRAM_ENABLED`
    - `TELEGRAM_BOT_TOKEN` — show only the last 4 characters, mask the rest with `****`
    - `TELEGRAM_CHAT_ID`
@@ -54,7 +54,7 @@ When invoked without arguments, present an interactive menu. When invoked with a
 
    If the config file does not exist, tell the user that Telegram Notify is not installed and suggest running `/notify-setup setup`.
 
-6. **uninstall**: Run `bash scripts/notify/telegram/uninstall.sh`. Show all output.
+6. **uninstall**: Run `python3 scripts/notify/telegram/setup.py uninstall`. Show all output.
 
 ## Notes
 

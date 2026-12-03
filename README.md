@@ -32,9 +32,10 @@ bash scripts/handoff/install.sh
 ### 3. Telegram 通知系統（選用）
 
 ```bash
-bash scripts/notify/telegram/install.sh
+python3 scripts/notify/telegram/setup.py install
 ```
 
+- 從此 repo 根目錄執行。安裝需要 Python 3.9 以上與 curl。
 - 在任務完成、等待授權或異常停止時發送通知（支援 Claude Code、Codex、Antigravity、Pi、Copilot CLI）。
 - 詳細說明：[Telegram 快速設定](docs/notify/telegram.md) · [Hooks 總覽](docs/hooks/index.md)
 
@@ -101,7 +102,7 @@ bash /path/to/wk-agent-ops/scripts/skills/install.sh python node
 |---|---|---|
 | `opsx-branch` | 建立或切換 `feature/<change-id>` 分支，並在分支已被其他 Worktree 占用時安全停止 | [Workflow 腳本手冊](scripts/workflow/README.md) |
 | `handoff-*` | `handoff-start`、`handoff-role`、`handoff-doctor`、`handoff-finish`、`handoff-cleanup` 交接迴圈指令集 | [交接迴圈指南](docs/agent-handoff/README.md) |
-| Telegram 通知精靈 | 透過 `install.sh` / `update.sh` / `uninstall.sh` 管理各 AI 工具的完成與等待授權提醒 | [Telegram 設定](docs/notify/telegram.md) · [通知架構](docs/notify/architecture.md) · [Hooks 總覽](docs/hooks/index.md) |
+| Telegram 通知精靈 | 透過 `setup.py` 的 `install`、`update`、`uninstall` 管理各 AI 工具的完成與等待授權提醒 | [Telegram 設定](docs/notify/telegram.md) · [通知架構](docs/notify/architecture.md) · [Hooks 總覽](docs/hooks/index.md) |
 
 ### 專案規範與流程文件
 

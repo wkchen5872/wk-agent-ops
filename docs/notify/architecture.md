@@ -3,7 +3,7 @@ type: Architecture
 title: 通知系統架構與整合原理
 description: AI CLI 通知系統的目錄結構、Hook 事件資料流、各工具實測邊界與 30 秒延遲授權狀態機。
 tags: [notifications, hooks, architecture, codex, antigravity, pi, telegram]
-generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:15:00+08:00 }
+generated: { by: Codex/gpt-6.2-sol, at: "2026-12-03T15:21:57+08:00" }
 sources:
   - id: codex-hooks
     resource: https://developers.openai.com/codex/hooks
@@ -23,7 +23,7 @@ sources:
 
 本文件說明 AI CLI 通知系統的整體架構、Hook 資料流、各 Provider 的實作規則與實測邊界，以及 30 秒延遲授權機制。日常安裝與開關操作請參閱 [Telegram 通知設定與操作手冊](telegram.md)。
 
-**設計原則**：Repo 內僅存放腳本與範本，所有本機狀態（設定檔、部署後的 Hook、CLI 設定註冊）皆僅於執行 `install.sh` / `update.sh` 時建立。
+**設計原則**：Repo 內僅存放腳本與範本，所有本機狀態（設定檔、部署後的 Hook、CLI 設定註冊）皆僅於執行 `setup.py install` 或 `setup.py update` 時建立。
 
 ---
 
@@ -38,15 +38,17 @@ sources:
 ```text
 # Repo 原始碼
 scripts/notify/
-├── lib/               # 共用函式庫：config.sh, registry.sh, settings.sh, runtime.sh, template.sh, authorization.sh
+├── lib/               # 共用函式庫：config.sh, template.sh, authorization.sh
+├── notify_runtime/    # Python 安裝流程、宿主註冊、備份與部署
 ├── codex/             # wait.py（daemon 狀態檢查器）, requirements.txt
 ├── pi/                # ai-notify.ts（Pi 全域 Extension 原始碼）
-├── telegram/          # hook.sh, events.tsv, templates/*.md, install.sh, update.sh, uninstall.sh
+├── telegram/          # setup.py, hook.sh, events.tsv, templates/*.md
 └── README.md          # 維護者 Provider 擴充指南
 
-# 本機部署狀態（由 install.sh / update.sh 建立）
+# 本機部署狀態（由 setup.py install / update 建立）
 ~/.config/ai-notify/
 ├── config             # 權限 600 的 key=value 設定檔
+├── backups/           # 寫入前的宿主設定備份，保留最近 10 次
 ├── hooks/             # telegram-notify.sh, codex-wait.py, events.tsv, templates/
 ├── templates/         # 使用者自訂覆寫範本（永不被腳本修改）
 ├── lib/               # config.sh, template.sh, authorization.sh

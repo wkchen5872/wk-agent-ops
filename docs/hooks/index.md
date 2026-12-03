@@ -34,7 +34,7 @@ Pi 沒有 Stop hook 設定檔；同一個安裝程式會安裝全域 Extension `
 
 ### 3. Telegram 通知系統
 
-`scripts/notify/telegram/install.sh` 部署單一通知 hook，再針對各宿主註冊對應事件（Pi 改由全域 Extension `~/.pi/agent/extensions/ai-notify.ts` 轉送）。所有通知 handler 皆為 fail-soft，絕不批准、拒絕或阻擋 Provider 運作。完整設定見 [Telegram 通知設定與操作手冊](/docs/notify/telegram.md)，事件資料流見 [通知系統架構與整合原理](/docs/notify/architecture.md)。
+`python3 scripts/notify/telegram/setup.py install` 部署單一通知 hook，再針對各宿主註冊對應事件（Pi 改由全域 Extension `~/.pi/agent/extensions/ai-notify.ts` 轉送）。所有通知 handler 皆為 fail-soft，絕不批准、拒絕或阻擋 Provider 運作。完整設定見 [Telegram 通知設定與操作手冊](/docs/notify/telegram.md)，事件資料流見 [通知系統架構與整合原理](/docs/notify/architecture.md)。
 
 ## Ownership 原則
 

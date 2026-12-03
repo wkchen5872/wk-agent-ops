@@ -1,14 +1,14 @@
 ---
 type: Reference
 title: wk-agent-ops Coding Conventions
-description: Conventions for Bash, installers, hooks, workflows, and skill design and testing.
+description: Conventions for Bash, Python, installers, hooks, workflows, and skill design and testing.
 tags: [conventions, bash, hooks, installers, skills]
-generated: { by: codex/GPT-6, at: 2026-12-03T06:29:16+08:00 }
+generated: { by: Codex/gpt-6.2-sol, at: "2026-12-03T15:21:57+08:00" }
 ---
 
 # 📝 wk-agent-ops Coding Conventions
 
-These conventions apply to this repository's Bash scripts, installers, hooks, workflows, and skills.
+These conventions apply to this repository's Bash and Python code, installers, hooks, workflows, and skills.
 
 ---
 
@@ -181,9 +181,9 @@ Background and the measurements behind this rule: Issue #25.
 
 ---
 
-## 8. Python (handoff runtime)
+## 8. Python
 
-The handoff runtime in `scripts/handoff/handoff_runtime/` is Python. These rules apply to it and its tests.
+These rules apply to `scripts/handoff/handoff_runtime/`, `scripts/notify/notify_runtime/`, and their tests.
 
 - **Python 3.9 or later.** 3.9.6 is the `python3` that macOS Command Line Tools ships. Use only what 3.9 has:
   start each module with `from __future__ import annotations`; `dataclasses`, `enum`, `typing.Protocol`,
@@ -191,10 +191,13 @@ The handoff runtime in `scripts/handoff/handoff_runtime/` is Python. These rules
 - **Standard library only.** No `pip install`, no third-party packages.
 - **Run it with `python3 -I -B`.** `-I` keeps the working directory, user site-packages and `PYTHON*` variables
   out of imports; `-B` writes no `__pycache__`. The caller puts the runtime directory on `sys.path` itself.
-  The `unit` test section runs the same way.
-- **Errors are `HandoffError`.** Raise it with the message the user sees; `cli.main` prints
-  `handoff-<cmd>: <message>` on stderr and exits 1. Messages ported from bash keep their exact text.
+  The handoff `unit` section and notify Python tests run the same way. The user-facing
+  `scripts/notify/telegram/setup.py` entrypoint checks the Python version before importing its package,
+  disables bytecode writes, and accepts `python3 .../setup.py` directly.
+- **Use the package's error type.** Notify uses `NotifyError` with messages handled at `setup.py`'s CLI boundary.
+  Handoff's `cli.main` prints `HandoffError` messages as `handoff-<cmd>: <message>` on stderr and exits 1. Messages ported from bash keep their exact text.
 - **External CLIs only through `proc.run`.** Tests replace a CLI with a fake on `PATH`; no other injection.
 - **Dependencies point down only:** `cli` → `commands/` → `route`, `worktree`, `checks`, `prompts`, `hosts/`,
   `harness`/`pi` → `model` → `kvfile`, with `proc`, `git` and `notify` at the bottom. `model`, `kvfile`, `route`
-  and `prompts` import no `proc`, `git` or host; hosts and harnesses import no `commands`.
+  and `prompts` import no `proc`, `git` or host; hosts and harnesses import no `commands`. Notify's CLI calls
+  menu, host, deployment, and Telegram modules, which use config, JSON file handling, or `proc` below them.

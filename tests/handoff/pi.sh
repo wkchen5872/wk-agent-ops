@@ -217,7 +217,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   proute "$LD"; rm -f "$FAKE_XIRP_DIR/msg-fail"
   (cd "$LD" && HOME="$PI_HOME" PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 "$ROUTE" --foreground </dev/null)
   [[ "$(kinds)" == "attention implement" && "$(jl | tail -1 | jq -r .agent)" == "Pi / openai-codex/gpt-6.2-sol / high / 訂閱" ]]; check "a manual foreground retry still shows the Pi agent from the record" || printf '       %s\n' "($(kinds); $(jl | tail -1))"
-  PH="$tmp/pi-home-notify"; HOME="$PH" bash -c 'source "$1"; deploy_notify_files' _ "$ROOT/scripts/notify/lib/runtime.sh" >/dev/null 2>&1
+  PH="$tmp/pi-home-notify"
+  HOME="$PH" python3 -I -B -c 'import sys; sys.path.insert(0, sys.argv[1]); from notify_runtime.deploy import deploy_notify_files; deploy_notify_files()' \
+    "$ROOT/scripts/notify" >/dev/null 2>&1
   HOME="$PH" bash "$ROOT/scripts/handoff/install.sh" >/dev/null 2>&1
   pi_loop; pi_rec "$LD" "${PIENV[@]}"
   dry="$(cd "$LD" && env -u HANDOFF_NOTIFY HOME="$PH" TELEGRAM_DRY_RUN=true PATH="$FAKES:$PATH" HANDOFF_CREATE_WAIT=2 CHIRP_SESSION_ID=chirp-1 "$PH/.config/wk-workflow/handoff/handoff-route" --foreground </dev/null 2>/dev/null)"

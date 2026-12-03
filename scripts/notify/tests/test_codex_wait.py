@@ -745,8 +745,8 @@ class CodexWaitTests(unittest.TestCase):
 
     def test_status_probe_does_not_claim_live_acceptance(self):
         self.scenario([snapshot()])
-        result = subprocess.run(["bash", str(ROOT / "telegram/update.sh"), "status"],
-                                text=True, capture_output=True, env=self.env, timeout=5)
+        result = subprocess.run([sys.executable, str(ROOT / "telegram/setup.py"), "update", "status"],
+                                text=True, capture_output=True, env=self.env, cwd=self.home, timeout=5)
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIn("daemon：唯讀連線可用", result.stdout)
         self.assertIn("本機端到端驗收：尚未記錄", result.stdout)

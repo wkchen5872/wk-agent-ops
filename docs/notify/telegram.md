@@ -3,7 +3,7 @@ type: Playbook
 title: Telegram 通知設定與操作手冊
 description: 在 Claude Code、Codex、Antigravity CLI、Pi 與 Copilot CLI 安裝、設定與排查 Telegram 通知。
 tags: [telegram, notifications, hooks, codex, antigravity, pi]
-generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:15:00+08:00 }
+generated: { by: Codex/gpt-6.2-sol, at: "2026-12-03T16:20:56+08:00" }
 ---
 
 # Telegram 通知設定與操作手冊
@@ -16,6 +16,8 @@ generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:15:00+08:00 }
 
 ## 1. 快速安裝
 
+在此 repo 根目錄操作。安裝、更新和移除需要 Python 3.9 以上，無需 jq。安裝精靈使用 curl 驗證 Telegram 連線。選單第 7 項和直接執行 `test.sh` 的離線測試仍需要 jq。
+
 ### 方式 A：在 Claude Code 內執行（推薦）
 
 ```text
@@ -27,7 +29,7 @@ generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:15:00+08:00 }
 ### 方式 B：手動執行安裝精靈
 
 ```bash
-bash scripts/notify/telegram/install.sh
+python3 scripts/notify/telegram/setup.py install
 ```
 
 安裝精靈會依序引導：
@@ -36,6 +38,8 @@ bash scripts/notify/telegram/install.sh
 3. 在繁體中文分組選單選擇通知類型，確認摘要後寫入 `~/.config/ai-notify/config`（`chmod 600`）。
 4. 部署共用腳本與 Hook，並為偵測到的 Claude Code、Codex、Antigravity、Pi（已開啟的 Pi 須執行 `/reload`）註冊通知；Copilot CLI（`.github/hooks/hooks.json`）由你決定是否選裝。
 5. 發送測試通知確認端到端連線正常。
+
+流程結束時，摘要分別列出已完成與已跳過的工具設定。無效 JSON 或結構不符的設定檔會保留原樣。既有設定有變更時，先備份至 `~/.config/ai-notify/backups/`，保留最近 10 次備份。備份或寫入失敗時，該檔案也會列為跳過。
 
 <details>
 <summary>展開查看安裝後產生的檔案與 Hook 位置</summary>
@@ -65,7 +69,7 @@ Codex 的指令 Hook 須同時滿足三個獨立狀態才會執行：
 2. **Trusted**：在 Codex `/hooks` 面板中每個定義顯示 `Trust: Trusted`。
 3. **Enabled**：每個 `Hook 1` 核取方塊為 `[x]`（未勾選 `[ ]` 時即使已信任也不會執行）。
 
-安裝或執行 `update.sh fix-hooks` 後，請**開啟新的 Codex Session**，輸入 `/hooks` 確認以下四個預設名稱皆已信任並勾選：
+安裝或執行 `setup.py update fix-hooks` 後，請**開啟新的 Codex Session**，輸入 `/hooks` 確認以下四個預設名稱皆已信任並勾選：
 
 | 事件 | `/hooks` 顯示名稱（`statusMessage`） |
 |---|---|
@@ -74,7 +78,7 @@ Codex 的指令 Hook 須同時滿足三個獨立狀態才會執行：
 | question `PreToolUse` | `Telegram 同步問題等待檢查` |
 | async-question `PostToolUse` | `Telegram 非同步問題通知` |
 
-> `bash scripts/notify/telegram/update.sh status` 只能檢查設定是否寫入，無法從外部讀取 Codex 的信任與勾選狀態。
+> `python3 scripts/notify/telegram/setup.py update status` 只能檢查設定是否寫入，無法從外部讀取 Codex 的信任與勾選狀態。
 
 ---
 
@@ -83,7 +87,7 @@ Codex 的指令 Hook 須同時滿足三個獨立狀態才會執行：
 執行以下命令開啟互動式分組選單（`h` 看說明、`s` 顯示摘要儲存、`q` 放棄）：
 
 ```bash
-bash scripts/notify/telegram/update.sh types
+python3 scripts/notify/telegram/setup.py update types
 ```
 
 ### 四大核心分類開關
@@ -138,15 +142,17 @@ bash scripts/notify/telegram/update.sh types
 ### 更新設定與腳本
 
 ```bash
-bash scripts/notify/telegram/update.sh              # 互動式更新選單
-bash scripts/notify/telegram/update.sh status       # 檢查各工具註冊、延遲秒數、範本與 daemon 狀態
-bash scripts/notify/telegram/update.sh types        # 調整通知分類開關
-bash scripts/notify/telegram/update.sh token        # 更換 Bot Token
-bash scripts/notify/telegram/update.sh chat_id      # 更換 Chat ID
-bash scripts/notify/telegram/update.sh notify_level # 切換 all / attention_required
-bash scripts/notify/telegram/update.sh fix-hooks    # 重新部署並修復各工具 hooks
-bash scripts/notify/telegram/update.sh copilot-hooks# 補充註冊專案層級 Copilot hooks
+python3 scripts/notify/telegram/setup.py update              # 互動式更新選單
+python3 scripts/notify/telegram/setup.py update status       # 檢查各工具註冊、延遲秒數、範本與 daemon 狀態
+python3 scripts/notify/telegram/setup.py update types        # 調整通知分類開關
+python3 scripts/notify/telegram/setup.py update token        # 更換 Bot Token
+python3 scripts/notify/telegram/setup.py update chat_id      # 更換 Chat ID
+python3 scripts/notify/telegram/setup.py update notify_level # 切換 all / attention_required
+python3 scripts/notify/telegram/setup.py update fix-hooks    # 重新部署並修復各工具 hooks
+python3 scripts/notify/telegram/setup.py update copilot-hooks # 補充註冊專案層級 Copilot hooks
 ```
+
+一般修復只重建現有的 Copilot 通知項目。要在新專案啟用 Copilot 通知，請執行 `python3 scripts/notify/telegram/setup.py update copilot-hooks`。
 
 ### 執行測試
 
@@ -162,20 +168,20 @@ TELEGRAM_DRY_RUN=true bash scripts/notify/telegram/hook.sh stop "Claude Code"
 ### 移除與回退
 
 ```bash
-bash scripts/notify/telegram/uninstall.sh
+python3 scripts/notify/telegram/setup.py uninstall
 # 或在 Claude Code 內執行：/notify-setup → uninstall
 ```
 
-`uninstall.sh` 會移除本工具註冊的各 CLI hooks、Pi extension、Codex 檢查器與專用 venv、`TELEGRAM_*` 設定與內建範本；**保留** `~/.config/ai-notify/templates/` 下的使用者自訂範本與無關設定，Copilot 專案設定則於確認後移除。若須回退至支援 `attention_required` 之前的舊版，請先將 `~/.config/ai-notify/config` 中的 `NOTIFY_LEVEL` 改回 `notify_only`。
+`setup.py uninstall` 會移除本工具註冊的各 CLI hooks、Pi extension、Codex 檢查器與專用 venv、`TELEGRAM_*` 設定與內建範本；**保留** `~/.config/ai-notify/templates/` 下的使用者自訂範本與無關設定，Copilot 專案設定於確認後移除。確認卸載後，移除程式先以原子寫入清除舊 Telegram 設定並停用通知。寫入失敗時會停止卸載。後續若仍有通知項目、無法確認設定內容，或清理失敗，程式會列出待處理項目，並繼續其他可執行的清理。停用設定保留到完整卸載並確認 hook 已移除。處理問題後重跑同一指令即可完成。若須回退至支援 `attention_required` 之前的舊版，請先將 `~/.config/ai-notify/config` 中的 `NOTIFY_LEVEL` 改回 `notify_only`。
 
 ---
 
 ## 6. 常見問題排錯（Troubleshooting）
 
 - **完全沒收到通知**：
-  1. 執行 `bash scripts/notify/telegram/update.sh status` 確認工具註冊狀態。
-  2. 檢查 `~/.config/ai-notify/config` 中 `TELEGRAM_ENABLED=true`，並用 `update.sh types` 確認分類開關。
+  1. 執行 `python3 scripts/notify/telegram/setup.py update status` 確認工具註冊狀態。
+  2. 檢查 `~/.config/ai-notify/config` 中 `TELEGRAM_ENABLED=true`，並用 `setup.py update types` 確認分類開關。
   3. 開啟發送紀錄：在 `config` 加入 `NOTIFY_DELIVERY_LOG=true`（記錄於 `~/.config/ai-notify/state/deliveries.log`，僅含時間、事件、狀態與 `message_id`，最多保留 500 行，不含內文與憑證）。若無新行代表開關或註冊未觸發；若 `ok=false` 代表 Telegram API 拒絕或網路失敗（可用 `curl https://api.telegram.org/bot<TOKEN>/getMe` 驗證 Token）。
-- **Claude Code 沒觸發**：檢查 `~/.claude/settings.json` 是否包含 `Stop` 與 `Notification` hook；缺少時重跑 `bash scripts/notify/telegram/install.sh`。
+- **Claude Code 沒觸發**：檢查 `~/.claude/settings.json` 是否包含 `Stop` 與 `Notification` hook；缺少時重跑 `python3 scripts/notify/telegram/setup.py install`。
 - **Codex 已顯示 `registered` 但沒通知**：開啟新 Codex Session，進 `/hooks` 確認四個通知項目皆為 `Trust: Trusted` 且 `[x] Hook 1` 已勾選。
-- **Antigravity 完成有通知，但授權等待沒通知**：執行 `update.sh fix-hooks` 後看 `status`。若顯示 `Antigravity approval: unavailable (statusLine conflict)`，代表 `~/.gemini/antigravity-cli/settings.json` 已有其他自訂 `statusLine.command`，安裝程式不會覆寫既有設定，請自行決定保留哪一個。
+- **Antigravity 完成有通知，但授權等待沒通知**：執行 `setup.py update fix-hooks` 後看 `status`。若顯示 `Antigravity approval: unavailable (statusLine conflict)`，代表 `~/.gemini/antigravity-cli/settings.json` 已有其他自訂 `statusLine.command`，安裝程式不會覆寫既有設定，請自行決定保留哪一個。
