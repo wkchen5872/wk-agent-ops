@@ -38,20 +38,20 @@ sources:
 ```text
 # Repo 原始碼
 scripts/notify/
-├── lib/               # 共用函式庫：config.sh, template.sh, authorization.sh
-├── notify_runtime/    # Python 安裝流程、宿主註冊、備份與部署
-├── codex/             # wait.py（daemon 狀態檢查器）, requirements.txt
+├── notify_runtime/    # Python 安裝流程、宿主註冊、備份與部署，以及 hook 本體與 Codex 檢查器
+├── codex/             # wait.py（檢查器入口）, requirements.txt
 ├── pi/                # ai-notify.ts（Pi 全域 Extension 原始碼）
-├── telegram/          # setup.py, hook.sh, events.tsv, templates/*.md
+├── telegram/          # setup.py, hook.py（hook 入口）, forwarder.sh, events.tsv, templates/*.md
 └── README.md          # 維護者 Provider 擴充指南
 
 # 本機部署狀態（由 setup.py install / update 建立）
 ~/.config/ai-notify/
 ├── config             # 權限 600 的 key=value 設定檔
 ├── backups/           # 寫入前的宿主設定備份，保留最近 10 次
-├── hooks/             # telegram-notify.sh, codex-wait.py, events.tsv, templates/
+├── hooks/             # telegram-notify.py, notify_runtime/, telegram-notify.sh（過渡期轉呼叫）,
+│                      # codex-wait.py, events.tsv, templates/
 ├── templates/         # 使用者自訂覆寫範本（永不被腳本修改）
-├── lib/               # config.sh, template.sh, authorization.sh
+├── lib/               # 舊版 Bash hook 的函式庫；新部署不再寫入，uninstall 時移除
 ├── runtime/codex-wait/# 選用的獨立 Python venv（僅在啟用 Codex 檢查時建立）
 └── state/             # codex-*.{lock,json,model.json}, *.pending[.lock/], deliveries.log
 ```
@@ -66,12 +66,12 @@ scripts/notify/
 AI CLI 觸發事件（Stop / Notification / PermissionRequest / statusLine / Pi extension / sessionEnd）
         │
         ▼
-bash ~/.config/ai-notify/hooks/telegram-notify.sh <event-type> [tool-name]
-  (透過 stdin 傳入 JSON payload)
+python3 ~/.config/ai-notify/hooks/telegram-notify.py <event-type> [tool-name]
+  (透過 stdin 傳入 JSON payload；只用 Python 標準函式庫，不需要 jq)
         │
         ├─ 載入 ~/.config/ai-notify/config（設定檔為 chmod 600）
         ├─ 解析 TOOL_NAME（$2 參數）、PROJECT_DIR（cwd / workspace）與 SESSION_LABEL
-        ├─ 依 Provider 處理特殊前置（Antigravity statusLine 狀態、Codex wait.py 檢查等）
+        ├─ 依 Provider 處理特殊前置（Antigravity statusLine 狀態、啟動 Codex 檢查器 codex-wait.py 等）
         ├─ 查表 events.tsv 分類：completion / authorization / user_input / failure / handoff:*
         ├─ 套用分類開關（新鍵環境變數 → 舊鍵環境變數 → 新鍵設定檔 → 舊鍵設定檔 → 預設值）
         ├─ 若為授權事件：寫入等待標記並啟動背景延遲檢查（見 §4）
@@ -118,6 +118,7 @@ bash ~/.config/ai-notify/hooks/telegram-notify.sh <event-type> [tool-name]
 
 ### Agent Handoff（交接迴圈）
 - `scripts/handoff/handoff-route` 透過 `telegram-notify.sh` 檔案內的 `# ai-notify-capability: handoff-events` 標記確認支援後，傳入結構化 `handoff` 事件（`implement`、`review`、`finish`、`attention`）。其中 `attention`（「需要你處理」）為安全保護錨點，**不可關閉**。
+- **過渡期轉呼叫**：部署的 `telegram-notify.sh` 只剩轉呼叫，保留上述標記，以 `exec python3 telegram-notify.py "$@"` 原樣傳遞參數、stdin、輸出與 exit code。舊版 handoff runtime 照舊執行 `bash ~/.config/ai-notify/hooks/telegram-notify.sh handoff`，結果與直接呼叫 `.py` 相同。後續 change 讓 handoff runtime 直接呼叫 `.py` 後，才移除這個轉呼叫。
 
 ---
 

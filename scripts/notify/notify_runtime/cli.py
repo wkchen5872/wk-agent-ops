@@ -32,7 +32,7 @@ class Setup:
     def __init__(self, root: Path):
         self.root = root
         self.config = Config(root / "config")
-        self.hook = root / "hooks/telegram-notify.sh"
+        self.hook = root / deploy.PYTHON_HOOK
         self.settings = {}
 
     @property
@@ -206,7 +206,8 @@ Current level: {self.level}""")
         print("Codex 新 hook 需在 /hooks 信任並啟用；可用 status 查看支援狀態。")
 
     def require_hook(self) -> None:
-        if not self.hook.is_file():
+        # A deployment from before the Python hook has only telegram-notify.sh; deploying upgrades it.
+        if not (self.hook.is_file() or (self.root / deploy.SHELL_HOOK).is_file()):
             print(f"ERROR: Deployed hook not found at {self.hook}")
             print(f"Please run {SETUP} install first.")
             raise SystemExit(1)
@@ -225,6 +226,8 @@ Current level: {self.level}""")
     def register_copilot(self) -> None:
         print("\n── Register Copilot CLI Hooks ──\n")
         self.require_hook()
+        # Deploy first, so the command written runs even on a machine with only the Bash hook.
+        deploy.deploy_notify_files(self.root)
         result = hosts.register_hook_copilot(self.hook)
         hosts.print_summary([result])
         if result.status == "completed":
@@ -302,18 +305,14 @@ Telegram 連線設定
         print("✓ 已寫入 TELEGRAM_ENABLED=false，停用通知 hook。")
 
     def _remove_deployed_hook(self) -> None:
-        for directory in (self.hook.parent / "templates", self.root / "lib"):
-            if directory.is_symlink():
-                directory.unlink()
-            elif directory.exists():
-                shutil.rmtree(directory)
-        (self.hook.parent / "events.tsv").unlink(missing_ok=True)
-        try:
-            self.hook.unlink()
-        except FileNotFoundError:
-            print("  (Hook file not found — already removed)")
-        else:
-            print(f"✓ Removed {self.hook}")
+        existed = any((self.root / name).exists() for name in (deploy.PYTHON_HOOK, deploy.SHELL_HOOK))
+        for name in deploy.ALL_DEPLOYED:
+            path = self.root / name
+            if path.is_dir() and not path.is_symlink():
+                shutil.rmtree(path)
+            else:
+                path.unlink(missing_ok=True)
+        print(f"✓ Removed {self.hook}" if existed else "  (Hook file not found — already removed)")
 
     def _unregister_copilot(self) -> hosts.HostResult | None:
         try:
@@ -333,13 +332,12 @@ Telegram 連線設定
         return hosts.skipped_copilot()
 
     def _clear_uninstall_flag(self) -> None:
-        try:
-            self.hook.lstat()
-        except FileNotFoundError:
-            self.config.remove_prefix("TELEGRAM_")
-            print(f"✓ Removed TELEGRAM_* keys from {self.config.path}")
-            return
-        raise NotifyError(f"Deployed hook still present: {self.hook}")
+        for name in deploy.ALL_DEPLOYED:
+            path = self.root / name
+            if path.exists() or path.is_symlink():
+                raise NotifyError(f"Deployed file still present: {path}")
+        self.config.remove_prefix("TELEGRAM_")
+        print(f"✓ Removed TELEGRAM_* keys from {self.config.path}")
 
     def uninstall(self) -> int:
         print(f"""
@@ -392,7 +390,7 @@ This will:
         attempt("Antigravity notification state", hosts.clear_antigravity_notify_state,
                 success="✓ Removed Antigravity notification state")
         codex = f"Codex notification runtime ({self.root / deploy.RUNTIME})"
-        if attempt(codex, lambda: deploy.remove_codex_notify_runtime(self.root)) is False:
+        if attempt(codex, lambda: deploy.remove_codex_notify_runtime(self.root, remove_files=False)) is False:
             incomplete.append((codex, "檢查器尚未停止"))
 
         if not remaining and not incomplete:

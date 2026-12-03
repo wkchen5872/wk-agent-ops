@@ -16,6 +16,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   notify_variant() {
     local hooks="$1/.config/ai-notify/hooks"
     cp "$OLD_HOOK" "$hooks/telegram-notify.sh"
+    # The old hook sources ../lib, which the Python deployment no longer installs.
+    mkdir -p "$1/.config/ai-notify/lib" && cp "$ROOT/tests/fixtures/notify/lib/"*.sh "$1/.config/ai-notify/lib/"
     if [[ "$2" == old ]]; then
       grep -v '^handoff' "$hooks/events.tsv" > "$hooks/events.tsv.tmp" && mv "$hooks/events.tsv.tmp" "$hooks/events.tsv"
       rm -f "$hooks"/templates/handoff-*.md

@@ -23,10 +23,10 @@ generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:36:00+08:00 }
 |---|---|---|---|
 | OpenSpec 分支相容 | `PostToolUse` | `Bash` | `~/.config/wk-workflow/hooks/openspec-branch-creator.sh` |
 | Handoff 交接派送 | `Stop` | 無 | `~/.config/wk-workflow/handoff/handoff-route` |
-| Telegram 完成通知 | `Stop` | 無 | `~/.config/ai-notify/hooks/telegram-notify.sh` |
-| Telegram 操作確認與檢查 | `PermissionRequest` | 無 | `~/.config/ai-notify/hooks/telegram-notify.sh` |
-| Telegram 同步問題檢查 | `PreToolUse` | `^(request_user_input\|request_user_input_async)$` | `~/.config/ai-notify/hooks/telegram-notify.sh` |
-| Telegram 非同步問題通知 | `PostToolUse` | `^request_user_input_async$` | `~/.config/ai-notify/hooks/telegram-notify.sh` |
+| Telegram 完成通知 | `Stop` | 無 | `python3 ~/.config/ai-notify/hooks/telegram-notify.py` |
+| Telegram 操作確認與檢查 | `PermissionRequest` | 無 | `python3 ~/.config/ai-notify/hooks/telegram-notify.py` |
+| Telegram 同步問題檢查 | `PreToolUse` | `^(request_user_input\|request_user_input_async)$` | `python3 ~/.config/ai-notify/hooks/telegram-notify.py` |
+| Telegram 非同步問題通知 | `PostToolUse` | `^request_user_input_async$` | `python3 ~/.config/ai-notify/hooks/telegram-notify.py` |
 
 - **OpenSpec hook**：正規化 Codex payload、忽略失敗的 tool execution，並交由 `opsx-branch` 處理；正式流程仍以 Agent-mediated branch guard 為主。
 - **Handoff hook**：於輪次結束時判定交接狀態。Codex 角色可在 `.agent-handoff/roles.yaml` 選用 `profile: handoff-net`（由 `scripts/handoff/install.sh` 缺少時建立 `~/.codex/handoff-net.config.toml`）。

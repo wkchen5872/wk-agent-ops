@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from notify_runtime import hosts, jsonfile
 
 
-class HostsTest(unittest.TestCase):
+class HostsFixture(unittest.TestCase):
     def setUp(self):
         scratch = tempfile.TemporaryDirectory()
         self.addCleanup(scratch.cleanup)
@@ -44,6 +44,8 @@ class HostsTest(unittest.TestCase):
         path.write_bytes(data)
         return path
 
+
+class HostsTest(HostsFixture):
     def test_invalid_claude_skipped_and_codex_registers(self):
         original = b'{"incomplete":'
         claude = self.write(".claude/settings.json", original)
@@ -155,3 +157,99 @@ class HostsTest(unittest.TestCase):
         self.assertEqual(claude.read_bytes(), before)
         self.assertFalse(self.backups.exists())
         self.assertIn("Claude Code", self.stdout.getvalue().rsplit("已完成", 1)[1])
+
+
+class UpgradeTest(HostsFixture):
+    """Python-form commands, and upgrading entries written in the previous bash form."""
+
+    def setUp(self):
+        super().setUp()
+        self.hook = self.home / ".config/ai-notify/hooks/telegram-notify.py"
+        self.shell = self.hook.with_name("telegram-notify.sh")
+        (self.home / ".codex").mkdir()
+        (self.home / ".gemini/antigravity-cli").mkdir(parents=True)
+
+    def new(self, event, tool):
+        return f'python3 "{self.hook}" {event} "{tool}"'
+
+    def old(self, event, tool):
+        return f'bash "{self.shell}" {event} "{tool}"'
+
+    def commands(self, name):
+        data = json.loads((self.home / name).read_text())
+        return [command for item in hosts._objects(data)
+                for command in (item.get("command"), item.get("bash")) if isinstance(command, str)]
+
+    def codex_stop(self, name):
+        return {"hooks": {"Stop": [{"hooks": [
+            {"type": "command", "command": self.old("codex-stop", "Codex"), "timeout": 5, "statusMessage": name}]}]}}
+
+    def handlers(self, event="Stop"):
+        data = json.loads((self.home / ".codex/hooks.json").read_text())
+        return [handler for group in data["hooks"][event] for handler in group["hooks"]]
+
+    def test_fresh_registration_writes_only_the_python_form(self):
+        hosts.register_hook(self.hook)
+        commands = self.commands(".claude/settings.json") + self.commands(".codex/hooks.json")
+        self.assertIn(self.new("stop", "Claude Code"), commands)
+        self.assertIn(self.new("codex-permission", "Codex"), commands)
+        self.assertTrue(all(command.startswith("python3 ") for command in commands))
+        statusline = json.loads((self.home / ".gemini/antigravity-cli/settings.json").read_text())["statusLine"]
+        self.assertEqual(self.new("antigravity-statusline", "Antigravity CLI"), statusline["command"])
+
+    def test_install_upgrades_in_place_and_keeps_a_custom_codex_name(self):
+        self.write(".codex/hooks.json", json.dumps(self.codex_stop("我的完成提醒")).encode())
+        hosts.register_hook(self.hook)
+        handler, = self.handlers()
+        self.assertEqual({"type": "command", "command": self.new("codex-stop", "Codex"), "timeout": 5,
+                          "statusMessage": "我的完成提醒"}, handler)
+
+    def test_install_fills_a_blank_codex_name(self):
+        self.write(".codex/hooks.json", json.dumps(self.codex_stop("")).encode())
+        hosts.register_hook(self.hook)
+        handler, = self.handlers()
+        self.assertEqual((self.new("codex-stop", "Codex"), "Telegram 完成通知"),
+                         (handler["command"], handler["statusMessage"]))
+
+    def test_repair_rebuilds_with_the_default_name(self):
+        self.write(".codex/hooks.json", json.dumps(self.codex_stop("我的完成提醒")).encode())
+        hosts.register_hook(self.hook, repair=True)
+        handler, = self.handlers()
+        self.assertEqual((self.new("codex-stop", "Codex"), "Telegram 完成通知"),
+                         (handler["command"], handler["statusMessage"]))
+
+    def test_previous_antigravity_status_line_is_replaced(self):
+        self.write(".gemini/antigravity-cli/settings.json", json.dumps({"statusLine": {
+            "type": "command", "command": self.old("antigravity-statusline", "Antigravity CLI"), "padding": 1}}).encode())
+        result = hosts.register_hook_antigravity_statusline(self.hook)
+        self.assertEqual("completed", result.status)
+        statusline = json.loads((self.home / ".gemini/antigravity-cli/settings.json").read_text())["statusLine"]
+        self.assertEqual({"type": "command", "command": self.new("antigravity-statusline", "Antigravity CLI"),
+                          "padding": 1}, statusline)
+
+    def test_previous_copilot_command_is_rewritten(self):
+        foreign = {"type": "command", "bash": "echo third-party"}
+        self.write("repo/.github/hooks/hooks.json", json.dumps({"version": 1, "hooks": {
+            "sessionEnd": [foreign, {"type": "command", "bash": self.old("sessionEnd", "Copilot CLI")}]}}).encode())
+        hosts.register_hook_copilot(self.hook)
+        data = json.loads(self.copilot.read_text())
+        self.assertEqual([foreign, {"type": "command", "bash": self.new("sessionEnd", "Copilot CLI")}],
+                         data["hooks"]["sessionEnd"])
+        self.assertEqual([{"type": "command", "bash": self.new("userPromptSubmitted", "Copilot CLI")}],
+                         data["hooks"]["userPromptSubmitted"])
+
+    def test_status_and_uninstall_recognize_both_forms(self):
+        self.write(".claude/settings.json", json.dumps({"hooks": {"Stop": [{"hooks": [
+            {"type": "command", "command": self.old("stop", "Claude Code")}]}]}}).encode())
+        self.write(".codex/hooks.json", json.dumps({"hooks": {
+            "Stop": [{"hooks": [{"type": "command", "command": self.new("codex-stop", "Codex")}]}],
+            "PermissionRequest": [{"hooks": [{"type": "command", "command": self.new("codex-permission", "Codex")}]}],
+        }}).encode())
+        hosts.show_hook_status(self.hook)
+        status = self.stdout.getvalue()
+        self.assertIn("Claude Code: registered", status)
+        self.assertIn("Codex: registered", status)
+        self.assertEqual(2, len(hosts.remaining_hosts(self.hook)))
+        hosts.unregister_hook(self.hook)
+        self.assertEqual([], self.commands(".claude/settings.json") + self.commands(".codex/hooks.json"))
+        self.assertEqual([], hosts.remaining_hosts(self.hook))

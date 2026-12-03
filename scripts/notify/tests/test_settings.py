@@ -7,9 +7,11 @@ import sys
 import tempfile
 import unittest
 
+import hookimpl
+
 
 ROOT = Path(__file__).resolve().parents[1]
-HOOK = ROOT / "telegram/hook.sh"
+HOOK = hookimpl.source_hook()
 SETUP = ROOT / "telegram/setup.py"
 
 
@@ -29,7 +31,7 @@ class SettingsTests(unittest.TestCase):
 
     def hook(self, event, settings="", payload=None, **env):
         self.config.write_text(self.base + settings)
-        return subprocess.run(["bash", str(HOOK), event, "Codex"],
+        return subprocess.run([*hookimpl.command(HOOK), event, "Codex"],
                               input=json.dumps(payload or {}), text=True, capture_output=True,
                               env={**self.env, **env}, timeout=5)
 
@@ -161,7 +163,7 @@ class SettingsTests(unittest.TestCase):
         # Both categories end up on, which would install the Codex runtime over the network.
         binary = self.home / "bin"
         binary.mkdir()
-        (binary / "python3").write_text("#!/bin/sh\nexit 1\n")
+        (binary / "python3").write_text(f'#!/bin/sh\n[ "$1 $2" = "-m venv" ] && exit 1\nexec {sys.executable} "$@"\n')
         (binary / "python3").chmod(0o755)
         self.env["PATH"] = str(binary) + os.pathsep + self.env["PATH"]
         result = self.update("s\ny\n")
@@ -214,7 +216,7 @@ class SettingsTests(unittest.TestCase):
         result = self.update("", "fix-hooks")
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertTrue((deployed.parent / "codex-wait.py").is_file())
-        self.assertTrue((self.config.parent / "lib/config.sh").is_file())
+        self.assertTrue((deployed.parent / "notify_runtime/config.py").is_file())
         self.assertFalse((self.home / "Library/LaunchAgents").exists())
         self.assertFalse((self.config.parent / "runtime").exists())
 
@@ -292,7 +294,8 @@ for operation in sys.argv[2:]:
         binary = self.home / "bin"
         binary.mkdir()
         python = binary / "python3"
-        python.write_text('#!/bin/sh\nexit 1\n')
+        # Only the venv fails; the deployed hook itself runs on python3.
+        python.write_text(f'#!/bin/sh\n[ "$1 $2" = "-m venv" ] && exit 1\nexec {sys.executable} "$@"\n')
         python.chmod(0o755)
         self.env["PATH"] = str(binary) + os.pathsep + self.env["PATH"]
         self.config.write_text(self.base + "NOTIFY_AUTHORIZATION=false\nNOTIFY_USER_INPUT=false\n")

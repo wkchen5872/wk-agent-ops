@@ -1,0 +1,57 @@
+# Tasks
+
+範圍依 Work Item D-008：只處理常見情境，失敗時回報清楚、由使用者人工處理。
+
+每個 task 依 `docs/agent-protocol.md` §4 與 design D10 執行：
+
+- **基準**：任何 task 結束時，`NOTIFY_HOOK_IMPL=bash`（task 5.2 前的預設值）的完整 `T-SH`、`T-PY` 都通過。
+- **保留下來的行為**：同一組斷言先以 Bash 通過，再以 Python 通過；task 3.5 是整套等價檢查點。找不到 Python 模組或函式的失敗是接線問題，不記為 Red。
+- **新增或改變的行為**：測試先在舊實作上因目標行為失敗，記錄指令、案例名稱與失敗原因，再實作到通過。
+
+測試指令縮寫：
+
+- `T-SH`：`bash scripts/notify/telegram/test.sh`
+- `T-SH2`：`NOTIFY_HOOK_IMPL=bash bash scripts/notify/telegram/test.sh` 與 `NOTIFY_HOOK_IMPL=python bash scripts/notify/telegram/test.sh`
+- `T-PY`：`python3 -I -B -m unittest discover -s scripts/notify/tests -v`
+- `T-HO`：`bash tests/test_agent_handoff.sh mixed`、`notify`、`pi`
+
+## 1. 前置與測試切換
+
+- [x] 1.1 確認 spec delta 與目前主 spec 一致：「Idempotent hook 註冊」的指令形式情境已改為 python 形式，Codex 名稱等其他宿主條文沒有與新形式衝突的描述；確認 design 引用的 `config.Config`、`VALUE_KEYS`、`BASH_READ`、`hosts._command`、`hosts._prefixes`、`deploy.deploy_notify_files`、`telegram._call` 與實際程式相符。測試要求：`openspec validate port-notify-hook-to-python --strict` 通過。
+- [x] 1.2 在 `test.sh` 與 `scripts/notify/tests/` 加入 `NOTIFY_HOOK_IMPL`（`bash`／`python`，預設 `bash`）選擇被測 hook 與部署布局的 helper（design D10）。測試要求：預設值下 `T-SH`、`T-PY` 全部通過，記錄基準結果。
+
+## 2. Hook 入口與基礎模組
+
+- [x] 2.1 新增入口 `scripts/notify/telegram/hook.py`（找 package、`--self-check`、呼叫 `notify_runtime.hook.main`）與 `payload.py`、`events.py`、`model.py`。測試要求：`test_payload.py` 以 jq 實際輸出為預期值，涵蓋空字串、`null`、`false`、數字、`true`、物件、缺欄位與多個候選 key；`test_model.py` 涵蓋 spec 列出的 Claude ID 與別名；`test_events.py` 涵蓋精確 key、`<prefix>:*` 後備與 `handoff:attention` 缺列。只要求這三個檔案與基準通過。
+
+## 3. 事件流程、範本、授權與 transcript
+
+- [x] 3.1 移植 `render.py`（原 `template.sh`）與一般事件的流程：開關、`NOTIFY_LEVEL`、Telegram 檢查、範本值（不含 transcript 模型）、送出與 dry-run、送出紀錄、控制回應；依 D3 擴充 `VALUE_KEYS`、在 `BASH_READ` 中先設 `NOTIFY_STATE_DIR` 預設值，並套用三個環境優先 key；新增 `telegram.send_message`（D4）。測試要求：`test_telegram_send.py` 以假 curl 區分接受、拒絕、curl 失敗三種送出紀錄並確認 `--max-time 4`；`test_render.py` 涵蓋跳脫、單次代換、空 placeholder 行、使用者範本選擇；`test_hook_config.py` 涵蓋只在 config 設定的 rearm 與 delivery log、環境非空時覆蓋三個 key、`NOTIFY_STATE_DIR` 的預設值，預期值先以 Bash hook 取得。只要求這三個檔案與基準通過。
+- [x] 3.2 移植 `transcript.py`（Claude 紀錄的未完成 tool call、tool_result、最後 model）、AskUserQuestion 辨識與 transcript 模型。測試要求：`test_transcript.py` 以 Bash 的 jq 結果為預期值；`test_no_jq.py` 的 hook 部分以只差 jq 的兩個 symlink bin 目錄，固定 delay 0 與 AskUserQuestion transcript，先以 Bash hook 在無 jq 目錄下記錄沒有送出 question、沒有模型的 Red（舊 Bash 此時送出 `authorization-unconfirmed`），Python 在兩個目錄都送出 question 並帶模型。只要求這兩個檔案與基準通過。
+- [x] 3.3 移植 `authwait.py`（marker、鎖、判定、`--auth-check` 上下文、`--auth-clear`）與 Claude、Antigravity 的延遲授權。測試要求：`test_authwait.py` 以縮短的 delay 涵蓋 transcript 已完成、未完成、不可讀三種判定（0 次、1 次 authorization、1 次 authorization-unconfirmed），marker 換 ID 時舊 worker 不送出、delay 0 在返回前送出（dry-run 印在 stdout）、正延遲 dry-run 只寫 marker 不啟動 worker、到期訊息的 time 為送出當下且 request_tool 取自 marker；只在 config 設定憑證時 worker 照常送出。只要求此檔與基準通過。
+- [x] 3.4 移植 hook 端的 Codex 檢查器啟動（以 Python 組 trigger，worker 仍是搬移前的 `wait.py`）。測試要求：`test_no_jq.py` 新增 Codex 部分：以離線 worker fixture 先以 Bash hook 在無 jq 目錄下記錄未啟動的 Red，Python 在兩個目錄都啟動且 trigger 相同。只要求此檔與基準通過。
+- [x] 3.5 等價檢查點。測試要求：`T-SH2` 兩組全部通過；`NOTIFY_HOOK_IMPL=bash` 與 `python` 下的 `T-PY` 全部通過，包括 `test_authorization_wait.py`、`test_settings.py` 的 hook 案例與 `test_codex_wait.py` 的 permission、question 實際送出案例；記錄兩組結果。
+
+## 4. 切換呼叫者與部署
+
+- [x] 4.1 把 `codex/wait.py` 移入 `notify_runtime/codex_wait.py`（config 讀取不動），`codex/wait.py` 只剩入口；`send()` 改呼叫 `telegram-notify.py`；測試 helper 的 `python` 布局改用新入口。測試要求：`test_codex_wait.py` 兩組通過，並在部署布局中驗收 `probe`、`start → run → send`、`stop`；`T-SH2`、`T-PY` 通過。
+- [x] 4.2 修改 `deploy` 依 D1：複製 package、入口與 `codex-wait-requirements.txt`、`--self-check`、放入轉呼叫 `telegram-notify.sh`（原始碼 `telegram/forwarder.sh`）；不刪除舊的 `lib/`；`deploy_notify_files` 只部署與自我檢查，宿主改寫由 CLI 呼叫端決定；`update copilot-hooks` 先部署再只註冊目前 repo 的 Copilot；uninstall 使用完整部署清單，`remove_codex_notify_runtime()` 只在完整卸載時刪除 `codex-wait.py` 與 requirements；把舊 `lib/*.sh` 複製到 `tests/fixtures/notify/lib/` 並讓 `tests/handoff/mixed.sh` 覆蓋舊 hook 時一併放入。測試要求：`test_deploy.py` 涵蓋自我檢查失敗時回報錯誤、`.sh` 與宿主指令不變（Red 取自已接好 Python 部署但尚未加入自我檢查的 deploy）；空 HOME、沒有既有 venv 的安裝選擇授權類別時，`codex-wait-requirements.txt` 已部署且 venv 建立流程照舊執行；只有 Bash 部署時 `update copilot-hooks` 先部署、寫入可執行的 python 形式 Copilot 指令，Claude、Codex、Antigravity 設定與 Pi extension 不變（先在舊流程記錄直接寫入的 Red）；正常 uninstall 移除新舊所有部署檔後才清除停用旗標，拒絕移除 Copilot 時保留整份部署檔（含 `codex-wait.py` 與 requirements）且 `TELEGRAM_ENABLED=false` 生效；`mixed` 的舊 fixture 案例在新部署下照常通過；轉呼叫以 `codex-stop` 驗收參數與 stdin 傳遞、輸出與 exit code 等於 `.py`、capability 標記行存在。`T-SH2`、`T-PY`、`T-HO` 通過。
+- [x] 4.3 修改 `hosts`：python 形式指令、辨識兩種形式、一般註冊原地改寫、fix-hooks 重建（D5）。測試要求：`test_hosts.py` 新增並先在舊 `hosts` 上記錄 Red 的項目：全新註冊只有 python 形式；install 時含自訂名稱 `我的完成提醒` 的舊 Codex codex-stop 改寫且名稱保留、只有一筆；名稱為空字串的舊項目改寫後補上預設名稱；fix-hooks 時同一項目變成一筆預設名稱的 python 形式；Antigravity statusLine 舊形式被取代；Copilot `bash` 欄位被改寫；status 認得 python 形式；uninstall 移除兩種形式。`T-SH` 的 registry 案例與 LIFE-UPDATE-03 改以 python 形式為預期值後，兩組 `T-SH2` 通過；`T-PY` 通過。
+- [x] 4.4 修改 `pi/ai-notify.ts` 以 `python3` 執行 `telegram-notify.py`。測試要求：`test.sh` 的 `PI-EXT-*` 案例通過（Node 版本不足時照舊標示未執行）；`T-HO` 的 `pi` 通過。
+
+## 5. 延遲量測與移除 Bash
+
+- [x] 5.1 依 D9 量測 `antigravity-statusline`、`codex-stop`、Claude `notification` 各 30 次的牆鐘時間中位數，比較 `NOTIFY_HOOK_IMPL=bash` 與 `python`。測試要求：記錄指令、機器與結果；Python 版較慢時停止並回報。
+- [x] 5.2 刪除 `telegram/hook.sh`、`lib/config.sh`、`lib/template.sh`、`lib/authorization.sh`（舊 fixture 已在 4.2 自帶副本）；`NOTIFY_HOOK_IMPL` 只保留 `python` 並設為預設；刪除只檢查 Bash 原始碼字樣的測試案例（不改寫）；改寫 `openspec/specs/notify-test-harness/spec.md` 的 Purpose，不再指名 `hook.sh`。測試要求：`rg -n 'telegram/hook\.sh|notify/lib/(config|template|authorization)\.sh|lib/(config|template|authorization)\.sh' scripts/notify tests --glob '!tests/fixtures/**'` 沒有程式碼引用（文件在 6.1 更新）；`T-SH`、`T-PY`、`T-HO`（含 `mixed` 的舊 fixture 案例）通過。
+
+## 6. 文件與整合檢查
+
+- [x] 6.1 更新 `docs/notify/`、`docs/hooks/*`、`docs/architecture.md`、`scripts/notify/README.md`：hook 指令形式、部署配置、過渡期轉呼叫、升級步驟（install 保留 Codex 名稱、fix-hooks 重設名稱、Codex 重新信任）、回退步驟、hook 需要 Python 3.9 以上且不需要 jq。測試要求：`rg -n 'bash .*telegram-notify\.sh' docs scripts/notify/README.md` 只剩說明過渡期轉呼叫的段落。
+- [x] 6.2 執行完整檢查：`T-SH`、`T-PY`、`T-HO`、`bash tests/run_all.sh` 全部通過；`openspec validate port-notify-hook-to-python --strict` 通過；記錄結果。
+- [x] 6.3 人工驗收（可重放）：在本機以暫存 HOME 安裝後，各觸發一次 Claude Code Stop、Codex Stop 與 handoff attention（`TELEGRAM_DRY_RUN=true`），確認輸出與升級前相同。
+
+## Workflow follow-up
+
+- 設計審查通過並取得使用者指示後開始實作。
+- 實作完成後依 `openspec-commit` 封存與提交。
+- 下一個 change：`handoff-call-notify-python`。

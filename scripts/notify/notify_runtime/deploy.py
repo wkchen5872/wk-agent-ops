@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import shutil
 import stat
+import subprocess
 from subprocess import DEVNULL, PIPE
 import sys
 
@@ -15,16 +16,24 @@ from .config import Config
 
 
 SOURCE = Path(__file__).resolve().parents[1]
-DEPLOYED_FILES = {
-    "telegram/hook.sh": "hooks/telegram-notify.sh",
-    "lib/config.sh": "lib/config.sh",
-    "lib/template.sh": "lib/template.sh",
-    "lib/authorization.sh": "lib/authorization.sh",
-    "telegram/events.tsv": "hooks/events.tsv",
-}
 RUNTIME = Path("runtime/codex-wait")
 CHECKER = Path("hooks/codex-wait.py")
+PACKAGE = Path("hooks/notify_runtime")
+PYTHON_HOOK = Path("hooks/telegram-notify.py")
+SHELL_HOOK = Path("hooks/telegram-notify.sh")
 REQUIREMENTS = Path("hooks/codex-wait-requirements.txt")
+DEPLOYED_FILES = {
+    "telegram/events.tsv": Path("hooks/events.tsv"),
+    "telegram/hook.py": PYTHON_HOOK,
+    "codex/wait.py": CHECKER,
+    "codex/requirements.txt": REQUIREMENTS,
+}
+DEPLOYED_TREES = {"telegram/templates": Path("hooks/templates"), "notify_runtime": PACKAGE}
+# Everything any deployment has written, including the Bash hook's lib/ that is no longer deployed.
+# Uninstall removes them in this order: the entry points last, so a removal that fails part way
+# still leaves a runnable hook, which TELEGRAM_ENABLED=false keeps silent.
+ALL_DEPLOYED = (Path("lib"), Path("hooks/templates"), Path("hooks/events.tsv"), REQUIREMENTS, CHECKER,
+                PACKAGE, SHELL_HOOK, PYTHON_HOOK)
 DISABLED = Path("state/codex-disabled")
 CHECK_IMPORTS = "import websocket, fcntl"
 CHECK_VERSION = CHECK_IMPORTS + '; assert websocket.__version__ == "1.9.0"'
@@ -44,29 +53,45 @@ def _remove_tree(path: Path) -> None:
         path.unlink(missing_ok=True)
 
 
-def deploy_notify_files(root: Path | None = None) -> None:
-    root = root or Path.home() / ".config/ai-notify"
-    (root / "hooks").mkdir(parents=True, exist_ok=True)
-    (root / "lib").mkdir(exist_ok=True)
-    mask = os.umask(0o777)
-    os.umask(mask)
-
-    for source_name, destination_name in DEPLOYED_FILES.items():
-        _copy_with_umask(SOURCE / source_name, root / destination_name, mask)
-
-    templates = root / "hooks/templates"
-    _remove_tree(templates)
-    shutil.copytree(SOURCE / "telegram/templates", templates, symlinks=True,
+def _copy_tree(source: Path, destination: Path, mask: int) -> None:
+    _remove_tree(destination)
+    shutil.copytree(source, destination, symlinks=True, ignore=shutil.ignore_patterns("__pycache__"),
                     copy_function=lambda src, dst: _copy_with_umask(Path(src), Path(dst), mask))
     # copytree preserves directory modes; cp -R also applied the process umask.
-    for directory in [*templates.rglob("*"), templates]:
+    for directory in [*destination.rglob("*"), destination]:
         if directory.is_dir() and not directory.is_symlink():
             directory.chmod(stat.S_IMODE(directory.stat().st_mode) & ~mask)
 
-    _copy_with_umask(SOURCE / "codex/wait.py", root / CHECKER, mask)
-    _copy_with_umask(SOURCE / "codex/requirements.txt", root / REQUIREMENTS, mask)
-    hook = root / "hooks/telegram-notify.sh"
-    hook.chmod(stat.S_IMODE(hook.stat().st_mode) | (0o111 & ~mask))
+
+def deploy_notify_files(root: Path | None = None) -> None:
+    """Deploy the Python hook, then switch telegram-notify.sh to the forwarder.
+
+    Host settings are never touched here; callers register hosts after this returns.
+    """
+    root = root or Path.home() / ".config/ai-notify"
+    (root / "hooks").mkdir(parents=True, exist_ok=True)
+    mask = os.umask(0o777)
+    os.umask(mask)
+
+    for source_name, destination in DEPLOYED_FILES.items():
+        _copy_with_umask(SOURCE / source_name, root / destination, mask)
+    for source_name, destination in DEPLOYED_TREES.items():
+        _copy_tree(SOURCE / source_name, root / destination, mask)
+
+    # The shell hook becomes a forwarder only once the Python hook is known to run.
+    try:
+        check = proc.run(["python3", "-I", "-B", str(root / PYTHON_HOOK), "--self-check"],
+                         capture_output=True, text=True, timeout=30)
+        failure = "" if check.returncode == 0 else (check.stderr.strip().splitlines() or ["exit status"])[-1]
+    except (NotifyError, subprocess.TimeoutExpired) as error:
+        failure = str(error)
+    if failure:
+        raise NotifyError(f"notification hook self-check failed ({failure}); {root / SHELL_HOOK} and host "
+                          "settings were left unchanged. Fix the cause and rerun install or fix-hooks.")
+    _copy_with_umask(SOURCE / "telegram/forwarder.sh", root / SHELL_HOOK, mask)
+    for entry in (PYTHON_HOOK, SHELL_HOOK):
+        path = root / entry
+        path.chmod(stat.S_IMODE(path.stat().st_mode) | (0o111 & ~mask))
     (root / DISABLED).unlink(missing_ok=True)
 
 
@@ -139,7 +164,8 @@ def show_codex_wait_status(config: Config, level: str) -> None:
     print("另需在 Codex /hooks 信任並勾選 owned hooks；此處無法讀取該啟用狀態。")
 
 
-def remove_codex_notify_runtime(root: Path | None = None) -> bool:
+def remove_codex_notify_runtime(root: Path | None = None, *, remove_files: bool = True) -> bool:
+    """Stop the checkers and remove their runtime and state; the deployed checker files only with remove_files."""
     root = root or Path.home() / ".config/ai-notify"
     runtime = root / RUNTIME
     checker = root / CHECKER
@@ -149,8 +175,9 @@ def remove_codex_notify_runtime(root: Path | None = None) -> bool:
     if python and checker.is_file() and not _quiet_ok([python, checker, "stop"]):
         print("⚠ 按需檢查器仍在退出中；保留檔案，請稍後重試解除安裝。", file=sys.stderr)
         return False
-    checker.unlink(missing_ok=True)
-    (root / REQUIREMENTS).unlink(missing_ok=True)
+    if remove_files:
+        checker.unlink(missing_ok=True)
+        (root / REQUIREMENTS).unlink(missing_ok=True)
     _remove_tree(runtime)
     (root / DISABLED).unlink(missing_ok=True)
     return True

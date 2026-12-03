@@ -16,7 +16,7 @@ generated: { by: Codex/gpt-6.2-sol, at: "2026-12-03T16:20:56+08:00" }
 
 ## 1. 快速安裝
 
-在此 repo 根目錄操作。安裝、更新和移除需要 Python 3.9 以上，無需 jq。安裝精靈使用 curl 驗證 Telegram 連線。選單第 7 項和直接執行 `test.sh` 的離線測試仍需要 jq。
+在此 repo 根目錄操作。安裝、更新、移除與每次觸發的通知 hook 都需要 Python 3.9 以上與 curl，不需要 jq。宿主以 `PATH` 中的 `python3` 執行 hook。選單第 7 項和直接執行 `test.sh` 的離線測試仍需要 jq。
 
 ### 方式 A：在 Claude Code 內執行（推薦）
 
@@ -47,8 +47,9 @@ python3 scripts/notify/telegram/setup.py install
 | 項目 | 路徑 |
 |---|---|
 | 設定與憑證 | `~/.config/ai-notify/config`（`chmod 600`，Token 與 Chat ID 透過 `curl --config -` stdin 傳遞，不出現在 `ps` 清單） |
-| 部署的 Hook 腳本 | `~/.config/ai-notify/hooks/telegram-notify.sh` |
-| 共用函式庫與事件表 | `~/.config/ai-notify/lib/{config,template,authorization}.sh`、`~/.config/ai-notify/hooks/events.tsv` |
+| 部署的 Hook | `~/.config/ai-notify/hooks/telegram-notify.py` 與同目錄的 `notify_runtime/`；宿主指令為 `python3 "<hooks>/telegram-notify.py" <event> "<tool>"` |
+| 過渡期轉呼叫 | `~/.config/ai-notify/hooks/telegram-notify.sh`：只把參數與 stdin 轉給 `telegram-notify.py`，供舊版 handoff runtime 使用 |
+| 事件表 | `~/.config/ai-notify/hooks/events.tsv` |
 | 內建／自訂範本 | `~/.config/ai-notify/hooks/templates/`（更新時覆寫）、`~/.config/ai-notify/templates/<name>.md`（使用者覆寫，永不動） |
 | Codex 檢查器與隔離環境 | `~/.config/ai-notify/hooks/codex-wait.py`、`~/.config/ai-notify/runtime/codex-wait/` |
 | Claude Code Hooks | `~/.claude/settings.json` → `hooks.Stop`、`hooks.Notification` |
@@ -162,8 +163,19 @@ bash scripts/notify/telegram/test.sh
 python3 -m unittest discover -s scripts/notify/tests -v
 
 # 手動 dry-run（僅印出訊息不發送 HTTP）
-TELEGRAM_DRY_RUN=true bash scripts/notify/telegram/hook.sh stop "Claude Code"
+TELEGRAM_DRY_RUN=true python3 scripts/notify/telegram/hook.py stop "Claude Code" </dev/null
 ```
+
+### 從 Bash hook 升級
+
+舊版的 hook 是 `telegram-notify.sh` 加上 `~/.config/ai-notify/lib/` 的 Bash 函式庫。在 repo 根目錄擇一執行：
+
+```bash
+python3 scripts/notify/telegram/setup.py install            # 保留 Codex hook 的自訂名稱
+python3 scripts/notify/telegram/setup.py update fix-hooks   # Codex hook 名稱重設為預設值
+```
+
+部署先以 `telegram-notify.py --self-check` 確認新 hook 可執行，通過後才把 `telegram-notify.sh` 換成轉呼叫並改寫宿主指令；不通過時回報錯誤，舊 hook 與宿主設定都不變。install 把既有的 `bash "…telegram-notify.sh" …` 項目原地改成 `python3` 形式，其他欄位不變。舊的 `lib/` 留到 uninstall 時才移除。改寫後 Codex 視為新指令，請開新 Session 在 `/hooks` 重新信任並勾選。沒有執行升級的機器照常使用舊的 Bash hook。
 
 ### 移除與回退
 
@@ -172,7 +184,7 @@ python3 scripts/notify/telegram/setup.py uninstall
 # 或在 Claude Code 內執行：/notify-setup → uninstall
 ```
 
-`setup.py uninstall` 會移除本工具註冊的各 CLI hooks、Pi extension、Codex 檢查器與專用 venv、`TELEGRAM_*` 設定與內建範本；**保留** `~/.config/ai-notify/templates/` 下的使用者自訂範本與無關設定，Copilot 專案設定於確認後移除。確認卸載後，移除程式先以原子寫入清除舊 Telegram 設定並停用通知。寫入失敗時會停止卸載。後續若仍有通知項目、無法確認設定內容，或清理失敗，程式會列出待處理項目，並繼續其他可執行的清理。停用設定保留到完整卸載並確認 hook 已移除。處理問題後重跑同一指令即可完成。若須回退至支援 `attention_required` 之前的舊版，請先將 `~/.config/ai-notify/config` 中的 `NOTIFY_LEVEL` 改回 `notify_only`。
+`setup.py uninstall` 會移除本工具註冊的各 CLI hooks、Pi extension、Codex 檢查器與專用 venv、`TELEGRAM_*` 設定與內建範本；**保留** `~/.config/ai-notify/templates/` 下的使用者自訂範本與無關設定，Copilot 專案設定於確認後移除。確認卸載後，移除程式先以原子寫入清除舊 Telegram 設定並停用通知。寫入失敗時會停止卸載。後續若仍有通知項目、無法確認設定內容，或清理失敗，程式會列出待處理項目，並繼續其他可執行的清理。停用設定保留到完整卸載並確認 hook 已移除。處理問題後重跑同一指令即可完成。若須回退到 Bash hook 版本：先以目前版本執行 `setup.py uninstall` 移除 `python3` 形式的項目，再切換到舊版 commit 重新 `install`（uninstall 會刪除 `TELEGRAM_*` 設定，install 時重新輸入）。其他 repo 的 Copilot `hooks.json` 以 Git 或 `~/.config/ai-notify/backups/` 的備份手動還原。若須回退至支援 `attention_required` 之前的舊版，請先將 `~/.config/ai-notify/config` 中的 `NOTIFY_LEVEL` 改回 `notify_only`。
 
 ---
 
@@ -183,5 +195,6 @@ python3 scripts/notify/telegram/setup.py uninstall
   2. 檢查 `~/.config/ai-notify/config` 中 `TELEGRAM_ENABLED=true`，並用 `setup.py update types` 確認分類開關。
   3. 開啟發送紀錄：在 `config` 加入 `NOTIFY_DELIVERY_LOG=true`（記錄於 `~/.config/ai-notify/state/deliveries.log`，僅含時間、事件、狀態與 `message_id`，最多保留 500 行，不含內文與憑證）。若無新行代表開關或註冊未觸發；若 `ok=false` 代表 Telegram API 拒絕或網路失敗（可用 `curl https://api.telegram.org/bot<TOKEN>/getMe` 驗證 Token）。
 - **Claude Code 沒觸發**：檢查 `~/.claude/settings.json` 是否包含 `Stop` 與 `Notification` hook；缺少時重跑 `python3 scripts/notify/telegram/setup.py install`。
+- **升級後所有工具都沒通知**：宿主以 `PATH` 中的 `python3` 執行 hook。從圖形介面啟動的應用程式可能使用較精簡的 `PATH`；請讓 `python3`（3.9 以上）出現在該 `PATH` 中，再執行 `setup.py update fix-hooks`。
 - **Codex 已顯示 `registered` 但沒通知**：開啟新 Codex Session，進 `/hooks` 確認四個通知項目皆為 `Trust: Trusted` 且 `[x] Hook 1` 已勾選。
 - **Antigravity 完成有通知，但授權等待沒通知**：執行 `setup.py update fix-hooks` 後看 `status`。若顯示 `Antigravity approval: unavailable (statusLine conflict)`，代表 `~/.gemini/antigravity-cli/settings.json` 已有其他自訂 `statusLine.command`，安裝程式不會覆寫既有設定，請自行決定保留哪一個。
