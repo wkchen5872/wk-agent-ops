@@ -403,6 +403,7 @@ not edit it here. Keep project-specific rules in this file or under `docs/`.
 
 - `scripts/skills/install.sh` — 安裝腳本
 - `template/common/work-items/AGENTS.md` — Work Item 協作紀錄規範（managed；唯一來源）
+- `tests/run_all.sh` — 平行執行全部 `tests/test_*.sh`（同時數量用 `TEST_JOBS` 調整，預設 CPU 數、最多 8；handoff 內部的 `HANDOFF_TEST_JOBS` 在此預設 4），最後列出每個檔的耗時與結果
 - `tests/test_work_items.sh` — Work Item 投遞、忽略規則與啟用鏈的行為測試
 - `tests/test_repo_handoff.sh` — GitHub 入口、安裝與舊版指引退役測試
 - `tests/acceptance/` — Skill 行為驗收案例與執行方法（不隨安裝散布）
