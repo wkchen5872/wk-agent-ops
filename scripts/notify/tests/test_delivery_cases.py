@@ -129,8 +129,11 @@ class DeliveryLogTests(ShellCase):
 
 
 def line_last(path: Path) -> str:
-    """tail -n 1 path, empty when the file is missing."""
-    return path.read_text().rstrip("\n").split("\n")[-1] if path.exists() else ""
+    """tail -n 1 path: the last physical line, even when blank; empty when the file is missing."""
+    if not path.exists():
+        return ""
+    text = path.read_text()
+    return (text[:-1] if text.endswith("\n") else text).split("\n")[-1]
 
 
 if __name__ == "__main__":

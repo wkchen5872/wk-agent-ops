@@ -5,11 +5,10 @@ from __future__ import annotations
 
 import hashlib
 import os
-import subprocess
 import unittest
 
-from shellcases import (AGY_ERROR_PAYLOAD, CODEX_STOP_PAYLOAD, ENV, SCRIPT_DIR, ShellCase, flag, grep, jq_c, jq_join,
-                        jq_r, load, objects, sized)
+from shellcases import (AGY_ERROR_PAYLOAD, CODEX_STOP_PAYLOAD, SCRIPT_DIR, ShellCase, flag, grep, jq_c, jq_empty,
+                        jq_join, jq_r, load, objects, sized)
 
 CODEX_NAMES = "Telegram 完成通知|Telegram 操作確認與等待檢查|Telegram 同步問題等待檢查|Telegram 非同步問題通知"
 
@@ -23,15 +22,8 @@ def fake_hook(home):
 
 class LifecycleCase(ShellCase):
     @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        cls.repo = cls.tmp / "fix-hooks-repo"
-        cls.repo.mkdir()
-        subprocess.run(["git", "-C", str(cls.repo), "init", "-q"], env=ENV, check=True)
-
-    @classmethod
     def setup(cls, home, *args, stdin=""):
-        return cls.notify_setup(cls.repo, home, *args, stdin=stdin)
+        return cls.notify_setup(home, *args, stdin=stdin)
 
 
 class StatusAndUninstallTests(LifecycleCase):
@@ -86,7 +78,7 @@ class FixHooksTests(LifecycleCase):
         settings.write_text("{}\n")
         cls.setup(home, "update", "fix-hooks")
         retried = (load(settings).get("statusLine") or {}).get("command")
-        cls.retried = "" if retried in (None, False) else jq_r(retried)
+        cls.retried = "" if jq_empty(retried) else jq_r(retried)
 
         # fix-hooks rebuilds owned Codex handlers with default names.
         home = cls.tmp / "fix-names-home"

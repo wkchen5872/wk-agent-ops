@@ -34,11 +34,8 @@ class ArgvTests(ShellCase):
         # The setup wizard's getMe, getUpdates and test message keep the token off the command line.
         install_home = cls.tmp / "sec-install-home"
         (install_home / ".gemini/antigravity-cli").mkdir(parents=True)
-        repo = cls.tmp / "fix-hooks-repo"
-        repo.mkdir()
-        subprocess.run(["git", "-C", str(repo), "init", "-q"], env=ENV, check=True)
         cls.reset()
-        cls.notify_setup(repo, install_home, "install", stdin="123:abcDEF\n\nattention_required\nall\nn\nn\n",
+        cls.notify_setup(install_home, "install", stdin="123:abcDEF\n\nattention_required\nall\nn\nn\n",
                          path=cls.path)
         cls.install_args = cls.sec_args()
         cls.saved = subprocess.run(["bash", "-c", 'source "$1" 2>/dev/null; printf "%s" "${TELEGRAM_BOT_TOKEN:-}"',

@@ -15,7 +15,9 @@
   去掉 stdout 結尾換行；`clean=True` 對應 `env -i PATH=...`。環境另外去掉 `TELEGRAM_`、`NOTIFY_`、宿主等前綴的變數
   （沿用 `test_harness_cases.py` 的做法），不讀開發者的設定。
 - `notify_setup`、`notify_registry`、`hook_layout`：同名搬過來，`notify_setup` 一樣把不建 venv 的假 `python3` 放在
-  PATH 最前面，並在暫存 git repo 中執行。
+  PATH 最前面。`notify_setup` 與 `notify_registry` 都以該類別的暫存 git repo 為工作目錄，repo 層級的設定
+  （Copilot）只來自 fixture，不讀呼叫端的 checkout。
+- `jq_empty`：jq `// empty` 丟棄的值，只有缺欄位、null 與 false；0、空字串與純空白字串保留。
 - `jq_c`（`jq -c`）、`jq_r`（`jq -r`：字串原樣，null 為 `null`）、`jq_join`（`join` 的元素：null 為空字串）、
   `objects`（`.. | objects`）、`line`（`sed -n Np`）、`sized`（`[[ -s ]]`）、`has`（`grep -qF`）。
 
@@ -98,10 +100,10 @@
 | 53 | REARM-01: a signal exactly at the interval begins a new wait | test_delivery_cases.RearmTests.test_rearm_01 | assert_equal |  |
 | 54 | REARM-01: a signal one second short is merged | test_delivery_cases.RearmTests.test_rearm_02 | assert_equal |  |
 | 55 | REARM-02: a wait not yet notified never re-arms | test_delivery_cases.RearmTests.test_rearm_03 | assert_equal |  |
-| 56 | REG-CODEX-01: Stop registered once | test_registry_cases.CodexRegistryTests.test_reg_codex_01 | assert_equal | jq `[.. &#124; objects &#124; .command? // empty &#124; select(startswith($prefix))] &#124; length` → `objects()` 中 command 非 null/false 且以 prefix 開頭的筆數 |
-| 57 | REG-CODEX-01: PermissionRequest registered once | test_registry_cases.CodexRegistryTests.test_reg_codex_02 | assert_equal | jq `[.. &#124; objects &#124; .command? // empty &#124; select(startswith($prefix))] &#124; length` → `objects()` 中 command 非 null/false 且以 prefix 開頭的筆數 |
+| 56 | REG-CODEX-01: Stop registered once | test_registry_cases.CodexRegistryTests.test_reg_codex_01 | assert_equal | jq `[.. &#124; objects &#124; .command? // empty &#124; select(startswith($prefix))] &#124; length` → `objects()` 中 `jq_empty()` 不丟棄（只丟缺欄位、null、false；0、空字串、純空白保留）且以 prefix 開頭的筆數；非字串 command 與 jq 一樣出錯 |
+| 57 | REG-CODEX-01: PermissionRequest registered once | test_registry_cases.CodexRegistryTests.test_reg_codex_02 | assert_equal | jq `[.. &#124; objects &#124; .command? // empty &#124; select(startswith($prefix))] &#124; length` → `objects()` 中 `jq_empty()` 不丟棄（只丟缺欄位、null、false；0、空字串、純空白保留）且以 prefix 開頭的筆數；非字串 command 與 jq 一樣出錯 |
 | 58 | REG-CODEX-01: unrelated JSON preserved | test_registry_cases.CodexRegistryTests.test_reg_codex_03 | assert_equal | jq -r `.unrelated.keep` → `jq_r(data['unrelated']['keep'])` |
-| 59 | REG-CODEX-01: owned hooks removed | test_registry_cases.CodexRegistryTests.test_reg_codex_04 | assert_equal | jq `[.. &#124; objects &#124; .command? // empty &#124; select(contains(hook))] &#124; length` → 子字串計數 |
+| 59 | REG-CODEX-01: owned hooks removed | test_registry_cases.CodexRegistryTests.test_reg_codex_04 | assert_equal | jq `[.. &#124; objects &#124; .command? // empty &#124; select(contains(hook))] &#124; length` → `jq_empty()` 不丟棄的 command 中含 hook 的筆數；非字串 command 與 jq 一樣出錯 |
 | 60 | REG-CODEX-01: unrelated hook survives unregister | test_registry_cases.CodexRegistryTests.test_reg_codex_05 | assert_equal | jq -r `.hooks.Stop[0].hooks[0].command` |
 | 61 | REG-CODEX-NAME: new Stop is named | test_registry_cases.CodexNameTests.test_reg_codex_name_01 | assert_equal | jq -r `[.hooks.E[]?.hooks[]? &#124; select(.command == $cmd) &#124; .statusMessage] &#124; join("&#124;")` → `name_of()`；null 以空字串加入（jq join） |
 | 62 | REG-CODEX-NAME: new PermissionRequest is named | test_registry_cases.CodexNameTests.test_reg_codex_name_02 | assert_equal | jq -r `[.hooks.E[]?.hooks[]? &#124; select(.command == $cmd) &#124; .statusMessage] &#124; join("&#124;")` → `name_of()`；null 以空字串加入（jq join） |
@@ -130,7 +132,7 @@
 | 85 | LIFE-UNINSTALL-01: owned Antigravity state removed | test_lifecycle_cases.StatusAndUninstallTests.test_life_uninstall_01 | assert_equal |  |
 | 86 | LIFE-UNINSTALL-01: unrelated state preserved | test_lifecycle_cases.StatusAndUninstallTests.test_life_uninstall_02 | assert_equal |  |
 | 87 | LIFE-UPDATE-02: fix-hooks preserves a conflicting status line | test_lifecycle_cases.FixHooksTests.test_life_update_01 | assert_equal | jq -r `.statusLine.command`（缺欄位為 `null`）→ `jq_r()` |
-| 88 | LIFE-UPDATE-02: fix-hooks retries automatic approval observation | test_lifecycle_cases.FixHooksTests.test_life_update_02 | assert_equal | jq -r `.statusLine.command // empty` → null/false/缺欄位為空字串，其餘 `jq_r()` |
+| 88 | LIFE-UPDATE-02: fix-hooks retries automatic approval observation | test_lifecycle_cases.FixHooksTests.test_life_update_02 | assert_equal | jq -r `.statusLine.command // empty` → `jq_empty()`（缺欄位、null、false）為空字串，其餘含 0、空字串、純空白以 `jq_r()` 輸出 |
 | 89 | LIFE-UPDATE-03: fix-hooks restores the four default Codex names | test_lifecycle_cases.FixHooksTests.test_life_update_03 | assert_equal | jq -r 四個事件各 `[.[]?.hooks[]? &#124; select(.command &#124; startswith($p)) &#124; .statusMessage] &#124; join(",")`，再 `join("&#124;")` |
 | 90 | LIFE-UPDATE-03: fix-hooks keeps third-party Codex hooks | test_lifecycle_cases.FixHooksTests.test_life_update_04 | assert_equal | jq -r `"\([.. &#124; objects &#124; select(.command? == "other-stop") &#124; .statusMessage] &#124; join(",")) \(.keep)"` |
 | 91 | LIFE-UPDATE-03: fix-hooks leaves Codex trust state alone | test_lifecycle_cases.FixHooksTests.test_life_update_05 | assert_equal |  |
@@ -262,8 +264,8 @@
 | 217 | SEC-ARGV-03: the setup wizard still saves the token | test_argv_cases.ArgvTests.test_sec_argv_06 | assert_equal | 以 `bash -c 'source config'` 讀出，與原本相同 |
 | 218 | DELIVERY-LOG-01: an accepted delivery adds one line with Telegram's answer | test_delivery_cases.DeliveryLogTests.test_delivery_log_01 | assert_equal | `wc -l`；BRE `event=stop template=completion ok=true message_id=42$` |
 | 219 | DELIVERY-LOG-01: the line holds no message text, token or chat ID | test_delivery_cases.DeliveryLogTests.test_delivery_log_02 | assert_equal | `grep -q -F -e ... -e ... -e ...` → 三個字面任一 |
-| 220 | DELIVERY-LOG-02: a rejected delivery is logged as ok=false | test_delivery_cases.DeliveryLogTests.test_delivery_log_03 | assert_equal | `tail -n 1 &#124; grep -oE 'ok=[a-z]+ message_id=[0-9-]+'` → `re.findall`；`wc -l`、`head -n 1`；BRE `message_id=43$` |
-| 221 | DELIVERY-LOG-02: a failed curl call is logged as ok=false | test_delivery_cases.DeliveryLogTests.test_delivery_log_04 | assert_equal | `tail -n 1 &#124; grep -oE 'ok=[a-z]+ message_id=[0-9-]+'` → `re.findall`；`wc -l`、`head -n 1`；BRE `message_id=43$` |
+| 220 | DELIVERY-LOG-02: a rejected delivery is logged as ok=false | test_delivery_cases.DeliveryLogTests.test_delivery_log_03 | assert_equal | `tail -n 1` → `line_last()`：最末實體行，空白行照樣保留；其上 `grep -oE 'ok=[a-z]+ message_id=[0-9-]+'` → `re.findall`，以換行串接 |
+| 221 | DELIVERY-LOG-02: a failed curl call is logged as ok=false | test_delivery_cases.DeliveryLogTests.test_delivery_log_04 | assert_equal | `wc -l` → 換行數；`tail -n 1` → `line_last()`（最末實體行，空白行保留）；`grep -oE 'ok=[a-z]+ message_id=[0-9-]+'` → `re.findall` |
 | 222 | DELIVERY-LOG-03: no log without NOTIFY_DELIVERY_LOG | test_delivery_cases.DeliveryLogTests.test_delivery_log_05 | assert_equal |  |
 | 223 | DELIVERY-LOG-03: no log in dry-run | test_delivery_cases.DeliveryLogTests.test_delivery_log_06 | assert_equal |  |
-| 224 | DELIVERY-LOG-04: the log keeps its newest 500 lines | test_delivery_cases.DeliveryLogTests.test_delivery_log_07 | assert_equal | `tail -n 1 &#124; grep -oE 'ok=[a-z]+ message_id=[0-9-]+'` → `re.findall`；`wc -l`、`head -n 1`；BRE `message_id=43$` |
+| 224 | DELIVERY-LOG-04: the log keeps its newest 500 lines | test_delivery_cases.DeliveryLogTests.test_delivery_log_07 | assert_equal | `wc -l` → 換行數；`head -n 1` → `line(text, 1)`；`tail -n 1` → `line_last()`（最末實體行，空白行保留）上的 BRE `message_id=43$` |

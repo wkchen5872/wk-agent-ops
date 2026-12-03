@@ -6,15 +6,15 @@ from __future__ import annotations
 import json
 import unittest
 
-from shellcases import ShellCase, jq_c, jq_join, jq_r, load, objects
+from shellcases import ShellCase, jq_c, jq_empty, jq_join, jq_r, load, objects
 
 STOP_NAME, PERMISSION_NAME = "Telegram 完成通知", "Telegram 操作確認與等待檢查"
 QUESTION_NAME, ASYNC_NAME = "Telegram 同步問題等待檢查", "Telegram 非同步問題通知"
 
 
 def count_commands(data, test) -> str:
-    """[.. | objects | .command? // empty | select(test)] | length"""
-    return str(sum(1 for item in objects(data) if item.get("command") not in (None, False) and test(item["command"])))
+    """[.. | objects | .command? // empty | select(test)] | length; a non-string command fails the test as in jq."""
+    return str(sum(1 for item in objects(data) if not jq_empty(item.get("command")) and test(item["command"])))
 
 
 def sorted_json(value) -> str:

@@ -103,6 +103,11 @@ def jq_r(value) -> str:
     return value if isinstance(value, str) else jq_c(value)
 
 
+def jq_empty(value) -> bool:
+    """Whether jq's `// empty` drops value: only null (or a missing field) and false; 0, "" and "  " stay."""
+    return value is None or value is False
+
+
 def jq_join(value) -> str:
     """One element as jq's join writes it: null as empty."""
     return "" if value is None else jq_r(value)
@@ -166,6 +171,11 @@ class ShellCase(unittest.TestCase):
         cls.no_hosts_bin = cls.tmp / "no-hosts-bin"
         cls.no_hosts_bin.mkdir()
         (cls.no_hosts_bin / "git").symlink_to(shutil.which("git"))
+        # A temporary Git repository as the working directory of setup and registry calls, so repo-scoped
+        # settings (Copilot) come from the fixture, never from the caller's checkout.
+        cls.repo = cls.tmp / "fix-hooks-repo"
+        cls.repo.mkdir()
+        subprocess.run(["git", "-C", str(cls.repo), "init", "-q"], env=ENV, check=True)
 
     @classmethod
     def run_cmd(cls, argv, *, stdin: str = "", env: dict | None = None, home: Path | None = None,
@@ -188,22 +198,22 @@ class ShellCase(unittest.TestCase):
         return cls.run_cmd([sys.executable, hook, *args], **kwargs)
 
     @classmethod
-    def notify_setup(cls, repo: Path, home: Path, *args, stdin: str = "", path: str = PATH) -> str:
-        """setup.py from repo with the offline python3 first on PATH; stdout and stderr together."""
+    def notify_setup(cls, home: Path, *args, stdin: str = "", path: str = PATH) -> str:
+        """setup.py run in the temporary repo with the offline python3 first on PATH; stdout and stderr together."""
         return cls.run_cmd([sys.executable, SCRIPT_DIR / "setup.py", *args], stdin=stdin, home=home, dry_run=False,
-                           env={"PATH": f"{cls.setup_bin}{os.pathsep}{path}"}, cwd=repo, stderr=True)
+                           env={"PATH": f"{cls.setup_bin}{os.pathsep}{path}"}, cwd=cls.repo, stderr=True)
 
     @classmethod
     def notify_registry(cls, home: Path, hook, *operations, path: str = PATH, env: dict | None = None,
                         stderr_only: bool = False) -> str:
-        """Call notify_runtime.hosts operations with the hook (empty for no argument); stdout and stderr together,
-        or stderr alone with stderr_only."""
+        """Call notify_runtime.hosts operations in the temporary repo with the hook (empty for no argument); stdout
+        and stderr together, or stderr alone with stderr_only."""
         code = ("import sys\nsys.path.insert(0, sys.argv[1])\nfrom notify_runtime import hosts\n\n"
                 "hook, *operations = sys.argv[2:]\nfor operation in operations:\n"
                 "    getattr(hosts, operation)(*([hook] if hook else []))\n")
         environment = {**ENV, "HOME": str(home), "PATH": path, **(env or {})}
         result = subprocess.run([sys.executable, "-I", "-B", "-c", code, str(ROOT), str(hook), *operations],
-                                env=environment, capture_output=True, text=True, timeout=60)
+                                env=environment, cwd=cls.repo, capture_output=True, text=True, timeout=60)
         return (result.stderr if stderr_only else result.stdout + result.stderr).rstrip("\n")
 
     def assertGrep(self, output: str, pattern: str, **options):

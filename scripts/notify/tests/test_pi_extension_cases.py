@@ -38,9 +38,6 @@ class PiRegistryTests(ShellCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.repo = cls.tmp / "fix-hooks-repo"
-        cls.repo.mkdir()
-        subprocess.run(["git", "-C", str(cls.repo), "init", "-q"], env=ENV, check=True)
         r = cls.results = {}
 
         home_a = cls.pi_home("installed", agent=True)
@@ -71,7 +68,7 @@ class PiRegistryTests(ShellCase):
         r["conflict_unregister"] = text(own)
         (home / ".config/ai-notify/config").write_text(
             'TELEGRAM_ENABLED=true\nTELEGRAM_BOT_TOKEN="never-print-pi-token"\nTELEGRAM_CHAT_ID="98765"\n')
-        status = cls.notify_setup(cls.repo, home, "update", "status")
+        status = cls.notify_setup(home, "update", "status")
         r["status_conflict"] = " ".join(flag(grep(status, word)) for word in
                                         ("^Pi: unavailable", "never-print-pi-token", "98765"))
 
@@ -85,9 +82,9 @@ class PiRegistryTests(ShellCase):
         r["custom"] = f"{same_file(PI_SOURCE, home / 'custom-agent/extensions/ai-notify.ts')} {flag((home / '.pi').exists())}"
 
         home = cls.pi_home("fix", agent=True)
-        cls.notify_setup(cls.repo, home, "update", "fix-hooks")
+        cls.notify_setup(home, "update", "fix-hooks")
         r["fix"] = same_file(PI_SOURCE, home / ".pi/agent/extensions/ai-notify.ts")
-        r["reload"] = flag(grep(cls.notify_setup(cls.repo, home, "update", "fix-hooks"), "/reload"))
+        r["reload"] = flag(grep(cls.notify_setup(home, "update", "fix-hooks"), "/reload"))
         r["fix_twice"] = count_ai_notify(home / ".pi/agent/extensions")
 
         # An owned regular file with stale content is refreshed (review pi-notify-review01-r01/F-02).
