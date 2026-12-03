@@ -124,11 +124,15 @@ host 的順序：`HC_TERMINAL_ID` → `herdr-app`；`HERDR_ENV=1` 且有 `HERDR_
     因此 `--abandon` 會等進行中的派送結束，審查者已記入 `loop.yaml` 時照常關閉。
   - 開啟前標記（r05）：`to_reviewer` 在呼叫 host 開啟審查者**之前**，先以 `worktree.loop_set` 寫入 `reviewer.opening: true`；
     寫入失敗就不開啟，outcome 為 retry。**只有** host 回報開啟成功且 `reviewer.session` 已寫入後才清除標記（r06）。
-    其他結果（FAILED、UNCONFIRMED、寫入失敗）一律保留標記，outcome 為 stop，通知使用者到宿主確認。理由是 host 的 FAILED
+    其他結果（FAILED、UNCONFIRMED、寫入失敗）一律保留標記，通知使用者到宿主確認。記帳上與 retry 相同（r07）：交件單**不寫入 `.routed`**，
+    注意通知以 `.notified` 只發一次，所以交件單在使用者處理前一直是待處理的。理由是 host 的 FAILED
     無法區分「確定沒開」與「已送出建立請求、回讀逾時」（Xirp 兩者都回傳 FAILED）。
-    標記還在、`reviewer.session` 為空時，`to_reviewer` 不呼叫 host 的 open，outcome 為 stop，所以 Stop 與手動重試都不會開出第二個審查者。
-    使用者確認後有兩種處理：確定沒開，就刪除 `reviewer.opening` 再 `handoff-route --foreground` 重試；已經開了，就把 Session 寫入
-    `reviewer.session`（之後傳訊給它）或關閉它再刪除標記。清除失敗只會留下多餘的標記。代價是：設計迴圈開啟審查者失敗時
+    標記還在、`reviewer.session` 為空時，`to_reviewer` 不呼叫 host 的 open，以同樣的 retry 記帳返回（`.notified` 已有，不再通知），
+    所以 Stop 與手動重試都不會開出第二個審查者，也不會讓交件單被跳過。使用者確認後的恢復（通知與文件寫出完整步驟）：
+    - 確定沒開：刪除 `reviewer.opening`，再 `handoff-route --foreground`，恰好開出一個審查者並送出這一輪。
+    - 已經開了（已收到首則 prompt）：把 Session 寫入 `reviewer.session`、把交件單檔名加入 `.routed`、刪除 `reviewer.opening`。
+      之後只處理這個已記錄的 Session，不重送這一輪；它寫的 review 交件單照常派送。
+    - 已經開了但不要它：在宿主關閉它，再依「確定沒開」處理。清除失敗只會留下多餘的標記。代價是：設計迴圈開啟審查者失敗時
     不會自動重試，要使用者確認。cleanup（含 `--abandon`）在 `reviewer.opening` 為 true 且 `reviewer.session` 為空時拒絕執行，
     不歸檔、不刪迴圈。訊息列出 `routing.log` 中可找到的 `reviewer:opened-unrecorded:<sid>`（沒有就說明無法得知 Session ID），
     並提示兩種處理：把 Session 寫入 `reviewer.session` 後重跑（cleanup 會關閉它），或到宿主確認並關閉可能開著的審查者後，

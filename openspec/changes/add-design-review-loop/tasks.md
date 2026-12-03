@@ -30,18 +30,19 @@
 - [ ] 2.4 新增 `worktree.loop_lock(checkout, change)`（`<checkout>/.agent-handoff/.<change>.lock`，不隨迴圈刪除）；`route_dir` 整段持有它，
   取得後先確認 `loop.yaml` 仍存在，鎖內才讀 `.routed`／`.notified`；design start 與 cleanup 也持有同一把鎖（design D5、D7）。
   - 測試要求：先寫失敗測試（`unit/test_route_cmd.py`）：兩個執行緒對同一迴圈呼叫 `route_dir`，替身 host 的 open 在第一個呼叫內同步阻塞，
-    讓第二個在前者寫 `.routed` 前進入 → 修改前 open 被呼叫兩次（Red），修改後恰一次、`.routed` 只有一行；第一個呼叫的 open 失敗（retry）時，
-    第二個呼叫再試一次。替身 host 的 open 阻塞在「已開始開啟、尚未記錄 Session」時執行 `cleanup --abandon --yes` →
+    讓第二個在前者寫 `.routed` 前進入 → 修改前 open 被呼叫兩次（Red），修改後恰一次、`.routed` 只有一行；實作迴圈中第一個呼叫傳訊給審查者失敗（retry）時，
+    第二個呼叫再試一次（設計迴圈的開啟失敗改由下方的開啟標記處理）。替身 host 的 open 阻塞在「已開始開啟、尚未記錄 Session」時執行 `cleanup --abandon --yes` →
     cleanup 等到審查者記入後才關閉它並歸檔，替身 host 沒有留下未關閉的 Session；派送等鎖期間迴圈被清理並以同一 Change 重開 →
     舊派送不寫入新迴圈的檔案。以真實 `flock` 與替身 host 從 `handoff-start --design` 端到端執行 → 指令在 10 秒內結束、第 1 輪恰派送一次
     （修改前若 start 呼叫會取鎖的 `route_dir` 則逾時，作為 Red）；替身 host 確認開啟但 `loop.yaml` 寫入失敗（`reviewer:opened-unrecorded`）後
     執行 `cleanup --abandon --yes` → 非零結束、列出該 Session、沒有歸檔也沒有刪除迴圈；把 Session 寫入 `reviewer.session` 後重跑 → 關閉該 Session 並完成清理。
     `reviewer.session` 與 `routing.log` 同時寫入失敗（替身讓兩者回傳權限錯誤）→ `reviewer.opening` 仍為 true，`cleanup --abandon --yes` 非零結束、
     說明無法得知 Session ID、迴圈保留；刪除 `reviewer.opening` 後重跑 → 完成清理。`reviewer.opening` 寫入失敗 → 沒有呼叫 host 的 open、outcome 為 retry；
-    正常開啟並記錄後，`reviewer.opening` 已清除、cleanup 照常關閉審查者。替身 host 開啟回傳 FAILED → 標記保留、outcome 為 stop、通知一則；
-    之後的 Stop 與 `handoff-route --foreground` 都不呼叫 open；替身 Xirp「建立成功、回讀逾時、之後查得到 Session」→ 標記保留，
-    把該 Session 寫入 `reviewer.session` 後 cleanup 只關閉這一個，沒有第二個 Session；確定沒開的對照：刪除標記後
-    `handoff-route --foreground` 恰好開出一個審查者。雙重寫入失敗的復原：先以替身宿主關閉該審查者、再刪除標記，cleanup 完成。
+    正常開啟並記錄後，`reviewer.opening` 已清除、cleanup 照常關閉審查者。替身 host 開啟回傳 FAILED → 標記保留、交件單不在 `.routed`、通知一則；
+    之後的 Stop 與 `handoff-route --foreground` 都不呼叫 open、不再通知、交件單仍不在 `.routed`；替身 Xirp「建立成功、回讀逾時、之後查得到 Session」→ 標記保留，
+    依恢復步驟寫入 `reviewer.session`、把交件單加入 `.routed`、刪除標記後 → 前景執行不再開啟或傳訊，該 Session 寫的 review 交件單派送給作者，
+    cleanup 只關閉這一個，沒有第二個 Session；確定沒開的對照：同一筆 `01-implement.yaml` 在刪除標記後 `handoff-route --foreground`
+    恰好開出一個審查者並寫入 `.routed`。雙重寫入失敗的復原：先以替身宿主關閉該審查者、再刪除標記，cleanup 完成。
     既有 `route.sh`、`pi.sh`、`cleanup.sh` 全部通過。
 - [ ] 2.3 `--reviewer-session`（design D4）：拒絕作者本人的 Session；以 `agent_of` 核對宿主回報的 agent 等於 `design_review.harness`；
   各 host 新增 `cwd_of(session)`（Herdr app 讀 `hc get` 的 `cwd`、Xirp 讀 `worktreePath`；herdr 先查明 `herdr pane`／`agent get` 是否回報目錄，
