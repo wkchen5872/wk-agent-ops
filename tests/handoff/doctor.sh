@@ -17,6 +17,17 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   [[ "$rc" != 0 ]] && grep -q '^fail host .*xirp project add' <<<"$out"; check "an unregistered Xirp project is a failed host check that shows how to register it" || { printf '       %s\n' "$out"; }
   out="$(PF_NOTIFY="$tmp/no-notifier.sh" pf "$D" "$DR" implement review finish)"; rc=$?
   [[ "$rc" == 0 ]] && grep -q '^warn notify ' <<<"$out"; check "a missing notifier is only a warning" || { printf '       %s\n' "$out"; }
+  # notify_home <name> <hook-file>...: a HOME with handoff-route registered and the given default hooks installed;
+  # doctor_default runs handoff-doctor there without HANDOFF_NOTIFY, so the default choice is checked.
+  notify_home() { NH="$tmp/doc-notify-$1"; shift; hook_home "$NH"; mkdir -p "$NH/.config/ai-notify/hooks"; local f; for f in "$@"; do printf '#!/usr/bin/env bash\n' > "$NH/.config/ai-notify/hooks/$f"; done; }
+  doctor_default() { (cd "$D" && env -u HANDOFF_NOTIFY HOME="$NH" PATH="$FAKES:$PATH" "$DOCTOR" </dev/null 2>&1); }
+  notify_home py telegram-notify.py; out="$(doctor_default)"; rc=$?
+  [[ "$rc" == 0 ]] && grep -qxF "ok notify notifier $NH/.config/ai-notify/hooks/telegram-notify.py" <<<"$out"; check "with only telegram-notify.py installed, an ok notify line names it" || { printf '       %s\n' "$out"; }
+  notify_home sh telegram-notify.sh; out="$(doctor_default)"; rc=$?
+  line="$(grep '^warn notify ' <<<"$out")"
+  [[ "$rc" == 0 ]] && grep -qF "$NH/.config/ai-notify/hooks/telegram-notify.sh" <<<"$line" && grep -q 'does not support handoff events' <<<"$line" \
+    && grep -q 'progress notices are skipped' <<<"$line" && grep -q '/notify-setup' <<<"$line"
+  check "with only a telegram-notify.sh without handoff events, a warn notify line asks to update the notifier and doctor passes" || { printf '       %s\n' "$out"; }
   DH="$tmp/doc-nohook"; mkdir -p "$DH"
   out="$(HOME="$DH" pf "$D" "$DR" implement)"; rc=$?
   [[ "$rc" != 0 ]] && grep -q '^fail harness .*claude.*settings.json' <<<"$out"; check "a Claude Code Stop hook that is not registered is a failed harness check" || { printf '       %s\n' "$out"; }

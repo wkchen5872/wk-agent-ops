@@ -12,9 +12,11 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
     HOME="$1" python3 -I -B -c 'import sys; sys.path.insert(0, sys.argv[1]); from notify_runtime.deploy import deploy_notify_files; deploy_notify_files()' \
       "$ROOT/scripts/notify" >/dev/null 2>&1
   }
-  # notify_variant <home> <old|rollback>: old = the hook and data before this change; rollback = only the hook reverted
+  # notify_variant <home> <old|rollback>: old = the hook and data before this change; rollback = only the hook reverted;
+  # both leave no telegram-notify.py, as the shell hook was all there was
   notify_variant() {
     local hooks="$1/.config/ai-notify/hooks"
+    rm -f "$hooks/telegram-notify.py"
     cp "$OLD_HOOK" "$hooks/telegram-notify.sh"
     # The old hook sources ../lib, which the Python deployment no longer installs.
     mkdir -p "$1/.config/ai-notify/lib" && cp "$ROOT/tests/fixtures/notify/lib/"*.sh "$1/.config/ai-notify/lib/"
@@ -51,6 +53,25 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   generic_case "notifier rolled back with newer data files left behind: attention still uses the generic path" "$H4" rb
   H5="$tmp/m-home-rbc"; install_notify "$H5"; install_handoff "$H5"; notify_variant "$H5" old
   generic_case "notifier rolled back with its data files cleared: attention still uses the generic path" "$H5" rbc
+  H7="$tmp/m-home-py"; install_notify "$H7"; install_handoff "$H7"; rm "$H7/.config/ai-notify/hooks/telegram-notify.sh"
+  handoff_case "only telegram-notify.py installed: handoff events with their own titles" "$H7" py
+  # The send boundary: dry-run off and fake credentials; a fake curl records the Telegram request.
+  H8="$tmp/m-home-send"; install_notify "$H8"; install_handoff "$H8"; rm "$H8/.config/ai-notify/hooks/telegram-notify.sh"
+  printf 'TELEGRAM_ENABLED=true\nTELEGRAM_BOT_TOKEN=123:fake-token\nTELEGRAM_CHAT_ID=42\n' > "$H8/.config/ai-notify/config"
+  CURL_DIR="$tmp/m-curl"; mkdir -p "$CURL_DIR"
+  cat > "$CURL_DIR/curl" <<'CURL'
+#!/usr/bin/env bash
+{ printf 'argv %s\n' "$*"; cat; } >> "$(dirname "$0")/calls"
+printf '%s' '{"ok":true,"result":{"message_id":1}}'
+CURL
+  chmod +x "$CURL_DIR/curl"
+  one_record "$tmp/m-send" m-send --role implement --status done --head HEAD
+  (cd "$tmp/m-send" && env -u HANDOFF_NOTIFY -u TELEGRAM_DRY_RUN HOME="$H8" PATH="$CURL_DIR:$FAKES:$PATH" HANDOFF_CREATE_WAIT=2 CHIRP_SESSION_ID=chirp-1 \
+    "$H8/.config/wk-workflow/handoff/handoff-route" --foreground </dev/null >/dev/null 2>&1)
+  calls="$(cat "$CURL_DIR/calls" 2>/dev/null)"
+  routed "$tmp/m-send" 01-implement.yaml && [[ "$(created)" == 1 && "$(grep -c '^argv ' <<<"$calls")" == 1 ]] \
+    && grep -q 'bot123:fake-token/sendMessage' <<<"$calls" && grep -q '實作完成' <<<"$calls"
+  check "with dry-run off, a routed implement record reaches Telegram through telegram-notify.py" || printf '       %s\n' "($calls)"
   # Only the notifier updated: the previous handoff side sent this generic notice with an env override.
   out="$(jq -n --arg m "[add-export] 第 1 輪審查通過。確認後執行：handoff-finish add-export" '{hook_event_name:"Notification", message:$m, cwd:"/tmp/p"}' \
     | env -i PATH="$PATH" HOME="$H2" TELEGRAM_DRY_RUN=true NOTIFY_ACTION_REQUIRED=true bash "$H2/.config/ai-notify/hooks/telegram-notify.sh" notification "Agent Handoff" 2>/dev/null)"
