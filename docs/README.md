@@ -62,7 +62,8 @@ docs/
     ├── conventions.md      ← Bash 與腳本編寫慣例（Seed）
     ├── okf-conventions.md  ← OKF v0.2 文件與圖稿撰寫規範（Managed）
     ├── openspec-workflow.md← OpenSpec 規格驅動開發流程（Managed）
-    └── mutation-testing.md ← 變異測試（Mutation Testing）操作指引（Managed）
+    ├── mutation-testing.md ← 變異測試（Mutation Testing）操作指引（Managed）
+    └── test-suite-performance.md ← 全體測試耗時調查、處理決策與量測紀錄
 ```
 
 ---
