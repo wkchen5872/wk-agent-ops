@@ -1,12 +1,14 @@
-"""Run scripts/notify/tests in parallel and print one "  ok   <test>" or "  FAIL <test>" line per unit.
+"""Run scripts/notify/tests in parallel and print one "  ok   ", "  skip " or "  FAIL " line per unit.
 
 Usage: python3 -I -B scripts/notify/tests/run.py   (NOTIFY_TEST_JOBS processes at a time; default CPU count, at most 8)
 Most of the suite's time is the hook checkers' real one-second polling, so units wait side by side instead of in turn.
 A class with its own setUpClass runs as one unit, keeping its shared fixture and order; any other test runs alone.
-Prints a failing unit's output after the list. Exit 1 on any failure.
+A unit with a skipped test is "skip"; each skip reason is printed once after the list, then a failing unit's output.
+Exit 1 on any failure.
 """
 import concurrent.futures
 import os
+import re
 import subprocess
 import sys
 import time
@@ -15,7 +17,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 CHILD = ("import sys, unittest; sys.path.insert(0, sys.argv[1]); "
-         "r = unittest.main(module=None, argv=['run.py', *sys.argv[2:]], exit=False).result; "
+         "r = unittest.main(module=None, argv=['run.py', '-v', *sys.argv[2:]], exit=False).result; "
          "sys.exit(0 if r.wasSuccessful() and r.testsRun else 1)")
 
 
@@ -45,9 +47,13 @@ started = time.monotonic()
 with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
     results = sorted(pool.map(run, names))
 failed = [r for r in results if r[1]]
-for name, code, _, seconds in results:
-    print("  %s %5.1fs  %s" % ("FAIL" if code else "ok  ", seconds, name))
+skipped = [r for r in results if not r[1] and "skipped=" in r[2]]
+for name, code, output, seconds in results:
+    print("  %s %5.1fs  %s" % ("FAIL" if code else "skip" if "skipped=" in output else "ok  ", seconds, name))
+for reason in sorted({m for r in skipped for m in re.findall(r" skipped '(.*)'$", r[2], re.M)}):
+    print("\n  skipped: %s" % reason)
 for name, _, output, _ in failed:
     print("\n=== %s\n%s" % (name, output.rstrip()))
-print("\n%d units, %d failed, %d jobs, %.0fs" % (len(results), len(failed), jobs, time.monotonic() - started))
+print("\n%d units, %d failed, %d with skips, %d jobs, %.0fs"
+      % (len(results), len(failed), len(skipped), jobs, time.monotonic() - started))
 sys.exit(1 if failed or not results else 0)
