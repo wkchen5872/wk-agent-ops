@@ -4,10 +4,11 @@ A new harness is one Harness subclass and its entry in HARNESSES.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 from . import HandoffError, kvfile
 from .jsonvalues import items, json_values
@@ -46,11 +47,16 @@ class Harness:
     xirp_effort_key = ""  # the option Xirp's session:create takes the effort as
     fields: Tuple[str, ...] = ()  # template fields it needs besides harness, model, effort, name and prompt
     takes_profile = False  # a Codex configuration profile (~/.codex/<profile>.config.toml)
+    waits_until_idle = False
+
+    @property
+    def herdr_integration(self) -> str:
+        return self.name
 
     def skill(self, skill: str) -> str:
         return self.skill_prefix + skill
 
-    def argv(self, t: RoleTemplate, name: str) -> List[str]:
+    def argv(self, t: RoleTemplate, name: str, worktree: str) -> List[str]:
         """The agent's command line, program first."""
         raise NotImplementedError
 
@@ -105,8 +111,9 @@ class Harness:
         return [check_line("ok", "role", "%s: %s model %s at %s (model not verified)" % (role, self.name, t.model, t.effort))]
 
 
-def _stop_hook_lines(roles: str, tool: str, settings: str) -> List[str]:
-    if hook_registered(os.environ.get("HOME", "") + "/" + settings):
+def _stop_hook_lines(roles: str, tool: str, settings: str,
+                     registered: Callable[[str], bool] = hook_registered) -> List[str]:
+    if registered(os.environ.get("HOME", "") + "/" + settings):
         return [check_line("ok", "harness", "%s: %s Stop hook registered" % (roles, tool))]
     return [check_line("fail", "harness", "%s: handoff-route is not a Stop hook in ~/%s (run scripts/handoff/install.sh)" % (roles, settings))]
 
@@ -114,7 +121,7 @@ def _stop_hook_lines(roles: str, tool: str, settings: str) -> List[str]:
 class Claude(Harness):
     name, tool, skill_prefix, xirp_effort_key = "claude", "Claude Code", "/", "effort"
 
-    def argv(self, t: RoleTemplate, name: str) -> List[str]:
+    def argv(self, t: RoleTemplate, name: str, worktree: str) -> List[str]:
         return ["claude", "--model", t.model, "--effort", t.effort, "--name", name]
 
     def check_trigger(self, roles: str) -> List[str]:
@@ -125,7 +132,7 @@ class Codex(Harness):
     name, tool, skill_prefix, xirp_effort_key = "codex", "Codex", "$", "reasoning_effort"
     takes_profile = True
 
-    def argv(self, t: RoleTemplate, name: str) -> List[str]:
+    def argv(self, t: RoleTemplate, name: str, worktree: str) -> List[str]:
         return ["codex", "-m", t.model, "-c", "model_reasoning_effort=" + t.effort] + (["-p", t.profile] if t.profile else [])
 
     def check_trigger(self, roles: str) -> List[str]:
@@ -138,7 +145,7 @@ class Pi(Harness):
     name, tool, skill_prefix, xirp_effort_key = "pi", "Pi", "/skill:", "thinking"
     fields = ("provider", "billing")
 
-    def argv(self, t: RoleTemplate, name: str) -> List[str]:
+    def argv(self, t: RoleTemplate, name: str, worktree: str) -> List[str]:
         return ["pi", "--provider", t.provider, "--model", t.model, "--thinking", t.effort]
 
     # pi is imported where it is used: it runs git and pi, and prompts imports this module without them.
@@ -204,7 +211,47 @@ class Pi(Harness):
         return pi.settings_owned(loop, sec, worktree)
 
 
-HARNESSES: Dict[str, Harness] = {h.name: h for h in (Claude(), Codex(), Pi())}
+def _agy_hook_registered(path: str) -> bool:
+    try:
+        with open(path, encoding="utf-8", errors="surrogateescape") as f:
+            values, ok = json_values(f.read())
+    except OSError:
+        return False
+    if not ok or len(values) != 1 or not isinstance(values[0], dict):
+        return False
+    return any(
+        isinstance(h, dict) and isinstance(h.get("command"), str) and "handoff-route" in h["command"]
+        for group in values[0].values() if isinstance(group, dict) and isinstance(group.get("Stop"), list)
+        for h in group["Stop"]
+    )
+
+
+class Agy(Harness):
+    name, tool, skill_prefix = "agy", "Antigravity", "/"
+    waits_until_idle = True
+
+    @property
+    def herdr_integration(self) -> str:
+        return "antigravity-cli"
+
+    def argv(self, t: RoleTemplate, name: str, worktree: str) -> List[str]:
+        settings = json.dumps({"trustedWorkspaces": [os.path.realpath(worktree)]}, separators=(",", ":"))
+        args = [self.name, "--model", t.model, "--effort", t.effort, "--settings", settings]
+        if t.host == "herdr-app":
+            # Herdr app appends its task as the last argument, which agy accepts only after -i.
+            args.append("-i")
+        return args
+
+    def check_template(self, t: RoleTemplate, sec: str) -> None:
+        super().check_template(t, sec)
+        if t.host == "xirp":
+            raise HandoffError("%s template cannot run agy on xirp; use herdr or herdr-app" % sec)
+
+    def check_trigger(self, roles: str) -> List[str]:
+        return _stop_hook_lines(roles, self.tool, ".gemini/config/hooks.json", _agy_hook_registered)
+
+
+HARNESSES: Dict[str, Harness] = {h.name: h for h in (Claude(), Codex(), Pi(), Agy())}
 
 # How a notice names the agent Xirp reports as currentAgent; any other agent keeps its name.
 _XIRP_LABELS = {"claude": "Claude", "codex": "Codex"}
@@ -214,16 +261,16 @@ def xirp_label(agent: str) -> str:
     return _XIRP_LABELS.get(agent, agent)
 
 
-def argv(t: RoleTemplate, name: str) -> List[str]:
+def argv(t: RoleTemplate, name: str, worktree: str) -> List[str]:
     h = HARNESSES.get(t.harness)
     if h is None:
         raise HandoffError("unsupported harness: %s" % t.harness)
-    return h.argv(t, name)
+    return h.argv(t, name, worktree)
 
 
 @dataclass(frozen=True)
 class Override:
-    """A role override: claude|codex:<model>:<effort> or pi:<provider>/<model>:<effort>:<billing>."""
+    """A role override with model and effort, and provider and billing for Pi."""
 
     harness: str
     model: str
@@ -232,7 +279,8 @@ class Override:
     billing: str = ""
 
 
-_OVERRIDE = re.compile(r"(claude|codex):[^:]+:[^:]+|pi:[^:/]+/[^:/]+:[^:]+:[^:]+")
+OVERRIDE_FORMAT = "claude|codex|agy:<model>:<effort> or pi:<provider>/<model>:<effort>:<billing>"
+_OVERRIDE = re.compile(r"(claude|codex|agy):[^:]+:[^:]+|pi:[^:/]+/[^:/]+:[^:]+:[^:]+")
 
 
 def parse_override(text: str) -> Optional[Override]:
@@ -265,7 +313,7 @@ def parse_template(kv: KV, sec: str) -> RoleTemplate:
     if missing:
         raise HandoffError("%s template is missing: %s" % (sec, " ".join(missing)))
     if h is None:
-        raise HandoffError("%s template harness must be claude, codex or pi, got '%s'" % (sec, t.harness))
+        raise HandoffError("%s template harness must be one of %s, got '%s'" % (sec, ", ".join(HARNESSES), t.harness))
     if t.host not in HOST_NAMES:
         raise HandoffError("%s host must be one of %s, got '%s'" % (sec, ", ".join(HOST_NAMES), t.host))
     check_template(t, sec)

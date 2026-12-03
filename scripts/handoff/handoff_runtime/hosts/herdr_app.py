@@ -293,7 +293,7 @@ def open(loop_dir: str, role: str, wt: str, name: str, prompt: str, t: RoleTempl
                                  "nothing was opened" % (term, role, kind or "no answer"))
         if reopen:
             try:
-                command = json.dumps(argv(t, name), separators=(",", ":"), ensure_ascii=False)
+                command = json.dumps(argv(t, name, wt), separators=(",", ":"), ensure_ascii=False)
             except HandoffError as e:
                 raise Failed(str(e))
             # A tab and terminal the role had before stay the loop's, so cleanup still closes and removes them.

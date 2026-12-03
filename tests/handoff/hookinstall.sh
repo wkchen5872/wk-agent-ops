@@ -109,4 +109,93 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   # simplify-post-format-and-trailers 6.2: the herdr note belonged to handoff-author, which is no longer shipped.
   ! grep -qE 'XIRP-SESSION-ID|handoff-author' "$SKILL/SKILL.md"; check "SKILL.md writes no session field into posts"
 
+  ah="$tmp/agy-home"
+  af="$ah/.gemini/config/hooks.json"
+  acmd="bash \"$ah/.config/wk-workflow/handoff/handoff-route\""
+  ain='已登記 Antigravity Stop hook（群組 agent-handoff）'
+  akeep='Antigravity Stop hook 已登記，未變更'
+  agy_install() { HOME="$ah" bash "$ROOT/scripts/handoff/install.sh" 2>&1; }
+  agy_count() { jq -r '[.[] | .Stop[]? | select(.command | contains("handoff-route"))] | length' "$af"; }
+
+  out="$(agy_install)"; rc=$?
+  [[ "$rc" == 0 && -f "$af" && "$(agy_count)" == 1 ]] && grep -qF "$ain" <<<"$out" &&
+    grep -qF '之前開的 agy session 不會派送，請開新 session' <<<"$out" &&
+    jq -e --arg c "$acmd" '.["agent-handoff"].Stop == [{type:"command",command:$c,timeout:10}]' "$af" >/dev/null
+  check "installer creates Antigravity hooks.json with the expanded route command" || printf '       %s\n' "$out"
+
+  mkdir -p "$(dirname "$af")"
+  cat > "$af" <<'JSON'
+{ "herdr": { "Stop": [{ "command": "herdr-report" }] },
+  "telegram-notify": {"Stop":[{"command":"notify"}]},
+  "agent-handoff": {"Stop": [{"command":"my-check.sh"}], "PreInvocation": [{"command":"my-pre.sh"}]} }
+JSON
+  before="$(jq -S . "$af")"
+  out="$(agy_install)"; rc=$?
+  [[ "$rc" == 0 && "$(agy_count)" == 1 ]] && grep -qF "$ain" <<<"$out" &&
+    jq -e --argjson before "$before" --arg c "$acmd" '
+      .herdr == $before.herdr and .["telegram-notify"] == $before["telegram-notify"]
+      and .["agent-handoff"].PreInvocation == $before["agent-handoff"].PreInvocation
+      and .["agent-handoff"].Stop == ($before["agent-handoff"].Stop + [{type:"command",command:$c,timeout:10}])
+    ' "$af" >/dev/null
+  check "installer appends the Antigravity handler and preserves all existing groups, events and handlers"
+  cp "$af" "$tmp/agy-installed.json"
+  out="$(agy_install)"; rc=$?
+  [[ "$rc" == 0 && "$(agy_count)" == 1 ]] && cmp -s "$af" "$tmp/agy-installed.json" && grep -qF "$akeep" <<<"$out"
+  check "reinstall leaves the registered Antigravity file byte-for-byte unchanged"
+  jq --arg c "$acmd" '
+    .["agent-handoff"].Stop |= map(select(.command != $c))
+    | if .["agent-handoff"].Stop == [] then del(.["agent-handoff"].Stop) else . end
+    | if .["agent-handoff"] == {} then del(.["agent-handoff"]) else . end
+  ' "$af" > "$af.tmp" && mv "$af.tmp" "$af"
+  [[ "$(jq -S . "$af")" == "$before" ]]
+  check "the documented rollback preserves the preexisting Antigravity hooks"
+
+  for registrations in 1 2; do
+    jq -n --argjson n "$registrations" '
+      reduce range($n) as $i ({}; .["my-handoff-\($i)"] = {Stop:[{command:"bash handoff-route"}]})
+    ' > "$af"
+    cp "$af" "$tmp/agy-renamed.json"
+    rc=0
+    for attempt in 1 2; do
+      out="$(agy_install)" && grep -qF "$akeep" <<<"$out" && cmp -s "$af" "$tmp/agy-renamed.json" || rc=1
+    done
+    [[ "$rc" == 0 && "$(agy_count)" == "$registrations" ]]
+    check "installer preserves $registrations Antigravity registration(s) in custom groups across two runs"
+  done
+
+  for invalid in '{"agent-handoff":null}' '{"agent-handoff":{"Stop":{}}}'; do
+    printf '%s\n' "$invalid" > "$af"
+    cp "$af" "$tmp/agy-invalid.json"
+    out="$(agy_install)"; rc=$?
+    [[ "$rc" != 0 ]] && cmp -s "$af" "$tmp/agy-invalid.json" && grep -q 'agent-handoff' <<<"$out"
+    check "installer rejects malformed Antigravity group or Stop list without modifying it" || printf '       %s\n' "$out"
+  done
+
+  agy_link='../../dotfiles/hooks.json'
+  agy_target="$ah/dotfiles/hooks.json"
+  mkdir -p "$(dirname "$agy_target")"
+  printf '%s\n' "$before" > "$agy_target"
+  rm "$af"
+  ln -s "$agy_link" "$af"
+  agy_expected="$(jq -S --arg c "$acmd" '
+    .["agent-handoff"].Stop += [{type:"command",command:$c,timeout:10}]
+  ' <<<"$before")"
+  out="$(agy_install)"; rc=$?
+  [[ "$rc" == 0 && -L "$af" && "$(readlink "$af")" == "$agy_link" &&
+     "$(jq -S . "$agy_target")" == "$agy_expected" && "$(agy_count)" == 1 ]] && grep -qF "$ain" <<<"$out"
+  check "installer keeps a relative Antigravity hooks symlink and appends only to the target" ||
+    { ls -ld "$af"; printf '       %s\n' "$out"; }
+  cp "$agy_target" "$tmp/agy-linked-installed.json"
+  out="$(agy_install)"; rc=$?
+  [[ "$rc" == 0 && -L "$af" && "$(readlink "$af")" == "$agy_link" && "$(agy_count)" == 1 ]] &&
+    cmp -s "$agy_target" "$tmp/agy-linked-installed.json" && grep -qF "$akeep" <<<"$out"
+  check "reinstall leaves the Antigravity symlink and its registered target unchanged"
+
+  rm "$af"
+  ln -s '../../dotfiles/missing.json' "$af"
+  out="$(agy_install)"; rc=$?
+  [[ "$rc" != 0 && -L "$af" && "$(readlink "$af")" == '../../dotfiles/missing.json' &&
+     ! -e "$ah/dotfiles/missing.json" ]] && grep -qF 'Cannot resolve Antigravity hook symlink' <<<"$out"
+  check "installer reports an unresolved Antigravity hook symlink and leaves it in place"
+
 finish_section hookinstall

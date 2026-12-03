@@ -174,4 +174,34 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   out="$(start_in "$tmp/happ-reuse" add-export --reviewer-session t404 2>&1)"; rc=$?
   [[ "$rc" != 0 ]] && grep -q "t404" <<<"$out"; check "a reviewer terminal that does not exist is refused" || { printf '       %s\n' "$out"; }
 
+  AG="$tmp/happ-agy"; happ_project "$AG"; fresh_state agy
+  AR="$AG/.agent-handoff/roles.yaml"
+  mkdir -p "$(thome)/.gemini/config"
+  printf '%s\n' '{"my-handoff":{"Stop":[{"command":"bash handoff-route"}]}}' > "$(thome)/.gemini/config/hooks.json"
+  lset "$AR" implement.harness agy
+  lset "$AR" implement.model gemini-4-neon-high
+  lset "$AR" implement.effort high
+  out="$(start_in "$AG" add-export --review agy:gemini-4-neon-high:high 2>&1)"; rc=$?
+  AW="$AG-add-export"
+  agy_argv="$(jq -nc --arg wt "$AW" '["agy","--model","gemini-4-neon-high","--effort","high",
+    "--settings", ({trustedWorkspaces:[$wt]} | tojson), "-i"]')"
+  [[ "$rc" == 0 && "$(happ_opt "$(happ_do space.new)" argv)" == "$agy_argv" ]]
+  check "Herdr app starts Antigravity with trust for this worktree only and -i for the appended task" ||
+    printf '       %s\n' "$out" "$(happ_opt "$(happ_do space.new)" argv)"
+  if [[ "$rc" == 0 ]]; then
+    AL="$AW/.agent-handoff/add-export"
+    wrpt "$AW"; commit_in "$AW" impl; hw "$AW" --role implement --status done --head HEAD
+    HC_TERMINAL_ID=t1 route_in "$AW"
+    [[ "$(happ_opt "$(happ_do tab.new)" argv)" == "$agy_argv" ]] &&
+      happ_opt "$(happ_do tab.new)" task | grep -q '^/change-impl-review add-export' && routed "$AW" 01-implement.yaml
+    check "Herdr app opens the Antigravity reviewer and passes its slash skill prompt"
+    hw "$AW" --role review --status done --verdict changes-required --head HEAD --report r.md
+    HC_TERMINAL_ID=t2 route_in "$AW"
+    commit_in "$AW" repaired; hw "$AW" --role implement --status done --head HEAD
+    HC_TERMINAL_ID=t1 route_in "$AW"
+    hc_sends | grep -q $'^t2\t.*第 2 輪.*change-impl-review' && routed "$AW" 03-implement.yaml
+    check "the existing Antigravity reviewer passes the foreground check and receives the next round via hc send" ||
+      { hc_sends; cat "$AL/routing.log"; }
+  fi
+
 finish_section happ

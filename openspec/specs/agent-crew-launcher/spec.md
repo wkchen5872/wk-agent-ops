@@ -18,7 +18,7 @@ Role templates SHALL be read from `.agent-handoff/roles.yaml` in the repository'
 - **THEN** the command exits non-zero without opening any session and names the expected path
 
 ### Requirement: Templates define how each role is opened
-Each of the `implement`, `review`, and `finish` templates SHALL define the harness (`claude`, `codex`, or `pi`), model, effort, session name pattern, and prompt; a `pi` template SHALL also define `provider` and `billing` as specified by `agent-handoff-pi`.
+Each of the `implement`, `review`, and `finish` templates SHALL define the harness (`claude`, `codex`, `pi`, or `agy`), model, effort, session name pattern, and prompt; a `pi` template SHALL also define `provider` and `billing` as specified by `agent-handoff-pi`, and an `agy` template SHALL use a host allowed by `agent-handoff-antigravity`.
 
 #### Scenario: Template omits model or effort
 - **WHEN** a template does not set both model and effort
@@ -30,7 +30,11 @@ Each of the `implement`, `review`, and `finish` templates SHALL define the harne
 
 #### Scenario: Unknown harness
 - **WHEN** a template sets `harness: gemini`
-- **THEN** `handoff-start` exits non-zero, names the allowed values `claude`, `codex`, and `pi`, and opens nothing
+- **THEN** `handoff-start` exits non-zero, names the allowed values `claude`, `codex`, `pi`, and `agy`, and opens nothing
+
+#### Scenario: Antigravity in every role
+- **WHEN** the `implement`, `review`, and `finish` templates each set `harness: agy` with `host: herdr-app`
+- **THEN** `handoff-doctor` reports all three roles as `ok` and `handoff-start` opens the implementer running `agy`
 
 ### Requirement: A Codex template may name a Codex profile
 A Codex template MAY set `profile` to a Codex configuration profile, which SHALL be passed to the new session; a Claude template that sets `profile` SHALL be refused before any session opens.
@@ -296,11 +300,15 @@ With `--replace`, `handoff-role` SHALL replace a review or finish role whose ses
 - **THEN** it exits non-zero saying only `--worktree new` is supported, and `loop.yaml` is unchanged
 
 ### Requirement: An override that changes the tool also changes its skill call and session name
-When an override from `handoff-start` or `handoff-role` sets a tool different from the template's, the role's prompt SHALL start with the new tool's skill call syntax — `/<skill>` for Claude Code, `$<skill>` for Codex, `/skill:<skill>` for Pi — when it started with a skill call, and a session name that starts with the old tool's name SHALL start with the new tool's name.
+When an override from `handoff-start` or `handoff-role` sets a tool different from the template's, the role's prompt SHALL start with the new tool's skill call syntax — `/<skill>` for Claude Code, `$<skill>` for Codex, `/skill:<skill>` for Pi, `/<skill>` for Antigravity — when it started with a skill call, and a session name that starts with the old tool's name SHALL start with the new tool's name.
 
 #### Scenario: Codex review overridden with Pi at start
 - **WHEN** the review template is `codex` with prompt `$change-impl-review {change}…` and name `codex - review - {change}`, and `handoff-start add-export --review pi:openai-codex/gpt-6.2-sol:high:subscription` runs
 - **THEN** `loop.yaml` holds prompt `/skill:change-impl-review {change}…` and name `pi - review - {change}`
+
+#### Scenario: Codex review overridden with Antigravity at start
+- **WHEN** the review template is `codex` with prompt `$change-impl-review {change}…` and name `codex - review - {change}`, the review host is `herdr-app`, and `handoff-start add-export --review agy:gemini-4-neon-high:high` runs
+- **THEN** `loop.yaml` holds prompt `/change-impl-review {change}…` and name `agy - review - {change}`
 
 #### Scenario: Same tool keeps its prompt
 - **WHEN** an override keeps the template's tool and changes only the model

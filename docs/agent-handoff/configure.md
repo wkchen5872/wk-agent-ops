@@ -1,14 +1,14 @@
 ---
 type: Playbook
 title: .agent-handoff 目錄結構與 roles.yaml 設定指南
-description: 交接迴圈的專案目錄結構、roles.yaml 設定欄位、佔位符、舊版升級與 Pi 角色檢查。
-tags: [handoff, configure, roles, pi]
+description: 交接迴圈的專案目錄、roles.yaml 設定、佔位符、舊版升級及 Pi 與 Antigravity 角色。
+tags: [handoff, configure, roles, pi, antigravity]
 generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:09:00+08:00 }
 ---
 
 # `.agent-handoff` 目錄結構與 `roles.yaml` 設定指南
 
-本文件說明交接迴圈在專案內產生的目錄結構、角色範本 `.agent-handoff/roles.yaml` 的設定方式，以及 Pi 角色的專屬規則。
+本文件說明交接迴圈的目錄結構、角色範本 `.agent-handoff/roles.yaml` 的設定方式，以及 Pi 與 Antigravity 角色的規則。
 
 ---
 
@@ -37,7 +37,7 @@ generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:09:00+08:00 }
 ## 2. 角色範本：`.agent-handoff/roles.yaml`
 
 每個專案只需在**主 worktree** 維護一份 `roles.yaml`（最多兩層的 `key: value` 格式）。
-每個角色（`implement`、`review`、`finish`）皆須設定 `harness`（`claude`、`codex` 或 `pi`）、`model`、`effort`、`name` 與 `prompt`。
+每個角色（`implement`、`review`、`finish`）皆須設定 `harness`（`claude`、`codex`、`pi` 或 `agy`）、`model`、`effort`、`name` 與 `prompt`。
 
 > [!TIP]
 > 務必明確填寫 `model` 與 `effort`，否則工具啟動時會退回本機最後一次 `/model` 儲存的預設值。
@@ -61,7 +61,7 @@ Prompt 支援以下佔位符：
 `{change}`、`{head}`、`{round}`、`{report}`、`{handoff_write}`、`{author}`
 
 - **`{author}`**：告知角色啟動時的工具與範本模型，並提醒其報告與回覆須依對應 skill 的規範附上署名 trailer（Agents 無法在沙盒內反查 Xirp，因此由範本提供啟動資訊；若角色中途切換過模型，以當下已知模型為準）。
-- **各工具呼叫 skill 的語法**：Claude Code 為 `/skill`、Codex 為 `$skill`、Pi 為 `/skill:<name>`。
+- **各工具呼叫 skill 的語法**：Claude Code 與 Antigravity 為 `/<skill>`、Codex 為 `$<skill>`、Pi 為 `/skill:<name>`。
 - **預設 Session 名稱**：`<tool> - <impl|review|finish> - <change-id>`。
 - **實作 prompt 與 `git-commit-writer`**：範例實作 prompt 會透過 `git-commit-writer` 提交每輪成果並傳入 `subject`（首輪 `feat({change}): <摘要>`，修正輪 `fix({change}): address <review-id>`）。當 `handoff-start --impl` 切換實作工具時，開頭的 skill 呼叫與後續的 `git-commit-writer` 呼叫都會自動轉換語法（如 `/git-commit-writer` 轉為 `$git-commit-writer`），其餘路徑如 `/tmp` 或 `$branch` 保持不變。
 
@@ -78,7 +78,7 @@ Prompt 支援以下佔位符：
 1. 先結束或清理進行中的迴圈（`loop.yaml` 會保留啟動時的舊 prompt）。
 2. 從 `.agents/skills/agent-handoff/roles.example.yaml`（或 `.claude/skills/agent-handoff/roles.example.yaml`）複製 `review:` 的 `prompt:` 整行覆蓋到你的 `roles.yaml`：
    - **Codex**：原樣複製（`$change-impl-review ...`）。
-   - **Claude Code**：將開頭的 `$` 改為 `/`。
+   - **Claude Code 與 Antigravity**：將開頭的 `$` 改為 `/`。
    - **Pi**：使用註解中的 `/skill:` 那一行，去掉 `# ` 並保留兩格縮排。
 3. 保留你原本的 `harness`、`model`、`effort`、`host`、`worktree` 等設定。
 
@@ -117,4 +117,14 @@ review:
 - **`.pi/settings.json`**：開啟前會將 `defaultProvider`、`defaultModel`、`defaultThinkingLevel` 寫入該 worktree 的 `.pi/settings.json`（透過 `.git/info/exclude` 忽略，不進 Git）。因此**同一個 worktree 最多只能承載一個 Pi 角色**（可與 Claude Code／Codex 共用，但若需第二個 Pi 角色須設 `worktree: new`）。若 worktree 內已存在追蹤中或內容不同的 `.pi/settings.json`，將會拒絕啟動。
 - **資料夾信任（Trust）**：只要主 worktree 已在 Pi 執行過 `/trust`，且該 linked worktree 含有記錄該角色 worktree 的未追蹤 `loop.yaml`，Pi trigger 會在啟動該 Session 時自動通過資料夾信任提示（不寫入 `~/.pi/agent/trust.json`）。
 - **Anthropic 訂閱與 Context**：`provider: anthropic` 搭配 `billing: subscription` 時若使用 OAuth，`handoff-start` 會提醒可能消耗付費額外用量。審查者全程共用同一個 Session，Context 滿時 Pi 會自動壓縮；不同 provider 的 context window 大小可能不同（可用 `pi --list-models <model>` 確認），長迴圈建議優先選用 `subscription` 與較大 window 的 provider。
+
+## 5. 設定 Antigravity 角色
+
+在 `.agent-handoff/roles.yaml` 選一個角色，設定 `harness: agy`，並在角色或頂層設定 `host: herdr` 或 `host: herdr-app`。未指定宿主時會用 `xirp`，角色檢查會拒絕啟動。從安裝的 `roles.example.yaml` 複製 Antigravity 範例時，移除行首的 `# ` 並保留縮排。
+
+`model` 與 `effort` 會原樣傳給 `agy`。若只換本輪角色，可在 `handoff-start` 用 `--impl agy:<model>:<effort>` 或 `--review agy:<model>:<effort>`。該角色的有效宿主仍須是 `herdr` 或 `herdr-app`。
+
+在 repo 根目錄執行 `handoff-doctor`，確認角色有效、`agy` 可執行且 Stop hook 已登記。宿主辨識與派送條件見 [Session Hosts](hosts.md)。
+
+啟動時只在該 Antigravity Session 內信任角色的 worktree。全域信任清單與工具權限設定維持原樣。
 - **注意內部 Subagent**：角色內若呼叫了預設以外的 subagent（如 `pstack-models.md` 指定了其他 provider），其用量可能會切換至該 provider；但交件單仍由外層角色寫入，不影響派送。

@@ -13,7 +13,7 @@ import tempfile
 from typing import List
 
 from .. import HandoffError, checks, cp, git, kvfile, launch, proc
-from ..harness import HARNESSES, Harness, parse_override, shared_worktree_error
+from ..harness import HARNESSES, OVERRIDE_FORMAT, Harness, parse_override, shared_worktree_error
 from ..hosts import HOSTS, herdr
 from ..hosts.delivery import Status
 from ..kvfile import KV
@@ -28,12 +28,12 @@ Usage: handoff-start <change-id> [--worktree new|here] [--impl <override>]
                               here: use the current checkout, which must be on feature/<change-id>
   --impl <override>           override the implement template for this loop
   --review <override>         override the review template for this loop
-                              <override>: claude|codex:<model>:<effort> or pi:<provider>/<model>:<effort>:<billing>
+                              <override>: %s
   --finish ask|auto           override finish.trigger for this loop
   --reviewer-session <id>     reuse an existing session (Xirp ID, herdr pane or Herdr app terminal) as the reviewer
 Role templates: <main worktree>/.agent-handoff/roles.yaml (not tracked by Git).
 The handoff-doctor checks run first for all three roles; any failure opens nothing.
-"""
+""" % OVERRIDE_FORMAT
 FIRST_REPORT = "（無）"
 # Template keys copied into loop.yaml, in order; provider and billing only when set.
 TEMPLATE_KEYS = ("worktree", "harness", "model", "effort", "name", "prompt", "profile", "provider", "billing")
@@ -260,8 +260,7 @@ def main(args: List[str]) -> int:
         raise HandoffError("--finish must be ask or auto")
     for ov in (impl_ov, review_ov):
         if ov and parse_override(ov) is None:
-            raise HandoffError("override must be claude|codex:<model>:<effort> or pi:<provider>/<model>:<effort>:<billing>, "
-                               "got '%s'" % ov)
+            raise HandoffError("override must be %s, got '%s'" % (OVERRIDE_FORMAT, ov))
     main_wt = git.main_worktree()
     if main_wt is None:
         raise HandoffError("not inside a Git repository")

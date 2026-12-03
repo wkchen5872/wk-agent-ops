@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1600" viewBox="0 0 1400 1600" role="img" aria-labelledby="title desc">
 <title id="title">Handoff runtime 分層：指令怎麼轉到 agent，又怎麼回來</title>
-<desc id="desc">兩個進入點：使用者在終端機執行 handoff-start、handoff-finish、handoff-cleanup、handoff-role、handoff-doctor；agent 停下時 Stop hook 執行 handoff-route。兩者都先進 bash 的 handoff-shim：依程式名稱決定子指令、找 runtime、確認 python3 至少 3.9，再 exec python3 執行 handoff_runtime.cli；route 會讀完 stdin 後轉到背景並一律以 0 結束。cli.py 依 COMMANDS 分派到 commands 下的各指令。需要開角色或傳訊息時經過 launch.py，它從 loop.yaml 讀角色範本，再用 harness 註冊表決定 agent CLI 的命令列（claude、codex、pi），用 host 註冊表決定開在哪裡（xirp、herdr、herdr-app），host 回傳 Delivery 結果。host 開出的 pane 裡執行 agent，agent 完成工作後以 handoff-write 寫交件單並停下，觸發 Stop hook，回到 handoff-route 決定下一步。下方列出本機狀態檔與圖例。</desc>
+<desc id="desc">兩個進入點：使用者在終端機執行 handoff-start、handoff-finish、handoff-cleanup、handoff-role、handoff-doctor；agent 停下時 Stop hook 執行 handoff-route。兩者都先進 bash 的 handoff-shim：依程式名稱決定子指令、找 runtime、確認 python3 至少 3.9，再 exec python3 執行 handoff_runtime.cli；route 會讀完 stdin 後轉到背景並一律以 0 結束。cli.py 依 COMMANDS 分派到 commands 下的各指令。需要開角色或傳訊息時經過 launch.py，它從 loop.yaml 讀角色範本，再用 harness 註冊表決定 agent CLI 的命令列（claude、codex、pi、agy），用 host 註冊表決定開在哪裡（xirp、herdr、herdr-app），host 回傳 Delivery 結果。host 開出的 pane 裡執行 agent，agent 完成工作後以 handoff-write 寫交件單並停下，觸發 Stop hook，回到 handoff-route 決定下一步。下方列出本機狀態檔與圖例。</desc>
 <defs>
 <marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0 0 L14 7 L0 14 Z" fill="#647a94"/></marker>
 <marker id="arrow-green" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0 0 L14 7 L0 14 Z" fill="#1f7a4d"/></marker>
@@ -21,9 +21,10 @@
 
 <rect x="690" y="150" width="610" height="150" rx="14" fill="#ffffff" stroke="#1f7a4d" stroke-width="2"/>
 <text x="710" y="184" font-size="20" fill="#19344c" font-weight="700">進入點 2：Agent 停下，Stop hook 觸發</text>
-<text x="710" y="218" font-size="15" fill="#19344c" font-family="SF Mono, Menlo, monospace">handoff-route（stdin 帶 hook payload）</text>
-<text x="710" y="244" font-size="15" fill="#42556d">Claude：~/.claude/settings.json · Codex：~/.codex/hooks.json</text>
-<text x="710" y="268" font-size="15" fill="#42556d">Pi：~/.pi/agent/extensions/wk-handoff.ts（agent_settled）</text>
+<text x="710" y="210" font-size="15" fill="#19344c" font-family="SF Mono, Menlo, monospace">handoff-route（stdin 帶 hook payload）</text>
+<text x="710" y="232" font-size="15" fill="#42556d">Claude：~/.claude/settings.json · Codex：~/.codex/hooks.json</text>
+<text x="710" y="252" font-size="15" fill="#42556d">Pi：~/.pi/agent/extensions/wk-handoff.ts（agent_settled）</text>
+<text x="710" y="272" font-size="15" fill="#42556d">Antigravity：~/.gemini/config/hooks.json（完全閒置時派送）</text>
 <text x="710" y="290" font-size="15" fill="#5f7186">安裝位置：~/.config/wk-workflow/handoff</text>
 
 <line x1="345" y1="300" x2="345" y2="338" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)"/>
@@ -94,8 +95,9 @@
 <text x="60" y="990">claude → claude --model M --effort E --name N</text>
 <text x="60" y="1018">codex  → codex -m M -c model_reasoning_effort=E [-p P]</text>
 <text x="60" y="1046">pi     → pi --provider P --model M --thinking E</text>
+<text x="60" y="1074">agy    → agy --model M --effort E --settings … [-i]</text>
 </g>
-<text x="60" y="1090" font-size="14" fill="#5f7186">Pi 另有開立前檢查與 worktree 設定檔（pi.py）</text>
+<text x="60" y="1102" font-size="14" fill="#5f7186">agy 只信任該 Session 的 worktree，Herdr app 用 -i 接收首則提示</text>
 
 <rect x="690" y="920" width="610" height="200" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
 <text x="710" y="954" font-size="19" fill="#19344c" font-weight="700">hosts/ · HOSTS：要開在哪裡</text>

@@ -11,7 +11,7 @@ import time
 from typing import Dict, List, Optional, Tuple
 
 from .. import HandoffError, git, kvfile, proc
-from ..harness import argv
+from ..harness import Harness, argv
 from ..jsonvalues import alt_empty, items, json_values, raw, raw_field
 from ..kvfile import KV
 from ..model import Role, RoleTemplate, check_line, loop_key_of, role_of
@@ -58,15 +58,16 @@ def check(kv: KV, templates: Dict[str, RoleTemplate], roles: str, main: str) -> 
     return out
 
 
-def integration_lines(templates: Dict[str, RoleTemplate], harness: str) -> List[str]:
+def integration_lines(templates: Dict[str, RoleTemplate], harness: Harness) -> List[str]:
     """herdr reports a herdr role's native session ID only through its integration for that harness's tool."""
-    rs = ", ".join(role_of(s) for s, t in templates.items() if t.harness == harness and t.host == "herdr")
+    rs = ", ".join(role_of(s) for s, t in templates.items() if t.harness == harness.name and t.host == "herdr")
     if not rs or shutil.which("herdr") is None:
         return []
     status = proc.run(["herdr", "integration", "status"]).stdout.split("\n")
-    if any(l.startswith(harness + ": ") and "not installed" not in l for l in status):
-        return [check_line("ok", "harness", "%s: herdr %s integration installed" % (rs, harness))]
-    return [check_line("warn", "harness", "%s: herdr's %s integration is not installed (herdr integration install %s); herdr cannot report the native session ID" % (rs, harness, harness))]
+    integration = harness.herdr_integration
+    if any(l.startswith(integration + ": ") and "not installed" not in l for l in status):
+        return [check_line("ok", "harness", "%s: herdr %s integration installed" % (rs, integration))]
+    return [check_line("warn", "harness", "%s: herdr's %s integration is not installed (herdr integration install %s); herdr cannot report the native session ID" % (rs, integration, integration))]
 
 
 def _call(session: str, *args: str):
@@ -266,7 +267,7 @@ def open(loop_dir: str, role: str, wt: str, name: str, prompt: str, t: RoleTempl
         if fresh or _agent_get(hs, pane, t.harness) is None:
             # herdr starts the program itself (--kind), so only the arguments after it.
             try:
-                args = argv(t, name)[1:]
+                args = argv(t, name, wt)[1:]
             except HandoffError as e:
                 raise Failed(str(e))
             # herdr agent names must match [a-z][a-z0-9_-]{0,31}; they are labels only, the pane identifies the role.

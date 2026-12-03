@@ -25,19 +25,25 @@ generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:09:00+08:00 }
 - **啟動與送出**：透過 `herdr agent start` 帶入模型與 effort 啟動後，以 `herdr agent prompt --wait --until working --until blocked --timeout <ms>` 送出首則提示（`HANDOFF_SUBMIT_TIMEOUT_MS` 預設 `15000`）。若代理尚在啟動而漏接 Enter（`agent_prompt_stalled`），會自動補按一次 Enter（絕不重送全文）。
 - **未確認送出（Unconfirmed submissions）**：若遇到逾時等無法確認代理是否已收到訊息的狀況，為避免重複執行同一輪工作，hook 會將提示暫存於 `.agent-handoff/<change-id>/<role>-unconfirmed.txt` 並發通知給你。在該檔案被刪除前，該角色不會再收到新提示；請檢查 pane 內容、手動貼上（若未收到）並刪除該檔案後繼續。
 - **對話框暫停與重試**：遇到資料夾信任或權限確認對話框時，迴圈絕不代答，而是保留 pane（標記 `<role>.pending_prompt: true`）並通知你所屬的 Workspace／Tab／Pane。手動回答對話框後，在該 worktree 執行 `handoff-route --foreground` 即可補送提示（預先信任 worktree 的上層目錄可減少此類中斷）。
-- **整合要求**：herdr 須安裝各工具的整合（`herdr integration install claude|codex|pi`）才能回報原生 Session ID 給 `routing.log`；缺少時 `handoff-doctor` 會發出警告。
+- **整合要求**：依角色安裝 `claude`、`codex`、`pi` 或 `antigravity-cli` 的 herdr 整合。執行 `herdr integration install antigravity-cli` 可讓 herdr 回報 Antigravity 的原生 conversation ID。缺少所用整合時，`handoff-doctor` 會發出警告。
 
 ### `herdr-app`（Herdr 桌面 App）
 
 `herdr-app` 透過桌面 App 底層的 `herdr-core`（`hc`）運作，與終端機版 `herdr` 為獨立 runtime，兩者 Session 不互通，但可在同一迴圈混用。
 
 - **前置條件**：App 視窗必須開啟，且 `herdr-app` 與 `hc` 指令可用（`hc server status` 與 `herdr-app status` 正常）。App 關閉時所有啟動、替換與清理指令皆會拒絕執行。
-- **版面配置與啟動**：每個 worktree 的第一個 `herdr-app` 角色會以 `herdr-app do space.new` 建立 Space（命名為 `<change-id>`、`<change-id> review` 或 `<change-id> finish`），後續同 worktree 角色以 `tab.new --space` 加入。啟動時透過登入 Shell 執行 `--argv`（確保可找到 nvm 等工具）並以 `--task` 帶入首則提示，隨後輪詢 `hc get` 最長 `HANDOFF_CREATE_WAIT` 秒確認啟動；未確認則同樣存為 `<role>-unconfirmed.txt`。
+- **版面配置與啟動**：每個 worktree 的第一個 `herdr-app` 角色會以 `herdr-app do space.new` 建立 Space（命名為 `<change-id>`、`<change-id> review` 或 `<change-id> finish`），後續同 worktree 角色以 `tab.new --space` 加入。登入 Shell 執行 `--argv`，宿主以 `--task` 帶入首則提示，Antigravity 用 `-i` 接收。接著以 `hc get` 確認啟動，最多等候 `HANDOFF_CREATE_WAIT` 秒。未確認的提示會存為 `<role>-unconfirmed.txt`。
 - **傳訊與對話框**：傳訊前 `hc get` 須確認終端機存活、前景程式為該角色工具，且狀態為 `idle` 或 `done`；`hc send` 須回傳 `started: true` 才算送達。若狀態為 `blocked`（等待授權／提問），會通知你至對應 Space／Tab 處理，之後執行 `handoff-route --foreground` 重試。
 - **清理（Cleanup）**：若 Space 內所有 Tab 與終端機皆屬於本迴圈，清理時會關閉整個 Space（`space.close --confirmed true`）；否則僅關閉迴圈建立的 Tab（`tab.close`）並以 `hc rm` 移除終端機。透過 `--reviewer-session` 重用的終端機絕不會被關閉。
 - **目前限制**：`handoff-role --replace` 尚不支援替換 `herdr-app` 角色；此外，不支援的訊息暫存提示字樣仍會顯示 `herdr did not confirm the prompt to pane …`（將於後續版本調整）。
 
 ---
+
+### Antigravity 的 Stop hook
+
+Antigravity 角色只在完全閒置時派送交件單。背景工作仍在執行時，交件單會等到交件者下一次完全閒置。首次派送必須來自該角色的 herdr pane 或 Herdr app terminal。若迴圈記有原生 conversation ID，該 ID 也必須相符。
+
+Herdr app 迴圈以 terminal ID 辨識交件者。迴圈進行中，請維持角色原有的 `agy` conversation，以免同一個 terminal 裡的新 conversation 接手舊交件單。若交件者已關閉，可在該 worktree 執行 `bash ~/.config/wk-workflow/handoff/handoff-route --foreground` 手動派送。
 
 ## 2. `handoff-finish` 受阻恢復
 

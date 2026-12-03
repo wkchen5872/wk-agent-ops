@@ -35,7 +35,7 @@ out Q13 "$Q13" STATE "$FAKE_XIRP_DIR" PROJECT "$FAKE_PROJECT_PATH" HOME "$TEST_H
         """Start with argument building failing once; the list holds each call it failed."""
         hits = []
 
-        def fake(t, name):
+        def fake(t, name, worktree):
             hits.append(name)
             raise HandoffError("cannot decode the agent arguments")
 
