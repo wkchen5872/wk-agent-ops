@@ -78,3 +78,22 @@ When the hook cannot deliver the message that hands a record to the reviewer or 
 #### Scenario: Design reviewer open failed
 - **WHEN** in a design loop the host reports failure opening the reviewer for `01-implement.yaml`
 - **THEN** the record is not marked as processed, the opening mark stays, later stops and foreground runs neither open a reviewer nor send another notice, and after the user clears the mark a foreground run opens exactly one reviewer
+
+### Requirement: A record that stops for the user is processed once
+A record that stops for the user — `blocked`, the round limit, any `finish` record, a pass waiting for `handoff-finish` or, in a design loop, for the user, an unclean worktree or wrong head, or an unreadable record — SHALL be marked processed once the user is notified, and MUST NOT be notified or routed again. Only a failed delivery, session open, or review worktree preparation SHALL leave a record unprocessed; in a design loop a failed open waits until the user clears the opening mark.
+
+#### Scenario: Pass that waits for the user
+- **WHEN** a passing review with the finish trigger `ask` is processed and the agent later stops again without a new record
+- **THEN** the record is already marked as processed and nothing is sent
+
+#### Scenario: Blocked record
+- **WHEN** a `blocked` record is processed twice
+- **THEN** the second run does nothing
+
+#### Scenario: Reviewer session cannot be opened
+- **WHEN** in an implementation loop the first review session cannot be opened for an `implement`/`done` record
+- **THEN** the record stays unprocessed and a later run tries to open the reviewer again
+
+#### Scenario: Design reviewer session cannot be opened
+- **WHEN** in a design loop the first review session cannot be opened for `01-implement.yaml`
+- **THEN** the record stays unprocessed, the opening mark stays, and no later run opens a reviewer until the user clears the mark

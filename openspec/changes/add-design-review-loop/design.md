@@ -130,7 +130,9 @@ host 的順序：`HC_TERMINAL_ID` → `herdr-app`；`HERDR_ENV=1` 且有 `HERDR_
     標記還在、`reviewer.session` 為空時，`to_reviewer` 不呼叫 host 的 open，以同樣的 retry 記帳返回（`.notified` 已有，不再通知），
     所以 Stop 與手動重試都不會開出第二個審查者，也不會讓交件單被跳過。使用者確認後的恢復（通知與文件寫出完整步驟）：
     - 確定沒開：刪除 `reviewer.opening`，再 `handoff-route --foreground`，恰好開出一個審查者並送出這一輪。
-    - 已經開了（已收到首則 prompt）：把 Session 寫入 `reviewer.session`、把交件單檔名加入 `.routed`、刪除 `reviewer.opening`。
+    - 已經開了（已收到首則 prompt）：**依序**把交件單檔名加入 `.routed`、把 Session 寫入 `reviewer.session`、刪除 `reviewer.opening`（r08）。
+      先寫 `.routed`，所以任一步之間進來的 Stop 或前景執行都會先看到這筆已處理而返回，不會重送首輪；之後該 Session 寫的 review
+      交件單是新的一筆，照常派送。
       之後只處理這個已記錄的 Session，不重送這一輪；它寫的 review 交件單照常派送。
     - 已經開了但不要它：在宿主關閉它，再依「確定沒開」處理。清除失敗只會留下多餘的標記。代價是：設計迴圈開啟審查者失敗時
     不會自動重試，要使用者確認。cleanup（含 `--abandon`）在 `reviewer.opening` 為 true 且 `reviewer.session` 為空時拒絕執行，

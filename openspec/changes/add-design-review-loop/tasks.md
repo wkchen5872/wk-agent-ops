@@ -40,7 +40,7 @@
     說明無法得知 Session ID、迴圈保留；刪除 `reviewer.opening` 後重跑 → 完成清理。`reviewer.opening` 寫入失敗 → 沒有呼叫 host 的 open、outcome 為 retry；
     正常開啟並記錄後，`reviewer.opening` 已清除、cleanup 照常關閉審查者。替身 host 開啟回傳 FAILED → 標記保留、交件單不在 `.routed`、通知一則；
     之後的 Stop 與 `handoff-route --foreground` 都不呼叫 open、不再通知、交件單仍不在 `.routed`；替身 Xirp「建立成功、回讀逾時、之後查得到 Session」→ 標記保留，
-    依恢復步驟寫入 `reviewer.session`、把交件單加入 `.routed`、刪除標記後 → 前景執行不再開啟或傳訊，該 Session 寫的 review 交件單派送給作者，
+    依恢復步驟（先把交件單加入 `.routed`，再寫入 `reviewer.session`，最後刪除標記），並在每兩步之間各插入一次 `route_dir` → 都不傳訊、不開啟；完成後 → 前景執行不再開啟或傳訊，該 Session 寫的 review 交件單派送給作者，
     cleanup 只關閉這一個，沒有第二個 Session；確定沒開的對照：同一筆 `01-implement.yaml` 在刪除標記後 `handoff-route --foreground`
     恰好開出一個審查者並寫入 `.routed`。雙重寫入失敗的復原：先以替身宿主關閉該審查者、再刪除標記，cleanup 完成。
     既有 `route.sh`、`pi.sh`、`cleanup.sh` 全部通過。
