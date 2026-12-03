@@ -169,5 +169,51 @@ k="$(log_of "$T2" | grep -F 'left .claude/skills/git-commit-writer/references/ac
 gone "$T/.agents/skills/git-commit-writer/references" \
   && ok "an emptied references directory is removed" || bad "an emptied references directory is removed"
 
+# Moved from the former tests/test_acceptance_bank.sh: the cases SRC-0 and SRC-4 do not already cover.
+# bank <file>: a copy of a retired acceptance bank; its content does not matter to the installer.
+bank() { mkdir -p "$(dirname "$1")"; printf '### OC-1 local case\n' > "$1"; }
+echo "SRC-5 acceptance references: scope, repeat runs and symlinks"
+T="$(new_target)"; run_install "$T"
+for p in "${CASES[@]}"; do bank "$T/$p"; done
+mkdir -p "$T/.claude/skills/third-party/references"; printf 'third\n' > "$T/.claude/skills/third-party/references/acceptance-cases.md"
+run_install "$T"
+[[ "$(cat "$T/.claude/skills/third-party/references/acceptance-cases.md" 2>/dev/null)" == third ]] \
+  && ok "a same-named file in an unlisted skill is untouched" || bad "a same-named file in an unlisted skill is untouched"
+run_install "$T"
+log_of "$T" | grep -qF 'removed retired' && bad "a second run removes nothing more" || ok "a second run removes nothing more"
+
+T="$(new_target)"; run_install "$T"
+bank "$T/.claude/skills/openspec-commit/references/acceptance-cases.md"
+printf 'outside\n' > "$TMPROOT/outside.md"
+mkdir -p "$T/.agents/skills/git-commit-writer/references"; ln -s "$TMPROOT/outside.md" "$T/.agents/skills/git-commit-writer/references/acceptance-cases.md"
+run_install "$T"
+[[ ! -e "$T/.claude/skills/openspec-commit/references/acceptance-cases.md" ]] \
+  && ok "a copy beside a symlinked one is removed" || bad "a copy beside a symlinked one is removed"
+[[ -L "$T/.agents/skills/git-commit-writer/references/acceptance-cases.md" ]] && ok "a symlink is kept" || bad "a symlink is kept"
+log_of "$T" | grep -qF 'left .agents/skills/git-commit-writer/references/acceptance-cases.md in place' \
+  && ok "a kept symlink is reported" || bad "a kept symlink is reported"
+[[ "$(cat "$TMPROOT/outside.md")" == outside ]] && ok "a symlink target is untouched" || bad "a symlink target is untouched"
+
+# codex-implementation-r01/F-01: a symlinked ancestor must not let the step reach
+# files outside the project. Both the references directory and the skills root.
+T="$(new_target)"; run_install "$T"
+OUT1="$TMPROOT/outside-refs"; bank "$OUT1/acceptance-cases.md"
+rm -rf "$T/.claude/skills/git-commit-writer/references"; ln -s "$OUT1" "$T/.claude/skills/git-commit-writer/references"
+OUT2="$TMPROOT/outside-skills"; bank "$OUT2/git-commit-writer/references/acceptance-cases.md"
+rm -rf "$T/.agents/skills"; ln -s "$OUT2" "$T/.agents/skills"
+sum_before1="$(shasum "$OUT1/acceptance-cases.md" | awk '{print $1}')"; sum_before2="$(shasum "$OUT2/git-commit-writer/references/acceptance-cases.md" | awk '{print $1}')"
+run_install "$T"; install_rc=$?
+[[ "$install_rc" == 0 ]] && ok "installer completes with symlinked ancestors" || bad "installer completes with symlinked ancestors ($install_rc)"
+[[ -f "$OUT1/acceptance-cases.md" && "$(shasum "$OUT1/acceptance-cases.md" | awk '{print $1}')" == "$sum_before1" ]] \
+  && ok "a file behind a symlinked references directory is untouched" || bad "a file behind a symlinked references directory is untouched"
+[[ -L "$T/.claude/skills/git-commit-writer/references" ]] && ok "the symlinked references directory is kept" || bad "the symlinked references directory is kept"
+log_of "$T" | grep -qF 'left .claude/skills/git-commit-writer/references/acceptance-cases.md in place' \
+  && ok "a symlinked references directory is reported" || bad "a symlinked references directory is reported"
+[[ -f "$OUT2/git-commit-writer/references/acceptance-cases.md" && "$(shasum "$OUT2/git-commit-writer/references/acceptance-cases.md" | awk '{print $1}')" == "$sum_before2" ]] \
+  && ok "a file behind a symlinked skills root is untouched" || bad "a file behind a symlinked skills root is untouched"
+[[ -L "$T/.agents/skills" ]] && ok "the symlinked skills root is kept" || bad "the symlinked skills root is kept"
+log_of "$T" | grep -qF 'left .agents/skills/git-commit-writer/references/acceptance-cases.md in place' \
+  && ok "a symlinked skills root is reported" || bad "a symlinked skills root is reported"
+
 echo
 [[ $fail -eq 0 ]] && { echo "PASS"; exit 0; } || { echo "FAIL"; exit 1; }

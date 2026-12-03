@@ -4,16 +4,10 @@ set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 fail=0
-section="${1:-all}"
 
 ok() { printf '  ok   %s\n' "$1"; }
 bad() { printf '  FAIL %s\n' "$1"; fail=1; }
 
-run_section() {
-  [[ "$section" == "all" || "$section" == "$1" ]]
-}
-
-if run_section install; then
 printf '\ninstallation (5.1)\n'
 SRC="$ROOT/template/common/skills/openspec-commit"
 TI="$(mktemp -d)"; mkdir -p "$TI/repo"; git init -q -b main "$TI/repo"
@@ -30,7 +24,6 @@ diff -r "$SRC" "$TI/repo/.claude/skills/openspec-commit" >/dev/null 2>&1 && diff
 rm -rf "$TI"
 diff -r "$SRC" "$ROOT/.claude/skills/openspec-commit" >/dev/null 2>&1 && diff -r "$SRC" "$ROOT/.agents/skills/openspec-commit" >/dev/null 2>&1 \
   && ok "repository openspec-commit synchronized" || bad "repository openspec-commit synchronized"
-fi
 
 printf '\n'
 [[ $fail -eq 0 ]] && { echo "PASS"; exit 0; } || { echo "FAIL"; exit 1; }

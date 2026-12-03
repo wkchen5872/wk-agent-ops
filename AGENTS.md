@@ -404,7 +404,6 @@ not edit it here. Keep project-specific rules in this file or under `docs/`.
 - `tests/test_work_items.sh` — Work Item 投遞、忽略規則與啟用鏈的行為測試
 - `tests/test_repo_handoff.sh` — GitHub 入口、安裝與舊版指引退役測試
 - `tests/acceptance/` — Skill 行為驗收案例與執行方法（不隨安裝散布）
-- `tests/test_acceptance_bank.sh` — 案例格式、出貨 Skill 與舊案例副本退役的測試
 - `tests/test_retired_cleanup.sh` — installer 移除退役項目（不論內容）與 symlink 保留的集中測試
 - `tests/test_agent_handoff.sh` — handoff 迴圈離線測試的執行器（`[section|all]`；`all` 平行執行，
   並發數用 `HANDOFF_TEST_JOBS` 調整）；各區段在 `tests/handoff/<section>.sh`，共用 helper 在
