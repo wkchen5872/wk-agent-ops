@@ -1,4 +1,4 @@
-"""Which notification hook handoff runs, and how (handoff-call-notify-python design D1, D3).
+"""Which notification hook handoff runs, and how (remove-notify-sh-forwarder design D2).
 
 A temporary HOME holds fake hooks that record each call (which hook, interpreter, arguments, stdin) to a log.
 """
@@ -21,6 +21,7 @@ FAKE_SH = '''#!/usr/bin/env bash
 jq -cn --arg hook "$(basename "$0")" --arg stdin "$(cat)" '{hook:$hook, argv:$ARGS.positional, stdin:$stdin}' \\
   --args "$@" >> "$(dirname "$0")/calls"
 '''
+MARKER = "# ai-notify-capability: handoff-events"  # what the transition shell hook declared
 CTX = {"change": "add-export", "cwd": "/tmp/p", "round": 1}
 
 
@@ -76,13 +77,18 @@ class NotifierChoice(unittest.TestCase):
         self.assert_handoff_events(self.calls(), "telegram-notify.py")
 
     def test_only_unmarked_sh(self):
-        """only an unmarked telegram-notify.sh: attention goes the generic path, implement is not sent"""
+        """only an old unmarked telegram-notify.sh: it is not run and nothing is sent"""
         self.hook("telegram-notify.sh", FAKE_SH)
         self.send("implement")
         self.send("attention")
-        calls = self.calls()
-        self.assertEqual([(c["hook"], c["argv"]) for c in calls], [("telegram-notify.sh", ["notification", "Agent Handoff"])])
-        self.assertEqual(json.loads(calls[0]["stdin"])["hook_event_name"], "Notification")
+        self.assertEqual(self.calls(), [])
+
+    def test_only_marked_sh(self):
+        """only a telegram-notify.sh that declares handoff events: it is not run and nothing is sent"""
+        self.hook("telegram-notify.sh", MARKER + "\n" + FAKE_SH)
+        self.send("implement")
+        self.send("attention")
+        self.assertEqual(self.calls(), [])
 
     def test_none(self):
         """no hook installed: nothing is sent"""
@@ -99,16 +105,15 @@ class NotifierChoice(unittest.TestCase):
         self.send("attention")
         self.assert_handoff_events(self.calls(other), "custom.py")
 
-    def test_override_sh_wins(self):
-        """HANDOFF_NOTIFY naming a shell hook wins over both default hooks"""
+    def test_override_wins(self):
+        """HANDOFF_NOTIFY naming a .py hook wins over the installed telegram-notify.py"""
         other = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, other)
         self.hook("telegram-notify.py", FAKE_PY)
-        self.hook("telegram-notify.sh", FAKE_SH)
-        os.environ["HANDOFF_NOTIFY"] = self.hook("custom.sh", notify.CAPABILITY + "\n" + FAKE_SH, other)
+        os.environ["HANDOFF_NOTIFY"] = self.hook("custom.py", FAKE_PY, other)
         self.send("implement")
         self.assertEqual(self.calls(), [])
-        self.assertEqual([(c["hook"], c["argv"]) for c in self.calls(other)], [("custom.sh", ["handoff"])])
+        self.assertEqual([(c["hook"], c["argv"]) for c in self.calls(other)], [("custom.py", ["handoff"])])
 
 
 if __name__ == "__main__":

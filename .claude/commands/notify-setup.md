@@ -41,7 +41,7 @@ When invoked without arguments, present an interactive menu. When invoked with a
 4. **test**: Send a test notification by running:
    ```bash
    echo '{"hook_event_name":"Stop"}' \
-     | CLAUDE_PROJECT_DIR="$(pwd)" bash ~/.config/ai-notify/hooks/telegram-notify.sh stop
+     | CLAUDE_PROJECT_DIR="$(pwd)" python3 ~/.config/ai-notify/hooks/telegram-notify.py stop "Claude Code"
    ```
    Then confirm with the user whether they received the message.
 

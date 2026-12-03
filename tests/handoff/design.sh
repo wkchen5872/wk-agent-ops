@@ -5,7 +5,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
   printf 'design review loop\n'
   source "$KV"
-  froute() { (cd "$1" && PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 "$ROUTE" --foreground </dev/null); }
+  froute() { (cd "$1" && PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.py" HANDOFF_CREATE_WAIT=2 "$ROUTE" --foreground </dev/null); }
   # nothing_written <dir>: no loop files and no session opened
   nothing_written() { [[ -z "$(ls -A "$1/.agent-handoff/add-export" 2>/dev/null)" && -z "$(happ_do space.new)$(happ_do tab.new)" ]]; }
   DL() { printf '%s' "$1/.agent-handoff/add-export/loop.yaml"; }

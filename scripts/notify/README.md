@@ -92,8 +92,7 @@ echo '{"hook_event_name":"Notification","message":"Please approve this action"}'
 交付前請執行完整測試套件：
 
 ```bash
-bash scripts/notify/telegram/test.sh
-python3 -I -B -m unittest discover -s scripts/notify/tests -v
+bash tests/test_notify.sh   # Python 套件，再跑 test.sh 中尚未搬到 Python 的群組
 ```
 
 > 備註：`test.sh` 中的 `PI-EXT-*` 測試會以 Node 直接載入 `scripts/notify/pi/ai-notify.ts`，須使用支援 TypeScript type stripping 的 Node（22.18+ 或 23.6+）；版本不足時會標示 `Skipped: ... NOT RUN`。

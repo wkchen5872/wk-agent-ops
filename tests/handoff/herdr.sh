@@ -68,7 +68,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
     && ! herdr_prompts | grep -q '^w2:p2' && ! herdr_calls | grep -q 'send-keys'; check "a reviewer stopped at a trust dialog keeps its pane, sends one notice naming its workspace and tab, and answers nothing" || { printf '       %s\n' "($(kinds))"; jl | tail -1 | sed 's/^/       /'; }
   route_in "$Q5W"; [[ "$(ncount)" == 1 ]]; check "the dialog is notified only once" || { notes | cut -c1-300; cat "$Q5W/.agent-handoff/add-export/routing.log"; }
   rm -f "$(HS)/not-ready"; ntab="$(herdr_calls | grep -c 'tab create')"
-  (cd "$Q5W" && PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 "$ROUTE" --foreground </dev/null)
+  (cd "$Q5W" && PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.py" HANDOFF_CREATE_WAIT=2 "$ROUTE" --foreground </dev/null)
   [[ "$(herdr_calls | grep -c 'tab create')" == "$ntab" && "$(herdr_calls | grep -c 'agent start')" == 2 && -z "$(kv_get "$q5l" reviewer.pending_prompt)" ]] \
     && herdr_prompts | grep -q $'^w2:p2\t.*change-impl-review add-export' && routed "$Q5W" 01-implement.yaml; check "a foreground retry sends the review prompt to the same pane and marks the record processed" || { herdr_calls | sed 's/^/       /'; }
   Q6="$tmp/herdr-trust-start"; herdr_project "$Q6"; fresh_state h6; touch "$(HS)/not-ready"
@@ -85,7 +85,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   [[ "$(created)" == 0 && "$(kv_get "$mxl" reviewer.session)" == w1:p2 ]] && herdr_prompts | grep -q $'^w1:p2\t.*change-impl-review' && msgs | grep -q $'^impl-1\t.*changes-required'; check "with the implementer on Xirp and the reviewer on herdr, each message goes through its receiver's host" || { msgs; herdr_calls | sed 's/^/       /'; }
   NX="$tmp/herdr-noxirp"; herdr_project "$NX"; fresh_state h8; start_in "$NX" add-export >/dev/null 2>&1; NXW="$NX-add-export"
   commit_in "$NXW" impl; hw "$NXW" --role implement --status done --head HEAD
-  (cd "$NXW" && PATH="$(path_without xirp)" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 HANDOFF_ROUTE_WAIT=1 "$ROUTE" </dev/null)
+  (cd "$NXW" && PATH="$(path_without xirp)" HANDOFF_NOTIFY="$FAKES/notify.py" HANDOFF_CREATE_WAIT=2 HANDOFF_ROUTE_WAIT=1 "$ROUTE" </dev/null)
   routed "$NXW" 01-implement.yaml && herdr_prompts | grep -q $'^w2:p2\t.*change-impl-review'; check "a herdr loop is routed on a machine without xirp" || { cat "$NXW/.agent-handoff/add-export/routing.log" 2>/dev/null; }
   # 6.1 cleanup closes what the loop opened in herdr, before it removes the worktrees
   CLEAN="$ROOT/scripts/handoff/handoff-cleanup"
@@ -145,7 +145,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   # F-04: the host is needed only to open or message a session
   F4="$tmp/herdr-f4"; new_loop "$F4"; use_project "$F4"; fresh_state h16; rpt "$F4"; lset "$F4/.agent-handoff/add-export/loop.yaml" finish_template.host herdr
   hw "$F4" --role implement --status done --head HEAD; hw "$F4" --role review --status done --verdict pass --head HEAD --report r.md
-  (cd "$F4" && PATH="$(path_without herdr)" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_ROUTE_WAIT=1 CHIRP_SESSION_ID=chirp-1 "$ROUTE" </dev/null)
+  (cd "$F4" && PATH="$(path_without herdr)" HANDOFF_NOTIFY="$FAKES/notify.py" HANDOFF_ROUTE_WAIT=1 CHIRP_SESSION_ID=chirp-1 "$ROUTE" </dev/null)
   [[ "$(ncount)" == 1 ]] && routed "$F4" 02-review.yaml && jt '.kind=="attention" and (.next|test("handoff-finish add-export"))'; check "a pass waiting for handoff-finish is notified when the finish host is not installed (codex-herdr-r01/F-04)" || { notes; }
   # F-06: a host value is matched exactly
   F6="$tmp/herdr-f6"; new_project "$F6"; use_project "$F6"; fresh_state h17
@@ -159,7 +159,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   uf="$HL/.agent-handoff/add-export/finish-unconfirmed.txt"
   [[ "$nf" == 1 && -f "$uf" ]] && ! routed "$HL" 02-review.yaml && ! grep -q 'finish:opened' "$HL/.agent-handoff/add-export/routing.log" \
     && jt '.kind=="attention" and (.detail|test("finish-unconfirmed.txt"))'; check "an unconfirmed automatic finish prompt is shown, kept and not taken as opened on the next hook (codex-herdr-r03, r01/F-03)" || { cat "$HL/.agent-handoff/add-export/routing.log"; jl | tail -1; }
-  rm -f "$uf"; (cd "$HL" && PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 "$ROUTE" --foreground </dev/null)
+  rm -f "$uf"; (cd "$HL" && PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.py" HANDOFF_CREATE_WAIT=2 "$ROUTE" --foreground </dev/null)
   [[ "$(herdr_prompts | grep -c '^w2:p3')" == 1 ]] && routed "$HL" 02-review.yaml && grep -q 'finish:opened:w2:p3' "$HL/.agent-handoff/add-export/routing.log"; check "after the user removes the file, the finish counts as opened without sending the prompt again" || { cat "$HL/.agent-handoff/add-export/routing.log"; }
   herdr_loop "$tmp/herdr-r3b" h22; hw "$HL" --role review --status done --verdict pass --head HEAD --report r.md
   finish_in "$HL" add-export >/dev/null 2>&1; commit_in "$HL" archive; hw "$HL" --role finish --status blocked --head HEAD --note "push rejected"
@@ -176,7 +176,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   ! grep -q 'w9' "$(HS)/closed" 2>/dev/null; check "cleanup never closes a reused reviewer's tab"
   # r03/F-01: a herdr stop is logged with its herdr pane and native session, never an inherited Xirp ID
   herdr_loop "$tmp/herdr-r3d" h24; commit_in "$HL" two; hw "$HL" --role implement --status done --head HEAD
-  (cd "$HL" && printf '{"session_id":"native-w2:p1"}' | PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 HANDOFF_ROUTE_WAIT=1 \
+  (cd "$HL" && printf '{"session_id":"native-w2:p1"}' | PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.py" HANDOFF_CREATE_WAIT=2 HANDOFF_ROUTE_WAIT=1 \
     HERDR_ENV=1 HERDR_PANE_ID=w2:p1 CHIRP_SESSION_ID=chirp-inherited "$ROUTE")
   grep -q '02-implement.yaml action=reviewer:messaged:w2:p2 session=herdr:w2:p1 native=native-w2:p1 model=opus(template)' "$HL/.agent-handoff/add-export/routing.log" \
     && ! grep -q chirp-inherited "$HL/.agent-handoff/add-export/routing.log"; check "a herdr stop is logged with its herdr pane and native session, not the inherited Xirp ID (codex-herdr-r03/F-01)" || { tail -1 "$HL/.agent-handoff/add-export/routing.log"; }
@@ -206,7 +206,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   # codex-herdr-r06/F-01, a finish retry claim that cannot be created: tests/handoff/unit/test_finish.py
   # r03/F-01: a manual run does not name whoever ran it as the stopping session
   herdr_loop "$tmp/herdr-r4c" h33; commit_in "$HL" two; hw "$HL" --role implement --status done --head HEAD
-  (cd "$HL" && PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 HERDR_ENV=1 HERDR_PANE_ID=w1:p9 CHIRP_SESSION_ID=chirp-inherited "$ROUTE" --foreground </dev/null)
+  (cd "$HL" && PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.py" HANDOFF_CREATE_WAIT=2 HERDR_ENV=1 HERDR_PANE_ID=w1:p9 CHIRP_SESSION_ID=chirp-inherited "$ROUTE" --foreground </dev/null)
   grep -q '02-implement.yaml action=reviewer:messaged:w2:p2 session=unknown trigger=herdr:w1:p9 model=opus(template)' "$HL/.agent-handoff/add-export/routing.log"; check "a manual run logs the stopping session as unknown and names who ran it separately (codex-herdr-r04, r03/F-01)" || { tail -1 "$HL/.agent-handoff/add-export/routing.log"; }
   Q3="$tmp/herdr-busy"; herdr_project "$Q3"; fresh_state h3; echo 1 > "$(HS)/busy"
   printf '%s\n' "{\"workspace_id\":\"w9\",\"label\":\"repo\",\"worktree\":{\"checkout_path\":\"$Q3\"}}" > "$(HS)/workspaces"
@@ -241,7 +241,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   rm -f "$(HS)/prompt-timeout"; np="$(kv_get "$q12l" reviewer.session)"
   routed "$Q12W" 01-implement.yaml; r1=$?; held=0; [[ -f "$Q12W/.agent-handoff/add-export/reviewer-unconfirmed.txt" ]] && held=1
   rm -f "$Q12W/.agent-handoff/add-export/reviewer-unconfirmed.txt"
-  (cd "$Q12W" && PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" CLAUDE_PROJECT_DIR="$Q12W" "$ROUTE" --foreground </dev/null >/dev/null 2>&1)
+  (cd "$Q12W" && PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.py" CLAUDE_PROJECT_DIR="$Q12W" "$ROUTE" --foreground </dev/null >/dev/null 2>&1)
   [[ "$rc" != 0 && "$r1" == 0 && "$held" == 1 && -n "$np" && "$(herdr_prompts | grep -c "^$np"$'\t')" == 1 ]] && grep -q 'unconfirmed' <<<"$out"; check "a replacement whose new prompt herdr did not confirm is not sent again (codex-role-review-r02/F-03)" || { printf '       %s\n' "$out"; }
   Q11="$tmp/herdr-fin-replace"; herdr_project "$Q11"; fresh_state h11; Q11W="$Q11-add-export"; q11l="$Q11W/.agent-handoff/add-export/loop.yaml"
   start_in "$Q11" add-export >/dev/null 2>&1; commit_in "$Q11W" impl; hw "$Q11W" --role implement --status done --head HEAD

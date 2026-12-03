@@ -302,7 +302,7 @@ for operation in sys.argv[2:]:
         result = self.update("2\ns\ny\n")
         self.assertEqual(0, result.returncode)
         self.assertIn("無法建立專用 Python 環境", result.stderr)
-        legacy = subprocess.run(["bash", str(self.config.parent / "hooks/telegram-notify.sh"),
+        legacy = subprocess.run([sys.executable, str(self.config.parent / "hooks/telegram-notify.py"),
                                  "codex-stop", "Codex"], input='{"cwd":"/tmp/project"}',
                                 text=True, capture_output=True, env=self.env, timeout=3)
         self.assertIn("Task Complete", legacy.stdout)

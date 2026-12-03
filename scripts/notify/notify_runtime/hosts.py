@@ -526,6 +526,37 @@ def remaining_hosts(hook: Path | str) -> list[tuple[Path, str]]:
     return remaining
 
 
+def previous_uses(hook: Path | str) -> list[tuple[Path, str]]:
+    """Local settings that still run telegram-notify.sh, or that cannot be read, each with what to do.
+
+    Covers the global hosts, the installed Pi extension, and the current repository's Copilot hooks.
+    """
+    uses = []
+    for host in (_CLAUDE, _CODEX, _AGY_COMPLETION, _AGY_APPROVAL, _COPILOT):
+        path = host.path
+        fix = "執行 update copilot-hooks" if host is _COPILOT else "執行 install 或 update fix-hooks"
+        try:
+            data = _read_status(path)
+            if host is _AGY_APPROVAL:
+                found = _statusline_command(data) == _previous(hook, "antigravity-statusline", host.tool)
+            else:
+                prefixes = tuple(_previous(hook, argument) for event in host.events
+                                 for argument in (event.argument, event.legacy_argument) if argument)
+                found = any(_owns(host, item, prefixes) for item in _objects(data))
+        except (OSError, ValueError, RecursionError) as error:
+            uses.append((path, f"無法讀取或解析（{error}）；修正後重新執行 install"))
+        else:
+            if found:
+                uses.append((path, f"仍使用 telegram-notify.sh；{fix}"))
+    pi = _pi_directory() / "extensions/ai-notify.ts"
+    try:
+        if pi.is_file() and b"telegram-notify.sh" in pi.read_bytes():
+            uses.append((pi, "仍使用 telegram-notify.sh；執行 install 或 update fix-hooks"))
+    except OSError as error:
+        uses.append((pi, f"無法讀取（{error.strerror or error}）；修正後重新執行 install"))
+    return uses
+
+
 def _status_data(host: Host) -> object:
     try:
         return _read_status(host.path)

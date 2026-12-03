@@ -12,7 +12,7 @@ import sys
 from typing import Dict, List, Optional, Tuple
 
 from . import HandoffError, git, harness, kvfile, proc
-from .notify import capable, notifier
+from .notify import notifier
 from .hosts import HOSTS, herdr
 from .model import RoleTemplate, check_line, role_of
 
@@ -68,10 +68,7 @@ def check_harnesses(templates: Dict[str, RoleTemplate]) -> List[str]:
 def check_notify() -> List[str]:
     n = notifier()
     if os.path.isfile(n):
-        if n.endswith(".py") or capable(n):
-            return [check_line("ok", "notify", "notifier " + n)]
-        return [check_line("warn", "notify", "notifier %s does not support handoff events; progress notices are skipped "
-                                             "(re-run the notify installer, see /notify-setup)" % n)]
+        return [check_line("ok", "notify", "notifier " + n)]
     return [check_line("warn", "notify", "no notifier at %s; loop notices will not be delivered (see /notify-setup)" % n)]
 
 

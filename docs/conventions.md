@@ -37,7 +37,7 @@ SOURCE_REPO="$(cd "$(dirname "$0")/../.." && pwd)"  # for install.sh-style scrip
 
 | Type | Convention | Example |
 |------|-----------|---------|
-| Script files | `kebab-case.sh` | `telegram-notify.sh` |
+| Script files | `kebab-case.sh` | `opsx-branch.sh` |
 | Local variables | `snake_case` | `target_dir` |
 | Constants / env | `UPPER_SNAKE_CASE` | `PROJECT_ROOT`, `NOTIFY_LEVEL` |
 | Directories (template) | `kebab-case` | `pre-commit-quality-gate` |
@@ -191,7 +191,8 @@ These rules apply to `scripts/handoff/handoff_runtime/`, `scripts/notify/notify_
 - **Standard library only.** No `pip install`, no third-party packages.
 - **Run it with `python3 -I -B`.** `-I` keeps the working directory, user site-packages and `PYTHON*` variables
   out of imports; `-B` writes no `__pycache__`. The caller puts the runtime directory on `sys.path` itself.
-  The handoff `unit` section and notify Python tests run the same way. The user-facing
+  The handoff `unit` section and notify Python tests run the same way; `bash tests/test_notify.sh` runs the notify
+  suite and then `scripts/notify/telegram/test.sh`, which keeps the groups not yet moved to Python. The user-facing
   `scripts/notify/telegram/setup.py` entrypoint checks the Python version before importing its package,
   disables bytecode writes, and accepts `python3 .../setup.py` directly.
 - **Use the package's error type.** Notify uses `NotifyError` with messages handled at `setup.py`'s CLI boundary.

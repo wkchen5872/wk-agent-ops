@@ -48,7 +48,6 @@ python3 scripts/notify/telegram/setup.py install
 |---|---|
 | 設定與憑證 | `~/.config/ai-notify/config`（`chmod 600`，Token 與 Chat ID 透過 `curl --config -` stdin 傳遞，不出現在 `ps` 清單） |
 | 部署的 Hook | `~/.config/ai-notify/hooks/telegram-notify.py` 與同目錄的 `notify_runtime/`；宿主指令為 `python3 "<hooks>/telegram-notify.py" <event> "<tool>"` |
-| 過渡期轉呼叫 | `~/.config/ai-notify/hooks/telegram-notify.sh`：只把參數與 stdin 轉給 `telegram-notify.py`，供舊版 handoff runtime 使用；新版 handoff runtime 直接呼叫 `.py` |
 | 事件表 | `~/.config/ai-notify/hooks/events.tsv` |
 | 內建／自訂範本 | `~/.config/ai-notify/hooks/templates/`（更新時覆寫）、`~/.config/ai-notify/templates/<name>.md`（使用者覆寫，永不動） |
 | Codex 檢查器與隔離環境 | `~/.config/ai-notify/hooks/codex-wait.py`、`~/.config/ai-notify/runtime/codex-wait/` |
@@ -153,14 +152,13 @@ python3 scripts/notify/telegram/setup.py update fix-hooks    # 重新部署並�
 python3 scripts/notify/telegram/setup.py update copilot-hooks # 補充註冊專案層級 Copilot hooks
 ```
 
-一般修復只重建現有的 Copilot 通知項目。要在新專案啟用 Copilot 通知，請執行 `python3 scripts/notify/telegram/setup.py update copilot-hooks`。
+一般修復只重建現有的 Copilot 通知項目。Copilot hooks 寫入執行當下所在的 Git repo；要在其他專案啟用 Copilot 通知，先進入該專案目錄，再以 wk-agent-ops 中安裝器的完整路徑執行：`python3 <wk-agent-ops>/scripts/notify/telegram/setup.py update copilot-hooks`。
 
 ### 執行測試
 
 ```bash
-# 自動化測試（dry-run，不需連線 Telegram）
-bash scripts/notify/telegram/test.sh
-python3 -m unittest discover -s scripts/notify/tests -v
+# 自動化測試（dry-run，不需連線 Telegram）：Python 套件，再跑 test.sh 中尚未搬到 Python 的群組
+bash tests/test_notify.sh
 
 # 手動 dry-run（僅印出訊息不發送 HTTP）
 TELEGRAM_DRY_RUN=true python3 scripts/notify/telegram/hook.py stop "Claude Code" </dev/null
@@ -175,7 +173,11 @@ python3 scripts/notify/telegram/setup.py install            # 保留 Codex hook 
 python3 scripts/notify/telegram/setup.py update fix-hooks   # Codex hook 名稱重設為預設值
 ```
 
-部署先以 `telegram-notify.py --self-check` 確認新 hook 可執行，通過後才把 `telegram-notify.sh` 換成轉呼叫並改寫宿主指令；不通過時回報錯誤，舊 hook 與宿主設定都不變。install 把既有的 `bash "…telegram-notify.sh" …` 項目原地改成 `python3` 形式，其他欄位不變。舊的 `lib/` 留到 uninstall 時才移除。改寫後 Codex 視為新指令，請開新 Session 在 `/hooks` 重新信任並勾選。沒有執行升級的機器照常使用舊的 Bash hook。
+部署先以 `telegram-notify.py --self-check` 確認新 hook 可執行，通過後才改寫宿主指令；不通過時回報錯誤，舊 hook、`lib/` 與宿主設定都不變。install 把既有的 `bash "…telegram-notify.sh" …` 項目原地改成 `python3` 形式，其他欄位不變。改寫後 Codex 視為新指令，請開新 Session 在 `/hooks` 重新信任並勾選。沒有執行升級的機器照常使用舊的 Bash hook。
+
+註冊完成後（install、`update types`、`update fix-hooks`、`update copilot-hooks` 都一樣），若全域宿主設定、Pi extension 與目前 repo 的 Copilot hooks 都不再執行 `telegram-notify.sh`，就移除舊的 `telegram-notify.sh` 與 `lib/`。仍有設定使用舊指令，或有設定檔無法讀取時，兩者都保留，並逐一列出檔案與處理方式：全域宿主與 Pi 執行 `install` 或 `update fix-hooks`，目前 repo 的 Copilot 執行 `update copilot-hooks`，無法讀取的檔案修正後重跑。
+
+移除之後，**其他 repo** 若仍有舊形式的 Copilot hooks，通知會失效。進入該 repo 的目錄，以 wk-agent-ops 中安裝器的完整路徑執行 `python3 <wk-agent-ops>/scripts/notify/telegram/setup.py update copilot-hooks`，既有的舊項目會原地改寫成 `python3` 形式。安裝輸出會提醒這一點，並印出可直接執行的完整指令。handoff 只執行 `telegram-notify.py`；若 handoff runtime 停在直接呼叫 `.py` 之前的版本，請重新執行 `bash scripts/handoff/install.sh`。
 
 ### 移除與回退
 

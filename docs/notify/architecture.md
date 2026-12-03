@@ -41,17 +41,18 @@ scripts/notify/
 ├── notify_runtime/    # Python 安裝流程、宿主註冊、備份與部署，以及 hook 本體與 Codex 檢查器
 ├── codex/             # wait.py（檢查器入口）, requirements.txt
 ├── pi/                # ai-notify.ts（Pi 全域 Extension 原始碼）
-├── telegram/          # setup.py, hook.py（hook 入口）, forwarder.sh, events.tsv, templates/*.md
+├── telegram/          # setup.py, hook.py（hook 入口）, test.sh, events.tsv, templates/*.md
+├── tests/             # Python 測試套件（tests/test_notify.sh 與 test.sh 一起執行）
 └── README.md          # 維護者 Provider 擴充指南
 
 # 本機部署狀態（由 setup.py install / update 建立）
 ~/.config/ai-notify/
 ├── config             # 權限 600 的 key=value 設定檔
 ├── backups/           # 寫入前的宿主設定備份，保留最近 10 次
-├── hooks/             # telegram-notify.py, notify_runtime/, telegram-notify.sh（過渡期轉呼叫）,
+├── hooks/             # telegram-notify.py, notify_runtime/,
 │                      # codex-wait.py, events.tsv, templates/
 ├── templates/         # 使用者自訂覆寫範本（永不被腳本修改）
-├── lib/               # 舊版 Bash hook 的函式庫；新部署不再寫入，uninstall 時移除
+├── lib/               # 舊版 Bash hook 的函式庫；不再部署，沒有設定使用舊 hook 時由 setup 移除
 ├── runtime/codex-wait/# 選用的獨立 Python venv（僅在啟用 Codex 檢查時建立）
 └── state/             # codex-*.{lock,json,model.json}, *.pending[.lock/], deliveries.log
 ```
@@ -118,8 +119,7 @@ python3 ~/.config/ai-notify/hooks/telegram-notify.py <event-type> [tool-name]
 
 ### Agent Handoff（交接迴圈）
 - `scripts/handoff/handoff-route` 傳入結構化 `handoff` 事件（`implement`、`review`、`finish`、`attention`）。其中 `attention`（「需要你處理」）為安全保護錨點，**不可關閉**。
-- **選擇通知 hook**：`HANDOFF_NOTIFY` 有值時用它指定的 hook；否則已安裝 `~/.config/ai-notify/hooks/telegram-notify.py` 就以執行 handoff runtime 的同一個 Python 執行 `telegram-notify.py handoff`，不讀標記；沒有 `.py` 時才看 `telegram-notify.sh`：檔案內有 `# ai-notify-capability: handoff-events` 標記就以 `bash telegram-notify.sh handoff` 送事件，沒有標記的舊版只把 `attention` 改走 generic Notification、進度不送。兩者都沒有就不送。`handoff-doctor` 在選中無標記的舊 `.sh` 時印出 `warn notify`，提示重跑 notify installer（`/notify-setup`）。
-- **過渡期轉呼叫**：部署的 `telegram-notify.sh` 只剩轉呼叫，保留上述標記，以 `exec python3 telegram-notify.py "$@"` 原樣傳遞參數、stdin、輸出與 exit code，供仍執行 `bash ~/.config/ai-notify/hooks/telegram-notify.sh handoff` 的舊版 handoff runtime 使用。後續 change 才移除這個轉呼叫。
+- **選擇通知 hook**：`HANDOFF_NOTIFY` 有值時用它指定的 hook，否則用 `~/.config/ai-notify/hooks/telegram-notify.py`；一律以執行 handoff runtime 的同一個 Python 執行 `<hook> handoff`。不執行 shell hook：只剩舊的 `telegram-notify.sh` 時不送通知、路由照常，`handoff-doctor` 印出「沒有 notifier」的 `warn notify`（指向 `/notify-setup`）。
 
 ---
 

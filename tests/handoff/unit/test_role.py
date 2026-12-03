@@ -83,7 +83,7 @@ class RoleWriteFailureTest(unittest.TestCase):
         self.addCleanup(self.fx.close)
 
     def env(self, v):
-        return {"HOME": v["HOME"], "HANDOFF_CREATE_WAIT": "2", "HANDOFF_NOTIFY": FAKES + "/notify.sh",
+        return {"HOME": v["HOME"], "HANDOFF_CREATE_WAIT": "2", "HANDOFF_NOTIFY": FAKES + "/notify.py",
                 "FAKE_XIRP_DIR": v["STATE"], "FAKE_PROJECT_PATH": v["PROJECT"], "FAKE_PI_DIR": v["FAKE_PI_DIR"]}
 
     def role(self, v, args, patches=()):

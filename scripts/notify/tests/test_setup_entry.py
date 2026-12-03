@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 import io
 import os
 from pathlib import Path
@@ -32,3 +32,23 @@ class SetupEntryTest(unittest.TestCase):
         result = subprocess.run([sys.executable, str(SETUP), "unknown"], capture_output=True, text=True)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Usage:", result.stderr)
+
+
+class OfflineTestMenuTest(unittest.TestCase):
+    def test_menu_item_7_runs_the_python_suite_and_test_sh(self):
+        sys.path.insert(0, str(SETUP.parents[1]))
+        from notify_runtime import cli
+
+        runs = []
+
+        def run(args, **kwargs):
+            runs.append([str(arg) for arg in args])
+            return subprocess.CompletedProcess(args, 0)
+
+        answers = iter(["7", "q"])
+        with tempfile.TemporaryDirectory() as home, patch.object(cli.proc, "run", run), \
+                patch.object(cli.menu, "read_prompt", lambda prompt: next(answers)), redirect_stdout(io.StringIO()):
+            self.assertEqual(0, cli.Setup(Path(home)).update(""))
+        tests = str(Path(__file__).resolve().parent)
+        self.assertEqual([[sys.executable, "-I", "-B", "-m", "unittest", "discover", "-s", tests, "-v"],
+                          ["bash", str(SETUP.with_name("test.sh"))]], runs)
