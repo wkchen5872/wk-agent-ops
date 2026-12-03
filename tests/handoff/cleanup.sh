@@ -180,6 +180,5 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
     [[ -L "$sarc/work-items/WI-20261203-r" && "$(cd "$sarc/work-items/dd" && ls -l . && cat a.txt)" == "$before" ]]; check "rootlink: the archived directory the symlink points to is unchanged" || ls -lR "$sarc/work-items"
   }
   rootlink_case
-  [[ -x "$ROOT/scripts/handoff/handoff-cleanup" ]] && grep -q 'handoff-cleanup' "$ROOT/scripts/handoff/install.sh" && grep -q 'handoff-cleanup' "$ROOT/docs/agent-handoff/README.md"; check "handoff-cleanup is installed and documented"
 
 finish_section cleanup

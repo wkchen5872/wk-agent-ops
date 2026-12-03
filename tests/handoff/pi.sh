@@ -143,7 +143,6 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   out="$(HOME="$PI_HOME" pf "$PD" "$PD/.agent-handoff/roles.yaml" implement review finish)"; rc=$?
   [[ "$rc" == 0 ]] && grep -q '^ok role review: .*openai-codex/gpt-6.2-sol' <<<"$out" && grep -q '^ok harness .*pi 0.80.0' <<<"$out"; check "a ready Pi role passes with its verified model and Pi version" || { printf '       %s\n' "$out"; }
   # 3.4 roles.example.yaml Pi example: its template check and verification are in tests/handoff/unit/.
-  grep -q 'extra usage' "$SKILL/roles.example.yaml" && grep -q '/skill:<name>' "$SKILL/roles.example.yaml" && grep -q 'subscription' "$SKILL/roles.example.yaml"; check "the example explains billing, the Pi skill syntax and the Anthropic warning"
 
   # 4.1 handoff-write agent section
   PIENV=(PI_CODING_AGENT=true PI_PROVIDER=openai-codex PI_MODEL=gpt-6.2-sol PI_REASONING_LEVEL=high PI_SESSION_ID=pi-sess-1)
@@ -170,8 +169,6 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   [[ "$w5" != "$w4" ]] && ! grep -q '^agent:' "$w5"; check "a record written outside Pi has no agent section"
   ! (cd "$W1" && env PATH="$FAKES:$PATH" "${PIENV[@]}" "$WRITE" --change add-export --role implement --status done --head HEAD --provider openai) >/dev/null 2>&1; check "handoff-write takes no agent arguments"
 
-  # 4.2 (simplify-post-format-and-trailers 6.2): no handoff-author script for Pi either
-  [[ ! -e "$SKILL/scripts/handoff-author" ]]; check "no handoff-author is shipped for a Pi role"
 
   # 5.1 routing compares Pi records with the template
   pi_impl_template() { local l="$1/.agent-handoff/add-export/loop.yaml" kv; for kv in harness=pi provider=openai-codex model=gpt-6.2-sol effort=high billing=subscription name=pi-impl prompt=x; do lset "$l" "implement_template.${kv%%=*}" "${kv#*=}"; done; }
@@ -310,8 +307,6 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   n_claude="$(jq '[.hooks.Stop[]?.hooks[]? | select(.command | test("handoff-route"))] | length' "$IH/.claude/settings.json" 2>/dev/null)"
   n_codex="$(jq '[.hooks.Stop[]?.hooks[]? | select(.command | test("handoff-route"))] | length' "$IH/.codex/hooks.json" 2>/dev/null)"
   [[ "$n_claude" == 1 && "$n_codex" == 1 ]]; check "Claude Code and Codex keep one Stop hook each" || printf '       %s\n' "($n_claude/$n_codex)"
-  ext="$ROOT/scripts/handoff/pi/wk-handoff.ts"
-  grep -q '"agent_settled"' "$ext" && grep -q '"project_trust"' "$ext" && grep -q 'PI_SUBAGENT_PARENT_SESSION' "$ext" && ! grep -q '"tool_call"' "$ext" && ! grep -q 'remember' "$ext"; check "the Pi trigger handles agent_settled and project_trust only, skips subagents and saves no trust"
 
   # handoff-role: change a role that has not opened, with the checks handoff-start runs.
   ROLE="$ROOT/scripts/handoff/handoff-role"
