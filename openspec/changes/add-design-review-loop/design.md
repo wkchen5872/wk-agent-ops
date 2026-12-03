@@ -121,10 +121,14 @@ host 的順序：`HC_TERMINAL_ID` → `herdr-app`；`HERDR_ENV=1` 且有 `HERDR_
     `flock` 綁在開檔描述上，同一程序對同一檔案再開一次取鎖會等待自己，所以不允許巢狀取鎖。
     後到者等前者結束後看到已處理就返回；前者若為 retry（不寫 `.routed`），後到者照常重試一次，與既有 retry 語義相同。
   - design start 從「檢查沒有既有迴圈」到步驟 3 結束都持有作者 checkout 的鎖；cleanup 從讀取 `loop.yaml` 到刪除迴圈目錄都持有它。
-    因此 `--abandon` 會等進行中的派送結束：審查者已記入 `loop.yaml` 時照常關閉；若派送以 `reviewer:opened-unrecorded:<sid>` 停下
-    （host 已開啟但寫入 `loop.yaml` 失敗），`routing.log` 有這筆、`reviewer.session` 卻是空的，cleanup（含 `--abandon`）拒絕執行，
-    列出該 Session 並提示：照派送通知把它寫入 `reviewer.session` 後重跑（cleanup 就會關閉它），或自行關閉它後刪掉該 log 行再重跑；
-    在此之前不歸檔、不刪迴圈。舊的派送在清理或重開後取得鎖時，
+    因此 `--abandon` 會等進行中的派送結束，審查者已記入 `loop.yaml` 時照常關閉。
+  - 開啟前標記（r05）：`to_reviewer` 在呼叫 host 開啟審查者**之前**，先以 `worktree.loop_set` 寫入 `reviewer.opening: true`；
+    寫入失敗就不開啟，outcome 為 retry。host 回報開啟成功並寫入 `reviewer.session` 後清除標記；host 明確回報開啟失敗時也清除標記。
+    清除失敗只會留下多餘的標記。cleanup（含 `--abandon`）在 `reviewer.opening` 為 true 且 `reviewer.session` 為空時拒絕執行，
+    不歸檔、不刪迴圈。訊息列出 `routing.log` 中可找到的 `reviewer:opened-unrecorded:<sid>`（沒有就說明無法得知 Session ID），
+    並提示兩種處理：把 Session 寫入 `reviewer.session` 後重跑（cleanup 會關閉它），或到宿主確認並關閉可能開著的審查者後，
+    刪除 `reviewer.opening` 再重跑。判斷只靠 `loop.yaml` 中先寫入的標記，不依賴日誌是否寫成功；標記只會讓清理多擋一次，不會漏掉已開啟的審查者。
+    實作迴圈不使用這個標記，其清理行為不變。舊的派送在清理或重開後取得鎖時，
     只會看到迴圈已不存在，或看到新迴圈已處理過的狀態。
   - 實作迴圈的 `route_dir` 與 cleanup 同樣使用各 worktree 的鎖，只把可能重疊的操作序列化，不改變單一操作的結果；
     Pi trigger 走同一個 `route_dir`。鎖檔在被忽略的 `.agent-handoff/` 內。

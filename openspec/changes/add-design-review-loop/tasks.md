@@ -36,6 +36,9 @@
     舊派送不寫入新迴圈的檔案。以真實 `flock` 與替身 host 從 `handoff-start --design` 端到端執行 → 指令在 10 秒內結束、第 1 輪恰派送一次
     （修改前若 start 呼叫會取鎖的 `route_dir` 則逾時，作為 Red）；替身 host 確認開啟但 `loop.yaml` 寫入失敗（`reviewer:opened-unrecorded`）後
     執行 `cleanup --abandon --yes` → 非零結束、列出該 Session、沒有歸檔也沒有刪除迴圈；把 Session 寫入 `reviewer.session` 後重跑 → 關閉該 Session 並完成清理。
+    `reviewer.session` 與 `routing.log` 同時寫入失敗（替身讓兩者回傳權限錯誤）→ `reviewer.opening` 仍為 true，`cleanup --abandon --yes` 非零結束、
+    說明無法得知 Session ID、迴圈保留；刪除 `reviewer.opening` 後重跑 → 完成清理。`reviewer.opening` 寫入失敗 → 沒有呼叫 host 的 open、outcome 為 retry；
+    正常開啟並記錄後，`reviewer.opening` 已清除、cleanup 照常關閉審查者；host 明確開啟失敗後，`reviewer.opening` 已清除。
     既有 `route.sh`、`pi.sh`、`cleanup.sh` 全部通過。
 - [ ] 2.3 `--reviewer-session`（design D4）：拒絕作者本人的 Session；以 `agent_of` 核對宿主回報的 agent 等於 `design_review.harness`；
   各 host 新增 `cwd_of(session)`（Herdr app 讀 `hc get` 的 `cwd`、Xirp 讀 `worktreePath`；herdr 先查明 `herdr pane`／`agent get` 是否回報目錄，
