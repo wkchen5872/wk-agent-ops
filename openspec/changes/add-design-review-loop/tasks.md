@@ -27,10 +27,13 @@
     各一案，皆不留下 `.agent-handoff/<id>/` 的檔案、不呼叫假 host 的 open。
   - 部分成功：假 `handoff-write` 失敗 → 沒有殘留檔案，修正後重跑成功並從 round 1 開始；假 host open 失敗 → `01-implement.yaml` 保留且未寫入
     `.routed`，通知一則；重跑 `--design` 拒絕並列出 `handoff-route --foreground` 與 `--abandon`；`handoff-route --foreground` 重試後恰好開出一個審查者。
-- [ ] 2.4 `route_dir` 以 `<d>/.route.lock` 的 `fcntl.flock` 序列化同一迴圈的派送，鎖內才讀 `.routed`／`.notified`（design D5）。
+- [ ] 2.4 新增 `worktree.loop_lock(checkout, change)`（`<checkout>/.agent-handoff/.<change>.lock`，不隨迴圈刪除）；`route_dir` 整段持有它，
+  取得後先確認 `loop.yaml` 仍存在，鎖內才讀 `.routed`／`.notified`；design start 與 cleanup 也持有同一把鎖（design D5、D7）。
   - 測試要求：先寫失敗測試（`unit/test_route_cmd.py`）：兩個執行緒對同一迴圈呼叫 `route_dir`，替身 host 的 open 在第一個呼叫內同步阻塞，
     讓第二個在前者寫 `.routed` 前進入 → 修改前 open 被呼叫兩次（Red），修改後恰一次、`.routed` 只有一行；第一個呼叫的 open 失敗（retry）時，
-    第二個呼叫再試一次。既有 `route.sh`、`pi.sh` 全部通過。
+    第二個呼叫再試一次。替身 host 的 open 阻塞在「已開始開啟、尚未記錄 Session」時執行 `cleanup --abandon --yes` →
+    cleanup 等到審查者記入後才關閉它並歸檔，替身 host 沒有留下未關閉的 Session；派送等鎖期間迴圈被清理並以同一 Change 重開 →
+    舊派送不寫入新迴圈的檔案。既有 `route.sh`、`pi.sh`、`cleanup.sh` 全部通過。
 - [ ] 2.3 `--reviewer-session`（design D4）：拒絕作者本人的 Session；以 `agent_of` 核對宿主回報的 agent 等於 `design_review.harness`；
   各 host 新增 `cwd_of(session)`（Herdr app 讀 `hc get` 的 `cwd`、Xirp 讀 `worktreePath`；herdr 先查明 `herdr pane`／`agent get` 是否回報目錄，
   沒有就回傳 `None`）；目錄與作者 checkout 不同或無法判斷時拒絕。
@@ -60,7 +63,9 @@
     作者 terminal 未被關閉、審查者 terminal 被關閉、紀錄在 `design-01/`；`--reviewer-session` 的審查者不關；
     同一 Change 第二次設計迴圈清理後 `design-01/` 逐位元組不變、`design-02/` 有自己的 `01-implement.yaml` 與報告；
     Pi 審查者：linked 作者 checkout 中，第一次設計迴圈清理後迴圈寫的 `.pi/settings.json` 已移除，第二次以不同 Pi model 啟動成功並在清理後同樣移除；
-    迴圈前就存在或被使用者改過的 `.pi/settings.json` 保留；`--abandon --yes` 只關閉迴圈開的審查者；
+    迴圈前就存在或被使用者改過的 `.pi/settings.json` 保留；迴圈擁有的設定無法刪除（目錄設為唯讀）→ 非零結束並列出檔案、
+    沒有歸檔、沒有關閉 Session、迴圈保留，恢復權限後重跑成功；歸檔後關閉審查者失敗 → 重跑沿用 `loop.yaml` 記錄的 `design-01/`、
+    沒有 `design-02/`；`--abandon --yes` 只關閉迴圈開的審查者；
     實作迴圈的清理結果與修改前相同。
 
 ## 5. 其他指令在設計迴圈中的行為

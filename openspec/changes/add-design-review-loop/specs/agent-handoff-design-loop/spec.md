@@ -166,6 +166,28 @@ On a `review`/`done`/`pass` record in a design loop, the hook SHALL notify the u
 - **WHEN** the design loop was started with `--reviewer-session <id>` and is cleaned up
 - **THEN** that reviewer session is not closed
 
+### Requirement: Design loop cleanup stops before a partial result
+Design loop cleanup SHALL remove the loop's Pi settings file before archiving or closing anything; if that removal fails it SHALL report the cause and change nothing else. It SHALL record the archive directory it chose in `loop.yaml` before copying, and a rerun SHALL reuse that directory.
+
+#### Scenario: Pi settings cannot be removed
+- **WHEN** cleanup cannot remove the `.pi/settings.json` the loop wrote
+- **THEN** it exits non-zero naming the file, archives nothing, closes no session, and keeps the loop, so a rerun after fixing the cause cleans up normally
+
+#### Scenario: Rerun after a failed close
+- **WHEN** cleanup archived to `design-01/` and then failed to close the reviewer, and is run again
+- **THEN** the rerun archives into `design-01/` again and creates no `design-02/`
+
+### Requirement: Routing, start, and cleanup of a loop do not overlap
+Routing a record, design start, and cleanup of a loop SHALL each hold one lock per change and checkout, kept outside the loop's change directory so that removing the loop does not remove it. Routing SHALL return without acting when the loop no longer exists once it holds the lock.
+
+#### Scenario: Abandon while the reviewer is being opened
+- **WHEN** routing of round 1 is opening the reviewer and has not recorded its session, and `handoff-cleanup <id> --abandon --yes` runs
+- **THEN** cleanup waits until routing has recorded the reviewer, then closes that reviewer and archives the loop, so no reviewer is left unrecorded
+
+#### Scenario: Old routing after the Change starts again
+- **WHEN** a routing run waits for the lock while the loop is cleaned up and a new design loop for the same Change is started
+- **THEN** the waiting run finds its loop gone or routes only after the new start has finished, and never writes a record of the old loop into the new one
+
 ### Requirement: Each design loop is archived separately
 Each design loop of a Change SHALL be archived to a new directory `<main worktree>/.agent-handoff/archive/<change-id>/design-NN/`, where `NN` is the next unused two-digit number, and MUST NOT merge into or overwrite an earlier archive.
 

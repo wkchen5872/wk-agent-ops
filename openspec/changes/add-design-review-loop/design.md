@@ -112,10 +112,16 @@ host 的順序：`HC_TERMINAL_ID` → `herdr-app`；`HERDR_ENV=1` 且有 `HERDR_
   不會重開第二個審查者。
 - 重跑 `--design`：D5 的「沒有既有迴圈」檢查會拒絕，訊息提示 `handoff-route --foreground` 與 `handoff-cleanup <id> --abandon`。
 - start 與 Stop 重疊（r02 F-06）：作者自己的 Stop 在指令結束後才發生，但同一 checkout 的其他 Session 可能同時觸發 hook，
-  現行 `route_dir` 是「讀 `.routed` → 派送 → 寫 `.routed`」，沒有互斥。`route_dir` 改為整段持有該迴圈目錄的
-  `fcntl.flock(<d>/.route.lock, LOCK_EX)`（阻塞等待），在鎖內才讀 `.routed`／`.notified`。後到者等前者結束後看到已處理就返回；
-  前者若為 retry（不寫 `.routed`），後到者照常重試一次，與既有 retry 語義相同。鎖對實作迴圈同樣生效，只把可能重複的派送
-  序列化，不改變單一派送的結果；Pi trigger 走同一個 `route_dir`。鎖檔在被忽略的 `.agent-handoff/` 內，清理時隨目錄移除。
+  現行 `route_dir` 是「讀 `.routed` → 派送 → 寫 `.routed`」，沒有互斥。新增 `worktree.loop_lock(checkout, change)`：
+  對 `<checkout>/.agent-handoff/.<change>.lock` 取 `fcntl.flock(LOCK_EX)`（阻塞等待）。鎖檔放在迴圈目錄**外**、永不刪除，
+  所以移除並重建迴圈目錄不會換掉鎖（r03 F-01：刪掉再建的同名鎖檔是不同的 inode，舊鎖擋不住）。
+  - `route_dir` 整段持有鎖；取得後先確認 `loop.yaml` 仍存在，不存在就返回，存在才讀 `.routed`／`.notified`。
+    後到者等前者結束後看到已處理就返回；前者若為 retry（不寫 `.routed`），後到者照常重試一次，與既有 retry 語義相同。
+  - design start 從「檢查沒有既有迴圈」到步驟 3 結束都持有作者 checkout 的鎖；cleanup 從讀取 `loop.yaml` 到刪除迴圈目錄都持有它。
+    因此 `--abandon` 會等進行中的派送把審查者 Session 記入 `loop.yaml` 再關閉；舊的派送在清理或重開後取得鎖時，
+    只會看到迴圈已不存在，或看到新迴圈已處理過的狀態。
+  - 實作迴圈的 `route_dir` 與 cleanup 同樣使用各 worktree 的鎖，只把可能重疊的操作序列化，不改變單一操作的結果；
+    Pi trigger 走同一個 `route_dir`。鎖檔在被忽略的 `.agent-handoff/` 內。
 
 替代方案：start 直接開審查者，不寫交件單。被否決，因為之後作者的第一筆交件單會被 `handoff-write` 算成 round 1，
 輪次會錯位。
@@ -150,10 +156,14 @@ detail 為「第 N 輪設計審查通過（commit X）。實作需要你的指�
 - 完成條件依 phase：design 為最新 `review` 且 `status: done`、`verdict: pass`（F-01）。
 - 乾淨檢查涵蓋要移除的 worktree 與作者 checkout（作者 checkout 不乾淨時拒絕，避免刪掉 change 目錄時與未提交工作混在一起）。
 - 收集 Session 時跳過 `adopted: true` 的角色；不移除作者 checkout（設計迴圈沒有其他 worktree）。
-- 作者 checkout 與主 worktree 一樣執行 `harness.cleanup_files(loop, checkout)`：只移除迴圈寫入、內容仍與寫入時相同的
-  `.pi/settings.json`（既有的 `owned_file` 規則），使用者原有或改過的設定保留（r02 F-01）。
-- 歸檔目的地為 `archive/<id>/design-NN/<worktree name>/`，`NN` 從 01 起取第一個不存在的編號；先建立新目錄（`os.mkdir`，已存在就取下一號），
-  不與既有歸檔合併（F-07）。實作迴圈的歸檔路徑不變。
+- 作者 checkout 內只移除迴圈寫入、內容仍與寫入時相同的 `.pi/settings.json`（既有的 `owned_file` 規則），
+  使用者原有或改過的設定保留（r02 F-01）。
+- 順序（r02 F-01）：持有鎖 → 完成條件與乾淨檢查 → 移除迴圈擁有的 Pi 設定 → 選定並記錄歸檔目錄 → 複製紀錄 → 關閉審查者 → 刪除迴圈目錄。
+  Pi 設定刪除失敗時以非零結束並列出檔案，其餘都不做；不用會吞掉錯誤的 `harness.cleanup_files`，改用新的
+  `harness.remove_owned_files(...)`，刪除失敗時拋出 `HandoffError`（`cleanup_files` 的既有呼叫端不變）。
+- 歸檔目的地為 `archive/<id>/design-NN/<worktree name>/`，`NN` 從 01 起取第一個不存在的編號（`os.mkdir`，已存在就取下一號），
+  不與既有歸檔合併（F-07）。選定後先寫入 `loop.yaml` 的 `archive: design-NN` 再複製；重跑時讀到這個值就沿用同一目錄，
+  所以關閉審查者失敗後重跑不會產生第二份歸檔。實作迴圈的歸檔路徑不變。
 - 歸檔完成後刪除作者 checkout 內的 `.agent-handoff/<id>/`。
 - 保留承諾只涵蓋設計迴圈。之後以 `--worktree here` 在 linked worktree 啟動的實作迴圈，清理時依既有規則移除該 worktree
   （分支保留）；文件註明這一點（F-07）。
