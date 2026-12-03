@@ -64,16 +64,4 @@ check_output 'explicit model takes priority' $'Co-Authored-By: Pi\nAI-Assisted-B
 check_output 'explicit empty model takes priority' 'Co-Authored-By: Pi' \
     PI_CODING_AGENT=true PI_MODEL=runtime "$trailer" --tool Pi --model ''
 
-for skill in git-commit-writer repo-issue repo-pr; do
-    copy="$skills/$skill/scripts/trailer"
-    if [[ ! -x "$copy" ]]; then
-        printf '❌ Missing or non-executable trailer: %s\n' "$copy" >&2
-        exit 1
-    fi
-    if ! cmp -s "$trailer" "$copy"; then
-        printf '❌ Trailer copies differ: %s and %s\n' "$trailer" "$copy" >&2
-        exit 1
-    fi
-done
-
-printf '✓ Trailer output, errors, Pi model and bundled copies\n'
+printf '✓ Trailer output, errors and Pi model (bundled copies: tests/test_template_copies.sh)\n'

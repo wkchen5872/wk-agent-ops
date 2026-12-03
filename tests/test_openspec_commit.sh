@@ -22,8 +22,6 @@ diff -r "$SRC" "$TI/repo/.claude/skills/openspec-commit" >/dev/null 2>&1 && diff
   && ok "third-party skill and Work Item survive" || bad "third-party skill and Work Item survive"
 [[ ! -e "$TI/repo/docs/workflow/local-development.md" ]] && ok "personal flow doc is not installed" || bad "personal flow doc is not installed"
 rm -rf "$TI"
-diff -r "$SRC" "$ROOT/.claude/skills/openspec-commit" >/dev/null 2>&1 && diff -r "$SRC" "$ROOT/.agents/skills/openspec-commit" >/dev/null 2>&1 \
-  && ok "repository openspec-commit synchronized" || bad "repository openspec-commit synchronized"
 
 printf '\n'
 [[ $fail -eq 0 ]] && { echo "PASS"; exit 0; } || { echo "FAIL"; exit 1; }

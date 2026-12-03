@@ -6,9 +6,6 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COMMON="$ROOT/template/common"
 ISSUE_SKILL="$COMMON/skills/repo-issue"
 PR_SKILL="$COMMON/skills/repo-pr"
-PR_REPLY="$PR_SKILL/references/reply.md"
-PR_GH="$PR_SKILL/references/tool-gh.md"
-ISSUE_GH="$ISSUE_SKILL/references/tool-gh.md"
 LEGACY="scripts/github/check-identity.sh"
 LEGACY_REV="5348897"               # the only revision that shipped the retired script
 MANAGED="docs/agent-protocol.md docs/openspec-workflow.md"
@@ -36,13 +33,6 @@ GUIDANCE_PATHS=(
   docs/repo-handoff/README.md docs/repo-handoff/diagrams/repo-handoff.svg
 )
 sum1() { shasum "$1" 2>/dev/null | awk '{print $1}'; }
-# The shared content / Next actions / trailer block, identical in both entry skills.
-frame_of() { awk '/<!-- shared-frame:start/{f=1} f; /<!-- shared-frame:end/{f=0}' "$1" 2>/dev/null; }
-# neutralize-repo-skills 4.x: SKILL.md names actions; references/tool-*.md hold the commands.
-# ref_action <file> <action>: the section of a tool reference for that action.
-ref_action() { awk -v h="### \`$2\`" '$0 == h { f = 1; next } f && /^#{1,3} / { exit } f' "$1" 2>/dev/null; }
-# The attribution trailer block, identical in git-commit-writer, repo-issue and repo-pr.
-trailer_of() { awk '/<!-- attribution-trailers:start/{f=1} f; /<!-- attribution-trailers:end/{f=0}' "$1" 2>/dev/null; }
 
 # ── 1.2 Retired identity script: not shipped, not required, not called ───────
 echo "1.2 retired identity script"
@@ -263,45 +253,12 @@ for skill in repo-issue repo-pr; do
     bad "$skill and its cases reach both skill directories"
   fi
 done
-# ── 4.2 This repository's installed copies match their sources ───────────────
+# ── 4.2 This repository no longer carries the retired script ──────────────────
+# (Installed copies matching their sources: tests/test_installed_sync.sh.)
 echo "4.2 repository installation"
-for f in $MANAGED; do
-  cmp -s "$COMMON/$f" "$ROOT/$f" && ok "repository $f synchronized" || bad "repository $f synchronized"
-done
 [[ ! -e "$ROOT/$LEGACY" ]] && ok "repository no longer carries the retired script" || bad "repository no longer carries the retired script"
-for skill in repo-issue repo-pr; do
-  if diff -r --exclude=resolve-repo "$COMMON/skills/$skill" "$ROOT/.claude/skills/$skill" >/dev/null 2>&1 \
-    && diff -r --exclude=resolve-repo "$COMMON/skills/$skill" "$ROOT/.agents/skills/$skill" >/dev/null 2>&1 \
-    && cmp -s "$COMMON/shared-scripts/resolve-repo" "$ROOT/.claude/skills/$skill/scripts/resolve-repo" \
-    && cmp -s "$COMMON/shared-scripts/resolve-repo" "$ROOT/.agents/skills/$skill/scripts/resolve-repo"; then
-    ok "repository $skill synchronized"
-  else
-    bad "repository $skill synchronized"
-  fi
-done
-if [[ -n "$(frame_of "$ISSUE_SKILL/SKILL.md")" ]] && diff <(frame_of "$ISSUE_SKILL/SKILL.md") <(frame_of "$PR_SKILL/SKILL.md") >/dev/null; then
-  ok "repo-issue and repo-pr hold an identical shared frame"
-else
-  bad "repo-issue and repo-pr hold an identical shared frame"
-fi
-echo "split-change-review 4.3 review identity is held in three places"
-rid3() { awk '/<!-- review-identity:start/{f=1} f; /<!-- review-identity:end/{f=0}' "$1" 2>/dev/null; }
-r_pr="$(rid3 "$PR_REPLY")"
-[[ -n "$r_pr" ]] && grep -qF 'keep identical in repo-pr, change-design-review and change-impl-review' <<<"$r_pr" \
-  && [[ "$r_pr" == "$(rid3 "$COMMON/skills/change-design-review/SKILL.md")" && "$r_pr" == "$(rid3 "$COMMON/skills/change-impl-review/SKILL.md")" ]] \
-  && ok "repo-pr, change-design-review and change-impl-review hold identical review-identity blocks" \
-  || bad "repo-pr, change-design-review and change-impl-review hold identical review-identity blocks"
-
 # ── simplify-post-format-and-trailers ────────────────────────────────────────
 # Maps to openspec/changes/simplify-post-format-and-trailers specs/attribution-trailers.
-COMMIT_WRITER="$COMMON/skills/git-commit-writer/SKILL.md"
-echo "SPT-1 one shared attribution trailer block"
-ref_block="$(trailer_of "$COMMIT_WRITER")"
-for s in "$ISSUE_SKILL/SKILL.md" "$PR_SKILL/SKILL.md"; do
-  b="$(trailer_of "$s")"
-  if [[ -n "$b" && "$b" == "$ref_block" ]]; then ok "${s#"$ROOT"/} trailer block matches git-commit-writer"
-  else bad "${s#"$ROOT"/} trailer block differs from ${COMMIT_WRITER#"$ROOT"/}"; fi
-done
 echo "SPT-3 installer never writes the override file (behavior already present)"
 OT="$(new_target)"
 run_install "$OT"
@@ -797,12 +754,6 @@ echo "NRS-4.2 repo-pr actions and tool references"
 [[ -s "$IT/.claude/skills/repo-pr/references/tool-gh.md" && -s "$IT/.claude/skills/repo-pr/references/tool-github-mcp.md" ]] \
   && ok "both repo-pr tool references are installed" || bad "both repo-pr tool references are installed"
 
-# ── neutralize-repo-skills 5.2: repo-pr uses the same block; the resolved target is the base ──
-echo "NRS-5.2 repo-pr target and tool"
-tt_of() { awk '/<!-- target-and-tool:start/{f=1} f; /<!-- target-and-tool:end/{f=0}' "$1" 2>/dev/null; }
-[[ -n "$(tt_of "$ISSUE_SKILL/SKILL.md")" && "$(tt_of "$ISSUE_SKILL/SKILL.md")" == "$(tt_of "$PR_SKILL/SKILL.md")" ]] \
-  && ok "the two target-and-tool blocks are byte-identical and non-empty" || bad "the two target-and-tool blocks are byte-identical and non-empty"
-
 # ── neutralize-repo-skills 6.2: Issue progress comments are confirmed from the returned URL ──
 echo "NRS-6.2 repo-issue progress comments"
 # One assertion over the three installed places that state the rule.
@@ -837,24 +788,6 @@ left_old="$(cd "$ROOT" && find .claude .agents .codex/agents docs \( -name 'gith
 [[ -z "$left_old" ]] && ok "no earlier-name file under .claude/, .agents/, .codex/agents/ or docs/" \
   || bad "no earlier-name file under .claude/, .agents/, .codex/agents/ or docs/: $(echo $left_old)"
 
-IS="$ISSUE_SKILL/SKILL.md"
-echo "IWQ-5.2 create gives a triage label and records native blockers"
-[[ "$(frame_of "$ISSUE_SKILL/SKILL.md")" == "$(frame_of "$PR_SKILL/SKILL.md")" ]] && ok "shared-frame is identical in repo-issue and repo-pr" || bad "shared-frame is identical in repo-issue and repo-pr"
-echo "IWQ-6.3 Closes is written only where eligibility holds"
-PS="$PR_SKILL/SKILL.md"
-[[ "$(frame_of "$IS")" == "$(frame_of "$PS")" ]] && ok "shared-frame stays identical" || bad "shared-frame stays identical"
-echo "IWQ-7.1 repo-issue-agent accepts the queue operations"
-RIA_CL="$COMMON/.claude/agents/repo-issue-agent.md"; RIA_CX="$COMMON/.codex/agents/repo-issue-agent.toml"
-ops_of() { grep -oE '^operation=<[^>]*>' "$1" 2>/dev/null; }
-[[ -n "$(ops_of "$RIA_CL")" && "$(ops_of "$RIA_CL")" == "$(ops_of "$RIA_CX")" ]] && ok "Claude and Codex repo-issue-agent list the same operations" || bad "Claude and Codex repo-issue-agent list the same operations"
-cl_body="$(awk '/^---$/{c++; next} c>=2' "$RIA_CL" | sed '/./,$!d')"
-cx_body="$(awk '/^developer_instructions = /{f=1; next} f && /^'"'''"'$/{exit} f' "$RIA_CX")"
-[[ -n "$cl_body" && "$cl_body" == "$cx_body" ]] && ok "Claude and Codex repo-issue-agent bodies are identical" || bad "Claude and Codex repo-issue-agent bodies are identical"
-
-echo "CETT closing-event time tolerance (closing-event-time-tolerance)"
-# Regression (passes before and after): the two gh sections stay identical.
-[[ -n "$(ref_action "$ISSUE_GH" issue.closer)" && "$(ref_action "$ISSUE_GH" issue.closer)" == "$(ref_action "$PR_GH" issue.closer)" ]] && ok "the two tool-gh.md issue.closer sections are identical" || bad "the two tool-gh.md issue.closer sections are identical"
-
 echo "RRI-3.1 single-source resolve-repo distribution"
 RES_SRC="$COMMON/shared-scripts/resolve-repo"
 if [[ -x "$RES_SRC" ]]; then
@@ -884,14 +817,6 @@ if [[ -x "$RES_SRC" ]]; then
     && ok "standalone copied repo-issue skill resolves test repo independently" \
     || bad "standalone copied repo-issue skill resolves test repo independently"
 fi
-
-echo "RRP-1.1 repo-pr description, operation routing, and delegated agent entrypoints"
-RPA_CL="$COMMON/.claude/agents/repo-pr-agent.md"; RPA_CX="$COMMON/.codex/agents/repo-pr-agent.toml"
-pr_cl_body="$(awk '/^---$/{c++; next} c>=2' "$RPA_CL" | sed '/./,$!d')"
-pr_cx_body="$(awk '/^developer_instructions = /{f=1; next} f && /^'"'''"'$/{exit} f' "$RPA_CX")"
-[[ -n "$pr_cl_body" && "$pr_cl_body" == "$pr_cx_body" ]] \
-  && ok "Claude and Codex repo-pr-agent bodies are identical" \
-  || bad "Claude and Codex repo-pr-agent bodies are identical"
 
 echo "RRP-2.2 relative link integrity, examples, docs, and cross-skill parity"
 check_md_links() {
