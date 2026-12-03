@@ -6,8 +6,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COMMON="$ROOT/template/common"
 BANK="$ROOT/tests/acceptance"
 SKILLS="openspec-commit repo-pr repo-issue git-commit-writer change-design-review change-impl-review doc-updater"
-# Skills whose retired acceptance-cases.md this step still handles. The earlier github-pr and
-# github-issue directories are judged as a whole by the rename retirement step (neutralize-repo-skills D8).
+# Skills whose retired acceptance-cases.md the installer removes, whatever its content (simplify-retired-cleanup).
 RETIRED_SKILLS="openspec-commit git-commit-writer"
 fail=0
 ok()  { printf '  ok   %s\n' "$1"; }
@@ -306,44 +305,13 @@ for s in $SKILLS; do
   done
 done
 
-# ── 3 Installer retires shipped bank copies, and only those ──────────────────
+# ── 3 Installer retires bank copies, and only those ──────────────────────────
 echo "3 installer retirement"
 new_target() { local d; d="$(mktemp -d "$TMPROOT/t.XXXXXX")"; mkdir -p "$d/repo"; git init -q -b main "$d/repo"; printf '%s\n' "$d/repo"; }
 run_install() { bash "$ROOT/scripts/skills/install.sh" --target "$1" > "$1/../install.log" 2>&1; }
 log_of() { cat "$1/../install.log" 2>/dev/null; }
-OLD_PATH() { printf 'template/common/skills/%s/references/acceptance-cases.md' "$1"; }
-# The newest and the oldest shipped version of a skill's bank, from Git history.
-# Only commits in which the old path still exists count: once the move is
-# committed, the newest commit touching the path is the one that removed it
-# (codex-implementation-r01/F-02).
-shipped() {                        # $1 skill, $2 newest|oldest → file content on stdout
-  local path rev order=()
-  path="$(OLD_PATH "$1")"
-  [[ "$2" == oldest ]] && order=(--reverse)
-  for rev in $(git -C "$ROOT" log ${order[@]+"${order[@]}"} --format=%H -- "$path" 2>/dev/null); do
-    if git -C "$ROOT" cat-file -e "$rev:$path" 2>/dev/null; then
-      git -C "$ROOT" show "$rev:$path"
-      return
-    fi
-  done
-  return 1
-}
-step_skills="$(awk -F'"' '/^RETIRED_CASE_SKILLS=/{print $2}' "$ROOT/scripts/skills/install.sh")"
-[[ "$step_skills" == "$RETIRED_SKILLS" ]] && ok "the bank retirement step lists only openspec-commit and git-commit-writer" \
-  || bad "the bank retirement step lists only openspec-commit and git-commit-writer ($step_skills)"
-RETIRED_LIST="$(awk '/^RETIRED_CASE_BLOBS=\(/{f=1;next} f&&/^\)/{exit} f{print $1}' "$ROOT/scripts/skills/install.sh")"
-for s in $RETIRED_SKILLS; do
-  for v in newest oldest; do
-    if shipped "$s" "$v" > "$TMPROOT/$s.$v" && [[ -s "$TMPROOT/$s.$v" ]]; then
-      blob="$(git hash-object --no-filters -- "$TMPROOT/$s.$v")"
-      grep -qx -- "$blob" <<<"$RETIRED_LIST" && ok "$s $v shipped version extracted and listed for retirement" \
-        || bad "$s $v shipped version is on the installer's retirement list ($blob)"
-    else
-      bad "$s $v shipped version extracted from Git history"
-    fi
-  done
-done
-
+# bank <file>: a copy of a retired bank; its content does not matter to the installer.
+bank() { mkdir -p "$(dirname "$1")"; printf '### OC-1 local case\n' > "$1"; }
 T="$(new_target)"; run_install "$T"
 left=0; for r in .claude/skills .agents/skills; do for s in $RETIRED_SKILLS; do
   [[ -e "$T/$r/$s/references/acceptance-cases.md" ]] && left=$((left+1)); done; done
@@ -351,15 +319,13 @@ left=0; for r in .claude/skills .agents/skills; do for s in $RETIRED_SKILLS; do
 
 T="$(new_target)"; run_install "$T"
 for r in .claude/skills .agents/skills; do for s in $RETIRED_SKILLS; do
-  mkdir -p "$T/$r/$s/references"; cp "$TMPROOT/$s.newest" "$T/$r/$s/references/acceptance-cases.md"; done; done
-cp "$TMPROOT/openspec-commit.oldest" "$T/.claude/skills/openspec-commit/references/acceptance-cases.md"
-cp "$TMPROOT/git-commit-writer.oldest" "$T/.agents/skills/git-commit-writer/references/acceptance-cases.md"
+  bank "$T/$r/$s/references/acceptance-cases.md"; done; done
 printf 'local\n' > "$T/.claude/skills/openspec-commit/references/notes.md"
 mkdir -p "$T/.claude/skills/third-party/references"; printf 'third\n' > "$T/.claude/skills/third-party/references/acceptance-cases.md"
 run_install "$T"
 left=0; for r in .claude/skills .agents/skills; do for s in $RETIRED_SKILLS; do
   [[ -e "$T/$r/$s/references/acceptance-cases.md" ]] && left=$((left+1)); done; done
-[[ "$left" == 0 ]] && ok "reinstall removes every unmodified shipped copy, newest and oldest" || bad "reinstall removes every unmodified shipped copy ($left left)"
+[[ "$left" == 0 ]] && ok "reinstall removes every copy" || bad "reinstall removes every copy ($left left)"
 log_of "$T" | grep -qF 'removed retired .claude/skills/openspec-commit/references/acceptance-cases.md' \
   && ok "the removal is reported" || bad "the removal is reported"
 [[ "$(cat "$T/.claude/skills/openspec-commit/references/notes.md" 2>/dev/null)" == local ]] \
@@ -374,14 +340,12 @@ log_of "$T" | grep -qF 'removed retired' && bad "a second run removes nothing mo
 
 T="$(new_target)"; run_install "$T"
 mkdir -p "$T/.claude/skills/openspec-commit/references"
-{ cat "$TMPROOT/openspec-commit.newest"; printf '\n### OC-99 本地補充\n'; } > "$T/.claude/skills/openspec-commit/references/acceptance-cases.md"
+bank "$T/.claude/skills/openspec-commit/references/acceptance-cases.md"
 printf 'outside\n' > "$TMPROOT/outside.md"
 mkdir -p "$T/.agents/skills/git-commit-writer/references"; ln -s "$TMPROOT/outside.md" "$T/.agents/skills/git-commit-writer/references/acceptance-cases.md"
 run_install "$T"
-grep -qF 'OC-99' "$T/.claude/skills/openspec-commit/references/acceptance-cases.md" 2>/dev/null \
-  && ok "a modified copy is kept" || bad "a modified copy is kept"
-log_of "$T" | grep -qF 'left .claude/skills/openspec-commit/references/acceptance-cases.md in place' \
-  && ok "a kept modified copy is reported" || bad "a kept modified copy is reported"
+[[ ! -e "$T/.claude/skills/openspec-commit/references/acceptance-cases.md" ]] \
+  && ok "a copy beside a symlinked one is removed" || bad "a copy beside a symlinked one is removed"
 [[ -L "$T/.agents/skills/git-commit-writer/references/acceptance-cases.md" ]] && ok "a symlink is kept" || bad "a symlink is kept"
 log_of "$T" | grep -qF 'left .agents/skills/git-commit-writer/references/acceptance-cases.md in place' \
   && ok "a kept symlink is reported" || bad "a kept symlink is reported"
@@ -390,10 +354,9 @@ log_of "$T" | grep -qF 'left .agents/skills/git-commit-writer/references/accepta
 # codex-implementation-r01/F-01: a symlinked ancestor must not let the step reach
 # files outside the project. Both the references directory and the skills root.
 T="$(new_target)"; run_install "$T"
-OUT1="$TMPROOT/outside-refs"; mkdir -p "$OUT1"; cp "$TMPROOT/git-commit-writer.newest" "$OUT1/acceptance-cases.md"
+OUT1="$TMPROOT/outside-refs"; bank "$OUT1/acceptance-cases.md"
 rm -rf "$T/.claude/skills/git-commit-writer/references"; ln -s "$OUT1" "$T/.claude/skills/git-commit-writer/references"
-OUT2="$TMPROOT/outside-skills"; mkdir -p "$OUT2/git-commit-writer/references"
-cp "$TMPROOT/git-commit-writer.newest" "$OUT2/git-commit-writer/references/acceptance-cases.md"
+OUT2="$TMPROOT/outside-skills"; bank "$OUT2/git-commit-writer/references/acceptance-cases.md"
 rm -rf "$T/.agents/skills"; ln -s "$OUT2" "$T/.agents/skills"
 sum_before1="$(shasum "$OUT1/acceptance-cases.md" | awk '{print $1}')"; sum_before2="$(shasum "$OUT2/git-commit-writer/references/acceptance-cases.md" | awk '{print $1}')"
 run_install "$T"; install_rc=$?

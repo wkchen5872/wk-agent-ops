@@ -125,13 +125,10 @@ bash scripts/skills/install.sh --target <project-path>
 - 複製 `template/common/.codex/agents/` → `.codex/agents/`
 - Mirror `.claude/rules/` → `.agents/rules/`
 - 更新 managed `docs/agent-protocol.md`
-- 清理舊版 agent、rule、mutation／entropy 項目及未修改的 `scripts/github/check-identity.sh` 時，若路徑任一層為 symlink，或目標仍為保留 symlink 所需，保留該項及其指向內容並回報
-- 移除兩個 Skill（`openspec-commit`、`git-commit-writer`）未修改的舊 `references/acceptance-cases.md` 副本；改過的副本與 symlink 保留並回報
-- 移除改名前的 `github-issue`／`github-pr` skill 目錄、`github-*-agent`，以及拆分前的 `change-review`
-  skill 目錄（含舊 `references/acceptance-cases.md`）中，與同一路徑出貨版本（內容與執行權限）相符的副本
-  （出貨紀錄 `scripts/skills/retired-rename-manifest.txt`）；其餘保留並回報（`change-review` 回報
-  `change-design-review` 與 `change-impl-review`）。`roles.yaml` 或 runtime 仍寫舊名稱時只警告
-- 兩代 GitHub 協作 Rule、整合指南與流程圖均已退役。Installer 逐檔核對並移除原版，保留並回報自訂或連結的副本。
+- 清理舊版 agent、rule、mutation／entropy 項目與下列退役項目時，若路徑任一層為 symlink，或目標仍為保留 symlink 所需，保留該項及其指向內容並回報
+- 移除改名前的 `github-issue`／`github-pr` skill 目錄與 `github-*-agent`、拆分前的 `change-review` skill 目錄、兩代 GitHub 協作 Rule、整合指南與流程圖、
+  `scripts/github/check-identity.sh`，以及 `openspec-commit`、`git-commit-writer` 的舊 `references/acceptance-cases.md` 與 `commit-scoped`。
+  已安裝的副本由 installer 管理，不論內容是否改過都移除，並逐項回報替代項目。`roles.yaml` 或 runtime 仍寫舊名稱時只警告；
   生效的根指示若仍引用退役指南，會列出引用路徑供專案維護者更新
 
 ### 4. 本地測試（可選）
@@ -408,6 +405,7 @@ not edit it here. Keep project-specific rules in this file or under `docs/`.
 - `tests/test_repo_handoff.sh` — GitHub 入口、安裝與舊版指引退役測試
 - `tests/acceptance/` — Skill 行為驗收案例與執行方法（不隨安裝散布）
 - `tests/test_acceptance_bank.sh` — 案例格式、出貨 Skill 與舊案例副本退役的測試
+- `tests/test_retired_cleanup.sh` — installer 移除退役項目（不論內容）與 symlink 保留的集中測試
 - `tests/test_agent_handoff.sh` — handoff 迴圈離線測試的執行器（`[section|all]`；`all` 平行執行，
   並發數用 `HANDOFF_TEST_JOBS` 調整）；各區段在 `tests/handoff/<section>.sh`，共用 helper 在
   `tests/handoff/lib.sh`，假 CLI 在 `tests/handoff/fakes/`（檔頭註明模擬的版本與可切換的狀態檔）；
