@@ -35,13 +35,12 @@ legacy `notify_only` value as equivalent to `attention_required`.
 - **THEN** the config holds the four category keys and no longer holds `NOTIFY_ACTION_REQUIRED`, `NOTIFY_CODEX_HUMAN_APPROVAL`, or `NOTIFY_CODEX_USER_INPUT`
 
 ### Requirement: Idempotent hook 註冊
-The notification setup SHALL register notification hooks
-idempotently for Claude Code and detected Codex and Antigravity installations,
-and SHALL install the notification-owned Pi extension when Pi is detected.
-It SHALL NOT register new Gemini CLI hooks. Setup, repair, and uninstall flows
-SHALL remove only notification-owned legacy Gemini entries from
-`~/.gemini/settings.json`. Copilot registration SHALL remain repository-local
-and opt-in.
+Setup SHALL register hooks idempotently for Claude Code and detected Codex
+and Antigravity, and install the owned Pi extension when detected. Install,
+repair, and uninstall SHALL remove only owned legacy Gemini entries and
+SHALL NOT register new ones. Copilot registration SHALL remain repository-local
+and opt-in. Repair SHALL rebuild existing owned Copilot hooks and preserve
+files that contain only third-party hooks.
 
 #### Scenario: 首次註冊 Claude Code hook
 - **WHEN** registration runs and the owned Claude hooks are absent
@@ -254,7 +253,12 @@ Install, repair, Copilot registration, and uninstall SHALL end with a summary th
 - **THEN** the Codex file is unchanged and listed as skipped, and Claude Code is listed as registered
 
 ### Requirement: Uninstall keeps the deployed hook while an owned entry remains
-After removing what it can, uninstall SHALL check again the host settings files it handles and the current repository's Copilot file. It SHALL delete the deployed hook script and its libraries only when every one of them is missing or is readable and holds no owned entry. Otherwise it SHALL keep them, list the files that still hold or may hold owned entries, and say that rerunning after resolving them completes the removal. Other cleanup SHALL proceed.
+Uninstall SHALL rescan all handled host files and the current repo's Copilot file.
+It SHALL remove the deployed hook and libraries only if all files are absent or
+readable and contain no owned entries. Otherwise it SHALL keep them, list
+unresolved files, and prompt the user to rerun. Other cleanup SHALL proceed.
+While retaining the hook, uninstall SHALL replace `TELEGRAM_*` settings
+atomically with `TELEGRAM_ENABLED=false`. Complete uninstall SHALL remove it.
 
 #### Scenario: Claude settings invalid during uninstall
 - **WHEN** uninstall runs, `~/.claude/settings.json` is invalid while it still holds owned entries, and Codex holds owned entries in a valid file
@@ -263,6 +267,10 @@ After removing what it can, uninstall SHALL check again the host settings files 
 #### Scenario: Copilot removal declined
 - **WHEN** uninstall runs in a repository whose `.github/hooks/hooks.json` holds owned entries and the user declines their removal
 - **THEN** the Copilot entries remain, the deployed hook script remains, and the output names the Copilot entries
+
+#### Scenario: Retained hook receives Telegram settings from its environment
+- **WHEN** partial uninstall leaves an owned entry and the host passes an enabled flag and Telegram credentials to the retained hook
+- **THEN** the retained hook makes no Telegram request
 
 #### Scenario: Rerun after the fix
 - **WHEN** the user resolves every remaining entry and runs uninstall again

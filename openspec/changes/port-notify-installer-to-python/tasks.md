@@ -75,3 +75,26 @@ Task 結束時執行受影響的測試；全部 task 結束時執行完整檢查
 - Python 3.9.6 的入口、config、通知設定選單、無 jq 生命週期、移除專項通過。另以 Python 3.9.25 執行完整套件時，既有 Codex 測試的直譯器 symlink 脫離 venv，無法匯入 `websocket`，並行執行也有計時失敗。此執行不作為完整套件通過的依據。
 - 5.4 掃描排除核准的兩處註解及歷史 fixture 後，無現行安裝流程引用。5.5 文件與命令無退役入口路徑，`/notify-setup` 安裝副本與範本逐位元組相同。
 - `openspec validate port-notify-installer-to-python --strict` exit 0。12 項新增或修改需求和 3 項改名需求均對照實作與測試。核准設計檔、Bash hook、Codex checker 和 Pi extension 來源經 Git 差異確認一致。
+
+## 第 2 輪審查修正
+
+- [x] R02.1，`codex-port-notify-installer-to-python-r02/F-01`：一般修復只重建已存在的 owned Copilot hooks。離線黑箱驗收涵蓋拒絕選裝後修復、明確選裝和修復舊 owned 項目。
+- [x] R02.2，`codex-port-notify-installer-to-python-r02/F-02`：按使用者核准的 D5 調整，保留部署 hook 時，清除舊 Telegram 設定並原子寫入停用值。以實際保留的 hook、合成環境憑證和假 curl 驗收停發，再完成卸載。
+- [x] R02.3，`codex-port-notify-installer-to-python-r02/F-03`：Copilot 父目錄不可存取時，修復與卸載皆回報路徑與原因後繼續。驗收包含掃描無法確認、保留部署檔、清理其他狀態，以及恢復權限後重跑。
+
+### Red 證據
+
+受審 HEAD 為 `eaf53a24386a3b3335ef5e8dca1557d53197c09a`。以下皆在修正產品前以暫存 HOME 和測試資料執行。
+
+- F-01。`python3 -I -B -m unittest discover -s scripts/notify/tests -p test_no_jq.py -k test_copilot_repair_requires_an_existing_owned_hook -v` exit 1。安裝時拒絕後 Copilot 檔案相同，一般修復卻新增通知而使原檔比對失敗。
+- F-02、F-03。`python3 -I -B -m unittest discover -s scripts/notify/tests -p test_uninstall.py -v` exit 1。`test_declining_copilot_removal_disables_retained_hook` 的假 curl 在部分卸載後仍被呼叫。`test_inaccessible_copilot_settings_are_skipped_until_permissions_restored` 的修復、卸載兩個子案例皆因 `Permission denied` 回傳 1，預期繼續並回傳 0。
+
+- F-02 的移除重跑另外驗證部署檔暫時不可刪除的情境。修正清理順序前，卸載 exit 1 且 hook 仍在，但停用值已消失。改為成功刪除部署檔後才移除停用值，重跑案例通過。
+
+### Green 證據
+
+- `python3 -I -B -m unittest discover -s scripts/notify/tests -v` exit 0，125 項通過。移除重跑故障案例另以 `test_uninstall.py` 重跑，4 項通過。
+- 系統 Python 3.9.6 的 `test_uninstall.py` 與 `test_no_jq.py` 均為 exit 0，合計 6 項通過。F-02 以假 curl 驗收，未向 Telegram 發送。
+- `openspec validate port-notify-installer-to-python --strict` 與 `git diff --check` 通過。OpenSpec 22/22。Git 差異確認 Bash hook、部署 Bash 共用 config、Codex checker 和 Pi extension 來源未變動。
+- `bash scripts/notify/telegram/test.sh` exit 0，329/329。
+- `bash tests/run_all.sh` exit 0，25/25 測試檔，含 handoff 的 `mixed` 與 `pi`。

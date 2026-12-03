@@ -20,7 +20,7 @@ class UninstallTest(unittest.TestCase):
         self.repo = self.root / "repo"
         self.repo.mkdir()
         self.env = {key: value for key, value in os.environ.items()
-                    if not key.startswith("GIT_") and key != "PI_CODING_AGENT_DIR"}
+                    if not key.startswith(("GIT_", "NOTIFY_", "TELEGRAM_")) and key != "PI_CODING_AGENT_DIR"}
         self.env["HOME"] = str(self.home)
         self.notify = self.home / ".config/ai-notify"
         self.hook = self.notify / "hooks/telegram-notify.sh"
@@ -35,9 +35,21 @@ class UninstallTest(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
 
+    def setup(self, *args, answers=""):
+        return subprocess.run(
+            [sys.executable, str(SETUP), *args],
+            cwd=self.repo, env=self.env, input=answers, capture_output=True, text=True, timeout=15,
+        )
+
     def uninstall(self, answers="y\n"):
-        command = [sys.executable, str(SETUP), "uninstall"]
-        return subprocess.run(command, cwd=self.repo, env=self.env, input=answers, capture_output=True, text=True)
+        return self.setup("uninstall", answers=answers)
+
+    def deploy(self):
+        config = self.notify / "config"
+        with config.open("a") as stream:
+            stream.write("NOTIFY_AUTHORIZATION=false\nNOTIFY_USER_INPUT=false\n")
+        result = self.setup("update", "fix-hooks")
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_invalid_claude_settings_does_not_block_codex_cleanup(self):
         bad = '{"hooks": {"Stop": [{"command": ' + json.dumps(f'bash "{self.hook}" stop') + '},]}}'
@@ -54,7 +66,7 @@ class UninstallTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.claude.read_text(), bad)
         self.assertTrue(self.hook.exists())
-        self.assertEqual((self.notify / "config").read_text(), "NOTIFY_LEVEL=all\n")
+        self.assertEqual((self.notify / "config").read_text(), "NOTIFY_LEVEL=all\nTELEGRAM_ENABLED=false\n")
 
         self.write(self.claude, bad.replace(",]", "]"))
         result = self.uninstall()
@@ -63,16 +75,103 @@ class UninstallTest(unittest.TestCase):
         self.assertFalse(self.hook.exists())
         self.assertFalse((self.notify / "lib").exists())
 
-    def test_declining_copilot_removal_keeps_deployed_hook(self):
-        original = json.dumps({"version": 1, "hooks": {
-            "sessionEnd": [{"type": "command", "bash": f'bash "{self.hook}" sessionEnd "Copilot CLI"'}],
-        }})
-        self.write(self.copilot, original)
+    def test_declining_copilot_removal_disables_retained_hook(self):
+        original = {"version": 1, "hooks": {"sessionStart": [{"type": "command", "bash": "other"}]}}
+        self.write(self.copilot, json.dumps(original))
+        self.deploy()
+        result = self.setup("update", "copilot-hooks")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        registered = self.copilot.read_bytes()
+        config = self.notify / "config"
+        with config.open("a") as stream:
+            stream.write("TELEGRAM_BOT_TOKEN=stored-token\nTELEGRAM_CHAT_ID=456\n")
+
+        marker = self.home / "curl-invocations"
+        curl = self.home / "bin/curl"
+        self.write(curl, '#!/bin/sh\nprintf "called\\n" >> "$HOME/curl-invocations"\n')
+        curl.chmod(0o755)
+        env = {**self.env, "PATH": str(curl.parent) + os.pathsep + self.env["PATH"],
+               "TELEGRAM_ENABLED": "true", "TELEGRAM_BOT_TOKEN": "fixture-token", "TELEGRAM_CHAT_ID": "123"}
+        env.pop("TELEGRAM_DRY_RUN", None)
+
+        def invoke_hook():
+            result = subprocess.run(
+                ["bash", str(self.hook), "sessionEnd", "Copilot CLI"], input="{}", env=env,
+                capture_output=True, text=True, timeout=10,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+        invoke_hook()
+        self.assertEqual(marker.read_text(), "called\n")
+        marker.unlink()
         result = self.uninstall("y\nn\n")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.copilot.read_text(), original)
+        self.assertEqual(self.copilot.read_bytes(), registered)
         self.assertTrue(self.hook.exists())
         self.assertIn(str(self.copilot), result.stdout)
+        self.assertEqual(
+            [line for line in config.read_text().splitlines() if line.startswith("TELEGRAM_")],
+            ["TELEGRAM_ENABLED=false"],
+        )
+        invoke_hook()
+        self.assertFalse(marker.exists(), "the retained hook called curl with inherited credentials")
+
+        templates = self.hook.parent / "templates"
+        mode = templates.stat().st_mode & 0o777
+        try:
+            templates.chmod(0)
+            if not os.access(templates, os.X_OK):
+                result = self.uninstall("y\ny\n")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertTrue(self.hook.exists())
+                self.assertIn("TELEGRAM_ENABLED=false", config.read_text())
+        finally:
+            templates.chmod(mode)
+
+        result = self.uninstall("y\ny\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(self.copilot.read_text()), original)
+        self.assertFalse(self.hook.exists())
+        self.assertNotIn("TELEGRAM_", (self.notify / "config").read_text())
+
+    def test_inaccessible_copilot_settings_are_skipped_until_permissions_restored(self):
+        self.deploy()
+        original = {"version": 1, "hooks": {"sessionStart": [{"type": "command", "bash": "other"}]}}
+        self.write(self.copilot, json.dumps(original))
+        result = self.setup("update", "copilot-hooks")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        registered = self.copilot.read_bytes()
+        pending = self.notify / "state/antigravity-fixture.pending"
+        self.write(pending, "pending")
+        directory = self.copilot.parent
+        mode = directory.stat().st_mode & 0o777
+        try:
+            directory.chmod(0)
+            if os.access(directory, os.X_OK):
+                self.skipTest("user can traverse a mode 000 directory")
+            with self.subTest(action="repair"):
+                result = self.setup("update", "fix-hooks")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(str(self.copilot), result.stdout.split("已跳過", 1)[1])
+                self.assertIn("Permission denied", result.stdout)
+            with self.subTest(action="uninstall"):
+                result = self.uninstall()
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(str(self.copilot), result.stdout.split("已跳過", 1)[1])
+                self.assertIn("Permission denied", result.stdout)
+                self.assertIn("無法確認", result.stdout)
+                self.assertIn("重跑", result.stdout)
+                self.assertFalse(pending.exists())
+                self.assertTrue(self.hook.exists())
+                self.assertNotIn("TELEGRAM_ENABLED=true", (self.notify / "config").read_text())
+        finally:
+            directory.chmod(mode)
+
+        self.assertEqual(self.copilot.read_bytes(), registered)
+        result = self.uninstall("y\ny\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(self.copilot.read_text()), original)
+        self.assertFalse(self.hook.exists())
 
     def test_unverifiable_claude_settings_keeps_deployed_hook(self):
         self.write(self.claude, '{"unrelated": true,}')

@@ -144,3 +144,32 @@ class NoJqTests(unittest.TestCase):
 
         self.assertEqual(2, len(runs))
         self.assertEqual(*runs)
+
+    def test_copilot_repair_requires_an_existing_owned_hook(self):
+        env = self.environments[False]
+        self.seed(env)
+        copilot = self.repo / ".github/hooks/hooks.json"
+        foreign = {"type": "command", "bash": "echo third-party"}
+        original = json.dumps({"version": 1, "hooks": {"sessionEnd": [foreign]}}).encode()
+        copilot.write_bytes(original)
+
+        self.setup(env, "install", input_text="fixture-token\n\nall\nn\n")
+        self.assertEqual(original, copilot.read_bytes())
+        self.setup(env, "update", "fix-hooks")
+        self.assertEqual(original, copilot.read_bytes())
+
+        self.setup(env, "update", "copilot-hooks")
+        expected = {"version": 1, "hooks": {
+            "sessionEnd": [
+                foreign, {"type": "command", "bash": f'bash "{self.hook}" sessionEnd "Copilot CLI"'},
+            ],
+            "userPromptSubmitted": [
+                {"type": "command", "bash": f'bash "{self.hook}" userPromptSubmitted "Copilot CLI"'},
+            ],
+        }}
+        self.assertEqual(expected, json.loads(copilot.read_bytes()))
+
+        legacy = {"type": "command", "bash": f'bash "{self.hook}" sessionEnd'}
+        copilot.write_text(json.dumps({"version": 1, "hooks": {"sessionEnd": [foreign, legacy]}}))
+        self.setup(env, "update", "fix-hooks")
+        self.assertEqual(expected, json.loads(copilot.read_bytes()))

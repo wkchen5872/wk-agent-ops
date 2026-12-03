@@ -30,6 +30,17 @@ def normalize_level(value: str) -> str:
     return "all"
 
 
+def _append_values(data: bytes, values: dict[str, str]) -> bytes:
+    for key, value in values.items():
+        if not re.fullmatch(r"[A-Z][A-Z0-9_]*", key):
+            raise NotifyError(f"Invalid config key: {key}")
+        if "\n" in value or "\0" in value:
+            raise NotifyError(f"{key} contains a newline or NUL")
+    if values and data and not data.endswith(b"\n"):
+        data += b"\n"
+    return data + os.fsencode("".join(f"{key}={shlex.quote(value)}\n" for key, value in values.items()))
+
+
 class Config:
     def __init__(self, path: Path):
         self.path = path
@@ -80,25 +91,29 @@ class Config:
                 tmp.unlink(missing_ok=True)
 
     def update_keys(self, values: dict[str, str], drop: tuple[str, ...] = ()) -> None:
-        for key, value in values.items():
-            if not re.fullmatch(r"[A-Z][A-Z0-9_]*", key):
-                raise NotifyError(f"Invalid config key: {key}")
-            if "\n" in value or "\0" in value:
-                raise NotifyError(f"{key} contains a newline or NUL")
         remove = {os.fsencode(key) for key in (*values, *drop)}
         lines = self._read_bytes().split(b"\n")
         kept = b"\n".join(
             line for line in lines if b"=" not in line or line.split(b"=", 1)[0] not in remove
         )
-        if kept and not kept.endswith(b"\n"):
-            kept += b"\n"
-        updates = "".join(f"{key}={shlex.quote(value)}\n" for key, value in values.items())
-        self._replace(kept + os.fsencode(updates), 0o600)
+        self._replace(_append_values(kept, values), 0o600)
 
-    def remove_prefix(self, prefix: str) -> None:
-        if not self.path.is_file():
+    def remove_prefix(self, prefix: str, *, replacement: dict[str, str] | None = None) -> None:
+        try:
+            original_mode = self.path.stat().st_mode
+            if not stat.S_ISREG(original_mode):
+                if replacement:
+                    raise NotifyError(f"Expected a regular config file: {self.path}")
+                return
+            mode = stat.S_IMODE(original_mode)
+            original = self.path.read_bytes()
+        except FileNotFoundError:
+            original, mode = b"", 0o600
+        if not original and not replacement:
             return
-        original = self.path.read_bytes()
-        data = b"\n".join(line for line in original.split(b"\n") if not line.startswith(os.fsencode(prefix)))
+        prefix_bytes = os.fsencode(prefix)
+        data = b"\n".join(line for line in original.split(b"\n") if not line.startswith(prefix_bytes))
+        if replacement:
+            data = _append_values(data, replacement)
         if data != original:
-            self._replace(data, stat.S_IMODE(self.path.stat().st_mode))
+            self._replace(data, mode)

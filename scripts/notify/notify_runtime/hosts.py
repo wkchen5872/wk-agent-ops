@@ -240,7 +240,11 @@ def _edit(
     try:
         settings = jsonfile.Settings.read(path)
         _validate(host, settings.data)
-    except (OSError, ValueError, RecursionError):
+    except OSError as error:
+        reason = f"could not read settings: {error.strerror or error}"
+        print(f"ERROR: {path}: {reason}", file=sys.stderr)
+        return HostResult(path, host.label, "skipped", reason)
+    except (ValueError, RecursionError):
         reason = "must contain a valid JSON object with the expected structure; left unchanged."
         print(f"ERROR: {path} {reason}", file=sys.stderr)
         return HostResult(path, host.label, "skipped", reason)
@@ -249,6 +253,15 @@ def _edit(
         if host is _CLAUDE:
             _success(host, path, remove=True)
         return HostResult(path, host.label, "completed")
+
+    if host is _COPILOT and repair:
+        group = settings.data.get(host.collection, {})
+        if not any(
+            _owns(host, entry, _prefixes(event, hook))
+            for event in host.events
+            for entry in group.get(event.key, [])
+        ):
+            return HostResult(path, host.label, "not_detected")
 
     try:
         if host is _AGY_APPROVAL:
@@ -312,8 +325,8 @@ def register_hook_copilot(hook: Path | str, *, repair: bool = False) -> HostResu
     return _edit(_COPILOT, hook, repair=repair)
 
 
-def skipped_copilot() -> HostResult:
-    return HostResult(copilot_path(), _COPILOT.label, "skipped", "removal declined")
+def skipped_copilot(reason: str = "removal declined") -> HostResult:
+    return HostResult(copilot_path(), _COPILOT.label, "skipped", reason)
 
 
 def unregister_hook_copilot(hook: Path | str) -> HostResult:

@@ -3,7 +3,7 @@ type: Playbook
 title: Telegram 通知設定與操作手冊
 description: 在 Claude Code、Codex、Antigravity CLI、Pi 與 Copilot CLI 安裝、設定與排查 Telegram 通知。
 tags: [telegram, notifications, hooks, codex, antigravity, pi]
-generated: { by: Codex/gpt-6.2-sol, at: "2026-12-03T15:21:57+08:00" }
+generated: { by: Codex/gpt-6.2-sol, at: "2026-12-03T15:45:22+08:00" }
 ---
 
 # Telegram 通知設定與操作手冊
@@ -152,6 +152,8 @@ python3 scripts/notify/telegram/setup.py update fix-hooks    # 重新部署並�
 python3 scripts/notify/telegram/setup.py update copilot-hooks # 補充註冊專案層級 Copilot hooks
 ```
 
+一般修復只重建現有的 Copilot 通知項目。要在新專案啟用 Copilot 通知，請執行 `python3 scripts/notify/telegram/setup.py update copilot-hooks`。
+
 ### 執行測試
 
 ```bash
@@ -170,7 +172,7 @@ python3 scripts/notify/telegram/setup.py uninstall
 # 或在 Claude Code 內執行：/notify-setup → uninstall
 ```
 
-`setup.py uninstall` 會移除本工具註冊的各 CLI hooks、Pi extension、Codex 檢查器與專用 venv、`TELEGRAM_*` 設定與內建範本；**保留** `~/.config/ai-notify/templates/` 下的使用者自訂範本與無關設定，Copilot 專案設定於確認後移除。若仍有通知項目或無法確認設定內容，移除程式會保留部署的 hook 並列出檔案。處理這些檔案後重跑移除指令。若須回退至支援 `attention_required` 之前的舊版，請先將 `~/.config/ai-notify/config` 中的 `NOTIFY_LEVEL` 改回 `notify_only`。
+`setup.py uninstall` 會移除本工具註冊的各 CLI hooks、Pi extension、Codex 檢查器與專用 venv、`TELEGRAM_*` 設定與內建範本；**保留** `~/.config/ai-notify/templates/` 下的使用者自訂範本與無關設定，Copilot 專案設定於確認後移除。若仍有通知項目或無法確認設定內容，移除程式會保留部署的 hook、列出待處理檔案，並寫入 `TELEGRAM_ENABLED=false` 停止通知。處理這些檔案後重跑移除指令，即可移除 hook 與停用設定。若須回退至支援 `attention_required` 之前的舊版，請先將 `~/.config/ai-notify/config` 中的 `NOTIFY_LEVEL` 改回 `notify_only`。
 
 ---
 

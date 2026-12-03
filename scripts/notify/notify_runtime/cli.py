@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 import shutil
+import stat
 import sys
 
 from . import NotifyError, deploy, hosts, menu, proc, telegram
@@ -216,8 +217,7 @@ Current level: {self.level}""")
         self.deploy()
         print(f"  ✓ Hook script updated at {self.hook}")
         results = hosts.register_hook(self.hook, repair=True)
-        if hosts.copilot_path().is_file():
-            results.append(hosts.register_hook_copilot(self.hook, repair=True))
+        results.append(hosts.register_hook_copilot(self.hook, repair=True))
         hosts.print_summary(results)
         print("\n✓ Hooks re-registered. Restart active AI CLIs to apply changes.")
         self.codex_trust_hint(".")
@@ -316,8 +316,16 @@ This will:
             return 0
         print()
         results = hosts.unregister_hook(self.hook)
-        if hosts.copilot_path().is_file():
-            if menu.read_prompt("Remove Copilot CLI hooks from .github/hooks/hooks.json? [y/N]: ").lower() == "y":
+        try:
+            mode = hosts.copilot_path().stat().st_mode
+        except FileNotFoundError:
+            pass
+        except OSError as error:
+            results.append(hosts.skipped_copilot(f"could not read settings: {error.strerror or error}"))
+        else:
+            if not stat.S_ISREG(mode):
+                results.append(hosts.skipped_copilot("expected a regular settings file"))
+            elif menu.read_prompt("Remove Copilot CLI hooks from .github/hooks/hooks.json? [y/N]: ").lower() == "y":
                 results.append(hosts.unregister_hook_copilot(self.hook))
             else:
                 results.append(hosts.skipped_copilot())
@@ -325,17 +333,17 @@ This will:
         hosts.clear_antigravity_notify_state()
         print("✓ Removed Antigravity notification state")
         stopped = deploy.remove_codex_notify_runtime(self.root)
-        self.config.remove_prefix("TELEGRAM_")
-        print(f"✓ Removed TELEGRAM_* keys from {self.config.path}")
-        hosts.print_summary(results)
-        if remaining:
-            print("\n以下設定仍有通知項目或無法確認，已保留部署的 hook：")
-            for path, reason in remaining:
-                print(f"  • {path} ({reason})")
-            print(f"請處理後重跑 {SETUP} uninstall。")
+        if remaining or not stopped:
+            self.config.remove_prefix("TELEGRAM_", replacement={"TELEGRAM_ENABLED": "false"})
+            print(f"✓ Removed TELEGRAM_* keys from {self.config.path}")
+            print("✓ 已寫入 TELEGRAM_ENABLED=false，停用保留的通知 hook。")
+            hosts.print_summary(results)
+            if remaining:
+                print("\n以下設定仍有通知項目或無法確認，已保留部署的 hook：")
+                for path, reason in remaining:
+                    print(f"  • {path} ({reason})")
+                print(f"請處理後重跑 {SETUP} uninstall。")
             return 0 if stopped else 1
-        if not stopped:
-            return 1
         for directory in (self.hook.parent / "templates", self.root / "lib"):
             if directory.is_symlink():
                 directory.unlink()
@@ -347,6 +355,9 @@ This will:
             print(f"✓ Removed {self.hook}")
         else:
             print("  (Hook file not found — already removed)")
+        self.config.remove_prefix("TELEGRAM_")
+        print(f"✓ Removed TELEGRAM_* keys from {self.config.path}")
+        hosts.print_summary(results)
         print(f"\n✓ Telegram Notify uninstalled.\n  To reinstall: {SETUP} install\n")
         return 0
 
