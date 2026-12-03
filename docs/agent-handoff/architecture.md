@@ -3,7 +3,11 @@ type: Architecture
 title: Agent Handoff Loop 架構與運作原理
 description: 交接迴圈三軸架構、Stop hook 派送流程與 Telegram 通知整合。
 tags: [handoff, architecture, workflow, notify]
-generated: { by: Claude Code/Claude Opus 5.5, at: 2026-12-03T16:30:19+08:00 }
+generated: { by: Codex/GPT-6, at: 2026-12-03T22:53:32+08:00 }
+sources:
+  - id: handoff-notify
+    resource: /scripts/handoff/handoff_runtime/notify.py
+    title: Handoff 通知派送實作
 ---
 
 # Agent Handoff Loop 架構與運作原理
@@ -70,32 +74,38 @@ Stop hook 觸發 handoff-route
 
 | 結果 | 說明 | 通知 | 標記已處理（`.routed`） |
 |---|---|---|---|
-| **Delivered**（已送達） | 成功開啟或通知下一個角色 | 進度通知（若開關開啟） | 是 |
-| **Stops for you**（停下等你） | `blocked`、達輪數上限、`finish` 結束、`pass` + `ask`、worktree 不乾淨、記錄無法讀取、Pi 角色與範本不符，或審查者已開啟但 `loop.yaml` 寫入失敗（`opened-unrecorded`） | 一則「需要你處理」通知 | 是 |
+| **Delivered**（已送達） | 成功開啟或通知下一個角色，或收到 `finish/done` | 進度通知（若開關開啟） | 是 |
+| **Stops for you**（停下等你） | `blocked`、達輪數上限、設計審查通過、實作審查 `pass` + `ask`、worktree 不乾淨、記錄無法讀取、Pi 角色與範本不符，或審查者已開啟但 `loop.yaml` 寫入失敗（`opened-unrecorded`） | 一則「需要你處理」通知 | 是 |
 | **Retry**（待重試） | 宿主訊息未送達、無法開啟下一個 Session、審查 worktree 建立／移動失敗 | 一則「需要你處理」通知（記於 `.notified`） | **否** |
 
-- **重試方式**：下次同一 worktree 觸發 hook 時會自動重試，或在該 worktree 手動執行 `handoff-route --foreground` 立即重試。同一筆待重試記錄只會發一次注意通知，直到成功送達後才會發進度通知。
+- **重試方式**：下次同一 worktree 觸發 hook 時會自動重試。也可以在該 worktree 執行 `bash ~/.config/wk-workflow/handoff/handoff-route --foreground` 立即重試。同一筆待重試記錄最多嘗試發送一次注意通知，成功送達後才發進度通知。
 - **重試時重用 worktree**：只有當失敗嘗試所建立的 review／finish worktree 保持乾淨、位於 `feature/<change-id>` 且屬於本迴圈時才會重用；手動建立的同名目錄不會被接管。
 
 ### `blocked` 後如何繼續
 
 - **`implement` 或 `review` blocked**：排除原因後，讓實作者在乾淨且已 commit 的 `HEAD` 重新寫入一筆 `implement/done` 交件單，hook 便會接手送給審查者（計入 `max_rounds`）。
   - *補充*：排在最後的人工／真實環境驗收項目不阻擋審查 pass（`change-impl-review` 會列出供使用者最後驗收）；但若後續任務相依於某個人工步驟，須先完成該步驟並將證據記於 Work Item，再請實作者勾選任務並 commit 交件。
-- **`finish` blocked**：請參閱 [Hosts 與恢復手冊](hosts.md#handoff-finish-受阻恢復) 的步驟對照表。
+- **`finish` blocked**：請參閱 [Hosts 與恢復手冊](hosts.md#2-handoff-finish-受阻恢復) 的步驟對照表。
 
 ---
 
 ## 3. Telegram 通知整合
 
-若本機已安裝 [Telegram 通知系統](../notify/telegram.md)，每筆交件單最多發送一則進度通知與一則注意通知：
+Handoff 以 runtime 的 Python 執行 `~/.config/ai-notify/hooks/telegram-notify.py handoff`，從 stdin 傳入 JSON 事件。若設定 `HANDOFF_NOTIFY`，則以同樣方式執行指定的 Python 程式。舊版只有 `telegram-notify.sh` 的機器須先依 [Telegram 通知系統](../notify/telegram.md)升級。通知程式缺少或執行失敗時，交接仍會繼續依派送結果處理。[^handoff-notify]
+
+`handoff-doctor` 以 `ok notify` 表示通知程式檔案存在，缺少時顯示 `warn notify`。要確認 Telegram 實際收得到訊息，請依[通知測試步驟](../notify/telegram.md#執行測試)操作。
+
+每筆交件單最多嘗試發送一則進度通知與一則注意通知。
 
 | 通知類型 | 觸發時機 | 設定開關（`~/.config/ai-notify/config`） |
 |---|---|---|
 | ✅ 實作完成 | `implement` 交件單已送達審查者 | `NOTIFY_HANDOFF_IMPLEMENT` |
 | 🔁 審查退回／🟢 審查通過 | `changes-required` 送回實作者，或 `pass` 且 `finish.trigger: auto` 開啟收尾 | `NOTIFY_HANDOFF_REVIEW` |
 | 📦 收尾完成 | `finish/done` 交件單 | `NOTIFY_HANDOFF_FINISH` |
-| 🔴 需要你處理 | 迴圈停下等你介入，或發生 Retry | **無開關**（啟用 Telegram 時必定發送） |
+| 🔴 需要你處理 | 迴圈停下等你介入，或發生 Retry | **無獨立開關**，沿用 Telegram 啟用狀態與憑證設定 |
 
 - 開關未設定時預設為開啟，可用 `python3 scripts/notify/telegram/setup.py update types` 調整（關閉開關不影響實際派送邏輯）。
 - 當 `finish.trigger: ask` 時，審查通過會發送「🔴 需要你處理」提醒你執行 `handoff-finish <change-id>`（即使關閉審查通知仍會收到）。
-- 通知標題會顯示該 Session 的 `Agent Handoff (<tool> / <model> / <effort>)`（手動 `--foreground` 重試則不顯示 Agent 名稱；Pi 角色則從交件單的 `agent` 區塊讀取資訊）。
+- 通知標題會在有角色資訊時加上 Agent 標籤。手動 `--foreground` 重試省略 Session 資訊。Pi 的 Agent 標籤來自交件單的 `agent` 區塊，手動重試時仍可顯示。
+
+[^handoff-notify]: [Handoff 通知派送實作](../../scripts/handoff/handoff_runtime/notify.py)
