@@ -1,4 +1,4 @@
-"""notify-test-harness scenarios moved from telegram/test.sh, with the same fixtures and assertions.
+"""notify-test-harness scenarios moved from the former Bash suite, with the same fixtures and assertions.
 
 Hook replays run the deployed telegram-notify.py with this Python in dry-run, against a temporary HOME.
 """

@@ -6,7 +6,7 @@
 
 安裝流程與通知 hook 都是 Python，只用標準函式庫。從 repo 根目錄執行
 `python3 scripts/notify/telegram/setup.py install`，另有 `setup.py update` 與 `setup.py uninstall`。
-安裝與 hook 需要 Python 3.9 以上與 curl，不需要 jq。離線測試 `test.sh` 和更新選單第 7 項仍需 jq。
+安裝與 hook 需要 Python 3.9 以上與 curl，不需要 jq。離線測試只有 `tests/test_jsonfile.py` 仍以 jq 產生預期值。
 
 > [!TIP]
 > **使用者設定與系統架構請見 `docs/notify/`**：
@@ -92,7 +92,7 @@ echo '{"hook_event_name":"Notification","message":"Please approve this action"}'
 交付前請執行完整測試套件：
 
 ```bash
-bash tests/test_notify.sh   # Python 套件，再跑 test.sh 中尚未搬到 Python 的群組
+bash tests/test_notify.sh   # 執行 scripts/notify/tests/ 的 Python 套件
 ```
 
-> 備註：`test.sh` 中的 `PI-EXT-*` 測試會以 Node 直接載入 `scripts/notify/pi/ai-notify.ts`，須使用支援 TypeScript type stripping 的 Node（22.18+ 或 23.6+）；版本不足時會標示 `Skipped: ... NOT RUN`。
+> 備註：`PI-EXT-*` 測試（`tests/test_pi_extension_cases.py`）會以 Node 直接載入 `scripts/notify/pi/ai-notify.ts`，須使用支援 TypeScript type stripping 的 Node（22.18+ 或 23.6+）；版本不足時這些測試標為 skip，原因寫明 `NOT RUN`，不算通過。

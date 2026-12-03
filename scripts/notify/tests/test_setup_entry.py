@@ -35,7 +35,7 @@ class SetupEntryTest(unittest.TestCase):
 
 
 class OfflineTestMenuTest(unittest.TestCase):
-    def test_menu_item_7_runs_the_python_suite_and_test_sh(self):
+    def test_menu_item_7_runs_only_the_python_suite(self):
         sys.path.insert(0, str(SETUP.parents[1]))
         from notify_runtime import cli
 
@@ -50,5 +50,4 @@ class OfflineTestMenuTest(unittest.TestCase):
                 patch.object(cli.menu, "read_prompt", lambda prompt: next(answers)), redirect_stdout(io.StringIO()):
             self.assertEqual(0, cli.Setup(Path(home)).update(""))
         tests = str(Path(__file__).resolve().parent)
-        self.assertEqual([[sys.executable, "-I", "-B", "-m", "unittest", "discover", "-s", tests, "-v"],
-                          ["bash", str(SETUP.with_name("test.sh"))]], runs)
+        self.assertEqual([[sys.executable, "-I", "-B", "-m", "unittest", "discover", "-s", tests, "-v"]], runs)

@@ -28,7 +28,7 @@ transitions.
 ---
 
 ### Requirement: notify 測試套件
-notify 的自動化測試 SHALL 是 `scripts/notify/tests/` 下的 Python `unittest` 套件，以 `python3 -I -B -m unittest discover -s scripts/notify/tests` 執行，利用 `TELEGRAM_DRY_RUN=true`、假 curl 與暫存 HOME 驗證部署的通知 hook 與安裝流程，無需真實 Telegram 連線。全部通過時 exit 0，有任何失敗時 exit 非 0。`scripts/notify/telegram/test.sh` 只保留不屬於本 spec 情境的案例。`tests/run_all.sh` SHALL 經由 `tests/test_notify.sh` 依序執行這個套件與 `test.sh`，任一失敗即失敗。
+notify 的自動化測試 SHALL 是 `scripts/notify/tests/` 下的 Python `unittest` 套件，以 `python3 -I -B -m unittest discover -s scripts/notify/tests` 執行，利用 `TELEGRAM_DRY_RUN=true`、假 curl 與暫存 HOME 驗證部署的通知 hook、安裝流程與 Pi extension（Node 無法執行 TypeScript 時標為 skip），無需真實 Telegram 連線。全部通過時 exit 0，有任何失敗時 exit 非 0。`tests/run_all.sh` SHALL 經由 `tests/test_notify.sh` 執行這個套件。
 
 #### Scenario: 執行所有測試並顯示結果
 - **WHEN** 執行 `python3 -I -B -m unittest discover -s scripts/notify/tests -v`

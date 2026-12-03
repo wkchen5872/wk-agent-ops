@@ -3,7 +3,7 @@ type: Playbook
 title: Agent Handoff 交接迴圈指南
 description: 使用 handoff-start、handoff-role、handoff-finish、handoff-cleanup 與 handoff-doctor 協調多 Agent 自動化實作、審查與收尾，以及建立 Change 後的設計審查迴圈。
 tags: [handoff, workflow, xirp, herdr, herdr-app, agents, notify]
-generated: { by: Claude Code/Claude Opus 5.5, at: 2026-12-03T16:30:19+08:00 }
+generated: { by: Codex/GPT-6, at: 2026-12-03T22:53:32+08:00 }
 sources:
   - id: handoff-scripts
     resource: /scripts/handoff/README.md
@@ -44,7 +44,7 @@ bash scripts/skills/install.sh --target /path/to/repo # 2. 每個專案執行一
 ```
 
 1. **本機 Runtime** (`scripts/handoff/install.sh`)：
-   - 安裝 `handoff-start`、`handoff-role`、`handoff-finish`、`handoff-cleanup`、`handoff-doctor` 至 `~/.local/bin`，以及 `handoff-route` 至 `~/.config/wk-workflow/handoff/`。
+   - 安裝 `handoff-start`、`handoff-role`、`handoff-finish`、`handoff-cleanup`、`handoff-doctor` 至 `~/.local/bin`，並將 `handoff-route`、`handoff-pi-trust` 和 `handoff_runtime/` 安裝到 `~/.config/wk-workflow/handoff/`。
    - 註冊 Stop hook 至 Claude Code（`~/.claude/settings.json`）與 Codex（`~/.codex/hooks.json`，名稱為 `Agent 交接派送`；請開啟新 Codex Session 至 `/hooks` 信任並啟用）。
    - 註冊 Antigravity Stop hook 至 `~/.gemini/config/hooks.json`。安裝後開啟新的 `agy` Session，讓它載入 hook。
      若 `hooks.json` 是 symlink，installer 會保留連結並更新目標檔。目標無法解析時會回報錯誤。
@@ -85,6 +85,8 @@ handoff-doctor            # 檢查 roles.yaml 的三個角色（有 design_revie
 handoff-doctor add-export # 檢查執行中迴圈的實際設定（設計迴圈只檢查審查者）
 ```
 
+若 `handoff-doctor` 回報 `warn notify`，迴圈仍可派送給下一個 Agent。需要 Telegram 提醒時，請依[通知安裝與升級說明](architecture.md#3-telegram-通知整合)確認 Python hook，再重跑 `handoff-doctor`。
+
 ### 2. `handoff-start <change-id>` — 啟動交接迴圈
 
 確認 `feature/<change-id>` 存在後，準備實作者 worktree、寫入 `loop.yaml`，並只開啟實作者 Session（審查者會在實作者首次寫入交件單時由 hook 自動開啟）：
@@ -97,7 +99,7 @@ handoff-start <change-id> [選項]
 |---|---|
 | `--worktree new` | **預設**。於 `../<repo>-<change-id>` 開啟實作者 worktree |
 | `--worktree here` | 使用當前目錄（必須已切至 `feature/<change-id>`） |
-| `--impl <override>` | 覆寫本次迴圈的實作者設定（格式：`claude\|codex:<model>:<effort>` 或 `pi:<provider>/<model>:<effort>:<billing>`） |
+| `--impl <override>` | 覆寫本次迴圈的實作者設定（格式：`claude\|codex\|agy:<model>:<effort>` 或 `pi:<provider>/<model>:<effort>:<billing>`） |
 | `--review <override>` | 覆寫本次迴圈的審查者設定 |
 | `--finish ask\|auto` | 覆寫收尾觸發模式（`ask` 通知你執行；`auto` 通過審查後自動開啟） |
 | `--reviewer-session <id>` | 重用審查宿主上既有的 Session（Xirp ID、herdr pane ID 或 Herdr App 終端機位址） |
@@ -118,7 +120,7 @@ handoff-role add-export review pi:openai/gpt-6.2-sol:medium:api --worktree new -
 
 當最新交件單為目前乾淨 `HEAD` 的 `review/pass` 時，開啟收尾 Session 執行 `openspec-commit`（若設為 `finish.worktree: new`，會建立 `../<repo>-<change-id>-finish`）。
 
-- 若收尾因 `finish/blocked` 停下且 Change **尚未封存**、worktree 乾淨，修正原因後可再執行一次 `handoff-finish <change-id>` 重試（每筆 blocked 僅限重試一次）。若已封存，請依 [受阻恢復表](hosts.md#handoff-finish-受阻恢復) 手動補齊並以 `--abandon` 清理。
+- 若收尾因 `finish/blocked` 停下且 Change **尚未封存**、worktree 乾淨，修正原因後可再執行一次 `handoff-finish <change-id>` 重試（每筆 blocked 僅限重試一次）。若已封存，請依 [受阻恢復表](hosts.md#2-handoff-finish-受阻恢復) 手動補齊並以 `--abandon` 清理。
 
 ### 5. `handoff-cleanup <change-id> [--abandon] [--yes]` — 歸檔與清理
 
@@ -145,7 +147,7 @@ handoff-start add-export --design [--review <override>] [--reviewer-session <id>
 4. **通過**：`pass` 只發通知，不開任何 Session。通知附上後續指令：先 `handoff-cleanup <change-id> --yes`，再在作者 checkout 執行 `handoff-start <change-id> --worktree here`（作者 checkout 仍占用 `feature/<change-id>`，預設的 `--worktree new` 會被拒絕）。
 
 - **輪次**：與實作迴圈相同。輪號是作者交件數，`blocked` 也占一輪；`max_rounds` 只限制 `changes-required` 的自動退回。遇到 blocked 時自動流程能送審的次數會少一次，必要時提高 `max_rounds`。
-- **啟動到一半**：交件單寫入前失敗時，已寫的檔案會被移除，可直接重跑。交件單寫入後若開不了審查者，迴圈保留並發一則注意通知；排除原因後執行通知中的 `handoff-route --foreground` 重試。此時重跑 `--design` 會拒絕，並列出重試指令與 `handoff-cleanup <change-id> --abandon`。
+- **啟動到一半**：交件單寫入前失敗時，已寫的檔案會被移除，可直接重跑。交件單寫入後若開不了審查者，迴圈會保留。排除原因後，在作者 checkout 執行 `bash ~/.config/wk-workflow/handoff/handoff-route --foreground` 重試。此時重跑 `--design` 會拒絕，並列出重試指令與 `handoff-cleanup <change-id> --abandon`。
 - **`--reviewer-session <id>`**：只接受宿主回報為審查工具、工作目錄就是作者 checkout、且不是作者本人的 Session。herdr 不回報目錄時拒絕，改由迴圈開新的審查者。
 - **換審查者**：設計迴圈不支援 `handoff-role`。執行 `handoff-cleanup <change-id> --abandon --yes` 後重新 `--design`。`handoff-finish` 也會拒絕設計迴圈。
 - **清理**：設計迴圈在最新交件單為 `review`/`done`/`pass` 時可清理。作者 checkout 須乾淨。紀錄歸檔到新的 `.agent-handoff/archive/<change-id>/design-NN/`，不覆寫前一次；只關閉迴圈開的審查者，**作者 Session、`--reviewer-session` 接手的審查者與作者 checkout 都保留**。設計迴圈未清理前，實作迴圈的 `handoff-start` 會拒絕。
@@ -167,7 +169,7 @@ handoff-start add-export --design [--review <override>] [--reviewer-session <id>
 
 ### herdr-app（Herdr 桌面 App）
 
-使用 `host: herdr-app` 時，Herdr 桌面 App 視窗必須保持開啟（`handoff-doctor` 會檢查 `hc server status` 與 `herdr-app status`）。每個 worktree 的首位角色會以 `herdr-app do space.new` 建立專屬 Space，後續角色以 `tab.new --space` 加入；清理時僅關閉完全屬於本迴圈的 Space 或迴圈自建的 Tab，詳見 [herdr-app 行為細節](hosts.md#herdr-app桌面-app)。
+使用 `host: herdr-app` 時，Herdr 桌面 App 視窗必須保持開啟（`handoff-doctor` 會檢查 `hc server status` 與 `herdr-app status`）。每個 worktree 的首位角色會以 `herdr-app do space.new` 建立專屬 Space，後續角色以 `tab.new --space` 加入；清理時僅關閉完全屬於本迴圈的 Space 或迴圈自建的 Tab，詳見 [herdr-app 行為細節](hosts.md#herdr-appherdr-桌面-app)。
 
 ---
 

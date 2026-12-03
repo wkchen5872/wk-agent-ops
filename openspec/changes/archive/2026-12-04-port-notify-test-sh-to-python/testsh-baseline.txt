@@ -1,0 +1,266 @@
+
+── hook Tests ──
+
+  ✓ PASS: BUG-03: GEMINI_PROJECT_DIR is ignored
+  ✓ PASS: BUG-03: missing payload and Claude path falls back to PWD
+  ✓ PASS: BUG-03: missing explicit tool name stays generic
+
+── template Tests ──
+
+  ✓ PASS: TPL-01: placeholder is replaced
+  ✓ PASS: TPL-02: values are escaped for Telegram Markdown
+  ✓ PASS: TPL-03: a line holding only empty placeholders is removed
+  ✓ PASS: TPL-03: a line with text around an empty value is kept
+  ✓ PASS: TPL-04: unknown placeholder is left unchanged
+  ✓ PASS: TPL-04: a value is not substituted again
+  ✓ PASS: TPL-05: shell syntax is delivered literally
+  ✓ PASS: TPL-05: template content is never executed
+  ✓ PASS: TPL-06: built-in template completion exists
+  ✓ PASS: TPL-06: built-in template stopped exists
+  ✓ PASS: TPL-06: built-in template question exists
+  ✓ PASS: TPL-06: built-in template action-required exists
+  ✓ PASS: TPL-06: built-in template generic exists
+
+── event table Tests ──
+
+  ✓ PASS: TABLE-01: repository ships the event table
+  ✓ PASS: TABLE-02: a known event resolves its template through the table
+  ✓ PASS: TABLE-02: the table category drives the switch
+  ✓ PASS: TABLE-03: a new kind needs only a table row and a template
+  ✓ PASS: TABLE-03: the new kind follows its category switch
+  ✓ PASS: TABLE-04: an event absent from the table keeps the generic message
+
+── Claude notification type Tests ──
+
+  ✓ PASS: CLAUDE-TYPE-01: idle_prompt is sent at once as waiting for response
+  ✓ PASS: CLAUDE-TYPE-01: idle_prompt follows the user-input switch
+  ✓ PASS: CLAUDE-TYPE-01: agent_needs_input is sent at once as waiting for response
+  ✓ PASS: CLAUDE-TYPE-01: agent_needs_input follows the user-input switch
+  ✓ PASS: CLAUDE-TYPE-01: elicitation_dialog is sent at once as waiting for response
+  ✓ PASS: CLAUDE-TYPE-01: elicitation_dialog follows the user-input switch
+  ✓ PASS: CLAUDE-TYPE-01: elicitation_url_dialog is sent at once as waiting for response
+  ✓ PASS: CLAUDE-TYPE-01: elicitation_url_dialog follows the user-input switch
+  ✓ PASS: CLAUDE-TYPE-02: a notification without a type is waiting for response
+  ✓ PASS: CLAUDE-TYPE-02: untyped notification with NOTIFY_ACTION_REQUIRED=true in the environment is still sent
+  ✓ PASS: CLAUDE-TYPE-03: informational auth_success is not sent
+  ✓ PASS: CLAUDE-TYPE-03: informational agent_completed is not sent
+  ✓ PASS: CLAUDE-TYPE-03: informational quota_auto_resume_scheduled is not sent
+  ✓ PASS: CLAUDE-TYPE-03: informational plugin_notification is not sent
+  ✓ PASS: CLAUDE-TYPE-04: permission_prompt follows the authorization switch
+  ✓ PASS: CLAUDE-TYPE-04: permission_prompt is an authorization notice
+
+── Antigravity termination reason Tests ──
+
+  ✓ PASS: AGY-REASON-01: NO_TOOL_CALL with fullyIdle is Task Complete
+  ✓ PASS: AGY-REASON-01: no_tool_call with fullyIdle is Task Complete
+  ✓ PASS: AGY-REASON-01: model_stop with fullyIdle is Task Complete
+  ✓ PASS: AGY-REASON-01: MODEL_STOP with fullyIdle is Task Complete
+  ✓ PASS: AGY-REASON-02: NO_TOOL_CALL while background work runs sends nothing
+  ✓ PASS: AGY-REASON-03: USER_CANCELED sends nothing
+  ✓ PASS: AGY-REASON-03: user_canceled sends nothing
+  ✓ PASS: AGY-REASON-03: a cancelled stop still lets Antigravity stop
+  ✓ PASS: AGY-REASON-04: ERROR is Task Stopped with its fixed label
+  ✓ PASS: AGY-REASON-04: MAX_INVOCATIONS is Task Stopped with its fixed label
+  ✓ PASS: AGY-REASON-04: MAX_TOKEN_BUDGET_EXCEEDED is Task Stopped with its fixed label
+  ✓ PASS: AGY-REASON-04: MAX_FORCED_INVOCATIONS is Task Stopped with its fixed label
+  ✓ PASS: AGY-REASON-04: TERMINAL_STEP_TYPE is Task Stopped with its fixed label
+  ✓ PASS: AGY-REASON-04: SOMETHING_NEW is Task Stopped with its fixed label
+
+── re-arm boundary Tests ──
+
+  ✓ PASS: REARM-01: a signal exactly at the interval begins a new wait
+  ✓ PASS: REARM-01: a signal one second short is merged
+  ✓ PASS: REARM-02: a wait not yet notified never re-arms
+
+── Host registry Tests ──
+
+  ✓ PASS: REG-CODEX-01: Stop registered once
+  ✓ PASS: REG-CODEX-01: PermissionRequest registered once
+  ✓ PASS: REG-CODEX-01: unrelated JSON preserved
+  ✓ PASS: REG-CODEX-01: owned hooks removed
+  ✓ PASS: REG-CODEX-01: unrelated hook survives unregister
+  ✓ PASS: REG-CODEX-NAME: new Stop is named
+  ✓ PASS: REG-CODEX-NAME: new PermissionRequest is named
+  ✓ PASS: REG-CODEX-NAME: new question PreToolUse is named
+  ✓ PASS: REG-CODEX-NAME: new async PostToolUse is named
+  ✓ PASS: REG-CODEX-NAME: absent Stop name is filled
+  ✓ PASS: REG-CODEX-NAME: null PermissionRequest name is filled
+  ✓ PASS: REG-CODEX-NAME: empty PreToolUse name is filled
+  ✓ PASS: REG-CODEX-NAME: whitespace PostToolUse name is filled
+  ✓ PASS: REG-CODEX-NAME: each owned handler stays single
+  ✓ PASS: REG-CODEX-NAME: third-party name in the same group is kept
+  ✓ PASS: REG-CODEX-NAME: only statusMessage changed
+  ✓ PASS: REG-CODEX-NAME: rerun leaves JSON unchanged
+  ✓ PASS: REG-CODEX-NAME: custom name survives repeated registration
+  ✓ PASS: REG-CODEX-NAME: custom-named handler is not duplicated
+  ✓ PASS: REG-AGY-01: named Stop registered once
+  ✓ PASS: REG-AGY-01: unrelated named hook preserved
+  ✓ PASS: REG-AGY-01: owned named hook removed
+  ✓ PASS: REG-AGY-01: unrelated named hook survives unregister
+  ✓ PASS: REG-AGY-02: existing status line remains unchanged
+  ✓ PASS: REG-AGY-02: owned status line registered
+  ✓ PASS: REG-AGY-02: owned status line removed
+  ✓ PASS: REG-AGY-02: unrelated settings preserved
+
+── setup lifecycle Tests ──
+
+  ✓ PASS: LIFE-STATUS-01: provider coverage is reported
+  ✓ PASS: LIFE-STATUS-01: status does not expose credentials
+  ✓ PASS: LIFE-UNINSTALL-01: owned Antigravity state removed
+  ✓ PASS: LIFE-UNINSTALL-01: unrelated state preserved
+  ✓ PASS: LIFE-UPDATE-02: fix-hooks preserves a conflicting status line
+  ✓ PASS: LIFE-UPDATE-02: fix-hooks retries automatic approval observation
+  ✓ PASS: LIFE-UPDATE-03: fix-hooks restores the four default Codex names
+  ✓ PASS: LIFE-UPDATE-03: fix-hooks keeps third-party Codex hooks
+  ✓ PASS: LIFE-UPDATE-03: fix-hooks leaves Codex trust state alone
+  ✓ PASS: LIFE-TPL-01: update deploys built-in templates, table, and renderer
+  ✓ PASS: LIFE-TPL-01: update leaves user templates byte-identical
+  ✓ PASS: LIFE-TPL-01: update deploys the delayed-authorization library
+  ✓ PASS: LIFE-TPL-01: rerunning the update leaves exactly the built-in template set
+  ✓ PASS: LIFE-STATUS-02: status shows the authorization delay
+  ✓ PASS: LIFE-STATUS-02: status lists only the user templates in use
+  ✓ PASS: LIFE-STATUS-02: status does not print credentials
+  ✓ PASS: LIFE-TPL-02: a user template overrides the built-in one
+  ✓ PASS: LIFE-TPL-03: an empty user template falls back to the built-in one
+  ✓ PASS: LIFE-TPL-03: an unreadable user template falls back to the built-in one
+  ✓ PASS: LIFE-TPL-04: uninstall leaves user templates byte-identical
+  ✓ PASS: LIFE-TPL-04: uninstall removes the built-in templates and table
+  ✓ PASS: LIFE-DETECT-01: Antigravity completion is registered
+  ✓ PASS: LIFE-DETECT-01: Antigravity-only HOME does not create Gemini settings
+
+── Handoff event Tests ──
+
+  ✓ PASS: HO-TPL-01: implementation title carries the agent and the session label
+  ✓ PASS: HO-TPL-01: implementation shows change, round, short commit and the next step
+  ✓ PASS: HO-TPL-02: changes-required review is titled as a review asking for changes
+  ✓ PASS: HO-TPL-02: passing review is titled as a pass
+  ✓ PASS: HO-TPL-03: finish event is titled as finish completed
+  ✓ PASS: HO-TPL-04: attention event is titled as needing the user and shows the detail
+  ✓ PASS: HO-TPL-05: an unknown effort is left out of the agent label
+  ✓ PASS: HO-TPL-05: with no agent part known the label is Agent Handoff
+  ✓ PASS: HO-TPL-06: formatting characters in agent values are escaped
+  ✓ PASS: HO-TPL-07: implement does not use the waiting-for-response or generic template
+  ✓ PASS: HO-TPL-07: review does not use the waiting-for-response or generic template
+  ✓ PASS: HO-TPL-07: finish does not use the waiting-for-response or generic template
+  ✓ PASS: HO-TPL-07: attention does not use the waiting-for-response or generic template
+  ✓ PASS: HO-SW-01: with no handoff keys every progress kind is sent
+  ✓ PASS: HO-SW-02: NOTIFY_HANDOFF_FINISH=false silences finish only
+  ✓ PASS: HO-SW-03: NOTIFY_HANDOFF_IMPLEMENT=false silences implementation only
+  ✓ PASS: HO-SW-04: NOTIFY_HANDOFF_REVIEW=false silences reviews only
+  ✓ PASS: HO-SW-05: a switch in the config file is honored
+  ✓ PASS: HO-SW-06: attention is sent with every switch and category off
+  ✓ PASS: HO-SW-07: attention is delivered when Telegram is enabled
+  ✓ PASS: HO-SW-07: attention is not delivered when Telegram is disabled
+  ✓ PASS: HO-FB-01: attention without its row or template uses the built-in text with change, detail and next step
+
+── Pi event Tests ──
+
+  ✓ PASS: PI-EVT-01: completed is Task Complete for Pi with the session label
+  ✓ PASS: PI-EVT-02: error is Task Stopped with reason error and no private text
+  ✓ PASS: PI-EVT-03: aborted sends nothing
+  ✓ PASS: PI-EVT-03: an unknown stop reason sends nothing
+  ✓ PASS: PI-EVT-03: a missing stop reason sends nothing
+  ✓ PASS: PI-EVT-04: question is Waiting for Your Response for Pi with the session label
+  ✓ PASS: PI-EVT-05: completion carries no private text
+  ✓ PASS: PI-SW-01: NOTIFY_COMPLETION=false silences completed
+  ✓ PASS: PI-SW-02: NOTIFY_FAILURE=false silences error
+  ✓ PASS: PI-SW-03: NOTIFY_USER_INPUT=false silences question
+  ✓ PASS: PI-SW-04: attention_required silences completed
+  ✓ PASS: PI-SW-04: attention_required keeps error and question
+  ✓ PASS: PI-SW-05: TELEGRAM_ENABLED=false sends nothing for any Pi event
+  ✓ PASS: PI-SW-05: an enabled Telegram delivers a Pi completion
+
+── model label Tests ──
+
+  ✓ PASS: MODEL-01: Codex payload model is shown as is
+  ✓ PASS: MODEL-02: Pi on a GPT model
+  ✓ PASS: MODEL-02: Pi on a Claude model
+  ✓ PASS: MODEL-02: Pi question carries the model too
+  ✓ PASS: MODEL-03: Claude Code model comes from the session record
+  ✓ PASS: MODEL-04: a synthetic newest entry is skipped
+  ✓ PASS: MODEL-05: payload model wins over the session record
+  ✓ PASS: MODEL-06: only Claude Code reads the session record
+  ✓ PASS: MODEL-07: no model shows the tool name alone
+  ✓ PASS: MODEL-07: an unreadable session record shows the tool name alone
+  ✓ PASS: MODEL-07: a non-string model is ignored
+  ✓ PASS: MODEL-08: context-size suffix is removed
+  ✓ PASS: MODEL-08: backticks and spaces are dropped
+  ✓ PASS: MODEL-08: a model made only of unsafe characters counts as none
+  ✓ PASS: MODEL-09: claude-sonnet-4-5-20250929 is shown as Sonnet 4.5
+  ✓ PASS: MODEL-09: claude-opus-4-20250514 is shown as Opus 4
+  ✓ PASS: MODEL-09: claude-3-5-sonnet-20241022 is shown as Sonnet 3.5
+  ✓ PASS: MODEL-09: opus is shown as Opus
+  ✓ PASS: MODEL-09: claude-haiku-4-5 is shown as Haiku 4.5
+  ✓ PASS: MODEL-09: gemini-3.1-pro is shown as gemini-3.1-pro
+  ✓ PASS: MODEL-09: us.anthropic.claude-opus-5-5 is shown as us.anthropic.claude-opus-5-5
+  ✓ PASS: MODEL-10: a long model is cut to 64 characters
+  ✓ PASS: MODEL-TPL-01: completion shows the model on the tool line
+  ✓ PASS: MODEL-TPL-01: completion without a model keeps the plain tool line
+  ✓ PASS: MODEL-TPL-01: question shows the model on the tool line
+  ✓ PASS: MODEL-TPL-01: question without a model keeps the plain tool line
+  ✓ PASS: MODEL-TPL-01: stopped shows the model on the tool line
+  ✓ PASS: MODEL-TPL-01: stopped without a model keeps the plain tool line
+  ✓ PASS: MODEL-TPL-01: action-required shows the model on the tool line
+  ✓ PASS: MODEL-TPL-01: action-required without a model keeps the plain tool line
+  ✓ PASS: MODEL-TPL-01: authorization shows the model on the tool line
+  ✓ PASS: MODEL-TPL-01: authorization without a model keeps the plain tool line
+  ✓ PASS: MODEL-TPL-01: authorization-unconfirmed shows the model on the tool line
+  ✓ PASS: MODEL-TPL-01: authorization-unconfirmed without a model keeps the plain tool line
+  ✓ PASS: MODEL-TPL-01: generic shows the model on the tool line
+  ✓ PASS: MODEL-TPL-01: generic without a model keeps the plain tool line
+  ✓ PASS: MODEL-TPL-02: handoff templates do not show the tool model
+  ✓ PASS: MODEL-TPL-03: a user template can drop the version
+  ✓ PASS: MODEL-TPL-03: the family label of a GPT model is the model itself
+
+── Pi extension registry Tests ──
+
+  ✓ PASS: PI-REG-00: the extension source starts with the ownership marker
+  ✓ PASS: PI-REG-01: Pi agent directory alone triggers one installed copy identical to the source
+  ✓ PASS: PI-STATUS-01: an installed extension is reported registered
+  ✓ PASS: PI-REG-02: the pi command alone installs into the default directory
+  ✓ PASS: PI-REG-03: without Pi no Pi directory or file is created
+  ✓ PASS: PI-STATUS-02: status says Pi is not detected
+  ✓ PASS: PI-REG-04: a same-named file without the marker is left unchanged
+  ✓ PASS: PI-REG-04: the conflict is reported on stderr
+  ✓ PASS: PI-REG-04: unregister keeps a file without the marker
+  ✓ PASS: PI-STATUS-03: update status reports the conflict without credentials
+  ✓ PASS: PI-REG-05: unregister removes the owned file and keeps other extensions
+  ✓ PASS: PI-REG-06: PI_CODING_AGENT_DIR chooses the extension directory
+  ✓ PASS: PI-REG-07: fix-hooks installs the extension
+  ✓ PASS: PI-REG-07: setup tells open Pi sessions to /reload
+  ✓ PASS: PI-REG-07: fix-hooks twice leaves one copy
+  ✓ PASS: PI-REG-08: an owned file is updated to the source
+  ✓ PASS: PI-REG-09: a broken link is reported and nothing is written through it
+  ✓ PASS: PI-STATUS-04: status reports a broken link as unavailable
+  ✓ PASS: PI-REG-09: a link to a marker file is reported and its target is not overwritten
+  ✓ PASS: PI-STATUS-04: status reports a link to a marker file as unavailable
+  ✓ PASS: PI-REG-09: unregister keeps the link and its target
+
+── Pi extension behavior Tests ──
+
+  ✓ PASS: PI-EXT-01: a TUI turn sends one question and one completion with the model
+  ✓ PASS: PI-EXT-01: the prompt title and error text never reach the hook
+  ✓ PASS: PI-EXT-02: rpc mode sends nothing
+  ✓ PASS: PI-EXT-02: print mode sends nothing
+  ✓ PASS: PI-EXT-02: json mode sends nothing
+  ✓ PASS: PI-EXT-02: a subagent TUI sends nothing
+  ✓ PASS: PI-EXT-03: an error settles as stop_reason error
+  ✓ PASS: PI-EXT-03: a retry that succeeds settles as completed only
+  ✓ PASS: PI-EXT-03: an abort settles as stop_reason aborted
+  ✓ PASS: PI-EXT-04: a prompt opened while idle sends nothing
+  ✓ PASS: SEC-ARGV-01: delivery keeps the token and chat ID off curl's arguments
+  ✓ PASS: SEC-ARGV-01: curl reads the sendMessage URL and chat ID from stdin
+  ✓ PASS: SEC-ARGV-01: the rest of the request is unchanged
+  ✓ PASS: SEC-ARGV-02: a token holding a quote is not sent and the hook still succeeds
+  ✓ PASS: SEC-ARGV-03: the setup wizard keeps the token and chat ID off curl's arguments
+  ✓ PASS: SEC-ARGV-03: the setup wizard still saves the token
+  ✓ PASS: DELIVERY-LOG-01: an accepted delivery adds one line with Telegram's answer
+  ✓ PASS: DELIVERY-LOG-01: the line holds no message text, token or chat ID
+  ✓ PASS: DELIVERY-LOG-02: a rejected delivery is logged as ok=false
+  ✓ PASS: DELIVERY-LOG-02: a failed curl call is logged as ok=false
+  ✓ PASS: DELIVERY-LOG-03: no log without NOTIFY_DELIVERY_LOG
+  ✓ PASS: DELIVERY-LOG-03: no log in dry-run
+  ✓ PASS: DELIVERY-LOG-04: the log keeps its newest 500 lines
+
+── Results: 224/224 passed ──
+

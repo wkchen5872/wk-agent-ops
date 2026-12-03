@@ -3,12 +3,12 @@ type: Playbook
 title: Telegram 通知設定與操作手冊
 description: 在 Claude Code、Codex、Antigravity CLI、Pi 與 Copilot CLI 安裝、設定與排查 Telegram 通知。
 tags: [telegram, notifications, hooks, codex, antigravity, pi]
-generated: { by: Codex/gpt-6.2-sol, at: "2026-12-03T16:20:56+08:00" }
+generated: { by: Codex/GPT-6, at: "2026-12-03T22:52:26+08:00" }
 ---
 
 # Telegram 通知設定與操作手冊
 
-當 Claude Code、Codex、Antigravity CLI、Pi 或 Copilot CLI 完成任務、等待授權或輸入、或異常停止時，透過本機 Hook 或全域 Extension 發送 Telegram 通知。
+`ai-notify` 可將工作結束、等待授權、等待回應、異常停止與 Agent Handoff 交件等事件送到 Telegram。支援的事件依宿主而異。
 
 - 系統架構、資料流與 30 秒延遲授權原理見 [通知系統架構與整合原理](architecture.md)（[SVG 架構圖](diagrams/notify-architecture.svg)）。
 
@@ -16,7 +16,7 @@ generated: { by: Codex/gpt-6.2-sol, at: "2026-12-03T16:20:56+08:00" }
 
 ## 1. 快速安裝
 
-在此 repo 根目錄操作。安裝、更新、移除與每次觸發的通知 hook 都需要 Python 3.9 以上與 curl，不需要 jq。宿主以 `PATH` 中的 `python3` 執行 hook。選單第 7 項和直接執行 `test.sh` 的離線測試仍需要 jq。
+在此 repo 根目錄操作。準備 Python 3.9 以上、Bash（讀取本機設定）與 curl（呼叫 Telegram API）。宿主以 `PATH` 中的 `python3` 執行 hook。完整離線測試的需求見 [執行測試](#執行測試)。
 
 ### 方式 A：在 Claude Code 內執行（推薦）
 
@@ -34,10 +34,10 @@ python3 scripts/notify/telegram/setup.py install
 
 安裝精靈會依序引導：
 1. 透過 `@BotFather` 建立 Telegram Bot 並驗證 Bot Token。
-2. 自動偵測你的 Chat ID。
+2. 先在 Telegram 傳一則訊息給 Bot，再按 Enter 自動偵測 Chat ID；偵測不到時可手動輸入。
 3. 在繁體中文分組選單選擇通知類型，確認摘要後寫入 `~/.config/ai-notify/config`（`chmod 600`）。
 4. 部署共用腳本與 Hook，並為偵測到的 Claude Code、Codex、Antigravity、Pi（已開啟的 Pi 須執行 `/reload`）註冊通知；Copilot CLI（`.github/hooks/hooks.json`）由你決定是否選裝。
-5. 發送測試通知確認端到端連線正常。
+5. 安裝器嘗試發送測試通知。確認 Telegram 收到「Telegram Notify Installed!」後，再從欲使用的 AI CLI 觸發一次已啟用的事件，確認宿主 hook 也能送出通知。
 
 流程結束時，摘要分別列出已完成與已跳過的工具設定。無效 JSON 或結構不符的設定檔會保留原樣。既有設定有變更時，先備份至 `~/.config/ai-notify/backups/`，保留最近 10 次備份。備份或寫入失敗時，該檔案也會列為跳過。
 
@@ -78,7 +78,7 @@ Codex 的指令 Hook 須同時滿足三個獨立狀態才會執行：
 | question `PreToolUse` | `Telegram 同步問題等待檢查` |
 | async-question `PostToolUse` | `Telegram 非同步問題通知` |
 
-> `python3 scripts/notify/telegram/setup.py update status` 只能檢查設定是否寫入，無法從外部讀取 Codex 的信任與勾選狀態。
+> `python3 scripts/notify/telegram/setup.py update status` 分別列出 `Codex`（Stop、PermissionRequest）、`Codex structured questions` 與 `Codex async questions` 的註冊狀態。信任與勾選狀態須到 Codex 的 `/hooks` 面板確認。
 
 ---
 
@@ -96,7 +96,7 @@ python3 scripts/notify/telegram/setup.py update types
 |---|---|---|
 | `NOTIFY_COMPLETION` | 工作結束 | 任務完成；缺省沿用 `NOTIFY_LEVEL`（`all` 為開啟、`attention_required` 為關閉） |
 | `NOTIFY_AUTHORIZATION` | 授權要求 | 等你核准工具或越界存取；套用 **30 秒延遲確認**，預設開啟 |
-| `NOTIFY_USER_INPUT` | 等待回應 | 等你回答問題或輸入；立即通知，預設開啟 |
+| `NOTIFY_USER_INPUT` | 等待回應 | 偵測到等待回應即通知；Codex 同步問題由按需檢查器偵測，預設開啟 |
 | `NOTIFY_FAILURE` | 異常停止 | 工具異常中斷或錯誤；預設開啟 |
 
 ### 三大交接迴圈（Agent Handoff）進度開關
@@ -106,9 +106,9 @@ python3 scripts/notify/telegram/setup.py update types
 | `NOTIFY_HANDOFF_IMPLEMENT` | 實作交件 | 開啟 | 實作者完成實作並寫出交件單 |
 | `NOTIFY_HANDOFF_REVIEW` | 審查結果 | 開啟 | 審查者提出退回修正或通過結論 |
 | `NOTIFY_HANDOFF_FINISH` | 收尾完成 | 開啟 | 收尾角色完成封存、更新文件與 commit |
-| （無開關） | 需要你處理 | **強制發送** | 迴圈停下等你介入（`blocked`、輪數上限等），Telegram 啟用時不可關閉 |
+| （無開關） | 需要你處理 | 略過分類開關 | 迴圈停下等你介入（`blocked`、輪數上限等），須啟用 Telegram 並設定憑證 |
 
-> **授權延遲通知（預設 30 秒）**：為避免自動審核（如 Codex `auto_review`）在 5–10 秒內放行造成的誤報，授權等待須持續超過 `NOTIFY_AUTHORIZATION_DELAY_SECONDS`（預設 `30`，設 `0` 為立即）且尚未解除才會通知；同一段連續等待最多通知一次。授權通知只顯示通用工具標籤，絕不轉傳原始命令、參數或對話紀錄。各工具的偵測與限制詳見 [架構手冊](architecture.md#3-各工具整合細節與實測邊界)。
+> **授權延遲通知（預設 30 秒）**：持續等待達 `NOTIFY_AUTHORIZATION_DELAY_SECONDS` 才通知。設為 `0` 可取消延遲，仍依宿主可取得的等待訊號判斷。Claude Code 或 Codex 缺少確認等待狀態的證據時，可能發送「Approval Status Unknown」。授權通知只帶通用工具標籤等中繼資料。各工具的判斷與去重方式見 [授權等待檢查](architecture.md#4-授權等待檢查預設-30-秒)。
 
 ---
 
@@ -117,17 +117,17 @@ python3 scripts/notify/telegram/setup.py update types
 ### 內建通知格式
 
 ```text
-{STATUS_ICON} **{TITLE}** ({SESSION})
+🟢 **Task Complete**{title_suffix}
 
-🤖 {TOOL_NAME}{MODEL}
-📂 {PROJECT_NAME}
-⏰ {TIMESTAMP}
+🤖 {tool}{model_suffix}
+📂 {project}
+⏰ {time}
 
-{MESSAGE} #{HOOK_EVENT_NAME}
+Process finished successfully {tag}
 ```
 
 - **狀態圖示**：`🟢` Task Complete｜`🟡` Action Required / Waiting for Your Response / Approval Status Unknown｜`🔴` Task Stopped / Waiting for Your Approval｜`🤖` Generic Event。
-- **Model 顯示**：自動提取執行當下的模型（如 `🤖 Claude Code (Opus 5.5)`、`🤖 Codex (gpt-6.1-terra)`、`🤖 Pi (gpt-6.1-sol)`）；取不到時不顯示空括號。
+- **Model 顯示**：使用事件 payload 的模型資訊。Claude Code 缺少該欄位時會查 Session 紀錄。無可用模型時省略括號。上方為內建的 [完成範本](../../scripts/notify/telegram/templates/completion.md)。
 
 ### 自訂範本
 
@@ -156,13 +156,23 @@ python3 scripts/notify/telegram/setup.py update copilot-hooks # 補充註冊專�
 
 ### 執行測試
 
+從 repo 根目錄執行。完整離線套件與 `setup.py update` 選單第 7 項都執行 `scripts/notify/tests/` 的 Python 測試。其中 `test_jsonfile.py` 需要 jq，Pi Extension 測試需要支援 TypeScript type stripping 的 Node（沒有時標為 skip），詳見 [維護者指南](../../scripts/notify/README.md#測試你的-hook)。
+
 ```bash
-# 自動化測試（dry-run，不需連線 Telegram）：Python 套件，再跑 test.sh 中尚未搬到 Python 的群組
+# 完整離線套件（不連線 Telegram）
 bash tests/test_notify.sh
 
-# 手動 dry-run（僅印出訊息不發送 HTTP）
-TELEGRAM_DRY_RUN=true python3 scripts/notify/telegram/hook.py stop "Claude Code" </dev/null
+# 使用暫存 HOME，僅印出 Task Complete 範本
+(
+  notify_test_home="$(mktemp -d)" || exit 1
+  trap 'rm -r -- "$notify_test_home"' EXIT
+  printf '%s\n' '{"hook_event_name":"Stop"}' |
+    HOME="$notify_test_home" TELEGRAM_DRY_RUN=true NOTIFY_COMPLETION=true \
+    python3 scripts/notify/telegram/hook.py stop "Claude Code"
+)
 ```
+
+要用已部署的 hook 測試實際收件，可在 Claude Code 執行 `/notify-setup` → **test**。這會觸發完成通知，需開啟「工作結束」與 Telegram 總開關，並使用有效憑證。
 
 ### 從 Bash hook 升級
 
@@ -195,7 +205,7 @@ python3 scripts/notify/telegram/setup.py uninstall
 - **完全沒收到通知**：
   1. 執行 `python3 scripts/notify/telegram/setup.py update status` 確認工具註冊狀態。
   2. 檢查 `~/.config/ai-notify/config` 中 `TELEGRAM_ENABLED=true`，並用 `setup.py update types` 確認分類開關。
-  3. 開啟發送紀錄：在 `config` 加入 `NOTIFY_DELIVERY_LOG=true`（記錄於 `~/.config/ai-notify/state/deliveries.log`，僅含時間、事件、狀態與 `message_id`，最多保留 500 行，不含內文與憑證）。若無新行代表開關或註冊未觸發；若 `ok=false` 代表 Telegram API 拒絕或網路失敗（可用 `curl https://api.telegram.org/bot<TOKEN>/getMe` 驗證 Token）。
+  3. 在 `config` 加入 `NOTIFY_DELIVERY_LOG=true`，再觸發一次事件。預設紀錄位於 `~/.config/ai-notify/state/deliveries.log`，保留最近 500 行，記錄時間、事件、範本、`ok` 與 `message_id`。沒有新行時，檢查事件是否走到派送及紀錄是否可寫。若有 `ok=false`，檢查 Telegram 憑證與連線，可用 `setup.py update token` 重新驗證 Bot Token。
 - **Claude Code 沒觸發**：檢查 `~/.claude/settings.json` 是否包含 `Stop` 與 `Notification` hook；缺少時重跑 `python3 scripts/notify/telegram/setup.py install`。
 - **升級後所有工具都沒通知**：宿主以 `PATH` 中的 `python3` 執行 hook。從圖形介面啟動的應用程式可能使用較精簡的 `PATH`；請讓 `python3`（3.9 以上）出現在該 `PATH` 中，再執行 `setup.py update fix-hooks`。
 - **Codex 已顯示 `registered` 但沒通知**：開啟新 Codex Session，進 `/hooks` 確認四個通知項目皆為 `Trust: Trusted` 且 `[x] Hook 1` 已勾選。

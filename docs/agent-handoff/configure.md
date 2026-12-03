@@ -3,7 +3,7 @@ type: Playbook
 title: .agent-handoff 目錄結構與 roles.yaml 設定指南
 description: 交接迴圈的專案目錄、roles.yaml 設定、佔位符、舊版升級及 Pi 與 Antigravity 角色。
 tags: [handoff, configure, roles, pi, antigravity]
-generated: { by: Claude Code/Claude Opus 5.5, at: 2026-12-03T16:30:19+08:00 }
+generated: { by: Codex/GPT-6, at: 2026-12-03T22:53:32+08:00 }
 ---
 
 # `.agent-handoff` 目錄結構與 `roles.yaml` 設定指南
@@ -29,7 +29,7 @@ generated: { by: Claude Code/Claude Opus 5.5, at: 2026-12-03T16:30:19+08:00 }
 ├── reviews/                    ← 審查報告存放目錄（change-impl-review 產出）
 ├── routing.log                 ← Stop hook 派送與重試紀錄
 ├── .routed                     ← 已派送的交件單標記
-├── .notified                   ← 已發送注意通知的標記
+├── .notified                   ← 已處理注意通知的 Retry 交件單，供後續重試去重
 └── <role>-unconfirmed.txt      ← 訊息未獲宿主確認送達時暫存的提示內容
 ```
 
@@ -47,7 +47,7 @@ generated: { by: Claude Code/Claude Opus 5.5, at: 2026-12-03T16:30:19+08:00 }
 
 | 欄位 | 說明 |
 |---|---|
-| `max_rounds` | Stop hook 自動退回修正的最大輪數，超過後停下通知你（預設 `3`） |
+| `max_rounds` | 輪數上限（預設 `3`）。審查結果為 `changes-required` 且當前輪數已達上限時，Stop hook 停下並通知你。`pass` 仍照常處理。 |
 | `review.worktree`<br>`finish.worktree` | `shared`（預設）：與實作者共用 worktree。<br>`new`：另開獨立 worktree（`<worktree>-review` 或 `<worktree>-finish`）。 |
 | `finish.trigger` | `ask`（預設）：審查通過後通知你手動執行 `handoff-finish`。<br>`auto`：審查通過後由 hook 自動開啟收尾 Session。 |
 | `host` / `<role>.host` | 指定 Session 宿主：`xirp`（預設）、`herdr` 或 `herdr-app`。角色層級的設定會覆蓋頂層設定。 |
@@ -114,7 +114,7 @@ review:
 
 1. **啟動前（`handoff-start`）**：對所有啟用的 Pi 角色檢查——每個 worktree 最多只能有一個 Pi 角色、Pi trigger 已安裝、Pi 已信任主 worktree（`/trust`）、`pi --list-models <model>` 確認該 provider 下有此模型（除非 `effort: off`，否則須支援 thinking），且 `pi auth check --provider <provider> --json` 回報 `ready`（`subscription` 對應 `oauth`，`api` 對應 `api_key`）。
 2. **派送時（`handoff-route`）**：Pi Session 的 `handoff-write` 會在交件單寫入實際的 `agent` 區塊。若與 `loop.yaml` 不符、缺失或為 `unknown`（例如中途執行過 `/model`），將停止派送並通知你。
-3. **Hook 開啟角色時**：開啟 Pi 審查或收尾角色前會再次執行第 1 點的檢查；失敗時列為 Retry 並發通知，修正後下次 hook 或 `handoff-route --foreground` 會自動重試。
+3. **Hook 開啟角色時**：開啟 Pi 審查或收尾角色前會再次執行第 1 點的檢查。失敗時列為 Retry，修正後可等待下次 hook，或[手動重試](architecture.md#三種派送結果)。
 
 ### Worktree 設定、信任與計費提醒
 
