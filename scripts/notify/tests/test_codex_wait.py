@@ -10,12 +10,17 @@ import tempfile
 import textwrap
 import time
 import unittest
+import importlib.util
 
 import hookimpl
 
 ROOT = Path(__file__).resolve().parents[1]
 SESSION = "12345678-abcd-abcd-abcd-123456789abc"
 TURN = "87654321-abcd-abcd-abcd-123456789abc"
+# The checker and the fake daemon both speak websocket-client, which deploy installs in the checker's own
+# environment. The tests run the checker on this Python, so without it a daemon test cannot test what it says.
+NO_WEBSOCKET = None if importlib.util.find_spec("websocket") else (
+    "websocket-client is not importable by this Python, so the fake Codex daemon cannot run")
 
 FAKE_CODEX = r'''
 import base64,hashlib,json,os,socket,time
@@ -133,6 +138,8 @@ class CodexWaitTests(unittest.TestCase):
         self.assertEqual(0, result.returncode)
 
     def scenario(self, values):
+        if NO_WEBSOCKET:
+            self.skipTest(NO_WEBSOCKET)
         (self.home / "snapshots.json").write_text(json.dumps(values))
 
     def messages(self):
@@ -720,9 +727,9 @@ class CodexWaitTests(unittest.TestCase):
         self.assertTrue(all(p.exists() for p in held + fresh + unrelated + live_marker))
 
     def test_fake_proxy_fixture_supports_real_websocket_handshake(self):
+        self.scenario([snapshot()])
         import socket
         import websocket
-        self.scenario([snapshot()])
         client, peer = socket.socketpair()
         proxy = subprocess.Popen([str(self.bin / "codex"), "app-server", "proxy"],
                                  stdin=peer, stdout=peer, stderr=subprocess.PIPE, env=self.env)
