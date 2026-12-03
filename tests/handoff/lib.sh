@@ -30,6 +30,13 @@ new_repo() {
 
 tmp="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/wk-handoff.XXXXXX")" && pwd -P)"
 trap 'rm -rf "$tmp"' EXIT
+# A version-manager shim for python3 (pyenv: about 0.17 s per start) dominated the run time. Resolve it once and put
+# a python3 that execs the interpreter it picks first on PATH. A wrapper, not a symlink: a virtualenv's python is
+# only recognized under its own path. PATHs a test builds itself (nopy_path, path_without) are not affected.
+if py="$(python3 -I -B -c 'import sys; print(sys.executable)' 2>/dev/null)" && [[ -x "$py" ]]; then
+  mkdir "$tmp/python-bin" && printf '#!/bin/sh\nexec %s "$@"\n' "$(printf '%q' "$py")" > "$tmp/python-bin/python3" \
+    && chmod +x "$tmp/python-bin/python3" && PATH="$tmp/python-bin:$PATH"
+fi
 
 # ---------------------------------------------------------------- test doubles for xirp, gh and notify
 ROUTE="$ROOT/scripts/handoff/handoff-route"
