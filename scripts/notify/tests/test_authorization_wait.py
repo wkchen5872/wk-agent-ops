@@ -51,7 +51,9 @@ class HookFixture(unittest.TestCase):
         curl.chmod(0o755)
         self.env = {k: v for k, v in os.environ.items()
                     if not k.startswith(("NOTIFY_", "TELEGRAM_", "CLAUDE_", "GITHUB_COPILOT_"))}
-        self.env.update(HOME=str(self.home), PATH=str(binary) + os.pathsep + os.environ["PATH"],
+        # Apple's python3 caches bytecode under $HOME; a hook still exiting would write into the home being removed.
+        self.env.update(HOME=str(self.home), PYTHONDONTWRITEBYTECODE="1",
+                        PATH=str(binary) + os.pathsep + os.environ["PATH"],
                         NOTIFY_AUTHORIZATION_DELAY_SECONDS=self.delay)
         self.start = time.time()
         self.addCleanup(self.cleanup)

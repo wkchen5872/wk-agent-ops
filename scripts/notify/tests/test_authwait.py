@@ -13,7 +13,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from notify_runtime import authwait  # noqa: E402
 
-HOOK = ROOT / "telegram/hook.py"
 SESSION = "abcdef12-3456-7890-abcd-ef1234567890"
 CONFIRMED = "Waiting for Your Approval"
 UNCONFIRMED = "may be waiting for approval, but this could not be confirmed"
@@ -121,13 +120,18 @@ class HookTests(Fixture):
         curl.chmod(0o755)
         self.env = {k: v for k, v in os.environ.items()
                     if not k.startswith(("NOTIFY_", "TELEGRAM_", "CLAUDE_", "GITHUB_COPILOT_"))}
-        self.env.update(HOME=str(self.home), PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
-        self.addCleanup(lambda: subprocess.run(["pkill", "-f", f"{HOOK} --auth-check"], capture_output=True))
+        # Apple's python3 caches bytecode under $HOME; a hook still exiting would write into the home being removed.
+        self.env.update(HOME=str(self.home), PYTHONDONTWRITEBYTECODE="1", PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+        # Run the hook through a link in this test's home, so cleanup stops only this test's background checks
+        # and never those of a test running in parallel.
+        (self.home / "notify").symlink_to(ROOT)
+        self.hook = self.home / "notify/telegram/hook.py"
+        self.addCleanup(lambda: subprocess.run(["pkill", "-f", f"{self.hook} --auth-check"], capture_output=True))
 
     def prompt(self, **env):
         payload = {"hook_event_name": "Notification", "notification_type": "permission_prompt",
                    "session_id": SESSION, "transcript_path": str(self.record), "cwd": "/tmp/project"}
-        result = subprocess.run([sys.executable, str(HOOK), "notification", "Claude Code"], text=True,
+        result = subprocess.run([sys.executable, str(self.hook), "notification", "Claude Code"], text=True,
                                 input=json.dumps(payload), capture_output=True, env={**self.env, **env}, timeout=10)
         self.assertEqual(0, result.returncode, result.stderr)
         return result.stdout
