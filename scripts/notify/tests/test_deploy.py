@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -142,6 +143,24 @@ class TransitionTests(DeployFixture):
         command = json.loads((self.home / ".claude/settings.json").read_text())["hooks"]["Stop"][0]["hooks"][0]
         self.assertTrue(command["command"].startswith("python3 "), command)
         self.assertIn("Task Complete", self.run_stop(command["command"]).stdout)
+
+    def test_reminder_command_rewrites_copilot_in_another_repository(self):
+        """The printed command works from a repository that has no copy of the installer (review r02/F-01)."""
+        result = self.setup("install", input_text="\n\nall\nn\n")
+        self.assert_removed(result)
+        match = re.search(r"^\s*(python3 .+ update copilot-hooks)$", result.stdout, re.M)
+        self.assertIsNotNone(match, result.stdout)
+        other = self.root / "other-repo"
+        other.mkdir()
+        subprocess.run(["git", "init", "-q"], cwd=other, env=self.env, check=True)
+        copilot = other / ".github/hooks/hooks.json"
+        self.write_json(copilot, {"version": 1, "hooks": {"sessionEnd": [
+            {"type": "command", "bash": self.old("sessionEnd", "Copilot CLI")}]}})
+        run = subprocess.run(["sh", "-c", match.group(1)], cwd=other, env=self.env, text=True, capture_output=True,
+                             timeout=30)
+        self.assertEqual(0, run.returncode, run.stdout + run.stderr)
+        command = json.loads(copilot.read_text())["hooks"]["sessionEnd"][0]["bash"]
+        self.assertEqual(f'python3 "{self.notify / "hooks/telegram-notify.py"}" sessionEnd "Copilot CLI"', command)
 
     def test_install_declining_copilot_keeps_both(self):
         self.old_claude()

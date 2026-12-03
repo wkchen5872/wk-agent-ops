@@ -31,7 +31,7 @@ they are checked by running it (task 3.1), not by a test name.
 | 16 | [LEVEL-04] legacy value matches canonical behavior | `harness_cases.test_hook_cases` [LEVEL-01, LEVEL-02, LEVEL-06] |
 | 17 | Codex: Codex Stop dry-run | `harness_cases.test_hook_cases` [CODEX-01] |
 | 18 | Codex: Codex PermissionRequest dry-run | `harness_cases.test_hook_cases` [CODEX-02]; `codex_wait.test_permission_hook_and_authorization_category` |
-| 19 | Codex: Codex native response | `harness_cases.test_hook_cases` [CODEX-03] |
+| 19 | Codex: Codex native response | `harness_cases.test_hook_cases` [CODEX-03] (neutral JSON and exit 0) |
 | 20 | Antigravity: Idle and abnormal Stop fixtures | `harness_cases.test_hook_cases` [AGY-STOP-01..03, LEVEL-03, LEVEL-05] |
 | 21 | Antigravity: Native Stop response | `harness_cases.test_hook_cases` [AGY-STOP-04] |
 | 22 | Antigravity: Approval transition under both levels | `harness_cases.test_transitions_under_both_levels` |

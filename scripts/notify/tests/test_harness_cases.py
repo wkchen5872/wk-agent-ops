@@ -42,7 +42,7 @@ ATTENTION = {"NOTIFY_LEVEL": "attention_required"}
 LEGACY = {"NOTIFY_LEVEL": "notify_only"}
 
 # (case, event, tool, stdin, environment, expected): expected holds "has" and "lacks" substrings,
-# "empty" for no output, or "exact" for a native response (run without dry-run).
+# "empty" for no output, or "exact" for a native response (run without dry-run, which must also exit 0).
 HOOK_CASES = [
     ("BUG-01: sessionEnd is Task Complete, not AI CLI Event", "sessionEnd", "Copilot CLI", "", {},
      {"has": ["Task Complete"], "lacks": ["AI CLI Event"]}),
@@ -194,6 +194,7 @@ class Sandbox(unittest.TestCase):
             environment["TELEGRAM_DRY_RUN"] = "true"
         result = subprocess.run([sys.executable, str(self.hook), event, tool], input=stdin, text=True,
                                 capture_output=True, env=environment, timeout=15)
+        self.returncode = result.returncode
         return result.stdout.rstrip("\n")
 
 
@@ -204,7 +205,7 @@ class HookCaseTests(Sandbox):
                 output = self.run_hook(event, tool, stdin, env, home="native-home" if "exact" in expected
                                        else "default-home", dry_run="exact" not in expected)
                 if "exact" in expected:
-                    self.assertEqual(expected["exact"], output)
+                    self.assertEqual((expected["exact"], 0), (output, self.returncode))
                 if expected.get("empty"):
                     self.assertEqual("", output)
                 for text in expected.get("has", []):

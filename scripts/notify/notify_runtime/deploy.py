@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import stat
 import subprocess
@@ -113,8 +114,8 @@ def remove_transition_files(root: Path, uses: list[tuple[Path, str]]) -> None:
     _remove_tree(lib)
     print(f"  ✓ Removed the transition files {shell} and {lib}")
     if had_shell:
-        print("  ℹ 其他 repo 的 Copilot CLI hooks 若仍使用 telegram-notify.sh，請到該 repo 執行 "
-              "python3 scripts/notify/telegram/setup.py update copilot-hooks。")
+        print("  ℹ 其他 repo 的 Copilot CLI hooks 若仍使用 telegram-notify.sh，請在該 repo 的目錄內執行：")
+        print(f"    python3 {shlex.quote(str(SOURCE / 'telegram/setup.py'))} update copilot-hooks")
 
 
 def codex_inspection_selected(config: Config, level: str) -> bool:

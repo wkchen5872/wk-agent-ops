@@ -18,10 +18,11 @@ Copilot CLI hooks 屬於 **repository-local** 設定；與 Claude Code、Codex �
 | Telegram 通知 | `.github/hooks/hooks.json` | `sessionEnd`、`userPromptSubmitted` | Telegram 安裝精靈 opt-in |
 
 - Workflow 安裝程式會直接維護 OpenSpec 分支相容設定檔（僅觀察成功的 `openspec new change <change-id>` 並委派給 `opsx-branch`，不取代 Agent-mediated branch guard）。
-- Telegram hooks 採 **opt-in**，安裝後可透過以下指令補裝：
+- Telegram hooks 採 **opt-in**，寫入執行當下所在的 Git repo。在目標 repo 的目錄內，以 wk-agent-ops 中安裝器的完整路徑補裝：
 
 ```bash
-python3 scripts/notify/telegram/setup.py update copilot-hooks
+cd <目標 repo>
+python3 <wk-agent-ops>/scripts/notify/telegram/setup.py update copilot-hooks
 ```
 
 ## 相關文件
