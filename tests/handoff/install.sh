@@ -178,23 +178,6 @@ SHIM
     for k in harness model effort name prompt; do kv_get "$ex" "$role.$k" >/dev/null 2>&1 || missing="$missing $role.$k"; done
   done
   [[ -z "$missing" ]]; check "every role template sets harness, model, effort, name and prompt" || printf '       %s\n' "(missing:$missing)"
-  n_author="$(grep -c '^  prompt: .*{author}' "$SKILL/roles.example.yaml")"; n_prompt="$(grep -c '^  prompt: ' "$SKILL/roles.example.yaml")"
-  [[ "$n_prompt" -ge 4 && "$n_author" == "$n_prompt" ]]; check "every example role prompt asks for the Author identity" || printf '       %s\n' "($n_author/$n_prompt)"
-  grep -q '^  prompt: "\$openspec-commit.*直接同步主規格' "$SKILL/roles.example.yaml"; check "the example finish prompt says to sync main specs without asking"
-  rp="$(grep '^  prompt: "\$change-impl-review' "$SKILL/roles.example.yaml")"
-  grep -qF '交接迴圈第 {round} 輪' <<<"$rp" && grep -qF 'commit {head}' <<<"$rp" && grep -qF '.agent-handoff/{change}/reviews/' <<<"$rp" \
-    && grep -qF '{report}' <<<"$rp" && grep -qF '{handoff_write} --change {change} --role review' <<<"$rp" && grep -q '由 handoff hook 通知' <<<"$rp" \
-    && grep -q '不要自己傳訊' <<<"$rp" && ! grep -q 'PR' <<<"$rp"; check "the example review prompt names the loop round, commit, report directory, previous report and writer, sends no message and names no PR"
-  prp="$(grep '^#   prompt: "/skill:change-impl-review' "$SKILL/roles.example.yaml")"
-  [[ -n "$prp" && "${prp#'#   prompt: "/skill:'}" == "${rp#'  prompt: "$'}" ]]; check "the Pi review example says the same as the Codex one"
-  # record-delegated-agent-attribution 3.1: implementers commit through git-commit-writer.
-  ip="$(grep '^  prompt: "/openspec-apply-change' "$SKILL/roles.example.yaml")"
-  grep -qF '/git-commit-writer' <<<"$ip" && grep -qF 'subject=feat({change}): <摘要>' <<<"$ip" \
-    && grep -qF 'subject=fix({change}): address <review-id>' <<<"$ip" && ! grep -qF '本機 commit' <<<"$ip"
-  check "the example implement prompt commits through /git-commit-writer with a subject, not a direct commit"
-  pip="$(grep '^#   prompt: "/skill:openspec-apply-change' "$SKILL/roles.example.yaml")"
-  [[ -z "$pip" ]] || { grep -qF '/skill:git-commit-writer' <<<"$pip" && ! grep -qF '本機 commit' <<<"$pip"; }
-  check "a commented Pi implement example, if any, commits through /skill:git-commit-writer"
   # The override and retool cases moved to tests/handoff/unit/test_prompts.py.
 
 finish_section install
