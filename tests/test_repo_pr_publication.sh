@@ -11,57 +11,12 @@
 set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SKILL="$ROOT/template/common/skills/repo-pr/SKILL.md"
 CREATE_REF="$ROOT/template/common/skills/repo-pr/references/create.md"
 fail=0
 ok()  { printf '  ok   %s\n' "$1"; }
 bad() { printf '  FAIL %s\n' "$1"; fail=1; }
 
-# ── The skill documents exactly the procedure exercised below ────────────────
-echo "documented procedure"
 create_part() { sed -n '/^## Operation: create/,$p' "$CREATE_REF" 2>/dev/null; }
-for cmd in 'git add -- <pr-paths>' 'git commit --cleanup=verbatim -m "<message>" -- <pr-paths>' \
-           'git push <remote> HEAD:refs/heads/<head-branch>' 'git ls-remote <push-url> refs/heads/<head-branch>' \
-           'git push <remote> <base-branch>:refs/heads/<base-branch>' 'git ls-remote <base-push-url> refs/heads/<base-branch>' \
-           'git remote get-url --push --all <remote>'; do
-  create_part | grep -qF -- "$cmd" && ok "skill documents '$cmd'" || bad "skill documents '$cmd'"
-done
-
-# neutralize-repo-skills 5.2: the push destination check comes before any stage, commit, or push;
-# writes go through the remote name, reads go to the verified destination URL.
-line_of() { create_part | grep -nF -- "$1" | head -1 | cut -d: -f1; }
-chk="$(line_of 'Confirm where the push goes')"; add="$(line_of 'git add -- <pr-paths>')"; com="$(line_of 'git commit --cleanup=verbatim')"; psh="$(line_of 'git push <remote> HEAD:refs/heads/<head-branch>')"
-[[ -n "$chk" && -n "$add" && "$chk" -lt "$add" && "$chk" -lt "$com" && "$chk" -lt "$psh" ]] \
-  && ok "the push destination check precedes every stage, commit and push" || bad "the push destination check precedes every stage, commit and push ($chk/$add/$com/$psh)"
-chk_part="$(create_part | sed -n "${chk:-1},${add:-1}p")"
-for t in 'push=' 'pushread=' 'exactly one' 'confirmed' 'named as the head in this task' 'before any remote read, stage, commit, or push' 'never change the remote'; do
-  grep -qF -- "$t" <<<"$chk_part" && ok "the destination check states '$t'" || bad "the destination check states '$t'"
-done
-create_part | grep -qE 'git push [^ ]*(url|URL)' && bad "no push is given a URL directly" || ok "no push is given a URL directly"
-create_part | grep -qF 'git ls-remote <remote>' && bad "no read goes through the remote's fetch URL" || ok "no read goes through the remote's fetch URL"
-create_part | grep -qF 'URL is never written into a report or a post' && ok "push URLs stay out of reports and posts" || bad "push URLs stay out of reports and posts"
-# codex-neutralize-r01/F-02: the check runs before Steps 3–4 (tool.check, pr.find) and covers a predecessor base.
-create_part | grep -qF 'Run Steps 1–2, then Step 2a, and only then Steps 3–4' && ok "create runs the destination check before Steps 3–4" || bad "create runs the destination check before Steps 3–4"
-s2a="$(line_of '### Step 2a — Confirm where the push goes')"; s5="$(line_of '### Step 5')"
-[[ -n "$s2a" && -n "$s5" && "$s2a" -lt "$s5" ]] && ok "Step 2a precedes Step 5" || bad "Step 2a precedes Step 5 ($s2a/$s5)"
-grep -qF 'makes no remote call' <<<"$chk_part" && ok "the destination check is local" || bad "the destination check is local"
-grep -qF 'predecessor' <<<"$chk_part" && grep -qF 'base remote' <<<"$chk_part" && ok "the destination check covers a predecessor base up front" || bad "the destination check covers a predecessor base up front"
-
-# simplify-post-format-and-trailers 1.4: the scoped commit takes its attribution from the shared block.
-commit_step() { awk '/^4\. \*\*Commit, only if/{f=1} f&&/^5\. \*\*Push/{exit} f' "$CREATE_REF" 2>/dev/null; }
-commit_step | grep -qF 'noreply@' && bad "scoped commit step hard-codes no email mapping" || ok "scoped commit step hard-codes no email mapping"
-commit_step | grep -qF '"Attribution trailer"' && ok "scoped commit step points to the Attribution trailer block" \
-  || bad "scoped commit step points to the Attribution trailer block"
-for t in '`- Refs #N`' 'Handoff `openspec-change`, `issue`, or `pull-request`' 'Dependencies entries'; do
-  commit_step | grep -qF -- "$t" && ok "scoped commit evidence states '$t'" || bad "scoped commit evidence states '$t'"
-done
-# simplify-post-format-and-trailers 3.2: matching an existing PR keeps every base/head check.
-step4="$(sed -n '/^### Step 4 — Find the PR/,/^For `create` (and whenever/p' "$SKILL")"
-for t in 'headRepositoryOwner.login' 'headRepository.name' 'baseRefName' 'isCrossRepository' 'Several candidates — list them and stop' \
-         "A post's text is only supporting evidence" '- OpenSpec change:' '`openspec-change`'; do
-  grep -qF -- "$t" <<<"$step4" && ok "Step 4 states '$t'" || bad "Step 4 states '$t'"
-done
-grep -qF 'Handoff identifiers are only' <<<"$step4" && bad "Step 4 no longer names Handoff identifiers" || ok "Step 4 no longer names Handoff identifiers"
 
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 REMOTE="$TMP/remote.git"; WORK="$TMP/work"

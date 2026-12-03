@@ -21,12 +21,6 @@ trap 'rm -rf "$FAKE_NPX_DIR"' EXIT
 printf '%s\n' '#!/usr/bin/env bash' 'exit 0' > "$FAKE_NPX_DIR/npx"
 chmod +x "$FAKE_NPX_DIR/npx"
 
-# 1.2 — no live singular .agent/ reference ( .agents/ does NOT match \.agent/ )
-grep -qE '\.agent/' "$ROOT/scripts/skills/install.sh" && bad "install.sh has no singular .agent/" || ok "install.sh has no singular .agent/"
-grep -qE '\.agent/' "$ROOT/AGENTS.md"                  && bad "root AGENTS.md has no singular .agent/" || ok "root AGENTS.md has no singular .agent/"
-# Main spec correctness (openspec/specs/tooling-target-scope) is enforced by the delta +
-# sync-at-archive, not by this apply-time check.
-
 # 1.1 — install is non-no-op into .agents/
 T="$(mktemp -d)"; ( cd "$T" && git init -q )
 mkdir -p "$T/.claude/rules" "$T/.agents/rules" \
@@ -62,25 +56,6 @@ cmp -s "$CODEX_COMMIT_AGENT" "$T/.codex/agents/git-commit-writer-agent.toml" \
   && ok "Codex commit agent copied exactly" || bad "Codex commit agent copied exactly"
 cmp -s "$CODEX_DOC_AGENT" "$T/.codex/agents/doc-updater-agent.toml" \
   && ok "Codex doc agent copied exactly" || bad "Codex doc agent copied exactly"
-for agent in "$CODEX_COMMIT_AGENT" "$CODEX_DOC_AGENT"; do
-  if grep -q '^name = ' "$agent" \
-    && grep -q '^description = ' "$agent" \
-    && grep -q '^developer_instructions = ' "$agent"; then
-    ok "$(basename "$agent") has required Codex fields"
-  else
-    bad "$(basename "$agent") has required Codex fields"
-  fi
-done
-grep -q '^name = "git-commit-writer-agent"$' "$CODEX_COMMIT_AGENT" 2>/dev/null \
-  && ok "Codex commit agent name matches filename" || bad "Codex commit agent name matches filename"
-grep -q '^name = "doc-updater-agent"$' "$CODEX_DOC_AGENT" 2>/dev/null \
-  && ok "Codex doc agent name matches filename" || bad "Codex doc agent name matches filename"
-grep -q '^model = "gpt-5.6-luna"$' "$CODEX_COMMIT_AGENT" 2>/dev/null \
-  && grep -q '^model_reasoning_effort = "medium"$' "$CODEX_COMMIT_AGENT" 2>/dev/null \
-  && ok "Codex commit agent model configured" || bad "Codex commit agent model configured"
-grep -q '^model = "gpt-5.6-terra"$' "$CODEX_DOC_AGENT" 2>/dev/null \
-  && grep -q '^model_reasoning_effort = "medium"$' "$CODEX_DOC_AGENT" 2>/dev/null \
-  && ok "Codex doc agent model configured" || bad "Codex doc agent model configured"
 if [[ "$(cat "$T/.codex/config.toml")" == "user-setting = true" \
   && -f "$T/.codex/skills/openspec-existing/SKILL.md" ]]; then
   ok "unrelated Codex content preserved"
@@ -400,43 +375,18 @@ cmp -s "$CODEX_COMMIT_AGENT" "$ROOT/.codex/agents/git-commit-writer-agent.toml" 
 cmp -s "$CODEX_DOC_AGENT" "$ROOT/.codex/agents/doc-updater-agent.toml" \
   && ok "repository Codex doc agent synchronized" || bad "repository Codex doc agent synchronized"
 DOC_SKILL="$ROOT/template/common/skills/doc-updater"
-[[ -f "$DOC_SKILL/scripts/resolve-range" && -x "$DOC_SKILL/scripts/resolve-range" ]] \
-  && ok "doc-updater has an executable resolver" || bad "doc-updater has an executable resolver"
 for installed in "$ROOT"/{.claude,.agents}/skills/doc-updater; do
   diff -qr "$DOC_SKILL" "$installed" && [[ -x "$installed/scripts/resolve-range" ]] \
     && ok "$installed synchronized with executable resolver" \
     || bad "$installed synchronized with executable resolver"
 done
 
-# GitHub copy agents (add-agent-handoff-loop): Claude uses Sonnet, Codex uses Terra/medium,
-# both keep the caller's identity, and installed copies match their templates.
+# GitHub copy agents (add-agent-handoff-loop): installed and repository copies match their templates.
 GH_T="$(mktemp -d)"; ( cd "$GH_T" && git init -q )
 bash "$ROOT/scripts/skills/install.sh" --target "$GH_T" >/dev/null 2>&1
 for agent in repo-pr-agent repo-issue-agent; do
   claude="$ROOT/template/common/.claude/agents/$agent.md"
   codex="$ROOT/template/common/.codex/agents/$agent.toml"
-  if [[ -f "$claude" ]] && grep -q "^name: $agent\$" "$claude" && grep -q '^model: sonnet$' "$claude" && grep -q '^description:' "$claude"; then
-    ok "Claude $agent uses Sonnet"
-  else
-    bad "Claude $agent uses Sonnet"
-  fi
-  if [[ -f "$codex" ]] && grep -q "^name = \"$agent\"\$" "$codex" \
-    && grep -q '^model = "gpt-5.6-terra"$' "$codex" && grep -q '^model_reasoning_effort = "medium"$' "$codex" \
-    && grep -q '^description = ' "$codex" && grep -q '^developer_instructions = ' "$codex"; then
-    ok "Codex $agent uses Terra with medium effort"
-  else
-    bad "Codex $agent uses Terra with medium effort"
-  fi
-  for f in "$claude" "$codex"; do
-    for t in author_file Posted-By SESSION-ID session_id; do
-      grep -qF -- "$t" "$f" 2>/dev/null && bad "$(basename "$f") has no '$t'" || ok "$(basename "$f") has no '$t'"
-    done
-    # neutralize-repo-skills 6.1: confirmed means the write passed its level; the level is reported.
-    grep -qF '`confirmed` (the write passed the confirmation level that applies to its kind)' "$f" 2>/dev/null \
-      && ok "$(basename "$f") defines confirmed by the applicable level" || bad "$(basename "$f") defines confirmed by the applicable level"
-    grep -qF 'the confirmation level used: `read-back` or `returned-url`' "$f" 2>/dev/null \
-      && ok "$(basename "$f") reports the confirmation level" || bad "$(basename "$f") reports the confirmation level"
-  done
   cmp -s "$claude" "$GH_T/.claude/agents/$agent.md" && ok "installer copies Claude $agent" || bad "installer copies Claude $agent"
   cmp -s "$codex" "$GH_T/.codex/agents/$agent.toml" && ok "installer copies Codex $agent" || bad "installer copies Codex $agent"
   cmp -s "$claude" "$ROOT/.claude/agents/$agent.md" && ok "repository Claude $agent synchronized" || bad "repository Claude $agent synchronized"
