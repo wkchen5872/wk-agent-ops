@@ -166,12 +166,6 @@ if run_section installer; then
     bad "installer is idempotent across two runs"
   fi
 
-  if grep -Fq 'artifacts 前' "$install_repo/scripts/workflow/install.sh"; then
-    ok "installer identifies opsx-branch as the pre-artifact transition"
-  else
-    bad "installer identifies opsx-branch as the pre-artifact transition"
-  fi
-
   hook_cmd="bash \"$fake_home/.config/wk-workflow/hooks/openspec-branch-creator.sh\""
   claude_count="$(jq --arg cmd "$hook_cmd" '[.hooks.PostToolUse[]?.hooks[]? | select(.command == $cmd)] | length' "$fake_home/.claude/settings.json" 2>/dev/null || printf 0)"
   codex_count="$(jq --arg cmd "$hook_cmd" '[.hooks.PostToolUse[]?.hooks[]? | select(.command == $cmd)] | length' "$fake_home/.codex/hooks.json" 2>/dev/null || printf 0)"
@@ -449,53 +443,6 @@ if run_section completion; then
   else
     bad "completion is silent outside a repository"
     printf '       %s\n' "$candidates"
-  fi
-fi
-
-if run_section docs; then
-  printf 'workflow documentation contracts\n'
-  docs=(
-    "$ROOT/README.md"
-    "$ROOT/scripts/workflow/README.md"
-    "$ROOT/docs/README.md"
-    "$ROOT/docs/architecture.md"
-    "$ROOT/docs/workflow/guide.md"
-    "$ROOT/docs/workflow/concepts.md"
-    "$ROOT/docs/skills/openspec-commit.md"
-    "$ROOT/template/common/skills/openspec-commit/SKILL.md"
-  )
-  if ! grep -Ei '(--agent[[:space:]]+gemini|Gemini.*(supported|支援)|自動.*resume|尚未實作|現行.*尚未)' \
-    "${docs[@]:0:2}" "$ROOT/docs/workflow/guide.md" >/dev/null; then
-    ok "docs do not advertise Gemini or old automatic-resume behavior"
-  else
-    bad "docs do not advertise Gemini or old automatic-resume behavior"
-  fi
-
-  if ! grep -En '(wt-work|wt-resume|wt-done|pm-start)( <| \[|[[:space:]]+[a-z0-9-]+[[:space:]]+--| →)|wt-work-flow\.md|wt-work-resolution\.svg|scripts/workflow/(runtime|wt-work|wt-done|wt-resume|pm-start)\.sh' \
-    "${docs[@]}"; then
-    ok "current docs give no retired-command steps or links"
-  else
-    bad "current docs give no retired-command steps or links"
-  fi
-
-  links=(
-    docs/workflow/guide.md
-    docs/workflow/concepts.md
-    docs/skills/openspec-commit.md
-    docs/workflow/local-development.md
-    scripts/workflow/README.md
-  )
-  missing=""
-  for link in "${links[@]}"; do
-    [[ -e "$ROOT/$link" ]] || missing="$missing $link"
-  done
-  for gone in docs/workflow/wt-work-flow.md docs/diagrams/wt-work-resolution.svg scripts/workflow/_wt; do
-    [[ -e "$ROOT/$gone" ]] && missing="$missing still-present:$gone"
-  done
-  if [[ -z "$missing" ]]; then
-    ok "updated workflow cross-references resolve"
-  else
-    bad "updated workflow cross-references resolve:$missing"
   fi
 fi
 

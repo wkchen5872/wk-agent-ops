@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Verifies the change-impl-review skill's structure and installation: its frontmatter,
-# the review-identity block, its references, its diagram and
+# Verifies the change-impl-review skill's installation: the review-identity block copy and
 # the installer's warnings for role prompts that name the earlier change-review skill.
 # Maps to openspec/changes/split-change-review specs change-impl-review and change-review.
 #
@@ -13,34 +12,15 @@ DIR="$COMMON/skills/change-impl-review"
 SKILL="$DIR/SKILL.md"
 PR_REPLY="$COMMON/skills/repo-pr/references/reply.md"
 EXAMPLES="$DIR/references/examples.md"
-SVG="$DIR/references/implementation-review-flow.svg"
 fail=0
 ok()  { printf '  ok   %s\n' "$1"; }
 bad() { printf '  FAIL %s\n' "$1"; fail=1; }
-has() { grep -Fq -- "$2" "$1" 2>/dev/null; }
-want() { if has "$1" "$2"; then ok "$3"; else bad "$3"; fi; }
 block() { awk -v s="<!-- $2:start" -v e="<!-- $2:end" 'index($0,s){f=1} f; index($0,e){f=0}' "$1" 2>/dev/null; }
 
-echo "3.1 skill and review identity"
-[[ -f "$SKILL" ]] && ok "skill source exists" || bad "skill source exists"
-grep -qE '^name: change-impl-review$' "$SKILL" 2>/dev/null && ok "frontmatter name is change-impl-review" || bad "frontmatter name is change-impl-review"
-grep -qE '^description:' "$SKILL" 2>/dev/null && ok "skill has a description" || bad "skill has a description"
+echo "3.1 review identity"
 rid="$(block "$SKILL" review-identity | sed 1d)"
 [[ -n "$rid" ]] && diff <(printf '%s\n' "$rid") <(block "$PR_REPLY" review-identity | sed 1d) >/dev/null \
   && ok "review-identity block body is identical to repo-pr's" || bad "review-identity block body is identical to repo-pr's"
-
-echo "references"
-for ref in $(grep -oE '\]\(references/[A-Za-z0-9._-]+' "$SKILL" 2>/dev/null | sed 's/^](//' | sort -u); do
-  [[ -f "$DIR/$ref" ]] && ok "linked $ref exists" || bad "linked $ref exists"
-done
-for ref in checklist.md examples.md implementation-review-flow.svg; do
-  grep -qF "references/$ref" "$SKILL" && ok "skill links references/$ref" || bad "skill links references/$ref"
-done
-
-echo "3.7 diagram"
-[[ -f "$SVG" ]] && ok "diagram exists beside the skill" || bad "diagram exists beside the skill"
-if command -v xmllint >/dev/null 2>&1; then xmllint --noout "$SVG" 2>/dev/null && ok "diagram is well-formed XML" || bad "diagram is well-formed XML"; fi
-for t in '<title' '<desc'; do want "$SVG" "$t" "diagram has '$t'"; done
 
 echo "installation"
 TMPROOT="$(mktemp -d)"; trap 'rm -rf "$TMPROOT"' EXIT

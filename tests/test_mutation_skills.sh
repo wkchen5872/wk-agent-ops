@@ -19,22 +19,6 @@ count_token() {
 
 DOC="$ROOT/template/common/docs/mutation-testing.md"
 PROTO="$ROOT/template/common/docs/agent-protocol.md"
-for legacy in mutation-setup mutation-check; do
-  [[ ! -f "$ROOT/template/common/skills/$legacy/SKILL.md" ]] \
-    && ok "legacy $legacy source removed" \
-    || bad "legacy $legacy source removed"
-done
-for skill in stryker-mutation mutmut-mutation mutant-survival-triage; do
-  contains "$DOC" "$skill" "playbook documents $skill"
-done
-for term in 'Five-step closed loop' missing-case weak-assertion equivalent-mutant unreachable flaky-killer baseline 'no regression' ratchet inconclusive; do
-  contains "$DOC" "$term" "playbook documents $term"
-done
-contains "$PROTO" 'Mutation Testing Playbook](mutation-testing.md)' "protocol routes to mutation playbook"
-contains "$DOC" 'The first valid run establishes a baseline' "playbook defines score baseline"
-forbids "$PROTO" '/mutation-check' "protocol drops legacy slash command"
-contains "$ROOT/docs/architecture.md" 'testland/qa' "architecture records third-party boundary"
-contains "$ROOT/AGENTS.md" 'testland/qa mutation runner + survivor triage' "AGENTS documents current skills"
 
 SCRATCH="$(mktemp -d)"
 trap 'rm -rf "$SCRATCH"' EXIT

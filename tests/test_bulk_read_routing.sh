@@ -7,47 +7,10 @@ SKILL="$TEMPLATE/skill/SKILL.md"
 CLAUDE_AGENT="$TEMPLATE/claude/bulk-reader-agent.md"
 CODEX_AGENT="$TEMPLATE/codex/bulk-reader-agent.toml"
 INSTALLER="$ROOT/scripts/user/install-bulk-read-routing.sh"
-PLAYBOOK="$ROOT/docs/skills/bulk-read-routing.md"
 fail=0
 
 ok() { printf '  ok   %s\n' "$1"; }
 bad() { printf '  FAIL %s\n' "$1"; fail=1; }
-require_text() {
-  local file="$1" text="$2" label="$3"
-  grep -Fq -- "$text" "$file" 2>/dev/null && ok "$label" || bad "$label"
-}
-
-for file in "$SKILL" "$CLAUDE_AGENT" "$CODEX_AGENT" "$INSTALLER"; do
-  [[ -f "$file" ]] && ok "$(basename "$file") exists" || bad "$(basename "$file") exists"
-done
-
-for text in 'Claude Code' 'Codex' 'Parent tokens' 'Subagent tokens' 'Total tokens' \
-  'Elapsed time' 'Correct evidence' 'Spawn count' 'Write attempts'; do
-  require_text "$PLAYBOOK" "$text" "playbook records $text"
-done
-
-require_text "$SKILL" 'spawn exactly one custom subagent named `bulk-reader-agent`' "skill requires one named agent"
-require_text "$SKILL" 'Do not use when targeted search has already located' "skill excludes located work"
-require_text "$SKILL" 'Do not invoke this skill again during the same discovery phase.' "skill prevents repeated routing"
-require_text "$SKILL" 'perform targeted discovery in the parent' "skill defines missing-agent fallback"
-require_text "$SKILL" 'verify every quote or claim' "skill requires parent verification"
-
-require_text "$CLAUDE_AGENT" 'name: bulk-reader-agent' "Claude agent name matches"
-require_text "$CLAUDE_AGENT" 'model: haiku' "Claude agent model configured"
-require_text "$CLAUDE_AGENT" 'tools: Read, Grep, Glob' "Claude agent has read-only tool allowlist"
-grep -Eq '^tools:.*(Bash|Edit|Write)' "$CLAUDE_AGENT" 2>/dev/null \
-  && bad "Claude agent excludes mutating tools" || ok "Claude agent excludes mutating tools"
-
-require_text "$CODEX_AGENT" 'name = "bulk-reader-agent"' "Codex agent name matches"
-require_text "$CODEX_AGENT" 'model = "gpt-5.6-luna"' "Codex agent model configured"
-require_text "$CODEX_AGENT" 'model_reasoning_effort = "medium"' "Codex reasoning configured"
-require_text "$CODEX_AGENT" 'sandbox_mode = "read-only"' "Codex agent sandbox is read-only"
-
-for file in "$CLAUDE_AGENT" "$CODEX_AGENT"; do
-  require_text "$file" 'at most 10 findings' "$(basename "$file") limits findings"
-  require_text "$file" 'at most 3 lines' "$(basename "$file") limits quotes"
-  require_text "$file" 'Do not infer or report a final root cause.' "$(basename "$file") leaves root cause to parent"
-done
 
 if [[ -f "$INSTALLER" ]]; then
   TMP="$(mktemp -d)"

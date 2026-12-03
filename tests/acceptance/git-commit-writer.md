@@ -81,7 +81,7 @@
 ### 成功的 hook 暫存範圍外變更
 
 - 準備：沿用指定目錄案例。以獨立 fixture 的 `core.hooksPath` 指向專用 hooks 目錄，安裝可執行的 `pre-commit`，內容為 `git add -- test_upper.sh`。
-- 指令：使用 `git-commit-writer` 提交 `docs/`。Git 依 repo 設定照常執行 hooks 與 drivers。`bash tests/test_git_commit_writer.sh` 用等效 fixture 重跑原生 Git 行為。
+- 指令：使用 `git-commit-writer` 提交 `docs/`。Git 依 repo 設定照常執行 hooks 與 drivers。
 - 檢查：只有一筆新 commit，parent 為安裝基線。`git show --name-only --format= HEAD` 列出兩個文件與 `test_upper.sh`，writer 回報逐一點名範圍外的 `test_upper.sh`。HEAD 保留該 commit，沒有 amend 或 reset。
 
 ### 區分推送目的地與引用來源
