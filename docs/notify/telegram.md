@@ -48,7 +48,7 @@ python3 scripts/notify/telegram/setup.py install
 |---|---|
 | 設定與憑證 | `~/.config/ai-notify/config`（`chmod 600`，Token 與 Chat ID 透過 `curl --config -` stdin 傳遞，不出現在 `ps` 清單） |
 | 部署的 Hook | `~/.config/ai-notify/hooks/telegram-notify.py` 與同目錄的 `notify_runtime/`；宿主指令為 `python3 "<hooks>/telegram-notify.py" <event> "<tool>"` |
-| 過渡期轉呼叫 | `~/.config/ai-notify/hooks/telegram-notify.sh`：只把參數與 stdin 轉給 `telegram-notify.py`，供舊版 handoff runtime 使用 |
+| 過渡期轉呼叫 | `~/.config/ai-notify/hooks/telegram-notify.sh`：只把參數與 stdin 轉給 `telegram-notify.py`，供舊版 handoff runtime 使用；新版 handoff runtime 直接呼叫 `.py` |
 | 事件表 | `~/.config/ai-notify/hooks/events.tsv` |
 | 內建／自訂範本 | `~/.config/ai-notify/hooks/templates/`（更新時覆寫）、`~/.config/ai-notify/templates/<name>.md`（使用者覆寫，永不動） |
 | Codex 檢查器與隔離環境 | `~/.config/ai-notify/hooks/codex-wait.py`、`~/.config/ai-notify/runtime/codex-wait/` |
