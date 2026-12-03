@@ -48,7 +48,7 @@ def tpl(sec):
 
 class HarnessLayerTest(unittest.TestCase):
     def test_valid_harnesses(self):
-        for h in ("claude", "codex", "pi"):
+        for h in ("claude", "codex", "pi", "agy"):
             with self.subTest("%s is a valid harness" % h):
                 self.assertIn(h, HARNESSES)
         for h in ("gemini", "", "Claude"):
@@ -67,6 +67,41 @@ class HarnessLayerTest(unittest.TestCase):
         with self.subTest("a pi override splits provider from model and keeps billing"):
             self.assertEqual(parse_override("pi:openai-codex/gpt-6.2-sol:high:api"),
                              Override("pi", "gpt-6.2-sol", "high", "openai-codex", "api"))
+        with self.subTest("an Antigravity override sets model and effort"):
+            self.assertEqual(parse_override("agy:gemini-4-neon-high:high"),
+                             Override("agy", "gemini-4-neon-high", "high"))
+
+    def test_antigravity_templates(self):
+        """Antigravity accepts each role on both herdr hosts and launches with model and effort"""
+        for host in ("herdr", "herdr-app"):
+            for role in ("implement", "review", "finish"):
+                with self.subTest("%s on %s" % (role, host)):
+                    template = self.agy_template(role, "host: %s\n" % host)
+                    args = harness.argv(template, "role name", os.path.join(ROOT, "tests", ".."))
+                    self.assertEqual(args[:6], ["agy", "--model", "m", "--effort", "e", "--settings"])
+                    self.assertEqual(json.loads(args[6]), {"trustedWorkspaces": [os.path.realpath(ROOT)]})
+                    self.assertEqual(args[7:], ["-i"] if host == "herdr-app" else [])
+                    self.assertEqual(HARNESSES["agy"].skill("change-impl-review"), "/change-impl-review")
+                    self.assertEqual(HARNESSES["agy"].tool, "Antigravity")
+
+    @staticmethod
+    def agy_template(role, top="", extra=""):
+        kv = kvfile.KV(top + role + ":\n  harness: agy\n  model: m\n  effort: e\n  name: n\n  prompt: p\n" + extra)
+        return harness.parse_template(kv, role)
+
+    def test_antigravity_rejects_xirp(self):
+        """Antigravity refuses explicit and default Xirp hosts"""
+        for top in ("", "host: xirp\n"):
+            with self.subTest("Antigravity refuses %s Xirp" % ("explicit" if top else "default")):
+                with self.assertRaisesRegex(HandoffError, r"implement.*xirp.*herdr.*herdr-app"):
+                    self.agy_template("implement", top)
+
+    def test_antigravity_rejects_other_harness_fields(self):
+        """Antigravity reports fields reserved for Pi and Codex"""
+        for key in ("provider", "billing", "profile"):
+            with self.subTest("Antigravity refuses %s" % key):
+                with self.assertRaisesRegex(HandoffError, key):
+                    self.agy_template("review", "host: herdr-app\n", "  %s: value\n" % key)
 
     def test_names(self):
         rows = [
@@ -103,10 +138,10 @@ class HarnessLayerTest(unittest.TestCase):
         ]
         for name, sec, title, want in rows:
             with self.subTest(name):
-                self.assertEqual(harness.argv(tpl(sec), title), json.loads(want))
+                self.assertEqual(harness.argv(tpl(sec), title, ROOT), json.loads(want))
         with self.subTest("argv for an unknown harness fails"):
             with self.assertRaisesRegex(HandoffError, "^unsupported harness: gemini$"):
-                harness.argv(tpl("bad"), "x")
+                harness.argv(tpl("bad"), "x", ROOT)
 
     def test_harness_template_rules(self):
         with self.subTest("a Codex template may set profile"):
@@ -138,6 +173,15 @@ def between(lines, start, end):
 
 
 class ExampleTemplateTest(unittest.TestCase):
+    def test_antigravity_example_block(self):
+        """the commented Antigravity reviewer passes the template check"""
+        block = between(example_lines(), r"^# --- Antigravity role example ---$", r"^# --- end of Antigravity role example ---$")
+        body = [line[2:] for line in block if line.startswith(("# review:", "#   "))]
+        template = harness.parse_template(kvfile.KV("\n".join(body) + "\n"), "review")
+        self.assertEqual((template.harness, template.host), ("agy", "herdr-app"))
+        self.assertTrue(template.prompt.startswith("/change-impl-review {change}"))
+        self.assertIn("{handoff_write}", template.prompt)
+
     def test_pi_review_example_uncommented(self):
         """the Pi review example, uncommented with its two-space indent kept, passes the template check"""
         body = [l[2:] for l in between(example_lines(), r"^# review:", r"^# --- end") if l.startswith("#   ")]
@@ -168,7 +212,7 @@ class TemplateCheckTest(unittest.TestCase):
             ("missing fields are listed in order", "review:\n  harness: pi\n  model: m\n", "review",
              "review template is missing: effort name prompt provider billing"),
             ("an unknown harness is refused", self.GOOD.replace("codex", "gemini"), "review",
-             "review template harness must be claude, codex or pi, got 'gemini'"),
+             "review template harness must be one of claude, codex, pi, agy, got 'gemini'"),
             ("an unknown host is refused", "host: tmux\n" + self.GOOD, "review",
              "review host must be one of xirp, herdr, herdr-app, got 'tmux'"),
             ("a review worktree is shared or new", self.GOOD + "  worktree: mine\n", "review",

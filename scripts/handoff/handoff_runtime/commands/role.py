@@ -24,13 +24,13 @@ from . import route as route_cmd
 
 HELP = """Change the review or finish role of a running loop.
 Usage: handoff-role <change-id> <review|finish> [<override>] [--worktree new] [--replace]
-  <override>: claude|codex:<model>:<effort> or pi:<provider>/<model>:<effort>:<billing>
+  <override>: %s
   --worktree new  run the role in a worktree of its own instead of the implementer's
   --replace       replace a role whose session is open: delete that session first, then hand the
                   new role the record waiting for it, if any (make sure the old role has stopped)
 Runs the handoff-doctor checks for that role and the one-Pi-role-per-worktree check, and changes
 nothing unless all pass. The implementer and roles.yaml are never changed.
-"""
+""" % harness.OVERRIDE_FORMAT
 USAGE = "usage: handoff-role <change-id> <review|finish> [<override>] [--worktree new] [--replace]"
 SNAPSHOT_KEYS = ("harness", "provider", "model", "effort", "billing")
 RERUN = "fix that, then run the same handoff-role command again (with --replace)"
@@ -301,8 +301,7 @@ def main(args: List[str]) -> int:
     if not override and not new_worktree:
         raise HandoffError(USAGE)
     if override and harness.parse_override(override) is None:
-        raise HandoffError("override must be claude|codex:<model>:<effort> or pi:<provider>/<model>:<effort>:<billing>, "
-                           "got '%s'" % override)
+        raise HandoffError("override must be %s, got '%s'" % (harness.OVERRIDE_FORMAT, override))
     d = git.find_loop_dir(change)
     if d is None:
         raise HandoffError("no loop for '%s' in this repository's worktrees" % change)

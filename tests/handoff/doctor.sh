@@ -130,4 +130,26 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   route_wait_in >/dev/null 2>&1; rc=$?
   [[ "$rc" == 0 && "$(created)" == 1 ]] && routed "$RP" 01-implement.yaml; check "handoff-route routes the same waiting record when Python is usable"
 
+  AG="$tmp/doc-agy"; new_project "$AG"; use_project "$AG"; fresh_state doc-agy
+  AR="$AG/.agent-handoff/roles.yaml"
+  lset "$AR" implement.harness agy
+  lset "$AR" implement.model gemini-4-neon-high
+  out="$(doctor_in "$AG" 2>&1)"; rc=$?
+  [[ "$rc" != 0 ]] && grep -q '^fail role implement:.*xirp.*herdr.*herdr-app' <<<"$out"
+  check "doctor refuses default Xirp for an Antigravity role" || printf '       %s\n' "$out"
+  out="$(start_in "$AG" add-export 2>&1)"; rc=$?
+  [[ "$rc" != 0 && "$(created)" == 0 && ! -e "$AG-add-export" ]] && grep -q 'xirp.*herdr.*herdr-app' <<<"$out"
+  check "start refuses Antigravity on Xirp before opening anything" || printf '       %s\n' "$out"
+  lset "$AR" implement.host herdr
+  out="$(doctor_in "$AG" 2>&1)"; rc=$?
+  [[ "$rc" != 0 ]] && grep -q '^fail harness implement:.*hooks.json.*scripts/handoff/install.sh' <<<"$out"
+  check "doctor reports how to install the missing Antigravity Stop hook" || printf '       %s\n' "$out"
+  mkdir -p "$(thome)/.gemini/config"
+  printf '%s\n' '{"my-handoff":{"Stop":[{"command":"bash handoff-route"}]}}' > "$(thome)/.gemini/config/hooks.json"
+  out="$(doctor_in "$AG" 2>&1)"; rc=$?
+  [[ "$rc" == 0 ]] && grep -q '^ok harness implement: agy 1.5.22' <<<"$out" &&
+    grep -q '^ok harness implement: Antigravity Stop hook registered' <<<"$out" &&
+    grep -q '^ok harness implement: herdr antigravity-cli integration installed' <<<"$out"
+  check "doctor sees the Antigravity version, renamed hook group and herdr integration" || printf '       %s\n' "$out"
+
 finish_section doctor

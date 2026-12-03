@@ -3,7 +3,7 @@
 #   ~/.local/bin/handoff-start, handoff-finish, handoff-cleanup, handoff-role, handoff-doctor
 #   ~/.config/wk-workflow/handoff/handoff-route, handoff-pi-trust and handoff_runtime/ (the Python runtime)
 #   ~/.pi/agent/extensions/wk-handoff.ts (the Pi trigger)
-# and register handoff-route as a Stop hook for Claude Code and Codex. Idempotent.
+# and register handoff-route as a Stop hook for Claude Code, Codex and Antigravity. Idempotent.
 set -euo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -58,6 +58,34 @@ fi
 _register_settings_hook "$HOME/.claude/settings.json" "Stop" "" "$HOOK_CMD"
 _register_settings_hook "$HOME/.codex/hooks.json" "Stop" "" "$HOOK_CMD" "Agent 交接派送"
 
+AGY_HOOKS="$HOME/.gemini/config/hooks.json"
+agy_hooks='{}'
+if [[ -e "$AGY_HOOKS" || -L "$AGY_HOOKS" ]]; then
+  agy_hooks="$(cat "$AGY_HOOKS")"
+fi
+# Empty output means the file already has a registration, even under a different group name.
+agy_updated="$(jq -s --arg cmd "$HOOK_CMD" '
+  if length != 1 or (.[0] | type) != "object" then error("expected one hooks object") else .[0] end
+  | if any(.[] | objects | .Stop | arrays | .[] | objects | .command | strings; contains("handoff-route")) then empty
+    elif has("agent-handoff") and (.["agent-handoff"] | type) != "object" then
+      error("agent-handoff must be an object")
+    elif (.["agent-handoff"] // {} | has("Stop")) and (.["agent-handoff"].Stop | type) != "array" then
+      error("agent-handoff.Stop must be an array")
+    else .["agent-handoff"].Stop += [{type:"command", command:$cmd, timeout:10}]
+    end
+' <<<"$agy_hooks")" || { echo "Cannot register Antigravity Stop hook in $AGY_HOOKS" >&2; exit 1; }
+if [[ -z "$agy_updated" ]]; then
+  echo "  ✓ Antigravity Stop hook 已登記，未變更"
+else
+  mkdir -p "$(dirname "$AGY_HOOKS")"
+  agy_tmp="$(mktemp "$AGY_HOOKS.XXXXXX")"
+  trap 'rm -f "$agy_tmp"' EXIT
+  printf '%s\n' "$agy_updated" > "$agy_tmp"
+  mv "$agy_tmp" "$AGY_HOOKS"
+  trap - EXIT
+  echo "  ✓ 已登記 Antigravity Stop hook（群組 agent-handoff）"
+fi
+
 cat <<'MSG'
 
 Next steps:
@@ -66,6 +94,7 @@ Next steps:
     name was added). This installer does not change Codex trust or enable state.
   • Hooks load when a session starts: sessions opened before this install do not route.
     Pi: run /reload (or restart) in Pi sessions opened before this install.
+  • Antigravity：之前開的 agy session 不會派送，請開新 session。
   • Pi roles: run /trust in Pi once in the repository's main worktree; handoff worktrees of a
     trusted repository are then trusted automatically, for that session only.
   • Each repository needs the wk-agent-ops project installer (scripts/skills/install.sh)

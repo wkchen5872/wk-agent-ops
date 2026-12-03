@@ -2,20 +2,21 @@
 
 ## 1. Antigravity 角色範本
 
-- [ ] 1.1 `harness.py` 新增 `agy` harness（design D1、D2）：`tool` 為 `Antigravity`、`skill_prefix` 為 `/`、`argv` 為 `agy --model <model> --effort <effort>`；
+- [x] 1.1 `harness.py` 新增 `agy` harness（design D1、D2）：`tool` 為 `Antigravity`、`skill_prefix` 為 `/`、`argv` 帶入 `agy --model <model> --effort <effort>`；
+  兩個宿主皆以單次 `--settings` 信任該角色的 worktree。只在 Herdr app 的 argv 末尾加入 `-i`，用來接收宿主的首則 task。
   `check_template` 在有效 host 為 `xirp` 時拒絕，訊息列出 `herdr`、`herdr-app`；`--impl`／`--review` 接受 `agy:<model>:<effort>`；
   未知 harness 的錯誤訊息列出 `claude`、`codex`、`pi`、`agy`；`start.py`、`role.py` 的 `--help` 與 `check_template` 的錯誤訊息列出新格式。
   - 測試要求：先寫失敗測試（`tests/handoff/unit/test_harness.py`、`test_prompts.py`）：`agy` 在 `HARNESSES`；`argv`；override 解析；
     `harness: gemini` 的錯誤列出四個合法值；未設 host 與 `host: xirp` 被拒且訊息列出兩個 host；`herdr`／`herdr-app` 通過；
     `implement`、`review`、`finish` 三種角色都接受 `agy`；設定 `provider` 被拒；以 `--review agy:…` 從 `codex` 換成 `agy` 時，
     prompt 的 `$change-impl-review` 改為 `/change-impl-review`、名稱 `codex - review - {change}` 改為 `agy - review - {change}`。
-- [ ] 1.2 新增 `tests/handoff/fakes/agy`（`--version` 印出版本），`happ.sh` 加一個 `harness: agy`、`host: herdr-app` 的迴圈案例。
-  - 測試要求：先寫失敗的黑箱測試：`handoff-start` 交給假 `herdr-app` 的 `--argv` 是 `agy --model … --effort …`；審查者以假 `hc send` 收到訊息；
+- [x] 1.2 新增 `tests/handoff/fakes/agy`（`--version` 印出版本），`happ.sh` 加一個 `harness: agy`、`host: herdr-app` 的迴圈案例。
+  - 測試要求：先寫失敗的黑箱測試：`handoff-start` 交給假 `herdr-app` 的 `--argv` 含模型、effort、該 worktree 的單次信任及 `-i`；審查者以假 `hc send` 收到訊息；
     `hc get` 回報 foreground `agy` 時，傳訊前的確認通過。
 
 ## 2. Stop hook 的登記與檢查
 
-- [ ] 2.1 `install.sh` 的 Antigravity 登記（design D3）：已有一個以上 command 含 `handoff-route` 的 Stop handler 時不寫檔，印出「已登記，未變更」；
+- [x] 2.1 `install.sh` 的 Antigravity 登記（design D3）：已有一個以上 command 含 `handoff-route` 的 Stop handler 時不寫檔，印出「已登記，未變更」；
   一個都沒有時把 handler 附加到 `agent-handoff` 群組的 `Stop` 陣列（群組或陣列不存在時建立，同名群組原有的 handler 與事件保留），
   印出「已登記 Antigravity Stop hook（群組 agent-handoff）」，檔案不存在時建立；`agent-handoff` 或其 `Stop` 型別不符時在寫檔前以非零結束；
   結尾提示「之前開的 agy session 不會派送，請開新 session」。
@@ -28,14 +29,14 @@
     寫入的 command 等於 `install.sh` 的 `HOOK_CMD`（`$HOME` 已展開成絕對路徑，不含字面 `$HOME`）；
     `agent-handoff` 不是物件 → 非零結束、檔案逐位元組不變；
     每次執行的輸出符合 design D3 的表格（新增時一種訊息，其他情況「已登記，未變更」）。
-- [ ] 2.2 `agy` 的 `check_trigger`：任一群組的 `Stop` handler 含 `handoff-route` 為 `ok`，否則 `fail harness` 並提示執行 `scripts/handoff/install.sh`。
+- [x] 2.2 `agy` 的 `check_trigger`：任一群組的 `Stop` handler 含 `handoff-route` 為 `ok`，否則 `fail harness` 並提示執行 `scripts/handoff/install.sh`。
   `Harness` 新增 `herdr_integration`（預設為 `name`，`agy` 為 `antigravity-cli`），`hosts/herdr.py` 的 integration 檢查改用它（design D6）。
   - 測試要求：先寫失敗測試：`doctor.sh` 中未登記為 `fail harness`、已登記為 `ok`、`agy --version` 印在 harness 行；
     `herdr integration status` 列出 `antigravity-cli: current` 時 `agy` 角色為 `ok`；`claude`、`codex`、`pi` 的 integration 檢查結果不變。
 
 ## 3. route 讀 Antigravity 的 hook 輸入
 
-- [ ] 3.1 `commands/route.py`（design D4）：輸入有 `fullyIdle` 且不是 `true` 時，在讀取交件單前結束、不寫任何標記；
+- [x] 3.1 `commands/route.py`（design D4）：輸入有 `fullyIdle` 且不是 `true` 時，在讀取交件單前結束、不寫任何標記；
   可歸屬的 Stop（非 `--foreground`、交件單沒有 `.notified`）在 `session_id` 缺少時用 `conversationId` 作為 native，輸入有 `modelName` 時
   log 記錄它且不加 `(template)`；不可歸屬時不使用這兩個欄位。
   - 測試要求：先寫失敗測試（`tests/handoff/unit/test_route_cmd.py`）：
@@ -46,7 +47,7 @@
     通知不含該 session；`--foreground` 帶相同輸入 → 同樣不採用；
     沒有 `modelName` 的 herdr 角色仍記錄範本模型加 `(template)`（回歸對照）。
 
-- [ ] 3.2 首次派送只由交件者本人觸發（design D4）：`Harness` 新增屬性 `waits_until_idle`（`agy` 為真，其他為假）；交件角色的 harness
+- [x] 3.2 首次派送只由交件者本人觸發（design D4）：`Harness` 新增屬性 `waits_until_idle`（`agy` 為真，其他為假）；交件角色的 harness
   為真、這是第一次嘗試（沒有 `.notified`）且不是 `--foreground` 時，停下者必須是 `loop.yaml` 中該角色的 session
   （herdr：`HERDR_ENV=1` 時的 `HERDR_PANE_ID`；herdr-app：`HC_TERMINAL_ID`），且 `loop.yaml` 記錄了 `<role>.native_session` 時，輸入的
   `conversationId` 必須相同；否則不做事、不標記、不寫 log。
@@ -60,19 +61,20 @@
 
 ## 4. 文件
 
-- [ ] 4.1 更新 `docs/agent-handoff/configure.md`（`harness: agy`、只能用 herdr／herdr-app）、`docs/agent-handoff/hosts.md`、`docs/agent-handoff/README.md`
+- [x] 4.1 更新 `docs/agent-handoff/configure.md`（`harness: agy`、只能用 herdr／herdr-app）、`docs/agent-handoff/hosts.md`、`docs/agent-handoff/README.md`
   （系統需求與安裝後要開新的 agy session）、`scripts/handoff/README.md`（harness 清單），以及 `template/common/skills/agent-handoff/roles.example.yaml`
   的 Antigravity 範例（註解狀態），再執行 `bash scripts/skills/install.sh` 同步安裝副本。
   - 測試要求：非行為變更；檢查連結與範例和 `roles.yaml` 格式一致，`bash tests/test_agent_handoff.sh unit` 中讀取範例的測試通過。
 
 ## 5. 驗收
 
-- [ ] 5.1 執行完整測試 `bash tests/run_all.sh`，全部通過。
+- [x] 5.1 執行完整測試 `bash tests/run_all.sh`，全部通過。
   - 測試要求：記錄指令與結果摘要。
-- [ ] 5.2 在 Herdr app 實跑（無法自動化，design「TDD 策略與測試邊界」）。實作前寫下步驟與預期，實作後記錄實際結果、`agy --version` 與
+- [x] 5.2 在 Herdr app 實跑（無法自動化，design「TDD 策略與測試邊界」）。實作前寫下步驟與預期，實作後記錄實際結果、`agy --version` 與
   herdr-core 版本於 Work Item 或 PR。
   - 準備：`bash scripts/handoff/install.sh`，記下它印出的是「已登記 Antigravity Stop hook」還是「已登記，未變更」（rollback 依此處理）；開一個新的 agy session，確認 `cli.log` 載入的 hooks 數量包含 `agent-handoff`。
     建一個測試用 change，其 tasks 只要求在 README 加一行，並要求實作者在寫完交件單後「在背景執行 `sleep 20`，完成後回報」。
+    用未曾信任的 worktree 確認首則提示可執行，並比對全域信任清單。
     `roles.yaml`：頂層 `host: herdr-app`；`implement`、`review` 都是 `harness: agy`；`finish.trigger: ask`；`max_rounds` 至少 2；
     review prompt 為測試加註「這是驗收測試：第 1 輪一律以 `changes-required` 結束，要求在 README 再加一行；第 2 輪起照常審查」。
     `handoff-doctor <change>` 全部 `ok`。

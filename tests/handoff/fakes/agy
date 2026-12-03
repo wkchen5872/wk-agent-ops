@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Fake Antigravity CLI 1.5.22: host fixtures record launches and doctor asks for the version.
+[[ "${1:-}" == --version ]] && echo "1.5.22"

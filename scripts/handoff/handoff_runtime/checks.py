@@ -61,7 +61,7 @@ def check_harnesses(templates: Dict[str, RoleTemplate]) -> List[str]:
             continue
         ver = proc.run([name, "--version"]).stdout.split("\n", 1)[0]
         out.append(check_line("ok", "harness", "%s: %s %s" % (roles, name, ver or "(version unknown)")))
-        out += h.check_trigger(roles) + herdr.integration_lines(templates, name)
+        out += h.check_trigger(roles) + herdr.integration_lines(templates, h)
     return out
 
 

@@ -18,7 +18,7 @@ sources:
 實作（Implement）、審查（Review）與收尾（Finish）三個 Agent 透過本機交件單自動接力，不需人工轉貼訊息。每個 Agent 完成一輪後以 `agent-handoff` 寫入交件單，Stop hook 隨即讀取並透過工作階段宿主（`xirp`、`herdr` 或 `herdr-app`）通知下一棒，或在需要人工介入時透過 Telegram 提醒你。[^handoff-scripts]
 
 - **單機範圍**：交件單與 hook 只存在於本機，預設不 `push`、不開 PR、不寫 GitHub。跨人協作請透過 GitHub PR（`repo-pr`、`change-impl-review`），詳見 [本機開發四階段流程](../workflow/local-development.md)。
-- **系統需求**：`git`、`jq`、Python 3.9 以上（以 `python3` 執行；macOS Command Line Tools 內建的 3.9.6 即可，`handoff-doctor` 會檢查），以及所用宿主的 CLI（`xirp` 預設、`herdr` 或 `herdr-app` + `hc`；Pi 角色另需 `pi` CLI）。支援 Claude Code、Codex 與 Pi。
+- **系統需求**：`git`、`jq`、Python 3.9 以上（macOS Command Line Tools 的 Python 3.9.6 即可），以及所用的宿主 CLI。支援 Claude Code、Codex、Pi（`pi`）與 Antigravity CLI（`agy`）。Antigravity 角色只能用 `herdr` 或 `herdr-app` + `hc`。其他角色也可用預設的 `xirp`。
 - **流程圖稿**：[啟動流程圖（SVG）](diagrams/agent-handoff-start.svg) · [交接迴圈圖（SVG）](diagrams/agent-handoff-loop.svg) · [收尾清理圖（SVG）](diagrams/agent-handoff-cleanup.svg) · [Runtime 分層圖（SVG）](diagrams/agent-handoff-runtime.svg)
 
 ---
@@ -28,7 +28,7 @@ sources:
 | 文件 | 說明內容 |
 |---|---|
 | [架構與運作原理](architecture.md) | 三軸架構（Host × Harness × Model）、Stop hook 派送流程與 Telegram 通知整合 |
-| [目錄結構與 `roles.yaml` 設定](configure.md) | `.agent-handoff/` 目錄說明、`roles.yaml` 欄位與佔位符、舊版設定升級與 Pi 角色檢查 |
+| [目錄結構與 `roles.yaml` 設定](configure.md) | `.agent-handoff/` 目錄、角色欄位與佔位符、舊版設定升級、Pi 與 Antigravity 角色 |
 | [Session Hosts 與疑難排解](hosts.md) | `xirp` / `herdr` / `herdr-app` 詳細行為、`handoff-finish` 受阻恢復表與常見問題排除 |
 | [`agent-handoff` Skill 參考](../skills/agent-handoff.md) | Agent 端如何透過 `handoff-write` 寫入交件單與 YAML 欄位規格[^handoff-skill] |
 
@@ -46,6 +46,7 @@ bash scripts/skills/install.sh --target /path/to/repo # 2. 每個專案執行一
 1. **本機 Runtime** (`scripts/handoff/install.sh`)：
    - 安裝 `handoff-start`、`handoff-role`、`handoff-finish`、`handoff-cleanup`、`handoff-doctor` 至 `~/.local/bin`，以及 `handoff-route` 至 `~/.config/wk-workflow/handoff/`。
    - 註冊 Stop hook 至 Claude Code（`~/.claude/settings.json`）與 Codex（`~/.codex/hooks.json`，名稱為 `Agent 交接派送`；請開啟新 Codex Session 至 `/hooks` 信任並啟用）。
+   - 註冊 Antigravity Stop hook 至 `~/.gemini/config/hooks.json`。安裝後開啟新的 `agy` Session，讓它載入 hook。
    - 安裝 Pi trigger（`~/.pi/agent/extensions/wk-handoff.ts`）；已開啟的 Pi 請執行 `/reload`，並於主 worktree 執行一次 `/trust`。
    - 若缺少 `~/.codex/handoff-net.config.toml`，會自動建立（供需要連網的 Codex 收尾角色使用）。
 2. **專案 Skill** (`scripts/skills/install.sh`)：

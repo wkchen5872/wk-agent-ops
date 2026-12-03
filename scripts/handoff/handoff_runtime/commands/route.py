@@ -1,4 +1,4 @@
-"""handoff-route: the Stop hook of the agent handoff loop (Claude Code and Codex; Pi through pi/wk-handoff.ts).
+"""handoff-route: the Stop hook of the agent handoff loop (Claude Code, Codex and Antigravity; Pi through pi/wk-handoff.ts).
 
 Reads the newest unprocessed handoff record in each loop of the stopping agent's worktree and routes it: route.decide
 picks the next step, which goes to the next agent through its host or to the user, then the user is told what happened.
@@ -38,6 +38,13 @@ class Outcome:
     verdict: str = ""
     next: str = ""
     detail: str = ""
+
+
+@dataclass(frozen=True)
+class Stop:
+    session_id: str = ""
+    conversation_id: str = ""
+    model_name: str = ""
 
 
 def _lines(path: str) -> List[str]:
@@ -306,7 +313,7 @@ def agent_label(sess_json: str) -> str:
     return "\n".join(out).rstrip("\n")
 
 
-def route_dir(d: str, root: str, manual: bool, native: str) -> None:
+def route_dir(d: str, root: str, manual: bool, stop: Stop) -> None:
     loop_path = d + "/loop.yaml"
     rec = worktree.newest_in(d)
     if rec is None:
@@ -316,6 +323,24 @@ def route_dir(d: str, root: str, manual: bool, native: str) -> None:
         return
     loop_kv = kvfile.load(loop_path)
     loop, r = Loop.from_kv(loop_kv), Record.from_kv(kvfile.load(rec))
+    env = os.environ.get
+    herdr, happ = env("HERDR_ENV", "") == "1", env("HC_TERMINAL_ID", "")
+    pane = env("HERDR_PANE_ID", "")
+    frm = loop_key_of(r.role)
+    role = Role.of_key(frm) if frm else None
+    template = loop.templates[role] if role else None
+    # A manual run or retry may come from someone other than the author.
+    attributed = not manual and base not in _lines(d + "/.notified")
+    if attributed and role is not None and template is not None:
+        h = harness.HARNESSES.get(template.harness)
+        if h and h.waits_until_idle:
+            session = loop.roles[role]
+            stopping = pane if template.host == "herdr" and herdr else happ if template.host == "herdr-app" else ""
+            if not stopping or stopping != session.session:
+                return
+            if session.native_session and stop.conversation_id != session.native_session:
+                return
+
     change = loop.change
     dec = route.decide(base, r, loop, Facts(root, git.head(root), git.clean(root), harness.record_check(loop_path, rec)))
     if dec.step is Step.TO_REVIEWER:
@@ -332,28 +357,24 @@ def route_dir(d: str, root: str, manual: bool, native: str) -> None:
     if o is None:
         return
 
-    env = os.environ.get
-    herdr, happ = env("HERDR_ENV", "") == "1", env("HC_TERMINAL_ID", "")
     # One Xirp query serves the routing log and the agent label. Inside a herdr pane CHIRP_SESSION_ID is inherited from
     # the shell that started herdr, never this agent's (design D7).
     xsid = "" if herdr or happ else env("CHIRP_SESSION_ID", "")
-    # Only an agent's own stop on a first attempt identifies the stopping session. A manual run or a retry may be
-    # triggered by someone else, so its environment never names the stopping session.
-    attributed = not manual and base not in _lines(d + "/.notified")
     sess_json = (xirp.session_json(xsid) if attributed else "") or "{}"
     model = _model(sess_json)
-    # herdr and the Herdr app do not report the model: the log shows the role template's, marked as such (design D8).
-    frm = loop_key_of(r.role)
-    if frm and _host(loop_path, frm).startswith("herdr"):
-        model = loop_kv.value(Role.of_key(frm).template_section + ".model") + "(template)"
+    if template and template.host.startswith("herdr"):
+        model = template.model + "(template)"
     # A Pi record names its own agent (written by handoff-write from the Pi runtime).
     label = harness.record_label(rec)
     if label is not None:
         rk = kvfile.load(rec)
         model = "%s/%s" % (rk.value("agent.provider"), rk.value("agent.model"))
+    if attributed and stop.model_name:
+        model = stop.model_name
+    native = (stop.session_id or stop.conversation_id) if attributed else ""
     # The stopping session's identifiers, each in its own namespace: Xirp's, herdr's pane or the Herdr app's terminal,
     # and the native session ID from the hook input (codex-herdr-r03/F-01; herdr-app design D9).
-    pane = env("HERDR_PANE_ID", "") or "unknown"
+    pane = pane or "unknown"
     who = "session=" + (xsid or "unknown")
     if herdr:
         who = "session=herdr:%s native=%s" % (pane, native or "unknown")
@@ -378,7 +399,7 @@ def route_dir(d: str, root: str, manual: bool, native: str) -> None:
         _append(d + "/.routed", base)
 
 
-def run(cwd: str, manual: bool, native: str) -> None:
+def run(cwd: str, manual: bool, stop: Stop) -> None:
     """Route every loop of the worktree that holds cwd. manual: a --foreground run, whose notices name no agent."""
     root = git.toplevel(cwd)
     if root is None:
@@ -386,14 +407,17 @@ def run(cwd: str, manual: bool, native: str) -> None:
     for d in sorted(glob.glob(glob.escape(root) + "/.agent-handoff/*/")):
         d = d.rstrip("/")
         if os.path.isfile(d + "/loop.yaml"):
-            route_dir(d, root, manual, native)
+            route_dir(d, root, manual, stop)
 
 
 def main(args: List[str]) -> int:
-    """handoff-route [--foreground]: the hook payload on stdin names the worktree (cwd) and the native session
-    (session_id); without a cwd, CLAUDE_PROJECT_DIR, then PWD, names the worktree (design D9)."""
+    """handoff-route [--foreground]: read the Stop payload on stdin; fall back to project env for cwd."""
     payload = sys.stdin.buffer.read().decode("utf-8", "surrogateescape")
+    values, _ = json_values(payload)
+    if any(isinstance(v, dict) and "fullyIdle" in v and v["fullyIdle"] is not True for v in values):
+        return 0
     cwd = (raw_field(payload, "cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or os.environ.get("PWD")
            or os.getcwd())
-    run(cwd, args[:1] == ["--foreground"], raw_field(payload, "session_id"))
+    run(cwd, args[:1] == ["--foreground"],
+        Stop(raw_field(payload, "session_id"), raw_field(payload, "conversationId"), raw_field(payload, "modelName")))
     return 0

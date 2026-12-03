@@ -33,7 +33,7 @@
 
 **Goals:**
 - Antigravity 角色在 `herdr`、`herdr-app` 上與 Claude／Codex 角色走同一條路：開啟、傳訊、Stop hook 派送、cleanup。
-- 不改動 host 模組的開啟與傳訊流程，也不改動 bash shim。
+- 沿用 host 模組的開啟與傳訊流程及 bash shim。產生命令列時傳入該角色的 worktree 路徑，供 harness 設定單次信任。
 
 **Non-Goals:**
 - 不在 agy 的 Stop hook 回傳任何決定（例如 `{"decision": "block"}`），handoff 不影響 agent 是否結束回合。
@@ -51,9 +51,13 @@ harness 名稱與執行檔同名，和 `claude`、`codex`、`pi` 的慣例一致
 
 ### D2：啟動命令與範本規則
 
-`argv` 為 `["agy", "--model", <model>, "--effort", <effort>]`，與 `claude` 相同，不使用 `-i`：第一則 prompt 一律由 host 送出
-（herdr 是另一則訊息，herdr-app 是 `--task`），與其他 harness 一致。`effort` 原樣傳給 agy，不在 handoff 端列舉合法值；
-值不合法時 agy 自己會拒絕啟動，這和 Claude、Codex 目前的做法相同。
+啟動以 `agy --model <model> --effort <effort>` 帶入角色設定。`effort` 原樣傳給 agy，由 agy 驗證。
+兩個宿主皆以 `--settings '{"trustedWorkspaces":["<worktree 實際絕對路徑>"]}'` 只在此次 Session 信任該角色的工作目錄。
+這個設定不寫入 Antigravity 的全域設定，也不調整工具的權限與沙箱模式。
+
+herdr 先啟動再傳訊。Herdr app 0.1.18（herdr-core 0.1.23）會把 `--task` 當作最後一個位置參數傳給 agy。
+agy 1.5.22 拒絕沒有旗標的位置參數，因此只在 Herdr app 的命令列尾端加入 `-i` 來接收初始提示，由宿主提供 `--task` 原文。
+兩項 CLI 用法已在隔離 Session 驗證，包含首次啟動未曾信任的工作目錄。
 
 `Agy.check_template` 在基底規則之外，於 `host` 為 `xirp` 時拋出 `HandoffError`（Xirp 無法啟動 agy）。
 因為 `RoleTemplate.host` 已經套用「角色 → 頂層 → `xirp`」的預設，沒寫 host 的範本也會被擋下。

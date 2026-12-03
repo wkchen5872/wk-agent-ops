@@ -6,6 +6,7 @@ and the assertions are the original ones. The names are unchanged.
 import contextlib
 import errno
 import fnmatch
+import io
 import json
 import os
 import subprocess
@@ -75,6 +76,123 @@ def replace_failing(target):
     return mock.patch("os.replace", fake), hits
 
 
+class StopPayloadTest(unittest.TestCase):
+    def setUp(self):
+        self.fx = Fixture()
+        self.addCleanup(self.fx.close)
+        self.root = self.fx.bash('ld="$tmp/loop"; new_loop "$ld"; commit_in "$ld" impl; '
+                                 'hw "$ld" --role implement --status done --head HEAD; out LD "$ld"')["LD"]
+        self.directory = self.root + "/.agent-handoff/add-export"
+        self.loop_path = self.directory + "/loop.yaml"
+        self.deliver = self.enter_patch("to_reviewer", return_value=route.Outcome("review:sent", "delivered"))
+        self.notify = self.enter_patch("notify")
+
+    def enter_patch(self, name, **kwargs):
+        patch = mock.patch.object(route, name, **kwargs)
+        self.addCleanup(patch.stop)
+        return patch.start()
+
+    def template(self, host, harness="agy", native=""):
+        for key, value in {
+            "implement_template.host": host, "implement_template.harness": harness,
+            "implement_template.model": "configured-model", "implementer.session": "t1",
+            "implementer.native_session": native,
+        }.items():
+            kvfile.write_key(self.loop_path, key, value)
+
+    def stop(self, payload, env=None, manual=False):
+        data = json.dumps(dict(cwd=self.root, **payload)).encode()
+        with entry_point(self.fx.tmp, dict({"HERDR_ENV": "", "HERDR_PANE_ID": "", "CHIRP_SESSION_ID": ""}, **(env or {}))):
+            with mock.patch.object(route.sys, "stdin", mock.Mock(buffer=io.BytesIO(data))):
+                self.assertEqual(route.main(["--foreground"] if manual else []), 0)
+
+    def read(self, name):
+        return self.fx.read(os.path.join(self.directory, name))
+
+    def assert_unprocessed(self):
+        self.deliver.assert_not_called()
+        self.notify.assert_not_called()
+        for name in (".routed", ".notified", "routing.log"):
+            self.assertFalse(os.path.exists(os.path.join(self.directory, name)), name)
+
+    def test_non_idle_stop_is_ignored_before_reading_records(self):
+        """only JSON true is fully idle when the field is present"""
+        with mock.patch.object(route.worktree, "newest_in", wraps=route.worktree.newest_in) as newest:
+            for value in (False, None, 1, "true"):
+                self.stop({"fullyIdle": value})
+            newest.assert_not_called()
+        self.assert_unprocessed()
+        self.stop({"fullyIdle": True})
+        self.stop({"fullyIdle": True})
+        self.deliver.assert_called_once()
+        self.assertEqual(self.read(".routed"), "01-implement.yaml\n")
+
+    def test_only_the_author_routes_the_first_stop(self):
+        """an idle peer in the same worktree cannot route the Antigravity author's record"""
+        for host, author, peer in (
+            ("herdr", {"HERDR_ENV": "1", "HERDR_PANE_ID": "t1"}, {"HERDR_ENV": "1", "HERDR_PANE_ID": "t2"}),
+            ("herdr-app", {"HC_TERMINAL_ID": "t1"}, {"HC_TERMINAL_ID": "t2"}),
+        ):
+            with self.subTest("only the author routes in %s" % host):
+                self.template(host)
+                payload = {"fullyIdle": True, "conversationId": "c-1", "modelName": "actual-model"}
+                self.stop(dict(payload, fullyIdle=False), author)
+                self.stop(dict(payload, conversationId="c-2", modelName="peer-model"), peer)
+                self.stop(payload)
+                self.assert_unprocessed()
+                self.stop(payload, author)
+                self.stop(payload, author)
+                self.deliver.assert_called_once()
+                self.assertEqual(self.read(".routed"), "01-implement.yaml\n")
+                self.assertIn("session=%s:t1 native=c-1 model=actual-model\n" % host, self.read("routing.log"))
+                self.assertEqual(self.notify.call_args.args[0]["session_id"], "c-1")
+                for name in (".routed", "routing.log"):
+                    os.remove(os.path.join(self.directory, name))
+                self.deliver.reset_mock()
+                self.notify.reset_mock()
+
+    def test_pane_requires_the_recorded_conversation(self):
+        """a recorded native session must match even when the author's pane matches"""
+        self.template("herdr", native="c-1")
+        pane = {"HERDR_ENV": "1", "HERDR_PANE_ID": "t1"}
+        self.stop({"fullyIdle": True, "conversationId": "c-2"}, pane)
+        self.stop({"fullyIdle": True, "session_id": "c-1"}, pane)
+        self.stop({"fullyIdle": True, "conversationId": "c-1"}, {"HERDR_PANE_ID": "t1"})
+        self.assert_unprocessed()
+        self.stop({"fullyIdle": True, "conversationId": "c-1", "session_id": "existing-native"}, pane)
+        self.deliver.assert_called_once()
+        self.assertIn("native=existing-native model=configured-model(template)", self.read("routing.log"))
+
+    def test_retry_ignores_stop_attribution(self):
+        """a peer Stop can retry a failed delivery without attributing it to the peer"""
+        self.template("herdr-app")
+        self.deliver.side_effect = [route.Outcome("review:failed", "retry"), route.Outcome("review:sent", "delivered")]
+        self.stop({"fullyIdle": True, "conversationId": "c-1", "modelName": "author-model"}, {"HC_TERMINAL_ID": "t1"})
+        self.assertEqual(self.read(".notified"), "01-implement.yaml\n")
+        self.assertEqual(self.read(".routed"), "")
+        self.stop({"fullyIdle": True, "conversationId": "c-2", "modelName": "peer-model"}, {"HC_TERMINAL_ID": "t2"})
+        self.assertEqual(self.read(".routed"), "01-implement.yaml\n")
+        self.assertIn("session=unknown trigger=herdr-app:t2 model=configured-model(template)", self.read("routing.log"))
+        self.assertNotIn("peer-model", self.read("routing.log"))
+        self.assertEqual(self.notify.call_args.args[0]["session_id"], "")
+
+    def test_foreground_ignores_stop_attribution(self):
+        """a foreground run can route without the author or its recorded conversation"""
+        self.template("herdr", native="c-1")
+        self.stop({"fullyIdle": True, "conversationId": "c-2", "modelName": "peer-model"}, manual=True)
+        self.deliver.assert_called_once()
+        self.assertIn("session=unknown model=configured-model(template)", self.read("routing.log"))
+        self.assertNotIn("peer-model", self.read("routing.log"))
+        self.assertEqual(self.notify.call_args.args[0]["session_id"], "")
+
+    def test_claude_stop_still_routes_from_another_pane(self):
+        """normal Claude Stop input still routes and uses the herdr template model"""
+        self.template("herdr", harness="claude")
+        self.stop({"session_id": "claude-session"}, {"HERDR_ENV": "1", "HERDR_PANE_ID": "t2"})
+        self.deliver.assert_called_once()
+        self.assertIn("session=herdr:t2 native=claude-session model=configured-model(template)", self.read("routing.log"))
+
+
 class RouteWriteFailureTest(unittest.TestCase):
     def setUp(self):
         self.fx = Fixture()
@@ -87,7 +205,7 @@ class RouteWriteFailureTest(unittest.TestCase):
         with entry_point(v["LD"], env), contextlib.ExitStack() as stack:
             for p in patches:
                 stack.enter_context(p)
-            return run_main("route", lambda args: route.run(v["LD"], False, "") or 0, [])
+            return run_main("route", lambda args: route.run(v["LD"], False, route.Stop()) or 0, [])
 
     def created(self, v):
         return self.fx.read(v["STATE"] + "/count").strip() or "0"

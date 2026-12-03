@@ -52,7 +52,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
     "$(role_block implement pi gpt-6.2-sol ultra provider=openai-codex billing=subscription)" "$CX_REV" "$CX_FIN"
   refuse_case "a Codex template that sets billing is refused" "billing" \
     "$CX_IMPL" "$(role_block review codex gpt-6.1-sol high worktree=shared billing=api)" "$CX_FIN"
-  refuse_case "a gemini harness is refused and names claude, codex and pi" "claude, codex or pi" \
+  refuse_case "a gemini harness is refused and names claude, codex, pi and agy" "claude, codex, pi, agy" \
     "$(role_block implement gemini gemini-3 high)" "$CX_REV" "$CX_FIN"
   refuse_case "a Pi model with a provider/ prefix is refused" "provider/" \
     "$(role_block implement pi openai-codex/gpt-6.2-sol high provider=openai-codex billing=subscription)" "$CX_REV" "$CX_FIN"

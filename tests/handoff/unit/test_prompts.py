@@ -119,6 +119,17 @@ class OverrideTest(unittest.TestCase):
                 with open(f) as fh:
                     self.assertEqual(fh.read(), want)
 
+    def test_antigravity_review_override(self):
+        """a Codex reviewer overridden to Antigravity uses the new name and skill call"""
+        path = os.path.join(self.dir, "roles.yaml")
+        with open(path, "w") as f:
+            f.write('host: herdr-app\nreview:\n  harness: codex\n  model: m\n  effort: e\n'
+                    '  name: "codex - review - {change}"\n  prompt: "$change-impl-review {change}"\n')
+        prompts.apply_override(path, "review", "agy:gemini-4-neon-high:high")
+        template = kvfile.load(path)
+        self.assertEqual(template.value("review.name"), "agy - review - {change}")
+        self.assertEqual(template.value("review.prompt"), "/change-impl-review {change}")
+
 
 class ImportTest(unittest.TestCase):
     def test_imports(self):

@@ -20,7 +20,7 @@ if [[ "$1 ${2:-}" == "status server" ]]; then
   else jq -nc --arg s "$sess" '{status:"running", running:true, version:"0.9.5", session:$s}'; fi; exit 0
 fi
 if [[ "$1 ${2:-}" == "integration status" ]]; then
-  for k in pi claude codex; do [[ -e "$S/no-integration-$k" ]] && echo "$k: not installed (x)" || echo "$k: current (v1) (x)"; done; exit 0
+  for k in pi claude codex antigravity-cli; do [[ -e "$S/no-integration-$k" ]] && echo "$k: not installed (x)" || echo "$k: current (v1) (x)"; done; exit 0
 fi
 [[ -e "$S/server-down" ]] && err server_not_running
 ws_json() { jq -nc --arg w "$1" --arg l "$2" --arg p "$3" '{workspace_id:$w, label:$l, worktree:{checkout_path:$p}}'; }

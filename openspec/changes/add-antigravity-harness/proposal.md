@@ -8,8 +8,9 @@ agent 停下時也不會觸發 `handoff-route`。
 
 ## What Changes
 
-- 新增 harness `agy`（Antigravity CLI）：`roles.yaml` 的角色範本可以寫 `harness: agy`，以 `agy --model <model> --effort <effort>`
-  啟動，`--impl`／`--review` override 也接受 `agy:<model>:<effort>`。harness 名稱與執行檔同名，和 `claude`、`codex`、`pi` 一致。
+- 新增 harness `agy`（Antigravity CLI）：`roles.yaml` 的角色可指定 `harness: agy`，並以明確的模型與 effort 啟動。
+  `--impl`／`--review` override 接受 `agy:<model>:<effort>`。角色只在啟動的 Session 內信任自己的 worktree，
+  Herdr app 以 `-i` 接收宿主提供的首則提示。
 - Antigravity 角色只能開在 `herdr` 或 `herdr-app` host。範本寫 `xirp`（包含未設定 host 而使用預設值）時，範本檢查失敗，
   不開任何 session，因為 Xirp 無法啟動 Antigravity。
 - 觸發：installer 把 `handoff-route` 登記為 Antigravity 的 Stop hook（`~/.gemini/config/hooks.json`，具名群組），可重複執行。

@@ -5,11 +5,11 @@ Lets a handoff loop role run on the Antigravity CLI (`agy`): which role template
 ## ADDED Requirements
 
 ### Requirement: An Antigravity role template is accepted
-A role template SHALL accept `harness: agy` with `model` and `effort`, and the `--impl` and `--review` overrides SHALL accept `agy:<model>:<effort>`. The role SHALL start as `agy --model <model> --effort <effort>`, receive its first prompt from its host as other harnesses do, and call skills as `/<skill>`. `provider`, `billing`, and `profile` SHALL be refused as for Claude Code.
+A role template SHALL accept `harness: agy` with `model` and `effort`, and the `--impl` and `--review` overrides SHALL accept `agy:<model>:<effort>`. The role SHALL start with `agy --model <model> --effort <effort>` and call skills as `/<skill>`. For Herdr app, the command SHALL end in `-i` so the CLI receives the host's first task as an interactive prompt. For herdr, the host SHALL send the first prompt after launch. `provider`, `billing`, and `profile` SHALL be refused as for Claude Code.
 
 #### Scenario: Antigravity reviewer from the roles file
 - **WHEN** the review template sets `harness: agy`, `model: gemini-4-neon-high`, `effort: high`, and `host: herdr-app`
-- **THEN** `handoff-doctor` reports the review role as `ok` and the reviewer opens running `agy --model gemini-4-neon-high --effort high`
+- **THEN** `handoff-doctor` reports the review role as `ok` and the reviewer opens with model `gemini-4-neon-high`, effort `high`, and the first task supplied to `-i`
 
 #### Scenario: Antigravity override
 - **WHEN** a loop starts with `--review agy:gemini-4-neon-high:high`
@@ -18,6 +18,13 @@ A role template SHALL accept `harness: agy` with `model` and `effort`, and the `
 #### Scenario: Pi-only field on an Antigravity template
 - **WHEN** an Antigravity template sets `provider`
 - **THEN** the template check fails naming that field, and no session opens
+
+### Requirement: Antigravity trusts only the role worktree for this launch
+When launching an Antigravity role, the harness SHALL provide the role worktree's real absolute path as the sole entry in the CLI's session-local `trustedWorkspaces` list. It MUST NOT change the persistent Antigravity settings or tool permissions.
+
+#### Scenario: A new linked worktree has never been trusted
+- **WHEN** the loop opens an Antigravity role in a newly created worktree
+- **THEN** the role starts without a workspace trust prompt for that worktree, and the persistent trust list keeps its original values
 
 ### Requirement: An Antigravity role runs only on a herdr host
 An Antigravity role SHALL open only on the `herdr` or `herdr-app` host. When the role's effective host is `xirp`, including the default when no host is set, the template check SHALL fail with a message naming the role and the hosts it can use, and `handoff-start`, `handoff-role`, and `handoff-finish` SHALL open no session.
