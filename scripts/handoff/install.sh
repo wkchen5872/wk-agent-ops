@@ -59,9 +59,18 @@ _register_settings_hook "$HOME/.claude/settings.json" "Stop" "" "$HOOK_CMD"
 _register_settings_hook "$HOME/.codex/hooks.json" "Stop" "" "$HOOK_CMD" "Agent 交接派送"
 
 AGY_HOOKS="$HOME/.gemini/config/hooks.json"
+agy_target="$AGY_HOOKS"
+if [[ -L "$AGY_HOOKS" ]]; then
+  if ! agy_target="$(command -p readlink -f -n -- "$AGY_HOOKS" 2>/dev/null && printf '.')" ||
+     [[ ! -f "${agy_target%.}" ]]; then
+    echo "Cannot resolve Antigravity hook symlink $AGY_HOOKS to an existing file" >&2
+    exit 1
+  fi
+  agy_target="${agy_target%.}"
+fi
 agy_hooks='{}'
-if [[ -e "$AGY_HOOKS" || -L "$AGY_HOOKS" ]]; then
-  agy_hooks="$(cat "$AGY_HOOKS")"
+if [[ -e "$agy_target" ]]; then
+  agy_hooks="$(cat "$agy_target")"
 fi
 # Empty output means the file already has a registration, even under a different group name.
 agy_updated="$(jq -s --arg cmd "$HOOK_CMD" '
@@ -77,11 +86,11 @@ agy_updated="$(jq -s --arg cmd "$HOOK_CMD" '
 if [[ -z "$agy_updated" ]]; then
   echo "  ✓ Antigravity Stop hook 已登記，未變更"
 else
-  mkdir -p "$(dirname "$AGY_HOOKS")"
-  agy_tmp="$(mktemp "$AGY_HOOKS.XXXXXX")"
+  mkdir -p "$(dirname "$agy_target")"
+  agy_tmp="$(mktemp "$agy_target.XXXXXX")"
   trap 'rm -f "$agy_tmp"' EXIT
   printf '%s\n' "$agy_updated" > "$agy_tmp"
-  mv "$agy_tmp" "$AGY_HOOKS"
+  mv "$agy_tmp" "$agy_target"
   trap - EXIT
   echo "  ✓ 已登記 Antigravity Stop hook（群組 agent-handoff）"
 fi

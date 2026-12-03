@@ -171,4 +171,31 @@ JSON
     check "installer rejects malformed Antigravity group or Stop list without modifying it" || printf '       %s\n' "$out"
   done
 
+  agy_link='../../dotfiles/hooks.json'
+  agy_target="$ah/dotfiles/hooks.json"
+  mkdir -p "$(dirname "$agy_target")"
+  printf '%s\n' "$before" > "$agy_target"
+  rm "$af"
+  ln -s "$agy_link" "$af"
+  agy_expected="$(jq -S --arg c "$acmd" '
+    .["agent-handoff"].Stop += [{type:"command",command:$c,timeout:10}]
+  ' <<<"$before")"
+  out="$(agy_install)"; rc=$?
+  [[ "$rc" == 0 && -L "$af" && "$(readlink "$af")" == "$agy_link" &&
+     "$(jq -S . "$agy_target")" == "$agy_expected" && "$(agy_count)" == 1 ]] && grep -qF "$ain" <<<"$out"
+  check "installer keeps a relative Antigravity hooks symlink and appends only to the target" ||
+    { ls -ld "$af"; printf '       %s\n' "$out"; }
+  cp "$agy_target" "$tmp/agy-linked-installed.json"
+  out="$(agy_install)"; rc=$?
+  [[ "$rc" == 0 && -L "$af" && "$(readlink "$af")" == "$agy_link" && "$(agy_count)" == 1 ]] &&
+    cmp -s "$agy_target" "$tmp/agy-linked-installed.json" && grep -qF "$akeep" <<<"$out"
+  check "reinstall leaves the Antigravity symlink and its registered target unchanged"
+
+  rm "$af"
+  ln -s '../../dotfiles/missing.json' "$af"
+  out="$(agy_install)"; rc=$?
+  [[ "$rc" != 0 && -L "$af" && "$(readlink "$af")" == '../../dotfiles/missing.json' &&
+     ! -e "$ah/dotfiles/missing.json" ]] && grep -qF 'Cannot resolve Antigravity hook symlink' <<<"$out"
+  check "installer reports an unresolved Antigravity hook symlink and leaves it in place"
+
 finish_section hookinstall

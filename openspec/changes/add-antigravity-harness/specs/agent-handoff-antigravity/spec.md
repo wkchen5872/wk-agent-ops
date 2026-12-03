@@ -117,3 +117,11 @@ When no `Stop` handler in `~/.gemini/config/hooks.json` runs `handoff-route`, th
 - **WHEN** a group named `agent-handoff` already has a `Stop` handler running `my-check.sh` and a `PreInvocation` handler, none runs `handoff-route`, and the installer runs twice
 - **THEN** the group keeps both original handlers and gains exactly one Stop handler that runs `handoff-route`; the second run leaves the file unchanged
 
+#### Scenario: Hooks file is a relative symlink
+- **WHEN** `hooks.json` is a relative symlink to an existing settings file with no handoff registration and the installer runs twice
+- **THEN** the first run preserves the symlink and appends one handler to its target while preserving other hook values, and the second run leaves both unchanged
+
+#### Scenario: Hook symlink has no existing file target
+- **WHEN** the installer cannot resolve a `hooks.json` symlink to an existing regular file
+- **THEN** it reports the failure, exits non-zero, and preserves the symlink
+

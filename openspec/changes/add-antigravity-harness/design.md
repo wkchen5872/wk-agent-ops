@@ -80,6 +80,9 @@ override 格式加入 `agy:<model>:<effort>`，與 `claude`、`codex` 同一條�
   其他事件（例如 `PreInvocation`）都保留。`agent-handoff` 的值或它的 `Stop` 不是預期的物件／陣列時，在寫檔前停止，印出原因並以非零結束，
   不改動檔案。`jq` 會重寫整份檔案，所以其他群組只保證 JSON 值不變（以 `jq -S .` 比對），不保證原本的排版。
 
+若 `hooks.json` 是 symlink，installer 先解析實際目標，再於目標旁寫入暫存檔並取代目標檔，保留原 symlink。
+無法解析至現有一般檔案時，回報錯誤並停止，保留原連結。
+
 完成後提示：之前開的 agy session 不會派送（S-01）。
 
 三種初始狀態的結果（與 spec「Registering the Antigravity hook keeps other hook groups」一致）：
@@ -205,6 +208,8 @@ agy 回合結束
   `modelName` 確認實際使用的模型。
 - [使用者在 `~/.gemini/config/hooks.json` 另有 Stop hook 回傳 `{"decision": "block"}`] → agent 會繼續工作，之後的 Stop 才派送；
   與 Claude／Codex 的其他 Stop hook 互動方式相同，不另外處理。
+- 保留多筆 Stop 登記時，重疊的 Stop 可能重複派送同一張交件單。這是[既有已知缺口](../archive/2026-12-03-port-handoff-runtime-to-python/proposal.md)。
+  依使用者於 2026-12-03 的決定，本 change 不處理（`codex-add-antigravity-harness-r01/F-01`）。
 
 ## Migration Plan
 
@@ -217,12 +222,21 @@ rollback：`git revert` 後重跑 `install.sh`。`~/.gemini/config/hooks.json` �
   handler 與其他事件因此都保留。指令（`--arg c` 用雙引號，讓 shell 展開 `$HOME`，得到與安裝時相同的絕對路徑）：
 
   ```sh
-  f="$HOME/.gemini/config/hooks.json"
-  jq --arg c "bash \"$HOME/.config/wk-workflow/handoff/handoff-route\"" '
-    .["agent-handoff"].Stop |= map(select(.command != $c))
-    | if .["agent-handoff"].Stop == [] then del(.["agent-handoff"].Stop) else . end
-    | if .["agent-handoff"] == {} then del(.["agent-handoff"]) else . end
-  ' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+  (
+    f="$HOME/.gemini/config/hooks.json"
+    if [ -L "$f" ]; then
+      f="$(command -p readlink -f -n -- "$f" && printf '.')" || exit 1
+      f="${f%.}"
+    fi
+    [ -f "$f" ] || exit 1
+    tmp="$(mktemp "$f.XXXXXX")" || exit 1
+    trap 'rm -f "$tmp"' EXIT
+    jq --arg c "bash \"$HOME/.config/wk-workflow/handoff/handoff-route\"" '
+      .["agent-handoff"].Stop |= map(select(.command != $c))
+      | if .["agent-handoff"].Stop == [] then del(.["agent-handoff"].Stop) else . end
+      | if .["agent-handoff"] == {} then del(.["agent-handoff"]) else . end
+    ' "$f" > "$tmp" && mv "$tmp" "$f"
+  )
   ```
 
 - 輸出「已登記，未變更」：installer 沒有寫入任何東西，`hooks.json` 不需處理。安裝前就有的群組與 handler 都保留。

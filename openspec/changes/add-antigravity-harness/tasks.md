@@ -29,6 +29,9 @@
     寫入的 command 等於 `install.sh` 的 `HOOK_CMD`（`$HOME` 已展開成絕對路徑，不含字面 `$HOME`）；
     `agent-handoff` 不是物件 → 非零結束、檔案逐位元組不變；
     每次執行的輸出符合 design D3 的表格（新增時一種訊息，其他情況「已登記，未變更」）。
+  - `codex-add-antigravity-harness-r01/F-02`：`bash tests/test_agent_handoff.sh hookinstall` 在受審版 exit 1，原相對 symlink 被換成一般檔案。
+    修正後 exit 0，連結與既有群組保留，目標只新增一筆登記，重跑逐位元組不變，失效連結則回報錯誤且維持原樣。
+    另在隔離 HOME 令目標的 `mv` 回傳 7，確認連結和目標完整且暫存檔已清理。依設計執行 rollback 後，目標 JSON 恢復原值且連結保留。
 - [x] 2.2 `agy` 的 `check_trigger`：任一群組的 `Stop` handler 含 `handoff-route` 為 `ok`，否則 `fail harness` 並提示執行 `scripts/handoff/install.sh`。
   `Harness` 新增 `herdr_integration`（預設為 `name`，`agy` 為 `antigravity-cli`），`hosts/herdr.py` 的 integration 檢查改用它（design D6）。
   - 測試要求：先寫失敗測試：`doctor.sh` 中未登記為 `fail harness`、已登記為 `ok`、`agy --version` 印在 harness 行；
