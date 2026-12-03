@@ -111,33 +111,36 @@ assert_equal() {
   fi
 }
 
-assert_file_contains() {
-  local name="$1"
-  local expected="$2"
-  local file="$3"
-  if grep -Fq "${expected}" "${file}"; then
-    echo "  ✓ PASS: ${name}"
-    PASS_COUNT=$((PASS_COUNT + 1))
-  else
-    echo "  ✗ FAIL: ${name}"
-    echo "    missing text: ${expected}"
-    FAIL_COUNT=$((FAIL_COUNT + 1))
-  fi
+# Setup uses the real interpreter. Its optional venv setup must stay offline.
+SETUP_PYTHON="$(python3 -I -B -c 'import sys; print(sys.executable)')"
+SETUP_BIN="${TEST_TMP_ROOT}/setup-bin"
+mkdir -p "${SETUP_BIN}"
+printf '%s\n' '#!/bin/sh' '[ "$1 $2" = "-m venv" ] && exit 1' \
+  "exec $(printf '%q' "${SETUP_PYTHON}") \"\$@\"" > "${SETUP_BIN}/python3"
+chmod +x "${SETUP_BIN}/python3"
+
+notify_setup() (
+  cd "${FIX_REPO}" || exit 1
+  PATH="${SETUP_BIN}:${PATH}" "${SETUP_PYTHON}" "${SCRIPT_DIR}/setup.py" "$@"
+)
+
+# notify_registry <hook (empty for no argument)> <operation...>
+notify_registry() {
+  "${SETUP_PYTHON}" -I -B -c '
+import sys
+sys.path.insert(0, sys.argv[1])
+from notify_runtime import hosts
+
+hook, *operations = sys.argv[2:]
+for operation in operations:
+    getattr(hosts, operation)(*([hook] if hook else []))
+' "${SCRIPT_DIR}/.." "$@"
 }
 
-assert_file_not_contains() {
-  local name="$1"
-  local unexpected="$2"
-  local file="$3"
-  if ! grep -Fq "${unexpected}" "${file}"; then
-    echo "  ✓ PASS: ${name}"
-    PASS_COUNT=$((PASS_COUNT + 1))
-  else
-    echo "  ✗ FAIL: ${name}"
-    echo "    unexpected text: ${unexpected}"
-    FAIL_COUNT=$((FAIL_COUNT + 1))
-  fi
-}
+# For fixtures that must detect hosts only by their configuration directories.
+NO_HOSTS_BIN="${TEST_TMP_ROOT}/no-hosts-bin"
+mkdir -p "${NO_HOSTS_BIN}"
+ln -s "$(command -v git)" "${NO_HOSTS_BIN}/git"
 
 # ── Tests ─────────────────────────────────────────────────────────────────────
 
@@ -737,10 +740,9 @@ assert_equal "REARM-02: a wait not yet notified never re-arms" "same" "$(rearm_d
 # ── Registry tests (isolated HOME/repository) ──────────────────────────────────
 
 echo ""
-echo "── registry.sh Tests ──"
+echo "── Host registry Tests ──"
 echo ""
 
-REGISTRY="${SCRIPT_DIR}/../lib/registry.sh"
 REGISTRY_HOME="${TEST_TMP_ROOT}/registry-home"
 FAKE_HOOK="${REGISTRY_HOME}/.config/ai-notify/hooks/telegram-notify.sh"
 mkdir -p "$(dirname "${FAKE_HOOK}")" "${REGISTRY_HOME}/.codex" "${REGISTRY_HOME}/.gemini/config" "${REGISTRY_HOME}/.gemini/antigravity-cli"
@@ -766,7 +768,7 @@ jq -n \
     }
   }' > "${REGISTRY_HOME}/.gemini/settings.json"
 
-HOME="${REGISTRY_HOME}" bash -c 'source "$1"; register_hook "$2"; register_hook "$2"' _ "${REGISTRY}" "${FAKE_HOOK}" >/dev/null 2>&1 || true
+HOME="${REGISTRY_HOME}" notify_registry "${FAKE_HOOK}" register_hook register_hook >/dev/null 2>&1 || true
 
 assert_equal \
   "REG-GLOBAL-01: notification-owned legacy Gemini hooks are removed" \
@@ -794,7 +796,7 @@ assert_equal \
   "0 0" \
   "$(jq '[.. | objects | select(has("statusMessage"))] | length' "${REGISTRY_HOME}/.claude/settings.json") $(jq '[.. | objects | select(has("statusMessage"))] | length' "${REGISTRY_HOME}/.gemini/config/hooks.json")"
 
-GLOBAL_STATUS_OUTPUT="$(HOME="${REGISTRY_HOME}" bash -c 'source "$1"; show_hook_status "$2"' _ "${REGISTRY}" "${FAKE_HOOK}" 2>&1 || true)"
+GLOBAL_STATUS_OUTPUT="$(HOME="${REGISTRY_HOME}" notify_registry "${FAKE_HOOK}" show_hook_status 2>&1 || true)"
 if ! printf '%s\n' "${GLOBAL_STATUS_OUTPUT}" | grep -q "Gemini CLI"; then
   echo "  ✓ PASS: REG-GLOBAL-01: active status excludes Gemini CLI"
   PASS_COUNT=$((PASS_COUNT + 1))
@@ -804,7 +806,7 @@ else
   FAIL_COUNT=$((FAIL_COUNT + 1))
 fi
 
-HOME="${REGISTRY_HOME}" bash -c 'source "$1"; unregister_hook "$2"' _ "${REGISTRY}" "${FAKE_HOOK}" >/dev/null 2>&1 || true
+HOME="${REGISTRY_HOME}" notify_registry "${FAKE_HOOK}" unregister_hook >/dev/null 2>&1 || true
 assert_equal \
   "REG-GLOBAL-01: global unregister removes Claude hooks" \
   "0" \
@@ -832,12 +834,12 @@ CONFLICT_HOOK="${CONFLICT_HOME}/.config/ai-notify/hooks/telegram-notify.sh"
 mkdir -p "$(dirname "${CONFLICT_HOOK}")" "${CONFLICT_HOME}/.gemini/antigravity-cli"
 touch "${CONFLICT_HOOK}"
 printf '%s\n' '{"statusLine":{"type":"command","command":"/existing/status.sh"}}' > "${CONFLICT_HOME}/.gemini/antigravity-cli/settings.json"
-HOME="${CONFLICT_HOME}" bash -c 'source "$1"; register_hook "$2"' _ "${REGISTRY}" "${CONFLICT_HOOK}" >/dev/null 2>&1
+HOME="${CONFLICT_HOME}" notify_registry "${CONFLICT_HOOK}" register_hook >/dev/null 2>&1
 assert_equal \
   "REG-GLOBAL-02: existing Antigravity status line survives automatic setup" \
   "/existing/status.sh" \
   "$(jq -r '.statusLine.command' "${CONFLICT_HOME}/.gemini/antigravity-cli/settings.json")"
-CONFLICT_STATUS_OUTPUT="$(HOME="${CONFLICT_HOME}" bash -c 'source "$1"; show_hook_status "$2"' _ "${REGISTRY}" "${CONFLICT_HOOK}" 2>&1 || true)"
+CONFLICT_STATUS_OUTPUT="$(HOME="${CONFLICT_HOME}" notify_registry "${CONFLICT_HOOK}" show_hook_status 2>&1 || true)"
 if printf '%s\n' "${CONFLICT_STATUS_OUTPUT}" | grep -q "Antigravity approval: unavailable"; then
   echo "  ✓ PASS: REG-GLOBAL-02: approval conflict is distinguishable in status"
   PASS_COUNT=$((PASS_COUNT + 1))
@@ -849,7 +851,7 @@ fi
 
 # [REG-CODEX-01] Register twice and preserve unrelated JSON.
 printf '%s\n' '{"unrelated":{"keep":true},"hooks":{"Stop":[{"hooks":[{"type":"command","command":"other-stop"}]}]}}' > "${REGISTRY_HOME}/.codex/hooks.json"
-HOME="${REGISTRY_HOME}" bash -c 'source "$1"; register_hook_codex "$2"; register_hook_codex "$2"' _ "${REGISTRY}" "${FAKE_HOOK}" >/dev/null 2>&1 || true
+HOME="${REGISTRY_HOME}" notify_registry "${FAKE_HOOK}" register_hook_codex register_hook_codex >/dev/null 2>&1 || true
 
 CODEX_STOP_PREFIX="bash \"${FAKE_HOOK}\" codex-stop"
 CODEX_PERMISSION_PREFIX="bash \"${FAKE_HOOK}\" codex-permission"
@@ -859,7 +861,7 @@ assert_equal "REG-CODEX-01: Stop registered once" "1" "${CODEX_STOP_COUNT}"
 assert_equal "REG-CODEX-01: PermissionRequest registered once" "1" "${CODEX_PERMISSION_COUNT}"
 assert_equal "REG-CODEX-01: unrelated JSON preserved" "true" "$(jq -r '.unrelated.keep' "${REGISTRY_HOME}/.codex/hooks.json")"
 
-HOME="${REGISTRY_HOME}" bash -c 'source "$1"; unregister_hook_codex "$2"' _ "${REGISTRY}" "${FAKE_HOOK}" >/dev/null 2>&1 || true
+HOME="${REGISTRY_HOME}" notify_registry "${FAKE_HOOK}" unregister_hook_codex >/dev/null 2>&1 || true
 assert_equal "REG-CODEX-01: owned hooks removed" "0" "$(jq '[.. | objects | .command? // empty | select(contains("'"${FAKE_HOOK}"'"))] | length' "${REGISTRY_HOME}/.codex/hooks.json")"
 assert_equal "REG-CODEX-01: unrelated hook survives unregister" "other-stop" "$(jq -r '.hooks.Stop[0].hooks[0].command' "${REGISTRY_HOME}/.codex/hooks.json")"
 
@@ -876,7 +878,7 @@ NAME_ASYNC="bash \"${NAME_HOOK}\" codex-async-question \"Codex\""
 name_of() { jq -r --arg cmd "$2" "[.hooks.$1[]?.hooks[]? | select(.command == \$cmd) | .statusMessage] | join(\"|\")" "${NAME_FILE}"; }
 count_of() { jq --arg cmd "$2" "[.hooks.$1[]?.hooks[]? | select(.command == \$cmd)] | length" "${NAME_FILE}"; }
 without_names() { jq -S 'walk(if type == "object" then del(.statusMessage) else . end)' "$1"; }
-register_codex_names() { HOME="${NAME_HOME}" bash -c 'source "$1"; register_hook_codex "$2"' _ "${REGISTRY}" "${NAME_HOOK}" >/dev/null 2>&1 || true; }
+register_codex_names() { HOME="${NAME_HOME}" notify_registry "${NAME_HOOK}" register_hook_codex >/dev/null 2>&1 || true; }
 
 printf '%s\n' '{}' > "${NAME_FILE}"
 register_codex_names
@@ -920,17 +922,17 @@ assert_equal "REG-CODEX-NAME: custom-named handler is not duplicated" "1" "$(cou
 
 # [REG-AGY-01] Named Stop hook is idempotent and ownership-scoped.
 printf '%s\n' '{"other-hook":{"Stop":[{"type":"command","command":"other-stop"}]}}' > "${REGISTRY_HOME}/.gemini/config/hooks.json"
-HOME="${REGISTRY_HOME}" bash -c 'source "$1"; register_hook_antigravity "$2"; register_hook_antigravity "$2"' _ "${REGISTRY}" "${FAKE_HOOK}" >/dev/null 2>&1 || true
+HOME="${REGISTRY_HOME}" notify_registry "${FAKE_HOOK}" register_hook_antigravity register_hook_antigravity >/dev/null 2>&1 || true
 assert_equal "REG-AGY-01: named Stop registered once" "1" "$(jq '.["telegram-notify"].Stop | length' "${REGISTRY_HOME}/.gemini/config/hooks.json")"
 assert_equal "REG-AGY-01: unrelated named hook preserved" "other-stop" "$(jq -r '.["other-hook"].Stop[0].command' "${REGISTRY_HOME}/.gemini/config/hooks.json")"
 
-HOME="${REGISTRY_HOME}" bash -c 'source "$1"; unregister_hook_antigravity "$2"' _ "${REGISTRY}" "${FAKE_HOOK}" >/dev/null 2>&1 || true
+HOME="${REGISTRY_HOME}" notify_registry "${FAKE_HOOK}" unregister_hook_antigravity >/dev/null 2>&1 || true
 assert_equal "REG-AGY-01: owned named hook removed" "false" "$(jq 'has("telegram-notify")' "${REGISTRY_HOME}/.gemini/config/hooks.json")"
 assert_equal "REG-AGY-01: unrelated named hook survives unregister" "true" "$(jq 'has("other-hook")' "${REGISTRY_HOME}/.gemini/config/hooks.json")"
 
 # [REG-AGY-02] Status line registration refuses an existing different command.
 printf '%s\n' '{"theme":"dark","statusLine":{"type":"command","command":"/existing/status.sh"}}' > "${REGISTRY_HOME}/.gemini/antigravity-cli/settings.json"
-AGY_CONFLICT_OUTPUT="$(HOME="${REGISTRY_HOME}" bash -c 'source "$1"; register_hook_antigravity_statusline "$2"' _ "${REGISTRY}" "${FAKE_HOOK}" 2>&1 || true)"
+AGY_CONFLICT_OUTPUT="$(HOME="${REGISTRY_HOME}" notify_registry "${FAKE_HOOK}" register_hook_antigravity_statusline 2>&1 || true)"
 assert_equal "REG-AGY-02: existing status line remains unchanged" "/existing/status.sh" "$(jq -r '.statusLine.command' "${REGISTRY_HOME}/.gemini/antigravity-cli/settings.json")"
 if printf '%s' "${AGY_CONFLICT_OUTPUT}" | grep -q "existing statusLine.command"; then
   echo "  ✓ PASS: REG-AGY-02: conflict is reported"
@@ -941,9 +943,9 @@ else
 fi
 
 printf '%s\n' '{"theme":"dark"}' > "${REGISTRY_HOME}/.gemini/antigravity-cli/settings.json"
-HOME="${REGISTRY_HOME}" bash -c 'source "$1"; register_hook_antigravity_statusline "$2"; register_hook_antigravity_statusline "$2"' _ "${REGISTRY}" "${FAKE_HOOK}" >/dev/null 2>&1 || true
+HOME="${REGISTRY_HOME}" notify_registry "${FAKE_HOOK}" register_hook_antigravity_statusline register_hook_antigravity_statusline >/dev/null 2>&1 || true
 assert_equal "REG-AGY-02: owned status line registered" "bash \"${FAKE_HOOK}\" antigravity-statusline \"Antigravity CLI\"" "$(jq -r '.statusLine.command' "${REGISTRY_HOME}/.gemini/antigravity-cli/settings.json")"
-HOME="${REGISTRY_HOME}" bash -c 'source "$1"; unregister_hook_antigravity_statusline "$2"' _ "${REGISTRY}" "${FAKE_HOOK}" >/dev/null 2>&1 || true
+HOME="${REGISTRY_HOME}" notify_registry "${FAKE_HOOK}" unregister_hook_antigravity_statusline >/dev/null 2>&1 || true
 assert_equal "REG-AGY-02: owned status line removed" "false" "$(jq 'has("statusLine")' "${REGISTRY_HOME}/.gemini/antigravity-cli/settings.json")"
 assert_equal "REG-AGY-02: unrelated settings preserved" "dark" "$(jq -r '.theme' "${REGISTRY_HOME}/.gemini/antigravity-cli/settings.json")"
 
@@ -952,7 +954,7 @@ COPILOT_REPO="${TEST_TMP_ROOT}/copilot-repo"
 mkdir -p "${COPILOT_REPO}/.github/hooks"
 git -C "${COPILOT_REPO}" init -q
 printf '%s\n' '{"version":1,"hooks":{"otherEvent":[{"type":"command","bash":"other-command"}]}}' > "${COPILOT_REPO}/.github/hooks/hooks.json"
-bash -c 'cd "$1"; source "$2"; register_hook_copilot "$3"; register_hook_copilot "$3"' _ "${COPILOT_REPO}" "${REGISTRY}" "${FAKE_HOOK}" >/dev/null 2>&1 || true
+(cd "${COPILOT_REPO}" && HOME="${REGISTRY_HOME}" notify_registry "${FAKE_HOOK}" register_hook_copilot register_hook_copilot) >/dev/null 2>&1 || true
 
 COPILOT_SESSION_COUNT="$(jq --arg prefix "bash \"${FAKE_HOOK}\" sessionEnd" '[.hooks.sessionEnd[]? | select(.type == "command" and (.bash | startswith($prefix)))] | length' "${COPILOT_REPO}/.github/hooks/hooks.json")"
 COPILOT_PROMPT_COUNT="$(jq --arg prefix "bash \"${FAKE_HOOK}\" userPromptSubmitted" '[.hooks.userPromptSubmitted[]? | select(.type == "command" and (.bash | startswith($prefix)))] | length' "${COPILOT_REPO}/.github/hooks/hooks.json")"
@@ -960,7 +962,7 @@ assert_equal "REG-COPILOT-01: sessionEnd registered once" "1" "${COPILOT_SESSION
 assert_equal "REG-COPILOT-01: userPromptSubmitted registered once" "1" "${COPILOT_PROMPT_COUNT}"
 assert_equal "REG-COPILOT-01: Copilot handlers get no Codex name field" "0" "$(jq '[.. | objects | select(has("statusMessage"))] | length' "${COPILOT_REPO}/.github/hooks/hooks.json")"
 
-bash -c 'cd "$1"; source "$2"; unregister_hook_copilot "$3"' _ "${COPILOT_REPO}" "${REGISTRY}" "${FAKE_HOOK}" >/dev/null 2>&1 || true
+(cd "${COPILOT_REPO}" && HOME="${REGISTRY_HOME}" notify_registry "${FAKE_HOOK}" unregister_hook_copilot) >/dev/null 2>&1 || true
 assert_equal "REG-COPILOT-01: owned sessionEnd removed" "0" "$(jq '.hooks.sessionEnd // [] | length' "${COPILOT_REPO}/.github/hooks/hooks.json")"
 assert_equal "REG-COPILOT-01: owned userPromptSubmitted removed" "0" "$(jq '.hooks.userPromptSubmitted // [] | length' "${COPILOT_REPO}/.github/hooks/hooks.json")"
 assert_equal "REG-COPILOT-01: unrelated event preserved" "other-command" "$(jq -r '.hooks.otherEvent[0].bash' "${COPILOT_REPO}/.github/hooks/hooks.json")"
@@ -977,7 +979,8 @@ mkdir -p "$(dirname "${STATUS_HOOK}")" "${STATUS_HOME}/.codex" "${STATUS_HOME}/.
 touch "${STATUS_HOOK}"
 printf '%s\n' 'TELEGRAM_ENABLED=true' 'TELEGRAM_BOT_TOKEN="never-print-this-token"' 'TELEGRAM_CHAT_ID="12345"' > "${STATUS_HOME}/.config/ai-notify/config"
 
-STATUS_OUTPUT="$(HOME="${STATUS_HOME}" bash -c 'source "$1"; register_hook_codex "$2" >/dev/null; register_hook_antigravity "$2" >/dev/null; register_hook_antigravity_statusline "$2" >/dev/null; show_hook_status "$2"' _ "${REGISTRY}" "${STATUS_HOOK}" 2>&1 || true)"
+HOME="${STATUS_HOME}" notify_registry "${STATUS_HOOK}" register_hook_codex register_hook_antigravity register_hook_antigravity_statusline >/dev/null
+STATUS_OUTPUT="$(HOME="${STATUS_HOME}" notify_registry "${STATUS_HOOK}" show_hook_status 2>&1 || true)"
 if printf '%s\n' "${STATUS_OUTPUT}" | grep -q "Codex: registered" &&
    printf '%s\n' "${STATUS_OUTPUT}" | grep -q "Antigravity completion: registered" &&
    printf '%s\n' "${STATUS_OUTPUT}" | grep -q "Antigravity approval: registered"; then
@@ -1000,20 +1003,9 @@ fi
 mkdir -p "${STATUS_HOME}/.config/ai-notify/state"
 touch "${STATUS_HOME}/.config/ai-notify/state/antigravity-owned.pending"
 touch "${STATUS_HOME}/.config/ai-notify/state/unrelated.pending"
-HOME="${STATUS_HOME}" bash -c 'source "$1"; clear_antigravity_notify_state' _ "${REGISTRY}" >/dev/null 2>&1 || true
+HOME="${STATUS_HOME}" notify_registry '' clear_antigravity_notify_state >/dev/null 2>&1 || true
 assert_equal "LIFE-UNINSTALL-01: owned Antigravity state removed" "false" "$([[ -f "${STATUS_HOME}/.config/ai-notify/state/antigravity-owned.pending" ]] && echo true || echo false)"
 assert_equal "LIFE-UNINSTALL-01: unrelated state preserved" "true" "$([[ -f "${STATUS_HOME}/.config/ai-notify/state/unrelated.pending" ]] && echo true || echo false)"
-
-INSTALL_SCRIPT="${SCRIPT_DIR}/install.sh"
-UPDATE_SCRIPT="${SCRIPT_DIR}/update.sh"
-UNINSTALL_SCRIPT="${SCRIPT_DIR}/uninstall.sh"
-assert_file_contains "LIFE-INSTALL-01: installer supports canonical level" "attention_required" "${INSTALL_SCRIPT}"
-assert_file_not_contains "LIFE-INSTALL-01: installer has no approval preference" "Enable Antigravity approval notifications" "${INSTALL_SCRIPT}"
-assert_file_contains "LIFE-INSTALL-01: installer explains Codex hook trust" "Review and trust Codex hooks with /hooks" "${INSTALL_SCRIPT}"
-assert_file_contains "LIFE-UPDATE-01: update supports canonical level" "attention_required" "${UPDATE_SCRIPT}"
-assert_file_not_contains "LIFE-UPDATE-01: standalone approval command is removed" "antigravity-approval" "${UPDATE_SCRIPT}"
-assert_file_contains "LIFE-UPDATE-01: update supports status" "status)" "${UPDATE_SCRIPT}"
-assert_file_contains "LIFE-UNINSTALL-01: uninstall clears owned state" "clear_antigravity_notify_state" "${UNINSTALL_SCRIPT}"
 
 FIX_HOME="${TEST_TMP_ROOT}/fix-hooks-home"
 FIX_REPO="${TEST_TMP_ROOT}/fix-hooks-repo"
@@ -1022,13 +1014,13 @@ mkdir -p "$(dirname "${FIX_HOOK}")" "${FIX_HOME}/.gemini/antigravity-cli" "${FIX
 touch "${FIX_HOOK}"
 git -C "${FIX_REPO}" init -q
 printf '%s\n' '{"statusLine":{"type":"command","command":"/existing/status.sh"}}' > "${FIX_HOME}/.gemini/antigravity-cli/settings.json"
-bash -c 'cd "$1"; HOME="$2" bash "$3" fix-hooks' _ "${FIX_REPO}" "${FIX_HOME}" "${UPDATE_SCRIPT}" >/dev/null 2>&1 || true
+HOME="${FIX_HOME}" notify_setup update fix-hooks >/dev/null 2>&1 || true
 assert_equal \
   "LIFE-UPDATE-02: fix-hooks preserves a conflicting status line" \
   "/existing/status.sh" \
   "$(jq -r '.statusLine.command' "${FIX_HOME}/.gemini/antigravity-cli/settings.json")"
 printf '%s\n' '{}' > "${FIX_HOME}/.gemini/antigravity-cli/settings.json"
-bash -c 'cd "$1"; HOME="$2" bash "$3" fix-hooks' _ "${FIX_REPO}" "${FIX_HOME}" "${UPDATE_SCRIPT}" >/dev/null 2>&1 || true
+HOME="${FIX_HOME}" notify_setup update fix-hooks >/dev/null 2>&1 || true
 assert_equal \
   "LIFE-UPDATE-02: fix-hooks retries automatic approval observation" \
   "bash \"${FIX_HOOK}\" antigravity-statusline \"Antigravity CLI\"" \
@@ -1045,7 +1037,7 @@ jq -n --arg stop "bash \"${FIXN_HOOK}\" codex-stop \"Codex\"" '{keep: 1, hooks: 
   {type: "command", command: "other-stop", statusMessage: "第三方"},
   {type: "command", command: $stop, timeout: 5, statusMessage: "我的完成提醒"}
 ]}]}}' > "${FIXN_FILE}"
-bash -c 'cd "$1"; HOME="$2" bash "$3" fix-hooks' _ "${FIX_REPO}" "${FIXN_HOME}" "${UPDATE_SCRIPT}" >/dev/null 2>&1 || true
+HOME="${FIXN_HOME}" notify_setup update fix-hooks >/dev/null 2>&1 || true
 assert_equal \
   "LIFE-UPDATE-03: fix-hooks restores the four default Codex names" \
   "Telegram 完成通知|Telegram 操作確認與等待檢查|Telegram 同步問題等待檢查|Telegram 非同步問題通知" \
@@ -1064,7 +1056,7 @@ chmod +x "${FAKE_BIN}/curl"
 
 INSTALL_HOME="${TEST_TMP_ROOT}/install-home"
 mkdir -p "${INSTALL_HOME}/.gemini/antigravity-cli"
-INSTALL_OUTPUT="$(printf '%s\n' 'test-token' '' 'attention_required' 'all' 'n' 'n' | HOME="${INSTALL_HOME}" PATH="${FAKE_BIN}:${PATH}" bash "${INSTALL_SCRIPT}" 2>&1 || true)"
+INSTALL_OUTPUT="$(printf '%s\n' 'test-token' '' 'attention_required' 'all' 'n' 'n' | HOME="${INSTALL_HOME}" PATH="${FAKE_BIN}:${PATH}" notify_setup install 2>&1 || true)"
 if [[ ! -f "${INSTALL_HOME}/.config/ai-notify/config" ]]; then
   echo "  ✗ INSTALL FIXTURE: installer did not create config"
   echo "    actual output: ${INSTALL_OUTPUT:-<empty>}"
@@ -1082,7 +1074,7 @@ printf '%s\n' \
   'TELEGRAM_CHAT_ID="12345"' \
   'NOTIFY_LEVEL=notify_only' \
   > "${UPDATE_HOME}/.config/ai-notify/config"
-UPDATE_OUTPUT="$(printf '%s\n' '' 'attention_required' 'all' | HOME="${UPDATE_HOME}" bash "${UPDATE_SCRIPT}" notify_level 2>&1 || true)"
+UPDATE_OUTPUT="$(printf '%s\n' '' 'attention_required' 'all' | HOME="${UPDATE_HOME}" notify_setup update notify_level 2>&1 || true)"
 assert_equal \
   "LIFE-CONFIG-01: legacy level update persists canonical value" \
   "attention_required" \
@@ -1100,7 +1092,7 @@ printf '%s\n' \
   'TELEGRAM_CHAT_ID="12345"' \
   'NOTIFY_LEVEL=all' \
   > "${INVALID_HOME}/.config/ai-notify/config"
-INVALID_OUTPUT="$(printf '%s\n' 'invalid' 'all' | HOME="${INVALID_HOME}" bash "${UPDATE_SCRIPT}" notify_level 2>&1 || true)"
+INVALID_OUTPUT="$(printf '%s\n' 'invalid' 'all' | HOME="${INVALID_HOME}" notify_setup update notify_level 2>&1 || true)"
 if printf '%s\n' "${INVALID_OUTPUT}" | grep -q "Invalid"; then
   echo "  ✓ PASS: LIFE-CONFIG-01: invalid canonical input is rejected"
   PASS_COUNT=$((PASS_COUNT + 1))
@@ -1126,8 +1118,8 @@ printf 'unreadable {project}\n' > "${TPLD_USER}/question.md"
 printf 'extra file\n' > "${TPLD_USER}/notes.txt"
 tpl_digest() { (cd "${TPLD_USER}" && ls -lT && cat completion.md stopped.md notes.txt) | shasum; }
 TPLD_BEFORE="$(tpl_digest)"
-bash -c 'cd "$1"; HOME="$2" bash "$3" fix-hooks' _ "${FIX_REPO}" "${TPLD_HOME}" "${UPDATE_SCRIPT}" >/dev/null 2>&1 || true
-bash -c 'cd "$1"; HOME="$2" bash "$3" fix-hooks' _ "${FIX_REPO}" "${TPLD_HOME}" "${UPDATE_SCRIPT}" >/dev/null 2>&1 || true
+HOME="${TPLD_HOME}" notify_setup update fix-hooks >/dev/null 2>&1 || true
+HOME="${TPLD_HOME}" notify_setup update fix-hooks >/dev/null 2>&1 || true
 assert_equal "LIFE-TPL-01: update deploys built-in templates, table, and renderer" \
   "true true true" \
   "$([[ -s "${TPLD_ROOT}/hooks/templates/completion.md" ]] && echo true || echo false) $([[ -s "${TPLD_ROOT}/hooks/events.tsv" ]] && echo true || echo false) $([[ -s "${TPLD_ROOT}/lib/template.sh" ]] && echo true || echo false)"
@@ -1137,7 +1129,7 @@ assert_equal "LIFE-TPL-01: update deploys the delayed-authorization library" \
 assert_equal "LIFE-TPL-01: rerunning the update leaves exactly the built-in template set" \
   "$(cd "${SCRIPT_DIR}/templates" && ls)" "$(cd "${TPLD_ROOT}/hooks/templates" && ls)"
 printf '%s\n' 'NOTIFY_AUTHORIZATION_DELAY_SECONDS=45' >> "${TPLD_ROOT}/config"
-TPLD_STATUS="$(bash -c 'cd "$1"; HOME="$2" bash "$3" status' _ "${FIX_REPO}" "${TPLD_HOME}" "${UPDATE_SCRIPT}" 2>&1 || true)"
+TPLD_STATUS="$(HOME="${TPLD_HOME}" notify_setup update status 2>&1 || true)"
 assert_equal "LIFE-STATUS-02: status shows the authorization delay" \
   "true" "$(grep -q '授權延遲：45 秒' <<<"${TPLD_STATUS}" && echo true || echo false)"
 assert_equal "LIFE-STATUS-02: status lists only the user templates in use" \
@@ -1157,7 +1149,7 @@ run_test "LIFE-TPL-03: an unreadable user template falls back to the built-in on
   "Waiting for Your Response" \
   env HOME="${TPLD_HOME}" NOTIFY_CODEX_USER_INPUT=true bash -c "printf '%s' '{\"cwd\":\"/tmp/p\"}' | bash '${TPLD_HOOK}' codex-user-input Codex"
 chmod "${TPLD_QMODE}" "${TPLD_USER}/question.md"
-printf 'y\nn\n' | HOME="${TPLD_HOME}" bash "${UNINSTALL_SCRIPT}" >/dev/null 2>&1 || true
+printf 'y\nn\n' | HOME="${TPLD_HOME}" notify_setup uninstall >/dev/null 2>&1 || true
 assert_equal "LIFE-TPL-04: uninstall leaves user templates byte-identical" "${TPLD_BEFORE}" "$(tpl_digest)"
 assert_equal "LIFE-TPL-04: uninstall removes the built-in templates and table" \
   "false false" \
@@ -1168,16 +1160,7 @@ DETECT_HOME="${TEST_TMP_ROOT}/detect-home"
 DETECT_HOOK="${DETECT_HOME}/.config/ai-notify/hooks/telegram-notify.sh"
 mkdir -p "$(dirname "${DETECT_HOOK}")" "${DETECT_HOME}/.gemini/antigravity-cli"
 touch "${DETECT_HOOK}"
-HOME="${DETECT_HOME}" bash -c '
-  command() {
-    if [[ "$1" == "-v" && "$2" == "gemini" ]]; then
-      return 1
-    fi
-    builtin command "$@"
-  }
-  source "$1"
-  register_hook "$2"
-' _ "${REGISTRY}" "${DETECT_HOOK}" >/dev/null 2>&1 || true
+HOME="${DETECT_HOME}" PATH="${NO_HOSTS_BIN}" notify_registry "${DETECT_HOOK}" register_hook >/dev/null 2>&1 || true
 assert_equal "LIFE-DETECT-01: Antigravity completion is registered" "true" "$([[ -f "${DETECT_HOME}/.gemini/config/hooks.json" ]] && echo true || echo false)"
 assert_equal "LIFE-DETECT-01: Antigravity-only HOME does not create Gemini settings" "false" "$([[ -f "${DETECT_HOME}/.gemini/settings.json" ]] && echo true || echo false)"
 
@@ -1421,7 +1404,7 @@ assert_equal "MODEL-TPL-03: the family label of a GPT model is the model itself"
   "🤖 Codex (gpt-6.1-terra)" \
   "$(printf '%s' "$(codex_model gpt-6.1-terra)" | env -i PATH="${PATH}" HOME="${MODEL_USER_HOME}" TELEGRAM_DRY_RUN=true bash "${HOOK}" codex-stop Codex 2>/dev/null | sed -n 3p)"
 
-# ── Pi extension install (registry.sh) ─────────────────────────────────────────
+# ── Pi extension install ─────────────────────────────────────────
 
 echo ""
 echo "── Pi extension registry Tests ──"
@@ -1429,15 +1412,12 @@ echo ""
 
 PI_SOURCE="${SCRIPT_DIR}/../pi/ai-notify.ts"
 PI_MARKER="// managed by wk-agent-ops ai-notify"
-# pi_registry <home> <commands> [no-pi] — run registry functions; "no-pi" hides the pi command.
+# pi_registry <home> <all|no-pi> <operation...>
 pi_registry() {
-  local home="$1" commands="$2" hide="${3:-}"
-  HOME="${home}" PI_HIDE="${hide}" bash -c '
-    command() {
-      if [[ -n "${PI_HIDE}" && "$1" == "-v" && "$2" == "pi" ]]; then return 1; fi
-      builtin command "$@"
-    }
-    source "$1"; hook="$2"; eval "$3"' _ "${REGISTRY}" "${home}/.config/ai-notify/hooks/telegram-notify.sh" "${commands}"
+  local home="$1" detection="$2" path="${PATH}"
+  shift 2
+  [[ "${detection}" == no-pi ]] && path="${NO_HOSTS_BIN}"
+  HOME="${home}" PATH="${path}" notify_registry "${home}/.config/ai-notify/hooks/telegram-notify.sh" "$@"
 }
 pi_home() {  # <name> [with-agent-dir] → a fresh HOME with a deployed hook
   local home="${TEST_TMP_ROOT}/pi-reg-$1"
@@ -1452,62 +1432,62 @@ assert_equal "PI-REG-00: the extension source starts with the ownership marker" 
   "${PI_MARKER}" "$(head -n 1 "${PI_SOURCE}" 2>/dev/null)"
 
 PI_HOME_A="$(pi_home installed agent)"
-pi_registry "${PI_HOME_A}" 'register_hook "$hook"; register_hook "$hook"' no-pi >/dev/null 2>&1
+pi_registry "${PI_HOME_A}" no-pi register_hook register_hook >/dev/null 2>&1
 PI_EXT_A="${PI_HOME_A}/.pi/agent/extensions/ai-notify.ts"
 assert_equal "PI-REG-01: Pi agent directory alone triggers one installed copy identical to the source" \
   "true 1" "$(same_file "${PI_SOURCE}" "${PI_EXT_A}") $(ls "${PI_HOME_A}/.pi/agent/extensions" 2>/dev/null | grep -c 'ai-notify')"
-PI_STATUS="$(pi_registry "${PI_HOME_A}" 'show_hook_status "$hook"' 2>&1)"
+PI_STATUS="$(pi_registry "${PI_HOME_A}" all show_hook_status 2>&1)"
 assert_equal "PI-STATUS-01: an installed extension is reported registered" "Pi: registered" "$(grep '^Pi:' <<<"${PI_STATUS}")"
 
 PI_HOME_CMD="$(pi_home command-only)"
 if command -v pi >/dev/null 2>&1; then
-  pi_registry "${PI_HOME_CMD}" 'register_hook "$hook"' >/dev/null 2>&1
+  pi_registry "${PI_HOME_CMD}" all register_hook >/dev/null 2>&1
   assert_equal "PI-REG-02: the pi command alone installs into the default directory" \
     "true" "$(same_file "${PI_SOURCE}" "${PI_HOME_CMD}/.pi/agent/extensions/ai-notify.ts")"
 fi
 
 PI_HOME_NONE="$(pi_home none)"
-pi_registry "${PI_HOME_NONE}" 'register_hook "$hook"' no-pi >/dev/null 2>&1
+pi_registry "${PI_HOME_NONE}" no-pi register_hook >/dev/null 2>&1
 assert_equal "PI-REG-03: without Pi no Pi directory or file is created" \
   "false" "$([[ -e "${PI_HOME_NONE}/.pi" ]] && echo true || echo false)"
-PI_STATUS="$(pi_registry "${PI_HOME_NONE}" 'show_hook_status "$hook"' no-pi 2>&1)"
+PI_STATUS="$(pi_registry "${PI_HOME_NONE}" no-pi show_hook_status 2>&1)"
 assert_equal "PI-STATUS-02: status says Pi is not detected" "Pi: not detected" "$(grep '^Pi:' <<<"${PI_STATUS}")"
 
 PI_HOME_CONFLICT="$(pi_home conflict agent)"
 mkdir -p "${PI_HOME_CONFLICT}/.pi/agent/extensions"
 printf '%s\n' '// my own notifier' > "${PI_HOME_CONFLICT}/.pi/agent/extensions/ai-notify.ts"
-PI_CONFLICT_ERR="$(pi_registry "${PI_HOME_CONFLICT}" 'register_hook "$hook"' no-pi 2>&1 >/dev/null)"
+PI_CONFLICT_ERR="$(pi_registry "${PI_HOME_CONFLICT}" no-pi register_hook 2>&1 >/dev/null)"
 assert_equal "PI-REG-04: a same-named file without the marker is left unchanged" \
   "// my own notifier" "$(cat "${PI_HOME_CONFLICT}/.pi/agent/extensions/ai-notify.ts")"
 assert_equal "PI-REG-04: the conflict is reported on stderr" \
   "true" "$(grep -q 'Pi' <<<"${PI_CONFLICT_ERR}" && grep -q 'ai-notify.ts' <<<"${PI_CONFLICT_ERR}" && echo true || echo false)"
-pi_registry "${PI_HOME_CONFLICT}" 'unregister_hook "$hook"' no-pi >/dev/null 2>&1
+pi_registry "${PI_HOME_CONFLICT}" no-pi unregister_hook >/dev/null 2>&1
 assert_equal "PI-REG-04: unregister keeps a file without the marker" \
   "// my own notifier" "$(cat "${PI_HOME_CONFLICT}/.pi/agent/extensions/ai-notify.ts")"
 
 printf '%s\n' 'TELEGRAM_ENABLED=true' 'TELEGRAM_BOT_TOKEN="never-print-pi-token"' 'TELEGRAM_CHAT_ID="98765"' > "${PI_HOME_CONFLICT}/.config/ai-notify/config"
-PI_STATUS="$(bash -c 'cd "$1"; HOME="$2" bash "$3" status' _ "${FIX_REPO}" "${PI_HOME_CONFLICT}" "${UPDATE_SCRIPT}" 2>&1 || true)"
-assert_equal "PI-STATUS-03: update.sh status reports the conflict without credentials" \
+PI_STATUS="$(HOME="${PI_HOME_CONFLICT}" notify_setup update status 2>&1 || true)"
+assert_equal "PI-STATUS-03: update status reports the conflict without credentials" \
   "true false false" \
   "$(grep -q '^Pi: unavailable' <<<"${PI_STATUS}" && echo true || echo false) $(grep -q 'never-print-pi-token' <<<"${PI_STATUS}" && echo true || echo false) $(grep -q '98765' <<<"${PI_STATUS}" && echo true || echo false)"
 
 printf '%s\n' 'export default function () {}' > "${PI_HOME_A}/.pi/agent/extensions/other.ts"
-pi_registry "${PI_HOME_A}" 'unregister_hook "$hook"' no-pi >/dev/null 2>&1
+pi_registry "${PI_HOME_A}" no-pi unregister_hook >/dev/null 2>&1
 assert_equal "PI-REG-05: unregister removes the owned file and keeps other extensions" \
   "false true" "$([[ -e "${PI_EXT_A}" ]] && echo true || echo false) $([[ -e "${PI_HOME_A}/.pi/agent/extensions/other.ts" ]] && echo true || echo false)"
 
 PI_HOME_CUSTOM="$(pi_home custom)"
 mkdir -p "${PI_HOME_CUSTOM}/custom-agent"
-PI_CODING_AGENT_DIR="${PI_HOME_CUSTOM}/custom-agent" pi_registry "${PI_HOME_CUSTOM}" 'register_hook "$hook"' no-pi >/dev/null 2>&1
+PI_CODING_AGENT_DIR="${PI_HOME_CUSTOM}/custom-agent" pi_registry "${PI_HOME_CUSTOM}" no-pi register_hook >/dev/null 2>&1
 assert_equal "PI-REG-06: PI_CODING_AGENT_DIR chooses the extension directory" \
   "true false" \
   "$(same_file "${PI_SOURCE}" "${PI_HOME_CUSTOM}/custom-agent/extensions/ai-notify.ts") $([[ -e "${PI_HOME_CUSTOM}/.pi" ]] && echo true || echo false)"
 
 PI_FIX_HOME="$(pi_home fix agent)"
-bash -c 'cd "$1"; HOME="$2" bash "$3" fix-hooks' _ "${FIX_REPO}" "${PI_FIX_HOME}" "${UPDATE_SCRIPT}" >/dev/null 2>&1 || true
+HOME="${PI_FIX_HOME}" notify_setup update fix-hooks >/dev/null 2>&1 || true
 assert_equal "PI-REG-07: fix-hooks installs the extension" \
   "true" "$(same_file "${PI_SOURCE}" "${PI_FIX_HOME}/.pi/agent/extensions/ai-notify.ts")"
-PI_FIX_OUT="$(bash -c 'cd "$1"; HOME="$2" bash "$3" fix-hooks' _ "${FIX_REPO}" "${PI_FIX_HOME}" "${UPDATE_SCRIPT}" 2>&1 || true)"
+PI_FIX_OUT="$(HOME="${PI_FIX_HOME}" notify_setup update fix-hooks 2>&1 || true)"
 assert_equal "PI-REG-07: setup tells open Pi sessions to /reload" "true" "$(grep -q '/reload' <<<"${PI_FIX_OUT}" && echo true || echo false)"
 assert_equal "PI-REG-07: fix-hooks twice leaves one copy" \
   "1" "$(ls "${PI_FIX_HOME}/.pi/agent/extensions" | grep -c 'ai-notify')"
@@ -1516,7 +1496,7 @@ assert_equal "PI-REG-07: fix-hooks twice leaves one copy" \
 PI_HOME_STALE="$(pi_home stale agent)"
 mkdir -p "${PI_HOME_STALE}/.pi/agent/extensions"
 printf '%s\n' "${PI_MARKER}" '// old version' > "${PI_HOME_STALE}/.pi/agent/extensions/ai-notify.ts"
-pi_registry "${PI_HOME_STALE}" 'register_hook "$hook"' no-pi >/dev/null 2>&1
+pi_registry "${PI_HOME_STALE}" no-pi register_hook >/dev/null 2>&1
 assert_equal "PI-REG-08: an owned file is updated to the source" \
   "true" "$(same_file "${PI_SOURCE}" "${PI_HOME_STALE}/.pi/agent/extensions/ai-notify.ts")"
 
@@ -1524,24 +1504,24 @@ assert_equal "PI-REG-08: an owned file is updated to the source" \
 PI_HOME_LINK="$(pi_home broken-link agent)"
 mkdir -p "${PI_HOME_LINK}/.pi/agent/extensions"
 ln -s "${PI_HOME_LINK}/outside/target.ts" "${PI_HOME_LINK}/.pi/agent/extensions/ai-notify.ts"
-PI_LINK_ERR="$(pi_registry "${PI_HOME_LINK}" 'register_hook "$hook"' no-pi 2>&1 >/dev/null)"
+PI_LINK_ERR="$(pi_registry "${PI_HOME_LINK}" no-pi register_hook 2>&1 >/dev/null)"
 assert_equal "PI-REG-09: a broken link is reported and nothing is written through it" \
   "true ${PI_HOME_LINK}/outside/target.ts false" \
   "$(grep -q 'ai-notify.ts' <<<"${PI_LINK_ERR}" && echo true || echo false) $(readlink "${PI_HOME_LINK}/.pi/agent/extensions/ai-notify.ts") $([[ -e "${PI_HOME_LINK}/outside/target.ts" ]] && echo true || echo false)"
 assert_equal "PI-STATUS-04: status reports a broken link as unavailable" \
-  "true" "$(grep -q '^Pi: unavailable' <<<"$(pi_registry "${PI_HOME_LINK}" 'show_hook_status "$hook"' no-pi 2>&1)" && echo true || echo false)"
+  "true" "$(grep -q '^Pi: unavailable' <<<"$(pi_registry "${PI_HOME_LINK}" no-pi show_hook_status 2>&1)" && echo true || echo false)"
 
 PI_HOME_MLINK="$(pi_home marker-link agent)"
 mkdir -p "${PI_HOME_MLINK}/.pi/agent/extensions" "${PI_HOME_MLINK}/mine"
 printf '%s\n' "${PI_MARKER}" '// a file the user keeps elsewhere' > "${PI_HOME_MLINK}/mine/notify.ts"
 ln -s "${PI_HOME_MLINK}/mine/notify.ts" "${PI_HOME_MLINK}/.pi/agent/extensions/ai-notify.ts"
-PI_MLINK_ERR="$(pi_registry "${PI_HOME_MLINK}" 'register_hook "$hook"' no-pi 2>&1 >/dev/null)"
+PI_MLINK_ERR="$(pi_registry "${PI_HOME_MLINK}" no-pi register_hook 2>&1 >/dev/null)"
 assert_equal "PI-REG-09: a link to a marker file is reported and its target is not overwritten" \
   "true // a file the user keeps elsewhere" \
   "$(grep -q 'ai-notify.ts' <<<"${PI_MLINK_ERR}" && echo true || echo false) $(sed -n 2p "${PI_HOME_MLINK}/mine/notify.ts")"
 assert_equal "PI-STATUS-04: status reports a link to a marker file as unavailable" \
-  "true" "$(grep -q '^Pi: unavailable' <<<"$(pi_registry "${PI_HOME_MLINK}" 'show_hook_status "$hook"' no-pi 2>&1)" && echo true || echo false)"
-pi_registry "${PI_HOME_MLINK}" 'unregister_hook "$hook"' no-pi >/dev/null 2>&1
+  "true" "$(grep -q '^Pi: unavailable' <<<"$(pi_registry "${PI_HOME_MLINK}" no-pi show_hook_status 2>&1)" && echo true || echo false)"
+pi_registry "${PI_HOME_MLINK}" no-pi unregister_hook >/dev/null 2>&1
 assert_equal "PI-REG-09: unregister keeps the link and its target" \
   "true true" \
   "$([[ -L "${PI_HOME_MLINK}/.pi/agent/extensions/ai-notify.ts" ]] && echo true || echo false) $([[ -f "${PI_HOME_MLINK}/mine/notify.ts" ]] && echo true || echo false)"
@@ -1661,7 +1641,7 @@ SEC_INSTALL_HOME="${TEST_TMP_ROOT}/sec-install-home"
 mkdir -p "${SEC_INSTALL_HOME}/.gemini/antigravity-cli"
 sec_reset
 printf '%s\n' '123:abcDEF' '' 'attention_required' 'all' 'n' 'n' \
-  | HOME="${SEC_INSTALL_HOME}" PATH="${SEC_BIN}:${PATH}" bash "${INSTALL_SCRIPT}" >/dev/null 2>&1 || true
+  | HOME="${SEC_INSTALL_HOME}" PATH="${SEC_BIN}:${PATH}" notify_setup install >/dev/null 2>&1 || true
 assert_equal "SEC-ARGV-03: the setup wizard keeps the token and chat ID off curl's arguments" "clean" "$(sec_args)"
 assert_equal "SEC-ARGV-03: the setup wizard still saves the token" "123:abcDEF" \
   "$(bash -c 'source "$1" 2>/dev/null; printf "%s" "${TELEGRAM_BOT_TOKEN:-}"' _ "${SEC_INSTALL_HOME}/.config/ai-notify/config")"

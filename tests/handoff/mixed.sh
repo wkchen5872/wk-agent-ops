@@ -8,7 +8,10 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   source "$KV"
   OLD_HOOK="$ROOT/tests/fixtures/notify/telegram-notify-pre-handoff.sh"
   install_handoff() { HOME="$1" bash "$ROOT/scripts/handoff/install.sh" >/dev/null 2>&1; }
-  install_notify() { HOME="$1" bash -c 'source "$1"; deploy_notify_files' _ "$ROOT/scripts/notify/lib/runtime.sh" >/dev/null 2>&1; }
+  install_notify() {
+    HOME="$1" python3 -I -B -c 'import sys; sys.path.insert(0, sys.argv[1]); from notify_runtime.deploy import deploy_notify_files; deploy_notify_files()' \
+      "$ROOT/scripts/notify" >/dev/null 2>&1
+  }
   # notify_variant <home> <old|rollback>: old = the hook and data before this change; rollback = only the hook reverted
   notify_variant() {
     local hooks="$1/.config/ai-notify/hooks"

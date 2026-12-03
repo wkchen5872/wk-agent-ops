@@ -12,7 +12,7 @@ Pi 沒有可登記指令的 hook 設定檔，而是於啟動時自動載入 `~/.
 
 | 檔案 | 安裝入口 | 用途 |
 |---|---|---|
-| `ai-notify.ts` | `scripts/notify/telegram/install.sh`、`update.sh fix-hooks` | Telegram 通知（本文件） |
+| `ai-notify.ts` | `python3 scripts/notify/telegram/setup.py install`、`setup.py update fix-hooks` | Telegram 通知（本文件） |
 | `wk-handoff.ts` | `scripts/handoff/install.sh` | 交接迴圈路由與 worktree 信任，見 [Agent Handoff 指南](/docs/agent-handoff/README.md) |
 
 ## 通知事件與觸發範圍
@@ -29,15 +29,15 @@ Pi 沒有可登記指令的 hook 設定檔，而是於啟動時自動載入 `~/.
 前置條件：已執行過 Telegram 通知安裝，且本機有 `pi` 指令或 Pi agent 目錄。
 
 ```bash
-bash scripts/notify/telegram/update.sh fix-hooks # 安裝或修復 ai-notify.ts
-bash scripts/notify/telegram/update.sh status    # 查看 Pi 註冊狀態
+python3 scripts/notify/telegram/setup.py update fix-hooks # 安裝或修復 ai-notify.ts
+python3 scripts/notify/telegram/setup.py update status    # 查看 Pi 註冊狀態
 ```
 
 - 已開啟的 Pi Session 須執行 **`/reload`**（或重開）才會載入變更。
 - **擁有標記保護**：檔案首行帶有 `// managed by wk-agent-ops ai-notify`。安裝與移除程式只操作帶此標記的一般檔案；若已存在無標記的自訂檔案或符號連結，將保留不動並於 `status` 顯示 `unavailable`。
-- **移除**：執行 `bash scripts/notify/telegram/uninstall.sh` 或手動刪除 `ai-notify.ts` 後執行 `/reload`。
+- **移除**：執行 `python3 scripts/notify/telegram/setup.py uninstall` 或手動刪除 `ai-notify.ts` 後執行 `/reload`。
 
 ## 常見問題
 
-- **Pi 完成一輪卻沒有通知**：檢查 `update.sh status` 是否為 `registered`（否則執行 `fix-hooks` 並 `/reload`）；確認非 `pi -p`／subagent、非按 `Esc` 中止，且 `NOTIFY_COMPLETION` 未關閉（見 [Telegram 通知手冊](/docs/notify/telegram.md)）。
+- **Pi 完成一輪卻沒有通知**：檢查 `setup.py update status` 是否為 `registered`（否則執行 `fix-hooks` 並 `/reload`）；確認非 `pi -p`／subagent、非按 `Esc` 中止，且 `NOTIFY_COMPLETION` 未關閉（見 [Telegram 通知手冊](/docs/notify/telegram.md)）。
 - **`status` 顯示 `unavailable`**：`~/.pi/agent/extensions/ai-notify.ts` 為自訂檔案或 symlink；移走或改名後重跑 `fix-hooks`。

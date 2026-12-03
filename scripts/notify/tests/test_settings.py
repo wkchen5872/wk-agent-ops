@@ -3,13 +3,14 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
 HOOK = ROOT / "telegram/hook.sh"
-UPDATE = ROOT / "telegram/update.sh"
+SETUP = ROOT / "telegram/setup.py"
 
 
 class SettingsTests(unittest.TestCase):
@@ -22,7 +23,8 @@ class SettingsTests(unittest.TestCase):
         self.base = 'TELEGRAM_ENABLED=true\nTELEGRAM_BOT_TOKEN="secret-for-fixture"\nTELEGRAM_CHAT_ID="123"\nNOTIFY_LEVEL=all\nOTHER_SETTING="keep-me"\n'
         self.config.write_text(self.base)
         self.env = {k: v for k, v in os.environ.items()
-                    if not k.startswith(("NOTIFY_", "TELEGRAM_", "CLAUDE_", "GITHUB_COPILOT_"))}
+                    if not k.startswith(("NOTIFY_", "TELEGRAM_", "CLAUDE_", "GITHUB_COPILOT_"))
+                    and k != "PI_CODING_AGENT_DIR"}
         self.env.update(HOME=str(self.home), TELEGRAM_DRY_RUN="true")
 
     def hook(self, event, settings="", payload=None, **env):
@@ -93,8 +95,8 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(0, result.returncode)
 
     def update(self, text, key="types"):
-        return subprocess.run(["bash", str(UPDATE), key], input=text, text=True,
-                              capture_output=True, env=self.env, timeout=10)
+        return subprocess.run([sys.executable, str(SETUP), "update", key], input=text, text=True,
+                              capture_output=True, env=self.env, cwd=self.home, timeout=10)
 
     def test_grouped_menu_cancel_and_eof_leave_bytes_unchanged(self):
         for text in ["2\nq\n", "2\n", "h\nq\n", "s\nn\nq\n"]:
@@ -164,6 +166,7 @@ class SettingsTests(unittest.TestCase):
         self.env["PATH"] = str(binary) + os.pathsep + self.env["PATH"]
         result = self.update("s\ny\n")
         self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("無法建立專用 Python 環境", result.stderr)
         lines = self.config.read_text().replace('"', "").splitlines()
         self.assertIn("NOTIFY_AUTHORIZATION=true", lines)
         self.assertIn("NOTIFY_USER_INPUT=true", lines)
@@ -182,6 +185,15 @@ class SettingsTests(unittest.TestCase):
         config = self.config.read_text().replace('"', "")
         self.assertIn("NOTIFY_COMPLETION=true", config)
         self.assertIn("NOTIFY_CODEX_USER_INPUT=true", config)
+
+    def test_saving_categories_preserves_bash_quoted_level(self):
+        self.config.write_text(self.base.replace("NOTIFY_LEVEL=all", "NOTIFY_LEVEL=$'attention_required'")
+                               + "NOTIFY_AUTHORIZATION=false\nNOTIFY_USER_INPUT=false\n")
+        result = self.update("4\ns\ny\n")
+        self.assertEqual(0, result.returncode, result.stderr)
+        sourced = subprocess.run(["bash", "-c", 'source "$1"; printf "%s %s" "$NOTIFY_LEVEL" "$NOTIFY_FAILURE"',
+                                 "_", str(self.config)], env=self.env, capture_output=True, text=True, check=True)
+        self.assertEqual("attention_required false", sourced.stdout)
 
     def test_level_change_keeps_other_switches(self):
         before = self.base + "NOTIFY_AUTHORIZATION=false\nNOTIFY_USER_INPUT=false\nNOTIFY_FAILURE=false\n"
@@ -212,10 +224,16 @@ class SettingsTests(unittest.TestCase):
         unrelated = [{"matcher": "Bash", "hooks": [{"type": "command", "command": "unrelated"}]}]
         codex.write_text(json.dumps({"other": True, "hooks": {"PreToolUse": unrelated,
                                                                "PostToolUse": unrelated}}))
-        registry = os.environ.get("NOTIFY_REGISTRY_TEST_PATH", str(ROOT / "lib/registry.sh"))
-        command = 'source "$1"; register_hook_codex "$2"; register_hook_codex "$2"'
-        result = subprocess.run(["bash", "-c", command, "_", registry, "/tmp/telegram-notify.sh"],
-                                env=self.env, capture_output=True, text=True)
+        command = '''
+import sys
+sys.path.insert(0, sys.argv[1])
+from notify_runtime import hosts
+for operation in sys.argv[2:]:
+    getattr(hosts, operation)("/tmp/telegram-notify.sh")
+'''
+        runtime = [sys.executable, "-I", "-B", "-c", command, str(ROOT)]
+        result = subprocess.run([*runtime, "register_hook_codex", "register_hook_codex"],
+                                env=self.env, cwd=self.home, capture_output=True, text=True)
         self.assertEqual(0, result.returncode, result.stderr)
         data = json.loads(codex.read_text())
         questions = [group for group in data["hooks"]["PreToolUse"]
@@ -226,24 +244,27 @@ class SettingsTests(unittest.TestCase):
                            if any("codex-async-question" in hook["command"] for hook in group["hooks"])]
         self.assertEqual(1, len(async_questions))
         self.assertEqual("^request_user_input_async$", async_questions[0]["matcher"])
-        subprocess.run(["bash", "-c", 'source "$1"; unregister_hook_codex "$2"', "_", registry,
-                        "/tmp/telegram-notify.sh"], env=self.env, check=True, capture_output=True)
+        subprocess.run([*runtime, "unregister_hook_codex"], env=self.env, cwd=self.home,
+                       check=True, capture_output=True)
         remaining = json.loads(codex.read_text())["hooks"]
         self.assertEqual(unrelated, remaining["PreToolUse"])
         self.assertEqual(unrelated, remaining["PostToolUse"])
 
     def test_fresh_setup_uses_grouped_menu(self):
         self.config.unlink()
+        (self.home / ".codex").mkdir()
         binary = self.home / "bin"
         binary.mkdir()
         curl = binary / "curl"
         curl.write_text('#!/bin/sh\necho \'{"ok":true,"result":[{"message":{"chat":{"id":123}}}]}\'\n')
         curl.chmod(0o755)
-        result = subprocess.run(["bash", str(ROOT / "telegram/install.sh")],
+        result = subprocess.run([sys.executable, str(SETUP), "install"],
                                 input="fixture-token\n\n2\n3\ns\ny\nn\n", text=True, capture_output=True,
-                                env={**self.env, "PATH": str(binary) + os.pathsep + self.env["PATH"]}, timeout=10)
+                                env={**self.env, "PATH": str(binary) + os.pathsep + self.env["PATH"]},
+                                cwd=self.home, timeout=10)
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIn("授權要求", result.stdout)
+        self.assertIn("Review and trust Codex hooks with /hooks", result.stdout)
         config = self.config.read_text().replace('"', "")
         self.assertIn("NOTIFY_AUTHORIZATION=false", config)
         self.assertIn("NOTIFY_USER_INPUT=false", config)
@@ -260,8 +281,8 @@ class SettingsTests(unittest.TestCase):
         owned.write_text('{"running":false}')
         unrelated = state / "other-notifier.json"
         unrelated.write_text('keep')
-        result = subprocess.run(["bash", str(ROOT / "telegram/uninstall.sh")], input="y\nn\n",
-                                text=True, capture_output=True, env=self.env, timeout=15)
+        result = subprocess.run([sys.executable, str(SETUP), "uninstall"], input="y\nn\n",
+                                text=True, capture_output=True, env=self.env, cwd=self.home, timeout=15)
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertFalse(owned.exists())
         self.assertTrue(unrelated.exists())
@@ -285,8 +306,17 @@ class SettingsTests(unittest.TestCase):
 
     def test_atomic_update_preserves_literal_shell_characters(self):
         value = 'literal $HOME `uname` $(uname) | slash\\quote"'
-        command = 'source "$1"; update_config_key EXTRA_SETTING "$2"; source "$AI_NOTIFY_CONFIG"; printf "%s" "$EXTRA_SETTING"'
-        result = subprocess.run(["bash", "-c", command, "_", str(ROOT / "lib/config.sh"), value],
+        command = '''
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from notify_runtime.config import Config
+Config(Path(sys.argv[2])).update_keys({"EXTRA_SETTING": sys.argv[3]})
+'''
+        subprocess.run([sys.executable, "-I", "-B", "-c", command, str(ROOT), str(self.config), value],
+                       env=self.env, cwd=self.home, check=True, capture_output=True)
+        command = 'source "$1"; printf "%s" "$EXTRA_SETTING"'
+        result = subprocess.run(["bash", "-c", command, "_", str(self.config)],
                                 env=self.env, capture_output=True, text=True)
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual(value, result.stdout)

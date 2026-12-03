@@ -23,8 +23,8 @@ Antigravity 目前僅由 Telegram 通知使用原生 Hook／狀態列整合；Op
 ## 安裝與狀態
 
 ```bash
-bash scripts/notify/telegram/install.sh
-bash scripts/notify/telegram/update.sh status
+python3 scripts/notify/telegram/setup.py install
+python3 scripts/notify/telegram/setup.py update status
 ```
 
 `status` 會分開回報 completion 與 approval 狀態；若 `~/.gemini/antigravity-cli/settings.json` 已有其他 `statusLine.command`，安裝程式會保留原設定並回報 conflict。

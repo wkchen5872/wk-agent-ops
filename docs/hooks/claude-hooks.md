@@ -32,13 +32,13 @@ generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:36:00+08:00 }
 ```bash
 bash scripts/workflow/install.sh
 bash scripts/handoff/install.sh
-bash scripts/notify/telegram/install.sh
+python3 scripts/notify/telegram/setup.py install
 ```
 
 在 Claude Code 內執行 `/hooks` 可檢查載入狀態；重新註冊 Telegram hooks 可執行：
 
 ```bash
-bash scripts/notify/telegram/update.sh fix-hooks
+python3 scripts/notify/telegram/setup.py update fix-hooks
 ```
 
 ## 相關文件

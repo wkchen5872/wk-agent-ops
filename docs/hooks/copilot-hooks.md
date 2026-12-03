@@ -21,7 +21,7 @@ Copilot CLI hooks 屬於 **repository-local** 設定；與 Claude Code、Codex �
 - Telegram hooks 採 **opt-in**，安裝後可透過以下指令補裝：
 
 ```bash
-bash scripts/notify/telegram/update.sh copilot-hooks
+python3 scripts/notify/telegram/setup.py update copilot-hooks
 ```
 
 ## 相關文件

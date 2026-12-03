@@ -38,21 +38,21 @@ generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:36:00+08:00 }
 
 | 功能 | 事件 | 預設 `statusMessage` | 安裝／修復指令（於 repo 根目錄） |
 |---|---|---|---|
-| Telegram 完成 | `Stop` | `Telegram 完成通知` | `bash scripts/notify/telegram/install.sh`、`update.sh fix-hooks` |
+| Telegram 完成 | `Stop` | `Telegram 完成通知` | `python3 scripts/notify/telegram/setup.py install`、`setup.py update fix-hooks` |
 | Telegram 操作確認與檢查 | `PermissionRequest` | `Telegram 操作確認與等待檢查` | 同上 |
 | Telegram 同步問題檢查 | `PreToolUse` | `Telegram 同步問題等待檢查` | 同上 |
 | Telegram 非同步問題 | `PostToolUse` | `Telegram 非同步問題通知` | 同上 |
 | OpenSpec 分支相容 | `PostToolUse` | `OpenSpec 規劃分支檢查` | `bash scripts/workflow/openspec-branch-creator/install.sh` |
 | Agent 交接 | `Stop` | `Agent 交接派送` | `bash scripts/handoff/install.sh` |
 
-- 一般重跑安裝程式只會在名稱缺少或空白時補上預設值，保留非空白的自訂名稱；`update.sh fix-hooks` 則會重建 Telegram handler 並重設為預設名稱。
+- 一般重跑安裝程式只會在名稱缺少或空白時補上預設值，保留非空白的自訂名稱；`setup.py update fix-hooks` 則會重建 Telegram handler 並重設為預設名稱。
 - 新增或改變名稱會變更 hook 定義，須重新開啟 Codex Session 至 `/hooks` 重新信任並勾選。
 
 ## 檢查與修復
 
 ```bash
-bash scripts/notify/telegram/update.sh status
-bash scripts/notify/telegram/update.sh fix-hooks
+python3 scripts/notify/telegram/setup.py update status
+python3 scripts/notify/telegram/setup.py update fix-hooks
 ```
 
 `status` 只能確認 `hooks.json` 註冊、依賴與 daemon 連線，無法從外部讀取 `/hooks` 的信任與勾選狀態。

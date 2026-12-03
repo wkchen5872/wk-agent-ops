@@ -3,7 +3,7 @@ type: Architecture
 title: wk-agent-ops Architecture Guide
 description: Template propagation, provider entrypoints, and repository module boundaries.
 tags: [architecture, agents, distribution]
-generated: { by: codex/gpt-6.2-sol, at: "2026-12-02T22:48:18+08:00" }
+generated: { by: Codex/gpt-6.2-sol, at: "2026-12-03T15:21:57+08:00" }
 sources:
   - id: delivery-policy
     resource: /docs/openspec-workflow.md
@@ -141,7 +141,7 @@ branch 完成。每個 Worktree 同一時間只能有一個 active writer，跨 
 - **language profile → testland/qa runner + common triage** — installer selects
   one runner per profile and one deduplicated `mutant-survival-triage`; no
   third-party mutation SKILL.md is vendored in the template
-- **Hook scripts call into notify lib** — `scripts/notify/lib/` contains shared config and registry functions; hooks source these, they do not duplicate logic
+- **Notification setup and delivery** — `scripts/notify/telegram/setup.py` calls the Python package in `scripts/notify/notify_runtime/` to manage config, host registration, backups, and deployment. The deployed hook sources the Bash libraries from `scripts/notify/lib/`.
 - **Workflow core remains provider-neutral** — `opsx-branch` 與 branch guard 不依
   Provider；Session 與 Worktree 管理交由使用者選用的工具；Gemini CLI 不再是支援目標
 
