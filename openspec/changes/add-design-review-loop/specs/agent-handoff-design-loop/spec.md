@@ -52,15 +52,23 @@ Design start SHALL refuse, writing no file and opening no session, when it does 
 - **THEN** design start refuses and names the reported agent
 
 ### Requirement: A reused design reviewer must work in the author's checkout
-`--reviewer-session <id>` SHALL be accepted only when the design review role's host confirms that the session runs the design review tool and reports that its working directory is the author's checkout. Otherwise design start SHALL refuse and change nothing.
+`--reviewer-session <id>` SHALL be accepted only when it is not the author's session and the design review role's host reports, for that session itself, the design review tool as its agent and the author's checkout as its working directory. Otherwise design start SHALL refuse and change nothing.
 
 #### Scenario: Reviewer session in another checkout
 - **WHEN** `--reviewer-session <id>` names a live session whose working directory is another worktree
 - **THEN** design start refuses, names both directories, and writes no file
 
+#### Scenario: Reviewer session runs another tool
+- **WHEN** the design review tool is Codex and `--reviewer-session <id>` names a Claude Code session in the author's checkout, or a session whose agent the host does not report
+- **THEN** design start refuses, names the reported agent, and writes no file
+
+#### Scenario: Reviewer session is the author
+- **WHEN** `--reviewer-session <id>` names the session running design start
+- **THEN** design start refuses and writes no file
+
 #### Scenario: Reviewer session in the author's checkout
-- **WHEN** `--reviewer-session <id>` names a live session of the design review tool working in the author's checkout
-- **THEN** that session receives the round 1 design review message, its report and record are written in the author's checkout, and the record is routed
+- **WHEN** `--reviewer-session <id>` names another live session of the design review tool working in the author's checkout
+- **THEN** that session receives a round 1 message asking for a design review with `change-design-review` that names the commit, report directory, and handoff writer; its report and record are written in the author's checkout, and the record is routed
 
 ### Requirement: Design start verifies the planning version
 Before writing anything, design start SHALL check that the current checkout is on `feature/<change-id>`, is clean, has the Change committed at `HEAD`, and that no loop for the Change exists in any worktree, and SHALL run the environment checks for `design_review`. On failure it SHALL report the cause and change nothing.
@@ -87,12 +95,16 @@ If design start fails before the round 1 record exists, it SHALL remove the `loo
 - **WHEN** the round 1 record was written and the reviewer session could not be opened
 - **THEN** the loop and `01-implement.yaml` remain unprocessed, the user receives one attention notice with the retry command, and a later retry opens one reviewer for round 1
 
+#### Scenario: Start and another stop route at the same time
+- **WHEN** design start routes `01-implement.yaml` while another session in the author's checkout stops and its hook routes the same loop
+- **THEN** the reviewer is opened or messaged for round 1 once, `.routed` lists the record once, and a failed delivery is still retried later
+
 #### Scenario: Start run twice
 - **WHEN** design start runs again for a Change whose design loop already has `01-implement.yaml`
 - **THEN** it refuses, writes no second record, and names `handoff-route --foreground` and `handoff-cleanup <change-id> --abandon`
 
 ### Requirement: Design rounds follow the loop's routing rules
-In a loop with `phase: design`, the hook SHALL apply the same record checks, blocked handling, delivery outcomes, and round counting as an implementation loop. The round of a record SHALL be the number of author records so far, so a `blocked` author record counts toward `max_rounds` as it does in an implementation loop.
+In a loop with `phase: design`, the hook SHALL apply the same record checks, blocked handling, delivery outcomes, and round counting as an implementation loop. The round of a record SHALL be the number of author records so far, so a `blocked` author record counts. As in an implementation loop, `max_rounds` limits only the automatic return of a `changes-required` review; an author `implement`/`done` record is always sent for review.
 
 #### Scenario: Author needs the user
 - **WHEN** the author writes an `implement`/`blocked` record with a note
@@ -105,6 +117,10 @@ In a loop with `phase: design`, the hook SHALL apply the same record checks, blo
 #### Scenario: Rounds with one blocked record
 - **WHEN** with `max_rounds: 3` the records are implement r1, review r1 `changes-required`, implement r2 `blocked`, implement r3 `done`, review r3 `changes-required`
 - **THEN** two reviews were requested, the second names round 3, and after it the user is notified that the limit was reached
+
+#### Scenario: Author continues after the limit
+- **WHEN** with `max_rounds: 3` the records are implement r1, review r1 `changes-required`, implement r2, review r2 `changes-required`, implement r3 `blocked`, and after the user decides the author writes implement r4 `done`
+- **THEN** the reviewer is asked for a third review naming round 4, and a `changes-required` result of it stops for the user
 
 ### Requirement: Design review requests name the design review
 A message asking the reviewer of a design loop to review a round SHALL ask for a design review with `change-design-review` and SHALL name the change, round, commit, report directory, handoff writer, and from the second review on the previous report's absolute path.
@@ -128,11 +144,23 @@ On a `review`/`done`/`pass` record in a design loop, the hook SHALL notify the u
 - **THEN** the user receives one notice naming the commit, saying implementation needs their instruction, and giving the cleanup and `--worktree here` start commands, and no session is opened
 
 ### Requirement: Design loop cleanup keeps what the loop did not open
-`handoff-cleanup <change-id>` on a design loop SHALL archive its records and review reports, close the reviewer session the loop opened, and remove the loop's change directory from the author's checkout. It MUST NOT close the author session or a reviewer supplied with `--reviewer-session`, and MUST NOT remove the author's checkout. These guarantees cover the design loop only; a later implementation loop follows its own cleanup rules.
+`handoff-cleanup <change-id>` on a design loop SHALL archive its records and review reports, close the reviewer session the loop opened, and remove the loop's change directory from the author's checkout. It SHALL remove from the author's checkout a Pi settings file the loop wrote that still holds what the loop wrote. It MUST NOT close the author session or a reviewer supplied with `--reviewer-session`, and MUST NOT remove the author's checkout.
 
 #### Scenario: Author worktree is not the main worktree
 - **WHEN** a design loop whose author works in a linked worktree passes and `handoff-cleanup <id> --yes` runs
 - **THEN** the linked worktree and the author session remain, and the reviewer session the loop opened is closed
+
+#### Scenario: A later implementation loop follows its own rules
+- **WHEN** after the design cleanup an implementation loop is started with `--worktree here` in that linked worktree and later cleaned up
+- **THEN** that cleanup follows the implementation loop's rules, which remove the linked worktree and keep the branch
+
+#### Scenario: Pi reviewer settings in a linked author checkout
+- **WHEN** a design loop with a Pi reviewer in a linked author checkout is cleaned up, and a second design loop with a different Pi model starts there
+- **THEN** the first loop's `.pi/settings.json` was removed, the second reviewer opens with its own settings, and its cleanup removes them too
+
+#### Scenario: User's own Pi settings are kept
+- **WHEN** the author's checkout had a `.pi/settings.json` before the loop, or the user changed the one the loop wrote
+- **THEN** cleanup leaves that file as it is
 
 #### Scenario: Reused reviewer is kept
 - **WHEN** the design loop was started with `--reviewer-session <id>` and is cleaned up

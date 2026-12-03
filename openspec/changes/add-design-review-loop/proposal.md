@@ -18,7 +18,7 @@
 - `loop.yaml` 記錄 `phase: design`。交件單沿用 `implement`（作者）與 `review` 兩種角色，`handoff-write` 與交件單格式不變；
   每輪作者都要先 commit planning artifacts 才交件，hook 沿用乾淨 `HEAD` 檢查。
 - 設計迴圈的派送：`changes-required` 傳給作者「依報告修正 artifacts、commit 後交件；需要使用者決定時寫 `blocked`」；
-  `blocked` 與達 `max_rounds` 停下並通知（blocked 與實作迴圈一樣計入輪次）；`pass` 停下並通知「設計審查通過，實作需你的指示」，
+  `blocked` 與自動退回達 `max_rounds` 時停下並通知（與實作迴圈相同：blocked 計入輪次，上限只擋自動退回，使用者決定繼續後作者的交件照常送審）；`pass` 停下並通知「設計審查通過，實作需你的指示」，
   附上 `handoff-cleanup <id> --yes` 與 `handoff-start <id> --worktree here` 指令。
 - `handoff-cleanup <change-id>`：設計迴圈在最新交件單為 `review`/`done`/`pass` 時即可清理，每次歸檔到新的
   `.agent-handoff/archive/<change-id>/design-NN/`；**不關閉作者 Session、不移除作者的 checkout**，也不關閉以
@@ -41,6 +41,8 @@
 - `handoff-cleanup <id> --yes` 清理設計迴圈後，作者 Session 與作者的 checkout 都還在，紀錄在 `archive/<id>/design-01/`；
   同一 Change 再跑一次設計迴圈會歸檔到 `design-02/`，不覆寫前一次。
 - 在 Xirp 管理的 Codex Session 執行時，作者被辨識為 `codex`。
+- `--reviewer-session` 只接受同一 checkout、宿主回報為審查工具、且不是作者本人的 Session；它在第 1 輪收到的就是設計審查訊息。
+- start 的派送與同 checkout 另一個 Session 的 Stop 同時發生時，第 1 輪只交給審查者一次。
 - 不在任何宿主內執行、目前分支不是 `feature/<id>`、worktree 不乾淨、Change 未 commit、`roles.yaml` 沒有 `design_review` 時，
   `--design` 拒絕並說明原因，不寫檔也不開 Session。第 1 筆交件單寫入後若開審查者失敗，迴圈保留並可用 `handoff-route --foreground` 重試。
 - 既有的實作迴圈行為不變，既有測試全部通過。

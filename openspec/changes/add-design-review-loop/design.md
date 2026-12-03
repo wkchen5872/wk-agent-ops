@@ -85,8 +85,9 @@ host 的順序：`HC_TERMINAL_ID` → `herdr-app`；`HERDR_ENV=1` 且有 `HERDR_
 
 ### D4 — 審查者一律在作者的 checkout
 
-`design_review.worktree` 只接受 `shared`（或省略）。`--reviewer-session` 先用 `exists` 確認 Session 執行審查工具，再以
-`hosts/<host>.cwd_of(session)` 確認工作目錄等於作者 checkout（`realpath` 比較）：Herdr app 用 `hc get` 的 `cwd`、Xirp 用
+`design_review.worktree` 只接受 `shared`（或省略）。`--reviewer-session` 依序檢查（r02 F-04）：不是作者本人的 Session（同 host 且 ID 相同即拒絕）；
+以 D3 的 `agent_of(session)` 確認宿主回報的 agent 等於 `design_review.harness`（不用 `exists`，因為 Xirp 的 `exists` 不比對工具；
+未回報也拒絕）；再以 `hosts/<host>.cwd_of(session)` 確認工作目錄等於作者 checkout（`realpath` 比較）：Herdr app 用 `hc get` 的 `cwd`、Xirp 用
 `worktreePath`；herdr 若 `pane`／`agent get` 不回報目錄，`cwd_of` 回傳 `None`，該 host 的 `--reviewer-session` 一律拒絕
 （task 2.3 先確認 herdr 的實際欄位）。這樣審查者的報告與交件單一定寫在作者 checkout，原迴圈找得到（F-04）。
 
@@ -110,8 +111,11 @@ host 的順序：`HC_TERMINAL_ID` → `herdr-app`；`HERDR_ENV=1` 且有 `HERDR_
   `handoff-route --foreground` 或作者之後的 Stop 重試；`to_reviewer` 已有「開啟後無法記錄」與「未確認送達」的停點，
   不會重開第二個審查者。
 - 重跑 `--design`：D5 的「沒有既有迴圈」檢查會拒絕，訊息提示 `handoff-route --foreground` 與 `handoff-cleanup <id> --abandon`。
-- start 與 Stop 重疊：步驟 3 在作者的工具呼叫內執行，作者的 Stop 在指令結束後才發生；此時 `.routed` 已記錄
-  `01-implement.yaml`，Stop 不會重送。審查者此時還沒開，也不會有它的 Stop。
+- start 與 Stop 重疊（r02 F-06）：作者自己的 Stop 在指令結束後才發生，但同一 checkout 的其他 Session 可能同時觸發 hook，
+  現行 `route_dir` 是「讀 `.routed` → 派送 → 寫 `.routed`」，沒有互斥。`route_dir` 改為整段持有該迴圈目錄的
+  `fcntl.flock(<d>/.route.lock, LOCK_EX)`（阻塞等待），在鎖內才讀 `.routed`／`.notified`。後到者等前者結束後看到已處理就返回；
+  前者若為 retry（不寫 `.routed`），後到者照常重試一次，與既有 retry 語義相同。鎖對實作迴圈同樣生效，只把可能重複的派送
+  序列化，不改變單一派送的結果；Pi trigger 走同一個 `route_dir`。鎖檔在被忽略的 `.agent-handoff/` 內，清理時隨目錄移除。
 
 替代方案：start 直接開審查者，不寫交件單。被否決，因為之後作者的第一筆交件單會被 `handoff-write` 算成 round 1，
 輪次會錯位。
@@ -126,9 +130,15 @@ detail 為「第 N 輪設計審查通過（commit X）。實作需要你的指�
 輪次（F-05）：沿用 writer 的規則，round 為作者交件數，`blocked` 計入；上限只在 `changes-required` 時檢查。規格的兩個情境
 （有無 blocked）是驗收對照；文件說明 blocked 會占用一輪，必要時提高 `max_rounds`。
 
+`max_rounds` 的語義（r02 F-05）：與實作迴圈相同，只限制 `changes-required` 的**自動退回**；使用者在上限停點決定繼續時，
+作者寫的 `implement`/`done`（例如 r3 blocked 後的 r4）照常送審，訊息標第 4 輪；該次審查若再退回，因 4 ≥ 3 仍停給使用者。
+規格的三個輪次情境（無 blocked、一次 blocked、上限後繼續）是驗收對照。
+
 `commands/route.py`：
 
-- `to_reviewer` 的訊息由 `_review_text(phase, ...)` 產生。design 版：「設計審查，請以 change-design-review 審查 commit…」。
+- `to_reviewer` 的訊息由 `_review_text(phase, ...)` 產生，**所有傳訊路徑都用它**，包括 `--reviewer-session` 在第 1 輪收到的訊息
+  （現行程式碼裡，已開啟的審查者不論輪次都走同一個傳訊分支，r02 F-04）。design 版：「設計審查，請以 change-design-review 審查 commit…」，
+  並列出報告目錄與 handoff-write 指令。
 - `to_implementer` 由 `_repair_text(phase, ...)` 產生。design 版包含報告路徑、「修正 planning artifacts、commit（不要 push）」，
   以及兩行完整指令：`<handoff-write> --change <id> --role implement --status done --head HEAD`，和需要使用者決定時的
   `--status blocked --note "<要使用者決定的事>"`。作者沒有拿過範本 prompt，所以指令要寫完整。
@@ -140,6 +150,8 @@ detail 為「第 N 輪設計審查通過（commit X）。實作需要你的指�
 - 完成條件依 phase：design 為最新 `review` 且 `status: done`、`verdict: pass`（F-01）。
 - 乾淨檢查涵蓋要移除的 worktree 與作者 checkout（作者 checkout 不乾淨時拒絕，避免刪掉 change 目錄時與未提交工作混在一起）。
 - 收集 Session 時跳過 `adopted: true` 的角色；不移除作者 checkout（設計迴圈沒有其他 worktree）。
+- 作者 checkout 與主 worktree 一樣執行 `harness.cleanup_files(loop, checkout)`：只移除迴圈寫入、內容仍與寫入時相同的
+  `.pi/settings.json`（既有的 `owned_file` 規則），使用者原有或改過的設定保留（r02 F-01）。
 - 歸檔目的地為 `archive/<id>/design-NN/<worktree name>/`，`NN` 從 01 起取第一個不存在的編號；先建立新目錄（`os.mkdir`，已存在就取下一號），
   不與既有歸檔合併（F-07）。實作迴圈的歸檔路徑不變。
 - 歸檔完成後刪除作者 checkout 內的 `.agent-handoff/<id>/`。
@@ -190,7 +202,9 @@ design_review:
 - **實作者與作者共用 checkout**（照通知的 `--worktree here`）：兩個 agent 在同一個 worktree，作者此時應該是閒置的。要分開的話，
   清理後把 checkout 切離 `feature/<id>`，再以預設的 `--worktree new` 啟動。
 - **作者 checkout 必須保持乾淨**：作者 Session 的每次 Stop 都會觸發 route；有無關的未提交檔案時，交件會被拒絕。與實作迴圈一致，文件註明。
-- **blocked 占用輪次**：與實作迴圈相同的規則，`max_rounds: 3` 遇到一次 blocked 只會送出兩次審查。保持一致，不另立規則。
+- **blocked 占用輪次、上限只擋自動退回**：與實作迴圈相同的規則。`max_rounds: 3` 遇到一次 blocked，自動流程最多送出兩次審查；
+  在上限停下後由使用者決定是否讓作者繼續交件，之後的送審輪號會超過 `max_rounds`。保持一致，不另立規則。
+- **派送加鎖**：`route_dir` 的鎖也作用於實作迴圈。阻塞的鎖只在兩個 hook 同時處理同一迴圈時等待；hook 本來就在背景執行，不會拖慢 agent。
 - **交件單角色名為 `implement`**：紀錄中「implement」代表作者，可能造成誤解。這樣換到的是 `handoff-write` 與格式完全不變；
   `loop.yaml` 的 `phase` 足以辨識。
 - **既有 `roles.yaml` 缺少 `design_review`**：start 拒絕並指向範例。不自動補，維持「不覆寫使用者設定」。

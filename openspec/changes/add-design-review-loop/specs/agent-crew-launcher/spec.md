@@ -177,5 +177,28 @@ In an implementation loop, with `--replace`, `handoff-role` SHALL replace an ope
 - **THEN** cleanup refuses, names the checkout, archives nothing, and closes no session
 
 #### Scenario: Abandoned loop
-- **WHEN** the loop will not finish and `handoff-cleanup <change-id> --abandon --yes` runs on clean worktrees
+- **WHEN** an implementation loop will not finish and `handoff-cleanup <change-id> --abandon --yes` runs on clean worktrees
 - **THEN** cleanup archives the records, deletes the sessions and loop worktrees, and keeps the branch
+
+#### Scenario: Abandoned design loop
+- **WHEN** a design loop will not pass and `handoff-cleanup <change-id> --abandon --yes` runs on a clean author checkout
+- **THEN** cleanup archives the records, closes only the reviewer session the loop opened, keeps the author session, a reused reviewer session, the author's checkout, and the branch
+
+### Requirement: Start verifies every Pi role before opening any session
+`handoff-start` SHALL verify the model, credential, and billing of every Pi role in effect for the loop, including the review and finish roles that open later, before opening the implementer session. When any Pi role fails, it SHALL exit non-zero, name the role and the failed check, and open no session and create no worktree. In a design loop (`phase: design`) the only role verified this way is the design review role, before any file is written or the reviewer is opened.
+
+#### Scenario: Finish role fails while implement role passes
+- **WHEN** the implement role passes verification and the Pi finish role declares `billing: subscription` while its provider uses an API key
+- **THEN** `handoff-start` exits non-zero naming the finish role, and no session or worktree is created
+
+#### Scenario: Every Pi role passes
+- **WHEN** all Pi roles of an implementation loop pass verification
+- **THEN** `handoff-start` opens only the implementer session, as before
+
+#### Scenario: Pi design reviewer passes
+- **WHEN** `handoff-start <id> --design` runs with a Pi `design_review` template that passes verification
+- **THEN** no implementer session is opened and the Pi reviewer is opened in the author's checkout for round 1
+
+#### Scenario: Pi design reviewer fails
+- **WHEN** the Pi `design_review` template names a model not listed under its provider
+- **THEN** design start exits non-zero naming the review role, writes no file, and opens no session

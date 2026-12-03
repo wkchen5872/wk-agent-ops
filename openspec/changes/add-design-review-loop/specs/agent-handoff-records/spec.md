@@ -6,7 +6,7 @@
 `loop.yaml` in the change directory SHALL record the change ID, the round limit, each role's host, session, and worktree once known, and the templates in effect for this loop. An implementation loop also records the finish trigger and the implement, review, and finish templates. A design loop (`phase: design`) records `phase: design`, marks sessions it did not open as adopted, records the author's host and tool, and holds no finish settings.
 
 #### Scenario: Reviewer is filled in later
-- **WHEN** a loop has just started and no review has happened yet
+- **WHEN** an implementation loop has just started and no review has happened yet
 - **THEN** `loop.yaml` lists the implementer and leaves the reviewer session and worktree empty
 
 #### Scenario: Templates are fixed per loop
@@ -22,9 +22,9 @@
 - **THEN** `loop.yaml` records `xirp` for the implementer and `herdr` with its herdr session for the reviewer
 
 #### Scenario: New loop records no delivery setting
-- **WHEN** `handoff-start` creates a loop
+- **WHEN** `handoff-start` creates an implementation loop
 - **THEN** the `finish` section of `loop.yaml` holds the trigger and no `delivery` key
 
 #### Scenario: Design loop configuration
 - **WHEN** `handoff-start add-export --design` succeeds from a Herdr app terminal running Claude Code
-- **THEN** `loop.yaml` records `phase: design`, the terminal as the adopted implementer with host `herdr-app` and harness `claude`, the design review template, and no finish template
+- **THEN** `loop.yaml` records `phase: design`, the terminal as the adopted implementer with host `herdr-app` and harness `claude`, the design review template, the author's checkout as the reviewer worktree, and no finish section or finish template

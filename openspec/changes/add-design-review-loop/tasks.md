@@ -27,21 +27,29 @@
     各一案，皆不留下 `.agent-handoff/<id>/` 的檔案、不呼叫假 host 的 open。
   - 部分成功：假 `handoff-write` 失敗 → 沒有殘留檔案，修正後重跑成功並從 round 1 開始；假 host open 失敗 → `01-implement.yaml` 保留且未寫入
     `.routed`，通知一則；重跑 `--design` 拒絕並列出 `handoff-route --foreground` 與 `--abandon`；`handoff-route --foreground` 重試後恰好開出一個審查者。
-- [ ] 2.3 `--reviewer-session`（design D4）：各 host 新增 `cwd_of(session)`（Herdr app 讀 `hc get` 的 `cwd`、Xirp 讀 `worktreePath`；
-  herdr 先查明 `herdr pane`／`agent get` 是否回報目錄，沒有就回傳 `None`）；目錄與作者 checkout 不同或無法判斷時拒絕。
-  - 測試要求：先寫失敗測試：Herdr app terminal 的 `cwd` 是其他 worktree → 拒絕並列出兩個目錄、不寫檔；`cwd` 是作者 checkout →
-    審查者收到第 1 輪訊息，之後在作者 checkout 寫的 review 交件單由 hook 派送給作者；`cwd_of` 回傳 `None` 的 host → 拒絕。
+- [ ] 2.4 `route_dir` 以 `<d>/.route.lock` 的 `fcntl.flock` 序列化同一迴圈的派送，鎖內才讀 `.routed`／`.notified`（design D5）。
+  - 測試要求：先寫失敗測試（`unit/test_route_cmd.py`）：兩個執行緒對同一迴圈呼叫 `route_dir`，替身 host 的 open 在第一個呼叫內同步阻塞，
+    讓第二個在前者寫 `.routed` 前進入 → 修改前 open 被呼叫兩次（Red），修改後恰一次、`.routed` 只有一行；第一個呼叫的 open 失敗（retry）時，
+    第二個呼叫再試一次。既有 `route.sh`、`pi.sh` 全部通過。
+- [ ] 2.3 `--reviewer-session`（design D4）：拒絕作者本人的 Session；以 `agent_of` 核對宿主回報的 agent 等於 `design_review.harness`；
+  各 host 新增 `cwd_of(session)`（Herdr app 讀 `hc get` 的 `cwd`、Xirp 讀 `worktreePath`；herdr 先查明 `herdr pane`／`agent get` 是否回報目錄，
+  沒有就回傳 `None`）；目錄與作者 checkout 不同或無法判斷時拒絕。
+  - 測試要求：先寫失敗測試：審查工具為 Codex 時，作者 checkout 內的 Claude Session、未回報 agent 的 Session、作者本人的 Session（Xirp 與 Herdr app 各一）
+    → 拒絕、不寫檔；Herdr app terminal 的 `cwd` 是其他 worktree → 拒絕並列出兩個目錄；同 checkout 的另一個 Codex Session →
+    接受，第 1 輪訊息含 `change-design-review`、commit、報告目錄與 handoff-write 指令，之後在作者 checkout 寫的 review 交件單由 hook 派送給作者；
+    `cwd_of` 回傳 `None` 的 host → 拒絕。
 
 ## 3. 設計迴圈的訊息與輪次
 
 - [ ] 3.1 `commands/route.py`：`to_reviewer` 第 2 輪起的訊息與 `to_implementer` 的訊息依 phase 產生（design D6）；
   design 版的修正訊息含報告絕對路徑，以及 `implement`/`done` 與 `blocked --note` 兩個完整的 `handoff-write` 指令。
   - 測試要求：先寫失敗測試（`unit/test_route_cmd.py` 與 `design.sh`）：changes-required 後作者收到的訊息含報告絕對路徑、handoff-write 路徑、
-    `--role implement` 與 `--status blocked`；第 2 次審查的訊息含 `change-design-review` 與上一份報告路徑。只斷言欄位存在，不斷言措辭。
+    `--role implement` 與 `--status blocked`；`--reviewer-session` 第 1 輪與第 2 次審查的訊息都含 `change-design-review`，第 2 次另含上一份報告路徑。只斷言欄位存在，不斷言措辭。
     實作迴圈的訊息與修改前逐字相同（以既有 `route.sh` 為準）。
   - 輪次對照（`design.sh`，`max_rounds: 3`，交件單以已安裝的 writer 寫入）：無 blocked → 審查訊息為第 1、2、3 輪，第三次 changes-required 後停下；
     r1 changes-required → 作者 blocked（r2）→ 通知含 note、審查者未收到訊息 → 作者 done（r3）→ 審查者收到第 3 輪 → changes-required 後停下（共兩次審查）；
-    `max_rounds: 4` 同一序列 → 第 3 輪 changes-required 後作者收到修正訊息。
+    `max_rounds: 4` 同一序列 → 第 3 輪 changes-required 後作者收到修正訊息；`max_rounds: 3`，r1、r2 都退回 → 作者 blocked（r3）→ 停下 →
+    作者 done（r4）→ 審查者收到第 4 輪（第三次審查）→ changes-required 後停下、作者未收到訊息。
 
 ## 4. 清理
 
@@ -51,6 +59,8 @@
     作者 checkout 有未提交檔案 → 拒絕、沒有歸檔、沒有關閉 Session；pass 後 `--yes`：作者在 linked worktree 時 worktree 仍在、
     作者 terminal 未被關閉、審查者 terminal 被關閉、紀錄在 `design-01/`；`--reviewer-session` 的審查者不關；
     同一 Change 第二次設計迴圈清理後 `design-01/` 逐位元組不變、`design-02/` 有自己的 `01-implement.yaml` 與報告；
+    Pi 審查者：linked 作者 checkout 中，第一次設計迴圈清理後迴圈寫的 `.pi/settings.json` 已移除，第二次以不同 Pi model 啟動成功並在清理後同樣移除；
+    迴圈前就存在或被使用者改過的 `.pi/settings.json` 保留；`--abandon --yes` 只關閉迴圈開的審查者；
     實作迴圈的清理結果與修改前相同。
 
 ## 5. 其他指令在設計迴圈中的行為
