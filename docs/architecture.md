@@ -160,8 +160,7 @@ branch 完成。每個 Worktree 同一時間只能有一個 active writer，跨 
 | `diff template/common/work-items/AGENTS.md work-items/AGENTS.md` | Confirm the managed Work Item convention matches its source |
 | `bash tests/run_all.sh` | Run every `tests/test_*.sh` in parallel (`TEST_JOBS`, default CPU count up to 8; `HANDOFF_TEST_JOBS` defaults to 4 here) and print a per-file summary |
 | `bash tests/test_repo_handoff.sh` | GitHub entry skills, their installation, and safe retirement of shipped guidance |
-| `bash tests/test_retired_cleanup.sh` | Installer removal of retired entries whatever their content, and symlinks kept and reported |
-| `bash tests/test_acceptance_bank.sh` | Case format in `tests/acceptance/`, exclusion from shipped Skills, and installer retirement of legacy copies |
+| `bash tests/test_retired_cleanup.sh` | Installer removal of retired entries whatever their content, including legacy acceptance-case copies, and symlinks kept and reported |
 
 [^delivery-policy]: [OpenSpec Workflow](openspec-workflow.md)，§4–5。
 [^commit-workflow]: [OpenSpec Commit 操作指南](skills/openspec-commit.md)，六步本地收尾。
