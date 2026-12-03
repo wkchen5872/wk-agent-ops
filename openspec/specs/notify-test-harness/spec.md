@@ -27,23 +27,23 @@ transitions.
 
 ---
 
-### Requirement: test.sh — hook 行為測試腳本
-`scripts/notify/telegram/test.sh` SHALL 提供自動化測試，利用 `TELEGRAM_DRY_RUN=true` 驗證部署的通知 hook 在各種情境下的輸出，無需真實 Telegram 連線。測試結果以 PASS / FAIL 顯示，所有 PASS 時 exit 0，有任何 FAIL 時 exit 1。
+### Requirement: notify 測試套件
+notify 的自動化測試 SHALL 是 `scripts/notify/tests/` 下的 Python `unittest` 套件，以 `python3 -I -B -m unittest discover -s scripts/notify/tests` 執行，利用 `TELEGRAM_DRY_RUN=true`、假 curl 與暫存 HOME 驗證部署的通知 hook 與安裝流程，無需真實 Telegram 連線。全部通過時 exit 0，有任何失敗時 exit 非 0。`scripts/notify/telegram/test.sh` 只保留不屬於本 spec 情境的案例。`tests/run_all.sh` SHALL 經由 `tests/test_notify.sh` 依序執行這個套件與 `test.sh`，任一失敗即失敗。
 
 #### Scenario: 執行所有測試並顯示結果
-- **WHEN** `bash scripts/notify/telegram/test.sh` 執行
-- **THEN** 每個測試案例顯示 `✓ PASS: <name>` 或 `✗ FAIL: <name>` 及期望 vs 實際內容，最後顯示總結（N passed, M failed）
+- **WHEN** 執行 `python3 -I -B -m unittest discover -s scripts/notify/tests -v`
+- **THEN** 每個測試案例顯示名稱與結果，失敗時顯示期望與實際內容，最後顯示總數
 
 #### Scenario: 全部通過時 exit 0
 - **WHEN** 所有測試案例通過
-- **THEN** 腳本 exit 0
+- **THEN** 指令 exit 0
 
 #### Scenario: 有失敗時 exit 1
 - **WHEN** 至少一個測試案例失敗
-- **THEN** 腳本 exit 1（方便 CI 整合）
+- **THEN** 指令 exit 非 0，`tests/run_all.sh` 將 notify 列為失敗
 
 ### Requirement: 測試覆蓋已知問題情境
-`test.sh` SHALL cover the supported host mappings, semantic notification policy,
+The notify test suite SHALL cover the supported host mappings, semantic notification policy,
 legacy level compatibility, session formatting, and previously reported
 provider regressions. It SHALL NOT retain active Gemini CLI behavior tests.
 
@@ -86,8 +86,6 @@ provider regressions. It SHALL NOT retain active Gemini CLI behavior tests.
 #### Scenario: [LEVEL-04] legacy value matches canonical behavior
 - **WHEN** the same fixtures run with `notify_only` and `attention_required`
 - **THEN** their delivery decisions are identical
-
----
 
 ### Requirement: Codex notification contract tests
 The dry-run harness SHALL verify Codex completion and approval messages as well
