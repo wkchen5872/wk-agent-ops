@@ -296,10 +296,10 @@ Telegram 連線設定
             else:
                 print("Invalid choice.")
 
-    def _disable_retained_hook(self) -> None:
+    def _disable_notifications(self) -> None:
         self.config.remove_prefix("TELEGRAM_", replacement={"TELEGRAM_ENABLED": "false"})
         print(f"✓ Removed TELEGRAM_* keys from {self.config.path}")
-        print("✓ 已寫入 TELEGRAM_ENABLED=false，停用保留的通知 hook。")
+        print("✓ 已寫入 TELEGRAM_ENABLED=false，停用通知 hook。")
 
     def _remove_deployed_hook(self) -> None:
         for directory in (self.hook.parent / "templates", self.root / "lib"):
@@ -308,11 +308,38 @@ Telegram 連線設定
             elif directory.exists():
                 shutil.rmtree(directory)
         (self.hook.parent / "events.tsv").unlink(missing_ok=True)
-        if self.hook.is_file():
+        try:
             self.hook.unlink()
-            print(f"✓ Removed {self.hook}")
-        else:
+        except FileNotFoundError:
             print("  (Hook file not found — already removed)")
+        else:
+            print(f"✓ Removed {self.hook}")
+
+    def _unregister_copilot(self) -> hosts.HostResult | None:
+        try:
+            mode = hosts.copilot_path().stat().st_mode
+        except FileNotFoundError:
+            return None
+        except OSError as error:
+            return hosts.skipped_copilot(f"could not read settings: {error.strerror or error}")
+        if not stat.S_ISREG(mode):
+            return hosts.skipped_copilot("expected a regular settings file")
+        try:
+            answer = menu.read_prompt("Remove Copilot CLI hooks from .github/hooks/hooks.json? [y/N]: ")
+        except EOFError:
+            answer = "n"
+        if answer.lower() == "y":
+            return hosts.unregister_hook_copilot(self.hook)
+        return hosts.skipped_copilot()
+
+    def _clear_uninstall_flag(self) -> None:
+        try:
+            self.hook.lstat()
+        except FileNotFoundError:
+            self.config.remove_prefix("TELEGRAM_")
+            print(f"✓ Removed TELEGRAM_* keys from {self.config.path}")
+            return
+        raise NotifyError(f"Deployed hook still present: {self.hook}")
 
     def uninstall(self) -> int:
         print(f"""
@@ -333,60 +360,58 @@ This will:
             print("Aborted.")
             return 0
         print()
-        results = hosts.unregister_hook(self.hook)
         try:
-            mode = hosts.copilot_path().stat().st_mode
-        except FileNotFoundError:
-            pass
-        except OSError as error:
-            results.append(hosts.skipped_copilot(f"could not read settings: {error.strerror or error}"))
-        else:
-            if not stat.S_ISREG(mode):
-                results.append(hosts.skipped_copilot("expected a regular settings file"))
-            elif menu.read_prompt("Remove Copilot CLI hooks from .github/hooks/hooks.json? [y/N]: ").lower() == "y":
-                results.append(hosts.unregister_hook_copilot(self.hook))
-            else:
-                results.append(hosts.skipped_copilot())
-        remaining = hosts.remaining_hosts(self.hook)
-        if remaining:
-            self._disable_retained_hook()
+            self._disable_notifications()
+        except Exception as error:
+            print(f"ERROR: Could not disable notifications in {self.config.path}: {error}", file=sys.stderr)
+            print(f"未完成：停用通知。請處理後重跑 {SETUP} uninstall。")
+            return 1
 
-        cleanup_failed = False
-        try:
-            hosts.clear_antigravity_notify_state()
-        except OSError as error:
-            cleanup_failed = True
-            print(f"ERROR: Could not remove Antigravity notification state: {error}", file=sys.stderr)
-        else:
-            print("✓ Removed Antigravity notification state")
-        try:
-            if not deploy.remove_codex_notify_runtime(self.root):
-                cleanup_failed = True
-        except OSError as error:
-            cleanup_failed = True
-            print(f"ERROR: Could not remove Codex notification runtime at {self.root / deploy.RUNTIME}: {error}",
-                  file=sys.stderr)
+        incomplete = []
 
-        if not remaining and not cleanup_failed:
+        def attempt(label, action, *, success=None):
             try:
-                self._remove_deployed_hook()
-            except OSError as error:
-                cleanup_failed = True
-                print(f"ERROR: Could not remove deployed notification files: {error}", file=sys.stderr)
+                result = action()
+            except Exception as error:
+                incomplete.append((label, str(error)))
+                print(f"ERROR: {label}: {error}", file=sys.stderr)
+                return None
+            if success:
+                print(success)
+            return result
 
-        if remaining or cleanup_failed:
-            if not remaining:
-                self._disable_retained_hook()
-            hosts.print_summary(results)
+        results = attempt("解除宿主註冊", lambda: hosts.unregister_hook(self.hook)) or []
+        copilot = attempt("解除 Copilot 註冊", self._unregister_copilot)
+        if copilot is not None:
+            results.append(copilot)
+        for result in results:
+            if result.status == "failed":
+                incomplete.append((f"{result.label} ({result.path})", result.reason))
+
+        remaining = attempt("掃描剩餘宿主設定", lambda: hosts.remaining_hosts(self.hook)) or []
+        attempt("Antigravity notification state", hosts.clear_antigravity_notify_state,
+                success="✓ Removed Antigravity notification state")
+        codex = f"Codex notification runtime ({self.root / deploy.RUNTIME})"
+        if attempt(codex, lambda: deploy.remove_codex_notify_runtime(self.root)) is False:
+            incomplete.append((codex, "檢查器尚未停止"))
+
+        if not remaining and not incomplete:
+            attempt("部署的通知檔案", self._remove_deployed_hook)
+            if not incomplete:
+                attempt("移除停用設定", self._clear_uninstall_flag)
+
+        hosts.print_summary(results)
+        if remaining or incomplete:
             if remaining:
                 print("\n以下設定仍有通知項目或無法確認，已保留部署的 hook：")
                 for path, reason in remaining:
                     print(f"  • {path} ({reason})")
+            if incomplete:
+                print("未完成：")
+                for label, reason in incomplete:
+                    print(f"  • {label} ({reason})")
             print(f"請處理後重跑 {SETUP} uninstall。")
-            return int(cleanup_failed)
-        self.config.remove_prefix("TELEGRAM_")
-        print(f"✓ Removed TELEGRAM_* keys from {self.config.path}")
-        hosts.print_summary(results)
+            return int(bool(incomplete))
         print(f"\n✓ Telegram Notify uninstalled.\n  To reinstall: {SETUP} install\n")
         return 0
 

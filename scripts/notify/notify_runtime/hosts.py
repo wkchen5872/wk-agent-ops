@@ -351,13 +351,20 @@ def _pi_detected() -> bool:
     return _pi_directory().is_dir() or shutil.which("pi") is not None
 
 
-def _pi_owned(target: Path) -> bool:
-    if target.is_symlink() or not target.is_file():
+def _pi_owned(target: Path, *, require_readable: bool = False) -> bool:
+    try:
+        if not stat.S_ISREG(target.lstat().st_mode):
+            return False
+    except (FileNotFoundError, NotADirectoryError):
         return False
     try:
         with target.open("rb") as source:
             return source.readline().rstrip(b"\n") == _PI_MARKER
+    except FileNotFoundError:
+        return False
     except OSError:
+        if require_readable:
+            raise
         return False
 
 
@@ -380,13 +387,14 @@ def register_pi_extension() -> HostResult:
 
 def unregister_pi_extension() -> HostResult:
     target = _pi_directory() / "extensions/ai-notify.ts"
-    if _pi_owned(target):
-        try:
+    try:
+        if _pi_owned(target, require_readable=True):
             target.unlink(missing_ok=True)
-        except OSError as error:
-            print(f"ERROR: {target}: {error}", file=sys.stderr)
-            return HostResult(target, "Pi", "skipped", f"write failed: {error}")
-        print(f"  ✓ Removed Pi extension {target}")
+            print(f"  ✓ Removed Pi extension {target}")
+    except OSError as error:
+        reason = f"could not check or remove Pi extension: {error.strerror or error}"
+        print(f"ERROR: {target}: {reason}", file=sys.stderr)
+        return HostResult(target, "Pi", "failed", reason)
     return HostResult(target, "Pi", "completed")
 
 
@@ -415,14 +423,24 @@ def register_hook(hook: Path | str, *, repair: bool = False) -> list[HostResult]
 
 
 def unregister_hook(hook: Path | str) -> list[HostResult]:
-    return [_edit(host, hook, remove=True) for host in _GLOBAL_HOSTS] + [unregister_pi_extension()]
+    results = []
+    for host in _GLOBAL_HOSTS:
+        try:
+            results.append(_edit(host, hook, remove=True))
+        except Exception as error:
+            results.append(HostResult(Path(host.relative_path), host.label, "failed", str(error)))
+    try:
+        results.append(unregister_pi_extension())
+    except Exception as error:
+        results.append(HostResult(Path("ai-notify.ts"), "Pi", "failed", str(error)))
+    return results
 
 
 def print_summary(results: list[HostResult]) -> None:
-    for label, status in (("已完成", "completed"), ("已跳過", "skipped")):
+    for label, statuses in (("已完成", ("completed",)), ("已跳過", ("skipped", "failed"))):
         print(f"{label}：")
         for result in results:
-            if result.status == status:
+            if result.status in statuses:
                 note = f" — {result.reason}" if result.reason else ""
                 print(f"  • {result.label} ({result.path}){note}")
     if _backup_run is not None and _backup_run.saved:

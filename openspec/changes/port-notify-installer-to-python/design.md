@@ -112,7 +112,11 @@ scripts/notify/notify_runtime/
 
 **部分成功的回報。** 「跳過」的原因有四種：驗證失敗、備份失敗、寫入失敗、使用者拒絕（目前只有 uninstall 時的 Copilot）。規格中「完成修改」的情境都以「未被回報為跳過」為條件。`hosts` 的每個操作回傳每個檔案的結果（完成、跳過與原因、未偵測），`cli` 在流程最後印出「已完成」與「已跳過」兩張清單。跳過的項目不出現在已完成清單。exit code 維持 0，與現在 Antigravity statusLine 衝突時的處理相同。
 
-**uninstall。** 解除註冊完成後，重新掃描本次處理的宿主設定檔與目前 repo 的 Copilot `hooks.json`。每個檔案的掃描結果只有三種：不存在、可讀且沒有 owned 項目、其他（仍有 owned 項目，或無法讀取、不是嚴格 JSON 而無法確認）。只有全部檔案都是前兩種時才刪除部署的 `telegram-notify.sh`、`lib/`、`events.tsv` 與範本。否則保留，列出屬於「其他」的檔案，說明是仍有項目還是無法確認，提示處理後重跑 uninstall。無法確認一律當成可能仍有項目，不刪部署檔。其他清理照常進行：其他宿主的項目、Pi extension、Codex runtime 與狀態、config 的 `TELEGRAM_*` key。當卸載必須保留部署的 hook 時，清除舊 `TELEGRAM_*` 設定並在同一次原子寫入留下 `TELEGRAM_ENABLED=false`。Hook 會載入這個停用值，覆蓋宿主環境中的啟用值，並停止發送。重跑時沒有剩下的項目且 Codex runtime 已停止，就刪除部署檔，成功後再移除停用值。這項調整經第 2 輪實作審查 F-02 後由使用者核准。
+**uninstall。** 使用者確認卸載後，第一個寫入動作是原子取代 config 的舊 `TELEGRAM_*` 設定，留下 `TELEGRAM_ENABLED=false`。這會覆蓋宿主環境中的啟用值。若寫入失敗，回報原因並退出，尚未開始解除註冊或清理。
+
+接著逐一解除各宿主的註冊並移除 owned Pi extension，依使用者選擇處理目前 repo 的 Copilot。重新掃描宿主設定檔，再清理 Antigravity 狀態與 Codex runtime。各步驟有各自的例外處理，回報未完成的項目、繼續不依賴該步驟的工作，並在有操作失敗時以 exit 1 提示重跑。既有使用者拒絕與設定檔跳過的處理仍沿用前述規則。掃描無法確認時視為仍有引用。
+
+只有在所有宿主均已確認沒有 owned 引用、先前清理均已完成時，才移除部署的 `telegram-notify.sh`、`lib/`、`events.tsv` 與內建範本。有未清理的宿主或清理步驟失敗時，保留尚未移除的部署檔與停用值，列出待處理項目並提示重跑。完整移除部署檔且確認 hook 不存在後，才移除停用值。此順序是使用者在第 4 輪實作審查後核准的 F-02 整類修正。
 
 uninstall 不再因單一宿主失敗而中止：原本 `uninstall.sh` 在 `set -e` 下，Claude 的 jq 寫入失敗會讓整個流程停在那裡，後面的宿主與部署檔都沒有處理。
 

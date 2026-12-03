@@ -252,13 +252,19 @@ Install, repair, Copilot registration, and uninstall SHALL end with a summary th
 - **WHEN** a valid Codex hooks file cannot be backed up or written during install while Claude Code succeeds
 - **THEN** the Codex file is unchanged and listed as skipped, and Claude Code is listed as registered
 
+### Requirement: Uninstall disables notifications before cleanup
+After confirmation, uninstall SHALL atomically replace the existing `TELEGRAM_*` settings with `TELEGRAM_ENABLED=false` before unregistering any host or removing files. If this write fails, it SHALL report the error and stop without starting cleanup. It SHALL remove the disable setting only after cleanup completes and it confirms that the deployed hook is absent.
+
+#### Scenario: Writing the disable setting fails
+- **WHEN** the user confirms uninstall and the atomic config write fails
+- **THEN** uninstall reports the error and changes no host registrations or deployment files
+
+#### Scenario: An uninstall step raises an exception
+- **WHEN** a host unregistration, remaining-host scan, runtime cleanup, or deployment cleanup raises after notifications have been disabled
+- **THEN** uninstall reports the incomplete step, continues independent cleanup, retains the disable setting, exits 1, and prompts the user to rerun
+
 ### Requirement: Uninstall keeps the deployed hook while an owned entry remains
-Uninstall SHALL rescan all handled host files and the current repo's Copilot file.
-It SHALL remove the deployed hook and libraries only if all files are absent or
-readable and contain no owned entries. Otherwise it SHALL keep them, list
-unresolved files, and prompt the user to rerun. Other cleanup SHALL proceed.
-While retaining the hook, uninstall SHALL replace `TELEGRAM_*` settings
-atomically with `TELEGRAM_ENABLED=false`. Complete uninstall SHALL remove it.
+Uninstall SHALL rescan all handled host files and the current repo's Copilot file. It SHALL remove the deployment only after independent cleanup succeeds and all host files are absent or readable and contain no owned entries. Otherwise it SHALL retain the deployment, report the unresolved files, and prompt the user to rerun.
 
 #### Scenario: Claude settings invalid during uninstall
 - **WHEN** uninstall runs, `~/.claude/settings.json` is invalid while it still holds owned entries, and Codex holds owned entries in a valid file

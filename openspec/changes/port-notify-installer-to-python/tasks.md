@@ -107,3 +107,19 @@ Task 結束時執行受影響的測試；全部 task 結束時執行完整檢查
 - Green。受影響的 Python 43 項均通過，涵蓋 config、hosts、no-jq、uninstall、settings、setup entry、Codex status probe。兩個權限案例都回傳 1 並列出失敗與重跑提示、清除可處理的項目、保留 Copilot 設定與部署檔、呼叫假 curl 零次，恢復權限後可完整卸載。Python 3.9.6 的卸載套件另通過 6 項。
 - 沿用 `dff6ce1` 的 84 項 Python 授權等待、Codex checker 與 JSON 結果。三份測試及其直接用到的 Bash hook、部署 Bash 函式庫、事件表、範本、Codex checker 與 JSON 模組經 Git 差異確認一致。經 Python setup 的 Codex status 案例已重跑。
 - `bash scripts/notify/telegram/test.sh` exit 0，329/329。`bash tests/run_all.sh` exit 0，25/25。OpenSpec 23/23，strict validation 與 `git diff --check` 均通過。
+
+## 第 4 輪審查修正
+
+- [x] R04.1，`codex-port-notify-installer-to-python-r02/F-02`：Pi extension 探測或移除的權限錯誤列入逐項失敗，保留部署與停用值，繼續可執行的宿主和 runtime 清理並提示重跑。重放 Pi 父目錄 mode `000`、Copilot 仍有引用的首次卸載，驗證假 curl 呼叫為零及恢復權限後完整移除。重跑先前兩個 mode `0500` 案例。
+
+- Red。受審版 `de7ea89ac5d4019e154e0dea37b5963ee993deae` 執行 `python3 -I -B -m unittest discover -s scripts/notify/tests -p test_uninstall.py -k inaccessible_pi_extension -v`，兩個 Pi 父目錄 mode `000` 案例均提前中止，未處理 Copilot 或清理，並各呼叫假 curl 一次。另匯出同一受審版並套用新版測試，執行 `-k unreadable_pi_extension_file`，exit 1，原因是舊版將 Pi 檔案讀取失敗誤判為已完成卸載。
+- Green。受影響的 Python 47 項通過，涵蓋 config、hosts、no-jq、uninstall、settings、setup entry、Codex status probe。Pi 父目錄及 extension 檔案 mode `000` 皆回傳 1，列出 Pi 路徑、原因及重跑提示，完成其他可處理的清理，保留且停用部署。測試涵蓋同意、拒絕與 Pi 故障時在 Copilot 確認時結束輸入，確認假 curl 零次及恢復權限後完整卸載。先前兩個 mode `0500` 案例仍通過。Python 3.9.6 的卸載套件另通過 10 項。
+- 沿用 84 項既有 Python 證據。授權等待、Codex checker 和 JSON 的三份測試，以及 Bash hook、Bash 函式庫、事件表、範本、Codex checker 與 JSON 模組經 Git 差異確認一致。唯一經 Python setup 的 Codex status 案例已重跑。設計與 delta spec 維持核准版本。
+- `bash scripts/notify/telegram/test.sh` exit 0，329/329。OpenSpec 24/24。Strict validation 與 `git diff --check` 通過。
+
+- [x] R04.2，`codex-port-notify-installer-to-python-r02/F-02` 整類修正：依使用者追加核准的順序，確認後先原子停用，停用失敗時停止；之後逐個解除註冊、掃描與清理操作處理例外，繼續獨立步驟、列出未完成及重跑提示，最後確認部署 hook 已移除才清除停用值。以參數化故障注入驗證各步驟都受同一停發保證涵蓋，另驗證停用寫入失敗時不開始後續操作。保留 R03.1 和 R04.1 的案例。
+
+- Red。在受審版加上初步 Pi 權限修正的暫存快照，套用參數化測試，執行 `python3 -I -B -m unittest discover -s scripts/notify/tests -p test_uninstall.py -k unexpected_uninstall_failure -v`。12 個故障位置造成 47 個斷言失敗，包含停用順序、假 curl 呼叫、獨立清理與重跑提示。停用寫入故障案例在該快照回傳 0，預期 1。
+- Green。相同測試驗證 5 個全域宿主、Pi、Copilot、剩餘宿主掃描、Antigravity 狀態、Codex runtime、部署檔與停用設定移除等 12 個位置。進入每個位置前 config 已停用。例外後 exit 1、列出未完成、繼續獨立步驟。保留 hook 時假 curl 為零。移除停用設定失敗時，hook 已移除且停用值仍在。恢復後重跑均完成。
+- 停用寫入的故障注入驗證 exit 1、只有停用動作曾被嘗試，所有原檔逐位元組相同。卸載測試在 Python 3.11.5 和 3.9.6 各通過 12 項，含前輪的實際權限案例。
+- 最終重跑。受影響的 Python 測試 49/49，已有 84 項依 R04.1 的輸入比對沿用。Shell 通知套件 329/329，`bash tests/run_all.sh` 25/25 測試檔，含 handoff 的 `mixed`、`pi`。OpenSpec 25/25，strict validation 與 `git diff --check` 通過。
