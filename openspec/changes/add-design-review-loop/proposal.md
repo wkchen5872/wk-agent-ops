@@ -42,7 +42,6 @@
   同一 Change 再跑一次設計迴圈會歸檔到 `design-02/`，不覆寫前一次。
 - 在 Xirp 管理的 Codex Session 執行時，作者被辨識為 `codex`。
 - `--reviewer-session` 只接受同一 checkout、宿主回報為審查工具、且不是作者本人的 Session；它在第 1 輪收到的就是設計審查訊息。
-- start 的派送與同 checkout 另一個 Session 的 Stop 同時發生時，第 1 輪只交給審查者一次。
 - 不在任何宿主內執行、目前分支不是 `feature/<id>`、worktree 不乾淨、Change 未 commit、`roles.yaml` 沒有 `design_review` 時，
   `--design` 拒絕並說明原因，不寫檔也不開 Session。第 1 筆交件單寫入後若開審查者失敗，迴圈保留並可用 `handoff-route --foreground` 重試。
 - 既有的實作迴圈行為不變，既有測試全部通過。

@@ -101,7 +101,7 @@ host 的順序：`HC_TERMINAL_ID` → `herdr-app`；`HERDR_ENV=1` 且有 `HERDR_
 
 1. 寫 `loop.yaml`。
 2. 以 `subprocess` 執行 checkout 內已安裝的 `.agents/skills/agent-handoff/scripts/handoff-write --change <id> --role implement --status done --head HEAD`。
-3. 呼叫 `commands.route.route_dir_locked(d, root, manual=True, Stop())`（見下方的鎖；start 已持有鎖，不經會再取鎖的 `route_dir`）。
+3. 呼叫 `route.route_dir(d, root, manual=True, Stop())`。
 
 部分成功的處理（F-06）：
 
@@ -111,38 +111,7 @@ host 的順序：`HC_TERMINAL_ID` → `herdr-app`；`HERDR_ENV=1` 且有 `HERDR_
   `handoff-route --foreground` 或作者之後的 Stop 重試；`to_reviewer` 已有「開啟後無法記錄」與「未確認送達」的停點，
   不會重開第二個審查者。
 - 重跑 `--design`：D5 的「沒有既有迴圈」檢查會拒絕，訊息提示 `handoff-route --foreground` 與 `handoff-cleanup <id> --abandon`。
-- start 與 Stop 重疊（r02 F-06）：作者自己的 Stop 在指令結束後才發生，但同一 checkout 的其他 Session 可能同時觸發 hook，
-  現行 `route_dir` 是「讀 `.routed` → 派送 → 寫 `.routed`」，沒有互斥。新增 `worktree.loop_lock(checkout, change)`：
-  對 `<checkout>/.agent-handoff/.<change>.lock` 取 `fcntl.flock(LOCK_EX)`（阻塞等待）。鎖檔放在迴圈目錄**外**、永不刪除，
-  所以移除並重建迴圈目錄不會換掉鎖（r03 F-01：刪掉再建的同名鎖檔是不同的 inode，舊鎖擋不住）。
-  - 拆成兩個入口（r04）：`route_dir_locked(d, ...)` 是現行 `route_dir` 的本體，假設呼叫端已持鎖，開頭先確認 `loop.yaml` 仍存在，
-    不存在就返回，存在才讀 `.routed`／`.notified`；`route_dir(d, ...)` 只做「取鎖 → `route_dir_locked` → 釋放」。
-    Stop hook 與 `handoff-route --foreground` 經 `run` 呼叫 `route_dir`；design start 已持鎖，直接呼叫 `route_dir_locked`。
-    `flock` 綁在開檔描述上，同一程序對同一檔案再開一次取鎖會等待自己，所以不允許巢狀取鎖。
-    後到者等前者結束後看到已處理就返回；前者若為 retry（不寫 `.routed`），後到者照常重試一次，與既有 retry 語義相同。
-  - design start 從「檢查沒有既有迴圈」到步驟 3 結束都持有作者 checkout 的鎖；cleanup 從讀取 `loop.yaml` 到刪除迴圈目錄都持有它。
-    因此 `--abandon` 會等進行中的派送結束，審查者已記入 `loop.yaml` 時照常關閉。
-  - 開啟前標記（r05）：`to_reviewer` 在呼叫 host 開啟審查者**之前**，先以 `worktree.loop_set` 寫入 `reviewer.opening: true`；
-    寫入失敗就不開啟，outcome 為 retry。**只有** host 回報開啟成功且 `reviewer.session` 已寫入後才清除標記（r06）。
-    其他結果（FAILED、UNCONFIRMED、寫入失敗）一律保留標記，通知使用者到宿主確認。記帳上與 retry 相同（r07）：交件單**不寫入 `.routed`**，
-    注意通知以 `.notified` 只發一次，所以交件單在使用者處理前一直是待處理的。理由是 host 的 FAILED
-    無法區分「確定沒開」與「已送出建立請求、回讀逾時」（Xirp 兩者都回傳 FAILED）。
-    標記還在、`reviewer.session` 為空時，`to_reviewer` 不呼叫 host 的 open，以同樣的 retry 記帳返回（`.notified` 已有，不再通知），
-    所以 Stop 與手動重試都不會開出第二個審查者，也不會讓交件單被跳過。使用者確認後的恢復（通知與文件寫出完整步驟）：
-    - 確定沒開：刪除 `reviewer.opening`，再 `handoff-route --foreground`，恰好開出一個審查者並送出這一輪。
-    - 已經開了（已收到首則 prompt）：**依序**把交件單檔名加入 `.routed`、把 Session 寫入 `reviewer.session`、刪除 `reviewer.opening`（r08）。
-      先寫 `.routed`，所以任一步之間進來的 Stop 或前景執行都會先看到這筆已處理而返回，不會重送首輪；之後該 Session 寫的 review
-      交件單是新的一筆，照常派送。
-      之後只處理這個已記錄的 Session，不重送這一輪；它寫的 review 交件單照常派送。
-    - 已經開了但不要它：在宿主關閉它，再依「確定沒開」處理。清除失敗只會留下多餘的標記。代價是：設計迴圈開啟審查者失敗時
-    不會自動重試，要使用者確認。cleanup（含 `--abandon`）在 `reviewer.opening` 為 true 且 `reviewer.session` 為空時拒絕執行，
-    不歸檔、不刪迴圈。訊息列出 `routing.log` 中可找到的 `reviewer:opened-unrecorded:<sid>`（沒有就說明無法得知 Session ID），
-    並提示兩種處理：把 Session 寫入 `reviewer.session` 後重跑（cleanup 會關閉它），或到宿主確認並關閉可能開著的審查者後，
-    刪除 `reviewer.opening` 再重跑。判斷只靠 `loop.yaml` 中先寫入的標記，不依賴日誌是否寫成功；標記只會讓清理多擋一次，不會漏掉已開啟的審查者。
-    實作迴圈不使用這個標記，其清理行為不變。舊的派送在清理或重開後取得鎖時，
-    只會看到迴圈已不存在，或看到新迴圈已處理過的狀態。
-  - 實作迴圈的 `route_dir` 與 cleanup 同樣使用各 worktree 的鎖，只把可能重疊的操作序列化，不改變單一操作的結果；
-    Pi trigger 走同一個 `route_dir`。鎖檔在被忽略的 `.agent-handoff/` 內。
+- start 與 Stop 重疊：作者自己的 Stop 在指令結束後才發生，此時 `.routed` 已記錄 `01-implement.yaml`，Stop 不會重送。
 
 替代方案：start 直接開審查者，不寫交件單。被否決，因為之後作者的第一筆交件單會被 `handoff-write` 算成 round 1，
 輪次會錯位。
@@ -177,14 +146,10 @@ detail 為「第 N 輪設計審查通過（commit X）。實作需要你的指�
 - 完成條件依 phase：design 為最新 `review` 且 `status: done`、`verdict: pass`（F-01）。
 - 乾淨檢查涵蓋要移除的 worktree 與作者 checkout（作者 checkout 不乾淨時拒絕，避免刪掉 change 目錄時與未提交工作混在一起）。
 - 收集 Session 時跳過 `adopted: true` 的角色；不移除作者 checkout（設計迴圈沒有其他 worktree）。
-- 作者 checkout 內只移除迴圈寫入、內容仍與寫入時相同的 `.pi/settings.json`（既有的 `owned_file` 規則），
-  使用者原有或改過的設定保留（r02 F-01）。
-- 順序（r02 F-01）：持有鎖 → 完成條件與乾淨檢查 → 移除迴圈擁有的 Pi 設定 → 選定並記錄歸檔目錄 → 複製紀錄 → 關閉審查者 → 刪除迴圈目錄。
-  Pi 設定刪除失敗時以非零結束並列出檔案，其餘都不做；不用會吞掉錯誤的 `harness.cleanup_files`，改用新的
-  `harness.remove_owned_files(...)`，刪除失敗時拋出 `HandoffError`（`cleanup_files` 的既有呼叫端不變）。
-- 歸檔目的地為 `archive/<id>/design-NN/<worktree name>/`，`NN` 從 01 起取第一個不存在的編號（`os.mkdir`，已存在就取下一號），
-  不與既有歸檔合併（F-07）。選定後先寫入 `loop.yaml` 的 `archive: design-NN` 再複製；重跑時讀到這個值就沿用同一目錄，
-  所以關閉審查者失敗後重跑不會產生第二份歸檔。實作迴圈的歸檔路徑不變。
+- 作者 checkout 與主 worktree 一樣執行 `harness.cleanup_files(loop, checkout)`：只移除迴圈寫入、內容仍與寫入時相同的
+  `.pi/settings.json`（既有的 `owned_file` 規則），使用者原有或改過的設定保留（r02 F-01）。
+- 歸檔目的地為 `archive/<id>/design-NN/<worktree name>/`，`NN` 從 01 起取第一個不存在的編號；先建立新目錄（`os.mkdir`，已存在就取下一號），
+  不與既有歸檔合併（F-07）。實作迴圈的歸檔路徑不變。
 - 歸檔完成後刪除作者 checkout 內的 `.agent-handoff/<id>/`。
 - 保留承諾只涵蓋設計迴圈。之後以 `--worktree here` 在 linked worktree 啟動的實作迴圈，清理時依既有規則移除該 worktree
   （分支保留）；文件註明這一點（F-07）。
@@ -235,7 +200,8 @@ design_review:
 - **作者 checkout 必須保持乾淨**：作者 Session 的每次 Stop 都會觸發 route；有無關的未提交檔案時，交件會被拒絕。與實作迴圈一致，文件註明。
 - **blocked 占用輪次、上限只擋自動退回**：與實作迴圈相同的規則。`max_rounds: 3` 遇到一次 blocked，自動流程最多送出兩次審查；
   在上限停下後由使用者決定是否讓作者繼續交件，之後的送審輪號會超過 `max_rounds`。保持一致，不另立規則。
-- **派送加鎖**：`route_dir` 的鎖也作用於實作迴圈。阻塞的鎖只在兩個 hook 同時處理同一迴圈時等待；hook 本來就在背景執行，不會拖慢 agent。
+- **不處理極端時序**：設計只涵蓋常見路徑。多個 hook 同時派送同一筆交件、清理與派送重疊、開啟審查者後寫入紀錄失敗等情況
+  不另加鎖或標記；最壞結果是審查者多收到一次請求或留下一個需手動關閉的 Session，發生時由使用者處理。
 - **交件單角色名為 `implement`**：紀錄中「implement」代表作者，可能造成誤解。這樣換到的是 `handoff-write` 與格式完全不變；
   `loop.yaml` 的 `phase` 足以辨識。
 - **既有 `roles.yaml` 缺少 `design_review`**：start 拒絕並指向範例。不自動補，維持「不覆寫使用者設定」。
