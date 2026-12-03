@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1600" viewBox="0 0 1400 1600" role="img" aria-labelledby="title desc">
+<title id="title">Handoff runtime 分層：指令怎麼轉到 agent，又怎麼回來</title>
+<desc id="desc">兩個進入點：使用者在終端機執行 handoff-start、handoff-finish、handoff-cleanup、handoff-role、handoff-doctor；agent 停下時 Stop hook 執行 handoff-route。兩者都先進 bash 的 handoff-shim：依程式名稱決定子指令、找 runtime、確認 python3 至少 3.9，再 exec python3 執行 handoff_runtime.cli；route 會讀完 stdin 後轉到背景並一律以 0 結束。cli.py 依 COMMANDS 分派到 commands 下的各指令。需要開角色或傳訊息時經過 launch.py，它從 loop.yaml 讀角色範本，再用 harness 註冊表決定 agent CLI 的命令列（claude、codex、pi），用 host 註冊表決定開在哪裡（xirp、herdr、herdr-app），host 回傳 Delivery 結果。host 開出的 pane 裡執行 agent，agent 完成工作後以 handoff-write 寫交件單並停下，觸發 Stop hook，回到 handoff-route 決定下一步。下方列出本機狀態檔與圖例。</desc>
+<defs>
+<marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0 0 L14 7 L0 14 Z" fill="#647a94"/></marker>
+<marker id="arrow-green" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0 0 L14 7 L0 14 Z" fill="#1f7a4d"/></marker>
+</defs>
+<rect width="1400" height="1600" fill="#f5f7fb"/>
+<g font-family="PingFang TC, Noto Sans CJK TC, sans-serif">
+<text x="40" y="70" font-size="34" fill="#19344c" font-weight="700">Handoff runtime 分層：指令怎麼轉到 agent，又怎麼回來</text>
+<text x="40" y="108" font-size="19" fill="#42556d">bash 只做入口與 Python 檢查；邏輯都在 Python；agent 不互相呼叫，只寫交件單後停下，由 Stop hook 接手</text>
+<rect x="1222" y="40" width="138" height="42" rx="21" fill="#fde8d7"/>
+<text x="1291" y="68" font-size="19" fill="#9a3412" font-weight="600" text-anchor="middle">已實作</text>
+
+<!-- Row A: entries -->
+<rect x="40" y="150" width="610" height="150" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
+<text x="60" y="184" font-size="20" fill="#19344c" font-weight="700">進入點 1：你在終端機執行指令</text>
+<text x="60" y="218" font-size="15" fill="#19344c" font-family="SF Mono, Menlo, monospace">handoff-start / handoff-finish / handoff-cleanup</text>
+<text x="60" y="244" font-size="15" fill="#19344c" font-family="SF Mono, Menlo, monospace">handoff-role / handoff-doctor</text>
+<text x="60" y="278" font-size="15" fill="#5f7186">安裝位置：~/.local/bin</text>
+
+<rect x="690" y="150" width="610" height="150" rx="14" fill="#ffffff" stroke="#1f7a4d" stroke-width="2"/>
+<text x="710" y="184" font-size="20" fill="#19344c" font-weight="700">進入點 2：Agent 停下，Stop hook 觸發</text>
+<text x="710" y="218" font-size="15" fill="#19344c" font-family="SF Mono, Menlo, monospace">handoff-route（stdin 帶 hook payload）</text>
+<text x="710" y="244" font-size="15" fill="#42556d">Claude：~/.claude/settings.json · Codex：~/.codex/hooks.json</text>
+<text x="710" y="268" font-size="15" fill="#42556d">Pi：~/.pi/agent/extensions/wk-handoff.ts（agent_settled）</text>
+<text x="710" y="290" font-size="15" fill="#5f7186">安裝位置：~/.config/wk-workflow/handoff</text>
+
+<line x1="345" y1="300" x2="345" y2="338" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)"/>
+<line x1="995" y1="300" x2="995" y2="338" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+<!-- Row B: bash shim -->
+<rect x="40" y="340" width="1260" height="190" rx="14" fill="#eef3f9" stroke="#b4c6d8" stroke-width="2"/>
+<text x="60" y="376" font-size="20" fill="#19344c" font-weight="700">bash：handoff-shim（7 個入口都是它的 symlink；installer 複製成實體檔）</text>
+<text x="60" y="410" font-size="15" fill="#19344c">① cmd = basename "$0" 去掉 handoff-，名稱決定子指令</text>
+<text x="60" y="438" font-size="15" fill="#19344c">② runtime：旁邊有 handoff_runtime/ 就用，否則用 ~/.config/wk-workflow/handoff</text>
+<text x="60" y="466" font-size="15" fill="#19344c">③ python_problem()：python3 須 ≥ 3.9；不符時依指令印錯誤並 exit 1</text>
+<text x="60" y="500" font-size="15" fill="#19344c" font-family="SF Mono, Menlo, monospace">④ exec python3 -I -B -c "$BOOT" "$rt" "$cmd" "$@"</text>
+<rect x="890" y="392" width="390" height="120" rx="10" fill="#ffffff" stroke="#1f7a4d" stroke-width="1.5"/>
+<text x="908" y="420" font-size="16" fill="#1f7a4d" font-weight="700">route 特例：不能卡住 agent</text>
+<text x="908" y="448" font-size="14" fill="#42556d">讀完 stdin → 轉到背景 → 一律 exit 0</text>
+<text x="908" y="472" font-size="14" fill="#42556d">沒有可用的 Python 就不派送</text>
+<text x="908" y="496" font-size="14" fill="#42556d">--foreground 或 HANDOFF_ROUTE_WAIT=1 時同步</text>
+
+<line x1="670" y1="530" x2="670" y2="568" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+<!-- Row C: python cli -->
+<rect x="40" y="570" width="1260" height="190" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
+<text x="60" y="606" font-size="20" fill="#19344c" font-weight="700">Python：handoff_runtime/cli.py → commands/</text>
+<text x="60" y="634" font-size="15" fill="#42556d">COMMANDS[cmd](args)；HandoffError 印成「handoff-&lt;cmd&gt;: &lt;訊息&gt;」並 exit 1</text>
+<g font-size="13" fill="#42556d">
+<rect x="60" y="652" width="166" height="90" rx="8" fill="#f3f6fa" stroke="#b4c6d8"/>
+<text x="74" y="676" font-size="15" fill="#19344c" font-weight="700" font-family="SF Mono, Menlo, monospace">start</text>
+<text x="74" y="700">檢查三角色、建 worktree</text>
+<text x="74" y="720">寫 loop.yaml、開實作者</text>
+<rect x="236" y="652" width="166" height="90" rx="8" fill="#f3f6fa" stroke="#b4c6d8"/>
+<text x="250" y="676" font-size="15" fill="#19344c" font-weight="700" font-family="SF Mono, Menlo, monospace">finish</text>
+<text x="250" y="700">確認 review pass</text>
+<text x="250" y="720">開收尾 session 或重試</text>
+<rect x="412" y="652" width="166" height="90" rx="8" fill="#f3f6fa" stroke="#b4c6d8"/>
+<text x="426" y="676" font-size="15" fill="#19344c" font-weight="700" font-family="SF Mono, Menlo, monospace">cleanup</text>
+<text x="426" y="700">封存交件單與報告</text>
+<text x="426" y="720">關 session、刪 worktree</text>
+<rect x="588" y="652" width="166" height="90" rx="8" fill="#f3f6fa" stroke="#b4c6d8"/>
+<text x="602" y="676" font-size="15" fill="#19344c" font-weight="700" font-family="SF Mono, Menlo, monospace">role</text>
+<text x="602" y="700">置換進行中迴圈的</text>
+<text x="602" y="720">review／finish 角色</text>
+<rect x="764" y="652" width="166" height="90" rx="8" fill="#f3f6fa" stroke="#b4c6d8"/>
+<text x="778" y="676" font-size="15" fill="#19344c" font-weight="700" font-family="SF Mono, Menlo, monospace">doctor</text>
+<text x="778" y="700">預檢 Python、host、</text>
+<text x="778" y="720">harness 與 hook</text>
+<rect x="940" y="652" width="166" height="90" rx="8" fill="#eaf5ee" stroke="#1f7a4d"/>
+<text x="954" y="676" font-size="15" fill="#19344c" font-weight="700" font-family="SF Mono, Menlo, monospace">route</text>
+<text x="954" y="700">route.decide() 讀最新</text>
+<text x="954" y="720">交件單，決定下一步</text>
+<rect x="1116" y="652" width="166" height="90" rx="8" fill="#f3f6fa" stroke="#b4c6d8"/>
+<text x="1130" y="676" font-size="15" fill="#19344c" font-weight="700" font-family="SF Mono, Menlo, monospace">pi-trust</text>
+<text x="1130" y="700">Pi trigger 使用的</text>
+<text x="1130" y="720">信任判斷</text>
+</g>
+
+<line x1="670" y1="760" x2="670" y2="798" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+<!-- Row D: launch + registries -->
+<rect x="360" y="800" width="620" height="80" rx="12" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
+<text x="380" y="832" font-size="18" fill="#19344c" font-weight="700">launch.py：open_role / message / exists</text>
+<text x="380" y="860" font-size="14" fill="#42556d">從 loop.yaml 讀角色範本：harness、host、model、effort、prompt</text>
+<polyline points="520,880 520,900 345,900 345,918" fill="none" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)"/>
+<polyline points="820,880 820,900 995,900 995,918" fill="none" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+<rect x="40" y="920" width="610" height="200" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
+<text x="60" y="954" font-size="19" fill="#19344c" font-weight="700">harness.py · HARNESSES：要跑哪個 agent CLI</text>
+<g font-size="14" fill="#19344c" font-family="SF Mono, Menlo, monospace" xml:space="preserve">
+<text x="60" y="990">claude → claude --model M --effort E --name N</text>
+<text x="60" y="1018">codex  → codex -m M -c model_reasoning_effort=E [-p P]</text>
+<text x="60" y="1046">pi     → pi --provider P --model M --thinking E</text>
+</g>
+<text x="60" y="1090" font-size="14" fill="#5f7186">Pi 另有開立前檢查與 worktree 設定檔（pi.py）</text>
+
+<rect x="690" y="920" width="610" height="200" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
+<text x="710" y="954" font-size="19" fill="#19344c" font-weight="700">hosts/ · HOSTS：要開在哪裡</text>
+<g font-size="14" fill="#19344c" font-family="SF Mono, Menlo, monospace" xml:space="preserve">
+<text x="710" y="990">xirp      → xirp api send session:create …</text>
+<text x="710" y="1018">herdr     → herdr --session S …   (TUI pane)</text>
+<text x="710" y="1046">herdr-app → hc … / herdr-app do … (桌面 app)</text>
+</g>
+<text x="710" y="1080" font-size="14" fill="#5f7186">回傳 Delivery：CONFIRMED / UNCONFIRMED / FAILED</text>
+<text x="710" y="1104" font-size="14" fill="#5f7186">UNCONFIRMED 的 prompt 存成 pending，不自動重送</text>
+
+<line x1="345" y1="1120" x2="345" y2="1168" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text x="358" y="1150" font-size="14" fill="#42556d">命令列（argv）</text>
+<line x1="995" y1="1120" x2="995" y2="1168" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text x="1008" y="1150" font-size="14" fill="#42556d">開 pane、送 prompt 或訊息</text>
+
+<!-- Row E: agent session -->
+<rect x="40" y="1170" width="1260" height="180" rx="14" fill="#eaf5ee" stroke="#1f7a4d" stroke-width="2"/>
+<text x="60" y="1204" font-size="20" fill="#19344c" font-weight="700">Agent session：host 開出的 pane 裡執行 agent CLI</text>
+<rect x="60" y="1222" width="370" height="110" rx="10" fill="#ffffff" stroke="#9cc7ad"/>
+<text x="76" y="1248" font-size="16" fill="#19344c" font-weight="700">① 依 prompt 做這一輪的工作</text>
+<text x="76" y="1274" font-size="14" fill="#42556d">implement：openspec-apply-change</text>
+<text x="76" y="1296" font-size="14" fill="#42556d">review：change-impl-review</text>
+<text x="76" y="1318" font-size="14" fill="#42556d">finish：openspec-commit</text>
+<line x1="430" y1="1277" x2="478" y2="1277" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="480" y="1222" width="390" height="110" rx="10" fill="#ffffff" stroke="#9cc7ad"/>
+<text x="496" y="1248" font-size="16" fill="#19344c" font-weight="700">② 寫交件單</text>
+<text x="496" y="1274" font-size="14" fill="#42556d">agent-handoff skill 的 handoff-write</text>
+<text x="496" y="1296" font-size="14" fill="#42556d" font-family="SF Mono, Menlo, monospace">.agent-handoff/&lt;change&gt;/NN-&lt;role&gt;.yaml</text>
+<text x="496" y="1318" font-size="14" fill="#42556d">記錄 status、head 等</text>
+<line x1="870" y1="1277" x2="918" y2="1277" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="920" y="1222" width="360" height="110" rx="10" fill="#ffffff" stroke="#9cc7ad"/>
+<text x="936" y="1248" font-size="16" fill="#19344c" font-weight="700">③ 回合結束、停下</text>
+<text x="936" y="1274" font-size="14" fill="#42556d">不直接呼叫下一個 agent</text>
+<text x="936" y="1296" font-size="14" fill="#42556d">停下即觸發 Stop hook</text>
+<text x="936" y="1318" font-size="14" fill="#42556d">→ 回到進入點 2</text>
+
+<!-- return path -->
+<polyline points="1300,1277 1350,1277 1350,225 1302,225" fill="none" stroke="#1f7a4d" stroke-width="3" stroke-dasharray="10 7" marker-end="url(#arrow-green)"/>
+<text x="1372" y="750" font-size="16" fill="#1f7a4d" font-weight="700" text-anchor="middle" transform="rotate(-90 1372 750)">Stop hook 回流：下一輪由 handoff-route 派送</text>
+
+<!-- Row F: state + legend -->
+<rect x="40" y="1390" width="840" height="170" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
+<text x="60" y="1424" font-size="19" fill="#19344c" font-weight="700">狀態檔：都在本機，不寫 GitHub</text>
+<g font-size="14" fill="#42556d">
+<text x="60" y="1456"><tspan font-family="SF Mono, Menlo, monospace" fill="#19344c">&lt;main&gt;/.agent-handoff/roles.yaml</tspan>　角色範本；handoff-start 複製進 loop.yaml</text>
+<text x="60" y="1482"><tspan font-family="SF Mono, Menlo, monospace" fill="#19344c">.agent-handoff/&lt;change&gt;/loop.yaml</tspan>　這個迴圈的角色、session、worktree</text>
+<text x="60" y="1508"><tspan font-family="SF Mono, Menlo, monospace" fill="#19344c">.agent-handoff/&lt;change&gt;/NN-&lt;role&gt;.yaml</tspan>　交件單；route 據此決定下一步</text>
+<text x="60" y="1534"><tspan font-family="SF Mono, Menlo, monospace" fill="#19344c">&lt;main&gt;/.agent-handoff/archive/&lt;change&gt;/</tspan>　cleanup 的封存處</text>
+</g>
+
+<rect x="910" y="1390" width="390" height="170" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
+<text x="930" y="1424" font-size="19" fill="#19344c" font-weight="700">圖例</text>
+<line x1="930" y1="1456" x2="1000" y2="1456" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text x="1014" y="1461" font-size="14" fill="#42556d">實線：呼叫／轉發</text>
+<line x1="930" y1="1490" x2="1000" y2="1490" stroke="#1f7a4d" stroke-width="3" stroke-dasharray="10 7" marker-end="url(#arrow-green)"/>
+<text x="1014" y="1495" font-size="14" fill="#42556d">綠色虛線：Stop hook 回流</text>
+<text x="930" y="1530" font-size="14" fill="#42556d">綠框：route 路徑上的元件</text>
+</g>
+</svg>

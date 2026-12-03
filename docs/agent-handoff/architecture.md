@@ -14,7 +14,7 @@ generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:09:00+08:00 }
 
 ## 1. 核心架構：三軸設計
 
-交接迴圈將運作拆分為三個獨立維度，彼此解耦：
+交接迴圈將運作拆分為三個獨立維度，彼此解耦：指令從 bash shim、Python runtime 經 harness 與 host 轉到 agent，再由 Stop hook 回流的完整路徑見 [Runtime 分層圖（SVG）](diagrams/agent-handoff-runtime.svg)。
 
 ```text
 ┌───────────────────┐     ┌───────────────────┐     ┌───────────────────┐
