@@ -73,8 +73,8 @@ files that contain only third-party hooks.
 - **THEN** the notification-owned Pi extension is installed once in Pi's global extension directory
 
 #### Scenario: Registered commands keep their form
-- **WHEN** registration writes a hook command for any host
-- **THEN** the command is `bash "<deployed hook path>" <event> "<host name>"`, identical to the form written before this change
+- **WHEN** registration writes a hook command for any host, now or on a later run
+- **THEN** the command is `python3 "<deployed telegram-notify.py>" <event> "<host name>"`
 
 ### Requirement: registry.sh 在 hook 指令中帶入 tool name
 Global and repository-local registrations SHALL pass the canonical host name as
@@ -142,7 +142,7 @@ registration or a separate Antigravity approval-notification preference.
 - **WHEN** category editing is cancelled or input ends before saving
 - **THEN** no config or deployment changes are made by that edit
 
-### Requirement: hook.sh — 通知腳本
+### Requirement: 通知 hook 的事件分類與類別開關
 The deployed Telegram hook SHALL normalize recognized provider events into
 `completion`, `authorization`, `user_input`, or `failure` before applying the category switches, falling back to
 `NOTIFY_LEVEL` when a category key is absent. `all` SHALL send all four categories.
@@ -209,8 +209,8 @@ workspace fields, then `CLAUDE_PROJECT_DIR`, then `PWD`.
 - **WHEN** neither payload nor Claude project path is available
 - **THEN** the project is derived from `PWD`
 
-### Requirement: hook.sh 通知標題帶入 session 識別
-hook.sh SHALL 在 Task Complete 與 Action Required 的標題行帶入 session 識別。Session 識別來源依序為：stdin JSON `.session_id`、stdin JSON `.sessionId`、env var `GITHUB_COPILOT_SESSION_ID` 前 8 字元。若為 UUID 格式（含 `-`），顯示前 8 字元加 `#` 前綴；否則直接顯示。無 session 資訊時標題不附加括號。
+### Requirement: 通知標題帶入 session 識別
+The notification hook SHALL 在 Task Complete 與 Action Required 的標題行帶入 session 識別。Session 識別來源依序為：stdin JSON `.session_id`、stdin JSON `.sessionId`、env var `GITHUB_COPILOT_SESSION_ID` 前 8 字元。若為 UUID 格式（含 `-`），顯示前 8 字元加 `#` 前綴；否則直接顯示。無 session 資訊時標題不附加括號。
 
 #### Scenario: Claude session_id 顯示
 - **WHEN** stdin JSON 包含 `"session_id": "abc123def456"`, TOOL_NAME=Claude Code, EVENT_TYPE=stop
@@ -789,3 +789,63 @@ Before the first write in a run to a host settings file whose content will chang
 #### Scenario: Old backups pruned
 - **WHEN** a run creates a backup while 10 run directories already exist
 - **THEN** the oldest run directory is removed and 10 remain
+
+### Requirement: The hook does not require jq
+The notification hook SHALL classify events, read the Claude Code session record, take the model name, and start the Codex wait checker without the `jq` command, with the same results as when `jq` is installed.
+
+#### Scenario: AskUserQuestion without jq
+- **WHEN** a Claude Code `permission_prompt` Notification arrives with no `jq` on `PATH` and the pending tool call in the session record is `AskUserQuestion`
+- **THEN** the waiting-for-response question message is sent
+
+#### Scenario: Model from the session record without jq
+- **WHEN** a Claude Code Stop arrives with no `jq` on `PATH` and no model in the payload
+- **THEN** the message shows the model of the most recent assistant entry in the session record
+
+#### Scenario: Codex wait checker without jq
+- **WHEN** a Codex PermissionRequest arrives with no `jq` on `PATH` and the authorization category enabled
+- **THEN** the Codex wait checker is started as it is with `jq` installed
+
+### Requirement: Previous hook commands are upgraded
+Ordinary registration SHALL rewrite an owned entry in the previous form `bash "<deployed telegram-notify.sh>" <event> …` in place to the Python form, keeping its position and other fields, and filling a blank Codex name as registration already does. Repair, status, and unregistration SHALL treat both forms as owned.
+
+#### Scenario: Install keeps a custom Codex name
+- **WHEN** install runs where `~/.codex/hooks.json` holds an owned `bash … telegram-notify.sh codex-stop "Codex"` handler named `我的完成提醒`
+- **THEN** the handler's command becomes `python3 "<hooks>/telegram-notify.py" codex-stop "Codex"`, its name stays `我的完成提醒`, and no second codex-stop handler exists
+
+#### Scenario: Install fills a blank Codex name
+- **WHEN** install runs where the owned previous-form codex-stop handler has an empty `statusMessage`
+- **THEN** the handler is rewritten in place to the `python3` form with its default name
+
+#### Scenario: Repair resets names
+- **WHEN** fix-hooks runs where `~/.codex/hooks.json` holds the same owned handler in the previous form with a custom name
+- **THEN** the codex-stop event has one handler, in the `python3` form, with its default name
+
+#### Scenario: Upgrade of the Antigravity status line
+- **WHEN** install runs where the Antigravity status-line command is the previous owned `bash` form
+- **THEN** it is replaced with the `python3` form
+
+#### Scenario: Status and uninstall recognize both forms
+- **WHEN** status or uninstall runs where one host holds a `bash` form entry and another a `python3` form entry
+- **THEN** status reports both hosts as registered, and uninstall removes both owned entries
+
+### Requirement: Host commands are rewritten only after the Python hook runs
+Setup, repair, and standalone Copilot registration SHALL deploy the Python hook and confirm that it runs before replacing `telegram-notify.sh` with the forwarder or writing host commands. If the check fails, they SHALL report the failure and stop.
+
+#### Scenario: Copilot registration on a Bash-only deployment
+- **WHEN** `update copilot-hooks` runs on a machine that still has only the previous Bash deployment
+- **THEN** the Python hook is deployed first and the written Copilot commands run it
+
+#### Scenario: Self-check fails
+- **WHEN** the deployed Python hook cannot import its package during install
+- **THEN** install reports the failure, `telegram-notify.sh` is not replaced, and host commands are not rewritten
+
+### Requirement: The shell hook forwards to the Python hook
+While the transition lasts, the deployed `telegram-notify.sh` SHALL keep the line `# ai-notify-capability: handoff-events` and pass its arguments and standard input to `telegram-notify.py`, returning its output.
+
+#### Scenario: Handoff runtime calls the shell hook
+- **WHEN** a handoff event is sent to `bash ~/.config/ai-notify/hooks/telegram-notify.sh handoff`
+- **THEN** the output and delivery are the same as sending it to `telegram-notify.py`
+
+#### Scenario: Capability marker kept
+- **WHEN** the handoff runtime reads the deployed `telegram-notify.sh`
+- **THEN** it finds the handoff-events capability marker
