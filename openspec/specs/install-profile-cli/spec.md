@@ -269,43 +269,6 @@ modifications.
 - **THEN** the untracked, effectively ignored record is not staged
 - **AND** the tracked record is still staged, as reported
 
-### Requirement: Retired skill acceptance references are removed only when unmodified
-install.sh SHALL remove an installed `references/acceptance-cases.md` of the openspec-commit and git-commit-writer skills under `.claude/skills/` and `.agents/skills/` only when the file is byte-identical to a version this installer shipped. A modified or unknown copy, and a symbolic link, SHALL be left in place and reported. No other file or directory SHALL be deleted by this step, and running it again SHALL change nothing.
-
-#### Scenario: Fresh install
-- **WHEN** install.sh runs on a project with no earlier installation
-- **THEN** neither of the two skills has an acceptance-cases file in either skills directory, and no earlier `github-*` or `change-review` skill directory exists
-
-#### Scenario: Reinstall over an unmodified shipped copy
-- **WHEN** a project holds a copy identical to any version the installer shipped, current or earlier
-- **THEN** install.sh removes that copy and reports the removal
-
-#### Scenario: Reinstall over a modified copy
-- **WHEN** a project's copy differs from every shipped version
-- **THEN** install.sh leaves it in place and reports that the cases now live in the source repository's test bank
-- **AND** the user decides whether to delete it
-
-#### Scenario: The copy is a symbolic link
-- **WHEN** the path is a symbolic link
-- **THEN** install.sh leaves it in place and reports it
-
-#### Scenario: Unrelated content is beside the retired file
-- **WHEN** the same references directory holds other files, or another skill not in the list has a file with the same name
-- **THEN** those files are untouched
-- **AND** a references directory is removed only when the retired file was its last entry
-
-#### Scenario: Installer runs twice
-- **WHEN** install.sh runs a second time on the same project
-- **THEN** it removes nothing further and reports the same kept files
-
-#### Scenario: Acceptance reference inside an earlier renamed skill
-- **WHEN** an earlier `github-pr`, `github-issue` or `change-review` directory holds its acceptance reference
-- **THEN** this step does not consider that file; it is handled only together with its whole directory by the retirement step for that directory
-
-#### Scenario: Earlier renamed skill with a modified sibling
-- **WHEN** an earlier `github-pr` directory holds its unmodified acceptance reference and another file in that directory was modified locally
-- **THEN** the acceptance reference stays in place and the whole directory is kept and reported
-
 ### Requirement: Handoff ignore rule is merged and verified
 The installer SHALL ensure the target repository's versioned `.gitignore` contains `/.agent-handoff/`, appending it idempotently, and SHALL verify by effect that a file under `.agent-handoff/` is ignored. A conflict that leaves it unignored SHALL be reported, not silently resolved.
 
@@ -335,79 +298,6 @@ install.sh SHALL install the Issue and PR skills and their dedicated agents unde
 - **WHEN** a project refreshes an installation containing original shipped copies
 - **THEN** the installer retires the guide and diagram and installs the current Issue and PR entries
 
-### Requirement: Entries retired by the rename are removed only when unmodified
-install.sh SHALL remove a github-* entry only when its path, content and executable permissions match shipped history. A retired skill directory SHALL match one shipped version as a whole, allowing only extra files once shipped at their same relative paths. Unrecognized copies SHALL be preserved and reported with the replacement name or, for retired handoff guidance, its retirement status.
-
-#### Scenario: Paths covered
-- **WHEN** the step runs
-- **THEN** it considers the skill directories `github-issue` and `github-pr` under `.claude/skills/` and `.agents/skills/`, the agent definitions `github-issue-agent` and `github-pr-agent` under `.claude/agents/` and `.codex/agents/`, `github-handoff.md` under `.claude/rules/` and `.agents/rules/`, and `docs/github-handoff.md` with `docs/diagrams/github-handoff.svg`
-- **AND** it deletes no other file or directory
-
-#### Scenario: Reinstall over unmodified earlier copies
-- **WHEN** a project holds the `github-*` skills, agents, rule, guide, and diagram exactly as an earlier version shipped them
-- **THEN** install.sh removes all of them, reports each removal, and installs the current Issue and PR skills and agents
-
-#### Scenario: Earlier skill with one modified file
-- **WHEN** `.claude/skills/github-pr/SKILL.md` was edited locally and the directory's other files are unmodified
-- **THEN** install.sh leaves the whole `github-pr` directory in place and reports that it differs from every shipped version and that `repo-pr` replaces it
-- **AND** the report states that the earlier skill can still be triggered until it is deleted
-
-#### Scenario: Earlier skill with an added file
-- **WHEN** an earlier skill directory holds a file at a path the installer never shipped
-- **THEN** install.sh leaves the whole directory in place and reports it
-
-#### Scenario: Added file copies a shipped file's content
-- **WHEN** an earlier skill directory holds an extra file whose content equals a file shipped at a different path, or in the other skill
-- **THEN** install.sh leaves the whole directory in place, because the content was never shipped at that path
-
-#### Scenario: Files from different shipped versions
-- **WHEN** an earlier skill directory's `SKILL.md` equals one shipped version and its examples reference equals another, and no shipped version had that pair
-- **THEN** install.sh leaves the whole directory in place and reports it
-
-#### Scenario: Leftover file from an earlier version
-- **WHEN** an earlier skill directory equals the last shipped version and also holds a file that an earlier version shipped at that path and a later version dropped
-- **THEN** install.sh removes the directory
-
-#### Scenario: Entry that is not a regular file
-- **WHEN** an earlier skill directory contains a symbolic link, or any entry that is not a regular file or directory
-- **THEN** install.sh leaves the whole directory in place and reports it
-
-#### Scenario: Only the executable bit differs
-- **WHEN** an earlier skill file or agent definition has the shipped content but its executable permission was changed
-- **THEN** install.sh leaves the file, or the whole skill directory holding it, in place and reports it
-
-#### Scenario: Subdirectory that was never shipped
-- **WHEN** an earlier skill directory equals a shipped version and also holds an empty subdirectory that no shipped version had
-- **THEN** install.sh leaves the whole directory in place and reports it
-
-#### Scenario: Earlier copy from any shipped version
-- **WHEN** an earlier agent definition matches a version shipped at that path before the current one
-- **THEN** install.sh removes it
-
-#### Scenario: Agent file with another file's content
-- **WHEN** `github-pr-agent.md` holds content that was only ever shipped as `github-issue-agent.md`
-- **THEN** install.sh leaves it in place and reports it
-
-#### Scenario: Symbolic link in the path
-- **WHEN** an earlier skill directory, or a directory above it inside the project, is a symbolic link
-- **THEN** install.sh removes nothing through it and reports the link
-
-#### Scenario: Second run
-- **WHEN** install.sh runs again after the earlier copies were removed or reported
-- **THEN** no further file is removed and the reports for copies left in place are repeated unchanged
-
-#### Scenario: Earlier acceptance reference inside an earlier skill
-- **WHEN** an earlier skill directory equals a shipped version and also holds the acceptance reference exactly as an earlier version shipped it at that path
-- **THEN** the directory is removed as a whole, the reference being accounted for as a file once shipped there
-
-#### Scenario: Acceptance reference with a changed permission
-- **WHEN** an earlier skill directory's acceptance reference has the shipped content but its executable permission was changed
-- **THEN** install.sh leaves the whole directory in place, the reference included, and reports it
-
-#### Scenario: Acceptance reference beside a modified file
-- **WHEN** an earlier skill directory's acceptance reference is unmodified and another file in the directory was modified locally
-- **THEN** install.sh leaves the whole directory in place, the reference included, and reports it
-
 ### Requirement: Project-owned role prompts that name earlier entries are reported
 When the target repository's `.agent-handoff/roles.yaml` names `github-pr` or `github-issue`, install.sh SHALL print a warning that names the file and the replacement names, MUST NOT modify the file, and SHALL still complete.
 
@@ -418,38 +308,6 @@ When the target repository's `.agent-handoff/roles.yaml` names `github-pr` or `g
 #### Scenario: Role prompts already use the new names
 - **WHEN** `roles.yaml` names only `repo-pr` and `repo-issue`, or does not exist
 - **THEN** install.sh prints no such warning
-
-### Requirement: The earlier change-review skill is removed only when unmodified
-install.sh SHALL remove an installed `change-review` skill directory under `.claude/skills/` and `.agents/skills/` only when the whole directory matches one shipped version, judged as for entries retired by the earlier rename: every file, subdirectory and permission accounted for. A directory that cannot be shown to match SHALL be left in place and reported with the two skills that replace it.
-
-#### Scenario: Unmodified earlier skill
-- **WHEN** a project holds `change-review` exactly as an earlier version shipped it
-- **THEN** install.sh removes it from both skill locations, reports each removal, and installs `change-design-review` and `change-impl-review`
-
-#### Scenario: Earlier skill with a local edit
-- **WHEN** `.claude/skills/change-review/SKILL.md` was edited locally
-- **THEN** install.sh leaves the whole directory in place and reports that `change-design-review` and `change-impl-review` replace it
-- **AND** the report states that the earlier skill can still be triggered until it is deleted
-
-#### Scenario: Unmodified earlier skill that still holds its acceptance reference
-- **WHEN** a project holds a `change-review` directory exactly as an earlier version shipped it, including its `references/acceptance-cases.md`
-- **THEN** install.sh removes the whole directory, the reference being accounted for as a file shipped at that path
-
-#### Scenario: Earlier skill with an added local file and its acceptance reference
-- **WHEN** a `change-review` directory equals a shipped version, holds its unmodified acceptance reference, and also holds a file that was never shipped
-- **THEN** install.sh leaves the whole directory in place, the acceptance reference included, and reports it
-
-#### Scenario: Earlier skill with a modified acceptance reference
-- **WHEN** only the acceptance reference inside a `change-review` directory was modified
-- **THEN** install.sh leaves the whole directory in place and reports it
-
-#### Scenario: Symbolic link in the path
-- **WHEN** the earlier skill directory, or a directory above it inside the project, is a symbolic link
-- **THEN** install.sh removes nothing through it and reports the link
-
-#### Scenario: Second run
-- **WHEN** install.sh runs again after the earlier skill was removed or reported
-- **THEN** no further file is removed and the report for a copy left in place is repeated unchanged
 
 ### Requirement: Role prompts that name the earlier review skill are reported
 When the project's `.agent-handoff/roles.yaml` names `change-review` as a skill call in any shipped syntax (`$`, `/` or `/skill:`), install.sh SHALL report that the review role must call `change-impl-review` and SHALL NOT edit the file. A name that only contains the earlier name as part of a new one SHALL NOT be reported.
@@ -490,18 +348,22 @@ When a review prompt in `.agent-handoff/roles.yaml` calls `change-impl-review` b
 - **THEN** install.sh prints no warning about missing parts, because only the review role's prompt is checked
 
 ### Requirement: Retired repo-handoff guidance is removed safely
-On upgrade, the installer SHALL remove recognized shipped copies of the retired repo-handoff guidance at their original paths. It SHALL preserve and report modified, unknown or symlinked copies, including symlinked ancestors. Rule copies in different provider directories SHALL be assessed independently.
+On upgrade, the installer SHALL remove the retired repo-handoff guidance at its original paths as a retired entry, whether or not a copy was modified. It SHALL preserve and report symlinked copies, including symlinked ancestors. Rule copies in different provider directories SHALL be assessed independently.
 
 #### Scenario: Mixed installation
 - **WHEN** an upgrade finds original guides at old and new paths, an original Claude rule, and a locally modified Antigravity rule
-- **THEN** only the originals are removed, the customized rule is reported, and a second install neither recreates retired files nor overwrites the retained rule
+- **THEN** all of them are removed and each removal is reported, and a second install neither recreates retired files nor reports them again
+
+#### Scenario: One provider rule is a symbolic link
+- **WHEN** `.claude/rules/repo-handoff.md` is a regular file and `.agents/rules/repo-handoff.md` is a symbolic link
+- **THEN** the Claude rule is removed, and the Antigravity link and the file it points to are left in place and reported
 
 #### Scenario: Project instructions reference the retired guide
 - **WHEN** a project-owned root instruction file links to the retired guide
 - **THEN** the installer leaves the instructions intact and reports the stale reference for the project owner
 
 ### Requirement: 舊版清理遇到符號連結時保留並回報
-installer SHALL 逐項檢查安裝根目錄以下直到清理目標本身的路徑。任何一層是符號連結時，清理步驟 MUST 保留連結及其指向的內容，並在輸出指出目標與遇到的連結。此條件適用於兩處 mutation-setup、mutation-check、entropy-check，openspec/.entropy-state，舊 git-commit-writer 與 doc-updater agent、兩處 openspec-commits.md，以及 scripts/github/check-identity.sh 和其空目錄清理。
+installer SHALL 逐項檢查安裝根目錄以下直到清理目標本身的路徑。任何一層是符號連結時，清理步驟 MUST 保留連結及其指向的內容，並在輸出指出目標與遇到的連結。此條件適用於兩處 mutation-setup、mutation-check、entropy-check，openspec/.entropy-state，舊 git-commit-writer 與 doc-updater agent、兩處 openspec-commits.md，以及所有退役項目和其空目錄清理。
 
 當這些清理項目互相重疊時，installer MUST 優先保留符號連結指向的檔案或目錄。刪除目標若會使本要求所保留的連結失去指向的內容，installer MUST 跳過該目標，並回報目標和依賴它的連結。此規則適用於同批、跨批、遞迴刪除和空目錄清理。
 
@@ -514,6 +376,10 @@ installer SHALL 逐項檢查安裝根目錄以下直到清理目標本身的路�
 #### Scenario: 一般清理目標與保留的連結重疊
 - **WHEN** 普通檔案是保留連結的指向，或待刪目錄是指向的目錄或包含該內容
 - **THEN** 保留會影響連結的清理目標與其中的內容，顯示該清理目標與相關連結，並照常處理無關的一般路徑
+
+#### Scenario: 退役 skill 被另一個退役路徑的連結指向
+- **WHEN** `.agents/skills/github-pr` 是指向 `.claude/skills/github-pr` 的符號連結
+- **THEN** 兩者都保留並回報，連結仍可讀；同次安裝中其他沒有連結依賴的退役項目照常刪除
 
 #### Scenario: 安裝途中新增或移除連結依賴
 - **WHEN** 規則鏡像建立新的連結或替換原本有依賴的連結
@@ -528,9 +394,42 @@ installer SHALL 逐項檢查安裝根目錄以下直到清理目標本身的路�
 - **THEN** 保留該項及內容並回報清理目標與相關連結，結果不受 installer 的 locale 影響
 
 #### Scenario: 清理舊 identity 腳本及空目錄
-- **WHEN** 腳本路徑完全沒有連結、沒有保留的連結指向該腳本，且內容符合已知出貨版本
-- **THEN** 移除腳本，僅依序移除已空且無連結依賴的 scripts/github 和 scripts。若腳本路徑含連結、保留的連結依賴該腳本，或腳本經修改，保留腳本及目錄
+- **WHEN** 腳本路徑完全沒有連結，且沒有保留的連結指向該腳本
+- **THEN** 不論內容是否修改，移除腳本，僅依序移除已空且無連結依賴的 scripts/github 和 scripts。若腳本路徑含連結，或保留的連結依賴該腳本，保留腳本及目錄
 
 #### Scenario: 一般專案重跑
 - **WHEN** 清理路徑皆無連結且連續安裝兩次
-- **THEN** 原可移除的副本經第一次安裝即消失，應保留的內容在兩次安裝後均存在，第二次安裝成功
+- **THEN** 退役副本經第一次安裝即消失，應保留的內容在兩次安裝後均存在，第二次安裝成功
+
+### Requirement: Retired entries are removed whether or not they were modified
+On every install, install.sh SHALL remove each retired entry that exists in the target project, whatever its content, permissions or extra files, and SHALL report each removal with what replaces it. Paths with a symbolic link follow the symbolic-link cleanup requirement. This step SHALL remove no other path, and running it again SHALL remove and report nothing.
+
+#### Scenario: Paths covered
+- **WHEN** the step runs
+- **THEN** it considers the skill directories `github-issue`, `github-pr` and `change-review` under `.claude/skills/` and `.agents/skills/`; `github-issue-agent` and `github-pr-agent` under `.claude/agents/` (`.md`) and `.codex/agents/` (`.toml`); `github-handoff.md` and `repo-handoff.md` under `.claude/rules/` and `.agents/rules/`; `docs/github-handoff.md`, `docs/diagrams/github-handoff.svg`, `docs/repo-handoff.md`, `docs/diagrams/repo-handoff.svg`, `docs/repo-handoff/README.md` and `docs/repo-handoff/diagrams/repo-handoff.svg`; `scripts/github/check-identity.sh`; `references/acceptance-cases.md` of the `openspec-commit` and `git-commit-writer` skills and `scripts/commit-scoped` of the `git-commit-writer` skill, under both skill directories
+- **AND** it deletes no other file or directory, except the emptied parent directories named below
+
+#### Scenario: Fresh install
+- **WHEN** install.sh runs on a project with no earlier installation
+- **THEN** no retired entry exists afterwards and no removal is reported
+
+#### Scenario: Unmodified earlier copies
+- **WHEN** a project holds retired entries exactly as an earlier version shipped them
+- **THEN** install.sh removes all of them, reports each removal, and installs `repo-issue`, `repo-pr`, `change-design-review`, `change-impl-review` and their agents
+
+#### Scenario: Locally modified copies
+- **WHEN** `.claude/skills/github-pr/SKILL.md` was edited, `.claude/skills/change-review/` holds a file that was never shipped, a retired agent definition has its executable bit changed, and `scripts/github/check-identity.sh` holds local changes
+- **THEN** install.sh removes each of them exactly as it removes an unmodified copy and reports each removal
+
+#### Scenario: Reports name the replacement
+- **WHEN** install.sh removes a retired entry
+- **THEN** the report names the path and what replaces it: `repo-issue` or `repo-pr` for a `github-*` skill or agent, `change-design-review` and `change-impl-review` for `change-review`, the retirement of the handoff guidance for a guide, rule or diagram, that the GitHub handoff no longer uses it for `check-identity.sh`, the source repository's test bank for an acceptance reference, and native Git for `commit-scoped`
+
+#### Scenario: Emptied parent directories
+- **WHEN** removing `scripts/github/check-identity.sh` leaves `scripts/github` empty, or removing an acceptance reference leaves that skill's `references` directory empty
+- **THEN** install.sh removes `scripts/github`, then `scripts` if it is empty too, or the empty `references` directory
+- **AND** a parent directory that still holds other entries is left in place with those entries untouched
+
+#### Scenario: Second run
+- **WHEN** install.sh runs again on the same project
+- **THEN** it removes nothing further and prints no removal report

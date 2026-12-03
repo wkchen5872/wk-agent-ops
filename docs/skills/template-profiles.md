@@ -94,14 +94,15 @@ bash /path/to/wk-agent-ops/scripts/skills/install.sh --target /path/to/project p
 ## 升級時檢查退役檔案
 
 從目標專案根目錄執行 `bash <wk-agent-ops>/scripts/skills/install.sh` 更新安裝。
-舊版 GitHub 協作 Rule、整合指南與 SVG 已退役。Installer 逐檔核對原路徑、內容與執行位，移除相符的出貨副本。
-自訂的退役檔與經過 symlink 的退役檔會保留，兩處 provider Rule 各自核對。
-若退役候選檔被另一個退役候選路徑經由 symlink 指向，installer 會保留兩個路徑並回報。目錄連結與逐檔連結皆適用。
-這項保護也適用於舊版 agent、`openspec-commits.md`、`mutation-setup`、`mutation-check`、`entropy-check`、`openspec/.entropy-state` 與 `scripts/github/check-identity.sh` 的清理；從目標根目錄到清理目標任一層為 symlink 時，installer 會保留連結及其指向內容。
+改名或拆分前的 Issue／PR 與審查 Skill、對應的 agent、舊版 GitHub 協作 Rule、整合指南與 SVG、`scripts/github/check-identity.sh`，
+以及 Skill 內舊的 `references/acceptance-cases.md` 與 `commit-scoped` 都已退役。已安裝的副本由 installer 管理，
+所以不論內容是否改過，installer 都會移除，並逐項回報替代項目。兩處 provider Rule 各自處理。
+從目標根目錄到清理目標任一層為 symlink 時，installer 會保留連結及其指向內容並回報；若清理目標被保留的 symlink 指向，也會保留並回報。
+這項保護也適用於舊版 agent、`openspec-commits.md`、`mutation-setup`、`mutation-check`、`entropy-check` 與 `openspec/.entropy-state` 的清理。
 現行 Rule 仍會更新到各 provider 的規則目錄，包含 symlink 指向的目錄。同步與鏡像會保留既有目的目錄和子目錄的模式、擁有者及群組。遇到無法更新的位置時，installer 會回報該路徑並停止。
 若目的路徑經解析後落在原始來源規則樹內，installer 會回報重疊位置並停止。同一層的來源與目的已是同一實體目錄時，該層無需同步。
 
-若安裝輸出列出保留檔案，請檢查該路徑是否仍屬於你的專案流程。若生效的 `AGENTS.md` 或
+若安裝輸出列出因 symlink 保留的檔案，請檢查該路徑是否仍屬於你的專案流程。若生效的 `AGENTS.md` 或
 `AGENTS.override.md` 仍指向退役指南，installer 會列出指示檔與引用路徑，由專案維護者更新。
 需要執行 GitHub 操作時，依需求使用 [repo-issue](repo-issue.md)、[repo-pr](repo-pr.md) 或對應的審查 Skill。
 

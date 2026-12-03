@@ -174,6 +174,30 @@ LEGACY_MUTATION_PATHS=(
   .claude/skills/mutation-setup .claude/skills/mutation-check
   .agents/skills/mutation-setup .agents/skills/mutation-check
 )
+# Retired entries are removed whatever their content: installed copies are managed and overwritten
+# on every run, so a retired one holds no work of its own (simplify-retired-cleanup).
+RETIRED_SKILL_PATHS=(
+  .claude/skills/github-issue .claude/skills/github-pr .claude/skills/change-review
+  .agents/skills/github-issue .agents/skills/github-pr .agents/skills/change-review
+)
+RETIRED_AGENT_PATHS=(
+  .claude/agents/github-issue-agent.md .claude/agents/github-pr-agent.md
+  .codex/agents/github-issue-agent.toml .codex/agents/github-pr-agent.toml
+)
+RETIRED_GUIDANCE_PATHS=(
+  .claude/rules/github-handoff.md .agents/rules/github-handoff.md
+  .claude/rules/repo-handoff.md .agents/rules/repo-handoff.md
+  docs/github-handoff.md docs/diagrams/github-handoff.svg
+  docs/repo-handoff.md docs/diagrams/repo-handoff.svg
+  docs/repo-handoff/README.md docs/repo-handoff/diagrams/repo-handoff.svg
+)
+RETIRED_CASE_PATHS=(
+  .claude/skills/openspec-commit/references/acceptance-cases.md .claude/skills/git-commit-writer/references/acceptance-cases.md
+  .agents/skills/openspec-commit/references/acceptance-cases.md .agents/skills/git-commit-writer/references/acceptance-cases.md
+)
+RETIRED_SCOPED_PATHS=(
+  .claude/skills/git-commit-writer/scripts/commit-scoped .agents/skills/git-commit-writer/scripts/commit-scoped
+)
 
 legacy_referenced_paths=()
 legacy_referencing_links=()
@@ -242,17 +266,18 @@ legacy_same_entry() {
   )
 }
 
+# legacy_cleanup_allowed <rel> [note]: whether <rel> may be removed; a kept path is reported, followed by the note.
 legacy_cleanup_allowed() {
-  local rel="$1" link index
+  local rel="$1" note="${2:-}" link index
   link="$(rr_link "$rel")"
   if [[ -n "$link" ]]; then
-    echo "⚠️  left $rel in place: $link is a symlink."
+    echo "⚠️  left $rel in place: $link is a symlink.${note:+ $note}"
     return 1
   fi
   [[ -e "$TARGET/$rel" ]] || return 0
   for index in "${!legacy_referenced_paths[@]}"; do
     if legacy_same_entry "$TARGET/$rel" "${legacy_referenced_paths[index]}"; then
-      echo "⚠️  left $rel in place: it is needed by symlink ${legacy_referencing_links[index]}."
+      echo "⚠️  left $rel in place: it is needed by symlink ${legacy_referencing_links[index]}.${note:+ $note}"
       return 1
     fi
   done
@@ -275,11 +300,57 @@ refresh_legacy_link_paths() {
   legacy_referenced_paths=()
   legacy_referencing_links=()
   for rel in "${LEGACY_AGENT_PATHS[@]}" "${LEGACY_RULE_PATHS[@]}" "$LEGACY_ID_SCRIPT" \
-    "${LEGACY_ENTROPY_PATHS[@]}" "$LEGACY_ENTROPY_STATE" "${LEGACY_MUTATION_PATHS[@]}"; do
+    "${LEGACY_ENTROPY_PATHS[@]}" "$LEGACY_ENTROPY_STATE" "${LEGACY_MUTATION_PATHS[@]}" \
+    "${RETIRED_SKILL_PATHS[@]}" "${RETIRED_AGENT_PATHS[@]}" "${RETIRED_GUIDANCE_PATHS[@]}" \
+    "${RETIRED_CASE_PATHS[@]}" "${RETIRED_SCOPED_PATHS[@]}"; do
     link="$(rr_link "$rel")"
     [[ -n "$link" && -e "$TARGET/$link" ]] || continue
     if [[ ! -e "$TARGET/$rel" ]]; then rel="$link"; fi
     collect_legacy_link_paths "$rel" "$link"
+  done
+}
+
+rr_new_name() {
+  local b="${1##*/}"
+  if [[ "$b" == change-review ]]; then printf 'change-design-review and change-impl-review'; else printf '%s' "${b/github-/repo-}"; fi
+}
+rr_status() {
+  local n
+  case "$1" in
+    */github-handoff.md|*/repo-handoff.md|*/github-handoff.svg|*/repo-handoff.svg|docs/repo-handoff/README.md)
+      printf 'handoff guidance is retired'
+      return
+      ;;
+    "$LEGACY_ID_SCRIPT")
+      printf 'the GitHub handoff no longer uses it'
+      return
+      ;;
+    */references/acceptance-cases.md)
+      printf "acceptance cases now live in the wk-agent-ops repository's tests/acceptance/"
+      return
+      ;;
+    */scripts/commit-scoped)
+      printf 'native Git replaces it'
+      return
+      ;;
+  esac
+  n="$(rr_new_name "$1")"
+  if [[ "$n" == *" and "* ]]; then printf '%s replace it' "$n"; else printf '%s replaces it' "$n"; fi
+}
+# retire_paths <rel>...: remove each retired entry that exists, whatever its content, and report what replaces it.
+# A path through a symlink, or one a kept symlink still needs, is left in place and reported.
+retire_paths() {
+  local rel note
+  refresh_legacy_link_paths
+  for rel in "$@"; do
+    [[ -e "$TARGET/$rel" || -L "$TARGET/$rel" ]] || continue
+    note="$(rr_status "$rel"); review the retained copy."
+    case "$rel" in
+      */skills/github-issue|*/skills/github-pr|*/skills/change-review)
+        note+=" The earlier skill can still be triggered until it is deleted." ;;
+    esac
+    legacy_cleanup_allowed "$rel" "$note" || continue
+    rm -rf -- "${TARGET:?}/$rel" && echo "ℹ️  removed retired $rel ($(rr_status "$rel"))"
   done
 }
 
@@ -372,224 +443,33 @@ fi
 refresh_legacy_link_paths
 remove_legacy_paths -f "${LEGACY_RULE_PATHS[@]}"
 
-# Retire the GitHub handoff identity-check script. Only a byte-identical copy of
-# a version this installer shipped is removed; a modified or unknown file may hold
-# local work, so it is left in place and reported. Nothing reads its contents.
-LEGACY_ID_BLOBS=" e43ee68edf95d5a408df8687764d573a9414efae "
-if ! legacy_cleanup_allowed "$LEGACY_ID_SCRIPT"; then
-  echo "    The GitHub handoff no longer uses it."
-elif [[ -f "$TARGET/$LEGACY_ID_SCRIPT" ]]; then
-  legacy_blob="$(git hash-object --no-filters -- "$TARGET/$LEGACY_ID_SCRIPT" 2>/dev/null || true)"
-  if [[ -n "$legacy_blob" && "$LEGACY_ID_BLOBS" == *" $legacy_blob "* ]]; then
-    rm -f "$TARGET/$LEGACY_ID_SCRIPT"
+# Retire the GitHub handoff identity-check script whatever its content, then its parents once they are empty.
+if [[ -e "$TARGET/$LEGACY_ID_SCRIPT" || -L "$TARGET/$LEGACY_ID_SCRIPT" ]]; then
+  retire_paths "$LEGACY_ID_SCRIPT"
+  if [[ ! -e "$TARGET/$LEGACY_ID_SCRIPT" && ! -L "$TARGET/$LEGACY_ID_SCRIPT" ]]; then
     for legacy_parent in scripts/github scripts; do
       if legacy_cleanup_allowed "$legacy_parent"; then
         rmdir "$TARGET/$legacy_parent" 2>/dev/null || true
       fi
     done
-    echo "ℹ️  removed retired $LEGACY_ID_SCRIPT (unmodified managed copy)"
-  else
-    echo "⚠️  left $LEGACY_ID_SCRIPT in place: it differs from every shipped version."
-    echo "    The GitHub handoff no longer uses it; delete it yourself if it is not needed."
   fi
 fi
 
-# Retire the acceptance-case banks that used to ship inside these skills; they now
-# live in the wk-agent-ops repository's tests/acceptance/. Only a byte-identical
-# copy of a version this installer shipped is removed; a modified or unknown file,
-# or a symlink, may hold local work, so it is left in place and reported. The blob
-# list is every version of these files in Git history (2 + 1). The banks of the
-# earlier github-pr, github-issue and change-review skills are judged with their whole
-# directory by the retirement step below, never on their own.
-RETIRED_CASE_SKILLS="openspec-commit git-commit-writer"
-RETIRED_CASE_BLOBS=(
-  149b06563d173c56456ea9001a77391406d90f2d
-  666de00a99bfd8f1c37bd0a1907b9826a5b1e029
-  893e863b4c9abf3fcd085a8e1db390b4d6d4cb65
-)
-# Every path component below the target root is checked, not only the file: a
-# symlinked .claude, skills root, skill, or references directory could point the
-# removal at files outside the project.
-for case_root in .claude/skills .agents/skills; do
-  for case_skill in $RETIRED_CASE_SKILLS; do
-    case_rel="$case_root/$case_skill/references/acceptance-cases.md"
-    case_file="$TARGET/$case_rel"
-    case_link=""
-    case_walk="$TARGET"
-    for case_part in ${case_rel//\// }; do
-      case_walk="$case_walk/$case_part"
-      if [[ -L "$case_walk" ]]; then case_link="${case_walk#"$TARGET"/}"; break; fi
-    done
-    if [[ -n "$case_link" ]]; then
-      if [[ -e "$case_file" || -L "$case_file" ]]; then
-        echo "⚠️  left $case_rel in place: $case_link is a symlink."
-        echo "    Acceptance cases now live in the wk-agent-ops repository's tests/acceptance/."
-      fi
-    elif [[ -f "$case_file" ]]; then
-      case_blob="$(git hash-object --no-filters -- "$case_file" 2>/dev/null || true)"
-      if [[ -n "$case_blob" && " ${RETIRED_CASE_BLOBS[*]} " == *" $case_blob "* ]]; then
-        rm -f "$case_file"
-        rmdir "$TARGET/$case_root/$case_skill/references" 2>/dev/null || true
-        echo "ℹ️  removed retired $case_rel (unmodified managed copy)"
-      else
-        echo "⚠️  left $case_rel in place: it differs from every shipped version."
-        echo "    Acceptance cases now live in the wk-agent-ops repository's tests/acceptance/; delete it yourself if it is not needed."
-      fi
-    fi
-  done
-done
-
-# Retire the renamed github-* entries, the split change-review skill, and the handoff guidance. A copy is
-# removed only when it matches a version this installer shipped at that same path, content and
-# executable bit both, as recorded in retired-rename-manifest.txt. A skill directory is judged as a
-# whole against one shipped version. Anything that cannot be shown to match may hold local work, so
-# it is left in place and reported.
-RETIRED_RENAME_MANIFEST="$SOURCE_REPO/scripts/skills/retired-rename-manifest.txt"
-rr_new_name() {
-  local b="${1##*/}"
-  if [[ "$b" == change-review ]]; then printf 'change-design-review and change-impl-review'; else printf '%s' "${b/github-/repo-}"; fi
-}
-rr_status() {
-  local n
-  case "$1" in
-    */github-handoff.md|*/repo-handoff.md|*/github-handoff.svg|*/repo-handoff.svg|docs/repo-handoff/README.md)
-      printf 'handoff guidance is retired'
-      return
-      ;;
-  esac
-  n="$(rr_new_name "$1")"
-  if [[ "$n" == *" and "* ]]; then printf '%s replace it' "$n"; else printf '%s replaces it' "$n"; fi
-}
-rr_sig() {
-  local permissions mode blob
-  permissions="$(stat -c %a -- "$1" 2>/dev/null || stat -f %Lp -- "$1" 2>/dev/null)" || return 1
-  [[ "$permissions" =~ ^[0-7]{1,4}$ ]] || return 1
-  case "$(( 8#$permissions & 0111 ))" in
-    0) mode=100644 ;;
-    "$((0111))") mode=100755 ;;
-    *) mode=partial-exec ;;
-  esac
-  # The manifest contains SHA-1 blobs. Bypass repository discovery when hashing.
-  blob="$(GIT_DEFAULT_HASH=sha1 git --git-dir=/dev/null hash-object --no-filters -- "$1" 2>/dev/null)" || return 1
-  [[ "$blob" =~ ^[0-9a-f]{40}$ ]] || return 1
-  printf '%s %s' "$mode" "$blob"
-}
-rr_keep() { echo "⚠️  left $1 in place: $2. $(rr_status "$1"); review the retained copy.${3:+ $3}"; }
-# rr_skill_matches <skill> <dir>: success when the directory equals one shipped version, plus only
-# files once shipped at the same path and later dropped, and no subdirectory of its own.
-# Returns 1 for a mismatch and 2 when the comparison could not be completed.
-rr_skill_matches() {
-  local skill="$1" dir="$2" files dirs specials v vfiles extra rel signature ok
-  specials="$(find "$dir" -mindepth 1 ! -type f ! -type d 2>/dev/null)" || return 2
-  [[ -z "$specials" ]] || return 1
-  files="$(cd "$dir" && find . -type f | sed 's|^\./||' | LC_ALL=C sort | while IFS= read -r rel; do
-    signature="$(rr_sig "$rel")" || exit 1
-    printf '%s %s\n' "$rel" "$signature"
-  done)" || return 2
-  dirs="$(cd "$dir" && find . -mindepth 1 -type d | sed 's|^\./||')" || return 2
-  while IFS= read -r rel; do
-    [[ -n "$rel" ]] || continue
-    awk -v p="$rel/" 'index($0, p) == 1 { f = 1 } END { exit !f }' <<<"$files" || return 1
-  done <<<"$dirs"
-  for v in $(awk -v s="$skill" '$1 == "S" && $2 == s { print $3 }' "$RETIRED_RENAME_MANIFEST" | LC_ALL=C sort -u); do
-    vfiles="$(awk -v s="$skill" -v v="$v" '$1 == "S" && $2 == s && $3 == v { print $4, $5, $6 }' "$RETIRED_RENAME_MANIFEST" | LC_ALL=C sort)"
-    [[ -z "$(comm -23 <(printf '%s\n' "$vfiles") <(printf '%s\n' "$files"))" ]] || continue
-    ok=1
-    extra="$(comm -13 <(printf '%s\n' "$vfiles") <(printf '%s\n' "$files"))"
-    while IFS= read -r rel; do
-      [[ -n "$rel" ]] || continue
-      awk -v s="$skill" -v line="$rel" '$1 == "X" && $2 == s && ($3 " " $4 " " $5) == line { f = 1 } END { exit !f }' \
-        "$RETIRED_RENAME_MANIFEST" || { ok=0; break; }
-    done <<<"$extra"
-    [[ "$ok" == 1 ]] && return 0
-  done
-  return 1
-}
-if [[ -f "$RETIRED_RENAME_MANIFEST" ]]; then
-  rr_single_files=(
-    .claude/agents/github-issue-agent.md .claude/agents/github-pr-agent.md
-    .codex/agents/github-issue-agent.toml .codex/agents/github-pr-agent.toml
-    .claude/rules/github-handoff.md .agents/rules/github-handoff.md
-    .claude/rules/repo-handoff.md .agents/rules/repo-handoff.md
-    docs/github-handoff.md docs/diagrams/github-handoff.svg
-    docs/repo-handoff.md docs/diagrams/repo-handoff.svg
-    docs/repo-handoff/README.md docs/repo-handoff/diagrams/repo-handoff.svg
-  )
-  # Collect the linked paths before deleting any of their referents.
-  rr_linked_files=()
-  for rr_rel in "${rr_single_files[@]}"; do
-    if [[ -f "$TARGET/$rr_rel" && -n "$(rr_link "$rr_rel")" ]]; then
-      rr_linked_files+=("$rr_rel")
-    fi
-  done
-  for rr_rel in "${rr_single_files[@]}"; do
-    rr_path="$TARGET/$rr_rel"
-    [[ -e "$rr_path" || -L "$rr_path" ]] || continue
-    rr_l="$(rr_link "$rr_rel")"
-    if [[ -z "$rr_l" && -f "$rr_path" ]]; then
-      for rr_alias in ${rr_linked_files[@]+"${rr_linked_files[@]}"}; do
-        if [[ "$rr_path" -ef "$TARGET/$rr_alias" ]]; then
-          rr_l="$(rr_link "$rr_alias")"
-          break
-        fi
-      done
-    fi
-    if [[ -n "$rr_l" ]]; then
-      rr_keep "$rr_rel" "$rr_l is a symlink"
-    elif [[ ! -f "$rr_path" ]]; then
-      rr_keep "$rr_rel" "it differs from every shipped version"
-    elif ! rr_signature="$(rr_sig "$rr_path")"; then
-      rr_keep "$rr_rel" "could not complete the shipped-version comparison"
-    elif grep -qxF "F $rr_rel $rr_signature" "$RETIRED_RENAME_MANIFEST"; then
-      rm -f "$rr_path"
-      echo "ℹ️  removed retired $rr_rel (unmodified shipped copy; $(rr_status "$rr_rel"))"
-    else
-      rr_keep "$rr_rel" "it differs from every shipped version"
-    fi
-  done
-  for rr_root in .claude/skills .agents/skills; do
-    for rr_skill in github-issue github-pr change-review; do
-      rr_rel="$rr_root/$rr_skill"
-      rr_path="$TARGET/$rr_rel"
-      [[ -e "$rr_path" || -L "$rr_path" ]] || continue
-      rr_l="$(rr_link "$rr_rel")"
-      rr_trig="The earlier skill can still be triggered until it is deleted."
-      if [[ -n "$rr_l" ]]; then
-        rr_keep "$rr_rel" "$rr_l is a symlink" "$rr_trig"
-      elif [[ -d "$rr_path" ]] && rr_skill_matches "$rr_skill" "$rr_path"; then
-        rm -rf "$rr_path"
-        echo "ℹ️  removed retired $rr_rel (unmodified shipped copy; $(rr_status "$rr_rel"))"
-      else
-        if [[ "$?" == 2 ]]; then
-          rr_keep "$rr_rel" "could not complete the shipped-version comparison" "$rr_trig"
-        else
-          rr_keep "$rr_rel" "it differs from every shipped version" "$rr_trig"
-        fi
-      fi
-    done
-  done
-fi
-
-# Remove recognized copies of the scoped Git helper, including the interrupted review build.
-for old_scoped_root in .claude .agents; do
-  old_scoped_rel="$old_scoped_root/skills/git-commit-writer/scripts/commit-scoped"
-  old_scoped_path="$TARGET/$old_scoped_rel"
-  [[ -e "$old_scoped_path" || -L "$old_scoped_path" ]] || continue
-  if [[ -f "$old_scoped_path" && -z "$(rr_link "$old_scoped_rel")" ]]; then
-    if ! rr_signature="$(rr_sig "$old_scoped_path")"; then
-      echo "⚠️  left $old_scoped_rel in place: could not complete the shipped-version comparison."
-      continue
-    fi
-    case "$rr_signature" in
-      '100755 0c706eda568822e3b6da8d2da74938e7b23c409f'|'100755 453e59b3be79bb268c58f904209cb45d6ed2c0b4'|'100755 105268ef1edcfad30cb2126c57dcba505d7e95f4')
-        rm -f -- "$old_scoped_path"
-        echo "ℹ️  removed retired $old_scoped_rel (native Git replaces it)"
-        continue
-        ;;
-    esac
+# Retire the acceptance-case banks that used to ship inside these skills whatever their content; they now
+# live in the wk-agent-ops repository's tests/acceptance/. An emptied references directory goes with them.
+for case_rel in "${RETIRED_CASE_PATHS[@]}"; do
+  [[ -e "$TARGET/$case_rel" || -L "$TARGET/$case_rel" ]] || continue
+  retire_paths "$case_rel"
+  if [[ ! -e "$TARGET/$case_rel" && ! -L "$TARGET/$case_rel" ]]; then
+    rmdir "$TARGET/${case_rel%/*}" 2>/dev/null || true
   fi
-  echo "⚠️  left $old_scoped_rel in place: it is a symlink or differs from the managed copies."
 done
+
+# Retire the renamed github-* entries, the split change-review skill, and the handoff guidance.
+retire_paths "${RETIRED_SKILL_PATHS[@]}" "${RETIRED_AGENT_PATHS[@]}" "${RETIRED_GUIDANCE_PATHS[@]}"
+
+# Retire the scoped Git helper whatever its content; native Git replaces it.
+retire_paths "${RETIRED_SCOPED_PATHS[@]}"
 
 # Remove the retired entropy audit from existing installations.
 refresh_legacy_link_paths

@@ -691,7 +691,7 @@ else
   ok "installer output carries no credential configuration"
 fi
 
-# An unmodified copy of the retired script is a managed artifact: remove it.
+# The retired script is a managed artifact: remove it (a modified copy: tests/test_retired_cleanup.sh).
 T="$(new_target)"; mkdir -p "$T/scripts/github"
 git -C "$ROOT" show "$LEGACY_REV:template/common/$LEGACY" > "$T/$LEGACY"; chmod +x "$T/$LEGACY"
 printf 'own helper\n' > "$T/scripts/github/local-helper.sh"
@@ -706,16 +706,6 @@ git -C "$ROOT" show "$LEGACY_REV:template/common/$LEGACY" > "$T/$LEGACY"
 run_install "$T"
 [[ ! -e "$T/scripts/github" && ! -e "$T/scripts" ]] \
   && ok "both empty identity script parents are removed" || bad "both empty identity script parents are removed"
-
-# A modified or unknown copy cannot be removed safely: keep it and report it.
-T="$(new_target)"; mkdir -p "$T/scripts/github"
-{ git -C "$ROOT" show "$LEGACY_REV:template/common/$LEGACY"; printf '# local change\n'; } > "$T/$LEGACY"
-L_BEFORE="$(sum1 "$T/$LEGACY")"
-run_install "$T"
-[[ "$(sum1 "$T/$LEGACY")" == "$L_BEFORE" ]] \
-  && ok "modified legacy script is left byte-identical" || bad "modified legacy script is left byte-identical"
-log_of "$T" | grep -q "left $LEGACY in place" \
-  && ok "kept legacy script is reported as no longer used" || bad "kept legacy script is reported as no longer used"
 
 echo "3.1 retired identity symlinks"
 git -C "$ROOT" show "$LEGACY_REV:template/common/$LEGACY" > "$TMPROOT/identity-shipped" || exit 1
@@ -1152,8 +1142,7 @@ done < <(entry_names < "$COMMON/skills/agent-handoff/roles.example.yaml")
 #   S <path> <heading>  the section from that exact heading line to the next heading of the same level
 OLD_NAME_ALLOW="$(cat <<'ALLOW'
 F	tests/test_repo_handoff.sh
-F	scripts/skills/retired-rename-manifest.txt
-F	scripts/skills/gen-retired-rename-manifest.sh
+F	tests/test_retired_cleanup.sh
 L	scripts/skills/install.sh	^RETIRED_CASE_SKILLS=|RETIRED_RENAME|github-(issue|pr|handoff)
 L	tests/test_acceptance_bank.sh	RETIRED_SKILLS=|github-(pr|issue)
 L	tests/handoff/install.sh	github-(pr|issue)
@@ -1199,19 +1188,8 @@ cx_out="$(old_name_scan "$CX")"
 grep -qF 'scripts/handoff/README.md:5' <<<"$cx_out" && ! grep -qF 'scripts/handoff/README.md:2' <<<"$cx_out" \
   && ok "an allowlisted file is still reported outside its allowed section" || bad "an allowlisted file is still reported outside its allowed section"
 
-# ── neutralize-repo-skills 2.1: shipped-version record and single-file retirement ──
+# ── neutralize-repo-skills 2.1: single-file retirement ──
 echo "NRS-2.1 retired single files"
-MANIFEST="$ROOT/scripts/skills/retired-rename-manifest.txt"
-[[ -s "$MANIFEST" ]] && ok "retired-rename manifest exists" || bad "retired-rename manifest exists"
-grep -qF 'gen-retired-rename-manifest.sh' "$MANIFEST" 2>/dev/null && ok "manifest header names its generation command" || bad "manifest header names its generation command"
-if [[ "$(git -C "$ROOT" rev-parse --is-shallow-repository 2>/dev/null)" == true ]]; then
-  echo "  skip manifest regeneration: shallow clone, history incomplete"
-elif ! git -C "$ROOT" rev-parse -q --verify main >/dev/null; then
-  echo "  skip manifest regeneration: no local main branch, history incomplete"
-else
-  diff <(bash "$ROOT/scripts/skills/gen-retired-rename-manifest.sh" main 2>/dev/null) "$MANIFEST" >/dev/null \
-    && ok "manifest equals its regeneration from git history" || bad "manifest equals its regeneration from git history"
-fi
 # shipped_at <newest|oldest> <template source path> → content of that shipped version on stdout
 shipped_at() {
   local c order=()
@@ -1229,7 +1207,6 @@ SRC_RULE=template/common/.claude/rules/github-handoff.md
 SRC_GUIDE=template/common/docs/github-handoff.md
 SRC_SVG=template/common/docs/diagrams/github-handoff.svg
 put() { mkdir -p "$(dirname "$1")"; shipped_at "$2" "$3" > "$1"; }
-retire_log_lines() { log_of "$1" | grep -E 'retired|left .*(github-|in place)' ; }
 
 echo "retire-repo-handoff-guidance: historical copies"
 TG="$(new_target)"
@@ -1272,24 +1249,16 @@ for root in AGENTS.md AGENTS.override.md; do
   cp "$TMPROOT/$root" "$TG/$root"
   run_install "$TG" || bad "install preserves local guidance"
   [[ ! -e "$TG/.claude/rules/repo-handoff.md" ]] || bad "shipped Claude rule beside custom Antigravity rule is removed"
-  if cmp -s "$TMPROOT/agents-repo-rule" "$TG/.agents/rules/repo-handoff.md" \
-    && cmp -s "$TMPROOT/agents-github-rule" "$TG/.agents/rules/github-handoff.md" \
-    && cmp -s "$TMPROOT/claude-github-rule" "$TG/.claude/rules/github-handoff.md"; then
-    ok "both providers keep their own rules on $root install"
-  else
-    bad "both providers keep their own rules on $root install"
-  fi
-  [[ -x "$TG/docs/repo-handoff.md" ]] \
-    && shipped_at newest template/common/docs/repo-handoff.md | cmp -s - "$TG/docs/repo-handoff.md" \
-    || bad "guide with changed executable bit is preserved"
+  for p in .agents/rules/repo-handoff.md .agents/rules/github-handoff.md .claude/rules/github-handoff.md docs/repo-handoff.md; do
+    [[ ! -e "$TG/$p" ]] && ok "custom or changed $p is removed on $root install" || bad "custom or changed $p is removed on $root install"
+  done
   [[ -L "$TG/docs/repo-handoff" && -L "$TG/docs/diagrams/github-handoff.svg" ]] \
     && shipped_at newest template/common/docs/repo-handoff/README.md | cmp -s - "$TG/docs/repo-handoff/README.md" \
     && shipped_at newest template/common/docs/repo-handoff/diagrams/repo-handoff.svg | cmp -s - "$TG/docs/repo-handoff/diagrams/repo-handoff.svg" \
     && shipped_at newest template/common/docs/diagrams/github-handoff.svg | cmp -s - "$TG/docs/diagrams/github-handoff.svg" \
     || bad "symlinks and guidance reached through them are preserved"
-  for p in .agents/rules/repo-handoff.md .claude/rules/github-handoff.md .agents/rules/github-handoff.md \
-           docs/repo-handoff.md docs/diagrams/github-handoff.svg docs/repo-handoff/README.md docs/repo-handoff/diagrams/repo-handoff.svg; do
-    log_of "$TG" | grep -F "left $p in place" | grep -qF 'guidance is retired' || bad "retained $p is reported as retired"
+  for p in docs/diagrams/github-handoff.svg docs/repo-handoff/README.md docs/repo-handoff/diagrams/repo-handoff.svg; do
+    log_of "$TG" | grep -F "left $p in place" | grep -qF 'guidance is retired' || bad "linked $p is reported as retired"
   done
   cmp -s "$TMPROOT/AGENTS.md" "$TG/AGENTS.md" && cmp -s "$TMPROOT/$root" "$TG/$root" \
     || bad "root instructions are preserved byte for byte"
@@ -1379,7 +1348,7 @@ for linked_provider in .claude .agents; do
         && ok "$pass install preserves $rule shared through $linked_provider" \
         || bad "$pass install preserves $rule shared through $linked_provider"
       for provider in .claude .agents; do
-        log_of "$TG" | grep -F "left $provider/rules/$rule in place" | grep -qF "$linked_provider/rules is a symlink" \
+        log_of "$TG" | grep -F "left $provider/rules/$rule in place" | grep -qE "$linked_provider/rules is a symlink|needed by symlink $linked_provider/rules" \
           || bad "$pass install reports $provider/rules/$rule with the shared symlink"
       done
     done
@@ -1432,7 +1401,7 @@ for linked_provider in .claude .agents; do
         && ok "$pass install preserves $alias_path and its shipped target" \
         || bad "$pass install preserves $alias_path and its shipped target"
       for kept_path in "$alias_path" "$original"; do
-        log_of "$TG" | grep -F "left $kept_path in place" | grep -qF "$alias_path is a symlink" \
+        log_of "$TG" | grep -F "left $kept_path in place" | grep -qE "$alias_path is a symlink|needed by symlink $alias_path" \
           || bad "$pass install reports $kept_path with its protecting link"
       done
     done
@@ -1455,15 +1424,15 @@ for pass in first second; do
       && ok "$pass install preserves linked $alias_path and its target" \
       || bad "$pass install preserves linked $alias_path and its target"
     for kept_path in "$alias_path" "$original"; do
-      log_of "$TG" | grep -F "left $kept_path in place" | grep -qF "$alias_path is a symlink" \
+      log_of "$TG" | grep -F "left $kept_path in place" | grep -qE "$alias_path is a symlink|needed by symlink $alias_path" \
         || bad "$pass install reports $kept_path with its protecting link"
     done
   done <<'ALIASES'
 docs/repo-handoff/README.md docs/repo-handoff.md
 docs/repo-handoff/diagrams/repo-handoff.svg docs/diagrams/repo-handoff.svg
 ALIASES
-  [[ ! -e "$TG/docs/github-handoff.md" ]] && printf 'local diagram\n' | cmp -s - "$TG/docs/diagrams/github-handoff.svg" \
-    || bad "$pass install retires the unrelated original and preserves a custom diagram"
+  [[ ! -e "$TG/docs/github-handoff.md" && ! -e "$TG/docs/diagrams/github-handoff.svg" ]] \
+    || bad "$pass install retires the unrelated original and the custom diagram"
 done
 
 for layout in plain linked; do
@@ -1618,62 +1587,6 @@ else
     || bad "dangling symlink is preserved and unavailable rules are reported for both providers"
 fi
 
-echo "retire-repo-handoff-guidance: executable permissions and hash failures"
-TG="$(new_target)"
-for owner_mode in 0744 0654 0645; do
-  guide=docs/repo-handoff/README.md
-  put "$TG/$guide" newest "template/common/$guide"
-  chmod "$owner_mode" "$TG/$guide"
-  run_install "$TG" || bad "install succeeds with changed mode $owner_mode"
-  actual_mode="$(stat -c %a "$TG/$guide" 2>/dev/null || stat -f %Lp "$TG/$guide" 2>/dev/null)"
-  [[ "$actual_mode" == "${owner_mode#0}" ]] && shipped_at newest "template/common/$guide" | cmp -s - "$TG/$guide" \
-    && ok "guide with mode $owner_mode is preserved" || bad "guide with mode $owner_mode is preserved"
-  log_of "$TG" | grep -qF "left $guide in place" || bad "guide with mode $owner_mode is reported"
-done
-mkdir -p "$TMPROOT/retire-fake-bin"
-cat > "$TMPROOT/retire-fake-bin/git" <<'EOF'
-#!/usr/bin/env bash
-if [[ " $* " == *" hash-object "* && "$PWD/${!#}" == */"$RETIRE_HASH_PATH" ]]; then
-  case "$RETIRE_HASH_FAULT" in
-    empty) ;;
-    partial) printf 'abcd\n' ;;
-    full) "$RETIRE_REAL_GIT" "$@" ;;
-  esac
-  exit 43
-fi
-exec "$RETIRE_REAL_GIT" "$@"
-EOF
-chmod +x "$TMPROOT/retire-fake-bin/git"
-real_git="$(command -v git)"
-for fault in empty partial full; do
-  put "$TG/$guide" newest "template/common/$guide"
-  chmod 0644 "$TG/$guide"
-  PATH="$TMPROOT/retire-fake-bin:$PATH" RETIRE_HASH_PATH="$guide" RETIRE_HASH_FAULT="$fault" RETIRE_REAL_GIT="$real_git" run_install "$TG" \
-    || bad "install succeeds after $fault hash failure"
-  shipped_at newest "template/common/$guide" | cmp -s - "$TG/$guide" \
-    && ok "guide is preserved after $fault hash failure" || bad "guide is preserved after $fault hash failure"
-  log_of "$TG" | grep -F "left $guide in place" | grep -qF 'could not complete the shipped-version comparison' \
-    || bad "$fault hash failure is reported as an incomplete comparison"
-done
-put "$TG/$guide" newest "template/common/$guide"
-run_install "$TG" && [[ ! -e "$TG/$guide" ]] && ok "successful hash retires the guide" || bad "successful hash retires the guide"
-
-echo "retire-repo-handoff-guidance: Git object format and invocation directory"
-for format in sha1 sha256; do
-  TG="$(new_target --object-format="$format")" || { bad "prepare $format target"; continue; }
-  mkdir -p "$TG/.agents/rules"
-  printf 'local rule\n' > "$TG/.agents/rules/repo-handoff.md"
-  put "$TG/$guide" newest "template/common/$guide"
-  (cd "$TG" && bash "$ROOT/scripts/skills/install.sh" > ../install.log 2>&1) \
-    && [[ ! -e "$TG/$guide" ]] && printf 'local rule\n' | cmp -s - "$TG/.agents/rules/repo-handoff.md" \
-    && ok "install from inside $format removes only the shipped guide" \
-    || bad "install from inside $format removes only the shipped guide"
-  put "$TG/$guide" newest "template/common/$guide"
-  run_install "$TG" && [[ ! -e "$TG/$guide" ]] && printf 'local rule\n' | cmp -s - "$TG/.agents/rules/repo-handoff.md" \
-    && ok "explicit --target reinstall also preserves the custom rule in $format" \
-    || bad "explicit --target reinstall also preserves the custom rule in $format"
-done
-
 T21="$(new_target)"; run_install "$T21"
 [[ -z "$(log_of "$T21" | grep -E 'removed retired .*github-|left .*github-.* in place')" ]] && ok "fresh install prints no removal or keep message" || bad "fresh install prints no removal or keep message"
 # All retired single files, exactly as the newest version shipped them.
@@ -1697,147 +1610,6 @@ log_of "$T21" | grep -F 'removed retired .codex/agents/github-issue-agent.toml' 
 [[ -f "$T21/.claude/agents/repo-pr-agent.md" ]] && ok "the repo-* names are installed beside the removal" || bad "the repo-* names are installed beside the removal"
 run_install "$T21"
 log_of "$T21" | grep -qF 'removed retired' && bad "a second run removes nothing more" || ok "a second run removes nothing more"
-
-T21K="$(new_target)"; run_install "$T21K"
-{ shipped_at newest "$SRC_RULE"; printf 'local note\n'; } > "$T21K/.claude/rules/github-handoff.md"
-put "$T21K/.claude/agents/github-pr-agent.md" newest "$SRC_AGENT_IS"           # another path's shipped content
-put "$T21K/.codex/agents/github-pr-agent.toml" newest "$SRC_CODEX_PR"; chmod +x "$T21K/.codex/agents/github-pr-agent.toml"
-shipped_at newest "$SRC_GUIDE" > "$TMPROOT/guide-outside.md"; ln -s "$TMPROOT/guide-outside.md" "$T21K/docs/github-handoff.md"
-before_list="$(cd "$T21K" && find . -path ./.git -prune -o -print | LC_ALL=C sort)"
-run_install "$T21K"; k_log1="$(retire_log_lines "$T21K")"
-[[ -f "$T21K/.claude/rules/github-handoff.md" ]] && grep -qF 'local note' "$T21K/.claude/rules/github-handoff.md" \
-  && ok "a rule with one changed line is kept" || bad "a rule with one changed line is kept"
-log_of "$T21K" | grep -F 'left .claude/rules/github-handoff.md in place' | grep -qF 'guidance is retired' \
-  && ok "the kept rule is reported as retired" || bad "the kept rule is reported as retired"
-[[ -f "$T21K/.claude/agents/github-pr-agent.md" ]] && ok "an agent holding another path's shipped content is kept" || bad "an agent holding another path's shipped content is kept"
-log_of "$T21K" | grep -qF 'left .claude/agents/github-pr-agent.md in place' && ok "that agent is reported" || bad "that agent is reported"
-[[ -f "$T21K/.codex/agents/github-pr-agent.toml" ]] && ok "an agent whose only change is the executable bit is kept" || bad "an agent whose only change is the executable bit is kept"
-log_of "$T21K" | grep -qF 'left .codex/agents/github-pr-agent.toml in place' && ok "the executable-bit agent is reported" || bad "the executable-bit agent is reported"
-[[ -L "$T21K/docs/github-handoff.md" && -f "$TMPROOT/guide-outside.md" ]] && ok "a symlinked earlier guide and its target are kept" || bad "a symlinked earlier guide and its target are kept"
-log_of "$T21K" | grep -F 'left docs/github-handoff.md in place' | grep -qF 'symlink' && ok "the symlinked guide is reported" || bad "the symlinked guide is reported"
-after_list="$(cd "$T21K" && find . -path ./.git -prune -o -print | LC_ALL=C sort)"
-[[ -z "$(comm -23 <(printf '%s\n' "$before_list") <(printf '%s\n' "$after_list"))" ]] && ok "nothing was deleted when every copy is kept" || bad "nothing was deleted when every copy is kept"
-run_install "$T21K"
-[[ "$(retire_log_lines "$T21K")" == "$k_log1" ]] && ok "a second run repeats the same keep messages" || bad "a second run repeats the same keep messages"
-
-# ── neutralize-repo-skills 2.2: earlier skill directories are judged as a whole ──
-echo "NRS-2.2 retired skill directories"
-# Versions of a skill, newest first, as recorded from git history.
-skill_versions() { git -C "$ROOT" log --format=%H main -- "template/common/skills/$1/" | while read -r c; do
-  [[ -n "$(git -C "$ROOT" ls-tree "$c" -- "template/common/skills/$1/")" ]] && echo "${c:0:12}"; done; }
-# mk_skill <skill> <version> <dest dir>: write that shipped snapshot with its recorded modes.
-mk_skill() {
-  local rel mode blob
-  mkdir -p "$3"
-  awk -v s="$1" -v v="$2" '$1 == "S" && $2 == s && $3 == v { print $4, $5, $6 }' "$MANIFEST" | while read -r rel mode blob; do
-    mkdir -p "$3/$(dirname "$rel")"; git -C "$ROOT" cat-file blob "$blob" > "$3/$rel"
-    if [[ "$mode" == 100755 ]]; then chmod +x "$3/$rel"; else chmod -x "$3/$rel"; fi
-  done
-}
-blob_of() { awk -v s="$1" -v v="$2" -v r="$3" '$1 == "S" && $2 == s && $3 == v && $4 == r { print $6 }' "$MANIFEST"; }
-PR_NEW="$(skill_versions github-pr | head -1)"; PR_OLD="$(skill_versions github-pr | tail -1)"
-IS_NEW="$(skill_versions github-issue | head -1)"
-[[ -n "$PR_NEW" && -n "$PR_OLD" && "$PR_NEW" != "$PR_OLD" && -n "$IS_NEW" ]] && ok "shipped skill versions found in history" || bad "shipped skill versions found in history"
-X_BANK="$(awk '$1 == "X" && $2 == "github-pr" && $3 == "references/acceptance-cases.md" { print $5; exit }' "$MANIFEST")"
-# A SKILL.md / examples pair that no shipped version had.
-MIX="$(awk '$1=="S" && $2=="github-pr" && ($4=="SKILL.md"||$4=="references/examples.md"){ k[$3" "$4]=$6; v[$3]=1 }
-  END { for (a in v) for (b in v) { s=k[a" SKILL.md"]; e=k[b" references/examples.md"]; if (s==""||e=="") continue
-        f=0; for (c in v) if (k[c" SKILL.md"]==s && k[c" references/examples.md"]==e) f=1; if (!f) { print a, b; exit } } }' "$MANIFEST")"
-skill_msg() { log_of "$1" | grep -F "left $2 in place"; }
-kept_ok() {  # $1 target, $2 rel, $3 label
-  [[ -d "$1/$2" ]] && ok "$3: kept" || bad "$3: kept"
-  skill_msg "$1" "$2" | grep -qF "$(basename "${2/github-/repo-}") replaces it" && skill_msg "$1" "$2" | grep -qF 'can still be triggered' \
-    && ok "$3: reported with the new name and that it can still be triggered" || bad "$3: reported with the new name and that it can still be triggered"
-}
-removed_ok() {
-  [[ ! -e "$1/$2" ]] && ok "$3: removed" || bad "$3: removed"
-  log_of "$1" | grep -qF "removed retired $2" && ok "$3: removal reported" || bad "$3: removal reported"
-}
-TF="$(new_target)"
-legacy_skill=.claude/skills/github-pr
-mk_skill github-pr "$PR_NEW" "$TF/$legacy_skill"
-cp -R "$TF/$legacy_skill" "$TMPROOT/shipped-pr"
-PATH="$TMPROOT/retire-fake-bin:$PATH" RETIRE_HASH_PATH="$legacy_skill/SKILL.md" RETIRE_HASH_FAULT=full RETIRE_REAL_GIT="$real_git" \
-  run_install "$TF" && diff -r "$TMPROOT/shipped-pr" "$TF/$legacy_skill" >/dev/null \
-  && ok "whole skill is preserved after one valid-looking hash fails" \
-  || bad "whole skill is preserved after one valid-looking hash fails"
-log_of "$TF" | grep -F "left $legacy_skill in place" | grep -qF 'could not complete the shipped-version comparison' \
-  || bad "incomplete whole-skill comparison is reported"
-
-# Removable cases, one target: newest, earlier version, newest plus a dropped file in each place.
-R="$(new_target)"; run_install "$R"
-mk_skill github-pr "$PR_NEW" "$R/.claude/skills/github-pr"
-mk_skill github-pr "$PR_OLD" "$R/.agents/skills/github-pr"
-mk_skill github-issue "$IS_NEW" "$R/.claude/skills/github-issue"
-mk_skill github-issue "$IS_NEW" "$R/.agents/skills/github-issue"
-X_IS="$(awk '$1 == "X" && $2 == "github-issue" { print $5; exit }' "$MANIFEST")"
-git -C "$ROOT" cat-file blob "$X_IS" > "$R/.agents/skills/github-issue/references/acceptance-cases.md"
-before_r="$(cd "$R" && find . -path ./.git -prune -o -print | LC_ALL=C sort)"
-run_install "$R"
-removed_ok "$R" .claude/skills/github-pr "newest shipped github-pr"
-removed_ok "$R" .agents/skills/github-pr "earlier shipped github-pr"
-removed_ok "$R" .claude/skills/github-issue "newest shipped github-issue"
-removed_ok "$R" .agents/skills/github-issue "newest github-issue plus its unmodified earlier acceptance bank"
-after_r="$(cd "$R" && find . -path ./.git -prune -o -print | LC_ALL=C sort)"
-gone="$(comm -23 <(printf '%s\n' "$before_r") <(printf '%s\n' "$after_r") | grep -vE '^\./\.(claude|agents)/skills/github-(issue|pr)(/|$)')"
-[[ -z "$gone" ]] && ok "nothing outside the retired skill directories was deleted" || bad "nothing outside the retired skill directories was deleted: $(echo $gone)"
-run_install "$R"
-log_of "$R" | grep -qF 'removed retired' && bad "a second run removes nothing more" || ok "a second run removes nothing more"
-
-# Kept cases, one directory each.
-keep_case() {  # $1 label, then a function that prepares $D from the newest version
-  local T D; T="$(new_target)"; run_install "$T"; D="$T/.claude/skills/github-pr"
-  mk_skill github-pr "$PR_NEW" "$D"; "$2" "$D" "$T"
-  local before; before="$(cd "$T" && find . -path ./.git -prune -o -print | LC_ALL=C sort)"
-  run_install "$T"; local m1; m1="$(skill_msg "$T" .claude/skills/github-pr)"
-  kept_ok "$T" .claude/skills/github-pr "$1"
-  [[ -z "$(comm -23 <(printf '%s\n' "$before") <(printf '%s\n' "$(cd "$T" && find . -path ./.git -prune -o -print | LC_ALL=C sort)"))" ]] \
-    && ok "$1: nothing deleted" || bad "$1: nothing deleted"
-  run_install "$T"; [[ "$(skill_msg "$T" .claude/skills/github-pr)" == "$m1" ]] && ok "$1: second run repeats the message" || bad "$1: second run repeats the message"
-  LAST_T="$T"
-}
-c_edit()    { printf 'local\n' >> "$1/SKILL.md"; }
-c_notes()   { printf 'notes\n' > "$1/notes.md"; }
-c_copy()    { cp "$1/references/examples.md" "$1/references/examples-copy.md"; }
-c_mix()     { local a="${MIX%% *}" b="${MIX##* }"; git -C "$ROOT" cat-file blob "$(blob_of github-pr "$a" SKILL.md)" > "$1/SKILL.md"
-              git -C "$ROOT" cat-file blob "$(blob_of github-pr "$b" references/examples.md)" > "$1/references/examples.md"; }
-c_link()    { ln -s "$TMPROOT/outside.txt" "$1/link.md"; }
-c_xbit()    { chmod +x "$1/references/examples.md"; }
-c_emptydir(){ mkdir -p "$1/scratch"; }
-c_bankx()   { git -C "$ROOT" cat-file blob "$X_BANK" > "$1/references/acceptance-cases.md"; chmod +x "$1/references/acceptance-cases.md"; }
-c_banksib() { git -C "$ROOT" cat-file blob "$X_BANK" > "$1/references/acceptance-cases.md"; printf 'local\n' >> "$1/references/examples.md"; }
-printf 'outside\n' > "$TMPROOT/outside.txt"
-[[ -n "$MIX" ]] && ok "a SKILL.md/examples pair no version shipped exists ($MIX)" || bad "a SKILL.md/examples pair no version shipped exists"
-keep_case "SKILL.md with one changed line" c_edit
-keep_case "an added notes.md" c_notes
-keep_case "an added file copying another shipped file" c_copy
-keep_case "SKILL.md and examples from different versions" c_mix
-keep_case "a symlink inside the directory" c_link
-[[ -f "$TMPROOT/outside.txt" ]] && ok "the symlink target is untouched" || bad "the symlink target is untouched"
-keep_case "a file whose executable bit changed" c_xbit
-keep_case "an empty subdirectory that never shipped" c_emptydir
-keep_case "an earlier acceptance bank whose executable bit changed" c_bankx
-b="$LAST_T/.claude/skills/github-pr/references/acceptance-cases.md"
-[[ -x "$b" && "$(git hash-object --no-filters "$b")" == "$X_BANK" ]] && ok "that bank keeps its content and permission" || bad "that bank keeps its content and permission"
-keep_case "an unmodified acceptance bank beside a modified file" c_banksib
-[[ -f "$LAST_T/.claude/skills/github-pr/references/acceptance-cases.md" ]] && ok "that bank is still there" || bad "that bank is still there"
-# The directory itself, or a directory above it, is a symlink.
-T="$(new_target)"; run_install "$T"; mk_skill github-pr "$PR_NEW" "$TMPROOT/pr-linked"
-ln -s "$TMPROOT/pr-linked" "$T/.claude/skills/github-pr"
-run_install "$T"
-[[ -L "$T/.claude/skills/github-pr" && -f "$TMPROOT/pr-linked/SKILL.md" ]] && ok "a symlinked skill directory and its target are kept" || bad "a symlinked skill directory and its target are kept"
-skill_msg "$T" .claude/skills/github-pr | grep -qF 'symlink' && ok "the symlinked skill directory is reported" || bad "the symlinked skill directory is reported"
-T="$(new_target)"; run_install "$T"; mkdir -p "$TMPROOT/skills-root"; mk_skill github-pr "$PR_NEW" "$TMPROOT/skills-root/github-pr"
-rm -rf "$T/.agents/skills"; ln -s "$TMPROOT/skills-root" "$T/.agents/skills"
-run_install "$T"
-[[ -f "$TMPROOT/skills-root/github-pr/SKILL.md" ]] && ok "a skill under a symlinked skills root is kept" || bad "a skill under a symlinked skills root is kept"
-skill_msg "$T" .agents/skills/github-pr | grep -qF '.agents/skills is a symlink' && ok "the symlinked skills root is reported" || bad "the symlinked skills root is reported"
-# Each skill is judged on its own.
-T="$(new_target)"; run_install "$T"
-mk_skill github-issue "$IS_NEW" "$T/.claude/skills/github-issue"
-mk_skill github-pr "$PR_NEW" "$T/.claude/skills/github-pr"; printf 'local\n' >> "$T/.claude/skills/github-pr/SKILL.md"
-run_install "$T"
-[[ ! -e "$T/.claude/skills/github-issue" && -d "$T/.claude/skills/github-pr" ]] && ok "github-issue is removed while a modified github-pr is kept" || bad "github-issue is removed while a modified github-pr is kept"
 
 
 # ── neutralize-repo-skills 4.1: repo-issue names actions; the tool references hold the commands ──

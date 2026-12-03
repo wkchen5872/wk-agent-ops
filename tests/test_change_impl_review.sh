@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Verifies the change-impl-review skill's structure and installation: its frontmatter,
 # the review-identity block, its references, its diagram and
-# the installer's handling of the earlier change-review skill.
+# the installer's warnings for role prompts that name the earlier change-review skill.
 # Maps to openspec/changes/split-change-review specs change-impl-review and change-review.
 #
 # Structure and installer behaviour only: no assertion checks the skill's wording (Issue #25 experiment).
@@ -60,57 +60,10 @@ for s in change-impl-review change-design-review; do
     && ok "repository $s synchronized" || bad "repository $s synchronized"
 done
 
-echo "5.2 retirement of the earlier change-review skill"
-SRC=template/common/skills/change-review
-# ver_with <file>: the newest commit whose shipped change-review directory holds <file>.
-ver_with() { local c; for c in $(git -C "$ROOT" log --format=%H -- "$SRC/"); do git -C "$ROOT" cat-file -e "$c:$SRC/$1" 2>/dev/null && { echo "$c"; return; }; done; }
-NEWEST="$(ver_with SKILL.md)"; WITHCASES="$(ver_with references/acceptance-cases.md)"
-[[ -n "$NEWEST" && -n "$WITHCASES" ]] && ok "shipped change-review versions found in Git history" || bad "shipped change-review versions found in Git history"
-# put <commit> <skills dir>: that commit's change-review directory, as an earlier installer left it.
-put() { local x; x="$(mktemp -d "$TMPROOT/x.XXXXXX")"; git -C "$ROOT" archive "$1" "$SRC" | tar -x -C "$x"; mkdir -p "$2"; rm -rf "$2/change-review"; mv "$x/$SRC" "$2/change-review"; }
-listing() { (cd "$1" 2>/dev/null && find . | LC_ALL=C sort); }
+echo "5.2 role prompts that name the earlier change-review skill"
+# The earlier skill directory itself is covered by tests/test_retired_cleanup.sh.
 inst() { bash "$ROOT/scripts/skills/install.sh" --target "$1" 2>&1; }
 newproj() { local d="$TMPROOT/$1"; git init -q -b main "$d"; printf '%s\n' "$d"; }
-
-R="$(newproj ret-newest)"; put "$NEWEST" "$R/.claude/skills"; put "$NEWEST" "$R/.agents/skills"
-out="$(inst "$R")"
-[[ ! -e "$R/.claude/skills/change-review" && ! -e "$R/.agents/skills/change-review" ]] && grep -qF 'removed retired .claude/skills/change-review' <<<"$out" \
-  && grep -qF 'removed retired .agents/skills/change-review' <<<"$out" && ok "an unmodified earlier change-review is removed from both skill locations and reported" \
-  || bad "an unmodified earlier change-review is removed from both skill locations and reported"
-[[ -f "$R/.claude/skills/change-impl-review/SKILL.md" && -f "$R/.agents/skills/change-design-review/SKILL.md" ]] && ok "the two new skills are installed" || bad "the two new skills are installed"
-
-R="$(newproj ret-cases)"; put "$WITHCASES" "$R/.claude/skills"; put "$WITHCASES" "$R/.agents/skills"
-out="$(inst "$R")"
-[[ ! -e "$R/.claude/skills/change-review" && ! -e "$R/.agents/skills/change-review" ]] && grep -qF 'removed retired .claude/skills/change-review' <<<"$out" \
-  && ok "an unmodified earlier version with its acceptance reference is removed whole" || bad "an unmodified earlier version with its acceptance reference is removed whole"
-
-R="$(newproj ret-kept)"; put "$WITHCASES" "$R/.claude/skills"; put "$WITHCASES" "$R/.agents/skills"
-printf 'local note\n' > "$R/.claude/skills/change-review/references/notes.md"
-printf '\n### CR-999 本地補充\n' >> "$R/.agents/skills/change-review/references/acceptance-cases.md"
-l1="$(listing "$R/.claude/skills/change-review")"; l2="$(listing "$R/.agents/skills/change-review")"
-out="$(inst "$R")"
-[[ -n "$l1" && "$(listing "$R/.claude/skills/change-review")" == "$l1" && -f "$R/.claude/skills/change-review/references/acceptance-cases.md" ]] \
-  && ok "a directory with an added local file is kept whole, its acceptance reference included" || bad "a directory with an added local file is kept whole, its acceptance reference included"
-[[ -n "$l2" && "$(listing "$R/.agents/skills/change-review")" == "$l2" ]] && ok "a directory whose acceptance reference was modified is kept whole" || bad "a directory whose acceptance reference was modified is kept whole"
-rep1="$(grep -F 'skills/change-review' <<<"$out")"
-grep -qF 'left .claude/skills/change-review in place' <<<"$rep1" && grep -qF 'left .agents/skills/change-review in place' <<<"$rep1" \
-  && grep -qF 'change-design-review and change-impl-review replace it' <<<"$rep1" && grep -qF 'can still be triggered' <<<"$rep1" \
-  && ok "a kept copy is reported with both replacing skills" || bad "a kept copy is reported with both replacing skills"
-out="$(inst "$R")"
-[[ "$(listing "$R/.claude/skills/change-review")" == "$l1" && "$(listing "$R/.agents/skills/change-review")" == "$l2" ]] \
-  && [[ "$(grep -F 'skills/change-review' <<<"$out")" == "$rep1" ]] && ! grep -qF 'removed retired' <<<"$out" \
-  && ok "a second run removes nothing and repeats the same report" || bad "a second run removes nothing and repeats the same report"
-
-R="$(newproj ret-edited)"; put "$NEWEST" "$R/.claude/skills"; printf '\nlocal edit\n' >> "$R/.claude/skills/change-review/SKILL.md"
-out="$(inst "$R")"
-[[ -f "$R/.claude/skills/change-review/SKILL.md" ]] && grep -qF 'left .claude/skills/change-review in place' <<<"$out" \
-  && ok "a locally edited SKILL.md keeps the whole directory" || bad "a locally edited SKILL.md keeps the whole directory"
-
-R="$(newproj ret-link)"; mkdir -p "$TMPROOT/outside"; put "$NEWEST" "$TMPROOT/outside"; mkdir -p "$R/.claude/skills"
-ln -s "$TMPROOT/outside/change-review" "$R/.claude/skills/change-review"
-out="$(inst "$R")"
-[[ -L "$R/.claude/skills/change-review" && -f "$TMPROOT/outside/change-review/SKILL.md" ]] && grep -qF 'left .claude/skills/change-review in place' <<<"$out" \
-  && grep -qF 'symlink' <<<"$out" && ok "nothing is removed through a symbolic link" || bad "nothing is removed through a symbolic link"
 
 R="$(newproj roles-old)"; mkdir -p "$R/.agent-handoff"
 printf 'review:\n  harness: codex\n  prompt: "$change-review {change}：第 {round} 輪"\n' > "$R/.agent-handoff/roles.yaml"; cp "$R/.agent-handoff/roles.yaml" "$TMPROOT/roles.before"
