@@ -101,7 +101,7 @@ host 的順序：`HC_TERMINAL_ID` → `herdr-app`；`HERDR_ENV=1` 且有 `HERDR_
 
 1. 寫 `loop.yaml`。
 2. 以 `subprocess` 執行 checkout 內已安裝的 `.agents/skills/agent-handoff/scripts/handoff-write --change <id> --role implement --status done --head HEAD`。
-3. 呼叫 `route.route_dir(d, root, manual=True, Stop())`。
+3. 呼叫 `commands.route.route_dir_locked(d, root, manual=True, Stop())`（見下方的鎖；start 已持有鎖，不經會再取鎖的 `route_dir`）。
 
 部分成功的處理（F-06）：
 
@@ -115,10 +115,16 @@ host 的順序：`HC_TERMINAL_ID` → `herdr-app`；`HERDR_ENV=1` 且有 `HERDR_
   現行 `route_dir` 是「讀 `.routed` → 派送 → 寫 `.routed`」，沒有互斥。新增 `worktree.loop_lock(checkout, change)`：
   對 `<checkout>/.agent-handoff/.<change>.lock` 取 `fcntl.flock(LOCK_EX)`（阻塞等待）。鎖檔放在迴圈目錄**外**、永不刪除，
   所以移除並重建迴圈目錄不會換掉鎖（r03 F-01：刪掉再建的同名鎖檔是不同的 inode，舊鎖擋不住）。
-  - `route_dir` 整段持有鎖；取得後先確認 `loop.yaml` 仍存在，不存在就返回，存在才讀 `.routed`／`.notified`。
+  - 拆成兩個入口（r04）：`route_dir_locked(d, ...)` 是現行 `route_dir` 的本體，假設呼叫端已持鎖，開頭先確認 `loop.yaml` 仍存在，
+    不存在就返回，存在才讀 `.routed`／`.notified`；`route_dir(d, ...)` 只做「取鎖 → `route_dir_locked` → 釋放」。
+    Stop hook 與 `handoff-route --foreground` 經 `run` 呼叫 `route_dir`；design start 已持鎖，直接呼叫 `route_dir_locked`。
+    `flock` 綁在開檔描述上，同一程序對同一檔案再開一次取鎖會等待自己，所以不允許巢狀取鎖。
     後到者等前者結束後看到已處理就返回；前者若為 retry（不寫 `.routed`），後到者照常重試一次，與既有 retry 語義相同。
   - design start 從「檢查沒有既有迴圈」到步驟 3 結束都持有作者 checkout 的鎖；cleanup 從讀取 `loop.yaml` 到刪除迴圈目錄都持有它。
-    因此 `--abandon` 會等進行中的派送把審查者 Session 記入 `loop.yaml` 再關閉；舊的派送在清理或重開後取得鎖時，
+    因此 `--abandon` 會等進行中的派送結束：審查者已記入 `loop.yaml` 時照常關閉；若派送以 `reviewer:opened-unrecorded:<sid>` 停下
+    （host 已開啟但寫入 `loop.yaml` 失敗），`routing.log` 有這筆、`reviewer.session` 卻是空的，cleanup（含 `--abandon`）拒絕執行，
+    列出該 Session 並提示：照派送通知把它寫入 `reviewer.session` 後重跑（cleanup 就會關閉它），或自行關閉它後刪掉該 log 行再重跑；
+    在此之前不歸檔、不刪迴圈。舊的派送在清理或重開後取得鎖時，
     只會看到迴圈已不存在，或看到新迴圈已處理過的狀態。
   - 實作迴圈的 `route_dir` 與 cleanup 同樣使用各 worktree 的鎖，只把可能重疊的操作序列化，不改變單一操作的結果；
     Pi trigger 走同一個 `route_dir`。鎖檔在被忽略的 `.agent-handoff/` 內。

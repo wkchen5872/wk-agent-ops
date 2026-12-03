@@ -184,6 +184,14 @@ Routing a record, design start, and cleanup of a loop SHALL each hold one lock p
 - **WHEN** routing of round 1 is opening the reviewer and has not recorded its session, and `handoff-cleanup <id> --abandon --yes` runs
 - **THEN** cleanup waits until routing has recorded the reviewer, then closes that reviewer and archives the loop, so no reviewer is left unrecorded
 
+#### Scenario: Design start routes round 1 under its own lock
+- **WHEN** `handoff-start <id> --design` holds the lock and routes `01-implement.yaml`
+- **THEN** the command finishes without waiting on itself and round 1 is routed once
+
+#### Scenario: Reviewer opened but not recorded
+- **WHEN** routing opened the reviewer but could not record its session in `loop.yaml`, and `handoff-cleanup <id> --abandon --yes` runs
+- **THEN** cleanup refuses, names that session, and archives and removes nothing until the session is recorded or the user has closed it
+
 #### Scenario: Old routing after the Change starts again
 - **WHEN** a routing run waits for the lock while the loop is cleaned up and a new design loop for the same Change is started
 - **THEN** the waiting run finds its loop gone or routes only after the new start has finished, and never writes a record of the old loop into the new one
