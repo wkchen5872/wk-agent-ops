@@ -123,8 +123,13 @@ host 的順序：`HC_TERMINAL_ID` → `herdr-app`；`HERDR_ENV=1` 且有 `HERDR_
   - design start 從「檢查沒有既有迴圈」到步驟 3 結束都持有作者 checkout 的鎖；cleanup 從讀取 `loop.yaml` 到刪除迴圈目錄都持有它。
     因此 `--abandon` 會等進行中的派送結束，審查者已記入 `loop.yaml` 時照常關閉。
   - 開啟前標記（r05）：`to_reviewer` 在呼叫 host 開啟審查者**之前**，先以 `worktree.loop_set` 寫入 `reviewer.opening: true`；
-    寫入失敗就不開啟，outcome 為 retry。host 回報開啟成功並寫入 `reviewer.session` 後清除標記；host 明確回報開啟失敗時也清除標記。
-    清除失敗只會留下多餘的標記。cleanup（含 `--abandon`）在 `reviewer.opening` 為 true 且 `reviewer.session` 為空時拒絕執行，
+    寫入失敗就不開啟，outcome 為 retry。**只有** host 回報開啟成功且 `reviewer.session` 已寫入後才清除標記（r06）。
+    其他結果（FAILED、UNCONFIRMED、寫入失敗）一律保留標記，outcome 為 stop，通知使用者到宿主確認。理由是 host 的 FAILED
+    無法區分「確定沒開」與「已送出建立請求、回讀逾時」（Xirp 兩者都回傳 FAILED）。
+    標記還在、`reviewer.session` 為空時，`to_reviewer` 不呼叫 host 的 open，outcome 為 stop，所以 Stop 與手動重試都不會開出第二個審查者。
+    使用者確認後有兩種處理：確定沒開，就刪除 `reviewer.opening` 再 `handoff-route --foreground` 重試；已經開了，就把 Session 寫入
+    `reviewer.session`（之後傳訊給它）或關閉它再刪除標記。清除失敗只會留下多餘的標記。代價是：設計迴圈開啟審查者失敗時
+    不會自動重試，要使用者確認。cleanup（含 `--abandon`）在 `reviewer.opening` 為 true 且 `reviewer.session` 為空時拒絕執行，
     不歸檔、不刪迴圈。訊息列出 `routing.log` 中可找到的 `reviewer:opened-unrecorded:<sid>`（沒有就說明無法得知 Session ID），
     並提示兩種處理：把 Session 寫入 `reviewer.session` 後重跑（cleanup 會關閉它），或到宿主確認並關閉可能開著的審查者後，
     刪除 `reviewer.opening` 再重跑。判斷只靠 `loop.yaml` 中先寫入的標記，不依賴日誌是否寫成功；標記只會讓清理多擋一次，不會漏掉已開啟的審查者。

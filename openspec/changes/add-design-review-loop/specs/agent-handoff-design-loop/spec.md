@@ -93,7 +93,7 @@ If design start fails before the round 1 record exists, it SHALL remove the `loo
 
 #### Scenario: Reviewer could not be opened
 - **WHEN** the round 1 record was written and the reviewer session could not be opened
-- **THEN** the loop and `01-implement.yaml` remain unprocessed, the user receives one attention notice with the retry command, and a later retry opens one reviewer for round 1
+- **THEN** the loop and `01-implement.yaml` are kept, the user receives one attention notice, and after the user confirms on the host that no reviewer opened and clears the opening mark, a retry opens one reviewer for round 1
 
 #### Scenario: Start and another stop route at the same time
 - **WHEN** design start routes `01-implement.yaml` while another session in the author's checkout stops and its hook routes the same loop
@@ -178,7 +178,7 @@ Design loop cleanup SHALL remove the loop's Pi settings file before archiving or
 - **THEN** the rerun archives into `design-01/` again and creates no `design-02/`
 
 ### Requirement: Routing, start, and cleanup of a loop do not overlap
-Routing a record, design start, and cleanup of a loop SHALL each hold one lock per change and checkout, kept outside the loop's change directory so that removing the loop does not remove it. Routing SHALL return without acting when the loop no longer exists once it holds the lock. In a design loop, routing SHALL mark the reviewer as opening in `loop.yaml` before asking the host to open it, and cleanup SHALL refuse while that mark is set and no reviewer session is recorded.
+Routing a record, design start, and cleanup of a loop SHALL each hold one lock per change and checkout, kept outside the loop's change directory so that removing the loop does not remove it. Routing SHALL return without acting when the loop no longer exists once it holds the lock.
 
 #### Scenario: Abandon while the reviewer is being opened
 - **WHEN** routing of round 1 is opening the reviewer and has not recorded its session, and `handoff-cleanup <id> --abandon --yes` runs
@@ -188,17 +188,24 @@ Routing a record, design start, and cleanup of a loop SHALL each hold one lock p
 - **WHEN** `handoff-start <id> --design` holds the lock and routes `01-implement.yaml`
 - **THEN** the command finishes without waiting on itself and round 1 is routed once
 
+#### Scenario: Old routing after the Change starts again
+- **WHEN** a routing run waits for the lock while the loop is cleaned up and a new design loop for the same Change is started
+- **THEN** the waiting run finds its loop gone or routes only after the new start has finished, and never writes a record of the old loop into the new one
+
+### Requirement: A design reviewer being opened stays tracked until recorded
+In a design loop, routing SHALL mark the reviewer as opening in `loop.yaml` before asking the host to open it, and SHALL clear the mark only after the reviewer session is recorded. While the mark is set and no reviewer session is recorded, routing SHALL NOT ask the host to open a reviewer and SHALL stop for the user, and cleanup SHALL refuse.
+
 #### Scenario: Reviewer opened but not recorded
 - **WHEN** routing opened the reviewer but could not record its session in `loop.yaml`, and `handoff-cleanup <id> --abandon --yes` runs
 - **THEN** cleanup refuses, names that session, and archives and removes nothing until the session is recorded or the user has closed it
 
+#### Scenario: Host reports failure after the create request
+- **WHEN** the host's create command succeeded but the session did not appear in time, so the host reports failure
+- **THEN** the opening mark stays, the user is notified to check the host, and later stops and manual retries open no second reviewer
+
 #### Scenario: Neither the session nor the routing log could be written
 - **WHEN** routing opened the reviewer, and writing both its session to `loop.yaml` and the routing log failed
 - **THEN** the opening mark is still set, so cleanup refuses, says the session ID is unknown, and keeps the loop until the user clears the mark after closing the reviewer
-
-#### Scenario: Old routing after the Change starts again
-- **WHEN** a routing run waits for the lock while the loop is cleaned up and a new design loop for the same Change is started
-- **THEN** the waiting run finds its loop gone or routes only after the new start has finished, and never writes a record of the old loop into the new one
 
 ### Requirement: Each design loop is archived separately
 Each design loop of a Change SHALL be archived to a new directory `<main worktree>/.agent-handoff/archive/<change-id>/design-NN/`, where `NN` is the next unused two-digit number, and MUST NOT merge into or overwrite an earlier archive.
