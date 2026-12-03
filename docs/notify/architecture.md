@@ -117,8 +117,9 @@ python3 ~/.config/ai-notify/hooks/telegram-notify.py <event-type> [tool-name]
 - **擁有標記保護**：`ai-notify.ts` 首行帶有 `// managed by wk-agent-ops ai-notify`；若與使用者自訂檔案或 symlink 衝突會自動退避不覆寫。細節見 [Pi Hooks](/docs/hooks/pi-hooks.md)。
 
 ### Agent Handoff（交接迴圈）
-- `scripts/handoff/handoff-route` 透過 `telegram-notify.sh` 檔案內的 `# ai-notify-capability: handoff-events` 標記確認支援後，傳入結構化 `handoff` 事件（`implement`、`review`、`finish`、`attention`）。其中 `attention`（「需要你處理」）為安全保護錨點，**不可關閉**。
-- **過渡期轉呼叫**：部署的 `telegram-notify.sh` 只剩轉呼叫，保留上述標記，以 `exec python3 telegram-notify.py "$@"` 原樣傳遞參數、stdin、輸出與 exit code。舊版 handoff runtime 照舊執行 `bash ~/.config/ai-notify/hooks/telegram-notify.sh handoff`，結果與直接呼叫 `.py` 相同。後續 change 讓 handoff runtime 直接呼叫 `.py` 後，才移除這個轉呼叫。
+- `scripts/handoff/handoff-route` 傳入結構化 `handoff` 事件（`implement`、`review`、`finish`、`attention`）。其中 `attention`（「需要你處理」）為安全保護錨點，**不可關閉**。
+- **選擇通知 hook**：`HANDOFF_NOTIFY` 有值時用它指定的 hook；否則已安裝 `~/.config/ai-notify/hooks/telegram-notify.py` 就以執行 handoff runtime 的同一個 Python 執行 `telegram-notify.py handoff`，不讀標記；沒有 `.py` 時才看 `telegram-notify.sh`：檔案內有 `# ai-notify-capability: handoff-events` 標記就以 `bash telegram-notify.sh handoff` 送事件，沒有標記的舊版只把 `attention` 改走 generic Notification、進度不送。兩者都沒有就不送。`handoff-doctor` 在選中無標記的舊 `.sh` 時印出 `warn notify`，提示重跑 notify installer（`/notify-setup`）。
+- **過渡期轉呼叫**：部署的 `telegram-notify.sh` 只剩轉呼叫，保留上述標記，以 `exec python3 telegram-notify.py "$@"` 原樣傳遞參數、stdin、輸出與 exit code，供仍執行 `bash ~/.config/ai-notify/hooks/telegram-notify.sh handoff` 的舊版 handoff runtime 使用。後續 change 才移除這個轉呼叫。
 
 ---
 
