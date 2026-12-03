@@ -1,0 +1,57 @@
+# Tasks
+
+每個 task 依 `docs/agent-protocol.md` §4 與 design D10 執行：
+
+- **保留下來的行為**：同一組斷言先在 Bash 實作上通過（基準），呼叫換到 Python 後仍通過。找不到 Python 模組或函式的失敗是接線問題，不記為 Red。
+- **新增或改變的行為**：測試先在舊 Bash 實作（或已接線的最小入口）上因目標行為失敗，記錄指令、案例名稱、exit code 與失敗原因，再實作到通過。
+
+Task 結束時執行受影響的測試；全部 task 結束時執行完整檢查（見 6.x）。
+
+測試指令縮寫：
+
+- `T-SH`：`bash scripts/notify/telegram/test.sh`（需要 jq）
+- `T-PY`：`python3 -I -B -m unittest discover -s scripts/notify/tests -v`
+- `T-HO`：`bash tests/test_agent_handoff.sh mixed` 與 `bash tests/test_agent_handoff.sh pi`
+
+## 1. Package 骨架、入口與 config
+
+- [ ] 1.1 建立 `scripts/notify/notify_runtime/`（`__init__.py` 含 `NotifyError`、`proc.py`、`cli.py` 只認得子指令並印出用法）與只會呼叫 `cli.main` 的最小入口 `scripts/notify/telegram/setup.py`。測試要求：新增 `test_setup_entry.py`，以 `runpy.run_path` 把 `sys.version_info` 換成 `(3, 8, 0)` 執行入口，斷言 exit 1、stderr 含「需要 Python 3.9 以上」、暫存 HOME 與 repo 無新檔。先在最小入口上記錄因缺少檢查而照常執行的 Red，再加入 D2 的檢查得到 Green；未知子指令 exit 非零並印出用法。`T-PY` 通過。
+- [ ] 1.2 實作 `config.py` 的讀取（D6：Bash 載入取一般值、照搬 `_notify_file_value` 與 `notify_category_value` 的類別規則）。測試要求：`test_config.py` 先以舊 `config.sh`／`source` 對 `NOTIFY_LEVEL=$'attention_required'`、`TELEGRAM_BOT_TOKEN=foo#bar`、`NOTIFY_LEVEL=`（環境變數另設值）、`NOTIFY_LEVEL="$PREFERRED_LEVEL"`（環境變數提供值）、類別新舊 key 組合取得基準值，再斷言 Python 讀到相同的值。`T-PY` 通過。
+- [ ] 1.3 實作 `config.py` 的寫入（`update_keys` 可同時刪除舊 key、依前綴刪除、拒絕換行與 NUL）。測試要求：`test_config.py` 涵蓋含空白、引號、`$`、反引號、反斜線的值經 `bash -c 'source'` 讀回原值；未改動的行逐位元組保留；mode 600；以 Python 寫入介面直接提供含換行與含 NUL 的值，兩者都被拒絕且檔案逐位元組不變（含換行的案例先以舊 `update_config_key` 記錄它會寫入的 Red）。`test_settings.py` 的 `test_atomic_update_preserves_literal_shell_characters` 改呼叫 Python 寫入。`T-PY` 通過。
+- [ ] 1.4 更新 `docs/conventions.md` §8 為 repo 的 Python 規範，列出兩個 package 並說明 notify 的 `NotifyError` 與 `setup.py` 入口。測試要求：無程式行為；以閱讀確認 §8 與 D1–D3 一致，連結有效。
+
+## 2. 宿主設定檔基礎與 Claude Code
+
+- [ ] 2.1 實作 `jsonfile.py`：嚴格 JSON 讀取（拒絕 `NaN`、`Infinity`、讀成無限大的數字）、依宿主表驗證到事件項目的巢狀結構、每次執行的備份（第一次寫入前備份、之後不覆蓋、備份失敗則不寫入、目錄 0700、檔案 0600、保留最近 10 次）、同目錄原子寫入並設定 D7 權限、jq 相容輸出。測試要求：`test_jsonfile.py` 涵蓋語法錯誤、非物件、`NaN`、`1e400`、`1e-400`、`1.00000000000000001`、事件項目的 `hooks` 為字串都回報驗證失敗且檔案逐位元組不變；含 `15`、`-3`、`0.25`、`1.50` 的檔案照常寫入且值不變；同一次執行寫入同一檔案兩次後，備份等於執行前內容；以不可寫的備份目錄模擬備份失敗時，原檔不變、回報跳過、既有備份仍在、不留下空的 run 目錄、不清理舊備份；內容不變時不寫入也不建立備份；第 11 次備份後只剩 10 個目錄；權限以實際 mode 驗收；明列 fixture 與 jq 輸出逐位元組相同。`T-PY` 通過。
+- [ ] 2.2 在 `hosts.py` 實作宿主表、指令產生、Claude Code 註冊與解除註冊、舊 Gemini 清理，以及回傳完成／跳過／未偵測的結果。測試要求：`test.sh` 新增以 `python3 -I -B -c` 呼叫 `notify_runtime` 函式的 helper，Claude 與 Gemini 相關的 registry 案例改呼叫 Python（斷言不改，先確認在 Bash 上通過）；`test_hosts.py` 新增：Claude 無效 JSON 原樣保留、回報跳過、Codex 仍註冊（先在舊 `register_hook` 上記錄檔案被改寫成 `{}` 的 Red）；改變內容時產生備份。`T-SH`、`T-PY` 通過。
+
+## 3. 宿主註冊：Codex、Antigravity、Copilot、Pi 與狀態
+
+- [ ] 3.1 在 `hosts.py` 實作 Codex 註冊與解除註冊（含 `statusMessage` 補名稱與 fix-hooks 的重建、結構驗證）。測試要求：`test.sh` 的 Codex registry 與 `NAME_HOME` 案例改呼叫 Python，斷言不改；`test_settings.py` 中 `source registry.sh; unregister_hook_codex` 改呼叫 Python；`test_hosts.py` 新增 Codex `hooks` 型別錯誤時保留原檔並跳過；以 fix-hooks 修復含自訂名稱的既有 Codex hooks 後，本次備份等於修復前內容（含自訂名稱）。`T-SH`、`T-PY` 通過。
+- [ ] 3.2 實作 Antigravity Stop hook、statusLine 觀察器（含衝突保留）與 `clear_antigravity_notify_state`。測試要求：`test.sh` 的 Antigravity registry、衝突與狀態清除案例改呼叫 Python；`test_hosts.py` 新增 hooks 檔合法、settings 檔驗證失敗時，completion 完成、approval 跳過且摘要分列。`T-SH`、`T-PY` 通過。
+- [ ] 3.3 實作 Copilot 註冊與解除註冊與 Pi extension 安裝與移除（擁有標記、symlink 與 `PI_CODING_AGENT_DIR`）。測試要求：`test.sh` 的 Copilot 與 Pi registry 區段改呼叫 Python；`test_hosts.py` 新增 Copilot 語法錯誤與 JSON 陣列兩種情況都保留原檔並回報跳過。舊 `register_hook_copilot` 的 Red 依輸入記錄：語法錯誤以逐位元組比對（舊版重建檔案）；陣列以「已跳過」回報斷言（舊版 jq 失敗後檔案剛好保留，但沒有跳過回報）。`T-SH`、`T-PY` 通過。
+- [ ] 3.4 實作 `show_hook_status`、`register_hook`、`unregister_hook` 的整體流程與已完成／已跳過摘要（偵測條件不變）。測試要求：`test.sh` 的全域 register、status、conflict、LIFE-DETECT-01 案例改呼叫 Python；`test_hosts.py` 新增一個宿主跳過時摘要分成兩張清單、跳過的宿主不在已完成清單（先在舊實作上記錄沒有跳過清單的 Red）；合法的 Codex 檔備份失敗時，以及備份成功但寫入失敗時（以可控的寫入失敗模擬），Codex 檔逐位元組不變、摘要列出 Codex 的跳過原因、Claude 仍列為完成；已含 owned 項目而不需寫入的檔案列為完成。另以現有 Gemini 清理 fixture 驗收：install 時合法的舊 Gemini 檔移除 owned 項目、保留無關設定，並列為清理完成。`T-SH`、`T-PY` 通過。
+
+## 4. 部署與 Codex 檢查器 runtime
+
+- [ ] 4.1 實作 `deploy.py`：`deploy_notify_files`（檔案清單與現在相同）、`ensure_codex_runtime`（照舊以 `PATH` 上的 `python3` 建 venv，D9）、`show_codex_wait_status`（以 `json` 解析 probe 結果）、`remove_codex_notify_runtime`。測試要求：`tests/handoff/mixed.sh` 與 `pi.sh` 改呼叫 Python 部署函式；`test.sh` 中涉及部署與 runtime 的案例改呼叫 Python；`T-SH`、`T-HO` 通過。
+
+## 5. 選單、update、install 與 uninstall
+
+- [ ] 5.1 實作 `menu.py`（通知類型草稿、顯示、說明、儲存，文字與 `settings.sh` 相同）與 `setup.py update` 的全部子指令與互動選單。測試要求：`test_settings.py` 的 `update()` 改以 `sys.executable` 絕對路徑執行 `setup.py update`，以假 `python3` 阻擋 venv 的兩案照舊並仍證明進入建立失敗分支、舊通知可用；`test_codex_wait.py` 的 `update.sh status` 改執行 `setup.py update status`；`test.sh` 中以 stdin 驅動 `update.sh` 的案例（LIFE-UPDATE-02/03、LIFE-CONFIG-01、LIFE-TPL-01、LIFE-STATUS-02 等）改執行 `setup.py update`，斷言不改；新增：`NOTIFY_LEVEL=$'attention_required'` 時儲存類別選單後等級不變。`T-SH`、`T-PY` 通過。
+- [ ] 5.2 實作 `telegram.py`（curl 從 stdin 讀取憑證，D8）與 `setup.py install` 精靈與摘要。測試要求：`test.sh` 的 install 案例與 SEC-ARGV-03 改執行 `setup.py install`（假 `curl` 照舊，斷言不改）；`test_settings.py` 的 `test_fresh_setup_uses_grouped_menu` 改執行 `setup.py install`；新增黑箱案例：偵測到 Codex 時 install 輸出含「Review and trust Codex hooks with /hooks」。`T-SH`、`T-PY` 通過。
+- [ ] 5.3 實作 `setup.py uninstall`：單一宿主失敗不中止、結束時重新掃描剩餘 owned 項目、有剩餘就保留部署檔並列出與提示重跑（D5）。測試要求：`test.sh` 的 uninstall 案例（LIFE-UNINSTALL-01、LIFE-TPL-04 等）與 `test_settings.py` 的 `test_uninstall_cleans_owned_runtime_state_only` 改執行 `setup.py uninstall`；`test_uninstall.py` 新增：(a) Claude 設定無效且仍有 owned 項目、Codex 檔合法時，Claude 檔不變、Codex 項目被移除、輸出提示重跑，部署的 hook 保留（必要斷言）；舊 `uninstall.sh` 的 Red 以「Codex 項目被移除」與「重跑提示」斷言記錄（舊版在 `set -e` 下停在 Claude）。(b) 拒絕移除 Copilot 時，Copilot 項目與部署的 hook 都保留、輸出列出 Copilot 項目。(c) Claude 設定只有尾逗號錯誤、無法確認是否仍有 owned 項目時，部署的 hook 保留、輸出列出該檔為無法確認。(d) 處理完剩餘項目後重跑，owned 項目與部署檔都被移除。`T-SH`、`T-PY` 通過。
+- [ ] 5.4 刪除 `telegram/install.sh`、`update.sh`、`uninstall.sh`、`lib/registry.sh`、`settings.sh`、`runtime.sh` 與 `config.sh` 的寫入函式；刪除 `test.sh` 中 grep 這些腳本字樣的 `assert_file_contains`／`assert_file_not_contains` 案例（不改寫）；`update` 選單第 7 項仍執行 `test.sh`。測試要求：`rg -n 'registry\.sh|settings\.sh|runtime\.sh|telegram/(install|update|uninstall)\.sh' scripts tests` 無結果；`T-SH`、`T-PY`、`T-HO` 通過。
+- [ ] 5.5 更新文件與指令：`template/common/.claude/commands/notify-setup.md`（再以 `bash scripts/skills/install.sh` 安裝到 `.claude/commands/`）、`docs/notify/`、`docs/hooks/*`、`docs/architecture.md`、`scripts/notify/README.md`、`README.md`。改用 `python3 scripts/notify/telegram/setup.py …`，說明需要 Python 3.9 以上、安裝不需要 jq（`test.sh` 與選單第 7 項仍需要）、驗證失敗的宿主會被跳過、備份位置與保留數量。只說明舊 Bash 腳本已移除，不寫舊腳本完整路徑。測試要求：`rg -n 'telegram/(install|update|uninstall)\.sh' docs README.md scripts template .claude` 無結果；`diff template/common/.claude/commands/notify-setup.md .claude/commands/notify-setup.md` 無差異；`bash tests/test_work_items.sh` 等受 installer 影響的測試通過。
+
+## 6. 整合檢查
+
+- [ ] 6.1 新增 `test_no_jq.py`（D10）：由目前 `PATH` 建立只差 jq 的兩個 symlink bin 目錄，前面放同一個假 `curl` 與假 `python3`，兩組使用相同的暫存 HOME、repo 與宿主偵測資料；以絕對路徑直譯器依序執行 `setup.py install`、`update fix-hooks`、`update status`、`uninstall`，比較兩組的 status 輸出與每一步後各宿主檔案的 JSON，並各自符合預期內容。測試要求：先以同一個無 jq fixture 在舊 `install.sh` 上記錄在產品 jq 檢查失敗（`jq is required`）的 Red；`T-PY` 通過。
+- [ ] 6.2 執行完整檢查：`T-SH`、`T-PY`、`T-HO`、`bash tests/run_all.sh`，全部通過；記錄結果。
+- [ ] 6.3 人工驗收（可重放）：有 Python 3.8 以下直譯器時，執行 `<舊版 python> scripts/notify/telegram/setup.py install`，預期 stderr 印出需要 Python 3.9 以上、exit 1、`~/.config/ai-notify` 無變化；沒有該直譯器時記錄未執行與原因。
+
+## Workflow follow-up
+
+- 設計審查通過並取得使用者核准後才開始實作。
+- 實作完成後依 `openspec-commit` 封存與提交。
+- 下一個 change：`port-notify-hook-to-python`。
