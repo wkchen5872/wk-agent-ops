@@ -20,6 +20,8 @@ import textwrap
 import time
 import unittest
 
+import hookimpl
+
 ROOT = Path(__file__).resolve().parents[1]
 SESSION = "abcdef12-3456-7890-abcd-ef1234567890"
 CONFIRMED = "Waiting for Your Approval"
@@ -33,12 +35,7 @@ class HookFixture(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.home = Path(self.temp.name)
         root = self.home / ".config/ai-notify"
-        (root / "hooks").mkdir(parents=True)
-        shutil.copytree(ROOT / "lib", root / "lib")
-        shutil.copy(ROOT / "telegram/hook.sh", root / "hooks/telegram-notify.sh")
-        shutil.copy(ROOT / "telegram/events.tsv", root / "hooks/events.tsv")
-        shutil.copytree(ROOT / "telegram/templates", root / "hooks/templates")
-        self.hook_path = root / "hooks/telegram-notify.sh"
+        self.hook_path = hookimpl.deploy(root)
         self.state = root / "state"
         (root / "config").write_text('TELEGRAM_ENABLED=true\nTELEGRAM_BOT_TOKEN="fixture-token"\n'
                                      'TELEGRAM_CHAT_ID=123\n')
@@ -67,7 +64,7 @@ class HookFixture(unittest.TestCase):
 
     def hook(self, event, tool, payload, quick=True, **env):
         before = time.monotonic()
-        result = subprocess.run(["bash", str(self.hook_path), event, tool], input=json.dumps(payload),
+        result = subprocess.run([*hookimpl.command(self.hook_path), event, tool], input=json.dumps(payload),
                                 text=True, capture_output=True, env={**self.env, **env}, timeout=15)
         if quick:
             self.assertLess(time.monotonic() - before, 1.5, "hook must return without waiting")
@@ -309,7 +306,7 @@ class ClaudeCodeTests(HookFixture):
         (lock / "pid").write_text(str(os.getpid()))
         self.at(1)
         self.request("toolu_B")
-        signal = subprocess.Popen(["bash", str(self.hook_path), "notification", "Claude Code"],
+        signal = subprocess.Popen([*hookimpl.command(self.hook_path), "notification", "Claude Code"],
                                   stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                   env=self.env, text=True)
         signal.stdin.write(json.dumps({"hook_event_name": "Notification", "notification_type": "permission_prompt",
@@ -414,7 +411,7 @@ class AntigravityTests(HookFixture):
         lock.mkdir()
         (lock / "pid").write_text(str(os.getpid()))
         payload = {"conversation_id": "agy-conversation", "agent_state": "idle", "cwd": "/tmp/agy-project"}
-        clearing = subprocess.Popen(["bash", str(self.hook_path), "antigravity-statusline", "Antigravity CLI"],
+        clearing = subprocess.Popen([*hookimpl.command(self.hook_path), "antigravity-statusline", "Antigravity CLI"],
                                     stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                     env=self.env, text=True)
         clearing.stdin.write(json.dumps(payload))

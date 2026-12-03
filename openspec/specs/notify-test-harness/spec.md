@@ -2,7 +2,7 @@
 
 ## Purpose
 
-提供自動化測試框架，驗證 hook.sh 在各種情境下的行為正確性，無需真實 Telegram 連線。利用 dry-run 模式捕捉輸出並與期望值比對。
+提供自動化測試框架，驗證部署的通知 hook 在各種情境下的行為正確性，無需真實 Telegram 連線。利用 dry-run 模式捕捉輸出並與期望值比對。
 
 ## Requirements
 

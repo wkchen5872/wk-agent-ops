@@ -1,6 +1,6 @@
 // managed by wk-agent-ops ai-notify
 // Telegram notifications for Pi. Installed by the wk-agent-ops notification installer
-// (scripts/notify/lib/registry.sh) as ~/.pi/agent/extensions/ai-notify.ts; edit the source, not the copy.
+// (scripts/notify/telegram/setup.py) as ~/.pi/agent/extensions/ai-notify.ts; edit the source, not the copy.
 // - agent_settled: one pi-stop event with stop_reason completed, error, or aborted.
 // - ui_prompt_start during a run: one pi-question event.
 // Only interactive main sessions notify. The payload carries only the session ID, cwd, the
@@ -12,7 +12,7 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-const HOOK = join(homedir(), ".config", "ai-notify", "hooks", "telegram-notify.sh");
+const HOOK = join(homedir(), ".config", "ai-notify", "hooks", "telegram-notify.py");
 
 // hasUI is also true in RPC mode, where a client may drive Pi without any screen; only the TUI counts.
 function interactiveMain(ctx: ExtensionContext): boolean {
@@ -30,7 +30,7 @@ function notify(event: string, hookEventName: string, ctx: ExtensionContext, sto
     if (stopReason) payload.stop_reason = stopReason;
     const model = ctx.model?.id;
     if (typeof model === "string" && model) payload.model = model;
-    const child = spawn("bash", [HOOK, event, "Pi"], { detached: true, stdio: ["pipe", "ignore", "ignore"] });
+    const child = spawn("python3", [HOOK, event, "Pi"], { detached: true, stdio: ["pipe", "ignore", "ignore"] });
     child.on("error", () => {});
     child.stdin?.on("error", () => {});
     child.stdin?.end(JSON.stringify(payload));

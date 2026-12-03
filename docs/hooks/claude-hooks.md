@@ -20,8 +20,8 @@ generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:36:00+08:00 }
 |---|---|---|---|
 | OpenSpec 分支相容 | `PostToolUse` | `Bash` | `~/.config/wk-workflow/hooks/openspec-branch-creator.sh` |
 | Handoff 交接派送 | `Stop` | 無 | `~/.config/wk-workflow/handoff/handoff-route` |
-| Telegram 完成通知 | `Stop` | 無 | `~/.config/ai-notify/hooks/telegram-notify.sh` |
-| Telegram 注意通知 | `Notification` | 無 | `~/.config/ai-notify/hooks/telegram-notify.sh` |
+| Telegram 完成通知 | `Stop` | 無 | `python3 ~/.config/ai-notify/hooks/telegram-notify.py` |
+| Telegram 注意通知 | `Notification` | 無 | `python3 ~/.config/ai-notify/hooks/telegram-notify.py` |
 
 - **OpenSpec hook** 是 fail-soft 相容層；正式 branch-first 規範仍是 Agent 在建立或繼續 change 前執行 `opsx-branch <change-id>`。
 - **Handoff hook** 在交接輪次結束時讀取 `.agent-handoff/` 並派送下一棒。

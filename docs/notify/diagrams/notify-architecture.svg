@@ -78,7 +78,7 @@
 
 <!-- 查表解析方塊 -->
 <rect x="65" y="418" width="370" height="115" rx="10" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
-<text x="80" y="442" font-size="14" fill="#0f172a" font-weight="700">telegram-notify.sh + events.tsv</text>
+<text x="80" y="442" font-size="14" fill="#0f172a" font-weight="700">telegram-notify.py + events.tsv</text>
 <text x="80" y="465" font-size="12" fill="#475569">• 解析輸入 JSON Payload (stdin) 與工具參數 ($2)</text>
 <text x="80" y="485" font-size="12" fill="#475569">• 依據 <tspan font-family="monospace" font-weight="600">events.tsv</tspan> 將原生事件轉譯為四類核心或交接事件</text>
 <text x="80" y="505" font-size="12" fill="#475569">• 檢查 <tspan font-family="monospace">~/.config/ai-notify/config</tspan> 獨立開關設定</text>

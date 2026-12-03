@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Automated tests for hook.sh using TELEGRAM_DRY_RUN=true.
+# Automated tests for the notification hook using TELEGRAM_DRY_RUN=true.
 # No real Telegram connection needed.
 # Usage: bash scripts/notify/telegram/test.sh
 # Exit 0 if all tests pass; exit 1 if any fail.
@@ -9,7 +9,13 @@ set -uo pipefail
 unset PI_CODING_AGENT_DIR
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-HOOK="${SCRIPT_DIR}/hook.sh"
+# NOTIFY_HOOK_IMPL selects the hook under test; only python remains.
+NOTIFY_HOOK_IMPL="${NOTIFY_HOOK_IMPL:-python}"
+[[ "${NOTIFY_HOOK_IMPL}" == python ]] || { echo "NOTIFY_HOOK_IMPL must be python" >&2; exit 2; }
+HOOK="${SCRIPT_DIR}/hook.py"
+HOOK_RUN=python3
+# The deployed telegram-notify.sh, which the handoff runtime still calls.
+HOOK_SHELL="${SCRIPT_DIR}/forwarder.sh"
 TEST_TMP_ROOT="$(mktemp -d)"
 
 cleanup() {
@@ -137,6 +143,14 @@ for operation in operations:
 ' "${SCRIPT_DIR}/.." "$@"
 }
 
+# hook_layout <dir> <name> — copy the hook as <dir>/<name>.py with notify_runtime/ beside it;
+# prints its path.
+hook_layout() {
+  cp "${SCRIPT_DIR}/hook.py" "$1/$2.py"
+  cp -R "${SCRIPT_DIR}/../notify_runtime" "$1/notify_runtime"
+  printf '%s\n' "$1/$2.py"
+}
+
 # For fixtures that must detect hosts only by their configuration directories.
 NO_HOSTS_BIN="${TEST_TMP_ROOT}/no-hosts-bin"
 mkdir -p "${NO_HOSTS_BIN}"
@@ -145,135 +159,135 @@ ln -s "$(command -v git)" "${NO_HOSTS_BIN}/git"
 # ── Tests ─────────────────────────────────────────────────────────────────────
 
 echo ""
-echo "── hook.sh Tests ──"
+echo "── hook Tests ──"
 echo ""
 
 # [BUG-01] Copilot sessionEnd should show "Task Complete", not "AI CLI Event"
 run_test \
   "BUG-01: sessionEnd outputs Task Complete (not AI CLI Event)" \
   "Task Complete" \
-  bash "${HOOK}" sessionEnd "Copilot CLI"
+  ${HOOK_RUN} "${HOOK}" sessionEnd "Copilot CLI"
 
 run_test_absent \
   "BUG-01: sessionEnd does not output AI CLI Event" \
   "AI CLI Event" \
-  bash "${HOOK}" sessionEnd "Copilot CLI"
+  ${HOOK_RUN} "${HOOK}" sessionEnd "Copilot CLI"
 
 # [BUG-02] $2 overrides env var: Copilot is shown even when CLAUDE_PROJECT_DIR is set
 run_test \
   "BUG-02: \$2 overrides env var — Copilot CLI shown" \
   "Copilot CLI" \
-  env CLAUDE_PROJECT_DIR=/some/path bash "${HOOK}" sessionEnd "Copilot CLI"
+  env CLAUDE_PROJECT_DIR=/some/path ${HOOK_RUN} "${HOOK}" sessionEnd "Copilot CLI"
 
 run_test_absent \
   "BUG-02: \$2 overrides env var — Claude Code not shown" \
   "Claude Code" \
-  env CLAUDE_PROJECT_DIR=/some/path bash "${HOOK}" sessionEnd "Copilot CLI"
+  env CLAUDE_PROJECT_DIR=/some/path ${HOOK_RUN} "${HOOK}" sessionEnd "Copilot CLI"
 
 # [BUG-03] Legacy Gemini environment must not affect generic host or project fallback.
 run_test_absent \
   "BUG-03: GEMINI_PROJECT_DIR is ignored" \
   "legacy-gemini-project" \
-  env GEMINI_PROJECT_DIR=/tmp/legacy-gemini-project bash "${HOOK}" stop
+  env GEMINI_PROJECT_DIR=/tmp/legacy-gemini-project ${HOOK_RUN} "${HOOK}" stop
 
 run_test \
   "BUG-03: missing payload and Claude path falls back to PWD" \
   "$(basename "${PWD}")" \
-  env GEMINI_PROJECT_DIR=/tmp/legacy-gemini-project bash "${HOOK}" stop
+  env GEMINI_PROJECT_DIR=/tmp/legacy-gemini-project ${HOOK_RUN} "${HOOK}" stop
 
 run_test \
   "BUG-03: missing explicit tool name stays generic" \
   "AI CLI" \
-  env GEMINI_PROJECT_DIR=/tmp/legacy-gemini-project bash "${HOOK}" stop
+  env GEMINI_PROJECT_DIR=/tmp/legacy-gemini-project ${HOOK_RUN} "${HOOK}" stop
 
 # [BUG-04] Claude stop → Task Complete + Claude Code
 run_test \
   "BUG-04: stop + Claude Code → Task Complete" \
   "Task Complete" \
-  bash -c "echo '{\"hook_event_name\":\"Stop\"}' | bash '${HOOK}' stop 'Claude Code'"
+  bash -c "echo '{\"hook_event_name\":\"Stop\"}' | ${HOOK_RUN} '${HOOK}' stop 'Claude Code'"
 
 run_test \
   "BUG-04: stop + Claude Code → shows Claude Code" \
   "Claude Code" \
-  bash -c "echo '{\"hook_event_name\":\"Stop\"}' | bash '${HOOK}' stop 'Claude Code'"
+  bash -c "echo '{\"hook_event_name\":\"Stop\"}' | ${HOOK_RUN} '${HOOK}' stop 'Claude Code'"
 
 # [BUG-05] Claude notification → Action Required + message content
 run_test \
   "BUG-05: notification → Action Required" \
   "Action Required" \
-  bash -c "echo '{\"hook_event_name\":\"Notification\",\"message\":\"Test msg\"}' | bash '${HOOK}' notification 'Claude Code'"
+  bash -c "echo '{\"hook_event_name\":\"Notification\",\"message\":\"Test msg\"}' | ${HOOK_RUN} '${HOOK}' notification 'Claude Code'"
 
 run_test \
   "BUG-05: notification → includes message text" \
   "Test msg" \
-  bash -c "echo '{\"hook_event_name\":\"Notification\",\"message\":\"Test msg\"}' | bash '${HOOK}' notification 'Claude Code'"
+  bash -c "echo '{\"hook_event_name\":\"Notification\",\"message\":\"Test msg\"}' | ${HOOK_RUN} '${HOOK}' notification 'Claude Code'"
 
 # [SESSION-01] UUID session_id → truncated to #<first8>
 run_test \
   "SESSION-01: UUID session_id → #<first8> in title" \
   "(#a1b2c3d4)" \
-  bash -c "echo '{\"session_id\":\"a1b2c3d4-e5f6-7890-abcd-ef1234567890\"}' | bash '${HOOK}' stop 'Claude Code'"
+  bash -c "echo '{\"session_id\":\"a1b2c3d4-e5f6-7890-abcd-ef1234567890\"}' | ${HOOK_RUN} '${HOOK}' stop 'Claude Code'"
 
 # [SESSION-02] No session info → title has no brackets
 run_test_absent \
   "SESSION-02: no session info → no ( in title" \
   "Task Complete.*(" \
-  env -u GITHUB_COPILOT_SESSION_ID bash "${HOOK}" stop "Claude Code"
+  env -u GITHUB_COPILOT_SESSION_ID ${HOOK_RUN} "${HOOK}" stop "Claude Code"
 
 # Simpler check: the first line of output has no "("
 # (handles grep -q matching across the whole output)
 run_test_absent \
   "SESSION-02: no session info → title line has no brackets" \
   "Task Complete (" \
-  env -u GITHUB_COPILOT_SESSION_ID bash "${HOOK}" stop "Claude Code"
+  env -u GITHUB_COPILOT_SESSION_ID ${HOOK_RUN} "${HOOK}" stop "Claude Code"
 
 # [LEVEL-01] notify_only suppresses stop (no output)
 run_test_empty \
   "LEVEL-01: notify_only suppresses stop event" \
-  env NOTIFY_LEVEL=notify_only bash "${HOOK}" stop "Claude Code"
+  env NOTIFY_LEVEL=notify_only ${HOOK_RUN} "${HOOK}" stop "Claude Code"
 
 # [LEVEL-02] notify_only allows notification (Action Required shown)
 run_test \
   "LEVEL-02: notify_only allows notification event" \
   "Action Required" \
-  env NOTIFY_LEVEL=notify_only bash "${HOOK}" notification "Claude Code"
+  env NOTIFY_LEVEL=notify_only ${HOOK_RUN} "${HOOK}" notification "Claude Code"
 
 # [CODEX-01] Stop → completion with Codex payload fields
 CODEX_STOP_PAYLOAD='{"hook_event_name":"Stop","session_id":"a1b2c3d4-e5f6-7890-abcd-ef1234567890","cwd":"/tmp/codex-project"}'
 run_test \
   "CODEX-01: Stop → Task Complete" \
   "Task Complete" \
-  bash -c "printf '%s' '${CODEX_STOP_PAYLOAD}' | bash '${HOOK}' codex-stop 'Codex'"
+  bash -c "printf '%s' '${CODEX_STOP_PAYLOAD}' | ${HOOK_RUN} '${HOOK}' codex-stop 'Codex'"
 
 run_test \
   "CODEX-01: Stop → payload cwd project" \
   "codex-project" \
-  bash -c "printf '%s' '${CODEX_STOP_PAYLOAD}' | bash '${HOOK}' codex-stop 'Codex'"
+  bash -c "printf '%s' '${CODEX_STOP_PAYLOAD}' | ${HOOK_RUN} '${HOOK}' codex-stop 'Codex'"
 
 run_test \
   "CODEX-01: Stop → payload session label" \
   "(#a1b2c3d4)" \
-  bash -c "printf '%s' '${CODEX_STOP_PAYLOAD}' | bash '${HOOK}' codex-stop 'Codex'"
+  bash -c "printf '%s' '${CODEX_STOP_PAYLOAD}' | ${HOOK_RUN} '${HOOK}' codex-stop 'Codex'"
 
 # [CODEX-02] PermissionRequest → action required without raw tool input
 CODEX_PERMISSION_PAYLOAD='{"hook_event_name":"PermissionRequest","session_id":"codex-session","cwd":"/tmp/codex-project","tool_name":"Bash","tool_input":{"command":"rm -rf /private/secret","description":"delete private secret"},"transcript_path":"/private/transcript.jsonl"}'
 run_test_empty \
   "CODEX-02: PermissionRequest sends nothing when it is raised" \
-  bash -c "printf '%s' '${CODEX_PERMISSION_PAYLOAD}' | bash '${HOOK}' codex-permission 'Codex'"
+  bash -c "printf '%s' '${CODEX_PERMISSION_PAYLOAD}' | ${HOOK_RUN} '${HOOK}' codex-permission 'Codex'"
 
 run_test_empty \
   "CODEX-02: PermissionRequest sends nothing even with delay 0 (the checker owns Codex waits)" \
-  env NOTIFY_AUTHORIZATION_DELAY_SECONDS=0 bash -c "printf '%s' '${CODEX_PERMISSION_PAYLOAD}' | bash '${HOOK}' codex-permission 'Codex'"
+  env NOTIFY_AUTHORIZATION_DELAY_SECONDS=0 bash -c "printf '%s' '${CODEX_PERMISSION_PAYLOAD}' | ${HOOK_RUN} '${HOOK}' codex-permission 'Codex'"
 
 run_test_absent \
   "CODEX-02: PermissionRequest hides raw command" \
   "rm -rf" \
-  bash -c "printf '%s' '${CODEX_PERMISSION_PAYLOAD}' | bash '${HOOK}' codex-permission 'Codex'"
+  bash -c "printf '%s' '${CODEX_PERMISSION_PAYLOAD}' | ${HOOK_RUN} '${HOOK}' codex-permission 'Codex'"
 
 run_test_absent \
   "CODEX-02: PermissionRequest hides transcript path" \
   "transcript.jsonl" \
-  bash -c "printf '%s' '${CODEX_PERMISSION_PAYLOAD}' | bash '${HOOK}' codex-permission 'Codex'"
+  bash -c "printf '%s' '${CODEX_PERMISSION_PAYLOAD}' | ${HOOK_RUN} '${HOOK}' codex-permission 'Codex'"
 
 # [CODEX-03] Native hooks return neutral JSON when Telegram is unavailable.
 NATIVE_HOME="${TEST_TMP_ROOT}/native-home"
@@ -281,115 +295,115 @@ mkdir -p "${NATIVE_HOME}"
 run_test_exact \
   "CODEX-03: Stop native response is neutral JSON" \
   "{}" \
-  env HOME="${NATIVE_HOME}" bash -c "printf '%s' '${CODEX_STOP_PAYLOAD}' | bash '${HOOK}' codex-stop 'Codex'"
+  env HOME="${NATIVE_HOME}" bash -c "printf '%s' '${CODEX_STOP_PAYLOAD}' | ${HOOK_RUN} '${HOOK}' codex-stop 'Codex'"
 
 run_test_exact \
   "CODEX-03: PermissionRequest native response is neutral JSON" \
   "{}" \
-  env HOME="${NATIVE_HOME}" bash -c "printf '%s' '${CODEX_PERMISSION_PAYLOAD}' | bash '${HOOK}' codex-permission 'Codex'"
+  env HOME="${NATIVE_HOME}" bash -c "printf '%s' '${CODEX_PERMISSION_PAYLOAD}' | ${HOOK_RUN} '${HOOK}' codex-permission 'Codex'"
 
 # [AGY-STOP-01] Fully idle model stop → successful completion.
 AGY_STOP_PAYLOAD='{"executionNum":1,"terminationReason":"model_stop","error":"","fullyIdle":true,"conversationId":"b1c2d3e4-f5a6-7890-abcd-ef1234567890","workspacePaths":["/tmp/agy-project"]}'
 run_test \
   "AGY-STOP-01: fully idle model stop → Task Complete" \
   "Task Complete" \
-  bash -c "printf '%s' '${AGY_STOP_PAYLOAD}' | bash '${HOOK}' antigravity-stop 'Antigravity CLI'"
+  bash -c "printf '%s' '${AGY_STOP_PAYLOAD}' | ${HOOK_RUN} '${HOOK}' antigravity-stop 'Antigravity CLI'"
 
 run_test \
   "AGY-STOP-01: workspace path → project name" \
   "agy-project" \
-  bash -c "printf '%s' '${AGY_STOP_PAYLOAD}' | bash '${HOOK}' antigravity-stop 'Antigravity CLI'"
+  bash -c "printf '%s' '${AGY_STOP_PAYLOAD}' | ${HOOK_RUN} '${HOOK}' antigravity-stop 'Antigravity CLI'"
 
 run_test \
   "AGY-STOP-01: conversation ID → session label" \
   "(#b1c2d3e4)" \
-  bash -c "printf '%s' '${AGY_STOP_PAYLOAD}' | bash '${HOOK}' antigravity-stop 'Antigravity CLI'"
+  bash -c "printf '%s' '${AGY_STOP_PAYLOAD}' | ${HOOK_RUN} '${HOOK}' antigravity-stop 'Antigravity CLI'"
 
 # [AGY-STOP-02] Background work still active → no completion notification.
 AGY_NOT_IDLE_PAYLOAD='{"terminationReason":"model_stop","fullyIdle":false,"conversationId":"agy-not-idle","workspacePaths":["/tmp/agy-project"]}'
 run_test_empty \
   "AGY-STOP-02: fullyIdle=false suppresses notification" \
-  bash -c "printf '%s' '${AGY_NOT_IDLE_PAYLOAD}' | bash '${HOOK}' antigravity-stop 'Antigravity CLI'"
+  bash -c "printf '%s' '${AGY_NOT_IDLE_PAYLOAD}' | ${HOOK_RUN} '${HOOK}' antigravity-stop 'Antigravity CLI'"
 
 # [AGY-STOP-03] Abnormal termination is visible but raw errors stay private.
 AGY_ERROR_PAYLOAD='{"terminationReason":"error","error":"token leaked at /private/secret","fullyIdle":true,"conversationId":"agy-error","workspacePaths":["/tmp/agy-project"]}'
 run_test \
   "AGY-STOP-03: error → Task Stopped" \
   "Task Stopped" \
-  bash -c "printf '%s' '${AGY_ERROR_PAYLOAD}' | bash '${HOOK}' antigravity-stop 'Antigravity CLI'"
+  bash -c "printf '%s' '${AGY_ERROR_PAYLOAD}' | ${HOOK_RUN} '${HOOK}' antigravity-stop 'Antigravity CLI'"
 
 run_test_absent \
   "AGY-STOP-03: error is not Task Complete" \
   "Task Complete" \
-  bash -c "printf '%s' '${AGY_ERROR_PAYLOAD}' | bash '${HOOK}' antigravity-stop 'Antigravity CLI'"
+  bash -c "printf '%s' '${AGY_ERROR_PAYLOAD}' | ${HOOK_RUN} '${HOOK}' antigravity-stop 'Antigravity CLI'"
 
 run_test_absent \
   "AGY-STOP-03: raw error remains private" \
   "token leaked" \
-  bash -c "printf '%s' '${AGY_ERROR_PAYLOAD}' | bash '${HOOK}' antigravity-stop 'Antigravity CLI'"
+  bash -c "printf '%s' '${AGY_ERROR_PAYLOAD}' | ${HOOK_RUN} '${HOOK}' antigravity-stop 'Antigravity CLI'"
 
 AGY_MAX_STEPS_PAYLOAD='{"terminationReason":"max_steps_exceeded","fullyIdle":true,"conversationId":"agy-max","workspacePaths":["/tmp/agy-project"]}'
 run_test \
   "AGY-STOP-03: max steps → normalized reason" \
   "max steps exceeded" \
-  bash -c "printf '%s' '${AGY_MAX_STEPS_PAYLOAD}' | bash '${HOOK}' antigravity-stop 'Antigravity CLI'"
+  bash -c "printf '%s' '${AGY_MAX_STEPS_PAYLOAD}' | ${HOOK_RUN} '${HOOK}' antigravity-stop 'Antigravity CLI'"
 
 # [LEVEL-03] Canonical reduced-noise mode suppresses only successful completion.
 run_test_empty \
   "LEVEL-03: attention_required suppresses Claude completion" \
-  env NOTIFY_LEVEL=attention_required bash "${HOOK}" stop "Claude Code"
+  env NOTIFY_LEVEL=attention_required ${HOOK_RUN} "${HOOK}" stop "Claude Code"
 
 run_test_empty \
   "LEVEL-03: attention_required suppresses Codex completion" \
-  env NOTIFY_LEVEL=attention_required bash -c "printf '%s' '${CODEX_STOP_PAYLOAD}' | bash '${HOOK}' codex-stop 'Codex'"
+  env NOTIFY_LEVEL=attention_required bash -c "printf '%s' '${CODEX_STOP_PAYLOAD}' | ${HOOK_RUN} '${HOOK}' codex-stop 'Codex'"
 
 run_test_empty \
   "LEVEL-03: attention_required suppresses Copilot completion" \
-  env NOTIFY_LEVEL=attention_required bash "${HOOK}" sessionEnd "Copilot CLI"
+  env NOTIFY_LEVEL=attention_required ${HOOK_RUN} "${HOOK}" sessionEnd "Copilot CLI"
 
 run_test_empty \
   "LEVEL-03: attention_required suppresses Antigravity completion" \
-  env NOTIFY_LEVEL=attention_required bash -c "printf '%s' '${AGY_STOP_PAYLOAD}' | bash '${HOOK}' antigravity-stop 'Antigravity CLI'"
+  env NOTIFY_LEVEL=attention_required bash -c "printf '%s' '${AGY_STOP_PAYLOAD}' | ${HOOK_RUN} '${HOOK}' antigravity-stop 'Antigravity CLI'"
 
 run_test \
   "LEVEL-04: attention_required allows Claude action required" \
   "Action Required" \
-  env NOTIFY_LEVEL=attention_required bash "${HOOK}" notification "Claude Code"
+  env NOTIFY_LEVEL=attention_required ${HOOK_RUN} "${HOOK}" notification "Claude Code"
 
 run_test \
   "LEVEL-04: attention_required allows a confirmed Codex authorization wait" \
   "Waiting for Your Approval" \
-  env NOTIFY_LEVEL=attention_required bash -c "printf '%s' '{\"hook_event_name\":\"HumanApprovalWaiting\",\"cwd\":\"/tmp/p\"}' | bash '${HOOK}' codex-human-approval 'Codex'"
+  env NOTIFY_LEVEL=attention_required bash -c "printf '%s' '{\"hook_event_name\":\"HumanApprovalWaiting\",\"cwd\":\"/tmp/p\"}' | ${HOOK_RUN} '${HOOK}' codex-human-approval 'Codex'"
 
 run_test \
   "LEVEL-04: attention_required allows Copilot action required" \
   "Action Required" \
-  env NOTIFY_LEVEL=attention_required bash "${HOOK}" userPromptSubmitted "Copilot CLI"
+  env NOTIFY_LEVEL=attention_required ${HOOK_RUN} "${HOOK}" userPromptSubmitted "Copilot CLI"
 
 run_test \
   "LEVEL-05: attention_required allows Antigravity error" \
   "Task Stopped" \
-  env NOTIFY_LEVEL=attention_required bash -c "printf '%s' '${AGY_ERROR_PAYLOAD}' | bash '${HOOK}' antigravity-stop 'Antigravity CLI'"
+  env NOTIFY_LEVEL=attention_required bash -c "printf '%s' '${AGY_ERROR_PAYLOAD}' | ${HOOK_RUN} '${HOOK}' antigravity-stop 'Antigravity CLI'"
 
 run_test \
   "LEVEL-05: attention_required allows Antigravity max steps" \
   "Task Stopped" \
-  env NOTIFY_LEVEL=attention_required bash -c "printf '%s' '${AGY_MAX_STEPS_PAYLOAD}' | bash '${HOOK}' antigravity-stop 'Antigravity CLI'"
+  env NOTIFY_LEVEL=attention_required bash -c "printf '%s' '${AGY_MAX_STEPS_PAYLOAD}' | ${HOOK_RUN} '${HOOK}' antigravity-stop 'Antigravity CLI'"
 
 run_test \
   "LEVEL-06: legacy notify_only allows Antigravity failure" \
   "Task Stopped" \
-  env NOTIFY_LEVEL=notify_only bash -c "printf '%s' '${AGY_ERROR_PAYLOAD}' | bash '${HOOK}' antigravity-stop 'Antigravity CLI'"
+  env NOTIFY_LEVEL=notify_only bash -c "printf '%s' '${AGY_ERROR_PAYLOAD}' | ${HOOK_RUN} '${HOOK}' antigravity-stop 'Antigravity CLI'"
 
 run_test_empty \
   "LEVEL-07: attention_required suppresses unknown event" \
-  env NOTIFY_LEVEL=attention_required bash "${HOOK}" unknown-event "AI CLI"
+  env NOTIFY_LEVEL=attention_required ${HOOK_RUN} "${HOOK}" unknown-event "AI CLI"
 
 # [AGY-STOP-04] Native hook must allow the stop even if Telegram is disabled.
 run_test_exact \
   "AGY-STOP-04: native response allows stop" \
   '{"decision":"stop"}' \
-  env HOME="${NATIVE_HOME}" bash -c "printf '%s' '${AGY_STOP_PAYLOAD}' | bash '${HOOK}' antigravity-stop 'Antigravity CLI'"
+  env HOME="${NATIVE_HOME}" bash -c "printf '%s' '${AGY_STOP_PAYLOAD}' | ${HOOK_RUN} '${HOOK}' antigravity-stop 'Antigravity CLI'"
 
 # [AGY-STATUS-01] Pending transition is deduplicated and reset by false.
 # Delay 0 keeps the sequence immediate; delayed timing lives in tests/test_authorization_wait.py.
@@ -398,10 +412,10 @@ mkdir -p "${AGY_STATUS_HOME}"
 AGY_STATUS_TRUE='{"cwd":"/tmp/agy-project","conversation_id":"status-conversation","agent_state":"tool_use","tool_confirmation_pending":true,"email":"private@example.com"}'
 AGY_STATUS_FALSE='{"cwd":"/tmp/agy-project","conversation_id":"status-conversation","agent_state":"idle","tool_confirmation_pending":false,"email":"private@example.com"}'
 
-AGY_STATUS_FIRST="$(TELEGRAM_DRY_RUN=true NOTIFY_AUTHORIZATION_DELAY_SECONDS=0 HOME="${AGY_STATUS_HOME}" bash -c "printf '%s' '${AGY_STATUS_TRUE}' | bash '${HOOK}' antigravity-statusline 'Antigravity CLI'" 2>/dev/null)"
-AGY_STATUS_REPEAT="$(TELEGRAM_DRY_RUN=true NOTIFY_AUTHORIZATION_DELAY_SECONDS=0 HOME="${AGY_STATUS_HOME}" bash -c "printf '%s' '${AGY_STATUS_TRUE}' | bash '${HOOK}' antigravity-statusline 'Antigravity CLI'" 2>/dev/null)"
-AGY_STATUS_RESET="$(TELEGRAM_DRY_RUN=true NOTIFY_AUTHORIZATION_DELAY_SECONDS=0 HOME="${AGY_STATUS_HOME}" bash -c "printf '%s' '${AGY_STATUS_FALSE}' | bash '${HOOK}' antigravity-statusline 'Antigravity CLI'" 2>/dev/null)"
-AGY_STATUS_AFTER_RESET="$(TELEGRAM_DRY_RUN=true NOTIFY_AUTHORIZATION_DELAY_SECONDS=0 HOME="${AGY_STATUS_HOME}" bash -c "printf '%s' '${AGY_STATUS_TRUE}' | bash '${HOOK}' antigravity-statusline 'Antigravity CLI'" 2>/dev/null)"
+AGY_STATUS_FIRST="$(TELEGRAM_DRY_RUN=true NOTIFY_AUTHORIZATION_DELAY_SECONDS=0 HOME="${AGY_STATUS_HOME}" bash -c "printf '%s' '${AGY_STATUS_TRUE}' | ${HOOK_RUN} '${HOOK}' antigravity-statusline 'Antigravity CLI'" 2>/dev/null)"
+AGY_STATUS_REPEAT="$(TELEGRAM_DRY_RUN=true NOTIFY_AUTHORIZATION_DELAY_SECONDS=0 HOME="${AGY_STATUS_HOME}" bash -c "printf '%s' '${AGY_STATUS_TRUE}' | ${HOOK_RUN} '${HOOK}' antigravity-statusline 'Antigravity CLI'" 2>/dev/null)"
+AGY_STATUS_RESET="$(TELEGRAM_DRY_RUN=true NOTIFY_AUTHORIZATION_DELAY_SECONDS=0 HOME="${AGY_STATUS_HOME}" bash -c "printf '%s' '${AGY_STATUS_FALSE}' | ${HOOK_RUN} '${HOOK}' antigravity-statusline 'Antigravity CLI'" 2>/dev/null)"
+AGY_STATUS_AFTER_RESET="$(TELEGRAM_DRY_RUN=true NOTIFY_AUTHORIZATION_DELAY_SECONDS=0 HOME="${AGY_STATUS_HOME}" bash -c "printf '%s' '${AGY_STATUS_TRUE}' | ${HOOK_RUN} '${HOOK}' antigravity-statusline 'Antigravity CLI'" 2>/dev/null)"
 AGY_STATUS_SEQUENCE="${AGY_STATUS_FIRST}
 ${AGY_STATUS_REPEAT}
 ${AGY_STATUS_RESET}
@@ -436,14 +450,14 @@ fi
 run_test_exact \
   "AGY-STATUS-02: disabled Telegram still returns compact status" \
   "tool_use" \
-  env HOME="${NATIVE_HOME}" bash -c "printf '%s' '${AGY_STATUS_TRUE}' | bash '${HOOK}' antigravity-statusline 'Antigravity CLI'"
+  env HOME="${NATIVE_HOME}" bash -c "printf '%s' '${AGY_STATUS_TRUE}' | ${HOOK_RUN} '${HOOK}' antigravity-statusline 'Antigravity CLI'"
 
 AGY_ATTENTION_HOME="${TEST_TMP_ROOT}/agy-attention-home"
 mkdir -p "${AGY_ATTENTION_HOME}"
-AGY_ATTENTION_FIRST="$(TELEGRAM_DRY_RUN=true NOTIFY_AUTHORIZATION_DELAY_SECONDS=0 NOTIFY_LEVEL=attention_required HOME="${AGY_ATTENTION_HOME}" bash -c "printf '%s' '${AGY_STATUS_TRUE}' | bash '${HOOK}' antigravity-statusline 'Antigravity CLI'" 2>/dev/null)"
-AGY_ATTENTION_REPEAT="$(TELEGRAM_DRY_RUN=true NOTIFY_AUTHORIZATION_DELAY_SECONDS=0 NOTIFY_LEVEL=attention_required HOME="${AGY_ATTENTION_HOME}" bash -c "printf '%s' '${AGY_STATUS_TRUE}' | bash '${HOOK}' antigravity-statusline 'Antigravity CLI'" 2>/dev/null)"
-AGY_ATTENTION_RESET="$(TELEGRAM_DRY_RUN=true NOTIFY_AUTHORIZATION_DELAY_SECONDS=0 NOTIFY_LEVEL=attention_required HOME="${AGY_ATTENTION_HOME}" bash -c "printf '%s' '${AGY_STATUS_FALSE}' | bash '${HOOK}' antigravity-statusline 'Antigravity CLI'" 2>/dev/null)"
-AGY_ATTENTION_AFTER_RESET="$(TELEGRAM_DRY_RUN=true NOTIFY_AUTHORIZATION_DELAY_SECONDS=0 NOTIFY_LEVEL=attention_required HOME="${AGY_ATTENTION_HOME}" bash -c "printf '%s' '${AGY_STATUS_TRUE}' | bash '${HOOK}' antigravity-statusline 'Antigravity CLI'" 2>/dev/null)"
+AGY_ATTENTION_FIRST="$(TELEGRAM_DRY_RUN=true NOTIFY_AUTHORIZATION_DELAY_SECONDS=0 NOTIFY_LEVEL=attention_required HOME="${AGY_ATTENTION_HOME}" bash -c "printf '%s' '${AGY_STATUS_TRUE}' | ${HOOK_RUN} '${HOOK}' antigravity-statusline 'Antigravity CLI'" 2>/dev/null)"
+AGY_ATTENTION_REPEAT="$(TELEGRAM_DRY_RUN=true NOTIFY_AUTHORIZATION_DELAY_SECONDS=0 NOTIFY_LEVEL=attention_required HOME="${AGY_ATTENTION_HOME}" bash -c "printf '%s' '${AGY_STATUS_TRUE}' | ${HOOK_RUN} '${HOOK}' antigravity-statusline 'Antigravity CLI'" 2>/dev/null)"
+AGY_ATTENTION_RESET="$(TELEGRAM_DRY_RUN=true NOTIFY_AUTHORIZATION_DELAY_SECONDS=0 NOTIFY_LEVEL=attention_required HOME="${AGY_ATTENTION_HOME}" bash -c "printf '%s' '${AGY_STATUS_FALSE}' | ${HOOK_RUN} '${HOOK}' antigravity-statusline 'Antigravity CLI'" 2>/dev/null)"
+AGY_ATTENTION_AFTER_RESET="$(TELEGRAM_DRY_RUN=true NOTIFY_AUTHORIZATION_DELAY_SECONDS=0 NOTIFY_LEVEL=attention_required HOME="${AGY_ATTENTION_HOME}" bash -c "printf '%s' '${AGY_STATUS_TRUE}' | ${HOOK_RUN} '${HOOK}' antigravity-statusline 'Antigravity CLI'" 2>/dev/null)"
 AGY_ATTENTION_SEQUENCE="${AGY_ATTENTION_FIRST}
 ${AGY_ATTENTION_REPEAT}
 ${AGY_ATTENTION_RESET}
@@ -455,9 +469,9 @@ assert_equal \
 
 AGY_DISABLED_HOME="${TEST_TMP_ROOT}/agy-disabled-home"
 mkdir -p "${AGY_DISABLED_HOME}"
-TELEGRAM_DRY_RUN=true HOME="${AGY_DISABLED_HOME}" bash -c "printf '%s' '${AGY_STATUS_TRUE}' | bash '${HOOK}' antigravity-statusline 'Antigravity CLI'" >/dev/null 2>&1
+TELEGRAM_DRY_RUN=true HOME="${AGY_DISABLED_HOME}" bash -c "printf '%s' '${AGY_STATUS_TRUE}' | ${HOOK_RUN} '${HOOK}' antigravity-statusline 'Antigravity CLI'" >/dev/null 2>&1
 AGY_DISABLED_STATE="${AGY_DISABLED_HOME}/.config/ai-notify/state/antigravity-status-conversation.pending"
-HOME="${AGY_DISABLED_HOME}" TELEGRAM_ENABLED=false bash -c "printf '%s' '${AGY_STATUS_FALSE}' | bash '${HOOK}' antigravity-statusline 'Antigravity CLI'" >/dev/null 2>&1
+HOME="${AGY_DISABLED_HOME}" TELEGRAM_ENABLED=false bash -c "printf '%s' '${AGY_STATUS_FALSE}' | ${HOOK_RUN} '${HOOK}' antigravity-statusline 'Antigravity CLI'" >/dev/null 2>&1
 assert_equal \
   "AGY-STATUS-04: disabled delivery still clears false transition" \
   "false" \
@@ -475,7 +489,7 @@ run_golden() {
   local name="$1" expected="$2" event="$3" tool="$4" payload="$5" output
   shift 5
   output="$(printf '%s' "${payload}" | env HOME="${TEST_TMP_ROOT}/default-home" TELEGRAM_DRY_RUN=true "$@" \
-    bash "${HOOK}" "${event}" "${tool}" 2>/dev/null | sed 's/^⏰ .*/⏰ <time>/')"
+    ${HOOK_RUN} "${HOOK}" "${event}" "${tool}" 2>/dev/null | sed 's/^⏰ .*/⏰ <time>/')"
   assert_equal "${name}" "${expected}" "${output}"
 }
 
@@ -524,12 +538,11 @@ echo ""
 echo "── template Tests ──"
 echo ""
 
-TEMPLATE_LIB="${SCRIPT_DIR}/../lib/template.sh"
 # render_text <template text> [name=value...] — renders with the given values only.
 render_text() {
-  bash -c 'source "$1" || exit 9; text="$2"; shift 2
-    for pair in "$@"; do printf -v "tpl_${pair%%=*}" "%s" "${pair#*=}"; done
-    notify_render_text "${text}"' _ "${TEMPLATE_LIB}" "$@" 2>&1
+  python3 -I -B -c 'import sys; sys.path.insert(0, sys.argv[1]); from notify_runtime import render
+sys.stdout.write(render.render_text(sys.argv[2], dict(pair.split("=", 1) for pair in sys.argv[3:])))' \
+    "${SCRIPT_DIR}/.." "$@" 2>&1
 }
 
 assert_equal "TPL-01: placeholder is replaced" \
@@ -563,33 +576,29 @@ echo ""
 
 # A copy of the deployed layout whose table can be edited without touching the repo.
 TABLE_ROOT="${TEST_TMP_ROOT}/table-layout"
-mkdir -p "${TABLE_ROOT}/hooks" "${TABLE_ROOT}/lib"
-cp "${HOOK}" "${TABLE_ROOT}/hooks/telegram-notify.sh"
-cp "${SCRIPT_DIR}/../lib/"*.sh "${TABLE_ROOT}/lib/"
+mkdir -p "${TABLE_ROOT}/hooks"
+TABLE_HOOK="$(hook_layout "${TABLE_ROOT}/hooks" telegram-notify)"
 cp -R "${SCRIPT_DIR}/templates" "${TABLE_ROOT}/hooks/templates" 2>/dev/null || mkdir -p "${TABLE_ROOT}/hooks/templates"
 cp "${SCRIPT_DIR}/events.tsv" "${TABLE_ROOT}/hooks/events.tsv" 2>/dev/null || : > "${TABLE_ROOT}/hooks/events.tsv"
-TABLE_HOOK="${TABLE_ROOT}/hooks/telegram-notify.sh"
 
 assert_equal "TABLE-01: repository ships the event table" \
   "true" "$([[ -s "${SCRIPT_DIR}/events.tsv" ]] && echo true || echo false)"
 sed -i.bak 's/^codex-stop	completion	completion/codex-stop	completion	generic/' "${TABLE_ROOT}/hooks/events.tsv"
 run_test "TABLE-02: a known event resolves its template through the table" \
   "AI CLI Event" \
-  bash -c "printf '%s' '${CODEX_STOP_PAYLOAD}' | bash '${TABLE_HOOK}' codex-stop Codex"
+  bash -c "printf '%s' '${CODEX_STOP_PAYLOAD}' | ${HOOK_RUN} '${TABLE_HOOK}' codex-stop Codex"
 run_test_empty "TABLE-02: the table category drives the switch" \
-  env NOTIFY_COMPLETION=false bash -c "printf '%s' '${CODEX_STOP_PAYLOAD}' | bash '${TABLE_HOOK}' codex-stop Codex"
+  env NOTIFY_COMPLETION=false bash -c "printf '%s' '${CODEX_STOP_PAYLOAD}' | ${HOOK_RUN} '${TABLE_HOOK}' codex-stop Codex"
 printf 'custom-event\tfailure\tcustom\n' >> "${TABLE_ROOT}/hooks/events.tsv"
 printf '🧪 custom {project}{title_suffix}\n' > "${TABLE_ROOT}/hooks/templates/custom.md"
 run_test "TABLE-03: a new kind needs only a table row and a template" \
   "🧪 custom codex-project (#a1b2c3d4)" \
-  bash -c "printf '%s' '${CODEX_STOP_PAYLOAD}' | bash '${TABLE_HOOK}' custom-event Codex"
+  bash -c "printf '%s' '${CODEX_STOP_PAYLOAD}' | ${HOOK_RUN} '${TABLE_HOOK}' custom-event Codex"
 run_test_empty "TABLE-03: the new kind follows its category switch" \
-  env NOTIFY_FAILURE=false bash -c "printf '%s' '${CODEX_STOP_PAYLOAD}' | bash '${TABLE_HOOK}' custom-event Codex"
+  env NOTIFY_FAILURE=false bash -c "printf '%s' '${CODEX_STOP_PAYLOAD}' | ${HOOK_RUN} '${TABLE_HOOK}' custom-event Codex"
 run_test "TABLE-04: an event absent from the table keeps the generic message" \
   "AI CLI Event" \
-  bash -c "printf '%s' '${CODEX_STOP_PAYLOAD}' | bash '${TABLE_HOOK}' not-in-table Codex"
-assert_equal "TABLE-05: hook no longer builds messages in a case statement" \
-  "0" "$(grep -c 'MESSAGE="' "${HOOK}")"
+  bash -c "printf '%s' '${CODEX_STOP_PAYLOAD}' | ${HOOK_RUN} '${TABLE_HOOK}' not-in-table Codex"
 
 # ── Category resolution (design decision 2) ────────────────────────────────────
 
@@ -597,15 +606,16 @@ echo ""
 echo "── category resolution Tests ──"
 echo ""
 
-CONFIG_LIB="${SCRIPT_DIR}/../lib/config.sh"
 CAT_HOME="${TEST_TMP_ROOT}/category-home"
 mkdir -p "${CAT_HOME}/.config/ai-notify"
 # category <KEY> <config lines separated by spaces> [VAR=value...] → resolved value
 category() {
   local key="$1" lines="$2"; shift 2
   printf '%s\n' ${lines} > "${CAT_HOME}/.config/ai-notify/config"
-  env -i PATH="${PATH}" HOME="${CAT_HOME}" "$@" bash -c \
-    'source "$1"; read_config; notify_category_value "$2"' _ "${CONFIG_LIB}" "${key}" 2>&1
+  env -i PATH="${PATH}" HOME="${CAT_HOME}" "$@" python3 -I -B -c 'import sys; sys.path.insert(0, sys.argv[1])
+from notify_runtime.hook import Hook
+hook = Hook([], ""); hook.load_settings(); print(hook.config.category_value(sys.argv[2], hook.level))' \
+    "${SCRIPT_DIR}/.." "${key}" 2>&1
 }
 both() {  # <config lines> [VAR=value...] → "<authorization> <user_input>"
   printf '%s %s' "$(category NOTIFY_AUTHORIZATION "$@")" "$(category NOTIFY_USER_INPUT "$@")"
@@ -661,29 +671,29 @@ claude_notification() {  # <type or empty> → payload
 for CLAUDE_TYPE in idle_prompt agent_needs_input elicitation_dialog elicitation_url_dialog; do
   run_test "CLAUDE-TYPE-01: ${CLAUDE_TYPE} is sent at once as waiting for response" \
     "Claude says ${CLAUDE_TYPE//_/\\\\_}" \
-    bash -c "printf '%s' '$(claude_notification "${CLAUDE_TYPE}")' | bash '${HOOK}' notification 'Claude Code'"
+    bash -c "printf '%s' '$(claude_notification "${CLAUDE_TYPE}")' | ${HOOK_RUN} '${HOOK}' notification 'Claude Code'"
   run_test_empty "CLAUDE-TYPE-01: ${CLAUDE_TYPE} follows the user-input switch" \
-    env NOTIFY_USER_INPUT=false bash -c "printf '%s' '$(claude_notification "${CLAUDE_TYPE}")' | bash '${HOOK}' notification 'Claude Code'"
+    env NOTIFY_USER_INPUT=false bash -c "printf '%s' '$(claude_notification "${CLAUDE_TYPE}")' | ${HOOK_RUN} '${HOOK}' notification 'Claude Code'"
 done
 run_test "CLAUDE-TYPE-02: a notification without a type is waiting for response" \
   "Claude says untyped" \
-  bash -c "printf '%s' '$(claude_notification '')' | bash '${HOOK}' notification 'Claude Code'"
+  bash -c "printf '%s' '$(claude_notification '')' | ${HOOK_RUN} '${HOOK}' notification 'Claude Code'"
 CLAUDE_TYPE_HOME="${TEST_TMP_ROOT}/claude-type-home"
 mkdir -p "${CLAUDE_TYPE_HOME}/.config/ai-notify"
 printf '%s\n' 'NOTIFY_USER_INPUT=false' > "${CLAUDE_TYPE_HOME}/.config/ai-notify/config"
 assert_equal "CLAUDE-TYPE-02: untyped notification with NOTIFY_ACTION_REQUIRED=true in the environment is still sent" \
   "true" \
-  "$(printf '%s' "$(claude_notification '')" | env HOME="${CLAUDE_TYPE_HOME}" TELEGRAM_DRY_RUN=true NOTIFY_ACTION_REQUIRED=true bash "${HOOK}" notification 'Claude Code' | grep -q 'Claude says untyped' && echo true || echo false)"
+  "$(printf '%s' "$(claude_notification '')" | env HOME="${CLAUDE_TYPE_HOME}" TELEGRAM_DRY_RUN=true NOTIFY_ACTION_REQUIRED=true ${HOOK_RUN} "${HOOK}" notification 'Claude Code' | grep -q 'Claude says untyped' && echo true || echo false)"
 for CLAUDE_TYPE in auth_success agent_completed quota_auto_resume_scheduled plugin_notification; do
   run_test_empty "CLAUDE-TYPE-03: informational ${CLAUDE_TYPE} is not sent" \
-    bash -c "printf '%s' '$(claude_notification "${CLAUDE_TYPE}")' | bash '${HOOK}' notification 'Claude Code'"
+    bash -c "printf '%s' '$(claude_notification "${CLAUDE_TYPE}")' | ${HOOK_RUN} '${HOOK}' notification 'Claude Code'"
 done
 run_test_empty "CLAUDE-TYPE-04: permission_prompt follows the authorization switch" \
-  env NOTIFY_AUTHORIZATION=false NOTIFY_AUTHORIZATION_DELAY_SECONDS=0 bash -c "printf '%s' '$(claude_notification permission_prompt)' | bash '${HOOK}' notification 'Claude Code'"
+  env NOTIFY_AUTHORIZATION=false NOTIFY_AUTHORIZATION_DELAY_SECONDS=0 bash -c "printf '%s' '$(claude_notification permission_prompt)' | ${HOOK_RUN} '${HOOK}' notification 'Claude Code'"
 # This payload has no transcript_path, so the wait cannot be confirmed (review codex-01a1ee38-r02/F-02).
 run_test "CLAUDE-TYPE-04: permission_prompt is an authorization notice" \
   "Approval Status Unknown" \
-  env NOTIFY_AUTHORIZATION_DELAY_SECONDS=0 bash -c "printf '%s' '$(claude_notification permission_prompt)' | bash '${HOOK}' notification 'Claude Code'"
+  env NOTIFY_AUTHORIZATION_DELAY_SECONDS=0 bash -c "printf '%s' '$(claude_notification permission_prompt)' | ${HOOK_RUN} '${HOOK}' notification 'Claude Code'"
 
 # ── Antigravity termination reasons ────────────────────────────────────────────
 
@@ -697,24 +707,24 @@ agy_stop() {  # <reason> [fullyIdle] → payload with a private error text
 for AGY_REASON in NO_TOOL_CALL no_tool_call model_stop MODEL_STOP; do
   run_test "AGY-REASON-01: ${AGY_REASON} with fullyIdle is Task Complete" \
     "Task Complete" \
-    bash -c "printf '%s' '$(agy_stop "${AGY_REASON}")' | bash '${HOOK}' antigravity-stop 'Antigravity CLI'"
+    bash -c "printf '%s' '$(agy_stop "${AGY_REASON}")' | ${HOOK_RUN} '${HOOK}' antigravity-stop 'Antigravity CLI'"
 done
 run_test_empty "AGY-REASON-02: NO_TOOL_CALL while background work runs sends nothing" \
-  bash -c "printf '%s' '$(agy_stop NO_TOOL_CALL false)' | bash '${HOOK}' antigravity-stop 'Antigravity CLI'"
+  bash -c "printf '%s' '$(agy_stop NO_TOOL_CALL false)' | ${HOOK_RUN} '${HOOK}' antigravity-stop 'Antigravity CLI'"
 for AGY_REASON in USER_CANCELED user_canceled; do
   run_test_empty "AGY-REASON-03: ${AGY_REASON} sends nothing" \
-    bash -c "printf '%s' '$(agy_stop "${AGY_REASON}")' | bash '${HOOK}' antigravity-stop 'Antigravity CLI'"
+    bash -c "printf '%s' '$(agy_stop "${AGY_REASON}")' | ${HOOK_RUN} '${HOOK}' antigravity-stop 'Antigravity CLI'"
 done
 run_test_exact "AGY-REASON-03: a cancelled stop still lets Antigravity stop" \
   '{"decision":"stop"}' \
-  env HOME="${NATIVE_HOME}" bash -c "printf '%s' '$(agy_stop USER_CANCELED)' | bash '${HOOK}' antigravity-stop 'Antigravity CLI'"
+  env HOME="${NATIVE_HOME}" bash -c "printf '%s' '$(agy_stop USER_CANCELED)' | ${HOOK_RUN} '${HOOK}' antigravity-stop 'Antigravity CLI'"
 for AGY_CASE in "ERROR|Execution ended: error" "MAX_INVOCATIONS|Execution ended: max invocations reached" \
                 "MAX_TOKEN_BUDGET_EXCEEDED|Execution ended: token budget exceeded" \
                 "MAX_FORCED_INVOCATIONS|Execution ended: max forced invocations reached" \
                 "TERMINAL_STEP_TYPE|Execution ended: terminal step" \
                 "SOMETHING_NEW|Execution ended: execution stopped"; do
   AGY_REASON="${AGY_CASE%%|*}"
-  AGY_OUTPUT="$(printf '%s' "$(agy_stop "${AGY_REASON}")" | env HOME="${TEST_TMP_ROOT}/default-home" TELEGRAM_DRY_RUN=true bash "${HOOK}" antigravity-stop 'Antigravity CLI' 2>/dev/null)"
+  AGY_OUTPUT="$(printf '%s' "$(agy_stop "${AGY_REASON}")" | env HOME="${TEST_TMP_ROOT}/default-home" TELEGRAM_DRY_RUN=true ${HOOK_RUN} "${HOOK}" antigravity-stop 'Antigravity CLI' 2>/dev/null)"
   assert_equal "AGY-REASON-04: ${AGY_REASON} is Task Stopped with its fixed label" \
     "true true false false" \
     "$(grep -q 'Task Stopped' <<<"${AGY_OUTPUT}" && echo true || echo false) $(grep -qF "${AGY_CASE#*|} #" <<<"${AGY_OUTPUT}" && echo true || echo false) $(grep -q 'Task Complete' <<<"${AGY_OUTPUT}" && echo true || echo false) $(grep -q 'PRIVATE-ERROR-TEXT' <<<"${AGY_OUTPUT}" && echo true || echo false)"
@@ -729,8 +739,9 @@ echo ""
 REARM_MARKER="${TEST_TMP_ROOT}/rearm.pending"
 printf '%s\n' 'id=w-test' 'ided=0' 'started=50' 'notified=100' 'tool=a tool' > "${REARM_MARKER}"
 rearm_decide() {  # <now> → new|same for a notice at 100 and an interval of 600
-  HOME="${TEST_TMP_ROOT}/default-home" bash -c 'source "$1"; auth_decide "$2" "" 600 "$3"' _ \
-    "${SCRIPT_DIR}/../lib/authorization.sh" "${REARM_MARKER}" "$1"
+  python3 -I -B -c 'import sys; sys.path.insert(0, sys.argv[1]); from pathlib import Path
+from notify_runtime import authwait; print(authwait.decide(Path(sys.argv[2]), "", 600, int(sys.argv[3])))' \
+    "${SCRIPT_DIR}/.." "${REARM_MARKER}" "$1"
 }
 assert_equal "REARM-01: a signal exactly at the interval begins a new wait" "new" "$(rearm_decide 700)"
 assert_equal "REARM-01: a signal one second short is merged" "same" "$(rearm_decide 699)"
@@ -744,13 +755,14 @@ echo "── Host registry Tests ──"
 echo ""
 
 REGISTRY_HOME="${TEST_TMP_ROOT}/registry-home"
-FAKE_HOOK="${REGISTRY_HOME}/.config/ai-notify/hooks/telegram-notify.sh"
+FAKE_HOOK="${REGISTRY_HOME}/.config/ai-notify/hooks/telegram-notify.py"
+FAKE_SHELL="${FAKE_HOOK%.py}.sh"  # the previous bash-form hook beside it
 mkdir -p "$(dirname "${FAKE_HOOK}")" "${REGISTRY_HOME}/.codex" "${REGISTRY_HOME}/.gemini/config" "${REGISTRY_HOME}/.gemini/antigravity-cli"
 touch "${FAKE_HOOK}"
 
 # [REG-GLOBAL-01] Supported hosts register idempotently; Gemini is cleanup-only.
-LEGACY_GEMINI_AFTER="bash \"${FAKE_HOOK}\" AfterAgent \"Gemini CLI\""
-LEGACY_GEMINI_NOTIFY="bash \"${FAKE_HOOK}\" notification \"Gemini CLI\""
+LEGACY_GEMINI_AFTER="bash \"${FAKE_SHELL}\" AfterAgent \"Gemini CLI\""
+LEGACY_GEMINI_NOTIFY="bash \"${FAKE_SHELL}\" notification \"Gemini CLI\""
 jq -n \
   --arg after "${LEGACY_GEMINI_AFTER}" \
   --arg notify "${LEGACY_GEMINI_NOTIFY}" \
@@ -773,7 +785,7 @@ HOME="${REGISTRY_HOME}" notify_registry "${FAKE_HOOK}" register_hook register_ho
 assert_equal \
   "REG-GLOBAL-01: notification-owned legacy Gemini hooks are removed" \
   "0" \
-  "$(jq --arg prefix "bash \"${FAKE_HOOK}\"" '[.. | objects | .command? // empty | select(startswith($prefix))] | length' "${REGISTRY_HOME}/.gemini/settings.json")"
+  "$(jq --arg prefix "bash \"${FAKE_SHELL}\"" '[.. | objects | .command? // empty | select(startswith($prefix))] | length' "${REGISTRY_HOME}/.gemini/settings.json")"
 assert_equal \
   "REG-GLOBAL-01: unrelated Gemini AfterAgent hook is preserved" \
   "1" \
@@ -785,10 +797,10 @@ assert_equal \
 assert_equal \
   "REG-GLOBAL-01: Claude Stop is registered once" \
   "1" \
-  "$(jq --arg prefix "bash \"${FAKE_HOOK}\" stop" '[.. | objects | .command? // empty | select(startswith($prefix))] | length' "${REGISTRY_HOME}/.claude/settings.json")"
+  "$(jq --arg prefix "python3 \"${FAKE_HOOK}\" stop" '[.. | objects | .command? // empty | select(startswith($prefix))] | length' "${REGISTRY_HOME}/.claude/settings.json")"
 assert_equal \
   "REG-GLOBAL-01: Antigravity approval observer is automatic" \
-  "bash \"${FAKE_HOOK}\" antigravity-statusline \"Antigravity CLI\"" \
+  "python3 \"${FAKE_HOOK}\" antigravity-statusline \"Antigravity CLI\"" \
   "$(jq -r '.statusLine.command // empty' "${REGISTRY_HOME}/.gemini/antigravity-cli/settings.json")"
 
 assert_equal \
@@ -810,15 +822,15 @@ HOME="${REGISTRY_HOME}" notify_registry "${FAKE_HOOK}" unregister_hook >/dev/nul
 assert_equal \
   "REG-GLOBAL-01: global unregister removes Claude hooks" \
   "0" \
-  "$(jq --arg prefix "bash \"${FAKE_HOOK}\"" '[.. | objects | .command? // empty | select(startswith($prefix))] | length' "${REGISTRY_HOME}/.claude/settings.json")"
+  "$(jq --arg prefix "python3 \"${FAKE_HOOK}\"" '[.. | objects | .command? // empty | select(startswith($prefix))] | length' "${REGISTRY_HOME}/.claude/settings.json")"
 assert_equal \
   "REG-GLOBAL-01: global unregister removes Codex hooks" \
   "0" \
-  "$(jq --arg prefix "bash \"${FAKE_HOOK}\"" '[.. | objects | .command? // empty | select(startswith($prefix))] | length' "${REGISTRY_HOME}/.codex/hooks.json")"
+  "$(jq --arg prefix "python3 \"${FAKE_HOOK}\"" '[.. | objects | .command? // empty | select(startswith($prefix))] | length' "${REGISTRY_HOME}/.codex/hooks.json")"
 assert_equal \
   "REG-GLOBAL-01: global unregister removes Antigravity hooks" \
   "0" \
-  "$(jq --arg prefix "bash \"${FAKE_HOOK}\"" '[.. | objects | .command? // empty | select(startswith($prefix))] | length' "${REGISTRY_HOME}/.gemini/config/hooks.json")"
+  "$(jq --arg prefix "python3 \"${FAKE_HOOK}\"" '[.. | objects | .command? // empty | select(startswith($prefix))] | length' "${REGISTRY_HOME}/.gemini/config/hooks.json")"
 assert_equal \
   "REG-GLOBAL-01: global unregister removes owned approval observer" \
   "false" \
@@ -830,7 +842,7 @@ assert_equal \
 
 # [REG-GLOBAL-02] A non-owned status line is preserved and reported unavailable.
 CONFLICT_HOME="${TEST_TMP_ROOT}/registry-conflict-home"
-CONFLICT_HOOK="${CONFLICT_HOME}/.config/ai-notify/hooks/telegram-notify.sh"
+CONFLICT_HOOK="${CONFLICT_HOME}/.config/ai-notify/hooks/telegram-notify.py"
 mkdir -p "$(dirname "${CONFLICT_HOOK}")" "${CONFLICT_HOME}/.gemini/antigravity-cli"
 touch "${CONFLICT_HOOK}"
 printf '%s\n' '{"statusLine":{"type":"command","command":"/existing/status.sh"}}' > "${CONFLICT_HOME}/.gemini/antigravity-cli/settings.json"
@@ -853,8 +865,8 @@ fi
 printf '%s\n' '{"unrelated":{"keep":true},"hooks":{"Stop":[{"hooks":[{"type":"command","command":"other-stop"}]}]}}' > "${REGISTRY_HOME}/.codex/hooks.json"
 HOME="${REGISTRY_HOME}" notify_registry "${FAKE_HOOK}" register_hook_codex register_hook_codex >/dev/null 2>&1 || true
 
-CODEX_STOP_PREFIX="bash \"${FAKE_HOOK}\" codex-stop"
-CODEX_PERMISSION_PREFIX="bash \"${FAKE_HOOK}\" codex-permission"
+CODEX_STOP_PREFIX="python3 \"${FAKE_HOOK}\" codex-stop"
+CODEX_PERMISSION_PREFIX="python3 \"${FAKE_HOOK}\" codex-permission"
 CODEX_STOP_COUNT="$(jq --arg prefix "${CODEX_STOP_PREFIX}" '[.. | objects | .command? // empty | select(startswith($prefix))] | length' "${REGISTRY_HOME}/.codex/hooks.json")"
 CODEX_PERMISSION_COUNT="$(jq --arg prefix "${CODEX_PERMISSION_PREFIX}" '[.. | objects | .command? // empty | select(startswith($prefix))] | length' "${REGISTRY_HOME}/.codex/hooks.json")"
 assert_equal "REG-CODEX-01: Stop registered once" "1" "${CODEX_STOP_COUNT}"
@@ -867,14 +879,14 @@ assert_equal "REG-CODEX-01: unrelated hook survives unregister" "other-stop" "$(
 
 # [REG-CODEX-NAME] Owned Codex handlers carry display names; existing ones are filled in place.
 NAME_HOME="${TEST_TMP_ROOT}/codex-name-home"
-NAME_HOOK="${NAME_HOME}/.config/ai-notify/hooks/telegram-notify.sh"
+NAME_HOOK="${NAME_HOME}/.config/ai-notify/hooks/telegram-notify.py"
 NAME_FILE="${NAME_HOME}/.codex/hooks.json"
 mkdir -p "$(dirname "${NAME_HOOK}")" "${NAME_HOME}/.codex"
 touch "${NAME_HOOK}"
-NAME_STOP="bash \"${NAME_HOOK}\" codex-stop \"Codex\""
-NAME_PERMISSION="bash \"${NAME_HOOK}\" codex-permission \"Codex\""
-NAME_QUESTION="bash \"${NAME_HOOK}\" codex-question \"Codex\""
-NAME_ASYNC="bash \"${NAME_HOOK}\" codex-async-question \"Codex\""
+NAME_STOP="python3 \"${NAME_HOOK}\" codex-stop \"Codex\""
+NAME_PERMISSION="python3 \"${NAME_HOOK}\" codex-permission \"Codex\""
+NAME_QUESTION="python3 \"${NAME_HOOK}\" codex-question \"Codex\""
+NAME_ASYNC="python3 \"${NAME_HOOK}\" codex-async-question \"Codex\""
 name_of() { jq -r --arg cmd "$2" "[.hooks.$1[]?.hooks[]? | select(.command == \$cmd) | .statusMessage] | join(\"|\")" "${NAME_FILE}"; }
 count_of() { jq --arg cmd "$2" "[.hooks.$1[]?.hooks[]? | select(.command == \$cmd)] | length" "${NAME_FILE}"; }
 without_names() { jq -S 'walk(if type == "object" then del(.statusMessage) else . end)' "$1"; }
@@ -944,7 +956,7 @@ fi
 
 printf '%s\n' '{"theme":"dark"}' > "${REGISTRY_HOME}/.gemini/antigravity-cli/settings.json"
 HOME="${REGISTRY_HOME}" notify_registry "${FAKE_HOOK}" register_hook_antigravity_statusline register_hook_antigravity_statusline >/dev/null 2>&1 || true
-assert_equal "REG-AGY-02: owned status line registered" "bash \"${FAKE_HOOK}\" antigravity-statusline \"Antigravity CLI\"" "$(jq -r '.statusLine.command' "${REGISTRY_HOME}/.gemini/antigravity-cli/settings.json")"
+assert_equal "REG-AGY-02: owned status line registered" "python3 \"${FAKE_HOOK}\" antigravity-statusline \"Antigravity CLI\"" "$(jq -r '.statusLine.command' "${REGISTRY_HOME}/.gemini/antigravity-cli/settings.json")"
 HOME="${REGISTRY_HOME}" notify_registry "${FAKE_HOOK}" unregister_hook_antigravity_statusline >/dev/null 2>&1 || true
 assert_equal "REG-AGY-02: owned status line removed" "false" "$(jq 'has("statusLine")' "${REGISTRY_HOME}/.gemini/antigravity-cli/settings.json")"
 assert_equal "REG-AGY-02: unrelated settings preserved" "dark" "$(jq -r '.theme' "${REGISTRY_HOME}/.gemini/antigravity-cli/settings.json")"
@@ -956,8 +968,8 @@ git -C "${COPILOT_REPO}" init -q
 printf '%s\n' '{"version":1,"hooks":{"otherEvent":[{"type":"command","bash":"other-command"}]}}' > "${COPILOT_REPO}/.github/hooks/hooks.json"
 (cd "${COPILOT_REPO}" && HOME="${REGISTRY_HOME}" notify_registry "${FAKE_HOOK}" register_hook_copilot register_hook_copilot) >/dev/null 2>&1 || true
 
-COPILOT_SESSION_COUNT="$(jq --arg prefix "bash \"${FAKE_HOOK}\" sessionEnd" '[.hooks.sessionEnd[]? | select(.type == "command" and (.bash | startswith($prefix)))] | length' "${COPILOT_REPO}/.github/hooks/hooks.json")"
-COPILOT_PROMPT_COUNT="$(jq --arg prefix "bash \"${FAKE_HOOK}\" userPromptSubmitted" '[.hooks.userPromptSubmitted[]? | select(.type == "command" and (.bash | startswith($prefix)))] | length' "${COPILOT_REPO}/.github/hooks/hooks.json")"
+COPILOT_SESSION_COUNT="$(jq --arg prefix "python3 \"${FAKE_HOOK}\" sessionEnd" '[.hooks.sessionEnd[]? | select(.type == "command" and (.bash | startswith($prefix)))] | length' "${COPILOT_REPO}/.github/hooks/hooks.json")"
+COPILOT_PROMPT_COUNT="$(jq --arg prefix "python3 \"${FAKE_HOOK}\" userPromptSubmitted" '[.hooks.userPromptSubmitted[]? | select(.type == "command" and (.bash | startswith($prefix)))] | length' "${COPILOT_REPO}/.github/hooks/hooks.json")"
 assert_equal "REG-COPILOT-01: sessionEnd registered once" "1" "${COPILOT_SESSION_COUNT}"
 assert_equal "REG-COPILOT-01: userPromptSubmitted registered once" "1" "${COPILOT_PROMPT_COUNT}"
 assert_equal "REG-COPILOT-01: Copilot handlers get no Codex name field" "0" "$(jq '[.. | objects | select(has("statusMessage"))] | length' "${COPILOT_REPO}/.github/hooks/hooks.json")"
@@ -974,7 +986,7 @@ echo "── setup lifecycle Tests ──"
 echo ""
 
 STATUS_HOME="${TEST_TMP_ROOT}/status-home"
-STATUS_HOOK="${STATUS_HOME}/.config/ai-notify/hooks/telegram-notify.sh"
+STATUS_HOOK="${STATUS_HOME}/.config/ai-notify/hooks/telegram-notify.py"
 mkdir -p "$(dirname "${STATUS_HOOK}")" "${STATUS_HOME}/.codex" "${STATUS_HOME}/.gemini/antigravity-cli"
 touch "${STATUS_HOOK}"
 printf '%s\n' 'TELEGRAM_ENABLED=true' 'TELEGRAM_BOT_TOKEN="never-print-this-token"' 'TELEGRAM_CHAT_ID="12345"' > "${STATUS_HOME}/.config/ai-notify/config"
@@ -1009,7 +1021,7 @@ assert_equal "LIFE-UNINSTALL-01: unrelated state preserved" "true" "$([[ -f "${S
 
 FIX_HOME="${TEST_TMP_ROOT}/fix-hooks-home"
 FIX_REPO="${TEST_TMP_ROOT}/fix-hooks-repo"
-FIX_HOOK="${FIX_HOME}/.config/ai-notify/hooks/telegram-notify.sh"
+FIX_HOOK="${FIX_HOME}/.config/ai-notify/hooks/telegram-notify.py"
 mkdir -p "$(dirname "${FIX_HOOK}")" "${FIX_HOME}/.gemini/antigravity-cli" "${FIX_REPO}"
 touch "${FIX_HOOK}"
 git -C "${FIX_REPO}" init -q
@@ -1023,17 +1035,18 @@ printf '%s\n' '{}' > "${FIX_HOME}/.gemini/antigravity-cli/settings.json"
 HOME="${FIX_HOME}" notify_setup update fix-hooks >/dev/null 2>&1 || true
 assert_equal \
   "LIFE-UPDATE-02: fix-hooks retries automatic approval observation" \
-  "bash \"${FIX_HOOK}\" antigravity-statusline \"Antigravity CLI\"" \
+  "python3 \"${FIX_HOOK}\" antigravity-statusline \"Antigravity CLI\"" \
   "$(jq -r '.statusLine.command // empty' "${FIX_HOME}/.gemini/antigravity-cli/settings.json")"
 
 # [LIFE-UPDATE-03] fix-hooks rebuilds owned Codex handlers with default names.
 FIXN_HOME="${TEST_TMP_ROOT}/fix-names-home"
-FIXN_HOOK="${FIXN_HOME}/.config/ai-notify/hooks/telegram-notify.sh"
+FIXN_HOOK="${FIXN_HOME}/.config/ai-notify/hooks/telegram-notify.py"
+FIXN_SHELL="${FIXN_HOOK%.py}.sh"  # the previous bash-form hook beside it
 FIXN_FILE="${FIXN_HOME}/.codex/hooks.json"
 mkdir -p "$(dirname "${FIXN_HOOK}")" "${FIXN_HOME}/.codex"
 touch "${FIXN_HOOK}"
 printf '%s\n' '[hooks.state]' 'trusted = "keep"' > "${FIXN_HOME}/.codex/config.toml"
-jq -n --arg stop "bash \"${FIXN_HOOK}\" codex-stop \"Codex\"" '{keep: 1, hooks: {Stop: [{hooks: [
+jq -n --arg stop "bash \"${FIXN_SHELL}\" codex-stop \"Codex\"" '{keep: 1, hooks: {Stop: [{hooks: [
   {type: "command", command: "other-stop", statusMessage: "第三方"},
   {type: "command", command: $stop, timeout: 5, statusMessage: "我的完成提醒"}
 ]}]}}' > "${FIXN_FILE}"
@@ -1041,7 +1054,7 @@ HOME="${FIXN_HOME}" notify_setup update fix-hooks >/dev/null 2>&1 || true
 assert_equal \
   "LIFE-UPDATE-03: fix-hooks restores the four default Codex names" \
   "Telegram 完成通知|Telegram 操作確認與等待檢查|Telegram 同步問題等待檢查|Telegram 非同步問題通知" \
-  "$(jq -r --arg p "bash \"${FIXN_HOOK}\" codex-" '[.hooks.Stop, .hooks.PermissionRequest, .hooks.PreToolUse, .hooks.PostToolUse | [.[]?.hooks[]? | select(.command | startswith($p)) | .statusMessage] | join(",")] | join("|")' "${FIXN_FILE}")"
+  "$(jq -r --arg p "python3 \"${FIXN_HOOK}\" codex-" '[.hooks.Stop, .hooks.PermissionRequest, .hooks.PreToolUse, .hooks.PostToolUse | [.[]?.hooks[]? | select(.command | startswith($p)) | .statusMessage] | join(",")] | join("|")' "${FIXN_FILE}")"
 assert_equal "LIFE-UPDATE-03: fix-hooks keeps third-party Codex hooks" "第三方 1" "$(jq -r '"\([.. | objects | select(.command? == "other-stop") | .statusMessage] | join(",")) \(.keep)"' "${FIXN_FILE}")"
 assert_equal "LIFE-UPDATE-03: fix-hooks leaves Codex trust state alone" "$(printf '%s\n' '[hooks.state]' 'trusted = "keep"')" "$(cat "${FIXN_HOME}/.codex/config.toml")"
 
@@ -1122,10 +1135,10 @@ HOME="${TPLD_HOME}" notify_setup update fix-hooks >/dev/null 2>&1 || true
 HOME="${TPLD_HOME}" notify_setup update fix-hooks >/dev/null 2>&1 || true
 assert_equal "LIFE-TPL-01: update deploys built-in templates, table, and renderer" \
   "true true true" \
-  "$([[ -s "${TPLD_ROOT}/hooks/templates/completion.md" ]] && echo true || echo false) $([[ -s "${TPLD_ROOT}/hooks/events.tsv" ]] && echo true || echo false) $([[ -s "${TPLD_ROOT}/lib/template.sh" ]] && echo true || echo false)"
+  "$([[ -s "${TPLD_ROOT}/hooks/templates/completion.md" ]] && echo true || echo false) $([[ -s "${TPLD_ROOT}/hooks/events.tsv" ]] && echo true || echo false) $([[ -s "${TPLD_ROOT}/hooks/notify_runtime/render.py" ]] && echo true || echo false)"
 assert_equal "LIFE-TPL-01: update leaves user templates byte-identical" "${TPLD_BEFORE}" "$(tpl_digest)"
 assert_equal "LIFE-TPL-01: update deploys the delayed-authorization library" \
-  "true" "$([[ -s "${TPLD_ROOT}/lib/authorization.sh" ]] && echo true || echo false)"
+  "true" "$([[ -s "${TPLD_ROOT}/hooks/notify_runtime/authwait.py" ]] && echo true || echo false)"
 assert_equal "LIFE-TPL-01: rerunning the update leaves exactly the built-in template set" \
   "$(cd "${SCRIPT_DIR}/templates" && ls)" "$(cd "${TPLD_ROOT}/hooks/templates" && ls)"
 printf '%s\n' 'NOTIFY_AUTHORIZATION_DELAY_SECONDS=45' >> "${TPLD_ROOT}/config"
@@ -1157,7 +1170,7 @@ assert_equal "LIFE-TPL-04: uninstall removes the built-in templates and table" \
 
 # [LIFE-DETECT-01] Antigravity's ~/.gemini directory is not Gemini CLI evidence.
 DETECT_HOME="${TEST_TMP_ROOT}/detect-home"
-DETECT_HOOK="${DETECT_HOME}/.config/ai-notify/hooks/telegram-notify.sh"
+DETECT_HOOK="${DETECT_HOME}/.config/ai-notify/hooks/telegram-notify.py"
 mkdir -p "$(dirname "${DETECT_HOOK}")" "${DETECT_HOME}/.gemini/antigravity-cli"
 touch "${DETECT_HOOK}"
 HOME="${DETECT_HOME}" PATH="${NO_HOSTS_BIN}" notify_registry "${DETECT_HOOK}" register_hook >/dev/null 2>&1 || true
@@ -1178,12 +1191,12 @@ handoff_payload() {
 }
 handoff_out() {  # <payload> [VAR=value...] → dry-run output of the source hook
   local payload="$1"; shift
-  printf '%s' "${payload}" | env -i PATH="${PATH}" HOME="${TEST_TMP_ROOT}/default-home" TELEGRAM_DRY_RUN=true "$@" bash "${HOOK}" handoff 2>/dev/null
+  printf '%s' "${payload}" | env -i PATH="${PATH}" HOME="${TEST_TMP_ROOT}/default-home" TELEGRAM_DRY_RUN=true "$@" ${HOOK_RUN} "${HOOK}" handoff 2>/dev/null
 }
 has() { grep -qF -- "$2" <<<"$1" && echo true || echo false; }
 
 assert_equal "HO-CAP-01: the hook declares the handoff-events capability" \
-  "true" "$(grep -qx '# ai-notify-capability: handoff-events' "${HOOK}" && echo true || echo false)"
+  "true" "$(grep -qx '# ai-notify-capability: handoff-events' "${HOOK_SHELL}" && echo true || echo false)"
 
 HO_OUT="$(handoff_out "$(handoff_payload implement)")"
 assert_equal "HO-TPL-01: implementation title carries the agent and the session label" \
@@ -1230,7 +1243,7 @@ HO_SW_HOME="${TEST_TMP_ROOT}/handoff-switch-home"
 mkdir -p "${HO_SW_HOME}/.config/ai-notify"
 printf '%s\n' 'NOTIFY_HANDOFF_REVIEW=false' > "${HO_SW_HOME}/.config/ai-notify/config"
 assert_equal "HO-SW-05: a switch in the config file is honored" \
-  "" "$(printf '%s' "$(handoff_payload review pass)" | env -i PATH="${PATH}" HOME="${HO_SW_HOME}" TELEGRAM_DRY_RUN=true bash "${HOOK}" handoff 2>/dev/null)"
+  "" "$(printf '%s' "$(handoff_payload review pass)" | env -i PATH="${PATH}" HOME="${HO_SW_HOME}" TELEGRAM_DRY_RUN=true ${HOOK_RUN} "${HOOK}" handoff 2>/dev/null)"
 assert_equal "HO-SW-06: attention is sent with every switch and category off" \
   "true" \
   "$(has "$(handoff_out "$(handoff_payload attention)" NOTIFY_HANDOFF_IMPLEMENT=false NOTIFY_HANDOFF_REVIEW=false NOTIFY_HANDOFF_FINISH=false \
@@ -1245,7 +1258,7 @@ chmod +x "${HO_TG_BIN}/curl"
 ho_telegram() {  # <enabled> → whether curl was called for an attention event
   rm -f "${HO_TG_HOME}/curl-called"
   printf '%s\n' "TELEGRAM_ENABLED=$1" 'TELEGRAM_BOT_TOKEN="t"' 'TELEGRAM_CHAT_ID="1"' > "${HO_TG_HOME}/.config/ai-notify/config"
-  printf '%s' "$(handoff_payload attention)" | env -i PATH="${HO_TG_BIN}:${PATH}" HOME="${HO_TG_HOME}" bash "${HOOK}" handoff >/dev/null 2>&1
+  printf '%s' "$(handoff_payload attention)" | env -i PATH="${HO_TG_BIN}:${PATH}" HOME="${HO_TG_HOME}" ${HOOK_RUN} "${HOOK}" handoff >/dev/null 2>&1
   [[ -e "${HO_TG_HOME}/curl-called" ]] && echo sent || echo none
 }
 assert_equal "HO-SW-07: attention is delivered when Telegram is enabled" "sent" "$(ho_telegram true)"
@@ -1253,13 +1266,12 @@ assert_equal "HO-SW-07: attention is not delivered when Telegram is disabled" "n
 
 # A partial deployment without the attention row or template still sends attention.
 HO_PART="${TEST_TMP_ROOT}/handoff-partial"
-mkdir -p "${HO_PART}/telegram" "${HO_PART}/lib"
-cp "${SCRIPT_DIR}/../lib/"*.sh "${HO_PART}/lib/"
-cp "${HOOK}" "${HO_PART}/telegram/hook.sh"
+mkdir -p "${HO_PART}/telegram"
+HO_PART_HOOK="$(hook_layout "${HO_PART}/telegram" hook)"
 grep -v '^handoff:attention' "${SCRIPT_DIR}/events.tsv" > "${HO_PART}/telegram/events.tsv"
 cp -R "${SCRIPT_DIR}/templates" "${HO_PART}/telegram/templates"
 rm -f "${HO_PART}/telegram/templates/handoff-attention.md"
-HO_OUT="$(printf '%s' "$(handoff_payload attention '' '' 'push rejected')" | env -i PATH="${PATH}" HOME="${TEST_TMP_ROOT}/default-home" TELEGRAM_DRY_RUN=true bash "${HO_PART}/telegram/hook.sh" handoff 2>/dev/null)"
+HO_OUT="$(printf '%s' "$(handoff_payload attention '' '' 'push rejected')" | env -i PATH="${PATH}" HOME="${TEST_TMP_ROOT}/default-home" TELEGRAM_DRY_RUN=true ${HOOK_RUN} "${HO_PART_HOOK}" handoff 2>/dev/null)"
 assert_equal "HO-FB-01: attention without its row or template uses the built-in text with change, detail and next step" \
   "true true true" "$(has "${HO_OUT}" 'add-export') $(has "${HO_OUT}" 'push rejected') $(has "${HO_OUT}" '已請審查者審查第 2 輪')"
 
@@ -1279,7 +1291,7 @@ pi_payload() {
 }
 pi_out() {  # <event> <payload> [VAR=value...] → dry-run output for tool Pi
   local event="$1" payload="$2"; shift 2
-  printf '%s' "${payload}" | env -i PATH="${PATH}" HOME="${TEST_TMP_ROOT}/default-home" TELEGRAM_DRY_RUN=true "$@" bash "${HOOK}" "${event}" Pi 2>/dev/null
+  printf '%s' "${payload}" | env -i PATH="${PATH}" HOME="${TEST_TMP_ROOT}/default-home" TELEGRAM_DRY_RUN=true "$@" ${HOOK_RUN} "${HOOK}" "${event}" Pi 2>/dev/null
 }
 PI_DONE="$(pi_payload Stop completed)"
 PI_ERROR="$(pi_payload Stop error)"
@@ -1312,7 +1324,7 @@ assert_equal "PI-SW-04: attention_required keeps error and question" "true true"
 pi_telegram() {  # <enabled> <event> <payload> → whether curl was called
   rm -f "${HO_TG_HOME}/curl-called"
   printf '%s\n' "TELEGRAM_ENABLED=$1" 'TELEGRAM_BOT_TOKEN="t"' 'TELEGRAM_CHAT_ID="1"' > "${HO_TG_HOME}/.config/ai-notify/config"
-  printf '%s' "$3" | env -i PATH="${HO_TG_BIN}:${PATH}" HOME="${HO_TG_HOME}" bash "${HOOK}" "$2" Pi >/dev/null 2>&1
+  printf '%s' "$3" | env -i PATH="${HO_TG_BIN}:${PATH}" HOME="${HO_TG_HOME}" ${HOOK_RUN} "${HOOK}" "$2" Pi >/dev/null 2>&1
   [[ -e "${HO_TG_HOME}/curl-called" ]] && echo sent || echo none
 }
 assert_equal "PI-SW-05: TELEGRAM_ENABLED=false sends nothing for any Pi event" "none none none" \
@@ -1329,7 +1341,7 @@ echo ""
 tool_line() {
   local event="$1" tool="$2" payload="$3"; shift 3
   printf '%s' "${payload}" | env -i PATH="${PATH}" HOME="${TEST_TMP_ROOT}/default-home" TELEGRAM_DRY_RUN=true "$@" \
-    bash "${HOOK}" "${event}" "${tool}" 2>/dev/null | sed -n 3p
+    ${HOOK_RUN} "${HOOK}" "${event}" "${tool}" 2>/dev/null | sed -n 3p
 }
 codex_model() { jq -nc --arg m "$1" '{hook_event_name:"Stop", session_id:"s", cwd:"/tmp/p", model:$m}'; }
 MODEL_DIR="${TEST_TMP_ROOT}/model-records"
@@ -1399,10 +1411,10 @@ mkdir -p "${MODEL_USER_HOME}/.config/ai-notify/templates"
 printf '%s\n' '🟢 done{title_suffix}' '' '🤖 {tool}{model_family_suffix}' > "${MODEL_USER_HOME}/.config/ai-notify/templates/completion.md"
 assert_equal "MODEL-TPL-03: a user template can drop the version" \
   "🤖 Claude Code (Opus)" \
-  "$(printf '%s' "$(codex_model claude-opus-5-5)" | env -i PATH="${PATH}" HOME="${MODEL_USER_HOME}" TELEGRAM_DRY_RUN=true bash "${HOOK}" stop 'Claude Code' 2>/dev/null | sed -n 3p)"
+  "$(printf '%s' "$(codex_model claude-opus-5-5)" | env -i PATH="${PATH}" HOME="${MODEL_USER_HOME}" TELEGRAM_DRY_RUN=true ${HOOK_RUN} "${HOOK}" stop 'Claude Code' 2>/dev/null | sed -n 3p)"
 assert_equal "MODEL-TPL-03: the family label of a GPT model is the model itself" \
   "🤖 Codex (gpt-6.1-terra)" \
-  "$(printf '%s' "$(codex_model gpt-6.1-terra)" | env -i PATH="${PATH}" HOME="${MODEL_USER_HOME}" TELEGRAM_DRY_RUN=true bash "${HOOK}" codex-stop Codex 2>/dev/null | sed -n 3p)"
+  "$(printf '%s' "$(codex_model gpt-6.1-terra)" | env -i PATH="${PATH}" HOME="${MODEL_USER_HOME}" TELEGRAM_DRY_RUN=true ${HOOK_RUN} "${HOOK}" codex-stop Codex 2>/dev/null | sed -n 3p)"
 
 # ── Pi extension install ─────────────────────────────────────────
 
@@ -1417,12 +1429,12 @@ pi_registry() {
   local home="$1" detection="$2" path="${PATH}"
   shift 2
   [[ "${detection}" == no-pi ]] && path="${NO_HOSTS_BIN}"
-  HOME="${home}" PATH="${path}" notify_registry "${home}/.config/ai-notify/hooks/telegram-notify.sh" "$@"
+  HOME="${home}" PATH="${path}" notify_registry "${home}/.config/ai-notify/hooks/telegram-notify.py" "$@"
 }
 pi_home() {  # <name> [with-agent-dir] → a fresh HOME with a deployed hook
   local home="${TEST_TMP_ROOT}/pi-reg-$1"
   mkdir -p "${home}/.config/ai-notify/hooks"
-  touch "${home}/.config/ai-notify/hooks/telegram-notify.sh"
+  touch "${home}/.config/ai-notify/hooks/telegram-notify.py"
   [[ -n "${2:-}" ]] && mkdir -p "${home}/.pi/agent"
   printf '%s' "${home}"
 }
@@ -1568,7 +1580,8 @@ JS
     local home="${TEST_TMP_ROOT}/pi-drive-$1-$2-${3:-main}" log rc
     log="${home}/calls"
     mkdir -p "${home}/.config/ai-notify/hooks"
-    printf '#!/usr/bin/env bash\nprintf "%%s %%s %%s\\n" "$1" "$2" "$(cat)" >> "%s"\n' "${log}" > "${home}/.config/ai-notify/hooks/telegram-notify.sh"
+    printf 'import sys\nwith open(%s, "a") as f: f.write(" ".join(sys.argv[1:3]) + " " + sys.stdin.read() + "\\n")\n' \
+      "'${log}'" > "${home}/.config/ai-notify/hooks/telegram-notify.py"
     env -u PI_SUBAGENT_PARENT_SESSION HOME="${home}" ${3:+PI_SUBAGENT_PARENT_SESSION=parent} \
       node "${PI_DRIVER}" "$(cd "${SCRIPT_DIR}/../pi" && pwd)/ai-notify.ts" "$1" "$2" >/dev/null 2>"${home}/driver.err"
     rc=$?
@@ -1623,7 +1636,7 @@ sec_deliver() {  # <token> → the hook's exit code for one Claude Code completi
   printf '%s\n' 'TELEGRAM_ENABLED=true' "TELEGRAM_BOT_TOKEN='$1'" 'TELEGRAM_CHAT_ID="12345"' 'NOTIFY_LEVEL=all' \
     > "${SEC_HOME}/.config/ai-notify/config"
   printf '%s' '{"hook_event_name":"Stop","session_id":"abc","cwd":"/tmp/sec"}' \
-    | env -i PATH="${SEC_BIN}:${PATH}" HOME="${SEC_HOME}" bash "${HOOK}" stop "Claude Code" >/dev/null 2>&1
+    | env -i PATH="${SEC_BIN}:${PATH}" HOME="${SEC_HOME}" ${HOOK_RUN} "${HOOK}" stop "Claude Code" >/dev/null 2>&1
   echo $?
 }
 sec_deliver '123:abcDEF' >/dev/null
@@ -1663,7 +1676,7 @@ dl_send() {  # <NOTIFY_DELIVERY_LOG value or ""> [dry] — one Claude Code compl
   printf '%s\n' 'TELEGRAM_ENABLED=true' 'TELEGRAM_BOT_TOKEN="123:abcDEF"' 'TELEGRAM_CHAT_ID="12345"' 'NOTIFY_LEVEL=all' \
     ${1:+"NOTIFY_DELIVERY_LOG=$1"} > "${DL_HOME}/.config/ai-notify/config"
   printf '%s' '{"hook_event_name":"Stop","session_id":"abc","cwd":"/tmp/dl"}' \
-    | env -i PATH="${DL_BIN}:${PATH}" HOME="${DL_HOME}" ${2:+TELEGRAM_DRY_RUN=true} bash "${HOOK}" stop "Claude Code" >/dev/null 2>&1
+    | env -i PATH="${DL_BIN}:${PATH}" HOME="${DL_HOME}" ${2:+TELEGRAM_DRY_RUN=true} ${HOOK_RUN} "${HOOK}" stop "Claude Code" >/dev/null 2>&1
 }
 printf '%s' '{"ok":true,"result":{"message_id":42}}' > "${DL_HOME}/curl-reply"
 dl_send true

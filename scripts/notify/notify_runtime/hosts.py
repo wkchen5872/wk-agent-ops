@@ -96,8 +96,19 @@ def _backups() -> jsonfile.BackupRun:
 
 
 def _command(hook: Path | str, argument: str, tool: str = "") -> str:
-    base = f'bash "{hook}" {argument}'
+    """The command registration writes: python3 "<deployed telegram-notify.py>" <event> "<tool>"."""
+    base = f'python3 "{hook}" {argument}'
     return f'{base} "{tool}"' if tool else base
+
+
+def _previous(hook: Path | str, argument: str, tool: str = "") -> str:
+    """The form the Bash hook was registered with, beside the Python hook."""
+    base = f'bash "{Path(hook).with_name("telegram-notify.sh")}" {argument}'
+    return f'{base} "{tool}"' if tool else base
+
+
+def _both(hook: Path | str, argument: str, tool: str = "") -> tuple[str, str]:
+    return _command(hook, argument, tool), _previous(hook, argument, tool)
 
 
 def _matches_prefix(value: object, *prefixes: str) -> bool:
@@ -127,15 +138,20 @@ def _entries(items: list, nested: bool) -> Iterator[dict]:
             yield from item.get("hooks", ())
 
 
+def _field(host: Host) -> str:
+    return "bash" if host is _COPILOT else "command"
+
+
 def _owns(host: Host, entry: dict, prefixes: tuple[str, ...]) -> bool:
-    if host is _COPILOT:
-        return entry.get("type") == "command" and _matches_prefix(entry.get("bash"), *prefixes)
-    return _matches_prefix(entry.get("command"), *prefixes)
+    if host is _COPILOT and entry.get("type") != "command":
+        return False
+    return _matches_prefix(entry.get(_field(host)), *prefixes)
 
 
 def _prefixes(event: Event, hook: Path | str) -> tuple[str, ...]:
+    """Prefixes of owned entries in either form, for the event and its legacy argument."""
     args = (event.argument, event.legacy_argument) if event.legacy_argument else (event.argument,)
-    return tuple(_command(hook, argument) for argument in args)
+    return tuple(form for argument in args for form in _both(hook, argument))
 
 
 def _register_events(host: Host, data: dict, hook: Path | str) -> None:
@@ -144,21 +160,23 @@ def _register_events(host: Host, data: dict, hook: Path | str) -> None:
         if event is _OLD_STOP:
             continue
         items = group.get(event.key, [])
-        prefix, = _prefixes(event, hook)
         command = _command(hook, event.argument, host.tool)
+        previous = _previous(hook, event.argument, host.tool)
         if host is _CLAUDE or host is _CODEX:
-            owned_commands = (command, prefix) if host is _CLAUDE else (command,)
-            found = [
-                entry for entry in _entries(items, True) if entry.get("command") in owned_commands
-            ]
-            if found:
-                if event.name:
-                    for entry in found:
-                        name = entry.get("statusMessage")
-                        if name is None or (isinstance(name, str) and not name.strip()):
-                            entry["statusMessage"] = event.name
-                continue
-        elif any(_owns(host, entry, (prefix,)) for entry in items):
+            owned = {command, previous}
+            if host is _CLAUDE:
+                owned.update(_both(hook, event.argument))
+            found = [entry for entry in _entries(items, True) if entry.get("command") in owned]
+        else:
+            found = [entry for entry in items if _owns(host, entry, _both(hook, event.argument))]
+        if found:
+            for entry in found:
+                # An entry in the previous form is upgraded in place; its other fields stay.
+                if _matches_prefix(entry.get(_field(host)), _previous(hook, event.argument)):
+                    entry[_field(host)] = command
+                name = entry.get("statusMessage")
+                if event.name and (name is None or (isinstance(name, str) and not name.strip())):
+                    entry["statusMessage"] = event.name
             continue
 
         if host is _COPILOT:
@@ -204,10 +222,13 @@ def _unregister_events(host: Host, data: dict, hook: Path | str) -> None:
 
 
 def _statusline(data: dict, hook: Path | str, remove: bool, repair: bool) -> None:
-    expected = _command(hook, "antigravity-statusline", _AGY_APPROVAL.tool)
+    expected, previous = _both(hook, "antigravity-statusline", _AGY_APPROVAL.tool)
     statusline = data.get("statusLine", {})
     existing = statusline.get("command")
-    if (remove or repair) and existing == expected:
+    if not (remove or repair) and existing == previous:
+        statusline["command"] = expected
+        return
+    if (remove or repair) and existing in (expected, previous):
         statusline.pop("command", None)
         statusline.pop("type", None)
         if not statusline:
@@ -491,8 +512,7 @@ def remaining_hosts(hook: Path | str) -> list[tuple[Path, str]]:
         try:
             data = _read_status(path)
             if host is _AGY_APPROVAL:
-                owned = (_statusline_command(data)
-                         == _command(hook, "antigravity-statusline", host.tool))
+                owned = _statusline_command(data) in _both(hook, "antigravity-statusline", host.tool)
             else:
                 prefixes = tuple(
                     prefix for event in host.events for prefix in _prefixes(event, hook)
@@ -524,7 +544,7 @@ def show_hook_status(hook: Path | str) -> None:
     copilot = tuple(_commands(_status_data(_COPILOT)))
 
     def contains(commands: tuple[str, ...], event: str) -> bool:
-        return any(command.startswith(_command(hook, event)) for command in commands)
+        return any(command.startswith(_both(hook, event)) for command in commands)
 
     print(f"Claude Code: {_coverage(contains(claude, 'stop'))}")
 
@@ -537,7 +557,7 @@ def show_hook_status(hook: Path | str) -> None:
     print(f"Antigravity completion: {_coverage(contains(agy, 'antigravity-stop'))}")
 
     existing = _statusline_command(_status_data(_AGY_APPROVAL))
-    if existing == _command(hook, "antigravity-statusline", _AGY_APPROVAL.tool):
+    if existing in _both(hook, "antigravity-statusline", _AGY_APPROVAL.tool):
         approval = "registered"
     elif existing is not None and existing != "":
         approval = "unavailable (statusLine conflict)"

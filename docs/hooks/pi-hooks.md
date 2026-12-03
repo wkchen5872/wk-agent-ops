@@ -17,7 +17,7 @@ Pi 沒有可登記指令的 hook 設定檔，而是於啟動時自動載入 `~/.
 
 ## 通知事件與觸發範圍
 
-`scripts/notify/pi/ai-notify.ts` 僅做事件轉接，以 detached 背景程序呼叫 `~/.config/ai-notify/hooks/telegram-notify.sh <event> Pi`（任何失敗皆靜默忽略，絕不阻塞 Pi）。
+`scripts/notify/pi/ai-notify.ts` 僅做事件轉接，以 detached 背景程序執行 `python3 ~/.config/ai-notify/hooks/telegram-notify.py <event> Pi`（任何失敗皆靜默忽略，絕不阻塞 Pi）。
 
 - **觸發事件**：僅於 `agent_settled`（完成結算，避免 `agent_end` 後自動重試造成誤報）送出 `pi-stop:completed`／`pi-stop:error`（`aborted` 靜默），以及執行中開啟 UI 選單（`ui_prompt_start`）時送出 `pi-question`。
 - **無授權通知**：Pi 原生無命令授權攔截機制，純文字提問亦不偵測。

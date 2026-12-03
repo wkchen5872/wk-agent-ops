@@ -11,6 +11,8 @@ import textwrap
 import time
 import unittest
 
+import hookimpl
+
 ROOT = Path(__file__).resolve().parents[1]
 SESSION = "12345678-abcd-abcd-abcd-123456789abc"
 TURN = "87654321-abcd-abcd-abcd-123456789abc"
@@ -68,17 +70,10 @@ class CodexWaitTests(unittest.TestCase):
         self.home = Path(self.temp.name)
         self.notify = self.home / ".config/ai-notify"
         self.hooks = self.notify / "hooks"
-        self.hooks.mkdir(parents=True)
-        shutil.copytree(ROOT / "lib", self.notify / "lib")
-        shutil.copy(ROOT / "telegram/hook.sh", self.hooks / "telegram-notify.sh")
-        shutil.copy(ROOT / "telegram/events.tsv", self.hooks / "events.tsv")
-        shutil.copytree(ROOT / "telegram/templates", self.hooks / "templates")
+        self.hook = hookimpl.deploy(self.notify)
         runtime = self.notify / "runtime/codex-wait/bin"
         runtime.mkdir(parents=True)
         (runtime / "python3").symlink_to(sys.executable)
-        worker = ROOT / "codex/wait.py"
-        if worker.exists():
-            shutil.copy(worker, self.hooks / "codex-wait.py")
         self.bin = self.home / "bin"
         self.bin.mkdir()
         self.executable("codex", FAKE_CODEX)
@@ -130,7 +125,7 @@ class CodexWaitTests(unittest.TestCase):
         if model is not None:
             payload["model"] = model
         before = time.monotonic()
-        result = subprocess.run(["bash", str(self.hooks / "telegram-notify.sh"), event, "Codex"],
+        result = subprocess.run([*hookimpl.command(self.hook), event, "Codex"],
                                 input=json.dumps(payload), text=True, capture_output=True,
                                 env=self.env, timeout=3)
         self.assertLess(time.monotonic() - before, 2)
@@ -299,7 +294,7 @@ class CodexWaitTests(unittest.TestCase):
         payload = {"hook_event_name": "PostToolUse", "tool_name": "request_user_input_async",
                    "tool_response": '{"accepted":true}', "session_id": SESSION, "turn_id": TURN,
                    "cwd": "/tmp/project", "tool_input": {"questions": ["PRIVATE-QUESTION"]}}
-        result = subprocess.run(["bash", str(self.hooks / "telegram-notify.sh"), "codex-async-question", "Codex"],
+        result = subprocess.run([*hookimpl.command(self.hook), "codex-async-question", "Codex"],
                                 input=json.dumps(payload), text=True, capture_output=True, env=self.env, timeout=3)
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual("{}", result.stdout.strip())
@@ -312,7 +307,7 @@ class CodexWaitTests(unittest.TestCase):
     def test_async_question_pre_hook_does_not_start_checker(self):
         payload = {"hook_event_name": "PreToolUse", "tool_name": "request_user_input_async",
                    "session_id": SESSION, "turn_id": TURN, "cwd": "/tmp/project"}
-        result = subprocess.run(["bash", str(self.hooks / "telegram-notify.sh"), "codex-question", "Codex"],
+        result = subprocess.run([*hookimpl.command(self.hook), "codex-question", "Codex"],
                                 input=json.dumps(payload), text=True, capture_output=True, env=self.env, timeout=3)
         self.assertEqual("{}", result.stdout.strip())
         self.assertEqual(0, result.returncode)
@@ -765,7 +760,7 @@ class CodexCheckerClockTests(unittest.TestCase):
         import importlib.util
         import os as _os
         from unittest.mock import patch
-        spec = importlib.util.spec_from_file_location("wait_under_test", ROOT / "codex/wait.py")
+        spec = importlib.util.spec_from_file_location("wait_under_test", ROOT / "notify_runtime/codex_wait.py")
         wait = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(wait)
         clock, sent = [100.0], []
@@ -814,7 +809,7 @@ class CodexCheckerClockTests(unittest.TestCase):
         import importlib.util
         import os as _os
         from unittest.mock import patch
-        spec = importlib.util.spec_from_file_location("wait_under_test", ROOT / "codex/wait.py")
+        spec = importlib.util.spec_from_file_location("wait_under_test", ROOT / "notify_runtime/codex_wait.py")
         wait = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(wait)
         clock, sent = [101.0], []  # the checker of request A (raised at 100) only starts at 101
@@ -858,7 +853,7 @@ class CodexCheckerClockTests(unittest.TestCase):
         import importlib.util
         import os as _os
         from unittest.mock import patch
-        spec = importlib.util.spec_from_file_location("wait_under_test", ROOT / "codex/wait.py")
+        spec = importlib.util.spec_from_file_location("wait_under_test", ROOT / "notify_runtime/codex_wait.py")
         wait = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(wait)
         config = {"TELEGRAM_ENABLED": True, "authorization": True, "user_input": True, "delay": 0}

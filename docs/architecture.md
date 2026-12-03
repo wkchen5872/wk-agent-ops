@@ -141,7 +141,7 @@ branch 完成。每個 Worktree 同一時間只能有一個 active writer，跨 
 - **language profile → testland/qa runner + common triage** — installer selects
   one runner per profile and one deduplicated `mutant-survival-triage`; no
   third-party mutation SKILL.md is vendored in the template
-- **Notification setup and delivery** — `scripts/notify/telegram/setup.py` calls the Python package in `scripts/notify/notify_runtime/` to manage config, host registration, backups, and deployment. The deployed hook sources the Bash libraries from `scripts/notify/lib/`.
+- **Notification setup and delivery** — `scripts/notify/telegram/setup.py` calls the Python package in `scripts/notify/notify_runtime/` to manage config, host registration, backups, and deployment. The notification hook is the Python entry `scripts/notify/telegram/hook.py` on the same package (standard library only, no jq), deployed as `~/.config/ai-notify/hooks/telegram-notify.py` with the package beside it. Until the handoff runtime calls it directly, the deployed `telegram-notify.sh` only forwards to it.
 - **Workflow core remains provider-neutral** — `opsx-branch` 與 branch guard 不依
   Provider；Session 與 Worktree 管理交由使用者選用的工具；Gemini CLI 不再是支援目標
 

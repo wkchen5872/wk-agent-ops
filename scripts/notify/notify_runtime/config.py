@@ -17,8 +17,11 @@ HANDOFF_KEYS = ("NOTIFY_HANDOFF_IMPLEMENT", "NOTIFY_HANDOFF_REVIEW", "NOTIFY_HAN
 VALUE_KEYS = (
     "TELEGRAM_ENABLED", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "TELEGRAM_DRY_RUN",
     "NOTIFY_LEVEL", "NOTIFY_AUTHORIZATION_DELAY_SECONDS",
+    "NOTIFY_AUTHORIZATION_REARM_SECONDS", "NOTIFY_DELIVERY_LOG", "NOTIFY_STATE_DIR",
 )
-BASH_READ = 'if [[ -f "$1" ]]; then source "$1" >/dev/null 2>&1; fi\n' + "\n".join(
+# The state directory is a default the config may override, never the caller's environment.
+BASH_READ = ('NOTIFY_STATE_DIR="$HOME/.config/ai-notify/state"\n'
+             'if [[ -f "$1" ]]; then source "$1" >/dev/null 2>&1; fi\n') + "\n".join(
     'if [[ ${%s+set} ]]; then printf "%%s\\0%%s\\0" "%s" "$%s"; fi' % (key, key, key)
     for key in VALUE_KEYS
 )
