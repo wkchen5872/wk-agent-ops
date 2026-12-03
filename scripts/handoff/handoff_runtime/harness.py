@@ -48,6 +48,8 @@ class Harness:
     fields: Tuple[str, ...] = ()  # template fields it needs besides harness, model, effort, name and prompt
     takes_profile = False  # a Codex configuration profile (~/.codex/<profile>.config.toml)
     waits_until_idle = False
+    # Can be a design loop's author: Pi records are checked against a role template, and an author has none.
+    can_author = True
 
     @property
     def herdr_integration(self) -> str:
@@ -144,6 +146,7 @@ class Codex(Harness):
 class Pi(Harness):
     name, tool, skill_prefix, xirp_effort_key = "pi", "Pi", "/skill:", "thinking"
     fields = ("provider", "billing")
+    can_author = False
 
     def argv(self, t: RoleTemplate, name: str, worktree: str) -> List[str]:
         return ["pi", "--provider", t.provider, "--model", t.model, "--thinking", t.effort]

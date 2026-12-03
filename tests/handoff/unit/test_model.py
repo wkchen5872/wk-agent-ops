@@ -58,6 +58,14 @@ class ModelTest(unittest.TestCase):
         self.assertEqual((review.harness, review.worktree, review.name, review.host), ("codex", "new", "codex - review - {change}", "herdr"))
         self.assertEqual(loop.templates[Role.FINISH].host, "xirp")
 
+    def test_phase_and_adopted(self):
+        """model: an older loop.yaml is an implementation loop with no adopted role; a design loop records both"""
+        old = Loop.from_kv(kvfile.KV(LOOP))
+        self.assertEqual(old.phase, "implement")
+        self.assertFalse(any(s.adopted for s in old.roles.values()))
+        new = Loop.from_kv(kvfile.KV("change: x\nphase: design\nimplementer:\n  session: t1\n  adopted: true\n"))
+        self.assertEqual((new.phase, new.roles[Role.IMPLEMENT].adopted, new.roles[Role.REVIEW].adopted), ("design", True, False))
+
     def test_record(self):
         """model: a handoff record parses with its agent block"""
         rec = Record.from_kv(kvfile.KV(RECORD))

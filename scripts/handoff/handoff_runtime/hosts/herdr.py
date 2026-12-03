@@ -335,3 +335,24 @@ def message(loop_dir: str, role: str, pane: str, text: str) -> Delivery:
         return Delivery(Status.FAILED, reason=_dialog(loop_dir, role, pane) if code == "agent_blocked"
                         else "herdr agent prompt failed in pane %s: %s" % (pane, code))
     return Delivery(Status.UNCONFIRMED, reason=delivery.keep(loop_dir, role, pane, text, code))
+
+
+
+def agent_of(pane: str, hs: str = "") -> Optional[str]:
+    """The agent herdr reports for the pane (agent get), or None."""
+    r = _call(hs or "default", "agent", "get", pane)
+    return (raw_field(r.stdout, "result", "agent", "agent") or None) if r.returncode == 0 else None
+
+
+def native_of(pane: str, hs: str = "") -> str:
+    """The native session ID herdr reports for the pane's agent, or ""."""
+    r = _call(hs or "default", "agent", "get", pane)
+    return raw_field(r.stdout, "result", "agent", "agent_session", "value") if r.returncode == 0 else ""
+
+
+def cwd_of(pane: str, hs: str = "") -> Optional[str]:
+    """The pane's working directory (pane get: foreground_cwd, else cwd, as herdr 0.9.5's PaneInfo has them), or None."""
+    r = _call(hs or "default", "pane", "get", pane)
+    if r.returncode != 0:
+        return None
+    return raw_field(r.stdout, "result", "pane", "foreground_cwd") or raw_field(r.stdout, "result", "pane", "cwd") or None

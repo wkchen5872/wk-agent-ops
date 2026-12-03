@@ -223,6 +223,23 @@ happ_loop() {
 }
 hclean() { local d="$1"; shift; (cd "$d" && PATH="$FAKES:$PATH" "$ROOT/scripts/handoff/handoff-cleanup" "$@" </dev/null); }
 
+
+# ---------------------------------------------------------------- design loop (handoff-start --design)
+# design_project <dir> [roles.yaml lines...]: a checkout on feature/add-export with the change and the installed
+# handoff-write committed, and every role on the Herdr app.
+design_project() {
+  local d="$1" l; shift; new_repo "$d"; git -C "$d" switch -q -c feature/add-export; add_change "$d"
+  mkdir -p "$d/.agents/skills/agent-handoff"; cp -R "$SKILL/scripts" "$d/.agents/skills/agent-handoff/scripts"
+  git -C "$d" add .agents; git -C "$d" commit -qm skill
+  mkdir -p "$d/.agent-handoff"
+  { printf 'host: herdr-app\n'; for l in "$@"; do printf '%s\n' "$l"; done; cat "$SKILL/roles.example.yaml"; } > "$d/.agent-handoff/roles.yaml"
+  use_project "$d"
+}
+# author_term <terminal> <program> <cwd>: a live terminal the fake hc reports
+author_term() { jq -n --arg t "$1" --arg p "$2" --arg c "$3" '{address:$t, state:"live", argv:[$p], turn:1, cwd:$c}' > "$(HC)/term-$1"; }
+dstart() { local d="$1"; shift; (cd "$d" && HOME="$(thome)" PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 \
+  HC_TERMINAL_ID="${AUTHOR-tA}" CHIRP_SESSION_ID="${T_CHIRP-}" "$START" add-export --design "$@" </dev/null); }
+
 # finish_section <name>: end the section, exiting 1 if any assertion failed. Run directly (not through
 # tests/test_agent_handoff.sh), it also prints the section result.
 finish_section() {

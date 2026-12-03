@@ -2,7 +2,7 @@
 
 ## 1. 設計迴圈的資料與派送決策
 
-- [ ] 1.1 `model.py`：`Loop` 新增 `phase`（缺少時為 `implement`）；`RoleState` 新增 `adopted`（design D2）。
+- [x] 1.1 `model.py`：`Loop` 新增 `phase`（缺少時為 `implement`）；`RoleState` 新增 `adopted`（design D2）。
   `route.decide` 在 `phase: design` 的 `pass` 回傳 `STOP user:design-pass`，next 含 `handoff-cleanup <id> --yes` 與
   `handoff-start <id> --worktree here`（design D6）；其他分支不分 phase。
   - 測試要求：先寫失敗測試（`unit/test_model.py`、`unit/test_route.py`）：舊的 `loop.yaml` 讀成 `implement`、`adopted` 預設 false；
@@ -11,12 +11,12 @@
 
 ## 2. 啟動設計迴圈
 
-- [ ] 2.1 各 host 新增 `agent_of(session)`（design D3）：Herdr app 讀 `hc get` 的 foreground agent、herdr 讀 `agent get`（並取得 native session）、
+- [x] 2.1 各 host 新增 `agent_of(session)`（design D3）：Herdr app 讀 `hc get` 的 foreground agent、herdr 讀 `agent get`（並取得 native session）、
   Xirp 讀 `xirp session get --json` 的 `currentAgent`；`commands/design.py` 依環境變數選 host，結果須為 `claude`、`codex`、`agy` 之一。
   - 測試要求：先寫失敗測試（`unit/test_design.py`）：以現行 adapter 對應的 CLI 回應重播（假 `xirp` 只回傳真實欄位，不加入候選比對）：
     Xirp `currentAgent: codex` → `codex`；Xirp 查詢失敗、`currentAgent` 缺少或為 `pi` → 拒絕並列出回報值；
     `HC_TERMINAL_ID` 優先於 `CHIRP_SESSION_ID`；`HERDR_ENV=1` 但沒有 pane 時不視為 herdr；沒有任何 host 時拒絕。
-- [ ] 2.2 `start.main` 解析 `--design` 並交給 `start_design`（design D1、D5）：拒絕 `--worktree`／`--impl`／`--finish`；
+- [x] 2.2 `start.main` 解析 `--design` 並交給 `start_design`（design D1、D5）：拒絕 `--worktree`／`--impl`／`--finish`；
   依序檢查分支、乾淨、`HEAD` 有 Change、任何 worktree 都沒有該 Change 的迴圈、`design_review` 存在且為 `shared`、preflight、作者辨識。
   通過後寫 `loop.yaml`（D2 的形狀，`reviewer.worktree` 寫入作者 checkout），執行 checkout 內的 `handoff-write`，再以
   `route_dir(..., manual=True)` 派送；步驟 1–2 失敗時刪除本次寫入的檔案。`--help` 列出新選項。
@@ -27,7 +27,7 @@
     各一案，皆不留下 `.agent-handoff/<id>/` 的檔案、不呼叫假 host 的 open。
   - 部分成功：假 `handoff-write` 失敗 → 沒有殘留檔案，修正後重跑成功並從 round 1 開始；假 host open 失敗 → `01-implement.yaml` 保留且未寫入
     `.routed`，通知一則；重跑 `--design` 拒絕並列出 `handoff-route --foreground` 與 `--abandon`；`handoff-route --foreground` 重試後恰好開出一個審查者。
-- [ ] 2.3 `--reviewer-session`（design D4）：拒絕作者本人的 Session；以 `agent_of` 核對宿主回報的 agent 等於 `design_review.harness`；
+- [x] 2.3 `--reviewer-session`（design D4）：拒絕作者本人的 Session；以 `agent_of` 核對宿主回報的 agent 等於 `design_review.harness`；
   各 host 新增 `cwd_of(session)`（Herdr app 讀 `hc get` 的 `cwd`、Xirp 讀 `worktreePath`；herdr 先查明 `herdr pane`／`agent get` 是否回報目錄，
   沒有就回傳 `None`）；目錄與作者 checkout 不同或無法判斷時拒絕。
   - 測試要求：先寫失敗測試：審查工具為 Codex 時，作者 checkout 內的 Claude Session、未回報 agent 的 Session、作者本人的 Session（Xirp 與 Herdr app 各一）
@@ -37,7 +37,7 @@
 
 ## 3. 設計迴圈的訊息與輪次
 
-- [ ] 3.1 `commands/route.py`：`to_reviewer` 第 2 輪起的訊息與 `to_implementer` 的訊息依 phase 產生（design D6）；
+- [x] 3.1 `commands/route.py`：`to_reviewer` 第 2 輪起的訊息與 `to_implementer` 的訊息依 phase 產生（design D6）；
   design 版的修正訊息含報告絕對路徑，以及 `implement`/`done` 與 `blocked --note` 兩個完整的 `handoff-write` 指令。
   - 測試要求：先寫失敗測試（`unit/test_route_cmd.py` 與 `design.sh`）：changes-required 後作者收到的訊息含報告絕對路徑、handoff-write 路徑、
     `--role implement` 與 `--status blocked`；`--reviewer-session` 第 1 輪與第 2 次審查的訊息都含 `change-design-review`，第 2 次另含上一份報告路徑。只斷言欄位存在，不斷言措辭。
@@ -49,7 +49,7 @@
 
 ## 4. 清理
 
-- [ ] 4.1 `cleanup.py`（design D7）：design 迴圈的完成條件為最新 `review`/`done`/`pass`；乾淨檢查涵蓋作者 checkout；跳過 `adopted` 角色的 Session；
+- [x] 4.1 `cleanup.py`（design D7）：design 迴圈的完成條件為最新 `review`/`done`/`pass`；乾淨檢查涵蓋作者 checkout；跳過 `adopted` 角色的 Session；
   不移除作者 checkout；歸檔到新的 `archive/<id>/design-NN/`；歸檔後刪除作者 checkout 內的 `.agent-handoff/<id>/`。
   - 測試要求：先寫失敗測試（`unit/test_cleanup.py`、`design.sh`）：最新為 changes-required，或 `review/blocked` 帶 `pass` → 拒絕；
     作者 checkout 有未提交檔案 → 拒絕、沒有歸檔、沒有關閉 Session；pass 後 `--yes`：作者在 linked worktree 時 worktree 仍在、
@@ -61,14 +61,14 @@
 
 ## 5. 其他指令在設計迴圈中的行為
 
-- [ ] 5.1 `start`（非 design）遇到 design 迴圈時拒絕並建議 `handoff-cleanup`；`finish` 拒絕；`role` 拒絕所有角色；
+- [x] 5.1 `start`（非 design）遇到 design 迴圈時拒絕並建議 `handoff-cleanup`；`finish` 拒絕；`role` 拒絕所有角色；
   `doctor` 無參數時檢查 `design_review`，有 change 時依 phase 只檢查 review（design D8）。
   - 測試要求：先寫失敗測試（`unit/test_start.py`、`test_finish.py`、`test_role.py`，`doctor.sh`）：上述每個行為一案，且 `loop.yaml` 不變、
     沒有開關 Session；沒有 `design_review` 的 `roles.yaml` 時 doctor 的輸出與修改前相同。
 
 ## 6. 範本與文件
 
-- [ ] 6.1 `roles.example.yaml` 新增 `design_review`（design D9），並說明既有 `roles.yaml` 要手動加入；
+- [x] 6.1 `roles.example.yaml` 新增 `design_review`（design D9），並說明既有 `roles.yaml` 要手動加入；
   `docs/agent-handoff/README.md` 新增「設計審查迴圈」一節（指令、流程、blocked 占用輪次、pass 後的 cleanup 與 `--worktree here`、
   換審查者要重開迴圈、實作迴圈清理會移除 linked worktree）；`architecture.md` 的派送表加上 design phase；
   `configure.md` 說明 `design_review` 與 `loop.yaml` 的 `phase`／`adopted`；`scripts/handoff/README.md` 加上 `commands/design.py` 與 host 的
@@ -77,7 +77,7 @@
 
 ## 7. 驗收
 
-- [ ] 7.1 執行完整測試 `bash tests/run_all.sh`，以及 `openspec validate add-design-review-loop --strict`。
+- [x] 7.1 執行完整測試 `bash tests/run_all.sh`，以及 `openspec validate add-design-review-loop --strict`。
   - 測試要求：全部通過。
 - [ ] 7.2 真實環境驗收（無法自動化：需要真實的 Herdr app、Xirp、Claude Code 與 Codex）。先執行 `bash scripts/handoff/install.sh`、
   `bash scripts/skills/install.sh`，並在 `roles.yaml` 加入 `design_review`。用一個測試用的 Change 依序確認，並在 Work Item 記錄實際結果：

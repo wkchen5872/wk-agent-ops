@@ -10,7 +10,7 @@ import json
 import os
 
 from .. import HandoffError, kvfile, proc
-from ..harness import argv
+from ..harness import HARNESSES, argv
 from ..jsonvalues import alt_empty, items, jq_text, json_values, raw, raw_field
 from ..kvfile import KV
 from ..model import Role, RoleTemplate, check_line
@@ -386,3 +386,30 @@ def close_role(loop_dir: str, role: str, session: str, harness: str) -> Optional
     """handoff-role --replace cannot replace a herdr-app role yet (docs/agent-handoff/hosts.md); the message is the one
     the bash runtime gave for a host it had no close for."""
     return "unknown host: herdr-app"
+
+
+
+def _report(term: str) -> Optional[Dict[str, Any]]:
+    """hc get's answer about the terminal, or None when hc cannot say."""
+    r = _hc("get", "--json", term)
+    v = _last(r.stdout) if r.returncode == 0 else None
+    return v if isinstance(v, dict) else None
+
+
+def agent_of(term: str, hs: str = "") -> Optional[str]:
+    """The agent the live terminal runs: a harness name when its foreground program is one (as _runs reads it), else
+    the foreground program's own name; None when hc cannot say or reports no foreground program."""
+    v = _report(term)
+    if v is None or v.get("state") != "live" or not isinstance(v.get("foreground"), dict):
+        return None
+    answer = json.dumps(v)
+    found = next((h for h in HARNESSES if _runs(answer, h)), None)
+    name = v["foreground"].get("name")
+    return found or (name if isinstance(name, str) and name else None)
+
+
+def cwd_of(term: str, hs: str = "") -> Optional[str]:
+    """The terminal's working directory as hc get reports it (cwd), or None."""
+    v = _report(term)
+    c = v.get("cwd") if v is not None else None
+    return c if isinstance(c, str) and c else None

@@ -3,7 +3,7 @@ type: Architecture
 title: Agent Handoff Loop 架構與運作原理
 description: 交接迴圈三軸架構、Stop hook 派送流程與 Telegram 通知整合。
 tags: [handoff, architecture, workflow, notify]
-generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:09:00+08:00 }
+generated: { by: Claude Code/Claude Opus 5.5, at: 2026-12-03T16:30:19+08:00 }
 ---
 
 # Agent Handoff Loop 架構與運作原理
@@ -53,9 +53,9 @@ Stop hook 觸發 handoff-route
 
 | 最新交件單狀態 | Hook 自動執行的動作 |
 |---|---|
-| `implement` / `done` | **第 1 輪**：開啟審查者 Session（`review.worktree: new` 時先開獨立 worktree）。<br>**第 2 輪起**：更新審查 worktree 至新 commit，並傳訊給審查者。 |
-| `review` / `done` / `changes-required` | 將輪次、受審 commit 與報告絕對路徑傳給實作者；若已達 `max_rounds`（預設 3）則停止並通知你。 |
-| `review` / `done` / `pass` | `finish.trigger: ask`（預設）：通知你執行 `handoff-finish`。<br>`finish.trigger: auto`：直接開啟收尾 Session。 |
+| `implement` / `done` | **第 1 輪**：開啟審查者 Session（`review.worktree: new` 時先開獨立 worktree）。<br>**第 2 輪起**：更新審查 worktree 至新 commit，並傳訊給審查者。<br>**設計迴圈**：審查者一律在作者 checkout，訊息要求以 `change-design-review` 做設計審查。 |
+| `review` / `done` / `changes-required` | 將輪次、受審 commit 與報告絕對路徑傳給實作者；若已達 `max_rounds`（預設 3）則停止並通知你。<br>**設計迴圈**：傳給作者，另附 `implement`/`done` 與 `blocked --note` 兩行完整的 `handoff-write` 指令。 |
+| `review` / `done` / `pass` | `finish.trigger: ask`（預設）：通知你執行 `handoff-finish`。<br>`finish.trigger: auto`：直接開啟收尾 Session。<br>**設計迴圈（`phase: design`）**：只通知你，附上 `handoff-cleanup` 與 `--worktree here` 指令。 |
 | 任一角色 `blocked` | 停止迴圈，發通知請你介入處理。 |
 | `finish`（`done` 或 `blocked`） | 停止迴圈並通知你結果（可執行 `handoff-cleanup` 或依停點恢復）。 |
 

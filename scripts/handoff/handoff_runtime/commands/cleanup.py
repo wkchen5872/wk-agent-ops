@@ -19,6 +19,8 @@ Usage: handoff-cleanup <change-id> [--abandon] [--yes]
   --yes       act; without it the command only lists what it would remove
   --abandon   clean up a loop that will not finish (no finish/done record needed)
 Requirements: the newest record is finish/done (unless --abandon) and every loop worktree is clean.
+A design loop (handoff-start --design) is finished at review/done/pass; it keeps the author's session and checkout
+and a reviewer given with --reviewer-session, and is archived to a new archive/<change-id>/design-NN/.
 Records and review reports move to <main worktree>/.agent-handoff/archive/<change-id>/, and so do
 the work-items/WI-* directories of every worktree that is removed.
 The main worktree and the feature branch are never removed; merging stays separate.
@@ -67,6 +69,22 @@ def _copy_tree(src: str, dst: str) -> None:
     _copy(copy, src, dst)
 
 
+def _new_design_dir(arc: str) -> str:
+    """archive/<change>/design-NN for the first NN from 01 that does not exist yet, created here (never merged into)."""
+    _makedirs(arc)
+    n = 1
+    while True:
+        to = "%s/design-%02d" % (arc, n)
+        try:
+            os.mkdir(to)
+            return to
+        except FileExistsError:
+            n += 1
+        except OSError as e:
+            print(os_error_text("mkdir", e), file=sys.stderr)
+            raise HandoffError("could not archive to %s; nothing was removed" % to)
+
+
 def main(args: List[str]) -> int:
     change, yes, abandon = "", False, False
     for a in args:
@@ -95,11 +113,15 @@ def main(args: List[str]) -> int:
     main_wt = os.path.realpath(main_wt)
 
     rec = worktree.newest_in_loop(d)
+    design = kvfile.load(d + "/loop.yaml").value("phase") == "design"
     if not abandon:
         if rec is None:
             raise HandoffError("the loop has no records yet (use --abandon to drop it)")
         r = kvfile.load(rec)
-        if r.value("role") != "finish" or r.value("status") != "done":
+        if design and (r.value("role"), r.value("status"), r.value("verdict")) != ("review", "done", "pass"):
+            raise HandoffError("the design review has not passed: the newest record is %s (status %s, verdict %s); "
+                               "use --abandon to drop the loop" % (os.path.basename(rec), r.value("status"), r.value("verdict")))
+        if not design and (r.value("role") != "finish" or r.value("status") != "done"):
             raise HandoffError("the loop is not finished: the newest record is %s (status %s); run handoff-finish first, "
                                "or use --abandon to drop it" % (os.path.basename(rec), r.value("status")))
 
@@ -122,7 +144,8 @@ def main(args: List[str]) -> int:
         for role in Role:
             k = role.loop_key
             s = loop.value(k + ".session")
-            if not s:
+            # A session the loop did not open (a design loop's author or reused reviewer) is never closed.
+            if not s or loop.value(k + ".adopted") == "true":
                 continue
             host = RoleTemplate.from_kv(loop, role.template_section).host
             if host == "herdr":
@@ -175,15 +198,18 @@ def main(args: List[str]) -> int:
         print("  Herdr app to close:")
         for t in happ_items:
             print("    herdr-app " + t)
+    # A design loop works only in the author's checkout, which is kept like the main worktree.
+    kept = wts if design else [main_wt]
     print("  worktrees to remove:")
     for wt in wts:
-        print("    %s (main worktree: kept)" % wt if wt == main_wt else "    " + wt)
-    main_loop = "%s/.agent-handoff/%s/loop.yaml" % (main_wt, change)
-    if main_wt in wts:
-        owned = harness.owned_files(main_loop, main_wt)
-        if owned:
-            print("  Pi settings to remove: " + owned)
-    print("  records archived to: %s/.agent-handoff/archive/%s/" % (main_wt, change))
+        print("    %s (%s: kept)" % (wt, "author's checkout" if design else "main worktree") if wt in kept else "    " + wt)
+    for wt in kept:
+        if wt in wts:
+            owned = harness.owned_files("%s/.agent-handoff/%s/loop.yaml" % (wt, change), wt)
+            if owned:
+                print("  Pi settings to remove: " + owned)
+    arc = "%s/.agent-handoff/archive/%s" % (main_wt, change)
+    print("  records archived to: %s/%s" % (arc, "design-NN/ (the next unused number)" if design else ""))
     if wis:
         print("  Work Items archived with them:")
         for w in wis:
@@ -193,8 +219,9 @@ def main(args: List[str]) -> int:
         print("\nNothing changed. Run again with --yes to clean up.")
         return 0
 
-    # 1. Archive records and the review reports they reference.
-    arc = "%s/.agent-handoff/archive/%s" % (main_wt, change)
+    # 1. Archive records and the review reports they reference; each design loop in a new design-NN directory.
+    if design:
+        arc = _new_design_dir(arc)
     for x in dirs:
         wt = _worktree_of(x)
         to = arc + "/" + os.path.basename(wt)
@@ -257,9 +284,9 @@ def main(args: List[str]) -> int:
     # 3. Remove the loop worktrees; the main worktree keeps its files, minus the moved records.
     rc = 0
     for wt in wts:
-        if wt == main_wt:
-            harness.cleanup_files(main_loop, main_wt)
-            shutil.rmtree("%s/.agent-handoff/%s" % (main_wt, change), ignore_errors=True)
+        if wt in kept:
+            harness.cleanup_files("%s/.agent-handoff/%s/loop.yaml" % (wt, change), wt)
+            shutil.rmtree("%s/.agent-handoff/%s" % (wt, change), ignore_errors=True)
         elif worktree.remove(main_wt, wt):
             print("Removed worktree " + wt)
         else:

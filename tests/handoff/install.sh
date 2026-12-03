@@ -178,8 +178,8 @@ SHIM
     for k in harness model effort name prompt; do kv_get "$ex" "$role.$k" >/dev/null 2>&1 || missing="$missing $role.$k"; done
   done
   [[ -z "$missing" ]]; check "every role template sets harness, model, effort, name and prompt" || printf '       %s\n' "(missing:$missing)"
-  n_author="$(grep -c '^  prompt: .*{author}' "$SKILL/roles.example.yaml")"
-  [[ "$n_author" == 3 ]]; check "every example role prompt asks for the Author identity" || printf '       %s\n' "($n_author/3)"
+  n_author="$(grep -c '^  prompt: .*{author}' "$SKILL/roles.example.yaml")"; n_prompt="$(grep -c '^  prompt: ' "$SKILL/roles.example.yaml")"
+  [[ "$n_prompt" -ge 4 && "$n_author" == "$n_prompt" ]]; check "every example role prompt asks for the Author identity" || printf '       %s\n' "($n_author/$n_prompt)"
   grep -q '^  prompt: "\$openspec-commit.*直接同步主規格' "$SKILL/roles.example.yaml"; check "the example finish prompt says to sync main specs without asking"
   rp="$(grep '^  prompt: "\$change-impl-review' "$SKILL/roles.example.yaml")"
   grep -qF '交接迴圈第 {round} 輪' <<<"$rp" && grep -qF 'commit {head}' <<<"$rp" && grep -qF '.agent-handoff/{change}/reviews/' <<<"$rp" \

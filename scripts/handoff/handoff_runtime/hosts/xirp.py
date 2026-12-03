@@ -136,3 +136,22 @@ def session_json(session: str) -> str:
         return ""
     r = proc.run(["xirp", "session", "get", session, "--json"])
     return r.stdout.rstrip("\n") if r.returncode == 0 else ""
+
+
+
+def _reported(session: str, key: str) -> Optional[str]:
+    """One string field of what Xirp reports about the session, or None."""
+    values, ok = json_values(session_json(session))
+    v = values[-1] if ok and values and isinstance(values[-1], dict) else {}
+    x = v.get(key)
+    return x if isinstance(x, str) and x else None
+
+
+def agent_of(session: str, hs: str = "") -> Optional[str]:
+    """The session's current agent (currentAgent), or None when Xirp cannot say."""
+    return _reported(session, "currentAgent")
+
+
+def cwd_of(session: str, hs: str = "") -> Optional[str]:
+    """The session's worktree (worktreePath), or None."""
+    return _reported(session, "worktreePath")

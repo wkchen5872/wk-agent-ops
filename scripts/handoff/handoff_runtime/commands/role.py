@@ -305,6 +305,9 @@ def main(args: List[str]) -> int:
     d = git.find_loop_dir(change)
     if d is None:
         raise HandoffError("no loop for '%s' in this repository's worktrees" % change)
+    if kvfile.load(d + "/loop.yaml").value("phase") == "design":
+        raise HandoffError("'%s' has a design loop, whose roles cannot be changed; to change the reviewer, run "
+                           "handoff-cleanup %s --abandon --yes and start the design loop again" % (change, change))
     try:
         fd, scratch = tempfile.mkstemp()
     except OSError:
