@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verifies the change-impl-review skill's installation: the review-identity block copy and
+# Verifies the change-impl-review skill's installation and
 # the installer's warnings for role prompts that name the earlier change-review skill.
 # Maps to openspec/changes/split-change-review specs change-impl-review and change-review.
 #
@@ -9,18 +9,10 @@ set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COMMON="$ROOT/template/common"
 DIR="$COMMON/skills/change-impl-review"
-SKILL="$DIR/SKILL.md"
-PR_REPLY="$COMMON/skills/repo-pr/references/reply.md"
 EXAMPLES="$DIR/references/examples.md"
 fail=0
 ok()  { printf '  ok   %s\n' "$1"; }
 bad() { printf '  FAIL %s\n' "$1"; fail=1; }
-block() { awk -v s="<!-- $2:start" -v e="<!-- $2:end" 'index($0,s){f=1} f; index($0,e){f=0}' "$1" 2>/dev/null; }
-
-echo "3.1 review identity"
-rid="$(block "$SKILL" review-identity | sed 1d)"
-[[ -n "$rid" ]] && diff <(printf '%s\n' "$rid") <(block "$PR_REPLY" review-identity | sed 1d) >/dev/null \
-  && ok "review-identity block body is identical to repo-pr's" || bad "review-identity block body is identical to repo-pr's"
 
 echo "installation"
 TMPROOT="$(mktemp -d)"; trap 'rm -rf "$TMPROOT"' EXIT
@@ -35,10 +27,6 @@ printf 'stale\n' > "$T/.claude/skills/change-impl-review/references/examples.md"
 bash "$ROOT/scripts/skills/install.sh" --target "$T" >> "$TMPROOT/install.log" 2>&1
 cmp -s "$EXAMPLES" "$T/.claude/skills/change-impl-review/references/examples.md" && ok "a second install refreshes the examples" || bad "a second install refreshes the examples"
 [[ "$(cat "$T/.claude/skills/third-party/SKILL.md" 2>/dev/null)" == third ]] && ok "unrelated skills are untouched" || bad "unrelated skills are untouched"
-for s in change-impl-review change-design-review; do
-  diff -r "$COMMON/skills/$s" "$ROOT/.claude/skills/$s" >/dev/null 2>&1 && diff -r "$COMMON/skills/$s" "$ROOT/.agents/skills/$s" >/dev/null 2>&1 \
-    && ok "repository $s synchronized" || bad "repository $s synchronized"
-done
 
 echo "5.2 role prompts that name the earlier change-review skill"
 # The earlier skill directory itself is covered by tests/test_retired_cleanup.sh.

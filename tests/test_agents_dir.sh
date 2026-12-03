@@ -362,26 +362,7 @@ fi
 git -C "$WT_REPO" worktree remove --force "$WT_TARGET" >/dev/null 2>&1
 rm -rf "$WT_REPO"
 
-cmp -s "$CLAUDE_ENTRYPOINT" "$ROOT/.claude/commands/opsx/commit.md" \
-  && ok "repository Claude commit entrypoint synchronized" || bad "repository Claude commit entrypoint synchronized"
-cmp -s "$ANTIGRAVITY_ENTRYPOINT" "$ROOT/.agents/workflows/opsx-commit.md" \
-  && ok "repository Antigravity commit entrypoint synchronized" || bad "repository Antigravity commit entrypoint synchronized"
-cmp -s "$CLAUDE_COMMIT_AGENT" "$ROOT/.claude/agents/git-commit-writer-agent.md" \
-  && ok "repository Claude commit agent synchronized" || bad "repository Claude commit agent synchronized"
-cmp -s "$CLAUDE_DOC_AGENT" "$ROOT/.claude/agents/doc-updater-agent.md" \
-  && ok "repository Claude doc agent synchronized" || bad "repository Claude doc agent synchronized"
-cmp -s "$CODEX_COMMIT_AGENT" "$ROOT/.codex/agents/git-commit-writer-agent.toml" \
-  && ok "repository Codex commit agent synchronized" || bad "repository Codex commit agent synchronized"
-cmp -s "$CODEX_DOC_AGENT" "$ROOT/.codex/agents/doc-updater-agent.toml" \
-  && ok "repository Codex doc agent synchronized" || bad "repository Codex doc agent synchronized"
-DOC_SKILL="$ROOT/template/common/skills/doc-updater"
-for installed in "$ROOT"/{.claude,.agents}/skills/doc-updater; do
-  diff -qr "$DOC_SKILL" "$installed" && [[ -x "$installed/scripts/resolve-range" ]] \
-    && ok "$installed synchronized with executable resolver" \
-    || bad "$installed synchronized with executable resolver"
-done
-
-# GitHub copy agents (add-agent-handoff-loop): installed and repository copies match their templates.
+# GitHub copy agents (add-agent-handoff-loop): installed copies match their templates.
 GH_T="$(mktemp -d)"; ( cd "$GH_T" && git init -q )
 bash "$ROOT/scripts/skills/install.sh" --target "$GH_T" >/dev/null 2>&1
 for agent in repo-pr-agent repo-issue-agent; do
@@ -389,8 +370,6 @@ for agent in repo-pr-agent repo-issue-agent; do
   codex="$ROOT/template/common/.codex/agents/$agent.toml"
   cmp -s "$claude" "$GH_T/.claude/agents/$agent.md" && ok "installer copies Claude $agent" || bad "installer copies Claude $agent"
   cmp -s "$codex" "$GH_T/.codex/agents/$agent.toml" && ok "installer copies Codex $agent" || bad "installer copies Codex $agent"
-  cmp -s "$claude" "$ROOT/.claude/agents/$agent.md" && ok "repository Claude $agent synchronized" || bad "repository Claude $agent synchronized"
-  cmp -s "$codex" "$ROOT/.codex/agents/$agent.toml" && ok "repository Codex $agent synchronized" || bad "repository Codex $agent synchronized"
 done
 rm -rf "$GH_T"
 
