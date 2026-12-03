@@ -215,7 +215,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   pi_loop; pi_rec "$LD" "${PIENV[@]}"; touch "$FAKE_XIRP_DIR/msg-fail"
   lset "$LD/.agent-handoff/add-export/loop.yaml" reviewer.session sess-r; lset "$LD/.agent-handoff/add-export/loop.yaml" reviewer.worktree "$LD"
   proute "$LD"; rm -f "$FAKE_XIRP_DIR/msg-fail"
-  (cd "$LD" && HOME="$PI_HOME" PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 "$ROUTE" --foreground </dev/null)
+  (cd "$LD" && HOME="$PI_HOME" PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.py" HANDOFF_CREATE_WAIT=2 "$ROUTE" --foreground </dev/null)
   [[ "$(kinds)" == "attention implement" && "$(jl | tail -1 | jq -r .agent)" == "Pi / openai-codex/gpt-6.2-sol / high / 訂閱" ]]; check "a manual foreground retry still shows the Pi agent from the record" || printf '       %s\n' "($(kinds); $(jl | tail -1))"
   PH="$tmp/pi-home-notify"
   HOME="$PH" python3 -I -B -c 'import sys; sys.path.insert(0, sys.argv[1]); from notify_runtime.deploy import deploy_notify_files; deploy_notify_files()' \
@@ -315,7 +315,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
   # handoff-role: change a role that has not opened, with the checks handoff-start runs.
   ROLE="$ROOT/scripts/handoff/handoff-role"
-  prole() { local d="$1"; shift; (cd "$d" && HOME="$PI_HOME" PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 "$ROLE" "$@" </dev/null); }
+  prole() { local d="$1"; shift; (cd "$d" && HOME="$PI_HOME" PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.py" HANDOFF_CREATE_WAIT=2 "$ROLE" "$@" </dev/null); }
   sum() { cksum < "$1"; }
   pi_project "$CX_IMPL" "$CX_REV" "$CX_FIN"; pstart "$PD" add-export >/dev/null 2>&1; rl="$PW/.agent-handoff/add-export/loop.yaml"
   rbefore="$(cat "$PD/.agent-handoff/roles.yaml")"
@@ -389,7 +389,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
     && "$(kv_get "$rl" finish_template.model)" == gpt-6.2-sol && "$(kv_get "$rl" finish_template.provider)" == openai-codex ]]; check "--worktree new alone changes only the role's worktree" || { printf '       %s\n' "$out"; }
 
   # Round 2 (codex-role-review-r01)
-  ROUTE_FG() { (cd "$1" && HOME="$PI_HOME" PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 CLAUDE_PROJECT_DIR="$1" "$ROUTE" --foreground </dev/null >/dev/null 2>&1); }
+  ROUTE_FG() { (cd "$1" && HOME="$PI_HOME" PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.py" HANDOFF_CREATE_WAIT=2 CLAUDE_PROJECT_DIR="$1" "$ROUTE" --foreground </dev/null >/dev/null 2>&1); }
   open_reviewer; s0="$(sum "$rl")"; touch "$FAKE_XIRP_DIR/get-fail" "$FAKE_XIRP_DIR/delete-fail" "$FAKE_XIRP_DIR/list-fail"
   out="$(prole "$PW" add-export review pi:openai/gpt-6.2-sol:medium:api --worktree new --replace 2>&1)"; rc=$?
   rm -f "$FAKE_XIRP_DIR/get-fail" "$FAKE_XIRP_DIR/delete-fail" "$FAKE_XIRP_DIR/list-fail"

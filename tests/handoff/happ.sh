@@ -45,7 +45,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   # 3.2 the routing log names the stopping terminal
   grep -q '02-review.yaml action=implementer:messaged:t1 session=chirp-1 model=gpt-6.1-sol(template)' "$AW/.agent-handoff/add-export/routing.log"; check "without HC_TERMINAL_ID the routing log names the session as before, with the herdr-app role's template model" || { tail -1 "$AW/.agent-handoff/add-export/routing.log"; }
   commit_in "$AW" two; hw "$AW" --role implement --status done --head HEAD
-  (cd "$AW" && printf '{"session_id":"native-1"}' | PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 HANDOFF_ROUTE_WAIT=1 \
+  (cd "$AW" && printf '{"session_id":"native-1"}' | PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.py" HANDOFF_CREATE_WAIT=2 HANDOFF_ROUTE_WAIT=1 \
     HC_TERMINAL_ID=t1 CHIRP_SESSION_ID=chirp-inherited "$ROUTE")
   grep -q '03-implement.yaml action=reviewer:messaged:t2 session=herdr-app:t1 native=native-1 model=opus(template)' "$AW/.agent-handoff/add-export/routing.log" \
     && ! grep -q chirp-inherited "$AW/.agent-handoff/add-export/routing.log" && hc_sends | grep -q $'^t2\t.*第 2 輪'; check "with HC_TERMINAL_ID the routing log names herdr-app:<terminal>, never an inherited Xirp ID" || { tail -1 "$AW/.agent-handoff/add-export/routing.log"; }
@@ -54,7 +54,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   route_in "$AW"; route_in "$AW"
   [[ "$(hc_sends | wc -l)" == "$ns" && "$(ncount)" == $((nn + 1)) ]] && ! routed "$AW" 04-implement.yaml && ! grep -q -- '--force' "$(HC)/calls" \
     && jt '.kind=="attention" and (.detail|test("permission")) and (.detail|test("add-export")) and (.detail|test("codex - review - add-export"))'; check "a reviewer at a permission dialog gets no text, one notice naming its space and tab, and the record stays unprocessed" || { jl | tail -1; }
-  rm -f "$(HC)/blocked"; (cd "$AW" && PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 "$ROUTE" --foreground </dev/null)
+  rm -f "$(HC)/blocked"; (cd "$AW" && PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.py" HANDOFF_CREATE_WAIT=2 "$ROUTE" --foreground </dev/null)
   [[ "$(hc_sends | grep -c $'^t2\t.*第 3 輪')" == 1 ]] && routed "$AW" 04-implement.yaml; check "after the dialog is answered a foreground retry sends the round once"
   # a terminal that has finished: delivery fails, nothing is sent
   commit_in "$AW" four; hw "$AW" --role implement --status done --head HEAD; touch "$(HC)/finished-t2"; ns="$(hc_sends | wc -l)"
@@ -66,7 +66,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   [[ "$(hc_sends | wc -l)" == "$ns" ]] && ! routed "$AW" 05-implement.yaml; check "a reviewer that reports no status gets no text, since idle cannot be confirmed (codex-herdr-app-r01/F-02)"
   # started:false: kept unconfirmed, never resent
   rm -f "$(HC)/shell-t2"; touch "$(HC)/send-unstarted"; ns="$(hc_sends | wc -l)"
-  (cd "$AW" && PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 "$ROUTE" --foreground </dev/null); route_in "$AW"; rm -f "$(HC)/send-unstarted"
+  (cd "$AW" && PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.py" HANDOFF_CREATE_WAIT=2 "$ROUTE" --foreground </dev/null); route_in "$AW"; rm -f "$(HC)/send-unstarted"
   (( $(hc_sends | wc -l) == ns + 1 )) && routed "$AW" 05-implement.yaml && grep -q '第 4 輪' "$AW/.agent-handoff/add-export/reviewer-unconfirmed.txt" 2>/dev/null; check "a send that did not start a turn is kept in an unconfirmed file and not sent again" || { tail -2 "$AW/.agent-handoff/add-export/routing.log"; }
   # first prompt not observed: unconfirmed, one notice, not resent
   happ_project "$tmp/happ-nostart"; fresh_state a3; start_in "$tmp/happ-nostart" add-export >/dev/null 2>&1; NW="$tmp/happ-nostart-add-export"
@@ -76,14 +76,14 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
     && grep -q 'change-impl-review add-export' "$NW/.agent-handoff/add-export/reviewer-unconfirmed.txt" 2>/dev/null && routed "$NW" 01-implement.yaml && jt '.kind=="attention"'; check "a first prompt with no started turn is kept unconfirmed with one notice and not resent" || { cat "$NW/.agent-handoff/add-export/routing.log"; }
   # codex-herdr-app-r01/F-04: handoff-start whose implementer prompt is not observed sends one notice and never resends
   happ_project "$tmp/happ-nostart-impl"; fresh_state a3b; touch "$(HC)/no-start"
-  out="$(HANDOFF_NOTIFY="$FAKES/notify.sh" start_in "$tmp/happ-nostart-impl" add-export 2>&1)"; rc=$?
-  HANDOFF_NOTIFY="$FAKES/notify.sh" start_in "$tmp/happ-nostart-impl" add-export >/dev/null 2>&1
+  out="$(HANDOFF_NOTIFY="$FAKES/notify.py" start_in "$tmp/happ-nostart-impl" add-export 2>&1)"; rc=$?
+  HANDOFF_NOTIFY="$FAKES/notify.py" start_in "$tmp/happ-nostart-impl" add-export >/dev/null 2>&1
   [[ -f "$tmp/happ-nostart-impl-add-export/.agent-handoff/add-export/implementer-unconfirmed.txt" && "$(ncount)" == 1 && "$(happ_do space.new | wc -l | tr -d ' ')" == 1 && ! -s "$(HC)/sends" ]] \
     && jt '.kind=="attention" and (.detail|test("implementer")) and (.detail|test("t1")) and (.next|test("implementer-unconfirmed.txt"))'; check "an implementer first prompt handoff-start cannot confirm gets one attention notice and is not resent (codex-herdr-app-r01/F-04)" || { printf '       %s\n' "$out"; jl | tail -1; }
   # codex-herdr-app-r02 (r01/F-04): after the start dialog is answered, a retry whose prompt is still not observed notifies once
   happ_project "$tmp/happ-nostart-retry"; fresh_state a3c; touch "$(HC)/blocked" "$(HC)/no-start"; rl3="$tmp/happ-nostart-retry-add-export/.agent-handoff/add-export"
-  HANDOFF_NOTIFY="$FAKES/notify.sh" start_in "$tmp/happ-nostart-retry" add-export >/dev/null 2>&1; rc1=$?; n1="$(ncount)"; p1="$(kv_get "$rl3/loop.yaml" implementer.pending_prompt)"
-  rm -f "$(HC)/blocked"; out="$(HANDOFF_NOTIFY="$FAKES/notify.sh" start_in "$tmp/happ-nostart-retry" add-export 2>&1)"; rc2=$?
+  HANDOFF_NOTIFY="$FAKES/notify.py" start_in "$tmp/happ-nostart-retry" add-export >/dev/null 2>&1; rc1=$?; n1="$(ncount)"; p1="$(kv_get "$rl3/loop.yaml" implementer.pending_prompt)"
+  rm -f "$(HC)/blocked"; out="$(HANDOFF_NOTIFY="$FAKES/notify.py" start_in "$tmp/happ-nostart-retry" add-export 2>&1)"; rc2=$?
   [[ "$rc1" != 0 && "$p1" == true && "$n1" == 0 && "$rc2" == 0 && "$(ncount)" == 1 && -f "$rl3/implementer-unconfirmed.txt" && "$(kv_get "$rl3/loop.yaml" implementer.session)" == t1 \
     && "$(happ_do space.new | wc -l | tr -d ' ')" == 1 && -z "$(happ_do tab.new)" && ! -s "$(HC)/sends" ]] && jt '.kind=="attention" and (.next|test("implementer-unconfirmed.txt"))'; check "a handoff-start retry after the dialog whose prompt is still not observed keeps the terminal and notifies once (codex-herdr-app-r02, r01/F-04)" || { printf '       %s\n' "rc1=$rc1 p1=$p1 n1=$n1 rc2=$rc2 n=$(ncount)" "$out"; }
   # first prompt waits on a dialog: the tab is kept, one notice names it, a retry opens nothing new
@@ -92,10 +92,10 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   route_in "$BW"; route_in "$BW"
   [[ "$(ncount)" == 1 && "$(kv_get "$bwl" reviewer.session)" == t2 && "$(kv_get "$bwl" reviewer.pending_prompt)" == true ]] && ! routed "$BW" 01-implement.yaml \
     && jt '.kind=="attention" and (.detail|test("add-export")) and (.detail|test("codex - review - add-export")) and (.next|test("handoff-route --foreground"))'; check "a reviewer whose first prompt waits on a dialog keeps its tab and gets one notice naming its space and tab" || { jl | tail -1; }
-  rm -f "$(HC)/blocked"; touch "$(HC)/get-unavailable"; (cd "$BW" && PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 "$ROUTE" --foreground </dev/null)
+  rm -f "$(HC)/blocked"; touch "$(HC)/get-unavailable"; (cd "$BW" && PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.py" HANDOFF_CREATE_WAIT=2 "$ROUTE" --foreground </dev/null)
   rm -f "$(HC)/get-unavailable"
   [[ "$(happ_do tab.new | wc -l | tr -d ' ')" == 1 && "$(kv_get "$bwl" reviewer.session)" == t2 && "$(kv_get "$bwl" reviewer.pending_prompt)" == true ]] && ! routed "$BW" 01-implement.yaml; check "a waiting reviewer whose terminal hc cannot report on keeps its tab and no second one opens (codex-herdr-app-r01/F-05)" || { cat "$BW/.agent-handoff/add-export/routing.log"; }
-  (cd "$BW" && PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 "$ROUTE" --foreground </dev/null)
+  (cd "$BW" && PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.py" HANDOFF_CREATE_WAIT=2 "$ROUTE" --foreground </dev/null)
   [[ "$(happ_do tab.new | wc -l | tr -d ' ')" == 1 && -z "$(kv_get "$bwl" reviewer.pending_prompt)" && ! -s "$(HC)/sends" ]] && routed "$BW" 01-implement.yaml; check "after the dialog a retry takes the handed prompt as delivered without opening or sending again" || { cat "$BW/.agent-handoff/add-export/routing.log"; }
   # a reviewer with a worktree of its own opens its own space
   happ_project "$tmp/happ-new"; awk '/^review:/{print; print "  worktree: new"; next} /^  worktree: shared/ && r==0 {r=1; next} {print}' "$tmp/happ-new/.agent-handoff/roles.yaml" > "$tmp/r.tmp"
@@ -134,7 +134,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
     fi
     start_in "$1" add-export >/dev/null 2>&1; AL="$1-add-export"; ALL="$AL/.agent-handoff/add-export/loop.yaml"
     commit_in "$AL" impl; hw "$AL" --role implement --status done --head HEAD; touch "$(HC)/blocked"; route_in "$AL"
-    rm -f "$(HC)/blocked"; touch "$(HC)/finished-t2"; (cd "$AL" && PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 "$ROUTE" --foreground </dev/null)
+    rm -f "$(HC)/blocked"; touch "$(HC)/finished-t2"; (cd "$AL" && PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.py" HANDOFF_CREATE_WAIT=2 "$ROUTE" --foreground </dev/null)
   }
   stale_loop "$tmp/happ-stale" a12; sl="$(kv_get "$ALL" reviewer.session)"
   out="$(hclean "$tmp/happ-stale" add-export --abandon --yes 2>&1)"; rc=$?

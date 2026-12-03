@@ -94,7 +94,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
     hw "$L" --role implement --status done --head HEAD; hw "$L" --role review --status done --verdict pass --head HEAD --report r.md
     before="$(cat "$legacy_loop")"
     if [[ "$field" == delivery-with-missing-host ]]; then
-      (cd "$L" && PATH="$(path_without herdr)" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_ROUTE_WAIT=1 "$ROUTE" </dev/null)
+      (cd "$L" && PATH="$(path_without herdr)" HANDOFF_NOTIFY="$FAKES/notify.py" HANDOFF_ROUTE_WAIT=1 "$ROUTE" </dev/null)
     else
       route_in "$L"
     fi
@@ -137,7 +137,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   [[ "$(created)" == 0 ]] && notes | grep -q 'HEAD'; check "a moved HEAD stops the handoff"
 
   A8="$tmp/route-noxirp"; new_loop "$A8"; fresh_state r8; hw "$A8" --role implement --status done --head HEAD
-  (cd "$A8" && PATH="/usr/bin:/bin" HANDOFF_NOTIFY="$FAKES/notify.sh" "$ROUTE" --foreground </dev/null); rc=$?
+  (cd "$A8" && PATH="/usr/bin:/bin" HANDOFF_NOTIFY="$FAKES/notify.py" "$ROUTE" --foreground </dev/null); rc=$?
   [[ "$rc" == 0 && "$(created)" == 0 && -z "$(notes)" && ! -e "$A8/.agent-handoff/add-export/.routed" ]]; check "without xirp the hook does nothing and exits 0"
 
   # Separate review worktree: two rounds A -> B -> A -> B.
@@ -168,7 +168,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
   AH="$tmp/route-bg"; new_loop "$AH"; use_project "$AH"; fresh_state r10; hw "$AH" --role implement --status done --head HEAD
   start=$SECONDS
-  (cd "$AH" && printf '{"hook_event_name":"Stop"}' | PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 "$ROUTE"); rc=$?
+  (cd "$AH" && printf '{"hook_event_name":"Stop"}' | PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.py" HANDOFF_CREATE_WAIT=2 "$ROUTE"); rc=$?
   quick=$(( SECONDS - start ))
   for _ in 1 2 3 4 5 6 7 8 9 10; do [[ -s "$AH/.agent-handoff/add-export/.routed" ]] && break; sleep 0.5; done
   [[ "$rc" == 0 && "$quick" -le 1 && "$(created)" == 1 ]]; check "hook mode returns at once and routes in the background"
@@ -179,7 +179,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   # payload_route <payload> <dir> <CLAUDE_PROJECT_DIR or -unset->: a synchronous hook run in <dir> with the payload.
   payload_route() {
     (cd "$2" && if [[ "$3" == -unset- ]]; then unset CLAUDE_PROJECT_DIR; else export CLAUDE_PROJECT_DIR="$3"; fi
-     printf '%s' "$1" | PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 HANDOFF_ROUTE_WAIT=1 CHIRP_SESSION_ID=chirp-1 "$ROUTE")
+     printf '%s' "$1" | PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.py" HANDOFF_CREATE_WAIT=2 HANDOFF_ROUTE_WAIT=1 CHIRP_SESSION_ID=chirp-1 "$ROUTE")
   }
   # routed_only <dir>: the record in <dir> opened the one reviewer, and O's record was left alone.
   routed_only() { [[ "$(created)" == 1 ]] && routed "$1" 01-implement.yaml && [[ ! -e "$PO/.agent-handoff/add-export/.routed" ]]; }
@@ -202,14 +202,14 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   printf '#!/usr/bin/env bash\nsleep 5\nexec %q "$@"\n' "$(command -v git)" > "$SLOWGIT/git"; chmod +x "$SLOWGIT/git"
   SG="$tmp/route-slow-git"; new_loop "$SG"; use_project "$SG"; fresh_state r-slowgit; hw "$SG" --role implement --status done --head HEAD
   start=$SECONDS
-  out="$(cd "$SG" && printf '{"cwd":"%s"}' "$SG" | PATH="$SLOWGIT:$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 "$ROUTE" 2>&1)"; rc=$?
+  out="$(cd "$SG" && printf '{"cwd":"%s"}' "$SG" | PATH="$SLOWGIT:$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.py" HANDOFF_CREATE_WAIT=2 "$ROUTE" 2>&1)"; rc=$?
   quick=$(( SECONDS - start ))
   [[ "$rc" == 0 && "$quick" -le 2 ]]; check "with a slow git, a hook call that captures its output returns within 2 seconds" || printf '       %s\n' "exit $rc after ${quick}s" "$out"
   # ... and a python3 that takes 5 seconds for every call, the version probe included (design D2).
   SPY="$tmp/fakepy-slow"; mkdir -p "$SPY"; printf '3.11.5\n' > "$SPY/version"; printf '5\n' > "$SPY/delay"
   SP="$tmp/route-slow-python"; new_loop "$SP"; use_project "$SP"; fresh_state r-slowpy; hw "$SP" --role implement --status done --head HEAD
   start=$SECONDS
-  out="$(cd "$SP" && printf '{"cwd":"%s"}' "$SP" | FAKE_PY_DIR="$SPY" PATH="$PYSHIM:$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" "$ROUTE" 2>&1)"; rc=$?
+  out="$(cd "$SP" && printf '{"cwd":"%s"}' "$SP" | FAKE_PY_DIR="$SPY" PATH="$PYSHIM:$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.py" "$ROUTE" 2>&1)"; rc=$?
   quick=$(( SECONDS - start ))
   [[ "$rc" == 0 && "$quick" -le 2 ]]; check "with a slow python3, a hook call that captures its output returns within 2 seconds" || printf '       %s\n' "exit $rc after ${quick}s" "$out"
 

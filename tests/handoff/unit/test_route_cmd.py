@@ -200,7 +200,7 @@ class RouteWriteFailureTest(unittest.TestCase):
 
     def croute(self, v, patches=()):
         """croute of pi.sh: the hook run synchronously in the loop's worktree as the Xirp session chirp-1."""
-        env = {"HOME": v["HOME"], "HANDOFF_CREATE_WAIT": "2", "HANDOFF_NOTIFY": FAKES + "/notify.sh", "CHIRP_SESSION_ID": "chirp-1",
+        env = {"HOME": v["HOME"], "HANDOFF_CREATE_WAIT": "2", "HANDOFF_NOTIFY": FAKES + "/notify.py", "CHIRP_SESSION_ID": "chirp-1",
                "FAKE_XIRP_DIR": v["STATE"], "FAKE_PROJECT_PATH": v["PROJECT"], "FAKE_PI_DIR": v["FAKE_PI_DIR"]}
         with entry_point(v["LD"], env), contextlib.ExitStack() as stack:
             for p in patches:

@@ -15,11 +15,11 @@
 
 ## 1. 前置
 
-- [ ] 1.1 確認 `port-notify-hook-to-python` 與 `handoff-call-notify-python` 都已封存並合併到 main，把本分支 rebase 到 main。核對 design Context 與實際程式是否相符：`deploy_notify_files` 的步驟、`hosts._prefixes()`、`handoff_runtime/notify.py` 與 `checks.check_notify()`、`fakes/notify.sh` 的引用處。測試要求：`openspec validate remove-notify-sh-forwarder --strict` 通過且沒有「Archive would refuse」提示；`T-PY`、`T-SH`、`T-HO` 全部通過，記錄基準。
+- [x] 1.1 確認 `port-notify-hook-to-python` 與 `handoff-call-notify-python` 都已封存並合併到 main，把本分支 rebase 到 main。核對 design Context 與實際程式是否相符：`deploy_notify_files` 的步驟、`hosts._prefixes()`、`handoff_runtime/notify.py` 與 `checks.check_notify()`、`fakes/notify.sh` 的引用處。測試要求：`openspec validate remove-notify-sh-forwarder --strict` 通過且沒有「Archive would refuse」提示；`T-PY`、`T-SH`、`T-HO` 全部通過，記錄基準。
 
 ## 2. 移除執行路徑上的 `.sh`
 
-- [ ] 2.1 依 design D1 修改 `deploy_notify_files`，並讓四個 CLI 入口在註冊之後用同一條規則決定是否移除過渡檔案、印出提醒；刪除 `scripts/notify/telegram/forwarder.sh`。同一個 task 依 design D3 退役或改寫只服務過渡層的斷言（`T-PY`、`T-SH` 兩邊都要處理）。測試要求：
+- [x] 2.1 依 design D1 修改 `deploy_notify_files`，並讓四個 CLI 入口在註冊之後用同一條規則決定是否移除過渡檔案、印出提醒；刪除 `scripts/notify/telegram/forwarder.sh`。同一個 task 依 design D3 退役或改寫只服務過渡層的斷言（`T-PY`、`T-SH` 兩邊都要處理）。測試要求：
   - 先記錄 Red（依 design D1 的情境表）：
     - 從有轉呼叫與 `lib/` 的部署執行 install，且只安裝 Claude Code、其他宿主 `not_detected`，註冊後檢查範圍內的既有設定（含目前 repo 的 Copilot）都可讀且都沒有舊指令：兩者被移除，並印出其他 repo 的 Copilot 提醒；
     - 全新安裝：不會建立 `.sh` 與 `lib/`，也不印提醒；
@@ -33,8 +33,8 @@
     - 自我檢查失敗：回報錯誤，`.sh`、`lib/` 與宿主指令保留；
     - 單獨執行 `update copilot-hooks` 後，目前 repo 的 Copilot 是 Python 形式且可執行。
   - 完成後 `T-PY`、`T-SH` 全部通過，並列出退役與改寫的斷言。
-- [ ] 2.2 依 design D2 新增 `tests/handoff/fakes/notify.py`，所有引用 `fakes/notify.sh` 的地方改用新檔，再刪除 `notify.sh`。測試要求：`T-HO` 結果與 1.1 的基準相同（純替換，不是行為變更）。
-- [ ] 2.3 依 design D2 簡化 `handoff_runtime/notify.py` 與 `checks.check_notify()`，更新 `unit/test_notify.py`、`doctor.sh`、`mixed.sh`，刪除舊 fixture。測試要求：先記錄以下兩個案例的 Red：
+- [x] 2.2 依 design D2 新增 `tests/handoff/fakes/notify.py`，所有引用 `fakes/notify.sh` 的地方改用新檔，再刪除 `notify.sh`。測試要求：`T-HO` 結果與 1.1 的基準相同（純替換，不是行為變更）。
+- [x] 2.3 依 design D2 簡化 `handoff_runtime/notify.py` 與 `checks.check_notify()`，更新 `unit/test_notify.py`、`doctor.sh`、`mixed.sh`，刪除舊 fixture。測試要求：先記錄以下兩個案例的 Red：
   - 只剩無標記的舊 `.sh`、沒有 `.py`：不送通知（現行會走 generic 路徑）；
   - 只剩**有標記**且會記錄呼叫的 shell fixture、沒有 `.py`、未設 `HANDOFF_NOTIFY`：shell 沒有被執行，不送通知，路由照常（現行會執行它）；
   - doctor 在只剩舊 `.sh` 時印出「沒有 notifier」的警告（現行印的是升級提示）。
@@ -43,7 +43,7 @@
 
 ## 3. 測試改為 Python
 
-- [ ] 3.1 依 design D3 第 0 步新增 `tests/test_notify.sh`，`update` 選單第 7 項改跑 Python 套件。測試要求：
+- [x] 3.1 依 design D3 第 0 步新增 `tests/test_notify.sh`，`update` 選單第 7 項改跑 Python 套件。測試要求：
   - `bash tests/test_notify.sh` 回傳 0，輸出有具名案例；
   - 暫時放入一個必定失敗的測試，wrapper 以非 0 結束，`bash tests/run_all.sh` 的摘要把 notify 列為失敗；確認後移除；
   - 有一個測試確認選單第 7 項執行的是 Python 套件。

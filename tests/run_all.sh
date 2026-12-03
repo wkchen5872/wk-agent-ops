@@ -6,7 +6,7 @@ set -u
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Slowest first (measured 2026-12-03), so the longest file never waits for a free slot; the rest follow by name.
-SLOW=(test_agent_handoff.sh test_repo_handoff.sh test_repo_resolver.sh test_change_impl_review.sh test_work_items.sh)
+SLOW=(test_notify.sh test_agent_handoff.sh test_repo_handoff.sh test_repo_resolver.sh test_change_impl_review.sh test_work_items.sh)
 
 files=(); launch=()
 for f in "$DIR"/test_*.sh; do [[ -e "$f" ]] && files+=("$(basename "$f")"); done

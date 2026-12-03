@@ -15,7 +15,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   [[ "$rc" != 0 ]] && grep -q '^fail harness .*review.*codex' <<<"$out"; check "a missing codex is a failed harness check naming the review role" || { printf '       %s\n' "$out"; }
   out="$(FAKE_PROJECT_PATH="$tmp/nowhere" pf "$D" "$DR" implement review finish)"; rc=$?
   [[ "$rc" != 0 ]] && grep -q '^fail host .*xirp project add' <<<"$out"; check "an unregistered Xirp project is a failed host check that shows how to register it" || { printf '       %s\n' "$out"; }
-  out="$(PF_NOTIFY="$tmp/no-notifier.sh" pf "$D" "$DR" implement review finish)"; rc=$?
+  out="$(PF_NOTIFY="$tmp/no-notifier.py" pf "$D" "$DR" implement review finish)"; rc=$?
   [[ "$rc" == 0 ]] && grep -q '^warn notify ' <<<"$out"; check "a missing notifier is only a warning" || { printf '       %s\n' "$out"; }
   # notify_home <name> <hook-file>...: a HOME with handoff-route registered and the given default hooks installed;
   # doctor_default runs handoff-doctor there without HANDOFF_NOTIFY, so the default choice is checked.
@@ -25,9 +25,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   [[ "$rc" == 0 ]] && grep -qxF "ok notify notifier $NH/.config/ai-notify/hooks/telegram-notify.py" <<<"$out"; check "with only telegram-notify.py installed, an ok notify line names it" || { printf '       %s\n' "$out"; }
   notify_home sh telegram-notify.sh; out="$(doctor_default)"; rc=$?
   line="$(grep '^warn notify ' <<<"$out")"
-  [[ "$rc" == 0 ]] && grep -qF "$NH/.config/ai-notify/hooks/telegram-notify.sh" <<<"$line" && grep -q 'does not support handoff events' <<<"$line" \
-    && grep -q 'progress notices are skipped' <<<"$line" && grep -q '/notify-setup' <<<"$line"
-  check "with only a telegram-notify.sh without handoff events, a warn notify line asks to update the notifier and doctor passes" || { printf '       %s\n' "$out"; }
+  [[ "$rc" == 0 ]] && grep -qF "no notifier at $NH/.config/ai-notify/hooks/telegram-notify.py" <<<"$line" \
+    && grep -q 'will not be delivered' <<<"$line" && grep -q '/notify-setup' <<<"$line"
+  check "with only a leftover telegram-notify.sh, the warn notify line says there is no notifier and doctor passes" || { printf '       %s\n' "$out"; }
   DH="$tmp/doc-nohook"; mkdir -p "$DH"
   out="$(HOME="$DH" pf "$D" "$DR" implement)"; rc=$?
   [[ "$rc" != 0 ]] && grep -q '^fail harness .*claude.*settings.json' <<<"$out"; check "a Claude Code Stop hook that is not registered is a failed harness check" || { printf '       %s\n' "$out"; }
@@ -122,8 +122,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   # handoff-route in its two synchronous modes (hook mode runs the same code in the background): exit 0, and the
   # waiting record is neither routed nor marked, as if the hook were not installed.
   RP="$tmp/py-route"; new_loop "$RP"; use_project "$RP"; hw "$RP" --role implement --status done --head HEAD
-  route_fg_in() { (cd "$RP" && PATH="${PF_PATH:-$FAKES:$PATH}" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 "$ROUTE" --foreground </dev/null); }
-  route_wait_in() { (cd "$RP" && PATH="${PF_PATH:-$FAKES:$PATH}" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 HANDOFF_ROUTE_WAIT=1 "$ROUTE" </dev/null); }
+  route_fg_in() { (cd "$RP" && PATH="${PF_PATH:-$FAKES:$PATH}" HANDOFF_NOTIFY="$FAKES/notify.py" HANDOFF_CREATE_WAIT=2 "$ROUTE" --foreground </dev/null); }
+  route_wait_in() { (cd "$RP" && PATH="${PF_PATH:-$FAKES:$PATH}" HANDOFF_NOTIFY="$FAKES/notify.py" HANDOFF_CREATE_WAIT=2 HANDOFF_ROUTE_WAIT=1 "$ROUTE" </dev/null); }
   route_unwritten() {
     local f; for f in .routed .notified routing.log; do [[ ! -e "$RP/.agent-handoff/add-export/$f" ]] || return 1; done
     [[ "$(created)" == 0 && -z "$(notes)" ]]

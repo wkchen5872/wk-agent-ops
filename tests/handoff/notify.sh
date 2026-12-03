@@ -43,11 +43,11 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   T_SID=missing-1 route_in "$tmp/n-agent-a5"; rc=$?
   [[ "$rc" == 0 && "$(created)" == 1 ]] && jt '.kind=="implement" and .agent==""'; check "when Xirp cannot report the session the record is routed and notified without agent parts"
   one_record "$tmp/n-sid" n3 --role implement --status done --head HEAD
-  (cd "$tmp/n-sid" && printf '{"session_id":"native-1"}' | PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 HANDOFF_ROUTE_WAIT=1 CHIRP_SESSION_ID=chirp-1 "$ROUTE")
+  (cd "$tmp/n-sid" && printf '{"session_id":"native-1"}' | PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.py" HANDOFF_CREATE_WAIT=2 HANDOFF_ROUTE_WAIT=1 CHIRP_SESSION_ID=chirp-1 "$ROUTE")
   jt '.session_id=="native-1"'; check "the notice carries the native session id from the hook input"
 
   one_record "$tmp/n-manual" n5 --role implement --status done --head HEAD
-  (cd "$tmp/n-manual" && printf '{"session_id":"native-1"}' | PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 CHIRP_SESSION_ID=chirp-1 "$ROUTE" --foreground)
+  (cd "$tmp/n-manual" && printf '{"session_id":"native-1"}' | PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.py" HANDOFF_CREATE_WAIT=2 CHIRP_SESSION_ID=chirp-1 "$ROUTE" --foreground)
   [[ "$(created)" == 1 ]] && jt '.kind=="implement" and .agent=="" and .session_id==""'; check "a manual foreground run routes the record and leaves out the agent and session label" || printf '       %s\n' "($(jl | tail -1))"
   one_record "$tmp/n-rc" n4 --role implement --status done --head HEAD
   FAKE_NOTIFY_RC=1 route_in "$tmp/n-rc"; rc=$?
@@ -164,7 +164,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
   [[ "$(ncount)" == "$before" && "$(created)" == 0 ]]; check "that stop is not notified again"
 
   # Without a notification hook nothing is sent and routing is unchanged.
-  route_none() { (cd "$1" && PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$tmp/no-such-notify.sh" HANDOFF_CREATE_WAIT=2 CHIRP_SESSION_ID=chirp-1 "$ROUTE" --foreground </dev/null); }
+  route_none() { (cd "$1" && PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$tmp/no-such-notify.py" HANDOFF_CREATE_WAIT=2 CHIRP_SESSION_ID=chirp-1 "$ROUTE" --foreground </dev/null); }
   one_record "$tmp/n-none-ask" u1 --role review --status done --verdict pass --head HEAD --report r.md; route_none "$tmp/n-none-ask"; rc1=$?
   one_record "$tmp/n-none-blocked" u2 --role implement --status blocked --head HEAD --note x; route_none "$tmp/n-none-blocked"; rc2=$?
   one_record "$tmp/n-none-impl" u3 --role implement --status done --head HEAD; route_none "$tmp/n-none-impl"; rc3=$?

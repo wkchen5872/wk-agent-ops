@@ -27,10 +27,7 @@ def command(hook: Path | str) -> list[str]:
 
 
 def deploy(root: Path) -> Path:
-    """Deploy the hook into root (~/.config/ai-notify) and return the hook to run.
-
-    telegram-notify.sh is the forwarder the Codex checker and the handoff runtime reach it through.
-    """
+    """Deploy the hook into root (~/.config/ai-notify) and return the hook to run."""
     hooks = root / "hooks"
     hooks.mkdir(parents=True, exist_ok=True)
     shutil.copy(ROOT / "telegram/events.tsv", hooks / "events.tsv")
@@ -39,5 +36,4 @@ def deploy(root: Path) -> Path:
                     ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copy(ROOT / "codex/wait.py", hooks / "codex-wait.py")
     shutil.copy(ROOT / "telegram/hook.py", hooks / "telegram-notify.py")
-    shutil.copy(ROOT / "telegram/forwarder.sh", hooks / "telegram-notify.sh")
     return hooks / "telegram-notify.py"

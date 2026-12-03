@@ -80,8 +80,10 @@ class UninstallTest(unittest.TestCase):
                     if not key.startswith(("GIT_", "NOTIFY_", "TELEGRAM_")) and key != "PI_CODING_AGENT_DIR"}
         self.env["HOME"] = str(self.home)
         self.notify = self.home / ".config/ai-notify"
-        self.hook = self.notify / "hooks/telegram-notify.sh"
-        self.write(self.hook, "# deployed hook\n")
+        # A previous Bash deployment; setup that deploys adds the Python hook beside it.
+        self.shell = self.notify / "hooks/telegram-notify.sh"
+        self.hook = self.notify / "hooks/telegram-notify.py"
+        self.write(self.shell, "# deployed hook\n")
         self.write(self.notify / "lib/config.sh", "# deployed lib\n")
         self.write(self.notify / "config", "TELEGRAM_ENABLED=true\nNOTIFY_LEVEL=all\n")
         self.claude = self.home / ".claude/settings.json"
@@ -117,17 +119,17 @@ class UninstallTest(unittest.TestCase):
         env = {**self.env, "PATH": str(curl.parent) + os.pathsep + self.env["PATH"],
                "TELEGRAM_ENABLED": "true", "TELEGRAM_BOT_TOKEN": "fixture-token", "TELEGRAM_CHAT_ID": "123"}
         result = subprocess.run(
-            ["bash", str(self.hook), "sessionEnd", "Copilot CLI"], input="{}", env=env,
+            [sys.executable, str(self.hook), "sessionEnd", "Copilot CLI"], input="{}", env=env,
             capture_output=True, text=True, timeout=10,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         return marker.read_text().splitlines() if marker.exists() else []
 
     def test_invalid_claude_settings_does_not_block_codex_cleanup(self):
-        bad = '{"hooks": {"Stop": [{"command": ' + json.dumps(f'bash "{self.hook}" stop') + '},]}}'
+        bad = '{"hooks": {"Stop": [{"command": ' + json.dumps(f'bash "{self.shell}" stop') + '},]}}'
         self.write(self.claude, bad)
         self.write(self.codex, json.dumps({
-            "hooks": {"Stop": [{"hooks": [{"type": "command", "command": f'bash "{self.hook}" codex-stop "Codex"'}]}]},
+            "hooks": {"Stop": [{"hooks": [{"type": "command", "command": f'bash "{self.shell}" codex-stop "Codex"'}]}]},
             "keep": True,
         }))
         result = self.uninstall()
@@ -137,14 +139,14 @@ class UninstallTest(unittest.TestCase):
             self.assertIn("重跑", result.stdout)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.claude.read_text(), bad)
-        self.assertTrue(self.hook.exists())
+        self.assertTrue(self.shell.exists())
         self.assertEqual((self.notify / "config").read_text(), "NOTIFY_LEVEL=all\nTELEGRAM_ENABLED=false\n")
 
         self.write(self.claude, bad.replace(",]", "]"))
         result = self.uninstall()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertNotIn(str(self.hook), self.claude.read_text())
-        self.assertFalse(self.hook.exists())
+        self.assertNotIn(str(self.shell), self.claude.read_text())
+        self.assertFalse(self.shell.exists())
         self.assertFalse((self.notify / "lib").exists())
 
     def test_declining_copilot_removal_disables_retained_hook(self):
@@ -460,4 +462,4 @@ class UninstallTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn(str(self.claude), result.stdout)
         self.assertIn("無法確認", result.stdout)
-        self.assertTrue(self.hook.exists())
+        self.assertTrue(self.shell.exists())

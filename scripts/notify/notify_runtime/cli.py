@@ -14,7 +14,7 @@ from .config import Config, normalize_level
 SETUP = "python3 scripts/notify/telegram/setup.py"
 UPDATE_KEYS = "token|chat_id|types|notify_level|fix-hooks|copilot-hooks|status"
 USAGE = f"Usage: {SETUP} {{install|update [{UPDATE_KEYS}]|uninstall}}"
-TEST_SCRIPT = Path(__file__).resolve().parents[1] / "telegram/test.sh"
+TESTS = Path(__file__).resolve().parents[1] / "tests"
 
 
 def step(number: int, title: str) -> None:
@@ -42,6 +42,10 @@ class Setup:
     def deploy(self) -> None:
         deploy.deploy_notify_files(self.root)
         deploy.ensure_codex_runtime(self.config, self.level)
+
+    def remove_transition_files(self) -> None:
+        """After registration: remove telegram-notify.sh and lib/ unless a local setting still runs the shell hook."""
+        deploy.remove_transition_files(self.root, hosts.previous_uses(self.hook))
 
     def codex_trust_hint(self, suffix: str) -> None:
         if (Path.home() / ".codex/hooks.json").is_file():
@@ -138,6 +142,7 @@ If you don't have a Bot yet:
         if menu.read_prompt("  Register Copilot CLI hooks? Writes .github/hooks/hooks.json in your repo. [y/N]: ").lower() == "y":
             results.append(hosts.register_hook_copilot(self.hook))
             print("  ℹ You may want to commit .github/hooks/hooks.json to your repository.")
+        self.remove_transition_files()
 
         step(9, "Send Test Notification")
         print("  Sending test message to Telegram... ", end="", flush=True)
@@ -202,6 +207,7 @@ Current level: {self.level}""")
         self.settings["NOTIFY_LEVEL"] = draft.level
         self.deploy()
         hosts.print_summary(hosts.register_hook(self.hook))
+        self.remove_transition_files()
         print("✓ 通知類型已儲存。")
         print("Codex 新 hook 需在 /hooks 信任並啟用；可用 status 查看支援狀態。")
 
@@ -220,6 +226,7 @@ Current level: {self.level}""")
         results = hosts.register_hook(self.hook, repair=True)
         results.append(hosts.register_hook_copilot(self.hook, repair=True))
         hosts.print_summary(results)
+        self.remove_transition_files()
         print("\n✓ Hooks re-registered. Restart active AI CLIs to apply changes.")
         self.codex_trust_hint(".")
 
@@ -230,6 +237,7 @@ Current level: {self.level}""")
         deploy.deploy_notify_files(self.root)
         result = hosts.register_hook_copilot(self.hook)
         hosts.print_summary([result])
+        self.remove_transition_files()
         if result.status == "completed":
             print("  ℹ You may want to commit .github/hooks/hooks.json to your repository.")
             print("\n✓ Copilot CLI hooks registered.")
@@ -291,7 +299,7 @@ Telegram 連線設定
                 print("\nDone.")
                 return 0
             if choice == "7":
-                status = proc.run(["bash", str(TEST_SCRIPT)]).returncode
+                status = proc.run([sys.executable, "-I", "-B", "-m", "unittest", "discover", "-s", TESTS, "-v"]).returncode
                 if status:
                     return status
             elif choice in "123456" and len(choice) == 1:

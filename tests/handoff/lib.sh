@@ -90,7 +90,7 @@ YAML
 fresh_state() { export FAKE_XIRP_DIR="$tmp/state-$1"; rm -rf "$FAKE_XIRP_DIR"; mkdir -p "$FAKE_XIRP_DIR/herdr" "$FAKE_XIRP_DIR/happ" "$FAKE_XIRP_DIR/hc"; }
 use_project() { export FAKE_PROJECT_PATH="$(dirname "$(git -C "$1" rev-parse --path-format=absolute --git-common-dir)")"; }
 # Hook mode run synchronously (HANDOFF_ROUTE_WAIT=1), as when an agent stops.
-route_in() { (cd "$1" && PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 HANDOFF_ROUTE_WAIT=1 CHIRP_SESSION_ID="${T_SID-chirp-1}" "$ROUTE" </dev/null); }
+route_in() { (cd "$1" && PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.py" HANDOFF_CREATE_WAIT=2 HANDOFF_ROUTE_WAIT=1 CHIRP_SESSION_ID="${T_SID-chirp-1}" "$ROUTE" </dev/null); }
 hw() { local d="$1"; shift; (cd "$d" && "$WRITE" --change add-export "$@") >/dev/null 2>&1; }
 commit_in() { printf '%s\n' "$2" > "$1/work.txt"; git -C "$1" add work.txt; git -C "$1" commit -qm "$2"; }
 msgs() { cat "$FAKE_XIRP_DIR/messages" 2>/dev/null; }
@@ -125,7 +125,7 @@ new_project() {
 }
 start_in() { local d="$1"; shift; (cd "$d" && HOME="$(thome)" PATH="${PF_PATH:-$FAKES:$PATH}" HANDOFF_CREATE_WAIT=2 "$START" "$@" </dev/null); }
 finish_in() { local d="$1"; shift; (cd "$d" && HOME="$(thome)" PATH="${PF_PATH:-$FAKES:$PATH}" HANDOFF_CREATE_WAIT=2 "$FINISH" "$@" </dev/null); }
-role_in() { local d="$1"; shift; (cd "$d" && HOME="$(thome)" PATH="${PF_PATH:-$FAKES:$PATH}" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 "$ROOT/scripts/handoff/handoff-role" "$@" </dev/null); }
+role_in() { local d="$1"; shift; (cd "$d" && HOME="$(thome)" PATH="${PF_PATH:-$FAKES:$PATH}" HANDOFF_NOTIFY="$FAKES/notify.py" HANDOFF_CREATE_WAIT=2 "$ROOT/scripts/handoff/handoff-role" "$@" </dev/null); }
 deleted() { cat "$FAKE_XIRP_DIR/deleted" 2>/dev/null; }
 # git that moves feature/add-export to $FAKE_GIT_MOVE_TO just before "worktree add" (test-only race injection).
 REAL_GIT="$(command -v git)"; GITSHIM="$tmp/gitshim"; mkdir -p "$GITSHIM"
@@ -143,11 +143,11 @@ DOCTOR="$ROOT/scripts/handoff/handoff-doctor"
 # pf <dir> <file> <sections...>: run checks.preflight in <dir> with the test HOME and the fakes
 pf() {
   local d="$1"; shift
-  (cd "$d" && export HOME="$(thome)" PATH="${PF_PATH:-$FAKES:$PATH}" HANDOFF_NOTIFY="${PF_NOTIFY-$FAKES/notify.sh}"
+  (cd "$d" && export HOME="$(thome)" PATH="${PF_PATH:-$FAKES:$PATH}" HANDOFF_NOTIFY="${PF_NOTIFY-$FAKES/notify.py}"
    python3 -I -B -c 'import sys; sys.path.insert(0, sys.argv[1]); from handoff_runtime import checks; sys.exit(checks.preflight(sys.argv[2], sys.argv[3:]))' \
      "$ROOT/scripts/handoff" "$@")
 }
-doctor_in() { local d="$1"; shift; (cd "$d" && HOME="$(thome)" PATH="${PF_PATH:-$FAKES:$PATH}" HANDOFF_NOTIFY="${PF_NOTIFY-$FAKES/notify.sh}" "$DOCTOR" "$@" </dev/null); }
+doctor_in() { local d="$1"; shift; (cd "$d" && HOME="$(thome)" PATH="${PF_PATH:-$FAKES:$PATH}" HANDOFF_NOTIFY="${PF_NOTIFY-$FAKES/notify.py}" "$DOCTOR" "$@" </dev/null); }
 # A PATH with every fake but one tool, and nothing that could hold the real one.
 path_without() { local b="$tmp/bin-without-$1"; rm -rf "$b"; cp -R "$FAKES" "$b"; rm -f "$b/$1"; ln -sf "$(command -v jq)" "$b/jq"; printf '%s' "$b:/usr/bin:/bin"; }
 
@@ -237,7 +237,7 @@ design_project() {
 }
 # author_term <terminal> <program> <cwd>: a live terminal the fake hc reports
 author_term() { jq -n --arg t "$1" --arg p "$2" --arg c "$3" '{address:$t, state:"live", argv:[$p], turn:1, cwd:$c}' > "$(HC)/term-$1"; }
-dstart() { local d="$1"; shift; (cd "$d" && HOME="$(thome)" PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.sh" HANDOFF_CREATE_WAIT=2 \
+dstart() { local d="$1"; shift; (cd "$d" && HOME="$(thome)" PATH="$FAKES:$PATH" HANDOFF_NOTIFY="$FAKES/notify.py" HANDOFF_CREATE_WAIT=2 \
   HC_TERMINAL_ID="${AUTHOR-tA}" CHIRP_SESSION_ID="${T_CHIRP-}" "$START" add-export --design "$@" </dev/null); }
 
 # finish_section <name>: end the section, exiting 1 if any assertion failed. Run directly (not through

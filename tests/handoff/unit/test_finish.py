@@ -89,7 +89,7 @@ class FinishWriteFailureTest(unittest.TestCase):
 
     def role(self, d, v, patches=()):
         """handoff-role moving the blocked finish to a worktree of its own; it runs handoff-finish itself."""
-        env = {"HOME": v["HOME"], "HANDOFF_CREATE_WAIT": "2", "HANDOFF_NOTIFY": FAKES + "/notify.sh",
+        env = {"HOME": v["HOME"], "HANDOFF_CREATE_WAIT": "2", "HANDOFF_NOTIFY": FAKES + "/notify.py",
                "FAKE_XIRP_DIR": v["STATE"], "FAKE_PROJECT_PATH": v["PROJECT"]}
         with entry_point(d, env), contextlib.ExitStack() as stack:
             for p in patches:

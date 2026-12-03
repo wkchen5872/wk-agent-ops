@@ -14,8 +14,6 @@ NOTIFY_HOOK_IMPL="${NOTIFY_HOOK_IMPL:-python}"
 [[ "${NOTIFY_HOOK_IMPL}" == python ]] || { echo "NOTIFY_HOOK_IMPL must be python" >&2; exit 2; }
 HOOK="${SCRIPT_DIR}/hook.py"
 HOOK_RUN=python3
-# The deployed telegram-notify.sh, which the handoff runtime still calls.
-HOOK_SHELL="${SCRIPT_DIR}/forwarder.sh"
 TEST_TMP_ROOT="$(mktemp -d)"
 
 cleanup() {
@@ -1149,18 +1147,18 @@ assert_equal "LIFE-STATUS-02: status lists only the user templates in use" \
   "使用者範本：completion, question" "$(grep '使用者範本：' <<<"${TPLD_STATUS}")"
 assert_equal "LIFE-STATUS-02: status does not print credentials" \
   "false" "$(grep -q 'TELEGRAM_BOT_TOKEN\|="t"' <<<"${TPLD_STATUS}" && echo true || echo false)"
-TPLD_HOOK="${TPLD_ROOT}/hooks/telegram-notify.sh"
+TPLD_HOOK="${TPLD_ROOT}/hooks/telegram-notify.py"
 run_test "LIFE-TPL-02: a user template overrides the built-in one" \
   "🧪 mine codex-project (#a1b2c3d4)" \
-  env HOME="${TPLD_HOME}" bash -c "printf '%s' '${CODEX_STOP_PAYLOAD}' | bash '${TPLD_HOOK}' codex-stop Codex"
+  env HOME="${TPLD_HOME}" bash -c "printf '%s' '${CODEX_STOP_PAYLOAD}' | python3 '${TPLD_HOOK}' codex-stop Codex"
 run_test "LIFE-TPL-03: an empty user template falls back to the built-in one" \
   "Task Stopped" \
-  env HOME="${TPLD_HOME}" bash -c "printf '%s' '${AGY_ERROR_PAYLOAD}' | bash '${TPLD_HOOK}' antigravity-stop 'Antigravity CLI'"
+  env HOME="${TPLD_HOME}" bash -c "printf '%s' '${AGY_ERROR_PAYLOAD}' | python3 '${TPLD_HOOK}' antigravity-stop 'Antigravity CLI'"
 TPLD_QMODE="$(stat -f %Lp "${TPLD_USER}/question.md")"
 chmod 000 "${TPLD_USER}/question.md"
 run_test "LIFE-TPL-03: an unreadable user template falls back to the built-in one" \
   "Waiting for Your Response" \
-  env HOME="${TPLD_HOME}" NOTIFY_CODEX_USER_INPUT=true bash -c "printf '%s' '{\"cwd\":\"/tmp/p\"}' | bash '${TPLD_HOOK}' codex-user-input Codex"
+  env HOME="${TPLD_HOME}" NOTIFY_CODEX_USER_INPUT=true bash -c "printf '%s' '{\"cwd\":\"/tmp/p\"}' | python3 '${TPLD_HOOK}' codex-user-input Codex"
 chmod "${TPLD_QMODE}" "${TPLD_USER}/question.md"
 printf 'y\nn\n' | HOME="${TPLD_HOME}" notify_setup uninstall >/dev/null 2>&1 || true
 assert_equal "LIFE-TPL-04: uninstall leaves user templates byte-identical" "${TPLD_BEFORE}" "$(tpl_digest)"
@@ -1194,9 +1192,6 @@ handoff_out() {  # <payload> [VAR=value...] → dry-run output of the source hoo
   printf '%s' "${payload}" | env -i PATH="${PATH}" HOME="${TEST_TMP_ROOT}/default-home" TELEGRAM_DRY_RUN=true "$@" ${HOOK_RUN} "${HOOK}" handoff 2>/dev/null
 }
 has() { grep -qF -- "$2" <<<"$1" && echo true || echo false; }
-
-assert_equal "HO-CAP-01: the hook declares the handoff-events capability" \
-  "true" "$(grep -qx '# ai-notify-capability: handoff-events' "${HOOK_SHELL}" && echo true || echo false)"
 
 HO_OUT="$(handoff_out "$(handoff_payload implement)")"
 assert_equal "HO-TPL-01: implementation title carries the agent and the session label" \

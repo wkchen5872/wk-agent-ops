@@ -20,7 +20,9 @@ RUNTIME = Path("runtime/codex-wait")
 CHECKER = Path("hooks/codex-wait.py")
 PACKAGE = Path("hooks/notify_runtime")
 PYTHON_HOOK = Path("hooks/telegram-notify.py")
+# The previous Bash hook and its library: no longer deployed, removed by remove_transition_files and uninstall.
 SHELL_HOOK = Path("hooks/telegram-notify.sh")
+LIB = Path("lib")
 REQUIREMENTS = Path("hooks/codex-wait-requirements.txt")
 DEPLOYED_FILES = {
     "telegram/events.tsv": Path("hooks/events.tsv"),
@@ -29,10 +31,10 @@ DEPLOYED_FILES = {
     "codex/requirements.txt": REQUIREMENTS,
 }
 DEPLOYED_TREES = {"telegram/templates": Path("hooks/templates"), "notify_runtime": PACKAGE}
-# Everything any deployment has written, including the Bash hook's lib/ that is no longer deployed.
+# Everything any deployment has written, including the Bash hook and lib/ that are no longer deployed.
 # Uninstall removes them in this order: the entry points last, so a removal that fails part way
 # still leaves a runnable hook, which TELEGRAM_ENABLED=false keeps silent.
-ALL_DEPLOYED = (Path("lib"), Path("hooks/templates"), Path("hooks/events.tsv"), REQUIREMENTS, CHECKER,
+ALL_DEPLOYED = (LIB, Path("hooks/templates"), Path("hooks/events.tsv"), REQUIREMENTS, CHECKER,
                 PACKAGE, SHELL_HOOK, PYTHON_HOOK)
 DISABLED = Path("state/codex-disabled")
 CHECK_IMPORTS = "import websocket, fcntl"
@@ -64,9 +66,10 @@ def _copy_tree(source: Path, destination: Path, mask: int) -> None:
 
 
 def deploy_notify_files(root: Path | None = None) -> None:
-    """Deploy the Python hook, then switch telegram-notify.sh to the forwarder.
+    """Deploy the Python hook and confirm that it runs.
 
-    Host settings are never touched here; callers register hosts after this returns.
+    Host settings and the transition files (telegram-notify.sh, lib/) are never touched here;
+    callers register hosts after this returns, then call remove_transition_files.
     """
     root = root or Path.home() / ".config/ai-notify"
     (root / "hooks").mkdir(parents=True, exist_ok=True)
@@ -78,7 +81,6 @@ def deploy_notify_files(root: Path | None = None) -> None:
     for source_name, destination in DEPLOYED_TREES.items():
         _copy_tree(SOURCE / source_name, root / destination, mask)
 
-    # The shell hook becomes a forwarder only once the Python hook is known to run.
     try:
         check = proc.run(["python3", "-I", "-B", str(root / PYTHON_HOOK), "--self-check"],
                          capture_output=True, text=True, timeout=30)
@@ -86,13 +88,33 @@ def deploy_notify_files(root: Path | None = None) -> None:
     except (NotifyError, subprocess.TimeoutExpired) as error:
         failure = str(error)
     if failure:
-        raise NotifyError(f"notification hook self-check failed ({failure}); {root / SHELL_HOOK} and host "
-                          "settings were left unchanged. Fix the cause and rerun install or fix-hooks.")
-    _copy_with_umask(SOURCE / "telegram/forwarder.sh", root / SHELL_HOOK, mask)
-    for entry in (PYTHON_HOOK, SHELL_HOOK):
-        path = root / entry
-        path.chmod(stat.S_IMODE(path.stat().st_mode) | (0o111 & ~mask))
+        raise NotifyError(f"notification hook self-check failed ({failure}); {root / SHELL_HOOK}, {root / LIB} "
+                          "and host settings were left unchanged. Fix the cause and rerun install or fix-hooks.")
+    path = root / PYTHON_HOOK
+    path.chmod(stat.S_IMODE(path.stat().st_mode) | (0o111 & ~mask))
     (root / DISABLED).unlink(missing_ok=True)
+
+
+def remove_transition_files(root: Path, uses: list[tuple[Path, str]]) -> None:
+    """Remove telegram-notify.sh and lib/ when no local setting still runs the shell hook (uses is empty).
+
+    Otherwise keep both and name each setting with what to do.
+    """
+    shell, lib = root / SHELL_HOOK, root / LIB
+    if not any(path.exists() or path.is_symlink() for path in (shell, lib)):
+        return
+    if uses:
+        print(f"\n  ⚠ 以下設定仍使用 telegram-notify.sh 或無法確認，保留 {shell} 與 {lib}：")
+        for path, reason in uses:
+            print(f"    • {path}：{reason}")
+        return
+    had_shell = shell.exists() or shell.is_symlink()
+    shell.unlink(missing_ok=True)
+    _remove_tree(lib)
+    print(f"  ✓ Removed the transition files {shell} and {lib}")
+    if had_shell:
+        print("  ℹ 其他 repo 的 Copilot CLI hooks 若仍使用 telegram-notify.sh，請到該 repo 執行 "
+              "python3 scripts/notify/telegram/setup.py update copilot-hooks。")
 
 
 def codex_inspection_selected(config: Config, level: str) -> bool:

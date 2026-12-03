@@ -1,4 +1,4 @@
-"""Deploying the Python hook: self-check, forwarder, Copilot registration, and full uninstall."""
+"""Deploying the Python hook: self-check, transition-file removal, Copilot registration, and full uninstall."""
 import json
 import os
 from pathlib import Path
@@ -11,11 +11,13 @@ import unittest
 from test_no_jq import INSTALL_INPUT, path_environments
 
 ROOT = Path(__file__).resolve().parents[1]
-# A previous Bash deployment: the old hook with the library it sources.
-FIXTURES = ROOT.parents[1] / "tests/fixtures/notify"
+# Stands in for the previous Bash hook: it runs only while the lib/ it sources is beside it.
+PREVIOUS_HOOK = '#!/usr/bin/env bash\nsource "$(dirname "$0")/../lib/config.sh"\ncat >/dev/null\necho "previous hook: $*"\n'
 SETUP = ROOT / "telegram/setup.py"
 DEPLOYED = ("hooks/telegram-notify.py", "hooks/telegram-notify.sh", "hooks/notify_runtime", "hooks/codex-wait.py",
             "hooks/codex-wait-requirements.txt", "hooks/events.tsv", "hooks/templates", "lib")
+# Printed once the shell hook is removed, about Copilot hooks in other repositories.
+REMINDER = "其他 repo"
 CODEX_STOP = {"hook_event_name": "Stop", "session_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
               "cwd": "/tmp/codex-project", "model": "gpt-6.1-terra"}
 
@@ -40,12 +42,18 @@ class DeployFixture(unittest.TestCase):
             self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         return result
 
+    def transition_files(self):
+        """The previous Bash hook with its lib/."""
+        hooks = self.notify / "hooks"
+        hooks.mkdir(parents=True, exist_ok=True)
+        (hooks / "telegram-notify.sh").write_text(PREVIOUS_HOOK)
+        (self.notify / "lib").mkdir(exist_ok=True)
+        (self.notify / "lib/config.sh").write_text("# the previous hook's library\n")
+        return hooks / "telegram-notify.sh"
+
     def bash_deployment(self):
         """The deployment the previous installer left: the Bash hook with its lib/."""
-        hooks = self.notify / "hooks"
-        hooks.mkdir(parents=True)
-        shutil.copy(FIXTURES / "telegram-notify-pre-handoff.sh", hooks / "telegram-notify.sh")
-        shutil.copytree(FIXTURES / "lib", self.notify / "lib")
+        hooks = self.transition_files().parent
         shutil.copy(ROOT / "telegram/events.tsv", hooks / "events.tsv")
         shutil.copytree(ROOT / "telegram/templates", hooks / "templates")
         (self.notify / "config").write_text('TELEGRAM_ENABLED=true\nTELEGRAM_BOT_TOKEN="1:t"\nTELEGRAM_CHAT_ID=5\n'
@@ -70,6 +78,7 @@ class SelfCheckTests(DeployFixture):
         self.assertNotEqual(0, result.returncode)
         self.assertIn("self-check", result.stderr)
         self.assertEqual(before, shell_hook.read_bytes(), "telegram-notify.sh was replaced")
+        self.assertTrue((self.notify / "lib").is_dir(), "lib/ was removed")
         self.assertEqual(settings, claude.read_bytes(), "host commands were rewritten")
 
 
@@ -79,45 +88,121 @@ class InstallTests(DeployFixture):
         self.assertIn("Installation Complete!", result.stdout)
         self.assertTrue((self.notify / "hooks/codex-wait-requirements.txt").is_file())
         self.assertIn("無法建立專用 Python 環境", result.stderr, "the venv setup did not run")
-        for name in ("telegram-notify.py", "telegram-notify.sh", "notify_runtime/hook.py", "codex-wait.py"):
+        for name in ("telegram-notify.py", "notify_runtime/hook.py", "codex-wait.py"):
             self.assertTrue((self.notify / "hooks" / name).exists(), name)
+        self.assertFalse((self.notify / "hooks/telegram-notify.sh").exists(), "the shell hook is no longer deployed")
         self.assertFalse((self.notify / "lib").exists(), "the Bash library is no longer deployed")
+        self.assertNotIn(REMINDER, result.stdout)
 
 
-class CopilotTests(DeployFixture):
-    def test_copilot_registration_on_a_bash_only_deployment_deploys_first(self):
-        shell_hook = self.bash_deployment()
+class TransitionTests(DeployFixture):
+    """After registration, telegram-notify.sh and lib/ go only when no local setting still runs the shell hook."""
+
+    def setUp(self):
+        super().setUp()
+        self.shell_hook = self.bash_deployment()
+        self.copilot = self.repo / ".github/hooks/hooks.json"
+
+    def write_json(self, path, data):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data))
+
+    def old(self, event, tool):
+        return f'bash "{self.shell_hook}" {event} "{tool}"'
+
+    def old_claude(self):
+        self.write_json(self.home / ".claude/settings.json", {"hooks": {"Stop": [{"hooks": [
+            {"type": "command", "command": self.old("stop", "Claude Code")}]}]}})
+
+    def old_copilot(self):
+        self.write_json(self.copilot, {"version": 1, "hooks": {"sessionEnd": [
+            {"type": "command", "bash": self.old("sessionEnd", "Copilot CLI")}]}})
+
+    def kept(self):
+        return [name for name in ("hooks/telegram-notify.sh", "lib") if (self.notify / name).exists()]
+
+    def assert_removed(self, result):
+        self.assertEqual([], self.kept(), result.stdout)
+        self.assertIn(REMINDER, result.stdout)
+
+    def assert_kept(self, result, path, action):
+        self.assertEqual(["hooks/telegram-notify.sh", "lib"], self.kept())
+        self.assertNotIn(REMINDER, result.stdout)
+        self.assertIn(str(path), result.stdout)
+        self.assertIn(action, result.stdout)
+
+    def run_stop(self, command):
+        return subprocess.run(["sh", "-c", command], input=json.dumps(CODEX_STOP), text=True, capture_output=True,
+                              env={**self.env, "TELEGRAM_DRY_RUN": "true"}, timeout=10)
+
+    def test_upgrade_removes_both_and_reminds(self):
+        self.old_claude()
+        result = self.setup("install", input_text="\n\nall\nn\n")
+        self.assert_removed(result)
+        command = json.loads((self.home / ".claude/settings.json").read_text())["hooks"]["Stop"][0]["hooks"][0]
+        self.assertTrue(command["command"].startswith("python3 "), command)
+        self.assertIn("Task Complete", self.run_stop(command["command"]).stdout)
+
+    def test_install_declining_copilot_keeps_both(self):
+        self.old_claude()
+        self.old_copilot()
+        self.assert_kept(self.setup("install", input_text="\n\nall\nn\n"), self.copilot, "update copilot-hooks")
+
+    def test_update_types_keeps_both_for_the_current_repository_copilot(self):
+        self.old_copilot()
+        self.assert_kept(self.setup("update", "types", input_text="all\n"), self.copilot, "update copilot-hooks")
+
+    def test_copilot_registration_on_a_bash_only_deployment_keeps_global_commands_working(self):
         others = {
             self.home / ".claude/settings.json": {"hooks": {"Stop": [{"hooks": [
-                {"type": "command", "command": f'bash "{shell_hook}" stop "Claude Code"'}]}]}},
+                {"type": "command", "command": self.old("stop", "Claude Code")}]}]}},
             self.home / ".codex/hooks.json": {"hooks": {"Stop": [{"hooks": [
-                {"type": "command", "command": f'bash "{shell_hook}" codex-stop "Codex"'}]}]}},
+                {"type": "command", "command": self.old("codex-stop", "Codex")}]}]}},
             self.home / ".gemini/antigravity-cli/settings.json": {"statusLine": {
-                "type": "command", "command": f'bash "{shell_hook}" antigravity-statusline "Antigravity CLI"'}},
+                "type": "command", "command": self.old("antigravity-statusline", "Antigravity CLI")}},
         }
         for path, data in others.items():
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(data))
+            self.write_json(path, data)
         before = {path: path.read_bytes() for path in others}
         (self.home / ".pi/agent").mkdir(parents=True)
+        self.old_copilot()
 
-        self.setup("update", "copilot-hooks")
+        result = self.setup("update", "copilot-hooks")
         self.assertTrue((self.notify / "hooks/telegram-notify.py").is_file(), "the Python hook was not deployed")
         self.assertEqual(before, {path: path.read_bytes() for path in others})
         self.assertFalse((self.home / ".pi/agent/extensions").exists())
-        copilot = json.loads((self.repo / ".github/hooks/hooks.json").read_text())
-        command = copilot["hooks"]["sessionEnd"][0]["bash"]
-        result = subprocess.run(["sh", "-c", command], input="{}", text=True, capture_output=True,
-                                env={**self.env, "TELEGRAM_DRY_RUN": "true"}, timeout=10)
-        self.assertEqual(0, result.returncode, result.stderr)
-        self.assertIn("Task Complete", result.stdout)
+        self.assert_kept(result, self.home / ".claude/settings.json", "fix-hooks")
+        self.assertIn('previous hook: stop Claude Code', self.run_stop(self.old("stop", "Claude Code")).stdout)
+        command = json.loads(self.copilot.read_text())["hooks"]["sessionEnd"][0]["bash"]
+        self.assertTrue(command.startswith("python3 "), command)
+        copilot = subprocess.run(["sh", "-c", command], input="{}", text=True, capture_output=True,
+                                 env={**self.env, "TELEGRAM_DRY_RUN": "true"}, timeout=10)
+        self.assertEqual(0, copilot.returncode, copilot.stderr)
+        self.assertIn("Task Complete", copilot.stdout)
+
+        self.assert_removed(self.setup("install", input_text="\n\nall\ny\n"))
+
+    def test_copilot_registration_removes_the_last_use(self):
+        self.old_copilot()
+        result = self.setup("update", "copilot-hooks")
+        self.assertTrue(json.loads(self.copilot.read_text())["hooks"]["sessionEnd"][0]["bash"].startswith("python3 "))
+        self.assert_removed(result)
+
+    def test_unreadable_setting_keeps_both_until_fixed(self):
+        claude = self.home / ".claude/settings.json"
+        claude.parent.mkdir(parents=True)
+        claude.write_text("{not json")
+        self.assert_kept(self.setup("install", input_text="\n\nall\nn\n"), claude, "install")
+        claude.unlink()
+        self.assert_removed(self.setup("install", input_text="\n\nall\nn\n"))
 
 
 class UninstallTests(DeployFixture):
     def deploy(self):
+        """A deployment that kept its transition files, as a machine with an old shell-hook command would."""
         self.bash_deployment()
         self.setup("update", "fix-hooks")
-        self.assertTrue((self.notify / "lib").exists(), "an earlier lib/ is left until uninstall")
+        self.transition_files()
 
     def test_uninstall_removes_every_deployed_file_before_clearing_the_flag(self):
         self.deploy()
@@ -128,8 +213,10 @@ class UninstallTests(DeployFixture):
     def test_declined_copilot_removal_keeps_the_whole_deployment_disabled(self):
         self.deploy()
         self.setup("update", "copilot-hooks")
+        deployed = [name for name in DEPLOYED if (self.notify / name).exists()]
+        self.assertIn("hooks/telegram-notify.py", deployed)
         self.setup("uninstall", input_text="y\nn\n")
-        self.assertEqual([], [name for name in DEPLOYED[:-1] if not (self.notify / name).exists()])
+        self.assertEqual(deployed, [name for name in DEPLOYED if (self.notify / name).exists()])
         self.assertIn("TELEGRAM_ENABLED=false", (self.notify / "config").read_text())
         curl = self.root / "fake-bin/curl"
         curl.write_text('#!/bin/sh\necho called >> "$HOME/curl-called"\n')
@@ -137,30 +224,6 @@ class UninstallTests(DeployFixture):
         command = json.loads((self.repo / ".github/hooks/hooks.json").read_text())["hooks"]["sessionEnd"][0]["bash"]
         subprocess.run(["sh", "-c", command], input="{}", text=True, env=env, capture_output=True, timeout=10)
         self.assertFalse((self.home / "curl-called").exists())
-
-
-class ForwarderTests(DeployFixture):
-    def test_shell_hook_forwards_arguments_and_stdin(self):
-        subprocess.run([sys.executable, "-I", "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]);"
-                        "from notify_runtime.deploy import deploy_notify_files; deploy_notify_files()", str(ROOT)],
-                       env=self.env, check=True)
-        hooks = self.notify / "hooks"
-        self.assertIn("# ai-notify-capability: handoff-events",
-                      (hooks / "telegram-notify.sh").read_text().splitlines())
-        runs = {}
-        for name, argv in (("sh", ["bash", str(hooks / "telegram-notify.sh")]),
-                           ("py", [sys.executable, str(hooks / "telegram-notify.py")])):
-            for dry_run in ("true", "false"):
-                runs[name, dry_run] = subprocess.run(
-                    [*argv, "codex-stop", "Codex"], input=json.dumps(CODEX_STOP), text=True, capture_output=True,
-                    env={**self.env, "TELEGRAM_DRY_RUN": dry_run}, timeout=10)
-        for dry_run in ("true", "false"):
-            sh, py = runs["sh", dry_run], runs["py", dry_run]
-            self.assertEqual((py.returncode, py.stdout), (sh.returncode, sh.stdout))
-        output = runs["sh", "true"].stdout
-        self.assertIn("🤖 Codex (gpt-6.1-terra)", output)
-        self.assertIn("codex-project", output)
-        self.assertEqual("{}\n", runs["sh", "false"].stdout)
 
 
 if __name__ == "__main__":
