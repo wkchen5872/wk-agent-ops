@@ -186,7 +186,7 @@ Background and the measurements behind this rule: Issue #25.
 These rules apply to `scripts/handoff/handoff_runtime/`, `scripts/notify/notify_runtime/`, and their tests.
 
 - **Python 3.9 or later.** 3.9.6 is the `python3` that macOS Command Line Tools ships. Use only what 3.9 has:
-  start each module with `from __future__ import annotations`; `dataclasses`, `enum`, `typing.Protocol`,
+  start each file that has type annotations with `from __future__ import annotations`; `dataclasses`, `enum`, `typing.Protocol`,
   `json` and `subprocess` are fine. No `match` (3.10), `tomllib` (3.11), or `X | Y` types evaluated at runtime.
 - **Standard library only.** No `pip install`, no third-party packages.
 - **Run it with `python3 -I -B`.** `-I` keeps the working directory, user site-packages and `PYTHON*` variables
