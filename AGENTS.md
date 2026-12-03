@@ -278,7 +278,7 @@ Issue 寫 `- Refs #N`——PR 說明在資格成立時（完成全部範圍的�
 - 每次寫入前核對完整 host／owner／repo、操作與授權；寫入後依種類確認：Issue 進度留言、PR 的 Changes 與進度回覆只確認回傳的 URL，
   其餘（建立、更新說明、關閉、Review、Closure、批准紀錄、分類不明或同時符合兩級者）完整回讀。委派 agent 回報等級
   `read-back`／`returned-url`，作為後續依據的貼文必須是 `read-back`。commit／push 用本機 Git，認證交給本機工具。預設不限制帳號，
-  明示限制才核對。舊的 `check-identity.sh` 已移除，installer 只刪未修改的舊副本。
+  明示限制才核對。舊的 `check-identity.sh` 已移除，installer 會移除舊副本（不論內容，symlink 例外）。
 - Skill 行為驗收在 drill worktree 用 Agent 實際執行並檢查產出。
   [案例與執行方法](tests/acceptance/README.md) 留在本 repo，驗收結果只記錄於 Work Item 或 GitHub PR。
 
