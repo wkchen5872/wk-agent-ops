@@ -85,7 +85,8 @@ check_failed_create() {
 }
 
 readme_block() {
-  awk -v heading="## $1" '
+  # LC_ALL=C: BSD awk compares strings by locale collation, where en_US.UTF-8 ranks different Chinese headings equal.
+  LC_ALL=C awk -v heading="## $1" '
     $0 == heading { section = 1 }
     section && /^```bash$/ { code = 1; next }
     code && /^```$/ { found = 1; exit }
