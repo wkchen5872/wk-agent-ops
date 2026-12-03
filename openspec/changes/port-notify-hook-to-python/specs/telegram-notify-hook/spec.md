@@ -10,6 +10,54 @@
 
 ## MODIFIED Requirements
 
+### Requirement: Idempotent hook 註冊
+Setup SHALL register hooks idempotently for Claude Code and detected Codex
+and Antigravity, and install the owned Pi extension when detected. Install,
+repair, and uninstall SHALL remove only owned legacy Gemini entries and
+SHALL NOT register new ones. Copilot registration SHALL remain repository-local
+and opt-in. Repair SHALL rebuild existing owned Copilot hooks and preserve
+files that contain only third-party hooks.
+
+#### Scenario: 首次註冊 Claude Code hook
+- **WHEN** registration runs and the owned Claude hooks are absent
+- **THEN** one `Stop` and one `Notification` command are added without changing unrelated settings
+
+#### Scenario: 重複註冊 Claude Code hook
+- **WHEN** registration runs twice for the same deployed hook
+- **THEN** the owned Claude entries are not duplicated
+
+#### Scenario: Gemini CLI 不再註冊
+- **WHEN** setup runs on a machine containing the Gemini CLI binary or legacy settings file
+- **THEN** no Gemini `AfterAgent` or `Notification` hook is added
+
+#### Scenario: 清除舊 Gemini hook
+- **WHEN** setup, repair, or uninstall finds notification-owned commands in legacy `~/.gemini/settings.json`
+- **THEN** those owned commands are removed while unrelated Gemini settings and hooks remain unchanged
+
+#### Scenario: unregister_hook 清除全域 hooks
+- **WHEN** global notification hooks are unregistered
+- **THEN** owned Claude, Codex, Antigravity, and legacy Gemini entries are removed from every settings file not reported as skipped, and the owned Pi extension file is removed, without changing unrelated entries
+
+#### Scenario: 首次註冊 Copilot CLI hook
+- **WHEN** Copilot registration runs and `.github/hooks/hooks.json` does not exist
+- **THEN** a version 1 file is created with one `sessionEnd` and one `userPromptSubmitted` command
+
+#### Scenario: 重複註冊 Copilot CLI hook
+- **WHEN** Copilot registration runs twice
+- **THEN** neither owned command is duplicated
+
+#### Scenario: unregister_hook_copilot 清除
+- **WHEN** Copilot hooks are unregistered
+- **THEN** owned commands are removed while unrelated repository hooks remain unchanged
+
+#### Scenario: 偵測到 Pi 時安裝 extension
+- **WHEN** registration runs on a machine where the `pi` command or Pi agent directory exists
+- **THEN** the notification-owned Pi extension is installed once in Pi's global extension directory
+
+#### Scenario: Registered commands keep their form
+- **WHEN** registration writes a hook command for any host, now or on a later run
+- **THEN** the command is `python3 "<deployed telegram-notify.py>" <event> "<host name>"`
+
 ### Requirement: 通知標題帶入 session 識別
 The notification hook SHALL 在 Task Complete 與 Action Required 的標題行帶入 session 識別。Session 識別來源依序為：stdin JSON `.session_id`、stdin JSON `.sessionId`、env var `GITHUB_COPILOT_SESSION_ID` 前 8 字元。若為 UUID 格式（含 `-`），顯示前 8 字元加 `#` 前綴；否則直接顯示。無 session 資訊時標題不附加括號。
 
@@ -31,33 +79,6 @@ The notification hook SHALL 在 Task Complete 與 Action Required 的標題行�
 
 ## ADDED Requirements
 
-### Requirement: The hook runs on Python 3.9 or later
-The deployed notification hook SHALL run on Python 3.9 or later using only its standard library. On an older interpreter it SHALL send nothing, identify the event as the hook does (the first argument, else the payload's `hook_event_name`, ignoring case), print the neutral control response the host expects for it, and exit 0.
-
-#### Scenario: Interpreter too old for a Codex event
-- **WHEN** the hook is started with an interpreter older than Python 3.9 for `codex-stop`
-- **THEN** it prints `{}`, sends nothing, and exits 0
-
-#### Scenario: Interpreter too old for an Antigravity stop
-- **WHEN** the hook is started with an interpreter older than Python 3.9 for `antigravity-stop`
-- **THEN** it prints `{"decision":"stop"}`, sends nothing, and exits 0
-
-#### Scenario: Interpreter too old for the Antigravity status line
-- **WHEN** the hook is started with an interpreter older than Python 3.9 for `antigravity-statusline` with a payload whose `agent_state` is `running`
-- **THEN** it prints `running` and exits 0
-
-#### Scenario: Empty or false agent state
-- **WHEN** the hook is started with an interpreter older than Python 3.9 for `antigravity-statusline` with `agent_state` set to `""` or `false`
-- **THEN** it prints `antigravity` and exits 0
-
-#### Scenario: Event named only in the payload
-- **WHEN** the hook is started with an interpreter older than Python 3.9, no arguments, and the payload `{"hook_event_name":"Antigravity-StatusLine"}`
-- **THEN** it prints `antigravity` and exits 0
-
-#### Scenario: Payload that is not JSON
-- **WHEN** the hook is started with an interpreter older than Python 3.9 for `codex-stop` and a payload that is not JSON
-- **THEN** it prints `{}` and exits 0
-
 ### Requirement: The hook does not require jq
 The notification hook SHALL classify events, read the Claude Code session record, take the model name, and start the Codex wait checker without the `jq` command, with the same results as when `jq` is installed.
 
@@ -73,46 +94,42 @@ The notification hook SHALL classify events, read the Claude Code session record
 - **WHEN** a Codex PermissionRequest arrives with no `jq` on `PATH` and the authorization category enabled
 - **THEN** the Codex wait checker is started as it is with `jq` installed
 
-### Requirement: Hook commands invoke the Python hook
-Registration SHALL write each owned host command as `python3 "<deployed telegram-notify.py>" <event> "<host name>"`. Ordinary registration SHALL rewrite an owned entry in the previous form `bash "<deployed telegram-notify.sh>" <event> …` in place, keeping its other fields and position, and remove any other owned entry of the same event, so each owned event of a file not skipped has one entry. Repair, status, and unregistration SHALL treat both forms as owned.
-
-#### Scenario: Fresh registration
-- **WHEN** registration runs on a machine with no owned entries
-- **THEN** every owned command uses `python3` and `telegram-notify.py`
+### Requirement: Previous hook commands are upgraded
+Ordinary registration SHALL rewrite an owned entry in the previous form `bash "<deployed telegram-notify.sh>" <event> …` in place to the Python form, keeping its position and other fields, and filling a blank Codex name as registration already does. Repair, status, and unregistration SHALL treat both forms as owned.
 
 #### Scenario: Install keeps a custom Codex name
 - **WHEN** install runs where `~/.codex/hooks.json` holds an owned `bash … telegram-notify.sh codex-stop "Codex"` handler named `我的完成提醒`
 - **THEN** the handler's command becomes `python3 "<hooks>/telegram-notify.py" codex-stop "Codex"`, its name stays `我的完成提醒`, and no second codex-stop handler exists
 
-#### Scenario: Repair resets names in both forms
+#### Scenario: Install fills a blank Codex name
+- **WHEN** install runs where the owned previous-form codex-stop handler has an empty `statusMessage`
+- **THEN** the handler is rewritten in place to the `python3` form with its default name
+
+#### Scenario: Repair resets names
 - **WHEN** fix-hooks runs where `~/.codex/hooks.json` holds the same owned handler in the previous form with a custom name
 - **THEN** the codex-stop event has one handler, in the `python3` form, with its default name
-
-#### Scenario: Old and new forms of the same event
-- **WHEN** install runs where the Codex `Stop` list holds a previous-form handler named `我的完成提醒` and a new-form handler with the default name
-- **THEN** one codex-stop handler remains, in the new form, named `我的完成提醒`, at the previous-form handler's position
-
-### Requirement: New-form commands are written only when the Python hook runs
-Every operation that would write a new-form command SHALL first confirm that the deployed Python hook runs; otherwise it SHALL write nothing and report it.
-
-#### Scenario: Copilot registration before the Python hook is deployed
-- **WHEN** `update copilot-hooks` runs on a machine that still has only the previous Bash deployment
-- **THEN** `.github/hooks/hooks.json` is unchanged and the output says the Python hook must be installed first
-
-#### Scenario: Status recognizes the new form
-- **WHEN** status runs where every host holds `python3` form entries
-- **THEN** each host is reported as registered
 
 #### Scenario: Upgrade of the Antigravity status line
 - **WHEN** install runs where the Antigravity status-line command is the previous owned `bash` form
 - **THEN** it is replaced with the `python3` form
 
-#### Scenario: Uninstall removes either form
-- **WHEN** uninstall runs where one host holds a `bash` form entry and another a `python3` form entry
-- **THEN** both owned entries are removed
+#### Scenario: Status and uninstall recognize both forms
+- **WHEN** status or uninstall runs where one host holds a `bash` form entry and another a `python3` form entry
+- **THEN** status reports both hosts as registered, and uninstall removes both owned entries
+
+### Requirement: Host commands are rewritten only after the Python hook runs
+Setup, repair, and standalone Copilot registration SHALL deploy the Python hook and confirm that it runs before replacing `telegram-notify.sh` with the forwarder or writing host commands. If the check fails, they SHALL report the failure and stop.
+
+#### Scenario: Copilot registration on a Bash-only deployment
+- **WHEN** `update copilot-hooks` runs on a machine that still has only the previous Bash deployment
+- **THEN** the Python hook is deployed first and the written Copilot commands run it
+
+#### Scenario: Self-check fails
+- **WHEN** the deployed Python hook cannot import its package during install
+- **THEN** install reports the failure, `telegram-notify.sh` is not replaced, and host commands are not rewritten
 
 ### Requirement: The shell hook forwards to the Python hook
-While the transition lasts, the deployed `telegram-notify.sh` SHALL keep the line `# ai-notify-capability: handoff-events` and pass its arguments and standard input to `telegram-notify.py`, returning its output. When `python3` cannot be found it SHALL exit 0 without output.
+While the transition lasts, the deployed `telegram-notify.sh` SHALL keep the line `# ai-notify-capability: handoff-events` and pass its arguments and standard input to `telegram-notify.py`, returning its output.
 
 #### Scenario: Handoff runtime calls the shell hook
 - **WHEN** a handoff event is sent to `bash ~/.config/ai-notify/hooks/telegram-notify.sh handoff`
@@ -121,40 +138,3 @@ While the transition lasts, the deployed `telegram-notify.sh` SHALL keep the lin
 #### Scenario: Capability marker kept
 - **WHEN** the handoff runtime reads the deployed `telegram-notify.sh`
 - **THEN** it finds the handoff-events capability marker
-
-### Requirement: The deployment switches to the Python hook only after it works
-Setup and repair SHALL build each Python hook release in a new directory, confirm it runs, then make it the one in use in a single step; only then SHALL they install the forwarder, rewrite host commands, install the Pi extension, or remove previous files. If building or the confirmation fails, every file that hosts, the Codex checker, or the handoff runtime call SHALL keep working as before, and the failure SHALL be reported.
-
-#### Scenario: First upgrade fails while building
-- **WHEN** copying the release or its self-check fails during the first install of the Python hook
-- **THEN** `telegram-notify.sh`, `codex-wait.py`, `events.tsv`, the built-in templates, and `~/.config/ai-notify/lib/` keep their previous content, host commands keep the `bash` form, a Codex Stop through the previous command still produces its notification, and a Codex PermissionRequest still starts the checker
-
-#### Scenario: Rerun fails while building
-- **WHEN** a later install fails while building a new release
-- **THEN** the release in use is unchanged and both command forms still run it
-
-#### Scenario: A host file is skipped
-- **WHEN** the Python hook deploys correctly but a host settings file is skipped
-- **THEN** that host's `bash` form command still reaches the Python hook through the forwarder
-
-### Requirement: Uninstall keeps the whole Python hook while an owned entry remains
-When uninstall keeps the deployed hook because an owned entry may remain, it SHALL keep `telegram-notify.py`, its package, the forwarder, `events.tsv`, and the built-in templates, so an entry in either form still runs.
-
-#### Scenario: Copilot removal declined
-- **WHEN** uninstall runs and the user declines removal of `python3` form Copilot entries
-- **THEN** `telegram-notify.py`, its package, and the forwarder remain
-
-### Requirement: Pending authorization waits survive the upgrade
-The hook SHALL read and write the delayed-authorization state files in the same format and with the same lock as before, so a wait recorded by the previous hook is notified, absorbed, or cleared by the new one under the same rules.
-
-#### Scenario: Wait recorded before the upgrade
-- **WHEN** the previous hook recorded an unnotified wait for a Claude Code session and, after the upgrade, the turn's Stop arrives
-- **THEN** the new hook clears that wait
-
-#### Scenario: Previous worker expires after the upgrade
-- **WHEN** the previous hook started a delayed check with the built-in templates and it expires after the upgrade has switched to the Python hook
-- **THEN** exactly one authorization notification is sent for that wait
-
-#### Scenario: Repeated signal after the upgrade
-- **WHEN** the previous hook recorded a wait without a request identifier and a start signal for the same session arrives after the upgrade
-- **THEN** the new hook treats it as the same wait and sends nothing new
