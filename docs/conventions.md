@@ -192,7 +192,7 @@ These rules apply to `scripts/handoff/handoff_runtime/`, `scripts/notify/notify_
 - **Run it with `python3 -I -B`.** `-I` keeps the working directory, user site-packages and `PYTHON*` variables
   out of imports; `-B` writes no `__pycache__`. The caller puts the runtime directory on `sys.path` itself.
   The handoff `unit` section and notify Python tests run the same way; `bash tests/test_notify.sh` runs the notify
-  suite and then `scripts/notify/telegram/test.sh`, which keeps the groups not yet moved to Python. The user-facing
+  suite in `scripts/notify/tests/`. The user-facing
   `scripts/notify/telegram/setup.py` entrypoint checks the Python version before importing its package,
   disables bytecode writes, and accepts `python3 .../setup.py` directly.
 - **Use the package's error type.** Notify uses `NotifyError` with messages handled at `setup.py`'s CLI boundary.

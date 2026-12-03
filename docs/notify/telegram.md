@@ -16,7 +16,7 @@ generated: { by: Codex/GPT-6, at: "2026-12-03T22:52:26+08:00" }
 
 ## 1. 快速安裝
 
-在此 repo 根目錄操作。準備 Python 3.9 以上、Bash（讀取本機設定）與 curl（呼叫 Telegram API）。宿主以 `PATH` 中的 `python3` 執行 hook。完整離線測試另需要 jq，見 [執行測試](#執行測試)。
+在此 repo 根目錄操作。準備 Python 3.9 以上、Bash（讀取本機設定）與 curl（呼叫 Telegram API）。宿主以 `PATH` 中的 `python3` 執行 hook。完整離線測試的需求見 [執行測試](#執行測試)。
 
 ### 方式 A：在 Claude Code 內執行（推薦）
 
@@ -156,7 +156,7 @@ python3 scripts/notify/telegram/setup.py update copilot-hooks # 補充註冊專�
 
 ### 執行測試
 
-從 repo 根目錄執行。完整離線套件與 `setup.py update` 選單第 7 項都會先跑 Python 測試，再跑仍留在 `telegram/test.sh` 的測試群組。Bash 測試需要 jq，Pi Extension 測試另需要支援 TypeScript type stripping 的 Node，詳見 [維護者指南](../../scripts/notify/README.md#測試你的-hook)。
+從 repo 根目錄執行。完整離線套件與 `setup.py update` 選單第 7 項都執行 `scripts/notify/tests/` 的 Python 測試。其中 `test_jsonfile.py` 需要 jq，Pi Extension 測試需要支援 TypeScript type stripping 的 Node（沒有時標為 skip），詳見 [維護者指南](../../scripts/notify/README.md#測試你的-hook)。
 
 ```bash
 # 完整離線套件（不連線 Telegram）

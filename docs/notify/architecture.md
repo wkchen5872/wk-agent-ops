@@ -53,8 +53,8 @@ scripts/notify/
 ├── notify_runtime/    # Python 安裝流程、宿主註冊、備份與部署，以及 hook 本體與 Codex 檢查器
 ├── codex/             # wait.py（檢查器入口）, requirements.txt
 ├── pi/                # ai-notify.ts（Pi 全域 Extension 原始碼）
-├── telegram/          # setup.py, hook.py（hook 入口）, test.sh, events.tsv, templates/*.md
-├── tests/             # Python 測試套件（tests/test_notify.sh 與 test.sh 一起執行）
+├── telegram/          # setup.py, hook.py（hook 入口）, events.tsv, templates/*.md
+├── tests/             # Python 測試套件（由 tests/test_notify.sh 執行）
 └── README.md          # 維護者 Provider 擴充指南
 
 # 本機部署狀態（由 setup.py install / update 建立）
