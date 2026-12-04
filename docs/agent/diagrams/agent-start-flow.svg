@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1574" viewBox="0 0 1200 1574" role="img" aria-labelledby="title desc">
+<title id="title">agent-start 執行流程：從輸入到 agent 啟動</title>
+<desc id="desc">五個階段由上而下。第一階段讀取輸入，包含選填的 prompt 與 host。第二階段決定 agent、model、effort，順序是命令列、設定檔、內建預設，同時先決定開在哪裡；未知 agent、缺 model、未知 host 會停止；會經由 Xirp 開啟但沒有 prompt、agent 是 agy 或 repo 不是 Xirp project 也會停止，這些都發生在動 Git 之前。第三階段只在有給 branch 時執行：有同名本機 branch 就用它；feature、fix、session 前綴加名稱恰好一個存在就用那一個；兩個以上存在就停止並列出；都不存在而名稱含斜線就從目前 HEAD 建立；都不存在而名稱不含斜線就停止。第四階段決定工作目錄：有 branch 沒有 worktree 參數時在目前目錄 git switch；有 branch 加 worktree 參數時用 repo 名稱加短名或指定目錄，不存在就 worktree add，已在該 branch 就沿用；只有 worktree 等於目錄而沒有 branch 時，既有 worktree 直接用，不存在就以 detached 建立；兩者都沒有時用目前目錄且不執行 Git 寫入。路徑被占用、branch 在別的 worktree 或 Git 拒絕時停止。第五階段啟動，由上往下第一個符合的就是結果：有給 host 就由該 host 另開；有互動式終端機就原地換成 agent，包含 host 自己的終端機分頁；沒有終端機而有 HC_TERMINAL_ID 時 Herdr app 開新分頁；HERDR_ENV 等於 1 且有 HERDR_PANE_ID 時 herdr 開新分頁；有 CHIRP_SESSION_ID 時 Xirp 開新 session 並以 prompt 為第一則訊息；三個變數都沒有時印出指令並以失敗結束。</desc>
+<defs>
+<marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0 0 L14 7 L0 14 Z" fill="#647a94"/></marker>
+</defs>
+<rect width="1200" height="1574" fill="#f5f7fb"/>
+<g font-family="PingFang TC, Noto Sans CJK TC, sans-serif">
+<text x="40" y="70" font-size="34" fill="#19344c" font-weight="700">agent-start 執行流程：從輸入到 agent 啟動</text>
+<text x="40" y="108" font-size="19" fill="#42556d">所有檢查都在啟動之前完成。任何一步停止，agent 都不會被啟動。</text>
+<rect x="1022" y="40" width="138" height="42" rx="21" fill="#e3ecf7"/>
+<text x="1091" y="68" font-size="19" fill="#1d4f8a" font-weight="600" text-anchor="middle">目標設計</text>
+<rect x="40" y="140" width="1120" height="84" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
+<text x="60" y="174" font-size="20" fill="#19344c" font-weight="700">1　輸入</text>
+<text x="60" y="204" font-size="15" fill="#19344c" font-family="SF Mono, Menlo, monospace">agent-start [branch] --agent A [--model M] [--effort E] [--worktree[=DIR]] [--prompt P] [--host H]</text>
+<line x1="600" y1="224" x2="600" y2="258" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="40" y="260" width="1120" height="206" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
+<text x="60" y="294" font-size="20" fill="#19344c" font-weight="700">2　決定 agent、model、effort 與開在哪裡</text>
+<text x="60" y="326" font-size="15" fill="#42556d">每個值的來源順序：命令列 → 設定檔 ~/.config/wk-workflow/agent-start.json → 內建預設</text>
+<text x="60" y="352" font-size="15" fill="#42556d">內建：effort medium · claude opus · codex gpt-6.2-sol · agy gemini-4-hydrogen-&lt;effort&gt; · pi 無</text>
+<text x="60" y="378" font-size="15" fill="#42556d">開在哪裡在這裡就先決定（規則見第 5 階段），所以下面兩種停止都發生在動 Git 之前。</text>
+<text x="60" y="410" font-size="15" fill="#9a3412" font-weight="600">停止：agent 不是 claude、codex、pi、agy，或 model 沒有任何來源，或 --host 不是三個 host 之一</text>
+<text x="60" y="440" font-size="15" fill="#9a3412" font-weight="600">停止：會經由 Xirp 開啟，但沒有 --prompt、agent 是 agy，或 repo 不是 Xirp project</text>
+<line x1="600" y1="466" x2="600" y2="500" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="40" y="502" width="1120" height="256" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
+<text x="60" y="536" font-size="20" fill="#19344c" font-weight="700">3　解析 branch（有給 branch 才做，只看本機 branch）</text>
+<text x="70" y="570" font-size="14" fill="#5f7186" font-weight="600">情況</text>
+<text x="640" y="570" font-size="14" fill="#5f7186" font-weight="600">結果</text>
+<line x1="60" y1="580" x2="1140" y2="580" stroke="#cdd8e4" stroke-width="1.5"/>
+<text x="70" y="608" font-size="15" fill="#19344c">有同名的 branch</text>
+<text x="640" y="608" font-size="15" fill="#1f7a4d" font-weight="600">用它</text>
+<text x="70" y="640" font-size="15" fill="#19344c">feature/、fix/、session/ 加名稱，恰好一個存在</text>
+<text x="640" y="640" font-size="15" fill="#1f7a4d" font-weight="600">用那一個</text>
+<text x="70" y="672" font-size="15" fill="#19344c">上面三個有兩個以上存在</text>
+<text x="640" y="672" font-size="15" fill="#9a3412" font-weight="600">停止：列出符合的名稱，不代選</text>
+<text x="70" y="704" font-size="15" fill="#19344c">都不存在，名稱含 /（例如 fix/new1）</text>
+<text x="640" y="704" font-size="15" fill="#1f7a4d" font-weight="600">從目前 HEAD 建立</text>
+<text x="70" y="736" font-size="15" fill="#19344c">都不存在，名稱不含 /（例如 new1）</text>
+<text x="640" y="736" font-size="15" fill="#9a3412" font-weight="600">停止：不猜前綴，不建立</text>
+<line x1="600" y1="758" x2="600" y2="792" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="40" y="794" width="1120" height="258" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
+<text x="60" y="828" font-size="20" fill="#19344c" font-weight="700">4　決定工作目錄並準備 Git</text>
+<text x="70" y="862" font-size="14" fill="#5f7186" font-weight="600">你給了什麼</text>
+<text x="380" y="862" font-size="14" fill="#5f7186" font-weight="600">工作目錄</text>
+<text x="700" y="862" font-size="14" fill="#5f7186" font-weight="600">Git 動作</text>
+<line x1="60" y1="872" x2="1140" y2="872" stroke="#cdd8e4" stroke-width="1.5"/>
+<text x="70" y="900" font-size="15" fill="#19344c">branch，沒有 --worktree</text>
+<text x="380" y="900" font-size="15" fill="#19344c">目前目錄</text>
+<text x="700" y="900" font-size="15" fill="#19344c">git switch；已在該 branch 就不動</text>
+<text x="70" y="932" font-size="15" fill="#19344c">branch 加 --worktree</text>
+<text x="380" y="932" font-size="15" fill="#19344c">&lt;repo&gt;-&lt;短名&gt;，或指定的 DIR</text>
+<text x="700" y="932" font-size="15" fill="#19344c">不存在：worktree add；已在該 branch：沿用</text>
+<text x="70" y="964" font-size="15" fill="#19344c">--worktree=DIR，沒有 branch</text>
+<text x="380" y="964" font-size="15" fill="#19344c">DIR</text>
+<text x="700" y="964" font-size="15" fill="#19344c">既有 worktree：直接用；不存在：detached 建立</text>
+<text x="70" y="996" font-size="15" fill="#19344c">兩者都沒有，或不在 repo 內</text>
+<text x="380" y="996" font-size="15" fill="#19344c">目前目錄</text>
+<text x="700" y="996" font-size="15" fill="#19344c">不執行任何 Git 寫入</text>
+<text x="70" y="1030" font-size="15" fill="#9a3412" font-weight="600">停止：路徑已被占用、branch 已在別的 worktree、Git 拒絕切換</text>
+<line x1="600" y1="1052" x2="600" y2="1086" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="40" y="1088" width="1120" height="288" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
+<text x="60" y="1122" font-size="20" fill="#19344c" font-weight="700">5　啟動 agent（由上往下，第一個符合的就是結果）</text>
+<text x="70" y="1156" font-size="14" fill="#5f7186" font-weight="600">情況</text>
+<text x="640" y="1156" font-size="14" fill="#5f7186" font-weight="600">結果</text>
+<line x1="60" y1="1166" x2="1140" y2="1166" stroke="#cdd8e4" stroke-width="1.5"/>
+<text x="70" y="1194" font-size="15" fill="#19344c">有給 --host</text>
+<text x="640" y="1194" font-size="15" fill="#1f7a4d" font-weight="600">由指定的 host 另開</text>
+<text x="70" y="1226" font-size="15" fill="#19344c">有互動式終端機（包含 host 自己的終端機分頁）</text>
+<text x="640" y="1226" font-size="15" fill="#1f7a4d" font-weight="600">原地換成 agent，工作目錄是目標目錄</text>
+<text x="70" y="1258" font-size="15" fill="#19344c">沒有終端機，環境變數有 HC_TERMINAL_ID</text>
+<text x="640" y="1258" font-size="15" fill="#1f7a4d" font-weight="600">Herdr app 開新分頁</text>
+<text x="70" y="1290" font-size="15" fill="#19344c">沒有終端機，HERDR_ENV=1 且有 HERDR_PANE_ID</text>
+<text x="640" y="1290" font-size="15" fill="#1f7a4d" font-weight="600">herdr 開新分頁</text>
+<text x="70" y="1322" font-size="15" fill="#19344c">沒有終端機，有 CHIRP_SESSION_ID</text>
+<text x="640" y="1322" font-size="15" fill="#1f7a4d" font-weight="600">Xirp 開新 session，--prompt 是第一則訊息</text>
+<text x="70" y="1354" font-size="15" fill="#19344c">沒有終端機，三個變數都沒有</text>
+<text x="640" y="1354" font-size="15" fill="#9a3412" font-weight="600">停止：印出 cd 與指令列；worktree 保留</text>
+<line x1="600" y1="1376" x2="600" y2="1410" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="40" y="1412" width="1120" height="84" rx="14" fill="#e8f3ec" stroke="#1f7a4d" stroke-width="2"/>
+<text x="60" y="1446" font-size="20" fill="#19344c" font-weight="700">完成</text>
+<text x="60" y="1476" font-size="15" fill="#42556d">agent 在目標目錄執行，model 與 effort 都已明確指定，不受各 CLI 自己儲存的預設值影響。</text>
+<text x="40" y="1538" font-size="14" fill="#5f7186">「沒有終端機」是指在 agent 內用 ! 執行。綠字表示繼續往下，橘字以「停止」開頭表示指令結束且不啟動 agent。</text>
+</g>
+</svg>
