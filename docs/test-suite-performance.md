@@ -9,8 +9,8 @@ sources:
     resource: /tests/run_all.sh
     title: 全體測試平行執行入口
   - id: handoff-lib
-    resource: /tests/handoff/lib.sh
-    title: handoff 測試共用 helper
+    resource: /tests/handoff/handoffcases.py
+    title: 現行 handoff 測試共用工具
   - id: retired-cleanup
     resource: /openspec/changes/archive/2026-12-03-simplify-retired-cleanup/design.md
     title: simplify-retired-cleanup 設計
@@ -31,11 +31,11 @@ sources:
 | --- | --- | --- |
 | 全體測試（逐檔依序執行） | 約 17 分鐘 | — |
 | 全體測試（`bash tests/run_all.sh`） | 沒有這個入口 | 211–251 秒 |
-| `test_agent_handoff.sh` 單獨執行 | 220 秒 | 125 秒 |
+| 當時的 handoff Bash 入口單獨執行 | 220 秒 | 125 秒 |
 | `test_repo_handoff.sh` 單獨執行 | 105 秒，installer 執行 133 次 | 83 秒，installer 執行 81 次 |
 
 日常執行全體測試用 `bash tests/run_all.sh`。同時執行的測試檔數由 `TEST_JOBS` 控制（預設 CPU 數，最多 8）；
-`test_agent_handoff.sh` 內部的同時區段數由 `HANDOFF_TEST_JOBS` 控制，`run_all.sh` 中預設為 4。[^run-all]
+`python3 -I -B tests/handoff/test_all.py` 可單獨執行 handoff suite，平行數由 `HANDOFF_TEST_JOBS` 控制，`run_all.sh` 中預設為 4。[^run-all]
 
 ## 量測環境與方法
 
@@ -56,16 +56,16 @@ sources:
 - 不改用 Homebrew 的 `/opt/homebrew/bin/python3`：它是另一個版本（3.15.2），會改變測試使用的 Python，也綁定特定機器。
 - 測試自行組 PATH 的案例（模擬沒有 python3、缺少某工具）不受影響。
 
-**效果**：`test_agent_handoff.sh` 單獨執行 220 秒 → 125 秒，801 個斷言全過（commit `82819b6`）。
+**效果**：當時的 handoff Bash 入口單獨執行 220 秒 → 125 秒，801 個斷言全過（commit `82819b6`）。
 
 ### P-2：沒有平行執行全體測試的入口
 
-**原因**：只有 `test_agent_handoff.sh` 內部會平行執行區段，其餘測試檔只能逐一執行。
+**原因**：當時只有 handoff Bash 入口會平行執行區段，其餘測試檔只能逐一執行。
 
 **決策**：新增 `tests/run_all.sh`，以 `xargs -P` 平行執行所有 `tests/test_*.sh`，讓已知最慢的檔先開始，最後依檔名印出輸出與每檔耗時；有失敗時 exit 1，找不到測試檔時 exit 2（commit `087d575`）。[^run-all]
 
 - 兩層平行同時開滿時（外層 8 個檔、handoff 內部 8 個區段），尖峰約 15 組，超過 8 核，總時間 271 秒。
-  `run_all.sh` 中把 `HANDOFF_TEST_JOBS` 預設為 4 後降到 211 秒。單獨執行 `test_agent_handoff.sh` 仍維持原本的預設（最多 8）。
+  `run_all.sh` 中把 `HANDOFF_TEST_JOBS` 預設為 4 後降到 211 秒。當時單獨執行 Bash 入口的預設上限為 8。
 
 ### P-3：installer 被反覆執行，主要在測已退役項目的內容比對
 
@@ -94,7 +94,7 @@ sources:
 
 處理完成後，全體測試的總時間取決於最慢的單一檔：
 
-- `test_agent_handoff.sh`（平行執行時 211–251 秒）。其中 `pi` 區段最慢；每個案例都重建 git repo 與 loop 設定，並多次啟動 handoff runtime，約 1 秒一個。
+- 當時的 handoff Bash 入口（平行執行時 211–251 秒）。其中 `pi` 區段最慢；每個案例都重建 git repo 與 loop 設定，並多次啟動 handoff runtime，約 1 秒一個。
 - `test_repo_handoff.sh`（單獨 83 秒）與 `test_repo_resolver.sh`（每個案例約 0.3–0.9 秒，共 237 個斷言，沒有單一特別慢的案例）。
 
 handoff 測試中的固定等待（`HANDOFF_CREATE_WAIT=2`、`route.sh` 模擬慢速 git 的 `sleep 5`）尚未量化，也尚未決定是否處理。
@@ -107,7 +107,7 @@ handoff 測試中的固定等待（`HANDOFF_CREATE_WAIT=2`、`route.sh` 模擬�
 | --- | --- | --- | --- | --- | --- | --- |
 | R1 | `b586779` | 逐檔計時，`xargs -P4` | 4 | 預設（8） | 約 6 分鐘；各檔合計 1030 秒 | 全過 |
 | R2 | `b586779` | handoff 各區段計時，`xargs -P4` | 4 | — | 見下方 handoff 表 | 全過 |
-| R3 | `b586779` | `test_agent_handoff.sh` 單獨執行 | — | 預設（8） | 220 秒 | 801 ok |
+| R3 | `b586779` | 當時的 handoff Bash 入口單獨執行 | — | 預設（8） | 220 秒 | 801 ok |
 | R4 | P-1 symlink 版（未採用） | 同 R3 | — | 預設（8） | 134 秒 | 801 ok |
 | R5 | P-1 wrapper 版 | 同 R3 | — | 預設（8） | 125 秒 | 801 ok |
 | R6 | `82819b6` + `run_all.sh` | `bash tests/run_all.sh` | 8 | 8 | 271 秒 | 24 檔全過 |
@@ -115,13 +115,13 @@ handoff 測試中的固定等待（`HANDOFF_CREATE_WAIT=2`、`route.sh` 模擬�
 | R8 | P-3 實作 | `bash tests/run_all.sh` | 8 | 4 | 251 秒 | 25 檔全過 |
 | R9 | `087d575` 對照 P-3 實作 | 各檔單獨依序執行 | 1 | — | 見 P-3 | 全過 |
 
-R8 比 R7 長，是因為未受 P-3 影響的 `test_agent_handoff.sh` 從 211 秒變為 251 秒；同一輪中 `test_repo_handoff.sh` 為 154 秒（R7 為 164 秒）。
+R8 比 R7 長，是因為當時的 handoff Bash 入口未受 P-3 影響，耗時仍從 211 秒變為 251 秒；同一輪中 `test_repo_handoff.sh` 為 154 秒（R7 為 164 秒）。
 
 ### 各測試檔耗時（秒）
 
 | 測試檔 | R1（4 平行） | R6（8／8） | R7（8／4） | R8（8／4） |
 | --- | --- | --- | --- | --- |
-| test_agent_handoff.sh | 337 | 263 | 211 | 251 |
+| 當時的 handoff Bash 入口 | 337 | 263 | 211 | 251 |
 | test_repo_handoff.sh | 217 | 271 | 164 | 154 |
 | test_repo_resolver.sh | 122 | 167 | 81 | 96 |
 | test_change_impl_review.sh | 63 | 117 | 46 | 42 |
@@ -149,6 +149,6 @@ pi 232、herdr 133、route 92、happ 88、finish 76、notify 57、unit 40、star
 install 25、doctor 22、hookinstall 11、kv 5、write 3、skill 0。另單獨執行 `pi.sh`：184 秒；移除 pyenv 後 118 秒。
 
 [^run-all]: [`tests/run_all.sh`](../tests/run_all.sh)
-[^handoff-lib]: [`tests/handoff/lib.sh`](../tests/handoff/lib.sh)，建立 `$tmp` 之後的 python3 wrapper。
+[^handoff-lib]: 當時由 Bash 測試的共用工具建立 wrapper。現行 Python 對應實作在 [`handoffcases.py`](../tests/handoff/handoffcases.py)。
 [^retired-cleanup]: [simplify-retired-cleanup 設計](../openspec/changes/archive/2026-12-03-simplify-retired-cleanup/design.md)
 [^skill-tests]: [專案慣例 §7 Skill Design and Tests](conventions.md#7-skill-design-and-tests)

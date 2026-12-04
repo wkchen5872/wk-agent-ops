@@ -6,7 +6,7 @@ set -u
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Slowest first (measured 2026-12-03), so the longest file never waits for a free slot; the rest follow by name.
-SLOW=(notify/test_all.py test_agent_handoff.sh test_repo_handoff.sh test_repo_resolver.sh test_change_impl_review.sh test_work_items.sh)
+SLOW=(handoff/test_all.py notify/test_all.py test_repo_handoff.sh test_repo_resolver.sh test_change_impl_review.sh test_work_items.sh)
 
 files=(); launch=()
 for f in "$DIR"/test_*.sh "$DIR"/*/test_all.py; do [[ -f "$f" ]] && files+=("${f#"$DIR"/}"); done
@@ -16,7 +16,7 @@ for f in "${files[@]}"; do [[ " ${SLOW[*]} " == *" $f "* ]] || launch+=("$f"); d
 
 jobs="${TEST_JOBS:-}"
 if [[ -z "$jobs" ]]; then jobs="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)"; (( jobs > 8 )) && jobs=8; fi
-# test_agent_handoff.sh runs its own sections in parallel; keep it from taking every CPU from the other files.
+# The handoff suite uses its own workers; leave CPU time for the other test files.
 export HANDOFF_TEST_JOBS="${HANDOFF_TEST_JOBS:-4}"
 logs="$(mktemp -d "${TMPDIR:-/tmp}/wk-run-all.XXXXXX")"; trap 'rm -rf "$logs"' EXIT
 

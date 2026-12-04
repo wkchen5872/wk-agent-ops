@@ -1,0 +1,151 @@
+import subprocess
+import unittest
+
+from handoffcases import SKILL, Sandbox, read
+
+IMPLEMENT = ("--role", "implement", "--status", "done", "--head", "HEAD")
+REVIEW = ("--role", "review", "--status", "done", "--head", "HEAD")
+
+
+class WriteCases(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.box = Sandbox()
+        cls.addClassCleanup(cls.box.close)
+        cls.repo = cls.box.tmp / "write-repo"
+        cls.box.new_repo(cls.repo)
+        cls.head = cls.box.git(cls.repo, "rev-parse", "HEAD")
+        cls.directory = cls.repo / ".agent-handoff/add-export"
+        cls.first = cls.directory / "01-implement.yaml"
+
+    def write(self, directory, *args, change="add-export"):
+        return self.box.run_write(directory, ("--change", change, *args), stderr=subprocess.STDOUT)
+
+    def get(self, path, key):
+        return self.box.run(["bash", "-c", 'source "$1" && kv_get "$2" "$3"', "_",
+                            SKILL / "scripts/kv.sh", path, key], stderr=subprocess.DEVNULL)
+
+    def reject(self, *args):
+        result = self.write(self.repo, *args)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(len([path for path in self.directory.iterdir() if not path.name.startswith(".")]),
+                         self.count, "left a file")
+
+    def test_write_01(self):
+        """writes the first record as 01-implement.yaml"""
+        out = self.write(self.repo, *IMPLEMENT, "--note", "round one")
+        self.assertTrue(out.returncode == 0 and self.first.is_file(), out.stdout)
+
+    def test_write_02(self):
+        """records change, role, status, full head, round and note"""
+        expected = {"change": "add-export", "role": "implement", "status": "done",
+                    "head": self.head, "round": "1", "note": "round one"}
+        self.assertEqual({key: self.get(self.first, key).stdout for key in expected}, expected)
+
+    def test_write_03(self):
+        """implement record has no verdict"""
+        self.assertNotEqual(self.get(self.first, "verdict").returncode, 0)
+
+    def test_write_04(self):
+        """at is ISO 8601 with offset"""
+        self.assertRegex(self.get(self.first, "at").stdout,
+                         r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[+-][0-9]{2}:[0-9]{2}$")
+
+    def test_write_05(self):
+        """record does not show in git status"""
+        self.assertEqual(self.box.git(self.repo, "status", "--porcelain"), "")
+
+    def test_write_06(self):
+        """review record is 02-review.yaml with verdict, report and round 1"""
+        (self.repo / "reports").mkdir()
+        (self.repo / "reports/r01.md").write_text("report\n", encoding="utf-8")
+        with (self.repo / ".git/info/exclude").open("a", encoding="utf-8") as stream:
+            stream.write("/reports/\n")
+        out = self.write(self.repo, *REVIEW, "--verdict", "changes-required", "--report", "reports/r01.md")
+        path = self.directory / "02-review.yaml"
+        self.assertTrue(out.returncode == 0 and path.is_file(), out.stdout)
+        self.assertEqual([self.get(path, key).stdout for key in ("verdict", "report", "round")],
+                         ["changes-required", "reports/r01.md", "1"])
+
+    def test_write_07(self):
+        """next implement record is 03 in round 2 and earlier files are unchanged"""
+        before = read(self.first)
+        self.write(self.repo, *IMPLEMENT)
+        path = self.directory / "03-implement.yaml"
+        self.assertTrue(path.is_file())
+        self.assertEqual(self.get(path, "round").stdout, "2")
+        self.assertEqual(read(self.first), before)
+        type(self).count = len([path for path in self.directory.iterdir() if not path.name.startswith(".")])
+
+    def test_write_08(self):
+        """rejects an unknown verdict"""
+        self.reject(*REVIEW, "--verdict", "approve", "--report", "reports/r01.md")
+
+    def test_write_09(self):
+        """rejects an unknown role"""
+        self.reject("--role", "planner", "--status", "done", "--head", "HEAD")
+
+    def test_write_10(self):
+        """rejects an unknown status"""
+        self.reject("--role", "implement", "--status", "ok", "--head", "HEAD")
+
+    def test_write_11(self):
+        """rejects a head that is not a commit"""
+        self.reject("--role", "implement", "--status", "done", "--head", "deadbeefdeadbeef")
+
+    def test_write_12(self):
+        """rejects a review without a report"""
+        self.reject(*REVIEW, "--verdict", "pass")
+
+    def test_write_13(self):
+        """rejects a report that does not exist"""
+        self.reject(*REVIEW, "--verdict", "pass", "--report", "reports/none.md")
+
+    def test_write_14(self):
+        """rejects a verdict on an implement record"""
+        self.reject(*IMPLEMENT, "--verdict", "pass")
+
+    def test_write_15(self):
+        """rejects a review without a verdict"""
+        self.reject(*REVIEW, "--report", "reports/r01.md")
+
+    def test_write_16(self):
+        """rejects a change id that leaves .agent-handoff/"""
+        self.assertNotEqual(self.write(self.repo, *IMPLEMENT, change="../escape").returncode, 0)
+        self.assertFalse((self.repo / ".agent-handoff/escape").exists())
+        self.assertFalse((self.repo / "escape").exists())
+
+    def test_write_17(self):
+        """sequence continues across the implementer and review worktrees"""
+        wa, wb = self.box.tmp / "seq-a", self.box.tmp / "seq-b"
+        self.box.new_repo(wa)
+        self.box.git(wa, "worktree", "add", "-q", "--detach", wb, "HEAD")
+        loopdir = ".agent-handoff/add-export"
+        for directory in (wa, wb):
+            loop = directory / loopdir / "loop.yaml"
+            loop.parent.mkdir(parents=True)
+            loop.write_text(f"change: add-export\nmax_rounds: 3\nimplementer:\n  worktree: {wa}\n"
+                            f"reviewer:\n  worktree: {wb}\n", encoding="utf-8")
+        self.write(wa, *IMPLEMENT)
+        (wb / "reports").mkdir()
+        (wb / "reports/r.md").write_text("r\n", encoding="utf-8")
+        self.write(wb, *REVIEW, "--verdict", "changes-required", "--report", "reports/r.md")
+        self.write(wa, *IMPLEMENT)
+        for directory, filename in ((wa, "01-implement.yaml"), (wb, "02-review.yaml"), (wa, "03-implement.yaml")):
+            self.assertTrue((directory / loopdir / filename).is_file(), filename)
+
+    def test_write_18(self):
+        """a worktree listed for several roles is counted once"""
+        project = self.box.tmp / "seq-shared"
+        self.box.new_repo(project)
+        loop = project / ".agent-handoff/add-export/loop.yaml"
+        loop.parent.mkdir(parents=True)
+        (project / "r").mkdir()
+        (project / "r/x.md").write_text("r\n", encoding="utf-8")
+        with (project / ".git/info/exclude").open("a", encoding="utf-8") as stream:
+            stream.write("/r/\n")
+        loop.write_text(f"change: add-export\nimplementer:\n  worktree: {project}\nreviewer:\n  worktree: {project}\n",
+                        encoding="utf-8")
+        self.write(project, *IMPLEMENT)
+        self.write(project, *REVIEW, "--verdict", "pass", "--report", "r/x.md")
+        self.assertEqual(self.get(loop.with_name("02-review.yaml"), "round").stdout, "1")

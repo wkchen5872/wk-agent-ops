@@ -7,7 +7,7 @@ set -u
 cmd="$(basename "$0")"; cmd="${cmd#handoff-}"
 here="$(cd "$(dirname "$0")" && pwd)"
 if [[ -d "$here/handoff_runtime" ]]; then rt="$here"; else rt="$HOME/.config/wk-workflow/handoff"; fi
-# tests/handoff/unit/test_cli.py reads this line to start the runtime the same way.
+# tests/handoff/test_cli.py reads this line to start the runtime the same way.
 BOOT='import sys; sys.path.insert(0, sys.argv[1]); from handoff_runtime.cli import main; sys.exit(main(sys.argv[2:]))'
 
 # python_problem: why python3 cannot run the runtime; prints nothing when it can.
