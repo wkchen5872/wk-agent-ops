@@ -60,7 +60,7 @@
 
 ## 9. 移除 Bash 測試與更新周邊
 
-- [ ] 9.1 依 design D6 刪除 `tests/test_agent_handoff.sh`、`tests/handoff/*.sh`、`tests/handoff/unit/`；更新 `tests/run_all.sh` 的 `SLOW` 與註解、`tests/run_handoff_linux.sh` 的指令與計數。測試要求：`bash tests/run_all.sh` exit 0，摘要含 `ok ... handoff/test_all.py`；有 docker 時 `bash tests/run_handoff_linux.sh` exit 0，沒有時記錄未執行。
+- [x] 9.1 依 design D6 刪除 `tests/test_agent_handoff.sh`、`tests/handoff/*.sh`、`tests/handoff/unit/`；更新 `tests/run_all.sh` 的 `SLOW` 與註解、`tests/run_handoff_linux.sh` 的指令與計數。測試要求：`bash tests/run_all.sh` exit 0，摘要含 `ok ... handoff/test_all.py`；有 docker 時 `bash tests/run_handoff_linux.sh` exit 0，沒有時記錄未執行。
 - [ ] 9.2 更新文件：`AGENTS.md`（相關文件中的 handoff 測試說明）、`docs/architecture.md`、`docs/conventions.md`（§8 的 handoff 測試執行方式）、`scripts/handoff/README.md`、`docs/test-suite-performance.md`（只改連結與現行指令）。測試要求：`git grep -n "test_agent_handoff\|tests/handoff/lib.sh\|handoff/unit/" -- ':!openspec/changes'` 無結果；文件中的新指令照寫可執行。
 
 ## 10. 整體驗證

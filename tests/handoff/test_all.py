@@ -13,7 +13,9 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SLOW = ("test_pi_cases", "test_herdr_cases", "test_design_cases", "test_finish_cases", "test_happ_cases",
+# Start the longest sections first, based on the section runs during migration.
+SLOW = ("test_pi_cases", "test_herdr_cases", "test_happ_cases", "test_notify_cases",
+        "test_design_cases", "test_finish_cases", "test_route_cases",
         "test_role", "test_finish", "test_route_cmd", "test_start")
 CHILD = ("import sys, unittest; sys.path.insert(0, sys.argv[1]); "
          "result = unittest.main(module=None, argv=['test_all.py', '-v', sys.argv[2]], exit=False).result; "

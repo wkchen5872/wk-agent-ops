@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Run the handoff test suite (tests/test_agent_handoff.sh all) in a debian:trixie-slim container, as an ordinary
-# user "dev" with a copy of this checkout in its home. Prints the number of ok and FAIL lines; exits with the
+# Run the handoff test suite (tests/handoff/test_all.py) in a debian:trixie-slim container, as an ordinary
+# user "dev" with a copy of this checkout in its home. Prints the number of passing and failing units; exits with the
 # suite's exit code. Requires docker.
 set -uo pipefail
 
@@ -15,8 +15,8 @@ useradd -m dev
 rsync -a --exclude .git /src/ /home/dev/repo/
 chown -R dev:dev /home/dev/repo
 cd /home/dev/repo
-su dev -c 'bash tests/test_agent_handoff.sh all'
+su dev -c 'python3 -I -B tests/handoff/test_all.py'
 SH
 rc="${PIPESTATUS[0]}"
-printf 'linux: ok %s, FAIL %s, exit %s\n' "$(grep -c '^  ok ' "$log")" "$(grep -c '^  FAIL ' "$log")" "$rc"
+printf 'linux: ok %s, FAIL %s, exit %s\n' "$(grep -Ec '^  ok +[0-9]+[.][0-9]+s  ' "$log")" "$(grep -Ec '^  FAIL +[0-9]+[.][0-9]+s  ' "$log")" "$rc"
 exit "$rc"
