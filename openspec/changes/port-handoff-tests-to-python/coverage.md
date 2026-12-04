@@ -544,49 +544,49 @@
 
 | 序號 | 原描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 01 | an unfinished loop is refused and the newest record named | | |
-| 02 | a worktree with uncommitted changes stops cleanup and is named | | |
-| 03 | without --yes it lists the sessions and worktrees and changes nothing | | |
-| 04 | the preview names the Work Items it will archive | | |
-| 05 | records and review reports are archived in the main worktree | | |
-| 06 | a Work Item in a removed worktree is archived with its files | | |
-| 07 | each loop session is deleted once | | |
-| 08 | loop worktrees are removed and the feature branch is kept | | |
-| 09 | the archive stays out of Git | | |
-| 10 | an implementer in the main worktree keeps the main worktree | | |
-| 11 | a Work Item in the kept main worktree stays in place | | |
-| 12 | --abandon without --yes lists the plan for an unfinished loop and changes nothing | | |
-| 13 | --abandon still refuses a worktree with uncommitted changes | | |
-| 14 | --abandon --yes archives, deletes the sessions and worktrees, and keeps the branch | | |
-| 15 | rerun-records: a refused worktree removal fails cleanup and leaves the worktree and its symlink | | |
-| 16 | rerun-records: the rerun completes, removes the worktree and keeps the branch | | |
-| 17 | rerun-records: the symlink stays a symlink with its target in the archive | | |
-| 18 | rerun-work-item: a refused worktree removal fails cleanup and leaves the worktree and its symlink | | |
-| 19 | rerun-work-item: the rerun completes, removes the worktree and keeps the branch | | |
-| 20 | rerun-work-item: the symlink stays a symlink with its target in the archive | | |
-| 21 | relink-records: the failed run archived the file | | |
-| 22 | relink-records: the rerun completes, removes the worktree and keeps the branch | | |
-| 23 | relink-records: the archive holds the symlink with its target | | |
-| 24 | relink-work-item: the failed run archived the file | | |
-| 25 | relink-work-item: the rerun completes, removes the worktree and keeps the branch | | |
-| 26 | relink-work-item: the archive holds the symlink with its target | | |
-| 27 | unlink-records: the failed run archived the symlink | | |
-| 28 | unlink-records: the rerun completes, removes the worktree and keeps the branch | | |
-| 29 | unlink-records: the archive holds a regular file with the new content | | |
-| 30 | unlink-records: the former link target in the archive is untouched | | |
-| 31 | unlink-work-item: the failed run archived the symlink | | |
-| 32 | unlink-work-item: the rerun completes, removes the worktree and keeps the branch | | |
-| 33 | unlink-work-item: the archive holds a regular file with the new content | | |
-| 34 | unlink-work-item: the former link target in the archive is untouched | | |
-| 35 | dirlink-records: the failed run archived the directory and its symlink | | |
-| 36 | dirlink-records: the rerun is refused, naming the archive failure, and keeps the worktree and branch | | |
-| 37 | dirlink-records: the archive is unchanged and the link target was not written through | | |
-| 38 | dirlink-work-item: the failed run archived the directory and its symlink | | |
-| 39 | dirlink-work-item: the rerun is refused, naming the archive failure, and keeps the worktree and branch | | |
-| 40 | dirlink-work-item: the archive is unchanged and the link target was not written through | | |
-| 41 | rootlink: the failed run archived a symlink where the Work Item's archive will go | | |
-| 42 | rootlink: the rerun is refused and keeps the worktree | | |
-| 43 | rootlink: the archived directory the symlink points to is unchanged | | |
+| 01 | an unfinished loop is refused and the newest record named | test_cleanup_cases.CleanupCases.test_cleanup_01 |  |
+| 02 | a worktree with uncommitted changes stops cleanup and is named | test_cleanup_cases.CleanupCases.test_cleanup_02 | 動態 BRE $B → 呼叫 grep() 時傳入 review worktree 的完整路徑。 |
+| 03 | without --yes it lists the sessions and worktrees and changes nothing | test_cleanup_cases.CleanupCases.test_cleanup_03 | 動態 BRE $A、$B、$F → 分別以原路徑餵給 grep()，並保留三個 session 和 --yes。 |
+| 04 | the preview names the Work Items it will archive | test_cleanup_cases.CleanupCases.test_cleanup_04 | 動態/路徑 BRE work-items/WI-20261119-x → 使用相同 Work Item 相對路徑匹配，另確認檔案存在。 |
+| 05 | records and review reports are archived in the main worktree | test_cleanup_cases.CleanupCases.test_cleanup_05 |  |
+| 06 | a Work Item in a removed worktree is archived with its files | test_cleanup_cases.CleanupCases.test_cleanup_06 |  |
+| 07 | each loop session is deleted once | test_cleanup_cases.CleanupCases.test_cleanup_07 |  |
+| 08 | loop worktrees are removed and the feature branch is kept | test_cleanup_cases.CleanupCases.test_cleanup_08 |  |
+| 09 | the archive stays out of Git | test_cleanup_cases.CleanupCases.test_cleanup_09 | wc -l 的 0 → Git status 為空。 |
+| 10 | an implementer in the main worktree keeps the main worktree | test_cleanup_cases.CleanupCases.test_cleanup_10 |  |
+| 11 | a Work Item in the kept main worktree stays in place | test_cleanup_cases.CleanupCases.test_cleanup_11 |  |
+| 12 | --abandon without --yes lists the plan for an unfinished loop and changes nothing | test_cleanup_cases.CleanupCases.test_cleanup_12 |  |
+| 13 | --abandon still refuses a worktree with uncommitted changes | test_cleanup_cases.CleanupCases.test_cleanup_13 |  |
+| 14 | --abandon --yes archives, deletes the sessions and worktrees, and keeps the branch | test_cleanup_cases.CleanupCases.test_cleanup_14 |  |
+| 15 | rerun-records: a refused worktree removal fails cleanup and leaves the worktree and its symlink | test_cleanup_cases.CleanupCases.test_cleanup_15 |  |
+| 16 | rerun-records: the rerun completes, removes the worktree and keeps the branch | test_cleanup_cases.CleanupCases.test_cleanup_16 |  |
+| 17 | rerun-records: the symlink stays a symlink with its target in the archive | test_cleanup_cases.CleanupCases.test_cleanup_17 |  |
+| 18 | rerun-work-item: a refused worktree removal fails cleanup and leaves the worktree and its symlink | test_cleanup_cases.CleanupCases.test_cleanup_18 |  |
+| 19 | rerun-work-item: the rerun completes, removes the worktree and keeps the branch | test_cleanup_cases.CleanupCases.test_cleanup_19 |  |
+| 20 | rerun-work-item: the symlink stays a symlink with its target in the archive | test_cleanup_cases.CleanupCases.test_cleanup_20 |  |
+| 21 | relink-records: the failed run archived the file | test_cleanup_cases.CleanupCases.test_cleanup_21 |  |
+| 22 | relink-records: the rerun completes, removes the worktree and keeps the branch | test_cleanup_cases.CleanupCases.test_cleanup_22 |  |
+| 23 | relink-records: the archive holds the symlink with its target | test_cleanup_cases.CleanupCases.test_cleanup_23 |  |
+| 24 | relink-work-item: the failed run archived the file | test_cleanup_cases.CleanupCases.test_cleanup_24 |  |
+| 25 | relink-work-item: the rerun completes, removes the worktree and keeps the branch | test_cleanup_cases.CleanupCases.test_cleanup_25 |  |
+| 26 | relink-work-item: the archive holds the symlink with its target | test_cleanup_cases.CleanupCases.test_cleanup_26 |  |
+| 27 | unlink-records: the failed run archived the symlink | test_cleanup_cases.CleanupCases.test_cleanup_27 |  |
+| 28 | unlink-records: the rerun completes, removes the worktree and keeps the branch | test_cleanup_cases.CleanupCases.test_cleanup_28 |  |
+| 29 | unlink-records: the archive holds a regular file with the new content | test_cleanup_cases.CleanupCases.test_cleanup_29 |  |
+| 30 | unlink-records: the former link target in the archive is untouched | test_cleanup_cases.CleanupCases.test_cleanup_30 |  |
+| 31 | unlink-work-item: the failed run archived the symlink | test_cleanup_cases.CleanupCases.test_cleanup_31 |  |
+| 32 | unlink-work-item: the rerun completes, removes the worktree and keeps the branch | test_cleanup_cases.CleanupCases.test_cleanup_32 |  |
+| 33 | unlink-work-item: the archive holds a regular file with the new content | test_cleanup_cases.CleanupCases.test_cleanup_33 |  |
+| 34 | unlink-work-item: the former link target in the archive is untouched | test_cleanup_cases.CleanupCases.test_cleanup_34 | cd、ls -l 與 cat → 分別擷取原目標相同工作目錄下的 ls -l 輸出及 a.txt 內容，於第 36、39、43 列逐一比對。 |
+| 35 | dirlink-records: the failed run archived the directory and its symlink | test_cleanup_cases.CleanupCases.test_cleanup_35 |  |
+| 36 | dirlink-records: the rerun is refused, naming the archive failure, and keeps the worktree and branch | test_cleanup_cases.CleanupCases.test_cleanup_36 |  |
+| 37 | dirlink-records: the archive is unchanged and the link target was not written through | test_cleanup_cases.CleanupCases.test_cleanup_37 |  |
+| 38 | dirlink-work-item: the failed run archived the directory and its symlink | test_cleanup_cases.CleanupCases.test_cleanup_38 |  |
+| 39 | dirlink-work-item: the rerun is refused, naming the archive failure, and keeps the worktree and branch | test_cleanup_cases.CleanupCases.test_cleanup_39 |  |
+| 40 | dirlink-work-item: the archive is unchanged and the link target was not written through | test_cleanup_cases.CleanupCases.test_cleanup_40 |  |
+| 41 | rootlink: the failed run archived a symlink where the Work Item's archive will go | test_cleanup_cases.CleanupCases.test_cleanup_41 |  |
+| 42 | rootlink: the rerun is refused and keeps the worktree | test_cleanup_cases.CleanupCases.test_cleanup_42 |  |
+| 43 | rootlink: the archived directory the symlink points to is unchanged | test_cleanup_cases.CleanupCases.test_cleanup_43 |  |
 
 ## pi
 
@@ -787,5 +787,6 @@
 | notify | 在暫存 handoff.jsonl 的最後一則通知改掉 commit | test_notify_02 |
 | start | 在暫存 create-1.json 改掉 implementer 的 customName | test_start_07 |
 | finish | 在暫存 create-1.json 改掉 worktreePath | test_finish_01 |
+| cleanup | 確認暫存 Work Item 存在後移除 drill.md | test_cleanup_04 |
 
 `HANDOFF_TEST_JOBS=8 python3 -I -B tests/handoff/test_all.py start` 連跑 3 次，均通過。設計列出的 reused reviewer 第 1 輪訊息案例三次均未重現失敗。

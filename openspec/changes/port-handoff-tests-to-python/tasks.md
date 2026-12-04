@@ -37,7 +37,7 @@
 
 - [x] 4.1 start（36）。測試要求：同 2.1；另以 `HANDOFF_TEST_JOBS=8 T-SEC start` 連跑 3 次，記錄 design Risks 所列不穩定案例是否出現。
 - [x] 4.2 finish（47）。測試要求：同 2.1。
-- [ ] 4.3 cleanup（43）。測試要求：同 2.1。
+- [x] 4.3 cleanup（43）。測試要求：同 2.1。
 
 ## 5. 環境檢查與 hook 安裝（91 個）
 
