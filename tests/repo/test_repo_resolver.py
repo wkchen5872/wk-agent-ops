@@ -24,20 +24,13 @@ import types
 import unittest
 import zlib
 
-from repocases import TEMPLATE, fake_bin, install
+from repocases import TEMPLATE, Cases, fake_bin, install
 
 RES = os.path.join(TEMPLATE, "shared-scripts", "resolve-repo")
 BASH = shutil.which("bash")
 FAKES = "ssh gh ls find sort cat sed awk tr dirname basename readlink stat realpath".split()
 S = types.SimpleNamespace()  # shared state, set up in setUpClass
-CASES = []
-
-
-def case(desc):
-    def add(fn):
-        CASES.append((desc, fn))
-        return fn
-    return add
+case = Cases()
 
 
 def write(path, text):
@@ -1151,10 +1144,5 @@ class ResolverTests(unittest.TestCase):
         shutil.rmtree(S.tmp, ignore_errors=True)
 
 
-for _n, (_desc, _fn) in enumerate(CASES, 1):
-    def _method(self, fn=_fn):
-        fn(self)
-    _method.__doc__ = _desc
-    _method.__name__ = "test_%03d" % _n
-    setattr(ResolverTests, _method.__name__, _method)
+case.install(ResolverTests)
 

@@ -24,6 +24,9 @@
 - `repo_resolver`：`res`、`expect`、`hc`、`ic`、`pcase` 的每次執行都在同一個方法裡做原本的「repo 與設定未變（`state`）、
   設定檔未變（`snap`）、沒有啟動假程式、30 秒內結束」檢查。perl `alarm` 照搬；被訊號結束時 Python 的負值 returncode
   換成 shell 的 128+n，`RC != 142` 的判斷不變。`state`／`snap` 的 `find | sort`、`cksum` 改為 Python（只做前後比較）。
+- `repo_handoff`：獨立寫在案例之間的只在失敗時印出檢查以 `case.after` 登記，在下一個案例的方法開頭執行；它失敗時
+  該案例仍照常執行自己的準備步驟（後續案例依賴它），最後一併回報。各列備註寫出原行號。`shipped_at` 照原方式讀取本 repo
+  `main` 的歷史（結果快取，只讀）。
 
 ## 因果檢查
 
@@ -36,6 +39,7 @@
 | `test_queue_next.py` | `repo-issue/scripts/queue-next`：'takeable.sort(key=lambda x: x["number"])' -> 'key=lambda x: str(x["number"])' | `test_002` |
 | `test_repo_pr_publication.py` | `repo-pr/references/create.md`：'git commit --cleanup=verbatim -m' -> 'git commit -m'（文件中的指令被實際執行，`core.commentChar A` 吃掉 `AI-Assisted-By`） | `test_002` |
 | `test_repo_resolver.py` | `shared-scripts/resolve-repo` l.271：去掉 `\|\| "$h" == *.ghe.com` | `test_115` |
+| `test_repo_handoff.py` | `scripts/skills/install.sh` l.274：'$link is a symlink.' -> '$link is a link.' | `test_038`, `test_041`, `test_044`；承接檢查另使 `test_145`、`test_156`、`test_167`–`test_174`、`test_179`–`test_190` 失敗 |
 
 <!-- rows -->
 
@@ -43,304 +47,304 @@
 
 | # | 完整描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 1 | template no longer ships scripts/github/check-identity.sh |  |  |
-| 2 | fresh install omits .claude/rules/github-handoff.md |  |  |
-| 3 | fresh install omits .agents/rules/github-handoff.md |  |  |
-| 4 | fresh install omits .claude/rules/repo-handoff.md |  |  |
-| 5 | fresh install omits .agents/rules/repo-handoff.md |  |  |
-| 6 | fresh install omits docs/github-handoff.md |  |  |
-| 7 | fresh install omits docs/diagrams/github-handoff.svg |  |  |
-| 8 | fresh install omits docs/repo-handoff.md |  |  |
-| 9 | fresh install omits docs/diagrams/repo-handoff.svg |  |  |
-| 10 | fresh install omits docs/repo-handoff/README.md |  |  |
-| 11 | fresh install omits docs/repo-handoff/diagrams/repo-handoff.svg |  |  |
-| 12 | fresh install delivers .claude/skills/repo-issue |  |  |
-| 13 | fresh install delivers .agents/skills/repo-issue |  |  |
-| 14 | fresh install delivers .claude/skills/repo-pr |  |  |
-| 15 | fresh install delivers .agents/skills/repo-pr |  |  |
-| 16 | fresh install delivers .claude/skills/change-design-review |  |  |
-| 17 | fresh install delivers .agents/skills/change-design-review |  |  |
-| 18 | fresh install delivers .claude/skills/change-impl-review |  |  |
-| 19 | fresh install delivers .agents/skills/change-impl-review |  |  |
-| 20 | fresh install delivers .claude/agents/repo-issue-agent.md |  |  |
-| 21 | fresh install delivers .codex/agents/repo-issue-agent.toml |  |  |
-| 22 | fresh install delivers .claude/agents/repo-pr-agent.md |  |  |
-| 23 | fresh install delivers .codex/agents/repo-pr-agent.toml |  |  |
-| 24 | first install delivers docs/agent-protocol.md |  |  |
-| 25 | first install delivers docs/openspec-workflow.md |  |  |
-| 26 | fresh install does not deliver the retired script |  |  |
-| 27 | re-install refreshes edited docs/agent-protocol.md |  |  |
-| 28 | re-install refreshes edited docs/openspec-workflow.md |  |  |
-| 29 | a further install is idempotent |  |  |
-| 30 | unrelated scripts, diagrams, Work Items and credential config preserved |  |  |
-| 31 | installer output carries no credential configuration |  |  |
-| 32 | unmodified legacy script is removed |  |  |
-| 33 | neighbouring project script survives the removal |  |  |
-| 34 | removal is reported |  |  |
-| 35 | both empty identity script parents are removed |  |  |
-| 36 | identity symlink at scripts keeps its target |  |  |
-| 37 | identity symlink at scripts preserves destination bytes |  |  |
-| 38 | identity symlink at scripts is reported |  |  |
-| 39 | identity symlink at scripts/github keeps its target |  |  |
-| 40 | identity symlink at scripts/github preserves destination bytes |  |  |
-| 41 | identity symlink at scripts/github is reported |  |  |
-| 42 | identity symlink at scripts/github/check-identity.sh keeps its target |  |  |
-| 43 | identity symlink at scripts/github/check-identity.sh preserves destination bytes |  |  |
-| 44 | identity symlink at scripts/github/check-identity.sh is reported |  |  |
-| 45 | symlink to scripts/github/check-identity.sh keeps its exact destination |  |  |
-| 46 | symlink to scripts/github/check-identity.sh keeps the shipped identity bytes |  |  |
-| 47 | warning identifies scripts/github/check-identity.sh and .claude/agents/git-commit-writer.md for scripts/github/check-identity.sh |  |  |
-| 48 | symlink to scripts/github keeps its exact destination |  |  |
-| 49 | referenced scripts/github directory survives |  |  |
-| 50 | ordinary identity script inside the referenced directory is removed |  |  |
-| 51 | warning identifies scripts/github and .claude/agents/git-commit-writer.md for scripts/github |  |  |
-| 52 | symlink to scripts/github/CHECK-IDENTITY.SH keeps its exact destination |  |  |
-| 53 | symlink to scripts/github/CHECK-IDENTITY.SH keeps the shipped identity bytes |  |  |
-| 54 | warning identifies scripts/github/check-identity.sh and .claude/agents/git-commit-writer.md for scripts/github/CHECK-IDENTITY.SH |  |  |
-| 55 | installer succeeds with hardlinked cleanup paths |  |  |
-| 56 | hardlinked cleanup path .claude/agents/doc-updater.md is removed |  |  |
-| 57 | hardlinked cleanup path .agents/rules/openspec-commits.md is removed |  |  |
-| 58 | hardlinked cleanup path scripts/github/check-identity.sh is removed |  |  |
-| 59 | hardlinked cleanup path openspec/.entropy-state is removed |  |  |
-| 60 | symlink to the kept hardlink name keeps its exact destination |  |  |
-| 61 | symlink to the kept hardlink name keeps the shipped bytes |  |  |
-| 62 | no dependency warning for distinct hardlink names |  |  |
-| 63 | r04/F-01 C scripts/github/check-identity.sh via checK-identity.sh installer succeeds |  |  |
-| 64 | r04/F-01 C scripts/github/check-identity.sh via checK-identity.sh keeps the exact link target |  |  |
-| 65 | r04/F-01 C scripts/github/check-identity.sh via checK-identity.sh keeps the linked bytes |  |  |
-| 66 | r04/F-01 C scripts/github/check-identity.sh via checK-identity.sh keeps the cleanup entry |  |  |
-| 67 | r04/F-01 C scripts/github/check-identity.sh via checK-identity.sh warning names scripts/github/check-identity.sh and .claude/agents/git-commit-writer.md |  |  |
-| 68 | r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh installer succeeds |  |  |
-| 69 | r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh keeps the exact link target |  |  |
-| 70 | r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh keeps the linked bytes |  |  |
-| 71 | r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh keeps the cleanup entry |  |  |
-| 72 | r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh warning names scripts/github/check-identity.sh and .claude/agents/git-commit-writer.md |  |  |
-| 73 | r04/F-01 en_US.UTF-8 scripts/github/check-identity.sh via check-identity.ſh installer succeeds |  |  |
-| 74 | r04/F-01 en_US.UTF-8 scripts/github/check-identity.sh via check-identity.ſh keeps the exact link target |  |  |
-| 75 | r04/F-01 en_US.UTF-8 scripts/github/check-identity.sh via check-identity.ſh keeps the linked bytes |  |  |
-| 76 | r04/F-01 en_US.UTF-8 scripts/github/check-identity.sh via check-identity.ſh keeps the cleanup entry |  |  |
-| 77 | r04/F-01 en_US.UTF-8 scripts/github/check-identity.sh via check-identity.ſh warning names scripts/github/check-identity.sh and .claude/agents/git-commit-writer.md |  |  |
-| 78 | r04/F-01 C .claude/rules/openspec-commits.md via openspec-commitſ.md installer succeeds |  |  |
-| 79 | r04/F-01 C .claude/rules/openspec-commits.md via openspec-commitſ.md keeps the exact link target |  |  |
-| 80 | r04/F-01 C .claude/rules/openspec-commits.md via openspec-commitſ.md keeps the linked bytes |  |  |
-| 81 | r04/F-01 C .claude/rules/openspec-commits.md via openspec-commitſ.md keeps the cleanup entry |  |  |
-| 82 | r04/F-01 C .claude/rules/openspec-commits.md via openspec-commitſ.md warning names .claude/rules/openspec-commits.md and .claude/agents/git-commit-writer.md |  |  |
-| 83 | r04/F-01 C .agents/rules/openspec-commits.md via openspec-commitſ.md installer succeeds |  |  |
-| 84 | r04/F-01 C .agents/rules/openspec-commits.md via openspec-commitſ.md keeps the exact link target |  |  |
-| 85 | r04/F-01 C .agents/rules/openspec-commits.md via openspec-commitſ.md keeps the linked bytes |  |  |
-| 86 | r04/F-01 C .agents/rules/openspec-commits.md via openspec-commitſ.md keeps the cleanup entry |  |  |
-| 87 | r04/F-01 C .agents/rules/openspec-commits.md via openspec-commitſ.md warning names .agents/rules/openspec-commits.md and .claude/agents/git-commit-writer.md |  |  |
-| 88 | r04/F-01 C openspec/.entropy-state via .entropy-ſtate installer succeeds |  |  |
-| 89 | r04/F-01 C openspec/.entropy-state via .entropy-ſtate keeps the exact link target |  |  |
-| 90 | r04/F-01 C openspec/.entropy-state via .entropy-ſtate keeps the linked bytes |  |  |
-| 91 | r04/F-01 C openspec/.entropy-state via .entropy-ſtate keeps the cleanup entry |  |  |
-| 92 | r04/F-01 C openspec/.entropy-state via .entropy-ſtate warning names openspec/.entropy-state and .claude/agents/git-commit-writer.md |  |  |
-| 93 | r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh (sibling hardlink) installer succeeds |  |  |
-| 94 | r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh (sibling hardlink) keeps the exact link target |  |  |
-| 95 | r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh (sibling hardlink) keeps the linked bytes |  |  |
-| 96 | r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh (sibling hardlink) keeps the cleanup entry |  |  |
-| 97 | r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh (sibling hardlink) preserves the distinct hardlink |  |  |
-| 98 | r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh (sibling hardlink) warning names scripts/github/check-identity.sh and .claude/agents/git-commit-writer.md |  |  |
-| 99 | r04/F-01 C scripts/github/check-identity.sh via local-noteſ.sh (referent hardlink) installer succeeds |  |  |
-| 100 | r04/F-01 C scripts/github/check-identity.sh via local-noteſ.sh (referent hardlink) keeps the exact link target |  |  |
-| 101 | r04/F-01 C scripts/github/check-identity.sh via local-noteſ.sh (referent hardlink) keeps the linked bytes |  |  |
-| 102 | r04/F-01 C scripts/github/check-identity.sh via local-noteſ.sh (referent hardlink) removes the separate cleanup name |  |  |
-| 103 | r04/F-01 C scripts/github/check-identity.sh via local-noteſ.sh (referent hardlink) has no dependency warning |  |  |
-| 104 | repo-issue and its cases reach both skill directories |  |  |
-| 105 | repo-pr and its cases reach both skill directories |  |  |
-| 106 | repository no longer carries the retired script |  |  |
-| 107 | first install creates no docs/agent-trailers.md |  |  |
-| 108 | reinstall leaves an existing override unchanged |  |  |
-| 109 | .claude/skills/repo-issue installed with name repo-issue |  |  |
-| 110 | .agents/skills/repo-issue installed with name repo-issue |  |  |
-| 111 | .claude/skills/repo-pr installed with name repo-pr |  |  |
-| 112 | .agents/skills/repo-pr installed with name repo-pr |  |  |
-| 113 | .claude/agents/repo-issue-agent.md named repo-issue-agent |  |  |
-| 114 | .codex/agents/repo-issue-agent.toml named repo-issue-agent |  |  |
-| 115 | .claude/agents/repo-pr-agent.md named repo-pr-agent |  |  |
-| 116 | .codex/agents/repo-pr-agent.toml named repo-pr-agent |  |  |
-| 117 | installed instruction and workflow links resolve |  |  |
-| 118 | every Issue/PR entry a caller names is installed |  |  |
-| 119 | upgrade removes shipped .claude/rules/github-handoff.md |  |  |
-| 120 | upgrade removes shipped .agents/rules/github-handoff.md |  |  |
-| 121 | upgrade removes shipped .claude/rules/repo-handoff.md |  |  |
-| 122 | upgrade removes shipped .agents/rules/repo-handoff.md |  |  |
-| 123 | upgrade removes shipped docs/github-handoff.md |  |  |
-| 124 | upgrade removes shipped docs/diagrams/github-handoff.svg |  |  |
-| 125 | upgrade removes shipped docs/repo-handoff.md |  |  |
-| 126 | upgrade removes shipped docs/diagrams/repo-handoff.svg |  |  |
-| 127 | upgrade removes shipped docs/repo-handoff/README.md |  |  |
-| 128 | upgrade removes shipped docs/repo-handoff/diagrams/repo-handoff.svg |  |  |
-| 129 | custom or changed .agents/rules/repo-handoff.md is removed on AGENTS.md install |  |  |
-| 130 | custom or changed .agents/rules/github-handoff.md is removed on AGENTS.md install |  |  |
-| 131 | custom or changed .claude/rules/github-handoff.md is removed on AGENTS.md install |  |  |
-| 132 | custom or changed docs/repo-handoff.md is removed on AGENTS.md install |  |  |
-| 133 | only the stale reference from the active AGENTS.md is reported |  |  |
-| 134 | custom or changed .agents/rules/repo-handoff.md is removed on AGENTS.override.md install |  |  |
-| 135 | custom or changed .agents/rules/github-handoff.md is removed on AGENTS.override.md install |  |  |
-| 136 | custom or changed .claude/rules/github-handoff.md is removed on AGENTS.override.md install |  |  |
-| 137 | custom or changed docs/repo-handoff.md is removed on AGENTS.override.md install |  |  |
-| 138 | only the stale reference from the active AGENTS.override.md is reported |  |  |
-| 139 | backup filename in active override does not trigger retirement warning |  |  |
-| 140 | prose reference in AGENTS.md is reported for Read docs/repo-handoff/README.md. |  |  |
-| 141 | prose reference in AGENTS.md is reported for 請先看 @docs/repo-handoff/README.md。 |  |  |
-| 142 | prose reference in AGENTS.override.md is reported for Read docs/repo-handoff/README.md. |  |  |
-| 143 | prose reference in AGENTS.override.md is reported for 請先看 @docs/repo-handoff/README.md。 |  |  |
-| 144 | first install preserves symlink and original and custom rules |  |  |
-| 145 | first install preserves mode 0700 for .claude/rules |  |  |
-| 146 | first linked install delivers .claude/rules/multi-tool-compatibility.md |  |  |
-| 147 | first linked install delivers .claude/rules/supabase-migrations.md |  |  |
-| 148 | first linked install delivers .claude/rules/tdd-enforcement.md |  |  |
-| 149 | first linked install delivers .claude/rules/work-items.md |  |  |
-| 150 | first install preserves mode 0700 for .agents/rules |  |  |
-| 151 | first linked install delivers .agents/rules/multi-tool-compatibility.md |  |  |
-| 152 | first linked install delivers .agents/rules/supabase-migrations.md |  |  |
-| 153 | first linked install delivers .agents/rules/tdd-enforcement.md |  |  |
-| 154 | first linked install delivers .agents/rules/work-items.md |  |  |
-| 155 | second install preserves symlink and original and custom rules |  |  |
-| 156 | second install preserves mode 0700 for .claude/rules |  |  |
-| 157 | second linked install delivers .claude/rules/multi-tool-compatibility.md |  |  |
-| 158 | second linked install delivers .claude/rules/supabase-migrations.md |  |  |
-| 159 | second linked install delivers .claude/rules/tdd-enforcement.md |  |  |
-| 160 | second linked install delivers .claude/rules/work-items.md |  |  |
-| 161 | second install preserves mode 0700 for .agents/rules |  |  |
-| 162 | second linked install delivers .agents/rules/multi-tool-compatibility.md |  |  |
-| 163 | second linked install delivers .agents/rules/supabase-migrations.md |  |  |
-| 164 | second linked install delivers .agents/rules/tdd-enforcement.md |  |  |
-| 165 | second linked install delivers .agents/rules/work-items.md |  |  |
-| 166 | first install preserves github-handoff.md shared through .claude |  |  |
-| 167 | first install preserves repo-handoff.md shared through .claude |  |  |
-| 168 | second install preserves github-handoff.md shared through .claude |  |  |
-| 169 | second install preserves repo-handoff.md shared through .claude |  |  |
-| 170 | first install preserves github-handoff.md shared through .agents |  |  |
-| 171 | first install preserves repo-handoff.md shared through .agents |  |  |
-| 172 | second install preserves github-handoff.md shared through .agents |  |  |
-| 173 | second install preserves repo-handoff.md shared through .agents |  |  |
-| 174 | installer reports the blocked .claude/rules destination |  |  |
-| 175 | install preserves mode 0500, symlink and custom rule for .claude/rules |  |  |
-| 176 | installer reports the blocked .agents/rules destination |  |  |
-| 177 | install preserves mode 0500, symlink and custom rule for .agents/rules |  |  |
-| 178 | first install preserves .claude/rules/github-handoff.md and its shipped target |  |  |
-| 179 | first install preserves .claude/rules/repo-handoff.md and its shipped target |  |  |
-| 180 | second install preserves .claude/rules/github-handoff.md and its shipped target |  |  |
-| 181 | second install preserves .claude/rules/repo-handoff.md and its shipped target |  |  |
-| 182 | first install preserves .agents/rules/github-handoff.md and its shipped target |  |  |
-| 183 | first install preserves .agents/rules/repo-handoff.md and its shipped target |  |  |
-| 184 | second install preserves .agents/rules/github-handoff.md and its shipped target |  |  |
-| 185 | second install preserves .agents/rules/repo-handoff.md and its shipped target |  |  |
-| 186 | first install preserves linked docs/repo-handoff/README.md and its target |  |  |
-| 187 | first install preserves linked docs/repo-handoff/diagrams/repo-handoff.svg and its target |  |  |
-| 188 | second install preserves linked docs/repo-handoff/README.md and its target |  |  |
-| 189 | second install preserves linked docs/repo-handoff/diagrams/repo-handoff.svg and its target |  |  |
-| 190 | install preserves mode 0500 and content in the plain team subtree |  |  |
-| 191 | first install syncs the plain team subtree and preserves all modes |  |  |
-| 192 | second install syncs the plain team subtree and preserves all modes |  |  |
-| 193 | install preserves mode 0500 and content in the linked team subtree |  |  |
-| 194 | first install syncs the linked team subtree and preserves all modes |  |  |
-| 195 | second install syncs the linked team subtree and preserves all modes |  |  |
-| 196 | first install reports destination and source for source-root mirror overlap |  |  |
-| 197 | first install preserves source-root symlink and complete source rules tree |  |  |
-| 198 | second install reports destination and source for source-root mirror overlap |  |  |
-| 199 | second install preserves source-root symlink and complete source rules tree |  |  |
-| 200 | first install reports destination and source for source-sibling mirror overlap |  |  |
-| 201 | first install preserves source-sibling symlink and complete source rules tree |  |  |
-| 202 | second install reports destination and source for source-sibling mirror overlap |  |  |
-| 203 | second install preserves source-sibling symlink and complete source rules tree |  |  |
-| 204 | first install reports destination and source for top-overlap mirror overlap |  |  |
-| 205 | first install preserves top-overlap symlink and complete source rules tree |  |  |
-| 206 | second install reports destination and source for top-overlap mirror overlap |  |  |
-| 207 | second install preserves top-overlap symlink and complete source rules tree |  |  |
-| 208 | first install mirrors writable external layout |  |  |
-| 209 | first install preserves external symlink and complete source rules tree |  |  |
-| 210 | second install mirrors writable external layout |  |  |
-| 211 | second install preserves external symlink and complete source rules tree |  |  |
-| 212 | first install mirrors writable corresponding layout |  |  |
-| 213 | first install preserves corresponding symlink and complete source rules tree |  |  |
-| 214 | second install mirrors writable corresponding layout |  |  |
-| 215 | second install preserves corresponding symlink and complete source rules tree |  |  |
-| 216 | first install reports destination and source for case-alias mirror overlap |  |  |
-| 217 | first install preserves case-alias symlink and complete source rules tree |  |  |
-| 218 | second install reports destination and source for case-alias mirror overlap |  |  |
-| 219 | second install preserves case-alias symlink and complete source rules tree |  |  |
-| 220 | first install reports destination and source for trailing-newline mirror overlap |  |  |
-| 221 | first install preserves trailing-newline symlink and complete source rules tree |  |  |
-| 222 | second install reports destination and source for trailing-newline mirror overlap |  |  |
-| 223 | second install preserves trailing-newline symlink and complete source rules tree |  |  |
-| 224 | first install mirrors independent path with the same prefix |  |  |
-| 225 | first install preserves prefix-external symlink and complete source rules tree |  |  |
-| 226 | second install mirrors independent path with the same prefix |  |  |
-| 227 | second install preserves prefix-external symlink and complete source rules tree |  |  |
-| 228 | dangling symlink is preserved and unavailable rules are reported for both providers |  |  |
-| 229 | fresh install prints no removal or keep message |  |  |
-| 230 | unmodified .claude/agents/github-pr-agent.md is removed |  |  |
-| 231 | removal of .claude/agents/github-pr-agent.md is reported |  |  |
-| 232 | unmodified .claude/agents/github-issue-agent.md is removed |  |  |
-| 233 | removal of .claude/agents/github-issue-agent.md is reported |  |  |
-| 234 | unmodified .codex/agents/github-pr-agent.toml is removed |  |  |
-| 235 | removal of .codex/agents/github-pr-agent.toml is reported |  |  |
-| 236 | unmodified .codex/agents/github-issue-agent.toml is removed |  |  |
-| 237 | removal of .codex/agents/github-issue-agent.toml is reported |  |  |
-| 238 | unmodified .claude/rules/github-handoff.md is removed |  |  |
-| 239 | removal of .claude/rules/github-handoff.md is reported |  |  |
-| 240 | unmodified .agents/rules/github-handoff.md is removed |  |  |
-| 241 | removal of .agents/rules/github-handoff.md is reported |  |  |
-| 242 | unmodified docs/github-handoff.md is removed |  |  |
-| 243 | removal of docs/github-handoff.md is reported |  |  |
-| 244 | unmodified docs/diagrams/github-handoff.svg is removed |  |  |
-| 245 | removal of docs/diagrams/github-handoff.svg is reported |  |  |
-| 246 | a removal names the replacement |  |  |
-| 247 | the repo-* names are installed beside the removal |  |  |
-| 248 | a second run removes nothing more |  |  |
-| 249 | both repo-issue tool references are installed |  |  |
-| 250 | both repo-pr tool references are installed |  |  |
-| 251 | .claude/skills/repo-issue/scripts/resolve-repo is installed executable and matches source |  |  |
-| 252 | .claude/skills/repo-issue copy gives the template's result |  |  |
-| 253 | .claude/skills/repo-pr/scripts/resolve-repo is installed executable and matches source |  |  |
-| 254 | .claude/skills/repo-pr copy gives the template's result |  |  |
-| 255 | .agents/skills/repo-issue/scripts/resolve-repo is installed executable and matches source |  |  |
-| 256 | .agents/skills/repo-issue copy gives the template's result |  |  |
-| 257 | .agents/skills/repo-pr/scripts/resolve-repo is installed executable and matches source |  |  |
-| 258 | .agents/skills/repo-pr copy gives the template's result |  |  |
-| 259 | no earlier-name file under .claude/, .agents/, .codex/agents/ or docs/ |  |  |
-| 260 | fresh install: .claude/skills/repo-issue/scripts/resolve-repo is executable and matches source |  |  |
-| 261 | fresh install: .claude/skills/repo-pr/scripts/resolve-repo is executable and matches source |  |  |
-| 262 | fresh install: .agents/skills/repo-issue/scripts/resolve-repo is executable and matches source |  |  |
-| 263 | fresh install: .agents/skills/repo-pr/scripts/resolve-repo is executable and matches source |  |  |
-| 264 | upgrade+reinstall: .claude/skills/repo-issue/scripts/resolve-repo is executable and matches source |  |  |
-| 265 | upgrade+reinstall: .claude/skills/repo-pr/scripts/resolve-repo is executable and matches source |  |  |
-| 266 | upgrade+reinstall: .agents/skills/repo-issue/scripts/resolve-repo is executable and matches source |  |  |
-| 267 | upgrade+reinstall: .agents/skills/repo-pr/scripts/resolve-repo is executable and matches source |  |  |
-| 268 | standalone copied repo-issue skill resolves test repo independently |  |  |
-| 269 | all relative links and anchors in installed .claude/skills/repo-pr resolve |  |  |
-| 270 | installed .claude/skills/repo-pr/SKILL.md matches template |  |  |
-| 271 | installed .claude/skills/repo-pr/references/create.md matches template |  |  |
-| 272 | installed .claude/skills/repo-pr/references/update.md matches template |  |  |
-| 273 | installed .claude/skills/repo-pr/references/reply.md matches template |  |  |
-| 274 | installed .claude/skills/repo-pr/references/close.md matches template |  |  |
-| 275 | installed .claude/skills/repo-pr/references/closing-eligibility.md matches template |  |  |
-| 276 | installed .claude/skills/repo-pr/references/approval-records.md matches template |  |  |
-| 277 | installed .claude/skills/repo-pr/references/examples.md matches template |  |  |
-| 278 | installed .claude/skills/repo-pr/references/tool-gh.md matches template |  |  |
-| 279 | installed .claude/skills/repo-pr/references/tool-github-mcp.md matches template |  |  |
-| 280 | installed .claude/skills/repo-pr/references/tool-gitlab.md matches template |  |  |
-| 281 | installed .claude/skills/repo-pr/scripts/trailer matches template |  |  |
-| 282 | installed .claude/skills/repo-pr/scripts/resolve-repo matches shared source |  |  |
-| 283 | all relative links and anchors in installed .agents/skills/repo-pr resolve |  |  |
-| 284 | installed .agents/skills/repo-pr/SKILL.md matches template |  |  |
-| 285 | installed .agents/skills/repo-pr/references/create.md matches template |  |  |
-| 286 | installed .agents/skills/repo-pr/references/update.md matches template |  |  |
-| 287 | installed .agents/skills/repo-pr/references/reply.md matches template |  |  |
-| 288 | installed .agents/skills/repo-pr/references/close.md matches template |  |  |
-| 289 | installed .agents/skills/repo-pr/references/closing-eligibility.md matches template |  |  |
-| 290 | installed .agents/skills/repo-pr/references/approval-records.md matches template |  |  |
-| 291 | installed .agents/skills/repo-pr/references/examples.md matches template |  |  |
-| 292 | installed .agents/skills/repo-pr/references/tool-gh.md matches template |  |  |
-| 293 | installed .agents/skills/repo-pr/references/tool-github-mcp.md matches template |  |  |
-| 294 | installed .agents/skills/repo-pr/references/tool-gitlab.md matches template |  |  |
-| 295 | installed .agents/skills/repo-pr/scripts/trailer matches template |  |  |
-| 296 | installed .agents/skills/repo-pr/scripts/resolve-repo matches shared source |  |  |
-| 297 | installed Claude repo-pr-agent.md matches template |  |  |
-| 298 | installed Codex repo-pr-agent.toml matches template |  |  |
+| 1 | template no longer ships scripts/github/check-identity.sh | RepoHandoffTests.test_001 |  |
+| 2 | fresh install omits .claude/rules/github-handoff.md | RepoHandoffTests.test_002 |  |
+| 3 | fresh install omits .agents/rules/github-handoff.md | RepoHandoffTests.test_003 |  |
+| 4 | fresh install omits .claude/rules/repo-handoff.md | RepoHandoffTests.test_004 |  |
+| 5 | fresh install omits .agents/rules/repo-handoff.md | RepoHandoffTests.test_005 |  |
+| 6 | fresh install omits docs/github-handoff.md | RepoHandoffTests.test_006 |  |
+| 7 | fresh install omits docs/diagrams/github-handoff.svg | RepoHandoffTests.test_007 |  |
+| 8 | fresh install omits docs/repo-handoff.md | RepoHandoffTests.test_008 |  |
+| 9 | fresh install omits docs/diagrams/repo-handoff.svg | RepoHandoffTests.test_009 |  |
+| 10 | fresh install omits docs/repo-handoff/README.md | RepoHandoffTests.test_010 |  |
+| 11 | fresh install omits docs/repo-handoff/diagrams/repo-handoff.svg | RepoHandoffTests.test_011 |  |
+| 12 | fresh install delivers .claude/skills/repo-issue | RepoHandoffTests.test_012 |  |
+| 13 | fresh install delivers .agents/skills/repo-issue | RepoHandoffTests.test_013 |  |
+| 14 | fresh install delivers .claude/skills/repo-pr | RepoHandoffTests.test_014 |  |
+| 15 | fresh install delivers .agents/skills/repo-pr | RepoHandoffTests.test_015 |  |
+| 16 | fresh install delivers .claude/skills/change-design-review | RepoHandoffTests.test_016 |  |
+| 17 | fresh install delivers .agents/skills/change-design-review | RepoHandoffTests.test_017 |  |
+| 18 | fresh install delivers .claude/skills/change-impl-review | RepoHandoffTests.test_018 |  |
+| 19 | fresh install delivers .agents/skills/change-impl-review | RepoHandoffTests.test_019 |  |
+| 20 | fresh install delivers .claude/agents/repo-issue-agent.md | RepoHandoffTests.test_020 |  |
+| 21 | fresh install delivers .codex/agents/repo-issue-agent.toml | RepoHandoffTests.test_021 |  |
+| 22 | fresh install delivers .claude/agents/repo-pr-agent.md | RepoHandoffTests.test_022 |  |
+| 23 | fresh install delivers .codex/agents/repo-pr-agent.toml | RepoHandoffTests.test_023 |  |
+| 24 | first install delivers docs/agent-protocol.md | RepoHandoffTests.test_024 |  |
+| 25 | first install delivers docs/openspec-workflow.md | RepoHandoffTests.test_025 |  |
+| 26 | fresh install does not deliver the retired script | RepoHandoffTests.test_026 |  |
+| 27 | re-install refreshes edited docs/agent-protocol.md | RepoHandoffTests.test_027 |  |
+| 28 | re-install refreshes edited docs/openspec-workflow.md | RepoHandoffTests.test_028 |  |
+| 29 | a further install is idempotent | RepoHandoffTests.test_029 | `shasum` 改 `hashlib.sha1` |
+| 30 | unrelated scripts, diagrams, Work Items and credential config preserved | RepoHandoffTests.test_030 |  |
+| 31 | installer output carries no credential configuration | RepoHandoffTests.test_031 | BRE `grep -q` 改 `re.search` |
+| 32 | unmodified legacy script is removed | RepoHandoffTests.test_032 |  |
+| 33 | neighbouring project script survives the removal | RepoHandoffTests.test_033 |  |
+| 34 | removal is reported | RepoHandoffTests.test_034 | BRE `grep -q "removed retired $LEGACY"` 改 `re.search`（`.` 仍為任意字元） |
+| 35 | both empty identity script parents are removed | RepoHandoffTests.test_035 |  |
+| 36 | identity symlink at scripts keeps its target | RepoHandoffTests.test_036 | 含原 l.117（安裝成功，只在失敗時印出）；`readlink` 改 `os.readlink` |
+| 37 | identity symlink at scripts preserves destination bytes | RepoHandoffTests.test_037 |  |
+| 38 | identity symlink at scripts is reported | RepoHandoffTests.test_038 |  |
+| 39 | identity symlink at scripts/github keeps its target | RepoHandoffTests.test_039 | 含原 l.117（安裝成功，只在失敗時印出）；`readlink` 改 `os.readlink` |
+| 40 | identity symlink at scripts/github preserves destination bytes | RepoHandoffTests.test_040 |  |
+| 41 | identity symlink at scripts/github is reported | RepoHandoffTests.test_041 |  |
+| 42 | identity symlink at scripts/github/check-identity.sh keeps its target | RepoHandoffTests.test_042 | 含原 l.117（安裝成功，只在失敗時印出）；`readlink` 改 `os.readlink` |
+| 43 | identity symlink at scripts/github/check-identity.sh preserves destination bytes | RepoHandoffTests.test_043 |  |
+| 44 | identity symlink at scripts/github/check-identity.sh is reported | RepoHandoffTests.test_044 |  |
+| 45 | symlink to scripts/github/check-identity.sh keeps its exact destination | RepoHandoffTests.test_045 | 含原 l.139（安裝成功）；`readlink` 改 `os.readlink` |
+| 46 | symlink to scripts/github/check-identity.sh keeps the shipped identity bytes | RepoHandoffTests.test_046 |  |
+| 47 | warning identifies scripts/github/check-identity.sh and .claude/agents/git-commit-writer.md for scripts/github/check-identity.sh | RepoHandoffTests.test_047 |  |
+| 48 | symlink to scripts/github keeps its exact destination | RepoHandoffTests.test_048 | 含原 l.139（安裝成功）；`readlink` 改 `os.readlink` |
+| 49 | referenced scripts/github directory survives | RepoHandoffTests.test_049 |  |
+| 50 | ordinary identity script inside the referenced directory is removed | RepoHandoffTests.test_050 |  |
+| 51 | warning identifies scripts/github and .claude/agents/git-commit-writer.md for scripts/github | RepoHandoffTests.test_051 |  |
+| 52 | symlink to scripts/github/CHECK-IDENTITY.SH keeps its exact destination | RepoHandoffTests.test_052 | 含原 l.139（安裝成功）；`readlink` 改 `os.readlink` |
+| 53 | symlink to scripts/github/CHECK-IDENTITY.SH keeps the shipped identity bytes | RepoHandoffTests.test_053 |  |
+| 54 | warning identifies scripts/github/check-identity.sh and .claude/agents/git-commit-writer.md for scripts/github/CHECK-IDENTITY.SH | RepoHandoffTests.test_054 |  |
+| 55 | installer succeeds with hardlinked cleanup paths | RepoHandoffTests.test_055 |  |
+| 56 | hardlinked cleanup path .claude/agents/doc-updater.md is removed | RepoHandoffTests.test_056 |  |
+| 57 | hardlinked cleanup path .agents/rules/openspec-commits.md is removed | RepoHandoffTests.test_057 |  |
+| 58 | hardlinked cleanup path scripts/github/check-identity.sh is removed | RepoHandoffTests.test_058 |  |
+| 59 | hardlinked cleanup path openspec/.entropy-state is removed | RepoHandoffTests.test_059 |  |
+| 60 | symlink to the kept hardlink name keeps its exact destination | RepoHandoffTests.test_060 | 含原 l.139（安裝成功）；`readlink` 改 `os.readlink` |
+| 61 | symlink to the kept hardlink name keeps the shipped bytes | RepoHandoffTests.test_061 |  |
+| 62 | no dependency warning for distinct hardlink names | RepoHandoffTests.test_062 |  |
+| 63 | r04/F-01 C scripts/github/check-identity.sh via checK-identity.sh installer succeeds | RepoHandoffTests.test_063 | 別名中的 K 是 U+212A KELVIN SIGN，與原檔相同 |
+| 64 | r04/F-01 C scripts/github/check-identity.sh via checK-identity.sh keeps the exact link target | RepoHandoffTests.test_064 |  |
+| 65 | r04/F-01 C scripts/github/check-identity.sh via checK-identity.sh keeps the linked bytes | RepoHandoffTests.test_065 |  |
+| 66 | r04/F-01 C scripts/github/check-identity.sh via checK-identity.sh keeps the cleanup entry | RepoHandoffTests.test_066 |  |
+| 67 | r04/F-01 C scripts/github/check-identity.sh via checK-identity.sh warning names scripts/github/check-identity.sh and .claude/agents/git-commit-writer.md | RepoHandoffTests.test_067 |  |
+| 68 | r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh installer succeeds | RepoHandoffTests.test_068 |  |
+| 69 | r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh keeps the exact link target | RepoHandoffTests.test_069 |  |
+| 70 | r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh keeps the linked bytes | RepoHandoffTests.test_070 |  |
+| 71 | r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh keeps the cleanup entry | RepoHandoffTests.test_071 |  |
+| 72 | r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh warning names scripts/github/check-identity.sh and .claude/agents/git-commit-writer.md | RepoHandoffTests.test_072 |  |
+| 73 | r04/F-01 en_US.UTF-8 scripts/github/check-identity.sh via check-identity.ſh installer succeeds | RepoHandoffTests.test_073 |  |
+| 74 | r04/F-01 en_US.UTF-8 scripts/github/check-identity.sh via check-identity.ſh keeps the exact link target | RepoHandoffTests.test_074 |  |
+| 75 | r04/F-01 en_US.UTF-8 scripts/github/check-identity.sh via check-identity.ſh keeps the linked bytes | RepoHandoffTests.test_075 |  |
+| 76 | r04/F-01 en_US.UTF-8 scripts/github/check-identity.sh via check-identity.ſh keeps the cleanup entry | RepoHandoffTests.test_076 |  |
+| 77 | r04/F-01 en_US.UTF-8 scripts/github/check-identity.sh via check-identity.ſh warning names scripts/github/check-identity.sh and .claude/agents/git-commit-writer.md | RepoHandoffTests.test_077 |  |
+| 78 | r04/F-01 C .claude/rules/openspec-commits.md via openspec-commitſ.md installer succeeds | RepoHandoffTests.test_078 |  |
+| 79 | r04/F-01 C .claude/rules/openspec-commits.md via openspec-commitſ.md keeps the exact link target | RepoHandoffTests.test_079 |  |
+| 80 | r04/F-01 C .claude/rules/openspec-commits.md via openspec-commitſ.md keeps the linked bytes | RepoHandoffTests.test_080 |  |
+| 81 | r04/F-01 C .claude/rules/openspec-commits.md via openspec-commitſ.md keeps the cleanup entry | RepoHandoffTests.test_081 |  |
+| 82 | r04/F-01 C .claude/rules/openspec-commits.md via openspec-commitſ.md warning names .claude/rules/openspec-commits.md and .claude/agents/git-commit-writer.md | RepoHandoffTests.test_082 |  |
+| 83 | r04/F-01 C .agents/rules/openspec-commits.md via openspec-commitſ.md installer succeeds | RepoHandoffTests.test_083 |  |
+| 84 | r04/F-01 C .agents/rules/openspec-commits.md via openspec-commitſ.md keeps the exact link target | RepoHandoffTests.test_084 |  |
+| 85 | r04/F-01 C .agents/rules/openspec-commits.md via openspec-commitſ.md keeps the linked bytes | RepoHandoffTests.test_085 |  |
+| 86 | r04/F-01 C .agents/rules/openspec-commits.md via openspec-commitſ.md keeps the cleanup entry | RepoHandoffTests.test_086 |  |
+| 87 | r04/F-01 C .agents/rules/openspec-commits.md via openspec-commitſ.md warning names .agents/rules/openspec-commits.md and .claude/agents/git-commit-writer.md | RepoHandoffTests.test_087 |  |
+| 88 | r04/F-01 C openspec/.entropy-state via .entropy-ſtate installer succeeds | RepoHandoffTests.test_088 |  |
+| 89 | r04/F-01 C openspec/.entropy-state via .entropy-ſtate keeps the exact link target | RepoHandoffTests.test_089 |  |
+| 90 | r04/F-01 C openspec/.entropy-state via .entropy-ſtate keeps the linked bytes | RepoHandoffTests.test_090 |  |
+| 91 | r04/F-01 C openspec/.entropy-state via .entropy-ſtate keeps the cleanup entry | RepoHandoffTests.test_091 |  |
+| 92 | r04/F-01 C openspec/.entropy-state via .entropy-ſtate warning names openspec/.entropy-state and .claude/agents/git-commit-writer.md | RepoHandoffTests.test_092 |  |
+| 93 | r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh (sibling hardlink) installer succeeds | RepoHandoffTests.test_093 |  |
+| 94 | r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh (sibling hardlink) keeps the exact link target | RepoHandoffTests.test_094 |  |
+| 95 | r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh (sibling hardlink) keeps the linked bytes | RepoHandoffTests.test_095 |  |
+| 96 | r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh (sibling hardlink) keeps the cleanup entry | RepoHandoffTests.test_096 |  |
+| 97 | r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh (sibling hardlink) preserves the distinct hardlink | RepoHandoffTests.test_097 |  |
+| 98 | r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh (sibling hardlink) warning names scripts/github/check-identity.sh and .claude/agents/git-commit-writer.md | RepoHandoffTests.test_098 |  |
+| 99 | r04/F-01 C scripts/github/check-identity.sh via local-noteſ.sh (referent hardlink) installer succeeds | RepoHandoffTests.test_099 |  |
+| 100 | r04/F-01 C scripts/github/check-identity.sh via local-noteſ.sh (referent hardlink) keeps the exact link target | RepoHandoffTests.test_100 |  |
+| 101 | r04/F-01 C scripts/github/check-identity.sh via local-noteſ.sh (referent hardlink) keeps the linked bytes | RepoHandoffTests.test_101 |  |
+| 102 | r04/F-01 C scripts/github/check-identity.sh via local-noteſ.sh (referent hardlink) removes the separate cleanup name | RepoHandoffTests.test_102 |  |
+| 103 | r04/F-01 C scripts/github/check-identity.sh via local-noteſ.sh (referent hardlink) has no dependency warning | RepoHandoffTests.test_103 |  |
+| 104 | repo-issue and its cases reach both skill directories | RepoHandoffTests.test_104 | `diff -r --exclude=resolve-repo` 改 `dir_equal()` |
+| 105 | repo-pr and its cases reach both skill directories | RepoHandoffTests.test_105 | `diff -r --exclude=resolve-repo` 改 `dir_equal()` |
+| 106 | repository no longer carries the retired script | RepoHandoffTests.test_106 |  |
+| 107 | first install creates no docs/agent-trailers.md | RepoHandoffTests.test_107 |  |
+| 108 | reinstall leaves an existing override unchanged | RepoHandoffTests.test_108 |  |
+| 109 | .claude/skills/repo-issue installed with name repo-issue | RepoHandoffTests.test_109 |  |
+| 110 | .agents/skills/repo-issue installed with name repo-issue | RepoHandoffTests.test_110 |  |
+| 111 | .claude/skills/repo-pr installed with name repo-pr | RepoHandoffTests.test_111 |  |
+| 112 | .agents/skills/repo-pr installed with name repo-pr | RepoHandoffTests.test_112 |  |
+| 113 | .claude/agents/repo-issue-agent.md named repo-issue-agent | RepoHandoffTests.test_113 |  |
+| 114 | .codex/agents/repo-issue-agent.toml named repo-issue-agent | RepoHandoffTests.test_114 |  |
+| 115 | .claude/agents/repo-pr-agent.md named repo-pr-agent | RepoHandoffTests.test_115 |  |
+| 116 | .codex/agents/repo-pr-agent.toml named repo-pr-agent | RepoHandoffTests.test_116 |  |
+| 117 | installed instruction and workflow links resolve | RepoHandoffTests.test_117 | `grep -oE … \\| sed` 改逐行 `re.finditer` |
+| 118 | every Issue/PR entry a caller names is installed | RepoHandoffTests.test_118 | `grep -oE "$ENTRY_RE"` 改逐行 `re.finditer`（與 BSD grep 在 214 個檔案上結果相同） |
+| 119 | upgrade removes shipped .claude/rules/github-handoff.md | RepoHandoffTests.test_119 | 含原 l.349（fixture 存在）、l.353（安裝成功） |
+| 120 | upgrade removes shipped .agents/rules/github-handoff.md | RepoHandoffTests.test_120 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.356） |
+| 121 | upgrade removes shipped .claude/rules/repo-handoff.md | RepoHandoffTests.test_121 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.356） |
+| 122 | upgrade removes shipped .agents/rules/repo-handoff.md | RepoHandoffTests.test_122 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.356） |
+| 123 | upgrade removes shipped docs/github-handoff.md | RepoHandoffTests.test_123 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.356） |
+| 124 | upgrade removes shipped docs/diagrams/github-handoff.svg | RepoHandoffTests.test_124 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.356） |
+| 125 | upgrade removes shipped docs/repo-handoff.md | RepoHandoffTests.test_125 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.356） |
+| 126 | upgrade removes shipped docs/diagrams/repo-handoff.svg | RepoHandoffTests.test_126 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.356） |
+| 127 | upgrade removes shipped docs/repo-handoff/README.md | RepoHandoffTests.test_127 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.356） |
+| 128 | upgrade removes shipped docs/repo-handoff/diagrams/repo-handoff.svg | RepoHandoffTests.test_128 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.356） |
+| 129 | custom or changed .agents/rules/repo-handoff.md is removed on AGENTS.md install | RepoHandoffTests.test_129 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.356、原 l.358）；含原 l.382–383（安裝成功、Claude 規則已移除） |
+| 130 | custom or changed .agents/rules/github-handoff.md is removed on AGENTS.md install | RepoHandoffTests.test_130 |  |
+| 131 | custom or changed .claude/rules/github-handoff.md is removed on AGENTS.md install | RepoHandoffTests.test_131 |  |
+| 132 | custom or changed docs/repo-handoff.md is removed on AGENTS.md install | RepoHandoffTests.test_132 |  |
+| 133 | only the stale reference from the active AGENTS.md is reported | RepoHandoffTests.test_133 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.387–394、原 l.395–396） |
+| 134 | custom or changed .agents/rules/repo-handoff.md is removed on AGENTS.override.md install | RepoHandoffTests.test_134 | 含原 l.382–383（安裝成功、Claude 規則已移除） |
+| 135 | custom or changed .agents/rules/github-handoff.md is removed on AGENTS.override.md install | RepoHandoffTests.test_135 |  |
+| 136 | custom or changed .claude/rules/github-handoff.md is removed on AGENTS.override.md install | RepoHandoffTests.test_136 |  |
+| 137 | custom or changed docs/repo-handoff.md is removed on AGENTS.override.md install | RepoHandoffTests.test_137 |  |
+| 138 | only the stale reference from the active AGENTS.override.md is reported | RepoHandoffTests.test_138 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.387–394、原 l.395–396） |
+| 139 | backup filename in active override does not trigger retirement warning | RepoHandoffTests.test_139 | 含原 l.409（安裝成功） |
+| 140 | prose reference in AGENTS.md is reported for Read docs/repo-handoff/README.md. | RepoHandoffTests.test_140 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.413–414）；含原 l.423（安裝成功） |
+| 141 | prose reference in AGENTS.md is reported for 請先看 @docs/repo-handoff/README.md。 | RepoHandoffTests.test_141 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.428）；含原 l.423（安裝成功） |
+| 142 | prose reference in AGENTS.override.md is reported for Read docs/repo-handoff/README.md. | RepoHandoffTests.test_142 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.428）；含原 l.423（安裝成功） |
+| 143 | prose reference in AGENTS.override.md is reported for 請先看 @docs/repo-handoff/README.md。 | RepoHandoffTests.test_143 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.428）；含原 l.423（安裝成功） |
+| 144 | first install preserves symlink and original and custom rules | RepoHandoffTests.test_144 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.428）；含原 l.441（安裝成功） |
+| 145 | first install preserves mode 0700 for .claude/rules | RepoHandoffTests.test_145 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.447–448） |
+| 146 | first linked install delivers .claude/rules/multi-tool-compatibility.md | RepoHandoffTests.test_146 |  |
+| 147 | first linked install delivers .claude/rules/supabase-migrations.md | RepoHandoffTests.test_147 |  |
+| 148 | first linked install delivers .claude/rules/tdd-enforcement.md | RepoHandoffTests.test_148 |  |
+| 149 | first linked install delivers .claude/rules/work-items.md | RepoHandoffTests.test_149 |  |
+| 150 | first install preserves mode 0700 for .agents/rules | RepoHandoffTests.test_150 |  |
+| 151 | first linked install delivers .agents/rules/multi-tool-compatibility.md | RepoHandoffTests.test_151 |  |
+| 152 | first linked install delivers .agents/rules/supabase-migrations.md | RepoHandoffTests.test_152 |  |
+| 153 | first linked install delivers .agents/rules/tdd-enforcement.md | RepoHandoffTests.test_153 |  |
+| 154 | first linked install delivers .agents/rules/work-items.md | RepoHandoffTests.test_154 |  |
+| 155 | second install preserves symlink and original and custom rules | RepoHandoffTests.test_155 | 含原 l.441（安裝成功） |
+| 156 | second install preserves mode 0700 for .claude/rules | RepoHandoffTests.test_156 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.447–448） |
+| 157 | second linked install delivers .claude/rules/multi-tool-compatibility.md | RepoHandoffTests.test_157 |  |
+| 158 | second linked install delivers .claude/rules/supabase-migrations.md | RepoHandoffTests.test_158 |  |
+| 159 | second linked install delivers .claude/rules/tdd-enforcement.md | RepoHandoffTests.test_159 |  |
+| 160 | second linked install delivers .claude/rules/work-items.md | RepoHandoffTests.test_160 |  |
+| 161 | second install preserves mode 0700 for .agents/rules | RepoHandoffTests.test_161 |  |
+| 162 | second linked install delivers .agents/rules/multi-tool-compatibility.md | RepoHandoffTests.test_162 |  |
+| 163 | second linked install delivers .agents/rules/supabase-migrations.md | RepoHandoffTests.test_163 |  |
+| 164 | second linked install delivers .agents/rules/tdd-enforcement.md | RepoHandoffTests.test_164 |  |
+| 165 | second linked install delivers .agents/rules/work-items.md | RepoHandoffTests.test_165 |  |
+| 166 | first install preserves github-handoff.md shared through .claude | RepoHandoffTests.test_166 | 含原 l.473–477（安裝成功、連結與自訂規則保留） |
+| 167 | first install preserves repo-handoff.md shared through .claude | RepoHandoffTests.test_167 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.482–485） |
+| 168 | second install preserves github-handoff.md shared through .claude | RepoHandoffTests.test_168 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.482–485、原 l.487–490）；含原 l.473–477（安裝成功、連結與自訂規則保留） |
+| 169 | second install preserves repo-handoff.md shared through .claude | RepoHandoffTests.test_169 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.482–485） |
+| 170 | first install preserves github-handoff.md shared through .agents | RepoHandoffTests.test_170 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.482–485、原 l.487–490）；含原 l.473–477（安裝成功、連結與自訂規則保留） |
+| 171 | first install preserves repo-handoff.md shared through .agents | RepoHandoffTests.test_171 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.482–485） |
+| 172 | second install preserves github-handoff.md shared through .agents | RepoHandoffTests.test_172 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.482–485、原 l.487–490）；含原 l.473–477（安裝成功、連結與自訂規則保留） |
+| 173 | second install preserves repo-handoff.md shared through .agents | RepoHandoffTests.test_173 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.482–485） |
+| 174 | installer reports the blocked .claude/rules destination | RepoHandoffTests.test_174 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.482–485、原 l.487–490）；原 l.501–509 的分支照搬；可寫入（root）時先確認安裝成功再 `skipTest`（Bash 在此情況不印 ok） |
+| 175 | install preserves mode 0500, symlink and custom rule for .claude/rules | RepoHandoffTests.test_175 | `stat` 改 `os.stat`；結束時 `chmod u+w`（原 l.514） |
+| 176 | installer reports the blocked .agents/rules destination | RepoHandoffTests.test_176 | 原 l.501–509 的分支照搬；可寫入（root）時先確認安裝成功再 `skipTest`（Bash 在此情況不印 ok） |
+| 177 | install preserves mode 0500, symlink and custom rule for .agents/rules | RepoHandoffTests.test_177 | `stat` 改 `os.stat`；結束時 `chmod u+w`（原 l.514） |
+| 178 | first install preserves .claude/rules/github-handoff.md and its shipped target | RepoHandoffTests.test_178 | 含原 l.527（安裝成功） |
+| 179 | first install preserves .claude/rules/repo-handoff.md and its shipped target | RepoHandoffTests.test_179 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.535–538） |
+| 180 | second install preserves .claude/rules/github-handoff.md and its shipped target | RepoHandoffTests.test_180 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.535–538）；含原 l.527（安裝成功） |
+| 181 | second install preserves .claude/rules/repo-handoff.md and its shipped target | RepoHandoffTests.test_181 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.535–538） |
+| 182 | first install preserves .agents/rules/github-handoff.md and its shipped target | RepoHandoffTests.test_182 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.535–538）；含原 l.527（安裝成功） |
+| 183 | first install preserves .agents/rules/repo-handoff.md and its shipped target | RepoHandoffTests.test_183 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.535–538） |
+| 184 | second install preserves .agents/rules/github-handoff.md and its shipped target | RepoHandoffTests.test_184 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.535–538）；含原 l.527（安裝成功） |
+| 185 | second install preserves .agents/rules/repo-handoff.md and its shipped target | RepoHandoffTests.test_185 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.535–538） |
+| 186 | first install preserves linked docs/repo-handoff/README.md and its target | RepoHandoffTests.test_186 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.535–538）；含原 l.552（安裝成功）；`-ef` 改 `os.path.samefile` |
+| 187 | first install preserves linked docs/repo-handoff/diagrams/repo-handoff.svg and its target | RepoHandoffTests.test_187 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.558–561） |
+| 188 | second install preserves linked docs/repo-handoff/README.md and its target | RepoHandoffTests.test_188 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.558–561、原 l.566–567）；含原 l.552（安裝成功）；`-ef` 改 `os.path.samefile` |
+| 189 | second install preserves linked docs/repo-handoff/diagrams/repo-handoff.svg and its target | RepoHandoffTests.test_189 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.558–561） |
+| 190 | install preserves mode 0500 and content in the plain team subtree | RepoHandoffTests.test_190 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.558–561、原 l.566–567）；含原 l.584–592（可寫與不可寫兩個分支） |
+| 191 | first install syncs the plain team subtree and preserves all modes | RepoHandoffTests.test_191 | 含原 l.600（安裝成功） |
+| 192 | second install syncs the plain team subtree and preserves all modes | RepoHandoffTests.test_192 | 含原 l.600（安裝成功） |
+| 193 | install preserves mode 0500 and content in the linked team subtree | RepoHandoffTests.test_193 | 含原 l.584–592（可寫與不可寫兩個分支） |
+| 194 | first install syncs the linked team subtree and preserves all modes | RepoHandoffTests.test_194 | 含原 l.600（安裝成功） |
+| 195 | second install syncs the linked team subtree and preserves all modes | RepoHandoffTests.test_195 | 含原 l.600（安裝成功） |
+| 196 | first install reports destination and source for source-root mirror overlap | RepoHandoffTests.test_196 | 開頭先執行承接前一案例的只在失敗時印出檢查（原 l.610–612）；`printf '%q' "$PWD"` 仍以 bash 計算 |
+| 197 | first install preserves source-root symlink and complete source rules tree | RepoHandoffTests.test_197 |  |
+| 198 | second install reports destination and source for source-root mirror overlap | RepoHandoffTests.test_198 | `printf '%q' "$PWD"` 仍以 bash 計算 |
+| 199 | second install preserves source-root symlink and complete source rules tree | RepoHandoffTests.test_199 |  |
+| 200 | first install reports destination and source for source-sibling mirror overlap | RepoHandoffTests.test_200 | `printf '%q' "$PWD"` 仍以 bash 計算 |
+| 201 | first install preserves source-sibling symlink and complete source rules tree | RepoHandoffTests.test_201 |  |
+| 202 | second install reports destination and source for source-sibling mirror overlap | RepoHandoffTests.test_202 | `printf '%q' "$PWD"` 仍以 bash 計算 |
+| 203 | second install preserves source-sibling symlink and complete source rules tree | RepoHandoffTests.test_203 |  |
+| 204 | first install reports destination and source for top-overlap mirror overlap | RepoHandoffTests.test_204 | `printf '%q' "$PWD"` 仍以 bash 計算 |
+| 205 | first install preserves top-overlap symlink and complete source rules tree | RepoHandoffTests.test_205 |  |
+| 206 | second install reports destination and source for top-overlap mirror overlap | RepoHandoffTests.test_206 | `printf '%q' "$PWD"` 仍以 bash 計算 |
+| 207 | second install preserves top-overlap symlink and complete source rules tree | RepoHandoffTests.test_207 |  |
+| 208 | first install mirrors writable external layout | RepoHandoffTests.test_208 |  |
+| 209 | first install preserves external symlink and complete source rules tree | RepoHandoffTests.test_209 |  |
+| 210 | second install mirrors writable external layout | RepoHandoffTests.test_210 |  |
+| 211 | second install preserves external symlink and complete source rules tree | RepoHandoffTests.test_211 |  |
+| 212 | first install mirrors writable corresponding layout | RepoHandoffTests.test_212 |  |
+| 213 | first install preserves corresponding symlink and complete source rules tree | RepoHandoffTests.test_213 |  |
+| 214 | second install mirrors writable corresponding layout | RepoHandoffTests.test_214 |  |
+| 215 | second install preserves corresponding symlink and complete source rules tree | RepoHandoffTests.test_215 |  |
+| 216 | first install reports destination and source for case-alias mirror overlap | RepoHandoffTests.test_216 | `printf '%q' "$PWD"` 仍以 bash 計算 |
+| 217 | first install preserves case-alias symlink and complete source rules tree | RepoHandoffTests.test_217 |  |
+| 218 | second install reports destination and source for case-alias mirror overlap | RepoHandoffTests.test_218 | `printf '%q' "$PWD"` 仍以 bash 計算 |
+| 219 | second install preserves case-alias symlink and complete source rules tree | RepoHandoffTests.test_219 |  |
+| 220 | first install reports destination and source for trailing-newline mirror overlap | RepoHandoffTests.test_220 | `printf '%q' "$PWD"` 仍以 bash 計算 |
+| 221 | first install preserves trailing-newline symlink and complete source rules tree | RepoHandoffTests.test_221 |  |
+| 222 | second install reports destination and source for trailing-newline mirror overlap | RepoHandoffTests.test_222 | `printf '%q' "$PWD"` 仍以 bash 計算 |
+| 223 | second install preserves trailing-newline symlink and complete source rules tree | RepoHandoffTests.test_223 |  |
+| 224 | first install mirrors independent path with the same prefix | RepoHandoffTests.test_224 |  |
+| 225 | first install preserves prefix-external symlink and complete source rules tree | RepoHandoffTests.test_225 |  |
+| 226 | second install mirrors independent path with the same prefix | RepoHandoffTests.test_226 |  |
+| 227 | second install preserves prefix-external symlink and complete source rules tree | RepoHandoffTests.test_227 |  |
+| 228 | dangling symlink is preserved and unavailable rules are reported for both providers | RepoHandoffTests.test_228 | 含原 l.713–714（安裝必須失敗） |
+| 229 | fresh install prints no removal or keep message | RepoHandoffTests.test_229 |  |
+| 230 | unmodified .claude/agents/github-pr-agent.md is removed | RepoHandoffTests.test_230 |  |
+| 231 | removal of .claude/agents/github-pr-agent.md is reported | RepoHandoffTests.test_231 |  |
+| 232 | unmodified .claude/agents/github-issue-agent.md is removed | RepoHandoffTests.test_232 |  |
+| 233 | removal of .claude/agents/github-issue-agent.md is reported | RepoHandoffTests.test_233 |  |
+| 234 | unmodified .codex/agents/github-pr-agent.toml is removed | RepoHandoffTests.test_234 |  |
+| 235 | removal of .codex/agents/github-pr-agent.toml is reported | RepoHandoffTests.test_235 |  |
+| 236 | unmodified .codex/agents/github-issue-agent.toml is removed | RepoHandoffTests.test_236 |  |
+| 237 | removal of .codex/agents/github-issue-agent.toml is reported | RepoHandoffTests.test_237 |  |
+| 238 | unmodified .claude/rules/github-handoff.md is removed | RepoHandoffTests.test_238 |  |
+| 239 | removal of .claude/rules/github-handoff.md is reported | RepoHandoffTests.test_239 |  |
+| 240 | unmodified .agents/rules/github-handoff.md is removed | RepoHandoffTests.test_240 |  |
+| 241 | removal of .agents/rules/github-handoff.md is reported | RepoHandoffTests.test_241 |  |
+| 242 | unmodified docs/github-handoff.md is removed | RepoHandoffTests.test_242 |  |
+| 243 | removal of docs/github-handoff.md is reported | RepoHandoffTests.test_243 |  |
+| 244 | unmodified docs/diagrams/github-handoff.svg is removed | RepoHandoffTests.test_244 |  |
+| 245 | removal of docs/diagrams/github-handoff.svg is reported | RepoHandoffTests.test_245 |  |
+| 246 | a removal names the replacement | RepoHandoffTests.test_246 |  |
+| 247 | the repo-* names are installed beside the removal | RepoHandoffTests.test_247 |  |
+| 248 | a second run removes nothing more | RepoHandoffTests.test_248 |  |
+| 249 | both repo-issue tool references are installed | RepoHandoffTests.test_249 |  |
+| 250 | both repo-pr tool references are installed | RepoHandoffTests.test_250 |  |
+| 251 | .claude/skills/repo-issue/scripts/resolve-repo is installed executable and matches source | RepoHandoffTests.test_251 |  |
+| 252 | .claude/skills/repo-issue copy gives the template's result | RepoHandoffTests.test_252 |  |
+| 253 | .claude/skills/repo-pr/scripts/resolve-repo is installed executable and matches source | RepoHandoffTests.test_253 |  |
+| 254 | .claude/skills/repo-pr copy gives the template's result | RepoHandoffTests.test_254 |  |
+| 255 | .agents/skills/repo-issue/scripts/resolve-repo is installed executable and matches source | RepoHandoffTests.test_255 |  |
+| 256 | .agents/skills/repo-issue copy gives the template's result | RepoHandoffTests.test_256 |  |
+| 257 | .agents/skills/repo-pr/scripts/resolve-repo is installed executable and matches source | RepoHandoffTests.test_257 |  |
+| 258 | .agents/skills/repo-pr copy gives the template's result | RepoHandoffTests.test_258 |  |
+| 259 | no earlier-name file under .claude/, .agents/, .codex/agents/ or docs/ | RepoHandoffTests.test_259 |  |
+| 260 | fresh install: .claude/skills/repo-issue/scripts/resolve-repo is executable and matches source | RepoHandoffTests.test_260 |  |
+| 261 | fresh install: .claude/skills/repo-pr/scripts/resolve-repo is executable and matches source | RepoHandoffTests.test_261 |  |
+| 262 | fresh install: .agents/skills/repo-issue/scripts/resolve-repo is executable and matches source | RepoHandoffTests.test_262 |  |
+| 263 | fresh install: .agents/skills/repo-pr/scripts/resolve-repo is executable and matches source | RepoHandoffTests.test_263 |  |
+| 264 | upgrade+reinstall: .claude/skills/repo-issue/scripts/resolve-repo is executable and matches source | RepoHandoffTests.test_264 |  |
+| 265 | upgrade+reinstall: .claude/skills/repo-pr/scripts/resolve-repo is executable and matches source | RepoHandoffTests.test_265 |  |
+| 266 | upgrade+reinstall: .agents/skills/repo-issue/scripts/resolve-repo is executable and matches source | RepoHandoffTests.test_266 |  |
+| 267 | upgrade+reinstall: .agents/skills/repo-pr/scripts/resolve-repo is executable and matches source | RepoHandoffTests.test_267 |  |
+| 268 | standalone copied repo-issue skill resolves test repo independently | RepoHandoffTests.test_268 |  |
+| 269 | all relative links and anchors in installed .claude/skills/repo-pr resolve | RepoHandoffTests.test_269 | 原 Python heredoc 照搬為 `check_md_links()` |
+| 270 | installed .claude/skills/repo-pr/SKILL.md matches template | RepoHandoffTests.test_270 |  |
+| 271 | installed .claude/skills/repo-pr/references/create.md matches template | RepoHandoffTests.test_271 |  |
+| 272 | installed .claude/skills/repo-pr/references/update.md matches template | RepoHandoffTests.test_272 |  |
+| 273 | installed .claude/skills/repo-pr/references/reply.md matches template | RepoHandoffTests.test_273 |  |
+| 274 | installed .claude/skills/repo-pr/references/close.md matches template | RepoHandoffTests.test_274 |  |
+| 275 | installed .claude/skills/repo-pr/references/closing-eligibility.md matches template | RepoHandoffTests.test_275 |  |
+| 276 | installed .claude/skills/repo-pr/references/approval-records.md matches template | RepoHandoffTests.test_276 |  |
+| 277 | installed .claude/skills/repo-pr/references/examples.md matches template | RepoHandoffTests.test_277 |  |
+| 278 | installed .claude/skills/repo-pr/references/tool-gh.md matches template | RepoHandoffTests.test_278 |  |
+| 279 | installed .claude/skills/repo-pr/references/tool-github-mcp.md matches template | RepoHandoffTests.test_279 |  |
+| 280 | installed .claude/skills/repo-pr/references/tool-gitlab.md matches template | RepoHandoffTests.test_280 |  |
+| 281 | installed .claude/skills/repo-pr/scripts/trailer matches template | RepoHandoffTests.test_281 |  |
+| 282 | installed .claude/skills/repo-pr/scripts/resolve-repo matches shared source | RepoHandoffTests.test_282 |  |
+| 283 | all relative links and anchors in installed .agents/skills/repo-pr resolve | RepoHandoffTests.test_283 | 原 Python heredoc 照搬為 `check_md_links()` |
+| 284 | installed .agents/skills/repo-pr/SKILL.md matches template | RepoHandoffTests.test_284 |  |
+| 285 | installed .agents/skills/repo-pr/references/create.md matches template | RepoHandoffTests.test_285 |  |
+| 286 | installed .agents/skills/repo-pr/references/update.md matches template | RepoHandoffTests.test_286 |  |
+| 287 | installed .agents/skills/repo-pr/references/reply.md matches template | RepoHandoffTests.test_287 |  |
+| 288 | installed .agents/skills/repo-pr/references/close.md matches template | RepoHandoffTests.test_288 |  |
+| 289 | installed .agents/skills/repo-pr/references/closing-eligibility.md matches template | RepoHandoffTests.test_289 |  |
+| 290 | installed .agents/skills/repo-pr/references/approval-records.md matches template | RepoHandoffTests.test_290 |  |
+| 291 | installed .agents/skills/repo-pr/references/examples.md matches template | RepoHandoffTests.test_291 |  |
+| 292 | installed .agents/skills/repo-pr/references/tool-gh.md matches template | RepoHandoffTests.test_292 |  |
+| 293 | installed .agents/skills/repo-pr/references/tool-github-mcp.md matches template | RepoHandoffTests.test_293 |  |
+| 294 | installed .agents/skills/repo-pr/references/tool-gitlab.md matches template | RepoHandoffTests.test_294 |  |
+| 295 | installed .agents/skills/repo-pr/scripts/trailer matches template | RepoHandoffTests.test_295 |  |
+| 296 | installed .agents/skills/repo-pr/scripts/resolve-repo matches shared source | RepoHandoffTests.test_296 |  |
+| 297 | installed Claude repo-pr-agent.md matches template | RepoHandoffTests.test_297 |  |
+| 298 | installed Codex repo-pr-agent.toml matches template | RepoHandoffTests.test_298 |  |
 
 ### `test_repo_resolver.sh` → `tests/repo/test_repo_resolver.py`（236）
 

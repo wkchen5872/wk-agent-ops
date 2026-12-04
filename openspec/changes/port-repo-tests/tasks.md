@@ -39,8 +39,8 @@
 
 ## 5. repo_handoff（298）
 
-- [ ] 5.1 前段（原輸出第 1–150 個）：4.1 安裝與冪等、identity 退役（r01–r04）、NRS-1 名稱與連結。測試要求：同 2.1；需要 repo 歷史的案例照原方式讀取。
-- [ ] 5.2 後段（第 151–298 個）：舊指引退役與 AGENTS.md 指標、first/second pass 迴圈、T21、NRS-4、RT31、`resolve-repo` 安裝、連結與錨點。測試要求：同 2.1；依檔案系統與 locale 的 skip 條件照原樣。
+- [x] 5.1 前段（原輸出第 1–150 個）：4.1 安裝與冪等、identity 退役（r01–r04）、NRS-1 名稱與連結。測試要求：同 2.1；需要 repo 歷史的案例照原方式讀取。
+- [x] 5.2 後段（第 151–298 個）：舊指引退役與 AGENTS.md 指標、first/second pass 迴圈、T21、NRS-4、RT31、`resolve-repo` 安裝、連結與錨點。測試要求：同 2.1；依檔案系統與 locale 的 skip 條件照原樣。
 
 ## 6. 移除 Bash 測試與更新周邊
 

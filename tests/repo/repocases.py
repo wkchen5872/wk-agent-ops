@@ -3,6 +3,7 @@ import collections
 import os
 import subprocess
 import tempfile
+import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -51,3 +52,51 @@ def install(target, env=None):
         return subprocess.run(["bash", os.path.join(ROOT, "scripts", "skills", "install.sh"), "--target", target],
                               stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, env=env).returncode
 
+
+
+class Cases:
+    """Cases registered in the original order; install() turns each into test_NNN with its description as docstring.
+
+    A check the Bash file printed only on failure and that stands between cases is registered with after(): it runs at
+    the start of the next registered case (design D2), or at the end of the last case when none follows."""
+
+    def __init__(self):
+        self.items, self.pending = [], []
+
+    def __call__(self, desc):
+        def add(fn):
+            self.items.append((desc, self.pending, fn))
+            self.pending = []
+            return fn
+        return add
+
+    def after(self, fn):
+        self.pending.append(fn)
+        return fn
+
+    def install(self, cls):
+        if self.pending:
+            desc, checks, fn = self.items[-1]
+            tail = self.pending
+            self.items[-1] = (desc, checks, lambda t, fn=fn: (fn(t), [c(t) for c in tail]))
+        for n, (desc, checks, fn) in enumerate(self.items, 1):
+            def method(self, checks=checks, fn=fn):
+                # A failed carried-over check must not stop this case's own setup, which later cases depend on.
+                failed = []
+                for check in checks:
+                    try:
+                        check(self)
+                    except self.failureException as e:
+                        failed.append(str(e))
+                try:
+                    fn(self)
+                except self.failureException as e:
+                    failed.append(str(e))
+                except unittest.SkipTest:
+                    if not failed:
+                        raise
+                if failed:
+                    self.fail("\n".join(failed))
+            method.__doc__ = desc
+            method.__name__ = "test_%03d" % n
+            setattr(cls, method.__name__, method)
