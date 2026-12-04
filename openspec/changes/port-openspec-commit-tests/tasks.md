@@ -15,8 +15,8 @@
 
 ## 1. 基準與共用工具
 
-- [ ] 1.1 逐檔執行 `T-OLD <name>`（4 個檔），輸出存成 `openspec/changes/port-openspec-commit-tests/baseline.txt`；建立 `coverage.md` 骨架。測試要求：3 個 `ok`、11 個 `PASS`、40 個 `PASS`、45 個 `✓`，0 個失敗；`openspec validate port-openspec-commit-tests --strict` 通過。
-- [ ] 1.2 依 design D3、D5 新增 `tests/openspec-commit/commitcases.py` 與 `test_all.py`。測試要求：`python3 -I -B -c 'import sys; sys.path.insert(0, "tests/openspec-commit"); import commitcases'` 成功；`T-ONE nosuch` exit 2 並列出可用名稱。
+- [x] 1.1 逐檔執行 `T-OLD <name>`（4 個檔），輸出存成 `openspec/changes/port-openspec-commit-tests/baseline.txt`；建立 `coverage.md` 骨架。測試要求：3 個 `ok`、11 個 `PASS`、40 個 `PASS`、45 個 `✓`，0 個失敗；`openspec validate port-openspec-commit-tests --strict` 通過。
+- [x] 1.2 依 design D3、D5 新增 `tests/openspec-commit/commitcases.py` 與 `test_all.py`。測試要求：`python3 -I -B -c 'import sys; sys.path.insert(0, "tests/openspec-commit"); import commitcases'` 成功；`T-ONE nosuch` exit 2 並列出可用名稱。
 
 ## 2. 安裝與封存（14）
 
