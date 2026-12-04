@@ -33,7 +33,7 @@
 
 ## 5. 整體驗證
 
-- [ ] 5.1 執行完整必要檢查。測試要求：`bash tests/run_all.sh` exit 0；`openspec validate handoff-python-entrypoints --strict` 通過；有 docker 時 `bash tests/run_handoff_linux.sh` exit 0，沒有時記錄未執行。
+- [x] 5.1 執行完整必要檢查。測試要求：`bash tests/run_all.sh` exit 0；`openspec validate handoff-python-entrypoints --strict` 通過；有 docker 時 `bash tests/run_handoff_linux.sh` exit 0，沒有時記錄未執行。
 - [x] 5.2 以暫存 HOME 實際執行一次升級：先用 `main` 上的舊版 `install.sh` 安裝，再用本分支的 `install.sh` 安裝，檢查三個宿主的設定檔各只剩一筆 python3 handoff hook，並以 `HANDOFF_ROUTE_WAIT=1` 執行已安裝的 `handoff-route` 確認 exit 0。測試要求：結果記在本檔驗證紀錄。
 
 ## Workflow follow-up
@@ -100,3 +100,9 @@
 - 以 `git archive main`（`a020e01951a5d9c3d2aded05149cb51b430d5ecb`）展開舊 checkout，從該根目錄執行 `bash scripts/handoff/install.sh`，exit 0。舊版基線的 `.claude/settings.json`、`.codex/hooks.json`、`.gemini/config/hooks.json` 各有一筆 Bash handoff Stop handler。
 - 從 feature checkout（`6d4e9dfcc3fc1ad0ff6712358df417de52220801`）用同一個含空格的暫存 HOME 重跑，exit 0。逐一讀取三個 JSON 的 Stop handlers，各出現且僅出現一筆 `python3 "<HOME>/.config/wk-workflow/handoff/handoff-route"`。
 - 以 `HANDOFF_ROUTE_WAIT=1 python3 "$HOME/.config/wk-workflow/handoff/handoff-route"` 對暫存迴圈送入 cwd payload，exit 0，產生 `.routed`，假宿主只建立一個 Session。依文件切回 Bash command 後重跑舊安裝器，三個檔案各恢復一筆 Bash hook，驗證 exit 0。這些操作都寫入暫存 HOME。
+
+### 5.1 完整驗證
+
+- 在產品版本 `6d4e9dfcc3fc1ad0ff6712358df417de52220801` 執行 `bash tests/run_all.sh`，exit 0，24 個測試檔通過（handoff 110 units、notify 225 units，皆 0 failed、0 skips）。
+- `openspec validate handoff-python-entrypoints --strict` exit 0，輸出 `Change 'handoff-python-entrypoints' is valid`。
+- `bash tests/run_handoff_linux.sh` 使用 Docker 29.8.2 的 Debian trixie 容器，exit 0，109 units 通過、0 failed。容器無支援 TypeScript 的 Node.js，因此略過 1 項假 Pi trigger；該案例在本機整庫測試通過。安裝器測試皆用暫存 HOME。
