@@ -44,8 +44,8 @@
 
 ## 6. 移除 Bash 測試與更新周邊
 
-- [ ] 6.1 依 design D7 刪除 6 支 `tests/test_*.sh`，更新 `tests/run_all.sh` 的 `SLOW`。測試要求：`bash tests/run_all.sh` exit 0，摘要含 `ok ... repo/test_all.py`，不再列出被刪的檔。
-- [ ] 6.2 更新文件：`AGENTS.md`、`docs/architecture.md`、`docs/conventions.md`、`docs/test-suite-performance.md`（只改現行指令）。測試要求：`git grep -n "test_repo_handoff\|test_repo_resolver\|test_repo_pr_publication\|test_queue_next\|test_trailer\|test_template_copies" -- ':!openspec/changes' ':!docs/test-suite-performance.md'` 無結果；`docs/test-suite-performance.md` 只剩歷史量測中的舊檔名；文件中的新指令照寫可執行。
+- [x] 6.1 依 design D7 刪除 6 支 `tests/test_*.sh`，更新 `tests/run_all.sh` 的 `SLOW`。測試要求：`bash tests/run_all.sh` exit 0，摘要含 `ok ... repo/test_all.py`，不再列出被刪的檔。
+- [x] 6.2 更新文件：`AGENTS.md`、`docs/architecture.md`、`docs/conventions.md`、`docs/test-suite-performance.md`（只改現行指令）。測試要求：`git grep -n "test_repo_handoff\|test_repo_resolver\|test_repo_pr_publication\|test_queue_next\|test_trailer\|test_template_copies" -- ':!openspec/changes' ':!docs/test-suite-performance.md'` 無結果；`docs/test-suite-performance.md` 只剩歷史量測中的舊檔名；文件中的新指令照寫可執行。
 
 ## 7. 整體驗證
 

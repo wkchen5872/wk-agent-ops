@@ -85,7 +85,7 @@ sources:
 
 ### P-4：grep 文件文字的斷言——不主動清理
 
-**現況**：既有測試仍有約 200 個斷言檢查 skill 或文件含有某段文字（啟發式計數，`test_repo_handoff.sh` 佔多數）。
+**現況**：既有測試仍有約 200 個斷言檢查 skill 或文件含有某段文字（啟發式計數，`tests/repo/test_repo_handoff.py` 佔多數）。
 
 **決策**：不主動清理。這些斷言只是 grep，對測試時間幾乎沒有影響。專案慣例已規定不新增文字斷言，
 既有的則在 change 修改到對應的 skill 或文件時一併刪除，不改寫成新文字。[^skill-tests]
@@ -95,7 +95,8 @@ sources:
 處理完成後，全體測試的總時間取決於最慢的單一檔：
 
 - `test_agent_handoff.sh`（平行執行時 211–251 秒）。其中 `pi` 區段最慢；每個案例都重建 git repo 與 loop 設定，並多次啟動 handoff runtime，約 1 秒一個。
-- `test_repo_handoff.sh`（單獨 83 秒）與 `test_repo_resolver.sh`（每個案例約 0.3–0.9 秒，共 237 個斷言，沒有單一特別慢的案例）。
+- `tests/repo/test_all.py`（循序執行，不平行）。2026-12-04 單獨執行 `repo_resolver` 約 103 秒（236 個案例，沒有單一特別慢的案例）、
+  `repo_handoff` 約 63 秒；在 `run_all.sh` 中整檔 243–338 秒。開發時用 `python3 -I -B tests/repo/test_all.py <name>` 只跑相關檔。
 
 handoff 測試中的固定等待（`HANDOFF_CREATE_WAIT=2`、`route.sh` 模擬慢速 git 的 `sleep 5`）尚未量化，也尚未決定是否處理。
 
