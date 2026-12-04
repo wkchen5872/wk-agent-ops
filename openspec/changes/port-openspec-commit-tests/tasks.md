@@ -25,8 +25,8 @@
 
 ## 3. 選擇與範圍解析（85）
 
-- [ ] 3.1 `select_change`（40），含 `assert_snapshot`、submodule、partial clone 與 git-lfs skip。測試要求：同 2.1；13 個 snapshot 與 5 個 fetch 檢查依 D2 歸屬並列在 `coverage.md`。
-- [ ] 3.2 `doc_range_resolver`（45），三段情境各一個類別，位元組比對依 D3。測試要求：同 2.1；l.286 的 5 個 `cmp` 與 l.309 的檢查各在其方法內。
+- [x] 3.1 `select_change`（40），含 `assert_snapshot`、submodule、partial clone 與 git-lfs skip。測試要求：同 2.1；13 個 snapshot 與 5 個 fetch 檢查依 D2 歸屬並列在 `coverage.md`。
+- [x] 3.2 `doc_range_resolver`（45），三段情境各一個類別，位元組比對依 D3。測試要求：同 2.1；l.286 的 5 個 `cmp` 與 l.309 的檢查各在其方法內。
 
 ## 4. 移除 Bash 測試與更新文件
 

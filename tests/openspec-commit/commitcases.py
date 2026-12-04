@@ -34,9 +34,11 @@ def run(argv, cwd, env=None, stdin=None):
 
 
 def check(t, case, result, rc, stdout):
-    """The exit code and the complete stdout (bytes or text) match; a failure shows a unified diff."""
+    """The exit code and the complete stdout match: text is compared as $(...) gives it (trailing newlines removed),
+    bytes as written. A failure shows a unified diff."""
     want = stdout if isinstance(stdout, bytes) else stdout.encode()
-    if result.rc != rc or result.stdout != want:
+    got = result.stdout if isinstance(stdout, bytes) else result.out.encode("utf-8", "surrogateescape")
+    if result.rc != rc or got != want:
         diff = "".join(difflib.unified_diff(want.decode("utf-8", "replace").splitlines(True),
-                                            result.stdout.decode("utf-8", "replace").splitlines(True), "expected", "actual"))
+                                            got.decode("utf-8", "replace").splitlines(True), "expected", "actual"))
         t.fail("%s: rc=%s (want %s)\n%s%s" % (case, result.rc, rc, diff, result.err))
