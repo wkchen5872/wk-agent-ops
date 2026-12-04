@@ -327,70 +327,70 @@
 
 | 序號 | 原描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 01 | a ready machine has only ok and warn lines, each with its area, and passes | | |
-| 02 | a Claude model is ok and marked not verified | | |
-| 03 | Codex hook trust is a warning that points to /hooks | | |
-| 04 | harness lines show the tool version and the host line names Xirp | | |
-| 05 | a missing codex is a failed harness check naming the review role | | |
-| 06 | an unregistered Xirp project is a failed host check that shows how to register it | | |
-| 07 | a missing notifier is only a warning | | |
-| 08 | with only telegram-notify.py installed, an ok notify line names it | | |
-| 09 | with only a leftover telegram-notify.sh, the warn notify line says there is no notifier and doctor passes | | |
-| 10 | a Claude Code Stop hook that is not registered is a failed harness check | | |
-| 11 | a missing template file fails the base check and nothing else is checked | | |
-| 12 | an unknown host fails the role check | | |
-| 13 | handoff-doctor passes all three roles from the example roles.yaml | | |
-| 14 | doctor fails the finish role with a legacy delivery | | |
-| 15 | doctor fails the finish role with a legacy prompt | | |
-| 16 | handoff-doctor exits non-zero on a failed check | | |
-| 17 | handoff-doctor <change> checks the roles recorded in that loop's loop.yaml | | |
-| 18 | handoff-doctor changes no loop file or record and sends nothing to a session | | |
-| 19 | handoff-start with a missing reviewer tool prints the failed check and opens nothing | | |
-| 20 | handoff-start prints warnings and still opens the implementer | | |
-| 21 | handoff-role refuses a role whose tool is missing and keeps loop.yaml | | |
-| 22 | handoff-finish with a missing finish tool prints the failed check and opens nothing | | |
-| 23 | handoff-doctor refuses an unknown change | | |
-| 24 | with Python 3.9 or later, an ok base line shows the Python version | | |
-| 25 | handoff-doctor prints a fail base line naming Python 3.9 or later and with no python3 exits 1 without starting the runtime | | |
-| 26 | handoff-doctor prints a fail base line naming Python 3.9 or later and with a python3 that exits non-zero exits 1 without starting the runtime | | |
-| 27 | handoff-doctor prints a fail base line naming Python 3.9 or later and with a python3 that prints no version exits 1 without starting the runtime | | |
-| 28 | handoff-doctor prints a fail base line naming Python 3.9 or later and with Python 3.8 exits 1 without starting the runtime | | |
-| 29 | handoff-pi-trust trusts the handoff worktree when Python is usable | | |
-| 30 | handoff-pi-trust on a handoff worktree it would trust with no python3 exits 1 without starting the runtime | | |
-| 31 | handoff-pi-trust on a handoff worktree it would trust with a python3 that exits non-zero exits 1 without starting the runtime | | |
-| 32 | handoff-pi-trust on a handoff worktree it would trust with a python3 that prints no version exits 1 without starting the runtime | | |
-| 33 | handoff-pi-trust on a handoff worktree it would trust with Python 3.8 exits 1 without starting the runtime | | |
-| 34 | handoff-cleanup prints on stderr that it needs Python 3.9 or later and with no python3 exits 1 without starting the runtime | | |
-| 35 | handoff-cleanup prints on stderr that it needs Python 3.9 or later and with a python3 that exits non-zero exits 1 without starting the runtime | | |
-| 36 | handoff-cleanup prints on stderr that it needs Python 3.9 or later and with a python3 that prints no version exits 1 without starting the runtime | | |
-| 37 | handoff-cleanup prints on stderr that it needs Python 3.9 or later and with Python 3.8 exits 1 without starting the runtime | | |
-| 38 | handoff-finish prints the fail base line naming Python 3.9 or later and with no python3 exits 1 without starting the runtime | | |
-| 39 | handoff-finish prints the fail base line naming Python 3.9 or later and with a python3 that exits non-zero exits 1 without starting the runtime | | |
-| 40 | handoff-finish prints the fail base line naming Python 3.9 or later and with a python3 that prints no version exits 1 without starting the runtime | | |
-| 41 | handoff-finish prints the fail base line naming Python 3.9 or later and with Python 3.8 exits 1 without starting the runtime | | |
-| 42 | handoff-start prints the fail base line naming Python 3.9 or later and with no python3 exits 1 without starting the runtime | | |
-| 43 | handoff-start prints the fail base line naming Python 3.9 or later and with a python3 that exits non-zero exits 1 without starting the runtime | | |
-| 44 | handoff-start prints the fail base line naming Python 3.9 or later and with a python3 that prints no version exits 1 without starting the runtime | | |
-| 45 | handoff-start prints the fail base line naming Python 3.9 or later and with Python 3.8 exits 1 without starting the runtime | | |
-| 46 | handoff-role prints the fail base line naming Python 3.9 or later and with no python3 exits 1 without starting the runtime | | |
-| 47 | handoff-role prints the fail base line naming Python 3.9 or later and with a python3 that exits non-zero exits 1 without starting the runtime | | |
-| 48 | handoff-role prints the fail base line naming Python 3.9 or later and with a python3 that prints no version exits 1 without starting the runtime | | |
-| 49 | handoff-role prints the fail base line naming Python 3.9 or later and with Python 3.8 exits 1 without starting the runtime | | |
-| 50 | handoff-route --foreground writes nothing and with no python3 exits 0 without starting the runtime | | |
-| 51 | handoff-route --foreground writes nothing and with a python3 that exits non-zero exits 0 without starting the runtime | | |
-| 52 | handoff-route --foreground writes nothing and with a python3 that prints no version exits 0 without starting the runtime | | |
-| 53 | handoff-route --foreground writes nothing and with Python 3.8 exits 0 without starting the runtime | | |
-| 54 | handoff-route with HANDOFF_ROUTE_WAIT=1 writes nothing and with no python3 exits 0 without starting the runtime | | |
-| 55 | handoff-route with HANDOFF_ROUTE_WAIT=1 writes nothing and with a python3 that exits non-zero exits 0 without starting the runtime | | |
-| 56 | handoff-route with HANDOFF_ROUTE_WAIT=1 writes nothing and with a python3 that prints no version exits 0 without starting the runtime | | |
-| 57 | handoff-route with HANDOFF_ROUTE_WAIT=1 writes nothing and with Python 3.8 exits 0 without starting the runtime | | |
-| 58 | handoff-route (fg) exits 0 and writes nothing when Python answers its version but the runtime fails | | |
-| 59 | handoff-route (wait) exits 0 and writes nothing when Python answers its version but the runtime fails | | |
-| 60 | handoff-route routes the same waiting record when Python is usable | | |
-| 61 | doctor refuses default Xirp for an Antigravity role | | |
-| 62 | start refuses Antigravity on Xirp before opening anything | | |
-| 63 | doctor reports how to install the missing Antigravity Stop hook | | |
-| 64 | doctor sees the Antigravity version, renamed hook group and herdr integration | | |
+| 01 | a ready machine has only ok and warn lines, each with its area, and passes | test_doctor_cases.DoctorCases.test_doctor_01 | grep -qv '^\(ok\\|warn\) \(base\\|host\\|harness\\|role\\|notify\) ' → grep(..., invert=True)，空結果才通過。 |
+| 02 | a Claude model is ok and marked not verified | test_doctor_cases.DoctorCases.test_doctor_02 |  |
+| 03 | Codex hook trust is a warning that points to /hooks | test_doctor_cases.DoctorCases.test_doctor_03 |  |
+| 04 | harness lines show the tool version and the host line names Xirp | test_doctor_cases.DoctorCases.test_doctor_04 |  |
+| 05 | a missing codex is a failed harness check naming the review role | test_doctor_cases.DoctorCases.test_doctor_05 |  |
+| 06 | an unregistered Xirp project is a failed host check that shows how to register it | test_doctor_cases.DoctorCases.test_doctor_06 |  |
+| 07 | a missing notifier is only a warning | test_doctor_cases.DoctorCases.test_doctor_07 |  |
+| 08 | with only telegram-notify.py installed, an ok notify line names it | test_doctor_cases.DoctorCases.test_doctor_08 | grep -qxF "ok notify notifier $NH/.config/ai-notify/hooks/telegram-notify.py" → 對同一個 HOME 路徑插值後，用 grep(..., fixed=True, line=True) 比對整行。 |
+| 09 | with only a leftover telegram-notify.sh, the warn notify line says there is no notifier and doctor passes | test_doctor_cases.DoctorCases.test_doctor_09 | grep '^warn notify ' 後用 grep -qF 比對 no notifier at $NH/... → grep() 先取警告行後，對同一個 HOME 路徑插值做固定字串比對。 |
+| 10 | a Claude Code Stop hook that is not registered is a failed harness check | test_doctor_cases.DoctorCases.test_doctor_10 |  |
+| 11 | a missing template file fails the base check and nothing else is checked | test_doctor_cases.DoctorCases.test_doctor_11 | grep -q '^\(ok\\|fail\) \(host\\|harness\\|role\)' → grep(..., 原 BRE) 必須空。 |
+| 12 | an unknown host fails the role check | test_doctor_cases.DoctorCases.test_doctor_12 | awk 匹配 review: 並插入 host → 保留 review: 行，在它後面原樣插入 host: tmux。 |
+| 13 | handoff-doctor passes all three roles from the example roles.yaml | test_doctor_cases.DoctorCases.test_doctor_13 | 三個 BRE ^ok role implement/review/finish → 逐一用同名角色組出原 BRE 後交給 grep。 |
+| 14 | doctor fails the finish role with a legacy delivery | test_doctor_cases.DoctorCases.test_doctor_14 | grep '^fail role finish:' 後用 grep -qF "$expected" → grep 先取角色錯誤行，固定匹配 finish.delivery。 |
+| 15 | doctor fails the finish role with a legacy prompt | test_doctor_cases.DoctorCases.test_doctor_15 | kv_get finish.prompt 附加 {delivery} → kvfile.load(...).value("finish.prompt") 後附加原字面字串；錯誤行固定匹配 {delivery}。 |
+| 16 | handoff-doctor exits non-zero on a failed check | test_doctor_cases.DoctorCases.test_doctor_16 |  |
+| 17 | handoff-doctor <change> checks the roles recorded in that loop's loop.yaml | test_doctor_cases.DoctorCases.test_doctor_17 | awk 在 review_template: 後插入第一個 model → 以 str.replace 插入同樣文字及位置；BRE '^ok role review_template\\|^ok role review: .*gpt-6.1-terra' 交給 grep。 |
+| 18 | handoff-doctor changes no loop file or record and sends nothing to a session | test_doctor_cases.DoctorCases.test_doctor_18 | ls -la 與 cat ./* 快照 → 比對目錄列表與每份可見檔案的位元組；tail 過濾新增呼叫後交給原 BRE 'api send\\|session message\\|session delete'。 |
+| 19 | handoff-start with a missing reviewer tool prints the failed check and opens nothing | test_doctor_cases.DoctorCases.test_doctor_19 |  |
+| 20 | handoff-start prints warnings and still opens the implementer | test_doctor_cases.DoctorCases.test_doctor_20 |  |
+| 21 | handoff-role refuses a role whose tool is missing and keeps loop.yaml | test_doctor_cases.DoctorCases.test_doctor_21 |  |
+| 22 | handoff-finish with a missing finish tool prints the failed check and opens nothing | test_doctor_cases.DoctorCases.test_doctor_22 |  |
+| 23 | handoff-doctor refuses an unknown change | test_doctor_cases.DoctorCases.test_doctor_23 |  |
+| 24 | with Python 3.9 or later, an ok base line shows the Python version | test_doctor_cases.DoctorCases.test_doctor_24 | grep -c '^ok base python3 ' 與 grep -qxF "ok base python3 $pyver" → grep 計數及以同一個直譯器的 platform.python_version() 組出原整行字串。 |
+| 25 | handoff-doctor prints a fail base line naming Python 3.9 or later and with no python3 exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_25 |  |
+| 26 | handoff-doctor prints a fail base line naming Python 3.9 or later and with a python3 that exits non-zero exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_26 |  |
+| 27 | handoff-doctor prints a fail base line naming Python 3.9 or later and with a python3 that prints no version exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_27 |  |
+| 28 | handoff-doctor prints a fail base line naming Python 3.9 or later and with Python 3.8 exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_28 |  |
+| 29 | handoff-pi-trust trusts the handoff worktree when Python is usable | test_doctor_cases.DoctorCases.test_doctor_29 | printf JSON 的 worktree key → json.dumps({str(repo): True})；保留原 repo 路徑作為信任鍵。 |
+| 30 | handoff-pi-trust on a handoff worktree it would trust with no python3 exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_30 |  |
+| 31 | handoff-pi-trust on a handoff worktree it would trust with a python3 that exits non-zero exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_31 |  |
+| 32 | handoff-pi-trust on a handoff worktree it would trust with a python3 that prints no version exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_32 |  |
+| 33 | handoff-pi-trust on a handoff worktree it would trust with Python 3.8 exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_33 |  |
+| 34 | handoff-cleanup prints on stderr that it needs Python 3.9 or later and with no python3 exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_34 |  |
+| 35 | handoff-cleanup prints on stderr that it needs Python 3.9 or later and with a python3 that exits non-zero exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_35 |  |
+| 36 | handoff-cleanup prints on stderr that it needs Python 3.9 or later and with a python3 that prints no version exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_36 |  |
+| 37 | handoff-cleanup prints on stderr that it needs Python 3.9 or later and with Python 3.8 exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_37 |  |
+| 38 | handoff-finish prints the fail base line naming Python 3.9 or later and with no python3 exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_38 |  |
+| 39 | handoff-finish prints the fail base line naming Python 3.9 or later and with a python3 that exits non-zero exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_39 |  |
+| 40 | handoff-finish prints the fail base line naming Python 3.9 or later and with a python3 that prints no version exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_40 |  |
+| 41 | handoff-finish prints the fail base line naming Python 3.9 or later and with Python 3.8 exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_41 |  |
+| 42 | handoff-start prints the fail base line naming Python 3.9 or later and with no python3 exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_42 |  |
+| 43 | handoff-start prints the fail base line naming Python 3.9 or later and with a python3 that exits non-zero exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_43 | find "$PS" -name loop.yaml 無結果 → pathlib.rglob("loop.yaml") 空列表。第 42–45 列共用。 |
+| 44 | handoff-start prints the fail base line naming Python 3.9 or later and with a python3 that prints no version exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_44 |  |
+| 45 | handoff-start prints the fail base line naming Python 3.9 or later and with Python 3.8 exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_45 |  |
+| 46 | handoff-role prints the fail base line naming Python 3.9 or later and with no python3 exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_46 |  |
+| 47 | handoff-role prints the fail base line naming Python 3.9 or later and with a python3 that exits non-zero exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_47 |  |
+| 48 | handoff-role prints the fail base line naming Python 3.9 or later and with a python3 that prints no version exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_48 |  |
+| 49 | handoff-role prints the fail base line naming Python 3.9 or later and with Python 3.8 exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_49 |  |
+| 50 | handoff-route --foreground writes nothing and with no python3 exits 0 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_50 |  |
+| 51 | handoff-route --foreground writes nothing and with a python3 that exits non-zero exits 0 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_51 |  |
+| 52 | handoff-route --foreground writes nothing and with a python3 that prints no version exits 0 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_52 |  |
+| 53 | handoff-route --foreground writes nothing and with Python 3.8 exits 0 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_53 |  |
+| 54 | handoff-route with HANDOFF_ROUTE_WAIT=1 writes nothing and with no python3 exits 0 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_54 |  |
+| 55 | handoff-route with HANDOFF_ROUTE_WAIT=1 writes nothing and with a python3 that exits non-zero exits 0 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_55 |  |
+| 56 | handoff-route with HANDOFF_ROUTE_WAIT=1 writes nothing and with a python3 that prints no version exits 0 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_56 |  |
+| 57 | handoff-route with HANDOFF_ROUTE_WAIT=1 writes nothing and with Python 3.8 exits 0 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_57 |  |
+| 58 | handoff-route (fg) exits 0 and writes nothing when Python answers its version but the runtime fails | test_doctor_cases.DoctorCases.test_doctor_58 | grep -c '^probe ' 與 '^run .* route' → len(grep(..., 原 BRE)) 均須是 1。第 59 列使用相同翻譯。 |
+| 59 | handoff-route (wait) exits 0 and writes nothing when Python answers its version but the runtime fails | test_doctor_cases.DoctorCases.test_doctor_59 |  |
+| 60 | handoff-route routes the same waiting record when Python is usable | test_doctor_cases.DoctorCases.test_doctor_60 |  |
+| 61 | doctor refuses default Xirp for an Antigravity role | test_doctor_cases.DoctorCases.test_doctor_61 |  |
+| 62 | start refuses Antigravity on Xirp before opening anything | test_doctor_cases.DoctorCases.test_doctor_62 |  |
+| 63 | doctor reports how to install the missing Antigravity Stop hook | test_doctor_cases.DoctorCases.test_doctor_63 |  |
+| 64 | doctor sees the Antigravity version, renamed hook group and herdr integration | test_doctor_cases.DoctorCases.test_doctor_64 | printf Antigravity JSON → json.dumps 產生同一個 my-handoff Stop 命令結構。 |
 
 ## herdr
 
@@ -788,5 +788,6 @@
 | start | 在暫存 create-1.json 改掉 implementer 的 customName | test_start_07 |
 | finish | 在暫存 create-1.json 改掉 worktreePath | test_finish_01 |
 | cleanup | 確認暫存 Work Item 存在後移除 drill.md | test_cleanup_04 |
+| doctor | 將實際 preflight 輸出中的 not verified 替換為其他文字 | test_doctor_02 |
 
 `HANDOFF_TEST_JOBS=8 python3 -I -B tests/handoff/test_all.py start` 連跑 3 次，均通過。設計列出的 reused reviewer 第 1 輪訊息案例三次均未重現失敗。
