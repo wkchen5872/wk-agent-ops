@@ -3,7 +3,7 @@ type: Decision
 title: 全體測試耗時調查與決策
 description: 全體測試曾需約 17 分鐘；本文記錄原因、四項處理決策與前後量測數據，供日後調整測試時參考。
 tags: [tests, performance, decision, installer]
-generated: { by: claude-code/claude-opus-5-5, at: "2026-12-03T10:27:59+08:00" }
+generated: { by: claude-code/claude-fable-5-2, at: "2026-12-04T23:30:26+08:00" }
 sources:
   - id: run-all
     resource: /tests/run_all.sh
@@ -143,6 +143,38 @@ R8 比 R7 長，是因為當時的 handoff Bash 入口未受 P-3 影響，耗時
 | test_git_commit_writer.sh | 2 | 4 | 2 | 1 |
 | test_te_prune.sh | 2 | 3 | 2 | 2 |
 | 其餘 5 檔 | 各 ≤1 | 各 ≤1 | 各 ≤1 | 各 ≤1 |
+
+### 2026-12-04：合併 `add-agent-start` 後（`40fed6e`）
+
+測試檔已改為每個功能一個 `tests/<feature>/test_all.py`，與上表的檔名不同，所以另列一表。同一台機器、同一套量法。
+
+| # | 執行方式 | 外層同時數 | handoff 內部同時數 | 總時間 | 結果 |
+| --- | --- | --- | --- | --- | --- |
+| R10 | `bash tests/run_all.sh` | 8 | 4 | 206 秒 | `handoff/test_all.py` 失敗 1 次，其餘全過 |
+| R11 | `bash tests/run_all.sh` | 8 | 4 | 218 秒 | 11 檔全過 |
+| R12 | `python3 -I -B tests/handoff/test_all.py` 單獨執行 | — | 8 | 127 秒 | 113 units 全過 |
+| R13 | 同 R12，`HANDOFF_TEST_JOBS=4`，連跑兩次 | — | 4 | 123、115 秒 | 113 units 全過 |
+| R14 | `python3 -I -B tests/agent/test_all.py` 單獨執行 | — | — | 17 秒 | 83 個測試全過 |
+
+R10 的失敗沒有重現：之後單獨執行 3 次、完整執行 1 次都通過。當時沒有保留輸出，不知道是哪一個案例；
+推測與滿載時的等待逾時有關，但沒有證據。再出現時先保留 `run_all.sh` 的完整輸出。
+
+| 測試檔 | R10 | R11 | 單獨執行 |
+| --- | --- | --- | --- |
+| repo/test_all.py | 206 | 218 | — |
+| handoff/test_all.py | 202 | 215 | 115–127 |
+| installer/test_all.py | 167 | 180 | — |
+| notify/test_all.py | 95 | 91 | — |
+| openspec-commit/test_all.py | 66 | 61 | — |
+| agent/test_all.py（本次新增） | 50 | 41 | 17 |
+| test_drill_worktree.sh | 21 | 19 | — |
+| workflow/test_all.py | 13 | 11 | — |
+| 其餘 3 檔 | 各 ≤2 | 各 ≤2 | — |
+
+- 總時間 206–218 秒，落在先前的 211–251 秒範圍內，沒有變長。總時間仍由最慢的單一檔決定，目前是 `repo` 與 `handoff`。
+- `agent` 是這次新增的 suite。單獨 17 秒，其中 `start` 區段 14 秒（47 個案例各建一個暫存 Git repo）、`install` 3 秒，其餘四個區段合計不到 1 秒。
+  它在滿載時佔 41–50 秒的 CPU 時間，但不在最慢的路徑上。
+- `handoff` 在 `run_all.sh` 中比單獨執行多約 90 秒，原因與先前相同：平行執行時各檔互搶 CPU。
 
 ### handoff 各區段耗時（R2，秒）
 
