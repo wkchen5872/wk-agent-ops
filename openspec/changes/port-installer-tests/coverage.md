@@ -17,6 +17,9 @@
 
 | 測試檔 | 暫時的改動 | 失敗的測試 |
 |---|---|---|
+| `test_installed_sync.py` | `template/common/.claude/rules/work-items.md` 末尾加一行（未重跑 installer） | `test_004` |
+| `test_tdd_enforcement.py` | `scripts/skills/install.sh` 的 `MANAGED_FILES` 拿掉 `docs/openspec-workflow.md` | `test_002` |
+| `test_change_impl_review.py` | `scripts/skills/install.sh` l.807：'calls change-review' -> 'invokes change-review' | `test_006`, `test_007`, `test_008`, `test_019` |
 
 <!-- rows -->
 
@@ -102,11 +105,11 @@
 
 | # | 完整描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 1 | installer runs into a fresh target |  |  |
-| 2 | installer MANAGED_FILES list is readable |  |  |
-| 3 | compared 138 installed files |  |  |
-| 4 | every installed file matches this repository's copy |  |  |
-| 5 | installed executables are executable here too |  |  |
+| 1 | installer runs into a fresh target | InstalledSyncTests.test_001 | 安裝在 `setUpClass` |
+| 2 | installer MANAGED_FILES list is readable | InstalledSyncTests.test_002 | awk 讀 `MANAGED_FILES` 改為 Python 逐行擷取 |
+| 3 | compared 138 installed files | InstalledSyncTests.test_003 | 描述含動態數量，docstring 為 `compared {…} installed files` |
+| 4 | every installed file matches this repository's copy | InstalledSyncTests.test_004 | `find … \\| sort -u` 改 `os.walk`＋`set`；`cmp -s` 改位元組比較；與本 repo 工作樹唯讀比較 |
+| 5 | installed executables are executable here too | InstalledSyncTests.test_005 | `[[ -x ]]` 改 `os.access(X_OK)` |
 
 ### `test_retired_cleanup.sh` → `tests/installer/test_retired_cleanup.py`（106）
 
@@ -223,12 +226,12 @@
 
 | # | 完整描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 1 | OpenSpec playbook installed exactly |  |  |
-| 2 | OpenSpec playbook refreshed on reinstall |  |  |
-| 3 | Claude receives thin entrypoint |  |  |
-| 4 | Antigravity receives identical thin entrypoint |  |  |
-| 5 | installed AGENTS.md keeps portable pointer |  |  |
-| 6 | installer does not invent .codex/rules |  |  |
+| 1 | OpenSpec playbook installed exactly | TddEnforcementTests.test_001 | 安裝在 `setUpClass`；`cmp -s` 改 `filecmp.cmp(shallow=False)` |
+| 2 | OpenSpec playbook refreshed on reinstall | TddEnforcementTests.test_002 | 本方法覆寫 playbook 後重新安裝 |
+| 3 | Claude receives thin entrypoint | TddEnforcementTests.test_003 | 安裝在 `setUpClass`；`cmp -s` 改 `filecmp.cmp(shallow=False)` |
+| 4 | Antigravity receives identical thin entrypoint | TddEnforcementTests.test_004 | 安裝在 `setUpClass`；`cmp -s` 改 `filecmp.cmp(shallow=False)` |
+| 5 | installed AGENTS.md keeps portable pointer | TddEnforcementTests.test_005 | 邊界案例保留（installer 自己讀這個字串）；`grep -Fq` 改 `in` |
+| 6 | installer does not invent .codex/rules | TddEnforcementTests.test_006 | 安裝在 `setUpClass`；`cmp -s` 改 `filecmp.cmp(shallow=False)` |
 
 ### `test_mutation_skills.sh` → `tests/installer/test_mutation_skills.py`（59）
 
@@ -298,27 +301,27 @@
 
 | # | 完整描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 1 | change-impl-review reaches both skill directories |  |  |
-| 2 | change-design-review reaches both skill directories |  |  |
-| 3 | a second install refreshes the examples |  |  |
-| 4 | unrelated skills are untouched |  |  |
-| 5 | roles.yaml that calls change-review is reported with change-impl-review and left unchanged |  |  |
-| 6 | roles.yaml calling $change-review is reported and left unchanged |  |  |
-| 7 | roles.yaml calling /change-review is reported and left unchanged |  |  |
-| 8 | roles.yaml calling /skill:change-review is reported and left unchanged |  |  |
-| 9 | roles.yaml calling /skill:change-impl-review gives no earlier-name warning |  |  |
-| 10 | roles.yaml calling $change-review-extra gives no earlier-name warning |  |  |
-| 11 | roles.yaml calling /skill:change-reviewer gives no earlier-name warning |  |  |
-| 12 | a shipped earlier review prompt renamed only (line 35) is reported as missing the report directory and {report} |  |  |
-| 13 | a shipped earlier review prompt renamed only (line 75) is reported as missing the report directory and {report} |  |  |
-| 14 | an earlier name only in a comment gives no warning |  |  |
-| 15 | another role's prompt mentioning change-impl-review gives no missing-part warning |  |  |
-| 16 | the missing-part warning says how to convert the example for each tool |  |  |
-| 17 | an unreadable roles.yaml is reported as not checked, the install completes and the file is untouched |  |  |
-| 18 | a named-pipe roles.yaml is not read: one warning, the install completes within 30 s, the pipe stays |  |  |
-| 19 | an earlier review call is still reported when a 1 MiB prompt follows it |  |  |
-| 20 | a review prompt copied from the example gives no warning |  |  |
-| 21 | without roles.yaml there is no warning and the example uses change-impl-review |  |  |
+| 1 | change-impl-review reaches both skill directories | InstallationTests.test_001 | `InstallationTests`，安裝在 `setUpClass`；`diff -r` 照原樣呼叫 |
+| 2 | change-design-review reaches both skill directories | InstallationTests.test_002 | `InstallationTests`，安裝在 `setUpClass`；`diff -r` 照原樣呼叫 |
+| 3 | a second install refreshes the examples | InstallationTests.test_003 | `InstallationTests`，安裝在 `setUpClass`；`diff -r` 照原樣呼叫 |
+| 4 | unrelated skills are untouched | InstallationTests.test_004 | `InstallationTests`，安裝在 `setUpClass`；`diff -r` 照原樣呼叫 |
+| 5 | roles.yaml that calls change-review is reported with change-impl-review and left unchanged | RolePromptTests.test_005 | `RolePromptTests`，`grep -F` 改 `in` |
+| 6 | roles.yaml calling $change-review is reported and left unchanged | RolePromptTests.test_006 | `RolePromptTests`，`grep -F` 改 `in` |
+| 7 | roles.yaml calling /change-review is reported and left unchanged | RolePromptTests.test_007 | `RolePromptTests`，`grep -F` 改 `in`；目錄名照 `tr -c 'a-z' 'x' <<<` 產生（含結尾換行），與 #6 相撞、沿用同一目錄，照原樣 |
+| 8 | roles.yaml calling /skill:change-review is reported and left unchanged | RolePromptTests.test_008 | `RolePromptTests`，`grep -F` 改 `in` |
+| 9 | roles.yaml calling /skill:change-impl-review gives no earlier-name warning | RolePromptTests.test_009 | `RolePromptTests`，`grep -F` 改 `in` |
+| 10 | roles.yaml calling $change-review-extra gives no earlier-name warning | RolePromptTests.test_010 | `RolePromptTests`，`grep -F` 改 `in` |
+| 11 | roles.yaml calling /skill:change-reviewer gives no earlier-name warning | RolePromptTests.test_011 | `RolePromptTests`，`grep -F` 改 `in` |
+| 12 | a shipped earlier review prompt renamed only (line 35) is reported as missing the report directory and {report} | RolePromptTests.test_012 | `RolePromptTests`，`grep -F` 改 `in`；`grep -A2` 改 `window()`；讀 `a86fcfa` 的歷史 |
+| 13 | a shipped earlier review prompt renamed only (line 75) is reported as missing the report directory and {report} | RolePromptTests.test_013 | `RolePromptTests`，`grep -F` 改 `in`；`grep -A2` 改 `window()`；讀 `a86fcfa` 的歷史 |
+| 14 | an earlier name only in a comment gives no warning | RolePromptTests.test_014 | `RolePromptTests`，`grep -F` 改 `in` |
+| 15 | another role's prompt mentioning change-impl-review gives no missing-part warning | RolePromptTests.test_015 | `RolePromptTests`，`grep -F` 改 `in` |
+| 16 | the missing-part warning says how to convert the example for each tool | RolePromptTests.test_016 | `RolePromptTests`，`grep -F` 改 `in`；`grep -A4` 改 `window()` |
+| 17 | an unreadable roles.yaml is reported as not checked, the install completes and the file is untouched | RolePromptTests.test_017 | `RolePromptTests`，`grep -F` 改 `in`；`ls -l \\| cut -c1-10` 改 `stat.filemode`；`chmod 644` 在 `finally` 還原 |
+| 18 | a named-pipe roles.yaml is not read: one warning, the install completes within 30 s, the pipe stays | RolePromptTests.test_018 | `RolePromptTests`，`grep -F` 改 `in`；輪詢＋killtree 改 `Popen(start_new_session=True)` 與 `communicate(timeout=30)`，逾時以 `killpg` 殺整個行程群組（D4） |
+| 19 | an earlier review call is still reported when a 1 MiB prompt follows it | RolePromptTests.test_019 | `RolePromptTests`，`grep -F` 改 `in` |
+| 20 | a review prompt copied from the example gives no warning | RolePromptTests.test_020 | `RolePromptTests`，`grep -F` 改 `in` |
+| 21 | without roles.yaml there is no warning and the example uses change-impl-review | RolePromptTests.test_021 | `RolePromptTests`，`grep -F` 改 `in`；`grep -qE '(\$\\|/)change-review'` 改 `re.search`；邊界案例保留（handoff runtime 會讀 roles.yaml） |
 
 ### `test_work_items.sh` → `tests/installer/test_work_items.py`（55）
 

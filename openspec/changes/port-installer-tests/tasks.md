@@ -20,8 +20,8 @@
 
 ## 2. 小檔（32）
 
-- [ ] 2.1 `installed_sync`（5）、`tdd_enforcement`（6）。測試要求：每個基準案例有一個方法、docstring 為原描述；`T-ONE <name>` 通過；做一次因果檢查；`coverage.md` 填好對應列。
-- [ ] 2.2 `change_impl_review`（21），卡住偵測與權限還原依 D4。測試要求：同 2.1；目錄名相撞的兩個案例照原樣。
+- [x] 2.1 `installed_sync`（5）、`tdd_enforcement`（6）。測試要求：每個基準案例有一個方法、docstring 為原描述；`T-ONE <name>` 通過；做一次因果檢查；`coverage.md` 填好對應列。
+- [x] 2.2 `change_impl_review`（21），卡住偵測與權限還原依 D4。測試要求：同 2.1；目錄名相撞的兩個案例照原樣。
 
 ## 3. mutation_skills（59）
 
