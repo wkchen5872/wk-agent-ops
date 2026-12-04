@@ -10,6 +10,12 @@
 
 （無）
 
+## 完整性檢查
+
+2026-12-04，`python3 -I -B -m unittest discover -s tests/workflow -v`：29 個方法、exit 0、0 個 skip。`baseline.txt` 的 29 個案例
+逐一比對 docstring：每個恰好對應一個方法、結果 ok，沒有多出的方法。`python3 -I -B tests/workflow/test_all.py` 約 6 秒；
+`bash tests/run_all.sh` 中 `workflow/test_all.py` 為 10 秒。
+
 ## 因果檢查
 
 每個新測試檔各做一次：暫時改壞受測條件，確認對應測試失敗，再還原（`git diff` 為空）。

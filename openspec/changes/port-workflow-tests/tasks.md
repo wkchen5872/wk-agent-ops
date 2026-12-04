@@ -30,8 +30,8 @@
 
 ## 4. 整體驗證
 
-- [ ] 4.1 完整性檢查：`baseline.txt`、`coverage.md`、`T-DISC` 輸出逐筆對應。測試要求：29 個基準案例各對應到恰好一個方法、docstring 相符、結果 ok；`T-DISC` exit 0。
-- [ ] 4.2 完整必要檢查。測試要求：`python3 -I -B tests/workflow/test_all.py` 與 `bash tests/run_all.sh` exit 0；`openspec validate port-workflow-tests --strict` 通過。
+- [x] 4.1 完整性檢查：`baseline.txt`、`coverage.md`、`T-DISC` 輸出逐筆對應。測試要求：29 個基準案例各對應到恰好一個方法、docstring 相符、結果 ok；`T-DISC` exit 0。
+- [x] 4.2 完整必要檢查。測試要求：`python3 -I -B tests/workflow/test_all.py` 與 `bash tests/run_all.sh` exit 0；`openspec validate port-workflow-tests --strict` 通過。
 
 ## Workflow follow-up
 
