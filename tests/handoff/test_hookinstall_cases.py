@@ -116,8 +116,11 @@ class HookinstallCases(unittest.TestCase):
             self.entry(home, statusMessage=HOOK_NAME)]}]}})
 
     def agy_count(self):
-        return sum("handoff-route" in hook["command"] for group in self.load(self.agy_file).values()
-                   for hook in group.get("Stop", []))
+        commands = [hook["command"] for group in self.load(self.agy_file).values()
+                    for hook in group.get("Stop", [])]
+        for command in commands:
+            self.assertIsInstance(command, str)
+        return sum("handoff-route" in command for command in commands)
 
     def custom_agy(self, count):
         original = {f"my-handoff-{index}": {"Stop": [{"command": "bash handoff-route"}]}

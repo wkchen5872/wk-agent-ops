@@ -137,7 +137,8 @@ class PiCases(unittest.TestCase):
         self.assertEqual(self.box.msgs(), "", diagnostic)
         self.assertEqual(self.box.ncount(), first, diagnostic)
         self.assertTrue(self.box.routed(directory, "01-implement.yaml"), diagnostic)
-        self.assertTrue(self.box.jt(lambda event: detail in event.get("detail", "")), diagnostic)
+        self.assertTrue(self.box.jt(lambda event: isinstance(got := event.get("detail"), str) and detail in got),
+                        diagnostic)
 
     def agent_label(self):
         return json.loads(self.box.jl().splitlines()[-1])["agent"]

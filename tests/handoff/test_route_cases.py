@@ -68,9 +68,12 @@ class RouteCases(unittest.TestCase):
             (path / "partial-docs.md").write_text("partial docs\n")
         self.box.route_in(path)
         next_steps = ("尚未封存", "handoff-finish add-export", "已封存", "handoff-cleanup add-export --abandon")
-        self.assertTrue(self.box.jt(lambda n: n.get("kind") == "attention"
-                                    and "step 5: doc-updater stopped" in n.get("detail", "")
-                                    and all(step in n.get("next", "") for step in next_steps)), self.box.notes())
+        def matches(notice):
+            detail, next_step = notice.get("detail"), notice.get("next")
+            return (notice.get("kind") == "attention"
+                    and isinstance(detail, str) and "step 5: doc-updater stopped" in detail
+                    and isinstance(next_step, str) and all(step in next_step for step in next_steps))
+        self.assertTrue(self.box.jt(matches), self.box.notes())
 
     def legacy(self, field):
         path = self.loop(f"route-legacy-{field}", f"r-legacy-{field}", trigger="auto")
@@ -96,7 +99,8 @@ class RouteCases(unittest.TestCase):
         self.assertEqual((out.returncode, self.box.created(), self.box.msgs(), Path(f"{path}-finish").is_dir(), read(loop)),
                          (0, "0", "", False, before), self.box.notes())
         self.assertIn("02-review.yaml action=user:finish-refused", self.log(path))
-        self.assertTrue(self.box.jt(lambda n: n.get("kind") == "attention" and expected in n.get("detail", "")),
+        self.assertTrue(self.box.jt(lambda n: n.get("kind") == "attention"
+                                    and isinstance(detail := n.get("detail"), str) and expected in detail),
                         self.box.notes())
 
     def payload(self, payload, index, source):
@@ -348,8 +352,9 @@ class RouteCases(unittest.TestCase):
         self.assertEqual((read(impl_loop), read(review_loop)), before)
         self.assertIsNone(self.config(review, "finish.delivery"))
         self.assertIn("02-review.yaml action=user:finish-refused", self.log(review))
-        self.assertTrue(self.box.jt(lambda n: n.get("kind") == "attention" and str(impl_loop) in n.get("detail", "")
-                                    and "finish.delivery" in n.get("detail", "")), self.box.notes())
+        self.assertTrue(self.box.jt(lambda n: n.get("kind") == "attention"
+                                    and isinstance(detail := n.get("detail"), str)
+                                    and str(impl_loop) in detail and "finish.delivery" in detail), self.box.notes())
 
     def test_route_27(self):
         """auto finish refuses an unclean pass"""

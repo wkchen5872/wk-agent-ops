@@ -1,7 +1,7 @@
 # Coverage: Bash → Python
 
 `baseline.txt` 保存 16 個 Bash 區段的完整輸出。下表依原執行器的區段順序與各區段的案例順序排列。
-序號用於識別描述相同的案例。方法 ID 格式為 `模組.類別.方法`。
+序號用於識別描述相同的案例。方法 ID 格式為 `模組.類別.方法`。Pi 使用三位數方法序號，讓 120 個方法按名稱排序時與原順序相同。
 
 ## kv
 
@@ -797,3 +797,7 @@
 | design | 在暫存 loop.yaml 將 phase 從 design 改為 implement | test_design_01 |
 
 `HANDOFF_TEST_JOBS=8 python3 -I -B tests/handoff/test_all.py start` 連跑 3 次，均通過。設計列出的 reused reviewer 第 1 輪訊息案例三次均未重現失敗。
+
+複核時以 Bash 的 `tail -1 | jq -e` 與 `grep -qxF` 對照 Python 共用工具，確認判定空白末列、無效 JSON 和 CRLF 標記的結果一致。
+另將暫存通知的 detail 改為陣列、將封存的 finish 紀錄改為隱藏檔，分別確認 `test_route_21` 與 `test_cleanup_05` 在預期斷言失敗。
+cleanup 的 rootlink fixture 在第一次清理時沒有 Work Item，重試前才新增原案例指定的項目。

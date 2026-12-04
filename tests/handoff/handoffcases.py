@@ -237,15 +237,20 @@ class Sandbox:
 
     def jt(self, predicate):
         """Evaluate the translated jq predicate on the last notification."""
-        lines = self.jl().splitlines()
-        return bool(lines and predicate(json.loads(lines[-1])))
+        last = read(self.state / "handoff.jsonl").removesuffix("\n").rsplit("\n", 1)[-1]
+        try:
+            event = json.loads(last)
+        except json.JSONDecodeError:
+            return False
+        return bool(predicate(event))
 
     def ncount(self):
         return read(self.state / "notified").count("\n")
 
     @staticmethod
     def routed(directory, record):
-        return record in read(Path(directory) / ".agent-handoff" / "add-export" / ".routed").splitlines()
+        marker = read(Path(directory) / ".agent-handoff" / "add-export" / ".routed")
+        return bool(marker and record in marker.removesuffix("\n").split("\n"))
 
     @staticmethod
     def lset(path, key, value):

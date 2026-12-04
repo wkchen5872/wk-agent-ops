@@ -256,6 +256,7 @@ class StartCases(unittest.TestCase):
     def test_start_24(self):
         """a Codex implement override opens with $git-commit-writer and the change's subject"""
         goal = self.created()["goal"]
+        self.assertIsInstance(goal, str)
         self.assertIn(" $git-commit-writer ", goal)
         self.assertNotIn(" /git-commit-writer ", goal)
         self.assertIn("subject=feat(add-export): <摘要>", goal)

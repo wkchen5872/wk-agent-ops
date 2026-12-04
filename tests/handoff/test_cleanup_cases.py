@@ -73,7 +73,7 @@ exec {git} "$@"
         self.box._executable(directory / "git", shim)
         type(self).retry_path = f"{directory}:{self.box.fake_path}"
 
-    def retry_fixture(self, name):
+    def retry_fixture(self, name, *, work_item=True):
         cls = type(self)
         cls.retry_project = self.project(name, f"c-{name}")
         self.box.start_in(self.retry_project, "add-export", stderr=subprocess.STDOUT)
@@ -81,9 +81,10 @@ exec {git} "$@"
         self.box.commit_in(self.retry_wt, "impl")
         self.box.hw(self.retry_wt, *IMPLEMENT)
         self.exclude(self.retry_project, "/work-items/WI-*/")
-        item = self.retry_wt / LINK_ITEM
-        item.mkdir(parents=True)
-        (item / "README.md").write_text("wi\n")
+        if work_item:
+            item = self.retry_wt / LINK_ITEM
+            item.mkdir(parents=True)
+            (item / "README.md").write_text("wi\n")
         cls.retry_archive = self.retry_project / ARCHIVE / self.retry_wt.name
 
     def retry_cleanup(self, *, refuse_once=False):
@@ -254,7 +255,8 @@ exec {git} "$@"
                      self.archive / self.review.name / "02-review.yaml",
                      self.archive / self.review.name / "rv/r01.md"):
             self.assertTrue(path.is_file(), out.stdout)
-        self.assertTrue(list((self.archive / self.finish.name).glob("*-finish.yaml")), out.stdout)
+        finish_files = (self.archive / self.finish.name).glob("*-finish.yaml")
+        self.assertTrue(any(not path.name.startswith(".") for path in finish_files), out.stdout)
 
     def test_cleanup_06(self):
         """a Work Item in a removed worktree is archived with its files"""
@@ -442,7 +444,7 @@ exec {git} "$@"
 
     def test_cleanup_41(self):
         """rootlink: the failed run archived a symlink where the Work Item's archive will go"""
-        self.retry_fixture("rootlink")
+        self.retry_fixture("rootlink", work_item=False)
         root = self.retry_wt / HANDOFF / "work-items"
         (root / "dd").mkdir(parents=True)
         (root / "dd/a.txt").write_text("kept\n")
@@ -457,7 +459,7 @@ exec {git} "$@"
     def test_cleanup_42(self):
         """rootlink: the rerun is refused and keeps the worktree"""
         item = self.retry_wt / "work-items/WI-20261203-r"
-        item.mkdir()
+        item.mkdir(parents=True)
         (item / "README.md").write_text("new\n")
         self.reject_archive()
 
