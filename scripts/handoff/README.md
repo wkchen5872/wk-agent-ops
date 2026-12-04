@@ -9,14 +9,17 @@
 
 ## 維護者擴充指南（For maintainers）
 
-七個入口都是指向 `handoff-shim` 的 symlink（installer 會複製 shim 的內容）。shim 依 `basename "$0"` 決定子指令，確認 `python3` 為 3.9 以上後，以 `python3 -I -B` 執行 `handoff_runtime.cli`；Python 不可用時，`handoff-route` 不派送並以 0 結束，`handoff-pi-trust` 以 1 結束，其餘入口印出需要 Python 3.9 以上的說明並以 1 結束。Python 撰寫規範（3.9 下限、只用標準函式庫、`HandoffError`、外部 CLI 只經 `proc.run`、依賴方向）見 [docs/conventions.md](../../docs/conventions.md) 第 8 節。
+七個入口都以 symlink 指向 Python 程式 `handoff-shim`。安裝器會複製成保留各自名稱的可執行檔。
+程式以入口名稱選擇子指令，確認 Python 版本後載入 `handoff_runtime.cli`。安裝前，`python3` 必須為 3.9 以上。
+安裝後若 Python 被降版，`handoff-route` 以 0 結束、`handoff-pi-trust` 以 1 結束，其餘入口會說明版本需求並以 1 結束。
+若 `python3` 已被移除，由作業系統或宿主回報無法啟動。Python 程式慣例見 [docs/conventions.md](../../docs/conventions.md#8-python)。
 
 交接迴圈拆分為三個正交維度：**Session Host** × **Harness（AI 工具 CLI）** × **Model**。`handoff_runtime/` 以兩張註冊表挑選實作，`commands/` 的各指令只透過它們互動：
 
 支援的 harness 為 `claude`、`codex`、`pi` 與 `agy`。`agy` 只在 `herdr` 和 `herdr-app` 啟動。
 
 - **Host 註冊表**（`hosts/__init__.py` 的 `HOSTS`）：每個 host 是一個模組（`xirp.py`、`herdr.py`、`herdr_app.py`），提供 `check`（doctor 的 host 檢查行）、`open`、`message`、`exists`、`close`、`close_role`，以及設計迴圈用的 `agent_of`、`cwd_of`：宿主回報的該 Session 本身的 agent 與工作目錄（Herdr app 讀 `hc get` 的 foreground 與 `cwd`、Xirp 讀 `currentAgent` 與 `worktreePath`、herdr 讀 `agent get` 與 `pane get`），無法判斷時回傳 `None`。`open` 與 `message` 回傳 `hosts/delivery.py` 的 `Delivery`（CONFIRMED、UNCONFIRMED 或 FAILED）；未確認送達的保存與防重送（`keep`、`pending_file`、`guard`）在同一個模組，與 host 無關。
-- **Harness 註冊表**（`harness.py` 的 `HARNESSES`）：每個 harness 是 `Harness` 的子類別，宣告 `name`、`tool`、`skill_prefix`、`xirp_effort_key`、範本需要的欄位，並實作 `argv`、`check_trigger` 等方法。Pi 專用的 hook（`ready`、`prepare_worktree`、`record_check`、`owned_file` 等）在基底是空實作，Pi 的實作在 `pi.py`。override 字串在 `parse_override` 解析。`tests/handoff/unit/test_structure.py` 檢查 `harness.py`、`pi.py`（與 Pi trigger 專用的 `commands/pi_trust.py`）之外沒有程式寫出 harness 名稱或使用 `pi` 模組。
+- **Harness 註冊表**（`harness.py` 的 `HARNESSES`）：每個 harness 是 `Harness` 的子類別，宣告 `name`、`tool`、`skill_prefix`、`xirp_effort_key`、範本需要的欄位，並實作 `argv`、`check_trigger` 等方法。Pi 專用的 hook（`ready`、`prepare_worktree`、`record_check`、`owned_file` 等）在基底是空實作，Pi 的實作在 `pi.py`。override 字串在 `parse_override` 解析。`tests/handoff/test_structure.py` 檢查 `harness.py`、`pi.py`（與 Pi trigger 專用的 `commands/pi_trust.py`）之外沒有程式寫出 harness 名稱或使用 `pi` 模組。
 
 - **設計審查迴圈**（`commands/design.py`）：`handoff-start --design` 交給 `start_design`，辨識作者（`author`）、檢查 `--reviewer-session`、寫 `phase: design` 的 `loop.yaml`、執行 checkout 內的 `handoff-write`，再以 `commands/route.py` 的 `route_dir` 就地派送。派送決策（`route.decide`）只在 `pass` 分支看 phase；訊息由 `_review_text`／`_repair_text` 依 phase 產生；`commands/cleanup.py` 依 `adopted` 決定保留哪些 Session。作者可用的工具由 harness 的 `can_author` 決定（Pi 為否）。
 
@@ -25,7 +28,7 @@
 1. 在 `harness.py` 新增 `Harness` 子類別並加入 `HARNESSES`；需要新的 `roles.yaml` 欄位時，在 `fields` 宣告並更新 `model.RoleTemplate`。
 2. 若新增 override 格式，在 `harness.py` 更新 `OVERRIDE_FORMAT`、`_OVERRIDE` 與 `parse_override`。
 3. 僅在該工具需要開立前檢查、worktree 設定檔或交件單 `agent` 區塊時（如 Pi），覆寫基底的對應 hook。
-4. 在 `tests/handoff/unit/test_harness.py` 補齊案例，執行 `bash tests/test_agent_handoff.sh unit` 與完整測試 `bash tests/test_agent_handoff.sh`。
+4. 在 `tests/handoff/test_harness.py` 補齊案例，執行 `python3 -I -B tests/handoff/test_all.py unit` 與完整測試 `python3 -I -B tests/handoff/test_all.py`。
 
 ### 新增一個 Host 的步驟
 
@@ -34,6 +37,15 @@
 3. 在 `tests/handoff/fakes/` 新增該 host 的假 CLI，補齊黑箱案例，再執行完整測試。
 
 ---
+
+## 升級與回退 Python 入口
+
+在沒有進行中迴圈時，從本 repo 根目錄重跑 `bash scripts/handoff/install.sh`。
+安裝器將 Claude Code、Codex、Antigravity 的原有 handoff Stop hook 改為透過 `python3` 執行。
+在新 Codex Session 的 `/hooks` 重新信任「Agent 交接派送」，既有 Pi Session 執行 `/reload`，Antigravity 開新 Session。
+
+回退時從舊版 checkout 重跑安裝器前，先將三個宿主的 handoff Stop hook 直譯器改回 Bash，以保留原有欄位。
+設定檔位置與操作順序見[升級及回退步驟](../../docs/agent-handoff/README.md#升級到-python-入口)。
 
 ## Upgrading from the earlier entry names
 

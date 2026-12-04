@@ -18,7 +18,7 @@ sources:
 實作（Implement）、審查（Review）與收尾（Finish）三個 Agent 透過本機交件單自動接力，不需人工轉貼訊息。每個 Agent 完成一輪後以 `agent-handoff` 寫入交件單，Stop hook 隨即讀取並透過工作階段宿主（`xirp`、`herdr` 或 `herdr-app`）通知下一棒，或在需要人工介入時透過 Telegram 提醒你。[^handoff-scripts]
 
 - **單機範圍**：交件單與 hook 只存在於本機，預設不 `push`、不開 PR、不寫 GitHub。跨人協作請透過 GitHub PR（`repo-pr`、`change-impl-review`），詳見 [本機開發四階段流程](../workflow/local-development.md)。
-- **系統需求**：`git`、`jq`、Python 3.9 以上（macOS Command Line Tools 的 Python 3.9.6 即可），以及所用的宿主 CLI。支援 Claude Code、Codex、Pi（`pi`）與 Antigravity CLI（`agy`）。Antigravity 角色只能用 `herdr` 或 `herdr-app` + `hc`。其他角色也可用預設的 `xirp`。
+- **系統需求**：`git`、`jq`、`python3` 版本 3.9 以上（macOS Command Line Tools 的 Python 3.9.6 即可），以及所用的宿主 CLI。支援 Claude Code、Codex、Pi（`pi`）與 Antigravity CLI（`agy`）。Antigravity 角色只能用 `herdr` 或 `herdr-app` + `hc`。其他角色也可用預設的 `xirp`。
 - **流程圖稿**：[啟動流程圖（SVG）](diagrams/agent-handoff-start.svg) · [交接迴圈圖（SVG）](diagrams/agent-handoff-loop.svg) · [收尾清理圖（SVG）](diagrams/agent-handoff-cleanup.svg) · [Runtime 分層圖（SVG）](diagrams/agent-handoff-runtime.svg)
 
 ---
@@ -45,7 +45,7 @@ bash scripts/skills/install.sh --target /path/to/repo # 2. 每個專案執行一
 
 1. **本機 Runtime** (`scripts/handoff/install.sh`)：
    - 安裝 `handoff-start`、`handoff-role`、`handoff-finish`、`handoff-cleanup`、`handoff-doctor` 至 `~/.local/bin`，並將 `handoff-route`、`handoff-pi-trust` 和 `handoff_runtime/` 安裝到 `~/.config/wk-workflow/handoff/`。
-   - 註冊 Stop hook 至 Claude Code（`~/.claude/settings.json`）與 Codex（`~/.codex/hooks.json`，名稱為 `Agent 交接派送`；請開啟新 Codex Session 至 `/hooks` 信任並啟用）。
+   - 以 `python3` 執行 `handoff-route` 的 Stop hook 註冊至 Claude Code（`~/.claude/settings.json`）與 Codex（`~/.codex/hooks.json`，名稱為 `Agent 交接派送`；請開啟新 Codex Session 至 `/hooks` 信任並啟用）。
    - 註冊 Antigravity Stop hook 至 `~/.gemini/config/hooks.json`。安裝後開啟新的 `agy` Session，讓它載入 hook。
      若 `hooks.json` 是 symlink，installer 會保留連結並更新目標檔。目標無法解析時會回報錯誤。
    - 安裝 Pi trigger（`~/.pi/agent/extensions/wk-handoff.ts`）；已開啟的 Pi 請執行 `/reload`，並於主 worktree 執行一次 `/trust`。
@@ -56,21 +56,25 @@ bash scripts/skills/install.sh --target /path/to/repo # 2. 每個專案執行一
 > [!NOTE]
 > 升級前請先完成或以 `handoff-cleanup` 結束進行中的迴圈，再依序重跑 `scripts/handoff/install.sh` 與 `scripts/skills/install.sh`。
 
-### 升級到 Python runtime
+### 升級到 Python 入口
 
-Runtime 由 bash 改為 Python 3.9 標準函式庫的這一版，只需在**沒有進行中迴圈**時重跑本機 Runtime installer，專案 Skill 不需重裝：
+從仍以 Bash 啟動 handoff 的版本升級時，先結束進行中的迴圈，再於新版 `wk-agent-ops` 根目錄執行：
 
 ```bash
 bash scripts/handoff/install.sh
 ```
 
-Installer 依序安裝 `~/.config/wk-workflow/handoff/handoff_runtime/`、七個入口，再移除舊版的 `lib/handoff.sh`、`lib/kv.sh` 與清空後的 `lib/`。Stop hook 與 Pi trigger 的註冊不變。安裝中斷時 runtime 可能暫時無法執行，直接重跑同一個指令即可恢復到與全新安裝相同的狀態。不支援在迴圈進行中升級，以 bash 版開始的迴圈也不保證能由 Python 版接續。
+安裝器確認 PATH 上的 `python3` 至少為 3.9 才開始寫入。它會更新七個入口與 Pi trigger，把原本由安裝器建立的 Bash Stop hook
+改成以 `python3` 執行，保留原有的名稱和其他欄位。若安裝中斷，可再執行一次相同指令。單獨升級 Python 入口時，專案 Skill 無需重裝。
 
-回退（手動）：
+升級後請開一個新的 Codex Session，從 `/hooks` 重新信任並啟用「Agent 交接派送」。既有 Pi Session 請執行 `/reload`，Antigravity 請開新 Session。
 
-1. 以 `git revert` 還原合併 commit。
-2. 在沒有進行中迴圈時重跑舊版的 `bash scripts/handoff/install.sh`，它會重新安裝 `lib/handoff.sh` 與 bash 入口。
-3. 舊版 installer 不認得 `~/.config/wk-workflow/handoff/handoff_runtime/`，留著無害，也可以手動刪除。
+**回退到 Bash 入口**
+
+1. 結束進行中的迴圈，準備升級前的 `wk-agent-ops` checkout。
+2. 在 `~/.claude/settings.json`、`~/.codex/hooks.json`、`~/.gemini/config/hooks.json` 找到指向已安裝 `handoff-route` 的 Stop handler。
+   將其 `command` 開頭的 `python3` 改回 `bash`，保留路徑與其他欄位。這可避免舊版安裝器留下仍指向 Python 的 hook，或加入第二筆。
+3. 從舊版 checkout 根目錄執行 `bash scripts/handoff/install.sh`，再於新 Codex Session 信任回退後的 hook、在 Pi 執行 `/reload` 並重開 Antigravity Session。
 
 ---
 
@@ -147,7 +151,7 @@ handoff-start add-export --design [--review <override>] [--reviewer-session <id>
 4. **通過**：`pass` 只發通知，不開任何 Session。通知附上後續指令：先 `handoff-cleanup <change-id> --yes`，再在作者 checkout 執行 `handoff-start <change-id> --worktree here`（作者 checkout 仍占用 `feature/<change-id>`，預設的 `--worktree new` 會被拒絕）。
 
 - **輪次**：與實作迴圈相同。輪號是作者交件數，`blocked` 也占一輪；`max_rounds` 只限制 `changes-required` 的自動退回。遇到 blocked 時自動流程能送審的次數會少一次，必要時提高 `max_rounds`。
-- **啟動到一半**：交件單寫入前失敗時，已寫的檔案會被移除，可直接重跑。交件單寫入後若開不了審查者，迴圈會保留。排除原因後，在作者 checkout 執行 `bash ~/.config/wk-workflow/handoff/handoff-route --foreground` 重試。此時重跑 `--design` 會拒絕，並列出重試指令與 `handoff-cleanup <change-id> --abandon`。
+- **啟動到一半**：交件單寫入前失敗時，已寫的檔案會被移除，可直接重跑。交件單寫入後若開不了審查者，迴圈會保留。排除原因後，在作者 checkout 執行 `python3 ~/.config/wk-workflow/handoff/handoff-route --foreground` 重試。此時重跑 `--design` 會拒絕，並列出重試指令與 `handoff-cleanup <change-id> --abandon`。
 - **`--reviewer-session <id>`**：只接受宿主回報為審查工具、工作目錄就是作者 checkout、且不是作者本人的 Session。herdr 不回報目錄時拒絕，改由迴圈開新的審查者。
 - **換審查者**：設計迴圈不支援 `handoff-role`。執行 `handoff-cleanup <change-id> --abandon --yes` 後重新 `--design`。`handoff-finish` 也會拒絕設計迴圈。
 - **清理**：設計迴圈在最新交件單為 `review`/`done`/`pass` 時可清理。作者 checkout 須乾淨。紀錄歸檔到新的 `.agent-handoff/archive/<change-id>/design-NN/`，不覆寫前一次；只關閉迴圈開的審查者，**作者 Session、`--reviewer-session` 接手的審查者與作者 checkout 都保留**。設計迴圈未清理前，實作迴圈的 `handoff-start` 會拒絕。

@@ -74,13 +74,13 @@ wk-agent-ops/
 │   └── node/                  ← Node-specific: npm test hook
 │
 ├── scripts/
-│   ├── handoff/               ← Multi-agent handoff loop: bash entry shim (start, role, finish, cleanup, doctor, route, pi-trust) and the Python runtime handoff_runtime/
+│   ├── handoff/               ← Multi-agent handoff loop: Python entry shim (start, role, finish, cleanup, doctor, route, pi-trust) and runtime handoff_runtime/
 │   ├── skills/install.sh      ← Propagates template/ to .claude/ and target projects
 │   ├── workflow/              ← opsx-branch (global CLI) and its zsh completion
 │   │   └── openspec-branch-creator/  ← PostToolUse hook: auto-creates feature branches
 │   └── notify/telegram/       ← Telegram notification hook setup
 │
-├── tests/                     ← Offline suites (notify in notify/, 16 handoff sections) and Skill acceptance cases
+├── tests/                     ← Offline Python suites (handoff/ and notify/) and Skill acceptance cases
 │
 ├── openspec/
 │   ├── specs/                 ← Canonical requirements (source of truth for behaviour)
@@ -160,6 +160,7 @@ branch 完成。每個 Worktree 同一時間只能有一個 active writer，跨 
 | `diff template/common/work-items/AGENTS.md work-items/AGENTS.md` | Confirm the managed Work Item convention matches its source |
 | `bash tests/run_all.sh` | Run `tests/test_*.sh` and `tests/*/test_all.py` in parallel (`TEST_JOBS`, default CPU count up to 8, and `HANDOFF_TEST_JOBS`, default 4) and print a per-file summary |
 | `python3 -I -B tests/notify/test_all.py` | Run only the offline notify suite |
+| `python3 -I -B tests/handoff/test_all.py [section...]` | Run all offline handoff checks or select one or more sections. Use `unit` for runtime unit tests. |
 | `python3 -I -B tests/repo/test_all.py [name...]` | repo-issue / repo-pr tests: GitHub entry skills, their installation, and safe retirement of shipped guidance; the target resolver, PR publication, Issue queue and trailers. A name runs only `test_<name>.py` |
 | `python3 -I -B tests/openspec-commit/test_all.py [name...]` | `openspec-commit` and `doc-updater` script tests: skill installation, `archive-change` (real OpenSpec CLI), `select-change`, `resolve-range`. Runs sequentially; a name runs only `test_<name>.py` |
 | `python3 -I -B tests/workflow/test_all.py [section...]` | `scripts/workflow/` tests: `opsx-branch`, the branch hook, the installer (including the wt-*/pm-start retirement) and zsh completion. Runs sequentially; a section (`branch`, `installer`, `retire`, `completion`) runs only that file |

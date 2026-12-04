@@ -1,0 +1,648 @@
+import json
+from pathlib import Path
+import random
+import re
+import shutil
+import subprocess
+import unittest
+
+from handoffcases import FAKES, WRITE, Sandbox, grep, read
+from handoff_runtime import kvfile
+
+CHANGE = "add-export"
+BRANCH = "feature/add-export"
+HANDOFF = Path(".agent-handoff/add-export")
+ROLES = Path(".agent-handoff/roles.yaml")
+LOOP = HANDOFF / "loop.yaml"
+AUTHOR = "tA"
+REVIEWER = "t1"
+WRITER = Path(".agents/skills/agent-handoff/scripts/handoff-write")
+
+
+class DesignCases(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.box = Sandbox()
+        cls.addClassCleanup(cls.box.close)
+
+    def project(self, name, state):
+        directory = self.box.tmp / name
+        self.box.design_project(directory)
+        self.box.fresh_state(state)
+        self.box.author_term(AUTHOR, "claude", directory)
+        return directory
+
+    def start(self, directory, *args, env=None):
+        return self.box.dstart(directory, *args, env=env, stderr=subprocess.STDOUT)
+
+    def refuses(self, directory, pattern, *args, env=None):
+        result = self.start(directory, *args, env=env)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.nothing_written(directory, result.stdout)
+        self.assertTrue(grep(result.stdout, pattern), result.stdout)
+
+    def nothing_written(self, directory, message):
+        handoff = directory / HANDOFF
+        empty = not any(handoff.iterdir()) if handoff.is_dir() else not (handoff.exists() or handoff.is_symlink())
+        self.assertTrue(empty, message)
+        self.assertEqual(self.box.happ_do("space.new") + self.box.happ_do("tab.new"), "", message)
+
+    def remove_review(self, directory):
+        roles = directory / ROLES
+        roles.write_text(re.sub(r"^design_review:\n(?:[^\n]+\n)*\n", "", read(roles), count=1, flags=re.M),
+                         encoding="utf-8")
+
+    def with_host(self, directory, host):
+        roles = directory / ROLES
+        roles.write_text(read(roles).replace("design_review:\n", f"design_review:\n  host: {host}\n"),
+                         encoding="utf-8")
+
+    def route(self, directory):
+        self.box.route_in(directory)
+
+    def review(self, directory, verdict):
+        self.box.wrpt(directory)
+        self.box.hw(directory, "--role", "review", "--status", "done", "--verdict", verdict, "--head", "HEAD",
+                    "--report", "r.md")
+        self.route(directory)
+
+    def author(self, directory, status, note=""):
+        self.box.commit_in(directory, f"a{random.randrange(32768)}")
+        extra = ["--note", note] if note else []
+        self.box.hw(directory, "--role", "implement", "--status", status, "--head", "HEAD", *extra)
+        self.route(directory)
+
+    def sends(self, terminal):
+        return grep(self.box.hc_sends(), f"^{terminal}\t")
+
+    def actions(self, directory):
+        text = read(directory / HANDOFF / "routing.log")
+        return " ".join(re.sub(r".* action=([^ ]*).*", r"\1", line) for line in text.splitlines())
+
+    def loop_at(self, name, state, maximum=None):
+        directory = self.project(name, state)
+        if maximum is not None:
+            roles = directory / ROLES
+            roles.write_text(read(roles).replace("max_rounds: 3\n", f"max_rounds: {maximum}\n"), encoding="utf-8")
+        self.start(directory)
+        return directory
+
+    def linked(self, name, state):
+        main = self.box.tmp / name
+        worktree = self.box.tmp / f"{name}-wt"
+        self.box.design_project(main)
+        self.box.git(main, "switch", "-q", "main")
+        self.box.git(main, "worktree", "add", "-q", worktree, BRANCH)
+        self.box.fresh_state(state)
+        self.box.author_term(AUTHOR, "claude", worktree)
+        self.start(worktree)
+        return main, worktree
+
+    def archive(self, directory):
+        return directory / ".agent-handoff/archive/add-export"
+
+    def cleanup(self, directory, *args):
+        return self.box.hclean(directory, CHANGE, *args, stderr=subprocess.STDOUT)
+
+    def removed(self, terminal):
+        return terminal in read(self.box.hc() / "removed").splitlines()
+
+    def opened(self):
+        return (len(grep(read(self.box.ha() / "spaces"), ".")), self.box.created(),
+                read(self.box.hc() / "sends").count("\n"))
+
+    def loop_unchanged(self, result):
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertEqual((self.other / LOOP).read_bytes(), self.other_before, result.stdout)
+        self.assertEqual(self.opened(), self.other_opened, result.stdout)
+        self.assertEqual(self.box.happ_do("space.close") + self.box.happ_do("tab.close"), "", result.stdout)
+        self.assertTrue(grep(result.stdout, "design loop"), result.stdout)
+
+    def assert_patterns(self, text, *patterns, fixed=False):
+        for pattern in patterns:
+            self.assertTrue(grep(text, pattern, fixed=fixed), f"{pattern!r} missing from:\n{text}")
+
+    def test_design_01(self):
+        """design start records phase design, the adopted Claude author in its checkout, the design review template and no finish"""
+        cls = type(self)
+        cls.design = self.project("design", "d1")
+        cls.first = self.start(self.design)
+        loop = kvfile.load(str(self.design / LOOP))
+        expected = {
+            "phase": "design",
+            "implementer.session": AUTHOR,
+            "implementer.adopted": "true",
+            "implementer.worktree": str(self.design),
+            "implement_template.host": "herdr-app",
+            "implement_template.harness": "claude",
+            "reviewer.worktree": str(self.design),
+            "review_template.harness": "codex",
+            "review_template.host": "herdr-app",
+        }
+        self.assertEqual(self.first.returncode, 0, self.first.stdout)
+        self.assertEqual({key: loop.value(key) for key in expected}, expected, self.first.stdout)
+        self.assert_patterns(loop.value("review_template.prompt"), "change-design-review")
+        self.assertFalse(grep(read(self.design / LOOP), "^finish"), self.first.stdout)
+        self.assertFalse((self.box.tmp / "design-add-export").exists(), self.first.stdout)
+
+    def test_design_02(self):
+        """01-implement.yaml names HEAD and one reviewer opens in the author's checkout with a design review prompt"""
+        opened = self.box.happ_do("space.new")
+        head = self.box.git(self.design, "rev-parse", "HEAD")
+        delivery = kvfile.load(str(self.design / HANDOFF / "01-implement.yaml"))
+        detail = f"{self.first.stdout}\n{opened}"
+        self.assertEqual(delivery.value("head"), head, detail)
+        self.assertEqual(delivery.value("round"), "1", detail)
+        self.assertEqual(self.box.happ_opt(opened, "folder"), str(self.design), detail)
+        self.assertEqual(kvfile.load(str(self.design / LOOP)).value("reviewer.session"), REVIEWER, detail)
+        self.assert_patterns(self.box.happ_opt(opened, "task"), f"change-design-review add-export.*{head}.*reviews/")
+        self.assertTrue(self.box.routed(self.design, "01-implement.yaml"), detail)
+        self.assertEqual(self.box.happ_do("tab.new"), "", detail)
+
+    def test_design_03(self):
+        """design start outside every host refuses"""
+        type(self).refusal = self.project("design-refuse", "d2")
+        self.refuses(self.refusal, "author's own session", env={"AUTHOR": ""})
+
+    def test_design_04(self):
+        """design start refuses a Pi author and names it"""
+        self.box.author_term(AUTHOR, "pi", self.refusal)
+        self.refuses(self.refusal, "agent pi")
+        self.box.author_term(AUTHOR, "claude", self.refusal)
+
+    def test_design_05(self):
+        """design start on main names feature/add-export"""
+        self.box.git(self.refusal, "switch", "-q", "main")
+        self.refuses(self.refusal, BRANCH)
+        self.box.git(self.refusal, "switch", "-q", BRANCH)
+
+    def test_design_06(self):
+        """design start with uncommitted artifacts asks to commit them"""
+        artifact = self.refusal / "openspec/changes/add-export/design.md"
+        artifact.write_text("x\n", encoding="utf-8")
+        self.refuses(self.refusal, "commit")
+        artifact.unlink()
+
+    def test_design_07(self):
+        """--design --worktree here is refused by name"""
+        self.refuses(self.refusal, "--worktree", "--worktree", "here")
+
+    def test_design_08(self):
+        """--design --impl is refused by name"""
+        self.refuses(self.refusal, "--impl", "--impl", "claude:opus:high")
+
+    def test_design_09(self):
+        """--design --finish is refused by name"""
+        self.refuses(self.refusal, "--finish", "--finish", "auto")
+
+    def test_design_10(self):
+        """design start without design_review names the section and the example"""
+        type(self).roles_before = (self.refusal / ROLES).read_bytes()
+        self.remove_review(self.refusal)
+        self.refuses(self.refusal, "design_review.*roles.example.yaml")
+
+    def test_design_11(self):
+        """a design_review with worktree: new is refused"""
+        roles = self.refusal / ROLES
+        roles.write_bytes(self.roles_before)
+        text = re.sub(r"^design_review:\n(?:[^\n]+\n)*", lambda match: match[0].replace("worktree: shared", "worktree: new"),
+                      read(roles), count=1, flags=re.M)
+        roles.write_text(text, encoding="utf-8")
+        self.refuses(self.refusal, "shared")
+        roles.write_bytes(self.roles_before)
+
+    def test_design_12(self):
+        """design start without the change at HEAD refuses"""
+        directory = self.box.tmp / "design-nochange"
+        self.box.new_repo(directory)
+        self.box.git(directory, "switch", "-q", "-c", BRANCH)
+        (directory / ROLES).parent.mkdir()
+        shutil.copy(self.refusal / ROLES, directory / ROLES)
+        self.box.author_term(AUTHOR, "claude", directory)
+        self.refuses(directory, "openspec/changes/add-export")
+
+    def test_design_13(self):
+        """a failed handoff-write leaves no loop file and opens nothing"""
+        type(self).partial = self.project("design-partial", "d3")
+        writer = self.partial / WRITER
+        writer.write_text("#!/usr/bin/env bash\necho broken >&2; exit 1\n", encoding="utf-8")
+        self.box.git(self.partial, "commit", "-qam", "broken")
+        result = self.start(self.partial)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.nothing_written(self.partial, result.stdout)
+
+    def test_design_14(self):
+        """after the fix design start runs again from round 1"""
+        shutil.copy(WRITE, self.partial / WRITER)
+        self.box.git(self.partial, "commit", "-qam", "fixed")
+        result = self.start(self.partial)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(kvfile.load(str(self.partial / HANDOFF / "01-implement.yaml")).value("round"), "1", result.stdout)
+        self.assertFalse((self.partial / HANDOFF / "02-implement.yaml").exists(), result.stdout)
+
+    def test_design_15(self):
+        """a reviewer that cannot open keeps the loop and 01-implement.yaml unprocessed with one attention notice"""
+        type(self).open_failure = self.project("design-open", "d4")
+        (self.box.ha() / "open-fail").touch()
+        result = self.start(self.open_failure)
+        detail = f"{result.stdout}\n{self.box.notes()}"
+        self.assertTrue((self.open_failure / HANDOFF / "01-implement.yaml").is_file(), detail)
+        self.assertTrue((self.open_failure / LOOP).is_file(), detail)
+        self.assertFalse(self.box.routed(self.open_failure, "01-implement.yaml"), detail)
+        self.assertEqual(self.box.ncount(), 1, detail)
+        self.assert_patterns(self.box.kinds(), "attention")
+
+    def test_design_16(self):
+        """design start run again refuses, writes no record, and names the retry and --abandon"""
+        result = self.start(self.open_failure)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertFalse((self.open_failure / HANDOFF / "02-implement.yaml").exists(), result.stdout)
+        self.assert_patterns(result.stdout, "python3 ~/.config/wk-workflow/handoff/handoff-route --foreground",
+                             "handoff-cleanup add-export --abandon")
+
+    def test_design_17(self):
+        """handoff-route --foreground opens exactly one reviewer for round 1"""
+        (self.box.ha() / "open-fail").unlink(missing_ok=True)
+        self.box.run_entry("route", self.open_failure, ("--foreground",),
+                           {"HANDOFF_NOTIFY": FAKES / "notify.py", "HANDOFF_CREATE_WAIT": "2"},
+                           stderr=subprocess.STDOUT)
+        detail = f"{self.box.happ_do('space.new')}\n{read(self.open_failure / LOOP)}"
+        self.assertEqual(len(grep(read(self.box.ha() / "spaces"), ".")), 1, detail)
+        self.assertEqual(kvfile.load(str(self.open_failure / LOOP)).value("reviewer.session"), REVIEWER, detail)
+        self.assertTrue(self.box.routed(self.open_failure, "01-implement.yaml"), detail)
+
+    def test_design_18(self):
+        """a reused reviewer running Claude Code when the tool is Codex is refused naming claude"""
+        type(self).reuse = self.project("design-rev", "d5")
+        self.box.author_term("tC", "claude", self.reuse)
+        self.refuses(self.reuse, "claude", "--reviewer-session", "tC")
+
+    def test_design_19(self):
+        """a reused reviewer whose agent is not reported is refused"""
+        self.box.author_term("tN", "codex", self.reuse)
+        (self.box.hc() / "finished-tN").touch()
+        self.refuses(self.reuse, "(none)", "--reviewer-session", "tN")
+
+    def test_design_20(self):
+        """the author's own Herdr app terminal is refused as reviewer"""
+        self.box.author_term(AUTHOR, "codex", self.reuse)
+        self.refuses(self.reuse, "author", "--reviewer-session", AUTHOR)
+        self.box.author_term(AUTHOR, "claude", self.reuse)
+
+    def test_design_21(self):
+        """a reused reviewer in another worktree is refused naming both directories"""
+        elsewhere = self.box.tmp / "elsewhere"
+        self.box.author_term("tO", "codex", elsewhere)
+        self.refuses(self.reuse, rf"{elsewhere}.*{self.reuse}\|{self.reuse}.*{elsewhere}", "--reviewer-session", "tO")
+
+    def test_design_22(self):
+        """the author's own Xirp session is refused as reviewer"""
+        directory = self.box.tmp / "design-xirp"
+        self.box.design_project(directory)
+        self.with_host(directory, "xirp")
+        self.box.fresh_state("d6")
+        session = {"currentAgent": "codex", "worktreePath": str(directory)}
+        (self.box.state / "session.json").write_text(json.dumps(session) + "\n", encoding="utf-8")
+        self.refuses(directory, "author", "--reviewer-session", "x-1", env={"AUTHOR": "", "T_CHIRP": "x-1"})
+
+    def test_design_23(self):
+        """a reused herdr reviewer whose directory herdr does not report is refused"""
+        directory = self.box.tmp / "design-herdr"
+        self.box.design_project(directory)
+        self.with_host(directory, "herdr")
+        self.box.fresh_state("d7")
+        self.box.author_term(AUTHOR, "claude", directory)
+        (self.box.hs() / "pane-w1:p1").write_text("codex\n", encoding="utf-8")
+        self.refuses(directory, "w1:p1", "--reviewer-session", "w1:p1")
+
+    def test_design_24(self):
+        """a reused Codex reviewer in the author's checkout gets a round 1 design review message naming commit, reports and handoff-write"""
+        self.box.author_term("tR", "codex", self.reuse)
+        result = self.start(self.reuse, "--reviewer-session", "tR")
+        loop = kvfile.load(str(self.reuse / LOOP))
+        sends = "\n".join(self.sends("tR"))
+        detail = f"{result.stdout}\n{sends}"
+        self.assertEqual(result.returncode, 0, detail)
+        self.assertEqual(loop.value("reviewer.session"), "tR", detail)
+        self.assertEqual(loop.value("reviewer.adopted"), "true", detail)
+        self.assertEqual(self.box.happ_do("space.new"), "", detail)
+        head = self.box.git(self.reuse, "rev-parse", "HEAD")
+        self.assert_patterns(sends, "change-design-review", head, "reviews/", "handoff-write")
+        self.assertTrue(self.box.routed(self.reuse, "01-implement.yaml"), detail)
+
+    def test_design_25(self):
+        """the reused reviewer's record in the author's checkout is routed to the author"""
+        self.box.rpt(self.reuse)
+        self.box.hw(self.reuse, "--role", "review", "--status", "done", "--verdict", "changes-required",
+                    "--head", "HEAD", "--report", "r.md")
+        self.route(self.reuse)
+        sends = self.box.hc_sends()
+        self.assert_patterns(sends, "^tA\t.*changes-required")
+        self.assertTrue(self.box.routed(self.reuse, "02-review.yaml"), sends)
+
+    def test_design_26(self):
+        """changes-required gives the author the report's absolute path and both handoff-write commands"""
+        type(self).messages = self.loop_at("design-msg", "d8")
+        self.review(self.messages, "changes-required")
+        sends = "\n".join(self.sends(AUTHOR))
+        self.assert_patterns(sends, str(self.messages / "r.md"), str(self.messages / WRITER), fixed=True)
+        self.assert_patterns(sends, "--role implement", "--status blocked")
+
+    def test_design_27(self):
+        """the second design review names change-design-review, round 2 and the previous report"""
+        self.author(self.messages, "done")
+        sends = "\n".join(self.sends(REVIEWER))
+        self.assert_patterns(sends, "change-design-review", "第 2 輪")
+        self.assert_patterns(sends, str(self.messages / "r.md"), fixed=True)
+
+    def test_design_28(self):
+        """a design pass only notifies the user with the cleanup and --worktree here commands"""
+        self.review(self.messages, "pass")
+        actions = self.actions(self.messages)
+        notice = self.box.last_notice_line()
+        detail = f"{actions}\n{notice}"
+        self.assertEqual(actions.split()[-1], "user:design-pass", detail)
+        self.assertEqual(len(grep(read(self.box.ha() / "spaces"), ".")), 1, detail)
+        kind = json.loads(notice).get("kind") if notice.strip() else ""
+        self.assertEqual(kind, "attention", detail)
+        self.assert_patterns(notice, "handoff-cleanup add-export --yes", "--worktree here")
+        self.assertEqual(len(self.box.hc_sends().splitlines()), 2, detail)
+
+    def test_design_29(self):
+        """rounds without blocked: reviews of rounds 1, 2, 3, then the limit stops for the user"""
+        directory = self.loop_at("design-r1", "d9")
+        self.review(directory, "changes-required")
+        self.author(directory, "done")
+        self.review(directory, "changes-required")
+        self.author(directory, "done")
+        self.review(directory, "changes-required")
+        reviewer = self.sends(REVIEWER)
+        actions = self.actions(directory)
+        detail = f"{actions}\n{self.box.hc_sends()}"
+        self.assertEqual(len(reviewer), 2, detail)
+        self.assertEqual(len(self.sends(AUTHOR)), 2, detail)
+        self.assert_patterns(reviewer[1], "第 3 輪")
+        self.assert_patterns(actions, "user:round-limit$")
+
+    def test_design_30(self):
+        """a blocked author notifies the user with the note and messages no reviewer"""
+        type(self).blocked = self.loop_at("design-r2", "d10")
+        self.review(self.blocked, "changes-required")
+        self.author(self.blocked, "blocked", "need a decision")
+        notice = self.box.last_notice_line()
+        self.assertEqual(len(self.sends(REVIEWER)), 0, notice)
+        self.assert_patterns(notice, "need a decision")
+
+    def test_design_31(self):
+        """after blocked the author's next record is reviewed as round 3"""
+        self.author(self.blocked, "done")
+        self.assert_patterns("\n".join(self.sends(REVIEWER)), "第 3 輪")
+
+    def test_design_32(self):
+        """rounds with one blocked: two reviews, then the limit stops for the user"""
+        self.review(self.blocked, "changes-required")
+        actions = self.actions(self.blocked)
+        self.assertEqual(len(self.sends(REVIEWER)), 1, actions)
+        self.assertEqual(len(self.sends(AUTHOR)), 1, actions)
+        self.assert_patterns(actions, "user:round-limit$")
+
+    def test_design_33(self):
+        """with max_rounds 4 the same sequence returns round 3 to the author"""
+        directory = self.loop_at("design-r3", "d11", 4)
+        self.review(directory, "changes-required")
+        self.author(directory, "blocked", "x")
+        self.author(directory, "done")
+        self.review(directory, "changes-required")
+        self.assertEqual(len(self.sends(AUTHOR)), 2, self.actions(directory))
+
+    def test_design_34(self):
+        """a blocked round 3 stops for the user"""
+        type(self).fourth = self.loop_at("design-r4", "d12")
+        self.review(self.fourth, "changes-required")
+        self.author(self.fourth, "done")
+        self.review(self.fourth, "changes-required")
+        self.author(self.fourth, "blocked", "x")
+        actions = self.actions(self.fourth)
+        self.assertEqual(len(self.sends(REVIEWER)), 1, actions)
+        self.assert_patterns(actions, "user:blocked$")
+
+    def test_design_35(self):
+        """after the user decides, round 4 is sent for a third review"""
+        self.author(self.fourth, "done")
+        self.assert_patterns(self.sends(REVIEWER)[-1], "第 4 輪")
+
+    def test_design_36(self):
+        """a changes-required review of round 4 stops for the user and the author gets no message"""
+        self.review(self.fourth, "changes-required")
+        actions = self.actions(self.fourth)
+        self.assertEqual(len(self.sends(AUTHOR)), 2, actions)
+        self.assert_patterns(actions, "user:round-limit$")
+
+    def test_design_37(self):
+        """cleanup refuses a design loop whose newest review is changes-required"""
+        cls = type(self)
+        cls.clean_main, cls.clean_worktree = self.linked("design-clean", "d13")
+        self.review(self.clean_worktree, "changes-required")
+        result = self.cleanup(self.clean_worktree, "--yes")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertFalse(self.archive(self.clean_main).exists(), result.stdout)
+        self.assert_patterns(result.stdout, "02-review.yaml")
+
+    def test_design_38(self):
+        """cleanup refuses a design loop whose newest review is blocked with pass"""
+        self.box.wrpt(self.clean_worktree)
+        self.box.hw(self.clean_worktree, "--role", "review", "--status", "blocked", "--verdict", "pass",
+                    "--head", "HEAD", "--report", "r.md", "--note", "x")
+        result = self.cleanup(self.clean_worktree, "--yes")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertFalse(self.archive(self.clean_main).exists(), result.stdout)
+        self.assert_patterns(result.stdout, "03-review.yaml")
+
+    def test_design_39(self):
+        """cleanup refuses an unclean author checkout, archives nothing and closes nothing"""
+        self.author(self.clean_worktree, "done")
+        self.review(self.clean_worktree, "pass")
+        (self.clean_worktree / "stray.txt").write_text("x\n", encoding="utf-8")
+        result = self.cleanup(self.clean_worktree, "--yes")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertFalse(self.archive(self.clean_main).exists(), result.stdout)
+        self.assertEqual(self.box.happ_do("space.close") + self.box.happ_do("tab.close"), "", result.stdout)
+        removed = self.box.hc() / "removed"
+        self.assertFalse(removed.is_file() and removed.stat().st_size, result.stdout)
+        self.assert_patterns(result.stdout, str(self.clean_worktree), fixed=True)
+
+    def test_design_40(self):
+        """a passed design loop is cleaned up: author worktree and terminal kept, reviewer closed, records in design-01"""
+        worktree = self.clean_worktree
+        (worktree / "stray.txt").unlink()
+        result = self.cleanup(worktree, "--yes")
+        archive = self.archive(self.clean_main) / "design-01" / worktree.name
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertTrue(worktree.is_dir(), result.stdout)
+        self.assertTrue((self.box.hc() / f"term-{AUTHOR}").is_file(), result.stdout)
+        self.assert_patterns(self.box.git(self.clean_main, "worktree", "list"), str(worktree), fixed=True)
+        self.assertFalse(self.removed(AUTHOR), result.stdout)
+        self.assertTrue(self.removed(REVIEWER), result.stdout)
+        for name in ("01-implement.yaml", "05-review.yaml", "r.md"):
+            self.assertTrue((archive / name).is_file(), f"{result.stdout}\n{archive / name}")
+        self.assertFalse((worktree / HANDOFF).exists(), result.stdout)
+
+    def test_design_41(self):
+        """a second design loop archives to design-02 and leaves design-01 unchanged"""
+        archive = self.archive(self.clean_main)
+        before = self.box.tmp / "design-01.before"
+        shutil.copytree(archive / "design-01", before)
+        self.start(self.clean_worktree)
+        self.review(self.clean_worktree, "pass")
+        result = self.cleanup(self.clean_worktree, "--yes")
+        second = archive / "design-02" / self.clean_worktree.name
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertTrue((second / "01-implement.yaml").is_file(), result.stdout)
+        self.assertTrue((second / "02-review.yaml").is_file(), result.stdout)
+        self.assertFalse((second / "05-review.yaml").exists(), result.stdout)
+        snapshot = lambda directory: {path.relative_to(directory): None if path.is_dir() else path.read_bytes()
+                                      for path in directory.rglob("*")}
+        self.assertEqual(snapshot(before), snapshot(archive / "design-01"), result.stdout)
+
+    def test_design_42(self):
+        """cleanup keeps a reused reviewer and the author"""
+        directory = self.project("design-reuse", "d14")
+        self.box.author_term("tR", "codex", directory)
+        self.start(directory, "--reviewer-session", "tR")
+        self.review(directory, "pass")
+        result = self.cleanup(directory, "--yes")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        for terminal in ("tR", AUTHOR):
+            self.assertTrue((self.box.hc() / f"term-{terminal}").is_file(), result.stdout)
+            self.assertFalse(self.removed(terminal), result.stdout)
+        self.assertTrue((self.archive(directory) / "design-01" / directory.name / "01-implement.yaml").is_file(),
+                        result.stdout)
+
+    def test_design_43(self):
+        """--abandon --yes closes only the reviewer the loop opened and keeps the checkout and branch"""
+        main, worktree = self.linked("design-abandon", "d15")
+        self.review(worktree, "changes-required")
+        result = self.cleanup(worktree, "--abandon", "--yes")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertTrue(worktree.is_dir(), result.stdout)
+        self.assertTrue(self.removed(REVIEWER), result.stdout)
+        self.assertFalse(self.removed(AUTHOR), result.stdout)
+        branch = self.box.run(["git", "-C", main, "rev-parse", "-q", "--verify", BRANCH], stderr=subprocess.STDOUT)
+        self.assertEqual(branch.returncode, 0, result.stdout)
+
+    def test_design_44(self):
+        """an implementation start during a design loop refuses and suggests handoff-cleanup"""
+        cls = type(self)
+        cls.other = self.loop_at("design-other", "d16")
+        cls.other_before = (self.other / LOOP).read_bytes()
+        cls.other_opened = self.opened()
+        result = self.box.start_in(self.other, CHANGE, "--worktree", "here", stderr=subprocess.STDOUT)
+        self.loop_unchanged(result)
+        self.assert_patterns(result.stdout, "handoff-cleanup add-export")
+
+    def test_design_45(self):
+        """handoff-finish refuses a design loop"""
+        result = self.box.finish_in(self.other, CHANGE, stderr=subprocess.STDOUT)
+        self.loop_unchanged(result)
+
+    def test_design_46(self):
+        """handoff-role review codex:gpt-6.2-sol:high refuses a design loop"""
+        result = self.box.role_in(self.other, CHANGE, "review", "codex:gpt-6.2-sol:high", stderr=subprocess.STDOUT)
+        self.loop_unchanged(result)
+
+    def test_design_47(self):
+        """handoff-role review codex:gpt-6.2-sol:high --replace refuses a design loop"""
+        result = self.box.role_in(self.other, CHANGE, "review", "codex:gpt-6.2-sol:high", "--replace",
+                                  stderr=subprocess.STDOUT)
+        self.loop_unchanged(result)
+
+    def test_design_48(self):
+        """handoff-role finish codex:gpt-6.2-sol:high refuses a design loop"""
+        result = self.box.role_in(self.other, CHANGE, "finish", "codex:gpt-6.2-sol:high", stderr=subprocess.STDOUT)
+        self.loop_unchanged(result)
+
+    def test_design_49(self):
+        """handoff-doctor checks design_review when roles.yaml has it"""
+        result = self.box.doctor_in(self.other, stderr=subprocess.STDOUT)
+        self.assert_patterns(result.stdout, "^ok role design_review")
+
+    def test_design_50(self):
+        """handoff-doctor <change> on a design loop checks only the review role"""
+        result = self.box.doctor_in(self.other, CHANGE, stderr=subprocess.STDOUT)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assert_patterns(result.stdout, "^ok role review")
+        self.assertFalse(grep(result.stdout, r"finish\|implement"), result.stdout)
+
+    def test_design_51(self):
+        """handoff-doctor without design_review prints what the three-role check prints"""
+        directory = self.box.tmp / "design-noreview"
+        self.box.new_project(directory)
+        self.box.use_project(directory)
+        self.remove_review(directory)
+        out = self.box.doctor_in(directory, stderr=subprocess.STDOUT).stdout
+        expected = self.box.pf(directory, directory / ROLES, "implement", "review", "finish",
+                               stderr=subprocess.STDOUT).stdout
+        self.assertEqual(out, expected)
+        self.assertFalse(grep(read(directory / ROLES), "design_review"))
+
+    def test_design_52(self):
+        """in a checkout with a space, the done command in the repair message writes the author's record (r01/F-01)"""
+        cls = type(self)
+        cls.space = self.loop_at("Author Checkout", "d18")
+        self.review(self.space, "changes-required")
+        cls.repair_sends = "\n".join(line.split("\t", 1)[1] for line in self.sends(AUTHOR))
+        self.box.commit_in(self.space, "fix")
+        pattern = "'[^']*/handoff-write' --change add-export --role implement --status done --head HEAD"
+        command = "\n".join(grep(self.repair_sends, pattern, only=True))
+        self.box.run(["bash", "-c", command], cwd=self.space, stderr=subprocess.DEVNULL)
+        self.assertTrue(command, self.repair_sends)
+        record = kvfile.load(str(self.space / HANDOFF / "03-implement.yaml"))
+        self.assertEqual(record.value("head"), self.box.git(self.space, "rev-parse", "HEAD"), self.repair_sends)
+
+    def test_design_53(self):
+        """the blocked command writes a record with the full note, and the report path is absolute (r01/F-01)"""
+        pattern = """'[^']*/handoff-write' --change add-export --role implement --status blocked --head HEAD --note "[^"]*\""""
+        command = "\n".join(grep(self.repair_sends, pattern, only=True))
+        command = re.sub(r'--note "[^"]*"', '--note "pick option B or C"', command, count=1)
+        self.box.run(["bash", "-c", command], cwd=self.space, stderr=subprocess.DEVNULL)
+        self.assertTrue(command, self.repair_sends)
+        record = kvfile.load(str(self.space / HANDOFF / "04-implement.yaml"))
+        self.assertEqual(record.value("note"), "pick option B or C", self.repair_sends)
+        self.assert_patterns(self.repair_sends, str(self.space / "r.md"), fixed=True)
+
+    def test_design_54(self):
+        """design cleanup neither lists nor archives Work Items of the kept author checkout (r01/F-02)"""
+        main, worktree = self.linked("design-wi", "d19")
+        common = Path(self.box.git(main, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+        (common / "info").mkdir(exist_ok=True)
+        with (common / "info/exclude").open("a", encoding="utf-8") as stream:
+            stream.write("/work-items/WI-*/\n")
+        item = worktree / "work-items/WI-unrelated/README.md"
+        item.parent.mkdir(parents=True)
+        item.write_text("x\n", encoding="utf-8")
+        self.review(worktree, "pass")
+        plan = self.cleanup(worktree)
+        result = self.cleanup(worktree, "--yes")
+        detail = f"{plan.stdout}\n{result.stdout}"
+        self.assertEqual(result.returncode, 0, detail)
+        self.assertTrue(item.is_file(), detail)
+        self.assertEqual(list(self.archive(main).rglob("*work-items*")), [], detail)
+        self.assertFalse(grep(plan.stdout, "WI-unrelated"), detail)
+
+    def test_design_55(self):
+        """without design_review, --review still names the section and the example (r01/F-03)"""
+        directory = self.project("design-ov", "d20")
+        self.remove_review(directory)
+        self.refuses(directory, "design_review.*roles.example.yaml", "--review", "claude:opus:high")
+
+    def test_design_56(self):
+        """--review overrides design_review for this loop only, switching the skill call"""
+        directory = self.project("design-ow", "d21")
+        before = (directory / ROLES).read_bytes()
+        result = self.start(directory, "--review", "claude:opus:high")
+        loop = kvfile.load(str(directory / LOOP))
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(loop.value("review_template.harness"), "claude", result.stdout)
+        self.assertEqual(loop.value("review_template.model"), "opus", result.stdout)
+        self.assertEqual((directory / ROLES).read_bytes(), before, result.stdout)
+        self.assert_patterns(loop.value("review_template.prompt"), "^/change-design-review")

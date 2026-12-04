@@ -1,0 +1,734 @@
+=== kv
+kv parser
+  ok   reads a top-level value
+  ok   keeps colons inside a value
+  ok   reads a nested value
+  ok   keeps sections apart
+  ok   strips surrounding double quotes
+  ok   missing key fails
+  ok   missing nested key fails
+  ok   empty value reads as empty
+kv files: kv_get and handoff_runtime.kvfile
+  ok   every key of the 7 fixtures reads the same value, or is absent, in kv_get and python
+  ok   python updates a key in place and leaves every other line where it was
+  ok   python adds a key to its section and only adds that line
+  ok   python adds a missing section at the end of the file
+  ok   python writes backslashes as they are and kv_get reads them back
+=== write
+handoff-write
+  ok   writes the first record as 01-implement.yaml
+  ok   records change, role, status, full head, round and note
+  ok   implement record has no verdict
+  ok   at is ISO 8601 with offset
+  ok   record does not show in git status
+  ok   review record is 02-review.yaml with verdict, report and round 1
+  ok   next implement record is 03 in round 2 and earlier files are unchanged
+  ok   rejects an unknown verdict
+  ok   rejects an unknown role
+  ok   rejects an unknown status
+  ok   rejects a head that is not a commit
+  ok   rejects a review without a report
+  ok   rejects a report that does not exist
+  ok   rejects a verdict on an implement record
+  ok   rejects a review without a verdict
+  ok   rejects a change id that leaves .agent-handoff/
+  ok   sequence continues across the implementer and review worktrees
+  ok   a worktree listed for several roles is counted once
+=== skill
+agent-handoff skill
+  ok   handoff-write is executable
+=== install
+installer
+  ok   adds /.agent-handoff/ to .gitignore exactly once
+  ok   keeps existing ignore rules
+  ok   handoff files are ignored by effect
+  ok   seeds roles.yaml from the example when missing
+  ok   never overwrites an existing roles.yaml
+  ok   installs handoff-write under .agents/ and .claude/ skills
+  ok   reports a negation that un-ignores handoff files and leaves it unchanged
+  ok   first install with an old runtime warns and exits 0
+  ok   reinstall with an old runtime warns and exits 0
+  ok   a current runtime and no loop give no warning
+  ok   an installed handoff-author copy is not deleted
+  ok   a runtime whose review message names change-review warns
+  ok   a runtime whose review message names change-impl-review gives no warning
+  ok   no installed runtime gives no runtime warning
+  ok   a loop in the target warns and names its worktree
+Commit blocked: set repository-local user.name first.
+  git config --local user.name "Your Name"
+  git config --local user.email "you@example.com"
+  ok   a loop only in a linked worktree warns from the main worktree and names it
+  ok   a loop in a worktree whose path has a newline still warns and names the change
+  ok   an older Git without worktree list -z still warns and states the scan limit
+  ok   a failed worktree scan is reported and the install still completes
+  ok   the NUL listing that is read is the one checked (a later listing failure cannot hide the loop)
+  ok   on an older Git the line listing that is read is the one checked
+  ok   a failed NUL listing is not trusted; the line listing is used instead
+  ok   an unusable temporary directory reports the loop check as skipped and the install still completes
+  ok   fixture: roles.yaml names github-pr update
+  ok   roles.yaml naming github-pr warns with the new name, is left byte-identical, and the install exits 0
+  ok   roles.yaml with the new names gives no warning
+  ok   no roles.yaml gives no warning
+  ok   fixture: runtime names github-pr but not handoff-author
+  ok   a runtime still naming github-pr warns and names the upgrade command
+  ok   a current runtime gives no runtime warning
+  ok   no installed runtime still gives no runtime warning
+  ok   upgrading the runtime and then the skills gives no warning, renders the new prompt and installs the agents
+  ok   example templates default to shared worktrees, ask and 3 rounds
+  ok   every role template sets harness, model, effort, name and prompt
+=== route
+routing hook
+  ok   no record: nothing is sent
+  ok   record without loop.yaml: nothing is sent
+  ok   first implement handoff opens the reviewer in the shared worktree and records it
+  ok   reviewer prompt names the handed-over commit and round
+  ok   reviewer prompt names its launch tool and template model, not handoff-author
+  ok   the implement record keeps its fields
+  ok   the routing log keeps its action, session and model fields
+  ok   routing log records the action and the session's model
+  ok   outside herdr the routing log names the Xirp session
+  ok   the same record is routed only once
+  ok   inside a herdr pane the routing log does not name an inherited Xirp session
+  ok   changes-required asks the implementer with the absolute report path and no report content
+  ok   later implement handoffs message the same reviewer
+  ok   a loop.yaml without host fields is routed through Xirp
+  ok   a blocked review only notifies the user
+  ok   handoff notices use the handoff event without an environment override
+  ok   round limit stops automatic repair and notifies the user
+  ok   pass with trigger ask only notifies the user
+  ok   pass with trigger auto opens the finish session
+  ok   a finish record only notifies the user
+  ok   a blocked finish notice in a clean worktree gives the reason and both next steps
+  ok   a blocked finish notice in a dirty worktree gives the reason and both next steps
+  ok   auto finish refuses a legacy delivery and records the stop while the hook exits 0
+  ok   auto finish refuses a legacy prompt and records the stop while the hook exits 0
+  ok   auto finish refuses a legacy delivery-with-missing-host and records the stop while the hook exits 0
+  ok   auto finish from a separate review worktree refuses the legacy key in the implementer loop without changing either copy
+  ok   auto finish refuses an unclean pass
+  ok   uncommitted changes stop the handoff
+  ok   a moved HEAD stops the handoff
+  ok   without xirp the hook does nothing and exits 0
+  ok   new review worktree is created at the head and both loop copies list it
+  ok   review in B is numbered 02 and the implementer gets B's absolute report path
+  ok   round 2 moves B to the new head before messaging the reviewer
+  ok   pass in B is numbered 04 and notifies the user
+  ok   an unclean review worktree is not moved and the reviewer is not messaged
+  ok   hook mode returns at once and routes in the background
+  ok   with an empty payload the hook routes CLAUDE_PROJECT_DIR before the working directory
+  ok   with an empty payload and no CLAUDE_PROJECT_DIR the hook routes the working directory
+  ok   with not json { the hook routes CLAUDE_PROJECT_DIR before the working directory
+  ok   with not json { and no CLAUDE_PROJECT_DIR the hook routes the working directory
+  ok   with {"hook_event_name":"Stop"} the hook routes CLAUDE_PROJECT_DIR before the working directory
+  ok   with {"hook_event_name":"Stop"} and no CLAUDE_PROJECT_DIR the hook routes the working directory
+  ok   with {"cwd":""} the hook routes CLAUDE_PROJECT_DIR before the working directory
+  ok   with {"cwd":""} and no CLAUDE_PROJECT_DIR the hook routes the working directory
+  ok   with {"cwd":null} the hook routes CLAUDE_PROJECT_DIR before the working directory
+  ok   with {"cwd":null} and no CLAUDE_PROJECT_DIR the hook routes the working directory
+  ok   with {"cwd":false} the hook routes CLAUDE_PROJECT_DIR before the working directory
+  ok   with {"cwd":false} and no CLAUDE_PROJECT_DIR the hook routes the working directory
+  ok   a valid cwd in the payload is routed before CLAUDE_PROJECT_DIR and the working directory
+  ok   with a slow git, a hook call that captures its output returns within 2 seconds
+  ok   with a slow python3, a hook call that captures its output returns within 2 seconds
+  ok   round 2 to the open reviewer names the report directory of round 1, the writer and the round 1 report's absolute path
+  ok   the reviewer message copies no report content and does not mention a PR
+  ok   the reviewer message names change-impl-review
+  ok   a reviewer replaced with another tool opens from the template with round 3, its commit and the round 2 report in another worktree
+  ok   when the previous report no longer exists the prompt says it is unavailable
+  ok   the open reviewer gets a report path with literal placeholders verbatim
+  ok   a replaced reviewer gets the same path verbatim from the template
+  ok   an unreadable previous report is named unreadable and the round is reviewed as a first round
+  ok   a replaced reviewer is told the previous report is unreadable
+  ok   a review worktree copy keeps the 0600 mode when the reviewer cannot be opened, and the record stays unprocessed
+  ok   the retry opens the reviewer and the copy is still 0600
+  ok   handoff-role rewrites both loop.yaml copies and both stay 0600
+  ok   max_rounds 3: round 2 goes back to the implementer
+  ok   max_rounds 3: round 3 stops with no message to the implementer
+  ok   max_rounds with two spaces before 2 stops at round 2
+  ok   max_rounds with two spaces before 2: round 1 goes back to the implementer
+  ok   max_rounds 2 with a trailing space stops at round 2
+  ok   max_rounds 010 (octal 8): round 7 goes back to the implementer
+  ok   max_rounds 010 (octal 8): round 8 stops with no message to the implementer
+  ok   max_rounds 1+1 is reported invalid: no message to the implementer, the stop is recorded once
+  ok   max_rounds 2#10 is reported invalid: no message to the implementer, the stop is recorded once
+  ok   max_rounds abc is reported invalid: no message to the implementer, the stop is recorded once
+cp: /private/var/folders/3v/mzr9gm9x4vb3kyqf82p4ct_80000gn/T/wk-handoff.kem3BR/route-samefile/.agent-handoff/add-export/loop.yaml and /private/var/folders/3v/mzr9gm9x4vb3kyqf82p4ct_80000gn/T/wk-handoff.kem3BR/route-samefile-review/.agent-handoff/add-export/loop.yaml are identical (not copied).
+  ok   a review loop.yaml symlinked to the implementer's leaves it whole and 0600, opens no reviewer and leaves the record unprocessed
+  ok   after the symlink is replaced with a file the rerun opens the reviewer
+  ok   routing never calls gh
+=== notify
+handoff notifications
+  ok   notifies through the handoff event without an environment override
+  ok   implementation handover names change, round, 7-character commit and the reviewer step
+  ok   agent label comes from Xirp's tool, model and effort
+  ok   changes-required sends a review notice that the implementer was asked
+  ok   a later handover names round 2 and its commit
+  ok   a pass with trigger ask is an attention notice to run handoff-finish
+  ok   a finish record sends a finish notice
+  ok   notices follow the loop in order
+  ok   an agent stopping again sends nothing new
+  ok   a pass with trigger auto opens finish and sends a review notice
+  ok   an unknown effort is left out of the agent label
+  ok   Codex effort is read from reasoning_effort
+  ok   the agent label shows the model in use, not the one requested at launch
+  ok   agent values are passed as reported
+  ok   when Xirp cannot report the session the record is routed and notified without agent parts
+  ok   the notice carries the native session id from the hook input
+  ok   a manual foreground run routes the record and leaves out the agent and session label
+  ok   a failing notifier changes neither routing nor the exit status
+  ok   a blocked record is one attention notice with its note
+  ok   the round limit is one attention notice and the implementer gets no message
+  ok   an unclean worktree is one attention notice
+  ok   a worktree at another head is one attention notice
+  ok   an unreadable record is one attention notice
+  ok   a stopped finish is one attention notice with the reason and the retry command
+  ok   a pass waiting for handoff-finish is notified once
+  ok   a refused automatic finish is one attention notice
+  ok   a message the reviewer did not get is one attention notice and stays unprocessed
+  ok   a retry that reaches the reviewer sends the message and the progress notice once
+  ok   a retried record's notice leaves out the agent and session label of whoever triggered the retry
+  ok   a message the implementer did not get is one attention notice and stays unprocessed
+  ok   a retry that reaches the implementer sends the message and the review notice once
+  ok   a reviewer that cannot be opened is one attention notice and stays unprocessed
+  ok   a later run opens the reviewer and sends the progress notice
+  ok   a review worktree that cannot be created is one attention notice and stays unprocessed
+  ok   a later run creates the review worktree and opens the reviewer
+  ok   a review worktree that cannot be moved is one attention notice and stays unprocessed
+  ok   a finish session that cannot be opened leaves the prepared finish worktree and the record unprocessed
+  ok   a retry reuses that finish worktree, opens one finish session and sends one review notice
+  ok   an unclean finish worktree is not reused and its content is kept
+  ok   an unclean reused review worktree stops for the user without opening the reviewer
+  ok   that stop is not notified again
+  ok   without a notification hook nothing is sent, records are processed and the reviewer is opened
+=== mixed
+mixed deployments
+  ok   both updated, notifier first: handoff events with their own titles
+  ok   both updated, handoff side first: handoff events with their own titles
+  ok   only telegram-notify.py installed: handoff events with their own titles
+  ok   with dry-run off, a routed implement record reaches Telegram through telegram-notify.py
+  ok   never installed notifier: nothing is sent and routing is unchanged
+  ok   only a leftover unmarked telegram-notify.sh: the shell hook is not run, nothing is sent and routing is unchanged
+  ok   only a leftover marked telegram-notify.sh: the shell hook is not run, nothing is sent and routing is unchanged
+  ok   the registered hook command is unchanged for Claude Code and Codex
+=== start
+launcher
+  ok   missing roles.yaml stops before opening anything
+  ok   unknown change stops without a worktree or session
+  ok   missing feature branch stops
+  ok   a change committed only on its feature branch can be started
+  ok   a change missing from its feature branch is refused
+  ok   default opens the implementer in a new worktree and keeps the main worktree on main
+  ok   only the implementer is opened, with explicit model, effort and pinned name
+  ok   implementer prompt is rendered from the template
+  ok   implementer prompt names its launch tool and template model and points to the skill's trailer rules
+  ok   loop.yaml records the implementer, limits, finish settings and templates
+  ok   a new loop has no finish.delivery key
+  ok   branch already in another worktree stops and names it
+  ok   --worktree here uses the current checkout on the feature branch
+  ok   --worktree here refuses a checkout on another branch
+  ok   template without model is refused
+  ok   unknown worktree mode is refused and allowed values named
+  ok   start refuses a legacy finish delivery before opening a session or worktree
+  ok   start refuses a legacy finish prompt before opening a session or worktree
+  ok   start refuses a legacy finish name before opening a session or worktree
+  ok   a profile on a Claude template is refused
+  ok   a finish profile is copied into loop.yaml
+  ok   per-loop overrides are recorded in loop.yaml and roles.yaml is unchanged
+  ok   an override that changes the tool rewrites the skill call and session name
+  ok   a Codex implement override opens with $git-commit-writer and the change's subject
+  ok   an override that keeps the tool keeps the prompt and session name
+  ok   an existing reviewer session is recorded and not reopened
+  ok   a reused reviewer's round 1 message names the loop round, the report directory and the handoff writer
+  ok   a Claude Code reviewer with the example prompt's $ changed to / opens with /change-impl-review, the report directory and --report
+  ok   the example review template opens round 1 with the report directory, writer, --report and the handed-over commit
+  ok   an unknown reviewer session is refused
+  ok   without a host in roles.yaml every role records host xirp
+  ok   a role that sets host: herdr records it, and the implementer still opens through Xirp
+  ok   outside herdr the herdr role uses herdr_session from roles.yaml
+  ok   inside a herdr pane the herdr role uses the pane's session
+  ok   without herdr_session the herdr role uses the default session
+  ok   an unknown host is refused, naming the role and the accepted hosts, and nothing opens
+=== finish
+handoff-finish
+  ok   a current passing review opens one finish session
+  ok   a template without profile sends no Codex profile
+  ok   a Codex template profile is passed to the new session
+  ok   a second handoff-finish reuses the open finish session
+  ok   a recorded finish session that is gone is replaced by a new one
+  ok   refuses a changes-required review
+  ok   refuses a blocked pass
+  ok   refuses a pass after a new commit and names both commits
+  ok   refuses a pass superseded by a new implement record
+  ok   refuses when the worktree has uncommitted changes
+  ok   refuses when the loop already finished
+  ok   a blocked finish is retried by messaging the existing finish session
+  ok   the finish retry message keeps tasks pending final acceptance unticked without asking
+  ok   an unarchived blocked finish asks to run openspec-commit again
+  ok   a blocked finish whose session is gone opens a new finish session
+  ok   a clean archived finish worktree refuses retry and directs the user to manual completion
+  ok   the archived replacement fixture has a clean separate finish worktree, open session and retry claim
+  ok   an archived finish replacement refuses and directs the user to manual completion
+  ok   an archived finish replacement leaves the fake host state unchanged
+  ok   an archived finish replacement leaves both loop copies unchanged
+  ok   an archived finish replacement leaves the retry claim in place
+  ok   an archived finish replacement leaves the worktrees in place
+  ok   an archived finish with a recorded session gives manual guidance even without --replace
+  ok   the archived fixture also supports a finish with no recorded session
+  ok   an archived finish with no recorded session refuses a template change
+  ok   an archived finish with no recorded session leaves both loop copies unchanged
+  ok   first finish refuses legacy delivery before touching the session, loop or worktree
+  ok   first finish refuses legacy prompt before touching the session, loop or worktree
+  ok   retry finish refuses legacy delivery before touching the session, loop or worktree
+  ok   retry finish refuses legacy prompt before touching the session, loop or worktree
+  ok   a blocked finish is not retried with uncommitted changes
+  ok   a finished loop is not retried
+  ok   a blocked finish is not retried when HEAD does not build on the passing review
+  ok   finish replacement refuses legacy template without closing the old session or rewriting loop.yaml
+  ok   finish replacement refuses legacy delivery without closing the old session or rewriting loop.yaml
+  ok   finish replacement refuses legacy prompt without closing the old session or rewriting loop.yaml
+  ok   a blocked finish whose role is replaced opens a new finish session with the finish prompt
+  ok   a finish session opened for a passing review is replaced by a new one
+  ok   a passing review whose finish has not opened only changes the finish role
+  ok   a blocked shared finish moved to its own worktree resumes there on the feature branch (codex-role-review-r01/F-08)
+  ok   a finish that cannot open after a replacement sends one attention notice
+  ok   a blocked finish is not moved onto a feature branch tip other than its commit (codex-role-review-r02/F-08)
+  ok   a blocked finish is not moved from a worktree that no longer holds its commit (codex-role-review-r03/F-08)
+  ok   a finish worktree that checked out another commit is not opened (codex-role-review-r03/F-08)
+  ok   a pass in the separate review worktree lets A finish
+  ok   finish worktree new detaches A at the head and opens the finish session on the branch
+  ok   finish worktree new does nothing when A is unclean
+=== doctor
+environment checks
+  ok   a ready machine has only ok and warn lines, each with its area, and passes
+  ok   a Claude model is ok and marked not verified
+  ok   Codex hook trust is a warning that points to /hooks
+  ok   harness lines show the tool version and the host line names Xirp
+  ok   a missing codex is a failed harness check naming the review role
+  ok   an unregistered Xirp project is a failed host check that shows how to register it
+  ok   a missing notifier is only a warning
+  ok   with only telegram-notify.py installed, an ok notify line names it
+  ok   with only a leftover telegram-notify.sh, the warn notify line says there is no notifier and doctor passes
+  ok   a Claude Code Stop hook that is not registered is a failed harness check
+  ok   a missing template file fails the base check and nothing else is checked
+  ok   an unknown host fails the role check
+  ok   handoff-doctor passes all three roles from the example roles.yaml
+  ok   doctor fails the finish role with a legacy delivery
+  ok   doctor fails the finish role with a legacy prompt
+  ok   handoff-doctor exits non-zero on a failed check
+  ok   handoff-doctor <change> checks the roles recorded in that loop's loop.yaml
+  ok   handoff-doctor changes no loop file or record and sends nothing to a session
+  ok   handoff-start with a missing reviewer tool prints the failed check and opens nothing
+  ok   handoff-start prints warnings and still opens the implementer
+  ok   handoff-role refuses a role whose tool is missing and keeps loop.yaml
+  ok   handoff-finish with a missing finish tool prints the failed check and opens nothing
+  ok   handoff-doctor refuses an unknown change
+  ok   with Python 3.9 or later, an ok base line shows the Python version
+  ok   handoff-doctor prints a fail base line naming Python 3.9 or later and with no python3 exits 1 without starting the runtime
+  ok   handoff-doctor prints a fail base line naming Python 3.9 or later and with a python3 that exits non-zero exits 1 without starting the runtime
+  ok   handoff-doctor prints a fail base line naming Python 3.9 or later and with a python3 that prints no version exits 1 without starting the runtime
+  ok   handoff-doctor prints a fail base line naming Python 3.9 or later and with Python 3.8 exits 1 without starting the runtime
+  ok   handoff-pi-trust trusts the handoff worktree when Python is usable
+  ok   handoff-pi-trust on a handoff worktree it would trust with no python3 exits 1 without starting the runtime
+  ok   handoff-pi-trust on a handoff worktree it would trust with a python3 that exits non-zero exits 1 without starting the runtime
+  ok   handoff-pi-trust on a handoff worktree it would trust with a python3 that prints no version exits 1 without starting the runtime
+  ok   handoff-pi-trust on a handoff worktree it would trust with Python 3.8 exits 1 without starting the runtime
+  ok   handoff-cleanup prints on stderr that it needs Python 3.9 or later and with no python3 exits 1 without starting the runtime
+  ok   handoff-cleanup prints on stderr that it needs Python 3.9 or later and with a python3 that exits non-zero exits 1 without starting the runtime
+  ok   handoff-cleanup prints on stderr that it needs Python 3.9 or later and with a python3 that prints no version exits 1 without starting the runtime
+  ok   handoff-cleanup prints on stderr that it needs Python 3.9 or later and with Python 3.8 exits 1 without starting the runtime
+  ok   handoff-finish prints the fail base line naming Python 3.9 or later and with no python3 exits 1 without starting the runtime
+  ok   handoff-finish prints the fail base line naming Python 3.9 or later and with a python3 that exits non-zero exits 1 without starting the runtime
+  ok   handoff-finish prints the fail base line naming Python 3.9 or later and with a python3 that prints no version exits 1 without starting the runtime
+  ok   handoff-finish prints the fail base line naming Python 3.9 or later and with Python 3.8 exits 1 without starting the runtime
+  ok   handoff-start prints the fail base line naming Python 3.9 or later and with no python3 exits 1 without starting the runtime
+  ok   handoff-start prints the fail base line naming Python 3.9 or later and with a python3 that exits non-zero exits 1 without starting the runtime
+  ok   handoff-start prints the fail base line naming Python 3.9 or later and with a python3 that prints no version exits 1 without starting the runtime
+  ok   handoff-start prints the fail base line naming Python 3.9 or later and with Python 3.8 exits 1 without starting the runtime
+  ok   handoff-role prints the fail base line naming Python 3.9 or later and with no python3 exits 1 without starting the runtime
+  ok   handoff-role prints the fail base line naming Python 3.9 or later and with a python3 that exits non-zero exits 1 without starting the runtime
+  ok   handoff-role prints the fail base line naming Python 3.9 or later and with a python3 that prints no version exits 1 without starting the runtime
+  ok   handoff-role prints the fail base line naming Python 3.9 or later and with Python 3.8 exits 1 without starting the runtime
+  ok   handoff-route --foreground writes nothing and with no python3 exits 0 without starting the runtime
+  ok   handoff-route --foreground writes nothing and with a python3 that exits non-zero exits 0 without starting the runtime
+  ok   handoff-route --foreground writes nothing and with a python3 that prints no version exits 0 without starting the runtime
+  ok   handoff-route --foreground writes nothing and with Python 3.8 exits 0 without starting the runtime
+  ok   handoff-route with HANDOFF_ROUTE_WAIT=1 writes nothing and with no python3 exits 0 without starting the runtime
+  ok   handoff-route with HANDOFF_ROUTE_WAIT=1 writes nothing and with a python3 that exits non-zero exits 0 without starting the runtime
+  ok   handoff-route with HANDOFF_ROUTE_WAIT=1 writes nothing and with a python3 that prints no version exits 0 without starting the runtime
+  ok   handoff-route with HANDOFF_ROUTE_WAIT=1 writes nothing and with Python 3.8 exits 0 without starting the runtime
+  ok   handoff-route (fg) exits 0 and writes nothing when Python answers its version but the runtime fails
+  ok   handoff-route (wait) exits 0 and writes nothing when Python answers its version but the runtime fails
+  ok   handoff-route routes the same waiting record when Python is usable
+  ok   doctor refuses default Xirp for an Antigravity role
+  ok   start refuses Antigravity on Xirp before opening anything
+  ok   doctor reports how to install the missing Antigravity Stop hook
+  ok   doctor sees the Antigravity version, renamed hook group and herdr integration
+=== herdr
+herdr host
+  ok   a herdr loop checks herdr and the server of herdr_session, and not Xirp
+  ok   inside a herdr pane the check uses the pane's session
+  ok   a herdr server that is not running fails the host check
+  ok   handoff-start refuses when the herdr server is not running and opens nothing on any host
+  ok   a missing herdr integration for a herdr role's tool is a warning
+  ok   a missing herdr command fails the host check
+  ok   a missing repository workspace is opened, then the loop's worktree workspace under it
+  ok   the implementer's tab is named after the template
+  ok   Claude Code starts with the template's model, effort and name
+  ok   the implement prompt is sent separately and waits only until the agent starts working
+  ok   every workspace and tab opens without focus
+  ok   loop.yaml records the pane, herdr session, native session ID, tab and the workspace the loop opened
+  ok   a shared herdr reviewer opens in a new tab of the loop's workspace with Codex's model and effort
+  ok   changes-required is sent to the implementer's pane
+  ok   the routing log shows a herdr role's model from its template, marked as such
+  ok   a reviewer pane that now runs a shell gets no text and the record stays unprocessed
+  ok   a reviewer waiting on a dialog gets no text and no second notice
+  ok   a pane whose agent has another native session is treated as gone
+  ok   a retry sends the review message to the recorded pane once
+  ok   a reviewer stopped at a trust dialog keeps its pane, sends one notice naming its workspace and tab, and answers nothing
+  ok   the dialog is notified only once
+  ok   a foreground retry sends the review prompt to the same pane and marks the record processed
+  ok   an implementer stopped at a dialog keeps its pane and handoff-start says to run it again
+  ok   running handoff-start again sends the implement prompt to the same pane
+  ok   with the implementer on Xirp and the reviewer on herdr, each message goes through its receiver's host
+  ok   a herdr loop is routed on a machine without xirp
+  ok   the cleanup preview lists the herdr workspace the loop opened and closes nothing
+  ok   cleanup closes the loop's herdr workspace once, before its worktree is removed, and keeps the repository workspace
+  ok   cleanup of a loop in the main worktree closes only the loop's tabs
+  ok   cleanup of a loop on both hosts deletes the Xirp session and closes the herdr tab
+  ok   cleanup keeps the worktrees and fails when herdr cannot close the loop's workspace (codex-herdr-r01/F-01)
+  ok   a rerun of cleanup treats a workspace herdr no longer has as closed
+  ok   cleanup closes the herdr workspace of a loop whose path has spaces
+  ok   a reused herdr reviewer's native session ID is recorded (codex-herdr-r01/F-02)
+  ok   a reused pane now running another session of the same tool gets no prompt
+  ok   an unconfirmed submission is not resent: one notice, the message kept in a file, the record processed (codex-herdr-r01/F-03)
+  ok   a stalled prompt gets one more Enter and counts as delivered once the agent starts working
+  ok   a prompt still not taken after the extra Enter is kept unconfirmed: one notice, never resent
+  ok   an open reviewer waiting on a dialog gets one notice naming its workspace and tab (codex-herdr-r01/F-05)
+  ok   a pass waiting for handoff-finish is notified when the finish host is not installed (codex-herdr-r01/F-04)
+  ok   a host that is not exactly xirp or herdr fails doctor and start, and nothing is created (codex-herdr-r01/F-06)
+  ok   an unconfirmed automatic finish prompt is shown, kept and not taken as opened on the next hook (codex-herdr-r03, r01/F-03)
+  ok   after the user removes the file, the finish counts as opened without sending the prompt again
+  ok   a finish retry whose prompt herdr did not confirm is not sent again by the next handoff-finish (codex-herdr-r03, r01/F-03)
+  ok   a reused reviewer waiting on a dialog gets one notice naming its actual workspace and tab (codex-herdr-r03, r01/F-05)
+  ok   cleanup never closes a reused reviewer's tab
+  ok   a herdr stop is logged with its herdr pane and native session, not the inherited Xirp ID (codex-herdr-r03/F-01)
+  ok   after the user clears an unconfirmed finish retry, handoff-finish does not resend it for the same record (codex-herdr-r04, r01/F-03)
+  ok   a delivered finish retry is sent once per blocked record
+  ok   two overlapping handoff-finish runs submit the retry for one blocked record once (codex-herdr-r05, r01/F-03)
+  ok   a finish retry herdr did not send (a dialog) can be retried once the dialog is answered
+  ok   a manual run logs the stopping session as unknown and names who ran it separately (codex-herdr-r04, r03/F-01)
+  ok   an open repository workspace is reused, and a busy new pane is retried
+  ok   an implementer in the main worktree opens a tab in the repository workspace
+  ok   replacing a herdr reviewer closes only its tab and clears its session
+  ok   a herdr reviewer pane that now runs another session is not closed (codex-role-review-r01/F-02)
+  ok   a herdr reviewer without a recorded tab is not closed (codex-role-review-r01/F-02)
+  ok   a replacement whose new prompt herdr did not confirm is not sent again (codex-role-review-r02/F-03)
+  ok   replacing a finish role whose prompt herdr did not confirm opens the new one with one prompt (codex-role-review-r01/F-05)
+  ok   a name with spaces reaches herdr as one argument (codex-extract-handoff-r01/F-02)
+  ok   an empty name reaches herdr as the empty value of --name (codex-extract-handoff-r02/F-01)
+=== happ
+herdr-app host
+  ok   a herdr-app loop checks the Herdr app and herdr-core, shows the core version, and not Xirp or herdr
+  ok   a closed Herdr app fails the host check and asks to open it
+  ok   handoff-start refuses while the Herdr app is closed and opens no session on any host
+  ok   herdr-core that is not running fails the host check
+  ok   a Herdr app status that exits non-zero fails the host check even with JSON, and start opens nothing (codex-herdr-app-r01/F-03)
+  ok   a missing herdr-app command fails the host check and names it
+  ok   a missing hc command fails the host check and names it
+  ok   host: herdr-app is recorded for every role and no herdr TUI or Xirp command is used
+  ok   the implementer opens a space named after the change, with Claude's argv, the prompt as its task and no focus
+  ok   loop.yaml records the terminal, space, tab and the space the loop opened
+  ok   a shared reviewer opens as a tab in the loop's space with Codex's argv
+  ok   changes-required is sent to the implementer's idle terminal and the record is processed
+  ok   without HC_TERMINAL_ID the routing log names the session as before, with the herdr-app role's template model
+  ok   with HC_TERMINAL_ID the routing log names herdr-app:<terminal>, never an inherited Xirp ID
+  ok   a reviewer at a permission dialog gets no text, one notice naming its space and tab, and the record stays unprocessed
+  ok   after the dialog is answered a foreground retry sends the round once
+  ok   a reviewer terminal that has finished gets no text and the delivery fails
+  ok   a reviewer terminal that now runs a shell gets no text, even with the agent's stale idle status (codex-herdr-app-r01/F-02)
+  ok   a reviewer that reports no status gets no text, since idle cannot be confirmed (codex-herdr-app-r01/F-02)
+  ok   a send that did not start a turn is kept in an unconfirmed file and not sent again
+  ok   a first prompt with no started turn is kept unconfirmed with one notice and not resent
+  ok   an implementer first prompt handoff-start cannot confirm gets one attention notice and is not resent (codex-herdr-app-r01/F-04)
+  ok   a handoff-start retry after the dialog whose prompt is still not observed keeps the terminal and notifies once (codex-herdr-app-r02, r01/F-04)
+  ok   a reviewer whose first prompt waits on a dialog keeps its tab and gets one notice naming its space and tab
+  ok   a waiting reviewer whose terminal hc cannot report on keeps its tab and no second one opens (codex-herdr-app-r01/F-05)
+  ok   after the dialog a retry takes the handed prompt as delivered without opening or sending again
+  ok   a reviewer with worktree new opens a space of its own
+  ok   with the implementer on Xirp and the reviewer on the Herdr app, each message goes through its receiver's CLI
+  ok   the cleanup preview lists the Herdr app space the loop opened, once, and closes nothing
+  ok   cleanup with the Herdr app closed fails, asks to open it and removes no worktree
+  ok   cleanup closes the loop's space before removing the worktree, removes its terminals and keeps the branch
+  ok   a role in a space the loop did not open has only its tab closed
+  ok   cleanup after a reviewer was reopened closes the loop's space with the old tab and removes the old terminal (codex-herdr-app-r02/F-01)
+  ok   an old reviewer terminal the app no longer shows is still removed from herdr-core (codex-herdr-app-r02/F-01)
+  ok   with a user tab in the loop's space, the reopened reviewer's old tab is listed and closed too, and the user's tab stays (codex-herdr-app-r02/F-01)
+  ok   an old reviewer tab in another space with a user tab is previewed and closed alone (codex-herdr-app-r03/F-01)
+  ok   an old reviewer space holding only loop resources is previewed and closed, leaving no space behind (codex-herdr-app-r03/F-01)
+  ok   a space holding a tab the user added keeps that tab: only the loop's tabs close (codex-herdr-app-r01/F-01)
+  ok   a loop tab that also holds a terminal the loop did not open is not closed and the worktree is kept (codex-herdr-app-r01/F-01)
+  ok   an existing Herdr app terminal running the review harness can be reused as the reviewer
+  ok   cleanup never closes or removes a reused terminal
+  ok   a reviewer terminal that does not exist is refused
+  ok   Herdr app starts Antigravity with trust for this worktree only and -i for the appended task
+  ok   Herdr app opens the Antigravity reviewer and passes its slash skill prompt
+  ok   the existing Antigravity reviewer passes the foreground check and receives the next round via hc send
+=== hookinstall
+hook installer
+  ok   installs the commands and the hook, without the bash libraries
+  ok   installs the Python runtime package handoff_runtime/ beside the hook
+  ok   upgrading from the bash runtime (lib/ and bash entries only) ends as a fresh install
+  ok   a half-installed runtime (handoff_runtime/ in place, old entries and lib/ still there) ends as a fresh install
+  ok   an installed entry truncated by an interrupted install is replaced by a rerun
+  ok   a truncated file in handoff_runtime/ is replaced by a rerun
+  ok   files in the installed handoff_runtime/ that the source no longer has are removed by a rerun
+  ok   registers exactly one Stop hook for Claude Code and Codex after two runs
+  ok   creates the handoff-net Codex profile with network access
+  ok   never overwrites an existing handoff-net profile
+  ok   tells the user to trust the Codex hook and leaves Codex trust state alone
+  ok   installed handoff-start runs with the installed library
+  ok   names the new Codex Stop hook and leaves the Claude Code hook format alone
+  ok   fills absent, null, empty and whitespace handoff names in place
+  ok   keeps a custom handoff name and a third-party Stop hook unchanged across two runs without touching trust
+  ok   naming an existing handoff hook changes only its statusMessage
+  ok   installer creates Antigravity hooks.json with the expanded route command
+  ok   installer appends the Antigravity handler and preserves all existing groups, events and handlers
+  ok   reinstall leaves the registered Antigravity file byte-for-byte unchanged
+  ok   the documented rollback preserves the preexisting Antigravity hooks
+  ok   installer preserves 1 Antigravity registration(s) in custom groups across two runs
+  ok   installer preserves 2 Antigravity registration(s) in custom groups across two runs
+  ok   installer rejects malformed Antigravity group or Stop list without modifying it
+  ok   installer rejects malformed Antigravity group or Stop list without modifying it
+  ok   installer keeps a relative Antigravity hooks symlink and appends only to the target
+  ok   reinstall leaves the Antigravity symlink and its registered target unchanged
+  ok   installer reports an unresolved Antigravity hook symlink and leaves it in place
+=== cleanup
+handoff-cleanup
+  ok   an unfinished loop is refused and the newest record named
+  ok   a worktree with uncommitted changes stops cleanup and is named
+  ok   without --yes it lists the sessions and worktrees and changes nothing
+  ok   the preview names the Work Items it will archive
+  ok   records and review reports are archived in the main worktree
+  ok   a Work Item in a removed worktree is archived with its files
+  ok   each loop session is deleted once
+  ok   loop worktrees are removed and the feature branch is kept
+  ok   the archive stays out of Git
+  ok   an implementer in the main worktree keeps the main worktree
+  ok   a Work Item in the kept main worktree stays in place
+  ok   --abandon without --yes lists the plan for an unfinished loop and changes nothing
+  ok   --abandon still refuses a worktree with uncommitted changes
+  ok   --abandon --yes archives, deletes the sessions and worktrees, and keeps the branch
+  ok   rerun-records: a refused worktree removal fails cleanup and leaves the worktree and its symlink
+  ok   rerun-records: the rerun completes, removes the worktree and keeps the branch
+  ok   rerun-records: the symlink stays a symlink with its target in the archive
+  ok   rerun-work-item: a refused worktree removal fails cleanup and leaves the worktree and its symlink
+  ok   rerun-work-item: the rerun completes, removes the worktree and keeps the branch
+  ok   rerun-work-item: the symlink stays a symlink with its target in the archive
+  ok   relink-records: the failed run archived the file
+  ok   relink-records: the rerun completes, removes the worktree and keeps the branch
+  ok   relink-records: the archive holds the symlink with its target
+  ok   relink-work-item: the failed run archived the file
+  ok   relink-work-item: the rerun completes, removes the worktree and keeps the branch
+  ok   relink-work-item: the archive holds the symlink with its target
+  ok   unlink-records: the failed run archived the symlink
+  ok   unlink-records: the rerun completes, removes the worktree and keeps the branch
+  ok   unlink-records: the archive holds a regular file with the new content
+  ok   unlink-records: the former link target in the archive is untouched
+  ok   unlink-work-item: the failed run archived the symlink
+  ok   unlink-work-item: the rerun completes, removes the worktree and keeps the branch
+  ok   unlink-work-item: the archive holds a regular file with the new content
+  ok   unlink-work-item: the former link target in the archive is untouched
+  ok   dirlink-records: the failed run archived the directory and its symlink
+  ok   dirlink-records: the rerun is refused, naming the archive failure, and keeps the worktree and branch
+  ok   dirlink-records: the archive is unchanged and the link target was not written through
+  ok   dirlink-work-item: the failed run archived the directory and its symlink
+  ok   dirlink-work-item: the rerun is refused, naming the archive failure, and keeps the worktree and branch
+  ok   dirlink-work-item: the archive is unchanged and the link target was not written through
+  ok   rootlink: the failed run archived a symlink where the Work Item's archive will go
+  ok   rootlink: the rerun is refused and keeps the worktree
+  ok   rootlink: the archived directory the symlink points to is unchanged
+=== pi
+Pi roles
+  ok   a Pi template without billing is refused and names billing
+  ok   an unknown billing value is refused and names subscription and api
+  ok   an effort that is not a Pi thinking level is refused
+  ok   a Codex template that sets billing is refused
+  ok   a gemini harness is refused and names claude, codex, pi and agy
+  ok   a Pi model with a provider/ prefix is refused
+  ok   a listed handoff worktree of a trusted repository is trusted, from any subdirectory
+  ok   the main worktree is left to Pi
+  ok   a worktree without loop.yaml is left to Pi
+  ok   a tracked loop.yaml does not grant trust
+  ok   a loop.yaml that does not list this worktree does not grant trust
+  ok   an untrusted repository's worktree is left to Pi
+  ok   a trusted parent of the main worktree counts
+  ok   the nearest saved decision wins
+  ok   the trust check never edits trust.json
+  ok   a finish role whose billing does not match stops before any worktree or session
+  ok   two Pi roles in the implementer worktree are refused, naming both
+  ok   the refusal tells the user to give the Pi role worktree: new
+  ok   a second Pi role with worktree: new starts
+  ok   a Pi role without the installed trigger is refused
+  ok   a Pi role in an untrusted repository is refused with the /trust step
+  ok   a Pi implementer is opened through Xirp with model, provider and thinking
+  ok   the implementer worktree gets the Pi settings and stays clean
+  ok   loop.yaml records the implement template's harness, provider, model, effort and billing
+  ok   a Pi role's prompt names Pi and its template model, not handoff-author
+  ok   a branch that tracks .pi/settings.json is refused before a worktree is created
+  ok   a matching Anthropic subscription starts with the warning on stderr
+  ok   handoff-start opens nothing when the credential check fails (codex-pi-handoff-r03/F-04)
+  ok   handoff-start opens nothing when the credential answer cannot be parsed (codex-pi-handoff-r04/F-02)
+  ok   a refused second start writes no Pi settings or exclude rule (codex-pi-handoff-r04/F-01)
+  ok   a Pi override without billing shows the expected form
+  ok   a Pi override is recorded in loop.yaml and roles.yaml is unchanged
+  ok   a Pi override renames the session and keeps a prompt that starts with no skill call
+  ok   a Codex override replaces a Pi template without its provider and billing
+  ok   a Pi override is verified like a template
+  ok   a Pi model its provider does not list fails the role check, naming role, provider and model
+  ok   a ready Pi role passes with its verified model and Pi version
+  ok   a record written in Pi carries the session's agent identity
+  ok   a failed credential check writes billing unknown and still writes the record
+  ok   a failing credential check writes billing unknown even when it prints ready (codex-pi-handoff-r03/F-04)
+  ok   an unparsable credential answer writes billing unknown (codex-pi-handoff-r04/F-02)
+  ok   a record written outside Pi has no agent section
+  ok   handoff-write takes no agent arguments
+  ok   a record on another provider stops with one notice and is processed
+  ok   a record on another model stops with one notice naming the model
+  ok   a record at another effort stops with one notice naming the effort
+  ok   a record with another billing stops with one notice naming the billing
+  ok   a Pi role's record without an agent section stops with one notice
+  ok   a record with an unknown value stops with one notice showing unknown
+  ok   a record without a Pi session ID stops with one notice (codex-pi-handoff-r03/F-03)
+  ok   a matching Pi record is routed as usual
+  ok   the notice shows Pi's provider, model, effort and subscription from the record
+  ok   an API record is labelled API
+  ok   the mismatch notice shows unknown billing
+  ok   a manual foreground retry still shows the Pi agent from the record
+  ok   the notifier's dry run titles a Pi handoff with provider and billing
+  ok   a Pi reviewer whose billing no longer matches is not opened, one notice names it, and the record waits
+  ok   after the fix the hook opens the Pi reviewer with its settings and sends no second attention
+  ok   a review worktree with other Pi settings is not opened and the file is kept
+  ok   handoff-finish refuses a Pi finish role that fails verification
+  ok   handoff-finish refuses a passing Pi review that differs from its template
+  ok   handoff-finish accepts a matching passing Pi review
+  ok   a finish retry ignores a passing Pi review that differs from its template
+  ok   a new finish worktree's loop.yaml lists it, so the Pi trigger trusts it
+  ok   reopening finish in the prepared worktree restores its loop.yaml entry
+  ok   a hand-made worktree with the finish worktree's name is left alone and nothing opens
+  ok   a Pi reviewer on herdr gets its settings file and runs Pi on the template's provider, model and thinking
+  ok   the cleanup preview names the Pi settings it will remove
+  ok   cleanup removes the Pi settings the loop wrote in the main worktree
+  ok   cleanup keeps Pi settings it did not write
+  ok   cleanup keeps identical Pi settings that existed before the loop (codex-pi-handoff-r03/F-01)
+  ok   cleanup of a loop without Pi roles leaves .pi alone
+  ok   the installer puts exactly one Pi trigger in Pi's extensions and installs the trust check
+  ok   the installer tells the user about /reload and /trust
+  ok   Claude Code and Codex keep one Stop hook each
+  ok   handoff-role changes a review role that has not opened, and roles.yaml is unchanged
+  ok   the hook opens the reviewer from the changed role
+  ok   handoff-role refuses a role whose session is open and names it
+  ok   handoff-role refuses a Pi role that fails verification and keeps loop.yaml
+  ok   handoff-role refuses a malformed override and shows the form
+  ok   handoff-role changes a finish role that has not opened
+  ok   handoff-role refuses a second Pi role in the implementer worktree
+  ok   handoff-role refuses to change the implementer
+  ok   handoff-role refuses --worktree shared
+  ok   a replacement that fails its checks deletes nothing and keeps loop.yaml
+  ok   a replacement whose old session cannot be deleted keeps loop.yaml
+  ok   the README example replaces an open reviewer and hands the waiting round to the new Pi reviewer
+  ok   a hand-off that fails after a replacement leaves the record unprocessed with one attention notice
+  ok   a reviewer replaced while the implementer works is deleted and nothing opens
+  ok   a Pi reviewer next to a shared Pi finish role is refused without --worktree new
+  ok   with --worktree new the Pi reviewer passes the one-Pi-role check
+  ok   --worktree new alone changes only the role's worktree
+  ok   a replacement whose old session Xirp neither deletes nor confirms gone keeps loop.yaml (codex-role-review-r01/F-01)
+  ok   a failed Xirp lookup does not skip deleting the old session (codex-role-review-r01/F-01)
+  ok   a replacement goes ahead when Xirp no longer lists the old session (codex-role-review-r01/F-01)
+  ok   the hand-off routes the record's own worktree when CLAUDE_PROJECT_DIR names another (codex-role-review-r01/F-03)
+  ok   a record that never reached the old reviewer is not handed to the new one (codex-role-review-r01/F-03)
+  ok   a hand-off stopped by an unclean review worktree is retried after the worktree is cleaned (codex-role-review-r01/F-03)
+  ok   a loop.yaml write that fails after the deletion exits non-zero and names the rerun (codex-role-review-r01/F-04)
+  ok   rerunning the replacement after a failed write hands the round to the new reviewer (codex-role-review-r01/F-04)
+  ok   a failed write to another loop.yaml copy keeps the old session recorded for a rerun (codex-role-review-r01/F-04)
+  ok   a Pi reviewer replaced in the same worktree rewrites the settings the loop wrote (codex-role-review-r01/F-06)
+  ok   Pi settings the loop did not write refuse the replacement before the old session is deleted (codex-role-review-r01/F-06)
+  ok   a Codex pass recorded before the reviewer became Pi still lets the loop finish (codex-role-review-r01/F-07)
+  ok   a blocked finish is retried after a further reviewer change (codex-role-review-r01/F-07)
+  ok   an unreadable Xirp session list does not prove the old session gone (codex-role-review-r02/F-01)
+  ok   Pi settings tracked in the commit a new worktree will check out refuse the replacement first (codex-role-review-r02/F-06)
+  ok   a Xirp list followed by unparsable output does not prove the old session gone (codex-role-review-r03/F-01)
+  ok   a hand-off whose result could not be logged is never sent again (codex-role-review-r03/F-03)
+  ok   Pi settings the shared worktree's index tracks, even when not checked out, refuse the replacement first (codex-role-review-r03/F-06)
+  ok   a blocked finish in its own worktree is checked at that worktree's commit, not the implementer's (codex-role-review-r03/F-06)
+  ok   with no round waiting, an earlier review's commit is not checked as the next checkout (codex-role-review-r03/F-06)
+  ok   a Pi implementer on the Herdr app starts with provider, model and thinking, and its worktree gets the Pi settings
+  ok   a Pi design reviewer opens in the linked author checkout with its settings
+  ok   design cleanup removes the Pi settings the loop wrote and keeps the checkout
+  ok   a second design loop with another Pi model opens with its own settings
+  ok   the second design cleanup removes its Pi settings too
+  ok   design cleanup keeps Pi settings the user changed
+  ok   Pi settings that existed before the loop are kept and the reviewer is not opened
+  ok   a Pi design reviewer whose model is not listed is refused naming the role, writing nothing
+=== design
+design review loop
+  ok   design start records phase design, the adopted Claude author in its checkout, the design review template and no finish
+  ok   01-implement.yaml names HEAD and one reviewer opens in the author's checkout with a design review prompt
+  ok   design start outside every host refuses
+  ok   design start refuses a Pi author and names it
+  ok   design start on main names feature/add-export
+  ok   design start with uncommitted artifacts asks to commit them
+  ok   --design --worktree here is refused by name
+  ok   --design --impl is refused by name
+  ok   --design --finish is refused by name
+  ok   design start without design_review names the section and the example
+  ok   a design_review with worktree: new is refused
+  ok   design start without the change at HEAD refuses
+  ok   a failed handoff-write leaves no loop file and opens nothing
+  ok   after the fix design start runs again from round 1
+  ok   a reviewer that cannot open keeps the loop and 01-implement.yaml unprocessed with one attention notice
+  ok   design start run again refuses, writes no record, and names the retry and --abandon
+  ok   handoff-route --foreground opens exactly one reviewer for round 1
+  ok   a reused reviewer running Claude Code when the tool is Codex is refused naming claude
+  ok   a reused reviewer whose agent is not reported is refused
+  ok   the author's own Herdr app terminal is refused as reviewer
+  ok   a reused reviewer in another worktree is refused naming both directories
+  ok   the author's own Xirp session is refused as reviewer
+  ok   a reused herdr reviewer whose directory herdr does not report is refused
+  ok   a reused Codex reviewer in the author's checkout gets a round 1 design review message naming commit, reports and handoff-write
+  ok   the reused reviewer's record in the author's checkout is routed to the author
+  ok   changes-required gives the author the report's absolute path and both handoff-write commands
+  ok   the second design review names change-design-review, round 2 and the previous report
+  ok   a design pass only notifies the user with the cleanup and --worktree here commands
+  ok   rounds without blocked: reviews of rounds 1, 2, 3, then the limit stops for the user
+  ok   a blocked author notifies the user with the note and messages no reviewer
+  ok   after blocked the author's next record is reviewed as round 3
+  ok   rounds with one blocked: two reviews, then the limit stops for the user
+  ok   with max_rounds 4 the same sequence returns round 3 to the author
+  ok   a blocked round 3 stops for the user
+  ok   after the user decides, round 4 is sent for a third review
+  ok   a changes-required review of round 4 stops for the user and the author gets no message
+  ok   cleanup refuses a design loop whose newest review is changes-required
+  ok   cleanup refuses a design loop whose newest review is blocked with pass
+  ok   cleanup refuses an unclean author checkout, archives nothing and closes nothing
+  ok   a passed design loop is cleaned up: author worktree and terminal kept, reviewer closed, records in design-01
+  ok   a second design loop archives to design-02 and leaves design-01 unchanged
+  ok   cleanup keeps a reused reviewer and the author
+  ok   --abandon --yes closes only the reviewer the loop opened and keeps the checkout and branch
+tests/handoff/design.sh: line 155: /private/var/folders/3v/mzr9gm9x4vb3kyqf82p4ct_80000gn/T/wk-handoff.1Pyomz/state-d16/hc/sends: No such file or directory
+tests/handoff/design.sh: line 155: /private/var/folders/3v/mzr9gm9x4vb3kyqf82p4ct_80000gn/T/wk-handoff.1Pyomz/state-d16/hc/sends: No such file or directory
+  ok   an implementation start during a design loop refuses and suggests handoff-cleanup
+tests/handoff/design.sh: line 155: /private/var/folders/3v/mzr9gm9x4vb3kyqf82p4ct_80000gn/T/wk-handoff.1Pyomz/state-d16/hc/sends: No such file or directory
+  ok   handoff-finish refuses a design loop
+tests/handoff/design.sh: line 155: /private/var/folders/3v/mzr9gm9x4vb3kyqf82p4ct_80000gn/T/wk-handoff.1Pyomz/state-d16/hc/sends: No such file or directory
+  ok   handoff-role review codex:gpt-6.2-sol:high refuses a design loop
+tests/handoff/design.sh: line 155: /private/var/folders/3v/mzr9gm9x4vb3kyqf82p4ct_80000gn/T/wk-handoff.1Pyomz/state-d16/hc/sends: No such file or directory
+  ok   handoff-role review codex:gpt-6.2-sol:high --replace refuses a design loop
+tests/handoff/design.sh: line 155: /private/var/folders/3v/mzr9gm9x4vb3kyqf82p4ct_80000gn/T/wk-handoff.1Pyomz/state-d16/hc/sends: No such file or directory
+  ok   handoff-role finish codex:gpt-6.2-sol:high refuses a design loop
+  ok   handoff-doctor checks design_review when roles.yaml has it
+  ok   handoff-doctor <change> on a design loop checks only the review role
+  ok   handoff-doctor without design_review prints what the three-role check prints
+  ok   in a checkout with a space, the done command in the repair message writes the author's record (r01/F-01)
+  ok   the blocked command writes a record with the full note, and the report path is absolute (r01/F-01)
+  ok   design cleanup neither lists nor archives Work Items of the kept author checkout (r01/F-02)
+  ok   without design_review, --review still names the section and the example (r01/F-03)
+  ok   --review overrides design_review for this loop only, switching the skill call

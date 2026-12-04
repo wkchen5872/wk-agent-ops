@@ -58,7 +58,7 @@ def _refuse_existing(change: str, wt: str) -> None:
         return
     if Loop.from_kv(kvfile.load(d + "/loop.yaml")).phase == "design":
         raise HandoffError("a design loop for %s already exists (%s). To retry routing its newest record, run in %s: "
-                           "bash ~/.config/wk-workflow/handoff/handoff-route --foreground; to drop it: "
+                           "python3 ~/.config/wk-workflow/handoff/handoff-route --foreground; to drop it: "
                            "handoff-cleanup %s --abandon" % (change, d, os.path.dirname(os.path.dirname(d)), change))
     raise HandoffError("a loop for %s already exists: %s (clean it up with handoff-cleanup %s first)" % (change, d, change))
 
