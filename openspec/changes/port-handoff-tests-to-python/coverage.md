@@ -396,67 +396,67 @@
 
 | 序號 | 原描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 01 | a herdr loop checks herdr and the server of herdr_session, and not Xirp | | |
-| 02 | inside a herdr pane the check uses the pane's session | | |
-| 03 | a herdr server that is not running fails the host check | | |
-| 04 | handoff-start refuses when the herdr server is not running and opens nothing on any host | | |
-| 05 | a missing herdr integration for a herdr role's tool is a warning | | |
-| 06 | a missing herdr command fails the host check | | |
-| 07 | a missing repository workspace is opened, then the loop's worktree workspace under it | | |
-| 08 | the implementer's tab is named after the template | | |
-| 09 | Claude Code starts with the template's model, effort and name | | |
-| 10 | the implement prompt is sent separately and waits only until the agent starts working | | |
-| 11 | every workspace and tab opens without focus | | |
-| 12 | loop.yaml records the pane, herdr session, native session ID, tab and the workspace the loop opened | | |
-| 13 | a shared herdr reviewer opens in a new tab of the loop's workspace with Codex's model and effort | | |
-| 14 | changes-required is sent to the implementer's pane | | |
-| 15 | the routing log shows a herdr role's model from its template, marked as such | | |
-| 16 | a reviewer pane that now runs a shell gets no text and the record stays unprocessed | | |
-| 17 | a reviewer waiting on a dialog gets no text and no second notice | | |
-| 18 | a pane whose agent has another native session is treated as gone | | |
-| 19 | a retry sends the review message to the recorded pane once | | |
-| 20 | a reviewer stopped at a trust dialog keeps its pane, sends one notice naming its workspace and tab, and answers nothing | | |
-| 21 | the dialog is notified only once | | |
-| 22 | a foreground retry sends the review prompt to the same pane and marks the record processed | | |
-| 23 | an implementer stopped at a dialog keeps its pane and handoff-start says to run it again | | |
-| 24 | running handoff-start again sends the implement prompt to the same pane | | |
-| 25 | with the implementer on Xirp and the reviewer on herdr, each message goes through its receiver's host | | |
-| 26 | a herdr loop is routed on a machine without xirp | | |
-| 27 | the cleanup preview lists the herdr workspace the loop opened and closes nothing | | |
-| 28 | cleanup closes the loop's herdr workspace once, before its worktree is removed, and keeps the repository workspace | | |
-| 29 | cleanup of a loop in the main worktree closes only the loop's tabs | | |
-| 30 | cleanup of a loop on both hosts deletes the Xirp session and closes the herdr tab | | |
-| 31 | cleanup keeps the worktrees and fails when herdr cannot close the loop's workspace (codex-herdr-r01/F-01) | | |
-| 32 | a rerun of cleanup treats a workspace herdr no longer has as closed | | |
-| 33 | cleanup closes the herdr workspace of a loop whose path has spaces | | |
-| 34 | a reused herdr reviewer's native session ID is recorded (codex-herdr-r01/F-02) | | |
-| 35 | a reused pane now running another session of the same tool gets no prompt | | |
-| 36 | an unconfirmed submission is not resent: one notice, the message kept in a file, the record processed (codex-herdr-r01/F-03) | | |
-| 37 | a stalled prompt gets one more Enter and counts as delivered once the agent starts working | | |
-| 38 | a prompt still not taken after the extra Enter is kept unconfirmed: one notice, never resent | | |
-| 39 | an open reviewer waiting on a dialog gets one notice naming its workspace and tab (codex-herdr-r01/F-05) | | |
-| 40 | a pass waiting for handoff-finish is notified when the finish host is not installed (codex-herdr-r01/F-04) | | |
-| 41 | a host that is not exactly xirp or herdr fails doctor and start, and nothing is created (codex-herdr-r01/F-06) | | |
-| 42 | an unconfirmed automatic finish prompt is shown, kept and not taken as opened on the next hook (codex-herdr-r03, r01/F-03) | | |
-| 43 | after the user removes the file, the finish counts as opened without sending the prompt again | | |
-| 44 | a finish retry whose prompt herdr did not confirm is not sent again by the next handoff-finish (codex-herdr-r03, r01/F-03) | | |
-| 45 | a reused reviewer waiting on a dialog gets one notice naming its actual workspace and tab (codex-herdr-r03, r01/F-05) | | |
-| 46 | cleanup never closes a reused reviewer's tab | | |
-| 47 | a herdr stop is logged with its herdr pane and native session, not the inherited Xirp ID (codex-herdr-r03/F-01) | | |
-| 48 | after the user clears an unconfirmed finish retry, handoff-finish does not resend it for the same record (codex-herdr-r04, r01/F-03) | | |
-| 49 | a delivered finish retry is sent once per blocked record | | |
-| 50 | two overlapping handoff-finish runs submit the retry for one blocked record once (codex-herdr-r05, r01/F-03) | | |
-| 51 | a finish retry herdr did not send (a dialog) can be retried once the dialog is answered | | |
-| 52 | a manual run logs the stopping session as unknown and names who ran it separately (codex-herdr-r04, r03/F-01) | | |
-| 53 | an open repository workspace is reused, and a busy new pane is retried | | |
-| 54 | an implementer in the main worktree opens a tab in the repository workspace | | |
-| 55 | replacing a herdr reviewer closes only its tab and clears its session | | |
-| 56 | a herdr reviewer pane that now runs another session is not closed (codex-role-review-r01/F-02) | | |
-| 57 | a herdr reviewer without a recorded tab is not closed (codex-role-review-r01/F-02) | | |
-| 58 | a replacement whose new prompt herdr did not confirm is not sent again (codex-role-review-r02/F-03) | | |
-| 59 | replacing a finish role whose prompt herdr did not confirm opens the new one with one prompt (codex-role-review-r01/F-05) | | |
-| 60 | a name with spaces reaches herdr as one argument (codex-extract-handoff-r01/F-02) | | |
-| 61 | an empty name reaches herdr as the empty value of --name (codex-extract-handoff-r02/F-01) | | |
+| 01 | a herdr loop checks herdr and the server of herdr_session, and not Xirp | test_herdr_cases.HerdrCases.test_herdr_01 |  |
+| 02 | inside a herdr pane the check uses the pane's session | test_herdr_cases.HerdrCases.test_herdr_02 |  |
+| 03 | a herdr server that is not running fails the host check | test_herdr_cases.HerdrCases.test_herdr_03 |  |
+| 04 | handoff-start refuses when the herdr server is not running and opens nothing on any host | test_herdr_cases.HerdrCases.test_herdr_04 |  |
+| 05 | a missing herdr integration for a herdr role's tool is a warning | test_herdr_cases.HerdrCases.test_herdr_05 |  |
+| 06 | a missing herdr command fails the host check | test_herdr_cases.HerdrCases.test_herdr_06 |  |
+| 07 | a missing repository workspace is opened, then the loop's worktree workspace under it | test_herdr_cases.HerdrCases.test_herdr_07 | cut -f2 + awk 的前兩欄 → split("\t")[1].split()[:2]，接著用同一 BRE 排除 preflight。 |
+| 08 | the implementer's tab is named after the template | test_herdr_cases.HerdrCases.test_herdr_08 |  |
+| 09 | Claude Code starts with the template's model, effort and name | test_herdr_cases.HerdrCases.test_herdr_09 |  |
+| 10 | the implement prompt is sent separately and waits only until the agent starts working | test_herdr_cases.HerdrCases.test_herdr_10 |  |
+| 11 | every workspace and tab opens without focus | test_herdr_cases.HerdrCases.test_herdr_11 |  |
+| 12 | loop.yaml records the pane, herdr session, native session ID, tab and the workspace the loop opened | test_herdr_cases.HerdrCases.test_herdr_12 |  |
+| 13 | a shared herdr reviewer opens in a new tab of the loop's workspace with Codex's model and effort | test_herdr_cases.HerdrCases.test_herdr_13 | grep -c "worktree open --workspace w1 --path $QW --label add-export --no-focus" → len(grep(calls, f"...{self.shared}..."))，保留 BRE。 |
+| 14 | changes-required is sent to the implementer's pane | test_herdr_cases.HerdrCases.test_herdr_14 |  |
+| 15 | the routing log shows a herdr role's model from its template, marked as such | test_herdr_cases.HerdrCases.test_herdr_15 |  |
+| 16 | a reviewer pane that now runs a shell gets no text and the record stays unprocessed | test_herdr_cases.HerdrCases.test_herdr_16 |  |
+| 17 | a reviewer waiting on a dialog gets no text and no second notice | test_herdr_cases.HerdrCases.test_herdr_17 |  |
+| 18 | a pane whose agent has another native session is treated as gone | test_herdr_cases.HerdrCases.test_herdr_18 |  |
+| 19 | a retry sends the review message to the recorded pane once | test_herdr_cases.HerdrCases.test_herdr_19 |  |
+| 20 | a reviewer stopped at a trust dialog keeps its pane, sends one notice naming its workspace and tab, and answers nothing | test_herdr_cases.HerdrCases.test_herdr_20 | jq .detail\|test("w2:t2")、test("codex - review - add-export")、test("w2[^:]")，以及 .next\|test("handoff-route --foreground") → 分欄逐項 re.search。 |
+| 21 | the dialog is notified only once | test_herdr_cases.HerdrCases.test_herdr_21 |  |
+| 22 | a foreground retry sends the review prompt to the same pane and marks the record processed | test_herdr_cases.HerdrCases.test_herdr_22 |  |
+| 23 | an implementer stopped at a dialog keeps its pane and handoff-start says to run it again | test_herdr_cases.HerdrCases.test_herdr_23 |  |
+| 24 | running handoff-start again sends the implement prompt to the same pane | test_herdr_cases.HerdrCases.test_herdr_24 |  |
+| 25 | with the implementer on Xirp and the reviewer on herdr, each message goes through its receiver's host | test_herdr_cases.HerdrCases.test_herdr_25 |  |
+| 26 | a herdr loop is routed on a machine without xirp | test_herdr_cases.HerdrCases.test_herdr_26 |  |
+| 27 | the cleanup preview lists the herdr workspace the loop opened and closes nothing | test_herdr_cases.HerdrCases.test_herdr_27 |  |
+| 28 | cleanup closes the loop's herdr workspace once, before its worktree is removed, and keeps the repository workspace | test_herdr_cases.HerdrCases.test_herdr_28 |  |
+| 29 | cleanup of a loop in the main worktree closes only the loop's tabs | test_herdr_cases.HerdrCases.test_herdr_29 |  |
+| 30 | cleanup of a loop on both hosts deletes the Xirp session and closes the herdr tab | test_herdr_cases.HerdrCases.test_herdr_30 |  |
+| 31 | cleanup keeps the worktrees and fails when herdr cannot close the loop's workspace (codex-herdr-r01/F-01) | test_herdr_cases.HerdrCases.test_herdr_31 |  |
+| 32 | a rerun of cleanup treats a workspace herdr no longer has as closed | test_herdr_cases.HerdrCases.test_herdr_32 |  |
+| 33 | cleanup closes the herdr workspace of a loop whose path has spaces | test_herdr_cases.HerdrCases.test_herdr_33 |  |
+| 34 | a reused herdr reviewer's native session ID is recorded (codex-herdr-r01/F-02) | test_herdr_cases.HerdrCases.test_herdr_34 |  |
+| 35 | a reused pane now running another session of the same tool gets no prompt | test_herdr_cases.HerdrCases.test_herdr_35 |  |
+| 36 | an unconfirmed submission is not resent: one notice, the message kept in a file, the record processed (codex-herdr-r01/F-03) | test_herdr_cases.HerdrCases.test_herdr_36 | jq .kind=="attention" and (.detail\|test("w2:p1")) → kind 等值與 detail 的 re.search。 |
+| 37 | a stalled prompt gets one more Enter and counts as delivered once the agent starts working | test_herdr_cases.HerdrCases.test_herdr_37 | jq .kind=="review" → kind 等值。 |
+| 38 | a prompt still not taken after the extra Enter is kept unconfirmed: one notice, never resent | test_herdr_cases.HerdrCases.test_herdr_38 | jq .kind=="attention" and (.detail\|test("w2:p1")) → kind 等值與 detail 的 re.search。 |
+| 39 | an open reviewer waiting on a dialog gets one notice naming its workspace and tab (codex-herdr-r01/F-05) | test_herdr_cases.HerdrCases.test_herdr_39 | jq .kind=="attention" 與 .detail 對 workspace w2、w2:t2、codex - review - add-export 的三個 test → kind 等值與 detail 的三次 re.search。 |
+| 40 | a pass waiting for handoff-finish is notified when the finish host is not installed (codex-herdr-r01/F-04) | test_herdr_cases.HerdrCases.test_herdr_40 | jq .kind=="attention" and (.next\|test("handoff-finish add-export")) → kind 等值與 next 的 re.search。 |
+| 41 | a host that is not exactly xirp or herdr fails doctor and start, and nothing is created (codex-herdr-r01/F-06) | test_herdr_cases.HerdrCases.test_herdr_41 |  |
+| 42 | an unconfirmed automatic finish prompt is shown, kept and not taken as opened on the next hook (codex-herdr-r03, r01/F-03) | test_herdr_cases.HerdrCases.test_herdr_42 | jq .kind=="attention" and (.detail\|test("finish-unconfirmed.txt")) → kind 等值與 detail 的 re.search，保留點號模式。 |
+| 43 | after the user removes the file, the finish counts as opened without sending the prompt again | test_herdr_cases.HerdrCases.test_herdr_43 |  |
+| 44 | a finish retry whose prompt herdr did not confirm is not sent again by the next handoff-finish (codex-herdr-r03, r01/F-03) | test_herdr_cases.HerdrCases.test_herdr_44 |  |
+| 45 | a reused reviewer waiting on a dialog gets one notice naming its actual workspace and tab (codex-herdr-r03, r01/F-05) | test_herdr_cases.HerdrCases.test_herdr_45 | jq .detail 對 workspace w9、tab w9:t4、my review 的三個 test → detail 的三次 re.search。 |
+| 46 | cleanup never closes a reused reviewer's tab | test_herdr_cases.HerdrCases.test_herdr_46 |  |
+| 47 | a herdr stop is logged with its herdr pane and native session, not the inherited Xirp ID (codex-herdr-r03/F-01) | test_herdr_cases.HerdrCases.test_herdr_47 |  |
+| 48 | after the user clears an unconfirmed finish retry, handoff-finish does not resend it for the same record (codex-herdr-r04, r01/F-03) | test_herdr_cases.HerdrCases.test_herdr_48 |  |
+| 49 | a delivered finish retry is sent once per blocked record | test_herdr_cases.HerdrCases.test_herdr_49 |  |
+| 50 | two overlapping handoff-finish runs submit the retry for one blocked record once (codex-herdr-r05, r01/F-03) | test_herdr_cases.HerdrCases.test_herdr_50 |  |
+| 51 | a finish retry herdr did not send (a dialog) can be retried once the dialog is answered | test_herdr_cases.HerdrCases.test_herdr_51 |  |
+| 52 | a manual run logs the stopping session as unknown and names who ran it separately (codex-herdr-r04, r03/F-01) | test_herdr_cases.HerdrCases.test_herdr_52 |  |
+| 53 | an open repository workspace is reused, and a busy new pane is retried | test_herdr_cases.HerdrCases.test_herdr_53 |  |
+| 54 | an implementer in the main worktree opens a tab in the repository workspace | test_herdr_cases.HerdrCases.test_herdr_54 |  |
+| 55 | replacing a herdr reviewer closes only its tab and clears its session | test_herdr_cases.HerdrCases.test_herdr_55 |  |
+| 56 | a herdr reviewer pane that now runs another session is not closed (codex-role-review-r01/F-02) | test_herdr_cases.HerdrCases.test_herdr_56 |  |
+| 57 | a herdr reviewer without a recorded tab is not closed (codex-role-review-r01/F-02) | test_herdr_cases.HerdrCases.test_herdr_57 |  |
+| 58 | a replacement whose new prompt herdr did not confirm is not sent again (codex-role-review-r02/F-03) | test_herdr_cases.HerdrCases.test_herdr_58 | grep -c "^$np"$'\t' → len(grep(prompts, f"^{pane}\t"))，保留 BRE。 |
+| 59 | replacing a finish role whose prompt herdr did not confirm opens the new one with one prompt (codex-role-review-r01/F-05) | test_herdr_cases.HerdrCases.test_herdr_59 | grep -c "^$np"$'\t' → len(grep(prompts, f"^{pane}\t"))，保留 BRE。 |
+| 60 | a name with spaces reaches herdr as one argument (codex-extract-handoff-r01/F-02) | test_herdr_cases.HerdrCases.test_herdr_60 |  |
+| 61 | an empty name reaches herdr as the empty value of --name (codex-extract-handoff-r02/F-01) | test_herdr_cases.HerdrCases.test_herdr_61 |  |
 
 ## happ
 
@@ -790,5 +790,6 @@
 | cleanup | 確認暫存 Work Item 存在後移除 drill.md | test_cleanup_04 |
 | doctor | 將實際 preflight 輸出中的 not verified 替換為其他文字 | test_doctor_02 |
 | hookinstall | 移除暫存安裝的 handoff-start 執行位元 | test_hookinstall_01 |
+| herdr | PATH 前置暫存 herdr 副本並將版本由 0.9.5 改為 0.0.1 | test_herdr_01 |
 
 `HANDOFF_TEST_JOBS=8 python3 -I -B tests/handoff/test_all.py start` 連跑 3 次，均通過。設計列出的 reused reviewer 第 1 輪訊息案例三次均未重現失敗。
