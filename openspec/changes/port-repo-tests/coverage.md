@@ -21,6 +21,9 @@
 
 | 測試檔 | 暫時的改動 | 失敗的測試 |
 |---|---|---|
+| `test_trailer.py` | `git-commit-writer/scripts/trailer`：'noreply@openai.com' -> 'noreply@openai.org' | `test_002`, `test_015`, `test_016` |
+| `test_template_copies.py` | `change-impl-review/SKILL.md` review-identity 區塊第 2 行末尾加 ' X' | `test_002` |
+| `test_queue_next.py` | `repo-issue/scripts/queue-next`：'takeable.sort(key=lambda x: x["number"])' -> 'key=lambda x: str(x["number"])' | `test_002` |
 
 <!-- rows -->
 
@@ -606,53 +609,53 @@
 
 | # | 完整描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 1 | queue-next exists and is executable |  |  |
-| 2 | complete-mixed matches expected JSON contract |  |  |
-| 3 | incomplete-fields matches expected JSON contract |  |  |
-| 4 | partial-empty reports list_complete=false with empty takeable list |  |  |
-| 5 | gh and MCP equivalent observations yield byte-identical output |  |  |
-| 6 | malformed input rejected: not json |  |  |
-| 7 | malformed input rejected: [] |  |  |
-| 8 | malformed input rejected: {"issues": []} |  |  |
-| 9 | malformed input rejected: {"list_complete": "yes", "issues": []} |  |  |
-| 10 | malformed input rejected: {"list_complete": true} |  |  |
-| 11 | malformed input rejected: {"list_complete": true, "issues": [{"number": |  |  |
+| 1 | queue-next exists and is executable | QueueNextTests.test_001 | `[[ -x ]]` 改 `os.path.isfile` + `os.access(X_OK)` |
+| 2 | complete-mixed matches expected JSON contract | QueueNextTests.test_002 | `run_qn` 的副作用檢查（工作目錄不變、沒有啟動假程式；原 l.42–47，只在失敗時印出）在本方法內 |
+| 3 | incomplete-fields matches expected JSON contract | QueueNextTests.test_003 | `run_qn` 的副作用檢查（工作目錄不變、沒有啟動假程式；原 l.42–47，只在失敗時印出）在本方法內 |
+| 4 | partial-empty reports list_complete=false with empty takeable list | QueueNextTests.test_004 | `run_qn` 的副作用檢查（工作目錄不變、沒有啟動假程式；原 l.42–47，只在失敗時印出）在本方法內 |
+| 5 | gh and MCP equivalent observations yield byte-identical output | QueueNextTests.test_005 | `run_qn` 的副作用檢查（工作目錄不變、沒有啟動假程式；原 l.42–47，只在失敗時印出）在本方法內；`cmp -s` 改為比較兩次的 stdout 位元組 |
+| 6 | malformed input rejected: not json | QueueNextTests.test_006 | `run_qn` 的副作用檢查（工作目錄不變、沒有啟動假程式；原 l.42–47，只在失敗時印出）在本方法內；`! -s` stdout、`-s` stderr 以位元組比較 |
+| 7 | malformed input rejected: [] | QueueNextTests.test_007 | `run_qn` 的副作用檢查（工作目錄不變、沒有啟動假程式；原 l.42–47，只在失敗時印出）在本方法內；`! -s` stdout、`-s` stderr 以位元組比較 |
+| 8 | malformed input rejected: {"issues": []} | QueueNextTests.test_008 | `run_qn` 的副作用檢查（工作目錄不變、沒有啟動假程式；原 l.42–47，只在失敗時印出）在本方法內；`! -s` stdout、`-s` stderr 以位元組比較 |
+| 9 | malformed input rejected: {"list_complete": "yes", "issues": []} | QueueNextTests.test_009 | `run_qn` 的副作用檢查（工作目錄不變、沒有啟動假程式；原 l.42–47，只在失敗時印出）在本方法內；`! -s` stdout、`-s` stderr 以位元組比較 |
+| 10 | malformed input rejected: {"list_complete": true} | QueueNextTests.test_010 | `run_qn` 的副作用檢查（工作目錄不變、沒有啟動假程式；原 l.42–47，只在失敗時印出）在本方法內；`! -s` stdout、`-s` stderr 以位元組比較 |
+| 11 | malformed input rejected: {"list_complete": true, "issues": [{"number": | QueueNextTests.test_011 | `run_qn` 的副作用檢查（工作目錄不變、沒有啟動假程式；原 l.42–47，只在失敗時印出）在本方法內；`! -s` stdout、`-s` stderr 以位元組比較 |
 
 ### `test_trailer.sh` → `tests/repo/test_trailer.py`（18）
 
 | # | 完整描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 1 | Claude Code mapping |  |  |
-| 2 | Codex mapping |  |  |
-| 3 | unmapped tool |  |  |
-| 4 | case-insensitive mapping |  |  |
-| 5 | omitted model |  |  |
-| 6 | empty model |  |  |
-| 7 | omitted tool |  |  |
-| 8 | empty tool |  |  |
-| 9 | unknown flag |  |  |
-| 10 | missing flag value |  |  |
-| 11 | multiline input |  |  |
-| 12 | Pi runtime model |  |  |
-| 13 | Pi subagent runtime model |  |  |
-| 14 | empty Pi runtime model |  |  |
-| 15 | Pi model outside Pi |  |  |
-| 16 | unrelated model environment variable |  |  |
-| 17 | explicit model takes priority |  |  |
-| 18 | explicit empty model takes priority |  |  |
+| 1 | Claude Code mapping | TrailerTests.test_001 | check_output：exit 0，stdout 逐位元等於預期加一個換行 |
+| 2 | Codex mapping | TrailerTests.test_002 | check_output：exit 0，stdout 逐位元等於預期加一個換行 |
+| 3 | unmapped tool | TrailerTests.test_003 | check_output：exit 0，stdout 逐位元等於預期加一個換行 |
+| 4 | case-insensitive mapping | TrailerTests.test_004 | check_output：exit 0，stdout 逐位元等於預期加一個換行 |
+| 5 | omitted model | TrailerTests.test_005 | check_output：exit 0，stdout 逐位元等於預期加一個換行 |
+| 6 | empty model | TrailerTests.test_006 | check_output：exit 0，stdout 逐位元等於預期加一個換行 |
+| 7 | omitted tool | TrailerTests.test_007 | check_error：exit 非 0、stdout 為空位元組、stderr 非空 |
+| 8 | empty tool | TrailerTests.test_008 | check_error：exit 非 0、stdout 為空位元組、stderr 非空 |
+| 9 | unknown flag | TrailerTests.test_009 | check_error：exit 非 0、stdout 為空位元組、stderr 非空 |
+| 10 | missing flag value | TrailerTests.test_010 | check_error：exit 非 0、stdout 為空位元組、stderr 非空 |
+| 11 | multiline input | TrailerTests.test_011 | check_error：exit 非 0、stdout 為空位元組、stderr 非空 |
+| 12 | Pi runtime model | TrailerTests.test_012 | check_output：exit 0，stdout 逐位元等於預期加一個換行 |
+| 13 | Pi subagent runtime model | TrailerTests.test_013 | check_output：exit 0，stdout 逐位元等於預期加一個換行 |
+| 14 | empty Pi runtime model | TrailerTests.test_014 | check_output：exit 0，stdout 逐位元等於預期加一個換行 |
+| 15 | Pi model outside Pi | TrailerTests.test_015 | check_output：exit 0，stdout 逐位元等於預期加一個換行 |
+| 16 | unrelated model environment variable | TrailerTests.test_016 | check_output：exit 0，stdout 逐位元等於預期加一個換行 |
+| 17 | explicit model takes priority | TrailerTests.test_017 | check_output：exit 0，stdout 逐位元等於預期加一個換行 |
+| 18 | explicit empty model takes priority | TrailerTests.test_018 | check_output：exit 0，stdout 逐位元等於預期加一個換行 |
 
 ### `test_template_copies.sh` → `tests/repo/test_template_copies.py`（11）
 
 | # | 完整描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 1 | repo-issue and repo-pr hold an identical shared frame |  |  |
-| 2 | repo-pr, change-design-review and change-impl-review hold identical review-identity blocks |  |  |
-| 3 | template/common/skills/repo-issue/SKILL.md trailer block matches git-commit-writer |  |  |
-| 4 | template/common/skills/repo-pr/SKILL.md trailer block matches git-commit-writer |  |  |
-| 5 | the two target-and-tool blocks are byte-identical and non-empty |  |  |
-| 6 | the two tool-gh.md issue.closer sections are identical |  |  |
-| 7 | repo-issue/scripts/trailer is executable and identical to git-commit-writer's |  |  |
-| 8 | repo-pr/scripts/trailer is executable and identical to git-commit-writer's |  |  |
-| 9 | Claude and Codex repo-issue-agent list the same operations |  |  |
-| 10 | Claude and Codex repo-issue-agent bodies are identical |  |  |
-| 11 | Claude and Codex repo-pr-agent bodies are identical |  |  |
+| 1 | repo-issue and repo-pr hold an identical shared frame | TemplateCopiesTests.test_001 | `diff <(frame_of …)` 比對未去結尾換行的輸出；awk 範圍擷取改寫為 `block()`（含標記行） |
+| 2 | repo-pr, change-design-review and change-impl-review hold identical review-identity blocks | TemplateCopiesTests.test_002 | D5 已刪除標記註解文字檢查；三份區塊以 `$(...)` 去結尾換行後比較 |
+| 3 | template/common/skills/repo-issue/SKILL.md trailer block matches git-commit-writer | TemplateCopiesTests.test_003 |  |
+| 4 | template/common/skills/repo-pr/SKILL.md trailer block matches git-commit-writer | TemplateCopiesTests.test_004 |  |
+| 5 | the two target-and-tool blocks are byte-identical and non-empty | TemplateCopiesTests.test_005 |  |
+| 6 | the two tool-gh.md issue.closer sections are identical | TemplateCopiesTests.test_006 |  |
+| 7 | repo-issue/scripts/trailer is executable and identical to git-commit-writer's | TemplateCopiesTests.test_007 | `[[ -x ]]` 改 `os.path.isfile` + `os.access(X_OK)`；`cmp -s` 改 `filecmp.cmp(shallow=False)` |
+| 8 | repo-pr/scripts/trailer is executable and identical to git-commit-writer's | TemplateCopiesTests.test_008 | `[[ -x ]]` 改 `os.path.isfile` + `os.access(X_OK)`；`cmp -s` 改 `filecmp.cmp(shallow=False)` |
+| 9 | Claude and Codex repo-issue-agent list the same operations | TemplateCopiesTests.test_009 | `grep -oE '^operation=<[^>]*>'` 改 `re.match` 逐行 |
+| 10 | Claude and Codex repo-issue-agent bodies are identical | TemplateCopiesTests.test_010 | `claude_body`：awk 取第二個 `---` 之後、`sed '/./,$!d'` 去開頭空行；`codex_body`：`developer_instructions = ` 行之後到單獨一行 `'''` |
+| 11 | Claude and Codex repo-pr-agent bodies are identical | TemplateCopiesTests.test_011 | `claude_body`：awk 取第二個 `---` 之後、`sed '/./,$!d'` 去開頭空行；`codex_body`：`developer_instructions = ` 行之後到單獨一行 `'''` |

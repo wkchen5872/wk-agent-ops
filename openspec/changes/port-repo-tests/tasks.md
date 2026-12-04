@@ -24,9 +24,9 @@
 
 ## 2. 小檔：trailer、template_copies、queue_next（40 個方法）
 
-- [ ] 2.1 `trailer`（18 個方法，依 D2 一個具名斷言一個）。測試要求：每個斷言名稱有一個方法、docstring 相符；`T-ONE trailer` 通過；做一次因果檢查；`coverage.md` 填好對應列。
-- [ ] 2.2 `template_copies`（11）。測試要求：同 2.1（docstring 為原 `ok` 描述）；awk 範圍擷取的語意（含標記行、去掉開頭空行、`$(...)` 去結尾換行）照原樣。
-- [ ] 2.3 `queue_next`（11），fixture 沿用 `tests/fixtures/queue-next/`。測試要求：同 2.1。
+- [x] 2.1 `trailer`（18 個方法，依 D2 一個具名斷言一個）。測試要求：每個斷言名稱有一個方法、docstring 相符；`T-ONE trailer` 通過；做一次因果檢查；`coverage.md` 填好對應列。
+- [x] 2.2 `template_copies`（11）。測試要求：同 2.1（docstring 為原 `ok` 描述）；awk 範圍擷取的語意（含標記行、去掉開頭空行、`$(...)` 去結尾換行）照原樣。
+- [x] 2.3 `queue_next`（11），fixture 沿用 `tests/fixtures/queue-next/`。測試要求：同 2.1。
 
 ## 3. repo_pr_publication（29）
 
