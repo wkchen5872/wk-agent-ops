@@ -93,82 +93,82 @@
 
 | 序號 | 原描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 01 | no record: nothing is sent | | |
-| 02 | record without loop.yaml: nothing is sent | | |
-| 03 | first implement handoff opens the reviewer in the shared worktree and records it | | |
-| 04 | reviewer prompt names the handed-over commit and round | | |
-| 05 | reviewer prompt names its launch tool and template model, not handoff-author | | |
-| 06 | the implement record keeps its fields | | |
-| 07 | the routing log keeps its action, session and model fields | | |
-| 08 | routing log records the action and the session's model | | |
-| 09 | outside herdr the routing log names the Xirp session | | |
-| 10 | the same record is routed only once | | |
-| 11 | inside a herdr pane the routing log does not name an inherited Xirp session | | |
-| 12 | changes-required asks the implementer with the absolute report path and no report content | | |
-| 13 | later implement handoffs message the same reviewer | | |
-| 14 | a loop.yaml without host fields is routed through Xirp | | |
-| 15 | a blocked review only notifies the user | | |
-| 16 | handoff notices use the handoff event without an environment override | | |
-| 17 | round limit stops automatic repair and notifies the user | | |
-| 18 | pass with trigger ask only notifies the user | | |
-| 19 | pass with trigger auto opens the finish session | | |
-| 20 | a finish record only notifies the user | | |
-| 21 | a blocked finish notice in a clean worktree gives the reason and both next steps | | |
-| 22 | a blocked finish notice in a dirty worktree gives the reason and both next steps | | |
-| 23 | auto finish refuses a legacy delivery and records the stop while the hook exits 0 | | |
-| 24 | auto finish refuses a legacy prompt and records the stop while the hook exits 0 | | |
-| 25 | auto finish refuses a legacy delivery-with-missing-host and records the stop while the hook exits 0 | | |
-| 26 | auto finish from a separate review worktree refuses the legacy key in the implementer loop without changing either copy | | |
-| 27 | auto finish refuses an unclean pass | | |
-| 28 | uncommitted changes stop the handoff | | |
-| 29 | a moved HEAD stops the handoff | | |
-| 30 | without xirp the hook does nothing and exits 0 | | |
-| 31 | new review worktree is created at the head and both loop copies list it | | |
-| 32 | review in B is numbered 02 and the implementer gets B's absolute report path | | |
-| 33 | round 2 moves B to the new head before messaging the reviewer | | |
-| 34 | pass in B is numbered 04 and notifies the user | | |
-| 35 | an unclean review worktree is not moved and the reviewer is not messaged | | |
-| 36 | hook mode returns at once and routes in the background | | |
-| 37 | with an empty payload the hook routes CLAUDE_PROJECT_DIR before the working directory | | |
-| 38 | with an empty payload and no CLAUDE_PROJECT_DIR the hook routes the working directory | | |
-| 39 | with not json { the hook routes CLAUDE_PROJECT_DIR before the working directory | | |
-| 40 | with not json { and no CLAUDE_PROJECT_DIR the hook routes the working directory | | |
-| 41 | with {"hook_event_name":"Stop"} the hook routes CLAUDE_PROJECT_DIR before the working directory | | |
-| 42 | with {"hook_event_name":"Stop"} and no CLAUDE_PROJECT_DIR the hook routes the working directory | | |
-| 43 | with {"cwd":""} the hook routes CLAUDE_PROJECT_DIR before the working directory | | |
-| 44 | with {"cwd":""} and no CLAUDE_PROJECT_DIR the hook routes the working directory | | |
-| 45 | with {"cwd":null} the hook routes CLAUDE_PROJECT_DIR before the working directory | | |
-| 46 | with {"cwd":null} and no CLAUDE_PROJECT_DIR the hook routes the working directory | | |
-| 47 | with {"cwd":false} the hook routes CLAUDE_PROJECT_DIR before the working directory | | |
-| 48 | with {"cwd":false} and no CLAUDE_PROJECT_DIR the hook routes the working directory | | |
-| 49 | a valid cwd in the payload is routed before CLAUDE_PROJECT_DIR and the working directory | | |
-| 50 | with a slow git, a hook call that captures its output returns within 2 seconds | | |
-| 51 | with a slow python3, a hook call that captures its output returns within 2 seconds | | |
-| 52 | round 2 to the open reviewer names the report directory of round 1, the writer and the round 1 report's absolute path | | |
-| 53 | the reviewer message copies no report content and does not mention a PR | | |
-| 54 | the reviewer message names change-impl-review | | |
-| 55 | a reviewer replaced with another tool opens from the template with round 3, its commit and the round 2 report in another worktree | | |
-| 56 | when the previous report no longer exists the prompt says it is unavailable | | |
-| 57 | the open reviewer gets a report path with literal placeholders verbatim | | |
-| 58 | a replaced reviewer gets the same path verbatim from the template | | |
-| 59 | an unreadable previous report is named unreadable and the round is reviewed as a first round | | |
-| 60 | a replaced reviewer is told the previous report is unreadable | | |
-| 61 | a review worktree copy keeps the 0600 mode when the reviewer cannot be opened, and the record stays unprocessed | | |
-| 62 | the retry opens the reviewer and the copy is still 0600 | | |
-| 63 | handoff-role rewrites both loop.yaml copies and both stay 0600 | | |
-| 64 | max_rounds 3: round 2 goes back to the implementer | | |
-| 65 | max_rounds 3: round 3 stops with no message to the implementer | | |
-| 66 | max_rounds with two spaces before 2 stops at round 2 | | |
-| 67 | max_rounds with two spaces before 2: round 1 goes back to the implementer | | |
-| 68 | max_rounds 2 with a trailing space stops at round 2 | | |
-| 69 | max_rounds 010 (octal 8): round 7 goes back to the implementer | | |
-| 70 | max_rounds 010 (octal 8): round 8 stops with no message to the implementer | | |
-| 71 | max_rounds 1+1 is reported invalid: no message to the implementer, the stop is recorded once | | |
-| 72 | max_rounds 2#10 is reported invalid: no message to the implementer, the stop is recorded once | | |
-| 73 | max_rounds abc is reported invalid: no message to the implementer, the stop is recorded once | | |
-| 74 | a review loop.yaml symlinked to the implementer's leaves it whole and 0600, opens no reviewer and leaves the record unprocessed | | |
-| 75 | after the symlink is replaced with a file the rerun opens the reviewer | | |
-| 76 | routing never calls gh | | |
+| 01 | no record: nothing is sent | test_route_cases.RouteCases.test_route_01 |  |
+| 02 | record without loop.yaml: nothing is sent | test_route_cases.RouteCases.test_route_02 |  |
+| 03 | first implement handoff opens the reviewer in the shared worktree and records it | test_route_cases.RouteCases.test_route_03 | jq 比對 worktreePath、customName、agent.agentName 與 options.model、reasoning_effort → dict 欄位比對，保留 reviewer.session、reviewer.worktree 與建立數量。 |
+| 04 | reviewer prompt names the handed-over commit and round | test_route_cases.RouteCases.test_route_04 | jq -r .goal → JSON goal 欄位。動態 BRE commit $X round 1 → 以原完整 SHA 插值後呼叫 grep()。 |
+| 05 | reviewer prompt names its launch tool and template model, not handoff-author | test_route_cases.RouteCases.test_route_05 |  |
+| 06 | the implement record keeps its fields | test_route_cases.RouteCases.test_route_06 | sed 與 tr → re.findall(r"^([a-z_]*):", ..., re.M)，依序比對七個原欄位。 |
+| 07 | the routing log keeps its action, session and model fields | test_route_cases.RouteCases.test_route_07 |  |
+| 08 | routing log records the action and the session's model | test_route_cases.RouteCases.test_route_08 |  |
+| 09 | outside herdr the routing log names the Xirp session | test_route_cases.RouteCases.test_route_09 |  |
+| 10 | the same record is routed only once | test_route_cases.RouteCases.test_route_10 |  |
+| 11 | inside a herdr pane the routing log does not name an inherited Xirp session | test_route_cases.RouteCases.test_route_11 |  |
+| 12 | changes-required asks the implementer with the absolute report path and no report content | test_route_cases.RouteCases.test_route_12 | 動態 BRE $A/report-r1.md、$X → 插入報告絕對路徑與 SHA 後呼叫 grep()，保留原 BRE 的點字元。 |
+| 13 | later implement handoffs message the same reviewer | test_route_cases.RouteCases.test_route_13 | 動態 BRE ^sess-1<TAB>.*$Y → 以原 SHA 插值後呼叫 grep()。 |
+| 14 | a loop.yaml without host fields is routed through Xirp | test_route_cases.RouteCases.test_route_14 |  |
+| 15 | a blocked review only notifies the user | test_route_cases.RouteCases.test_route_15 |  |
+| 16 | handoff notices use the handoff event without an environment override | test_route_cases.RouteCases.test_route_16 |  |
+| 17 | round limit stops automatic repair and notifies the user | test_route_cases.RouteCases.test_route_17 |  |
+| 18 | pass with trigger ask only notifies the user | test_route_cases.RouteCases.test_route_18 |  |
+| 19 | pass with trigger auto opens the finish session | test_route_cases.RouteCases.test_route_19 | jq 比對 customName、agent.options.model → JSON 欄位逐一比對，另檢查 finish.session 與建立數量。 |
+| 20 | a finish record only notifies the user | test_route_cases.RouteCases.test_route_20 |  |
+| 21 | a blocked finish notice in a clean worktree gives the reason and both next steps | test_route_cases.RouteCases.test_route_21 | jq 的 .kind、.detail contains 與 .next 四個 contains → dict 欄位與 Python 字串包含，適用第 21、22 列。 |
+| 22 | a blocked finish notice in a dirty worktree gives the reason and both next steps | test_route_cases.RouteCases.test_route_22 |  |
+| 23 | auto finish refuses a legacy delivery and records the stop while the hook exits 0 | test_route_cases.RouteCases.test_route_23 | jq 的 .kind 與 .detail contains($expected) → kind 相等且 detail 含對應舊欄位，適用第 23–25 列。 |
+| 24 | auto finish refuses a legacy prompt and records the stop while the hook exits 0 | test_route_cases.RouteCases.test_route_24 |  |
+| 25 | auto finish refuses a legacy delivery-with-missing-host and records the stop while the hook exits 0 | test_route_cases.RouteCases.test_route_25 |  |
+| 26 | auto finish from a separate review worktree refuses the legacy key in the implementer loop without changing either copy | test_route_cases.RouteCases.test_route_26 | jq 的 .kind 與 .detail 的兩個 contains → kind 相等且 detail 含原 loop 路徑與 finish.delivery，兩份檔案仍須相同。 |
+| 27 | auto finish refuses an unclean pass | test_route_cases.RouteCases.test_route_27 |  |
+| 28 | uncommitted changes stop the handoff | test_route_cases.RouteCases.test_route_28 |  |
+| 29 | a moved HEAD stops the handoff | test_route_cases.RouteCases.test_route_29 |  |
+| 30 | without xirp the hook does nothing and exits 0 | test_route_cases.RouteCases.test_route_30 |  |
+| 31 | new review worktree is created at the head and both loop copies list it | test_route_cases.RouteCases.test_route_31 | jq 的 .worktreePath==$w → JSON 的 worktreePath 與新 worktree 路徑比對。 |
+| 32 | review in B is numbered 02 and the implementer gets B's absolute report path | test_route_cases.RouteCases.test_route_32 | 動態 BRE ^impl-1<TAB>.*$WB/reviews/r1.md → 插入完整路徑後呼叫 grep()。 |
+| 33 | round 2 moves B to the new head before messaging the reviewer | test_route_cases.RouteCases.test_route_33 | 動態 BRE ^sess-1<TAB>.*$Y → 插入原 SHA 後呼叫 grep()。 |
+| 34 | pass in B is numbered 04 and notifies the user | test_route_cases.RouteCases.test_route_34 |  |
+| 35 | an unclean review worktree is not moved and the reviewer is not messaged | test_route_cases.RouteCases.test_route_35 |  |
+| 36 | hook mode returns at once and routes in the background | test_route_cases.RouteCases.test_route_36 |  |
+| 37 | with an empty payload the hook routes CLAUDE_PROJECT_DIR before the working directory | test_route_cases.RouteCases.test_route_37 |  |
+| 38 | with an empty payload and no CLAUDE_PROJECT_DIR the hook routes the working directory | test_route_cases.RouteCases.test_route_38 |  |
+| 39 | with not json { the hook routes CLAUDE_PROJECT_DIR before the working directory | test_route_cases.RouteCases.test_route_39 |  |
+| 40 | with not json { and no CLAUDE_PROJECT_DIR the hook routes the working directory | test_route_cases.RouteCases.test_route_40 |  |
+| 41 | with {"hook_event_name":"Stop"} the hook routes CLAUDE_PROJECT_DIR before the working directory | test_route_cases.RouteCases.test_route_41 |  |
+| 42 | with {"hook_event_name":"Stop"} and no CLAUDE_PROJECT_DIR the hook routes the working directory | test_route_cases.RouteCases.test_route_42 |  |
+| 43 | with {"cwd":""} the hook routes CLAUDE_PROJECT_DIR before the working directory | test_route_cases.RouteCases.test_route_43 |  |
+| 44 | with {"cwd":""} and no CLAUDE_PROJECT_DIR the hook routes the working directory | test_route_cases.RouteCases.test_route_44 |  |
+| 45 | with {"cwd":null} the hook routes CLAUDE_PROJECT_DIR before the working directory | test_route_cases.RouteCases.test_route_45 |  |
+| 46 | with {"cwd":null} and no CLAUDE_PROJECT_DIR the hook routes the working directory | test_route_cases.RouteCases.test_route_46 |  |
+| 47 | with {"cwd":false} the hook routes CLAUDE_PROJECT_DIR before the working directory | test_route_cases.RouteCases.test_route_47 |  |
+| 48 | with {"cwd":false} and no CLAUDE_PROJECT_DIR the hook routes the working directory | test_route_cases.RouteCases.test_route_48 |  |
+| 49 | a valid cwd in the payload is routed before CLAUDE_PROJECT_DIR and the working directory | test_route_cases.RouteCases.test_route_49 | JSON payload 的 cwd 與 session_id 由 json.dumps 產生，保留原值。 |
+| 50 | with a slow git, a hook call that captures its output returns within 2 seconds | test_route_cases.RouteCases.test_route_50 |  |
+| 51 | with a slow python3, a hook call that captures its output returns within 2 seconds | test_route_cases.RouteCases.test_route_51 |  |
+| 52 | round 2 to the open reviewer names the report directory of round 1, the writer and the round 1 report's absolute path | test_route_cases.RouteCases.test_route_52 | jq -r .goal → JSON goal 欄位。固定字串斷言保留完整 SHA、報告目錄和路徑。 |
+| 53 | the reviewer message copies no report content and does not mention a PR | test_route_cases.RouteCases.test_route_53 |  |
+| 54 | the reviewer message names change-impl-review | test_route_cases.RouteCases.test_route_54 |  |
+| 55 | a reviewer replaced with another tool opens from the template with round 3, its commit and the round 2 report in another worktree | test_route_cases.RouteCases.test_route_55 | jq 比對 worktreePath 與 agent.agentName，另讀 .goal → JSON 欄位逐一比對，保留其餘訊息及可讀性斷言。 |
+| 56 | when the previous report no longer exists the prompt says it is unavailable | test_route_cases.RouteCases.test_route_56 | jq -r .goal → JSON goal，保留三個固定字串斷言。 |
+| 57 | the open reviewer gets a report path with literal placeholders verbatim | test_route_cases.RouteCases.test_route_57 |  |
+| 58 | a replaced reviewer gets the same path verbatim from the template | test_route_cases.RouteCases.test_route_58 | jq -r .goal → JSON goal，保留含字面 placeholder 路徑的固定比對。 |
+| 59 | an unreadable previous report is named unreadable and the round is reviewed as a first round | test_route_cases.RouteCases.test_route_59 |  |
+| 60 | a replaced reviewer is told the previous report is unreadable | test_route_cases.RouteCases.test_route_60 | jq -r .goal → JSON goal，比對無法讀取。 |
+| 61 | a review worktree copy keeps the 0600 mode when the reviewer cannot be opened, and the record stays unprocessed | test_route_cases.RouteCases.test_route_61 |  |
+| 62 | the retry opens the reviewer and the copy is still 0600 | test_route_cases.RouteCases.test_route_62 |  |
+| 63 | handoff-role rewrites both loop.yaml copies and both stay 0600 | test_route_cases.RouteCases.test_route_63 |  |
+| 64 | max_rounds 3: round 2 goes back to the implementer | test_route_cases.RouteCases.test_route_64 |  |
+| 65 | max_rounds 3: round 3 stops with no message to the implementer | test_route_cases.RouteCases.test_route_65 |  |
+| 66 | max_rounds with two spaces before 2 stops at round 2 | test_route_cases.RouteCases.test_route_66 |  |
+| 67 | max_rounds with two spaces before 2: round 1 goes back to the implementer | test_route_cases.RouteCases.test_route_67 |  |
+| 68 | max_rounds 2 with a trailing space stops at round 2 | test_route_cases.RouteCases.test_route_68 |  |
+| 69 | max_rounds 010 (octal 8): round 7 goes back to the implementer | test_route_cases.RouteCases.test_route_69 |  |
+| 70 | max_rounds 010 (octal 8): round 8 stops with no message to the implementer | test_route_cases.RouteCases.test_route_70 |  |
+| 71 | max_rounds 1+1 is reported invalid: no message to the implementer, the stop is recorded once | test_route_cases.RouteCases.test_route_71 | 動態 grep -qF max_rounds「$bad」 → 以原輸入插值做字串包含，適用第 71–73 列。 |
+| 72 | max_rounds 2#10 is reported invalid: no message to the implementer, the stop is recorded once | test_route_cases.RouteCases.test_route_72 |  |
+| 73 | max_rounds abc is reported invalid: no message to the implementer, the stop is recorded once | test_route_cases.RouteCases.test_route_73 |  |
+| 74 | a review loop.yaml symlinked to the implementer's leaves it whole and 0600, opens no reviewer and leaves the record unprocessed | test_route_cases.RouteCases.test_route_74 |  |
+| 75 | after the symlink is replaced with a file the rerun opens the reviewer | test_route_cases.RouteCases.test_route_75 |  |
+| 76 | routing never calls gh | test_route_cases.RouteCases.test_route_76 |  |
 
 ## notify
 
@@ -783,3 +783,4 @@
 | skill | 將測試指向沒有執行位元的 handoff-write 暫存副本 | test_skill_01 |
 | install | 在暫存目標的 .gitignore 重複加入 /.agent-handoff/ | test_install_01 |
 | mixed | 在暫存 HOME 的 Codex hooks.json 改掉 handoff-route 命令 | test_mixed_08 |
+| route | 在暫存 create-1.json 的 goal 將交接 SHA 換成另一個值 | test_route_04 |
