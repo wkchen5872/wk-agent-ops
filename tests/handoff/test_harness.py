@@ -5,12 +5,13 @@ import os
 import re
 import unittest
 
+from handoffcases import ROOT as REPO_ROOT, SKILL
 from handoff_runtime import HandoffError, harness, kvfile
 from handoff_runtime.harness import HARNESSES, Override, parse_override
 from handoff_runtime.model import RoleTemplate
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
-EXAMPLE = os.path.join(ROOT, "template", "common", "skills", "agent-handoff", "roles.example.yaml")
+ROOT = str(REPO_ROOT)
+EXAMPLE = SKILL / "roles.example.yaml"
 
 ROLES = kvfile.KV("""implement:
   harness: claude

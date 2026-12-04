@@ -13,37 +13,10 @@ import subprocess
 import unittest
 from unittest import mock
 
+from handoffcases import FAKES
 from handoff_runtime import kvfile
 from handoff_runtime.commands import finish, route
-from loopfixture import FAKES, HERE, Fixture, entry_point, run_main
-
-TRUST = os.path.abspath(os.path.join(HERE, "..", "..", "..", "scripts", "handoff", "handoff-pi-trust"))
-# Helpers of tests/handoff/pi.sh the fixtures below use.
-PI_LOOPS = '''pi_auth() { printf '{"status":"%s","provider":"%s","authType":"%s","token":"tok-SECRET-1"}\\n' "$2" "$1" "$3" > "$FAKE_PI_DIR/auth-$1.json"; }
-pi_state() {
-  export FAKE_PI_DIR="$tmp/fakepi-$1"; rm -rf "$FAKE_PI_DIR"; mkdir -p "$FAKE_PI_DIR"
-  printf '%s\\n' 'openai gpt-6.2-sol yes' 'openai-codex gpt-6.2-sol yes' 'openai-codex gpt-6.1-terra yes' 'openai gpt-api-only yes' \\
-    'anthropic claude-opus-4-7 yes' 'openai-codex plain-1 no' > "$FAKE_PI_DIR/models"
-  pi_auth openai-codex ready oauth; pi_auth openai ready api_key; pi_auth anthropic ready api_key
-}
-pi_home() {
-  local h="$tmp/home-pi-$1" j='{}' d; shift; rm -rf "$h"; mkdir -p "$h/.pi/agent/extensions"; : > "$h/.pi/agent/extensions/wk-handoff.ts"
-  for d in "$@"; do j="$(jq --arg d "$d" '. + {($d): true}' <<<"$j")"; done
-  printf '%s\\n' "$j" > "$h/.pi/agent/trust.json"; hook_home "$h"; export PI_HOME="$h"
-}
-pi_review_template() { local l="$1/.agent-handoff/add-export/loop.yaml" kv; for kv in harness=pi provider=openai-codex model=gpt-6.2-sol effort=high billing=subscription; do lset "$l" "review_template.${kv%%=*}" "${kv#*=}"; done; }
-pi_finish_template() { local l="$1/.agent-handoff/add-export/loop.yaml" kv; for kv in harness=pi provider=openai-codex model=gpt-6.2-sol effort=high billing=subscription; do lset "$l" "finish_template.${kv%%=*}" "${kv#*=}"; done; }
-REC_ARGS=(--role implement --status done --head HEAD)
-PIENV=(PI_CODING_AGENT=true PI_PROVIDER=openai-codex PI_MODEL=gpt-6.2-sol PI_REASONING_LEVEL=high PI_SESSION_ID=pi-sess-1)
-pf_loop() { LD="$tmp/pi-pf"; new_loop "$LD"; use_project "$LD"; fresh_state pipf; pi_state pf; pi_home pf "$LD"; pi_review_template "$LD"; rpt "$LD"; hw "$LD" "${REC_ARGS[@]}"; }
-pi_review_rec() { local d="$1"; shift; (cd "$d" && env PATH="$FAKES:$PATH" "$@" "$WRITE" --change add-export --role review --status done --verdict pass --head HEAD --report r.md) >/dev/null 2>&1; }
-# A loop whose passing Pi review opens a Pi finish role with worktree new automatically.
-auto_finish_loop() { pf_loop; pi_finish_template "$LD"; lf="$LD/.agent-handoff/add-export/loop.yaml"; lset "$lf" finish_template.worktree new; lset "$lf" finish.trigger auto; pi_review_rec "$LD" "${PIENV[@]}"; }
-# A loop whose implement record opens a Pi reviewer with worktree new.
-new_review_loop() { LD="$tmp/pi-rn"; new_loop "$LD" new; use_project "$LD"; fresh_state pirn; pi_state rn; pi_home rn "$LD"; pi_review_template "$LD"; hw "$LD" "${REC_ARGS[@]}"; }
-'''
-OUT = '\nout LD "$LD" STATE "$FAKE_XIRP_DIR" PROJECT "$FAKE_PROJECT_PATH" HOME "$PI_HOME" FAKE_PI_DIR "$FAKE_PI_DIR"'
-
+from loopfixture import IMPLEMENT_DONE, Fixture, run_main
 
 def copy_failing(part):
     """Patch the route's and the finish's cp to fail for a destination containing part (the fake cp's CP_FAIL_MATCH)."""
@@ -80,8 +53,10 @@ class StopPayloadTest(unittest.TestCase):
     def setUp(self):
         self.fx = Fixture()
         self.addCleanup(self.fx.close)
-        self.root = self.fx.bash('ld="$tmp/loop"; new_loop "$ld"; commit_in "$ld" impl; '
-                                 'hw "$ld" --role implement --status done --head HEAD; out LD "$ld"')["LD"]
+        self.root = str(self.fx.tmp / "loop")
+        self.fx.new_loop(self.root)
+        self.fx.commit_in(self.root, "impl")
+        self.fx.hw(self.root, *IMPLEMENT_DONE).check_returncode()
         self.directory = self.root + "/.agent-handoff/add-export"
         self.loop_path = self.directory + "/loop.yaml"
         self.deliver = self.enter_patch("to_reviewer", return_value=route.Outcome("review:sent", "delivered"))
@@ -102,7 +77,7 @@ class StopPayloadTest(unittest.TestCase):
 
     def stop(self, payload, env=None, manual=False):
         data = json.dumps(dict(cwd=self.root, **payload)).encode()
-        with entry_point(self.fx.tmp, dict({"HERDR_ENV": "", "HERDR_PANE_ID": "", "CHIRP_SESSION_ID": ""}, **(env or {}))):
+        with self.fx.entry_point(self.fx.tmp, dict({"HERDR_ENV": "", "HERDR_PANE_ID": "", "CHIRP_SESSION_ID": ""}, **(env or {}))):
             with mock.patch.object(route.sys, "stdin", mock.Mock(buffer=io.BytesIO(data))):
                 self.assertEqual(route.main(["--foreground"] if manual else []), 0)
 
@@ -200,9 +175,9 @@ class RouteWriteFailureTest(unittest.TestCase):
 
     def croute(self, v, patches=()):
         """croute of pi.sh: the hook run synchronously in the loop's worktree as the Xirp session chirp-1."""
-        env = {"HOME": v["HOME"], "HANDOFF_CREATE_WAIT": "2", "HANDOFF_NOTIFY": FAKES + "/notify.py", "CHIRP_SESSION_ID": "chirp-1",
+        env = {"HOME": v["HOME"], "HANDOFF_CREATE_WAIT": "2", "HANDOFF_NOTIFY": str(FAKES / "notify.py"), "CHIRP_SESSION_ID": "chirp-1",
                "FAKE_XIRP_DIR": v["STATE"], "FAKE_PROJECT_PATH": v["PROJECT"], "FAKE_PI_DIR": v["FAKE_PI_DIR"]}
-        with entry_point(v["LD"], env), contextlib.ExitStack() as stack:
+        with self.fx.entry_point(v["LD"], env), contextlib.ExitStack() as stack:
             for p in patches:
                 stack.enter_context(p)
             return run_main("route", lambda args: route.run(v["LD"], False, route.Stop()) or 0, [])
@@ -217,13 +192,29 @@ class RouteWriteFailureTest(unittest.TestCase):
         return base in self.fx.read(v["LD"] + "/.agent-handoff/add-export/.routed").splitlines()
 
     def trusted(self, v, wt):
-        env = dict(os.environ, HOME=v["HOME"])
-        return subprocess.run(["bash", TRUST, wt], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                              stderr=subprocess.DEVNULL).returncode == 0
+        result = self.fx.run_entry("pi-trust", v["LD"], (wt,), {"HOME": v["HOME"]}, stderr=subprocess.DEVNULL)
+        return result.returncode == 0
+
+    def pi_loop(self, *, finish):
+        fx = self.fx
+        if finish:
+            directory, home = fx.pi_finish_loop()
+            fx.lset(directory / ".agent-handoff/add-export/loop.yaml", "finish.trigger", "auto")
+            fx.pi_review_pass(directory)
+        else:
+            directory = fx.tmp / "pi-rn"
+            fx.new_loop(directory, "new")
+            fx.use_project(directory)
+            fx.fresh_state("pirn")
+            fx.pi_state("rn")
+            home = fx.pi_home("rn", directory)
+            fx.pi_template(directory, "review_template")
+            fx.hw(directory, *IMPLEMENT_DONE).check_returncode()
+        return fx.values(home=home, LD=directory)
 
     def test_finish_copy_fails(self):
         """a failed loop.yaml copy into a new finish worktree opens no session and leaves the review unprocessed"""
-        v = self.fx.bash(PI_LOOPS + "auto_finish_loop" + OUT)
+        v = self.pi_loop(finish=True)
         ld = v["LD"]
         patch, hits = copy_failing("-finish/")
         self.croute(v, [patch])
@@ -234,7 +225,7 @@ class RouteWriteFailureTest(unittest.TestCase):
 
     def test_finish_copy_retried(self):
         """the retry completes the finish worktree's loop.yaml, opens one finish session and the trust check passes"""
-        v = self.fx.bash(PI_LOOPS + "auto_finish_loop" + OUT)
+        v = self.pi_loop(finish=True)
         ld = v["LD"]
         patch, hits = copy_failing("-finish/")
         self.croute(v, [patch])
@@ -247,7 +238,7 @@ class RouteWriteFailureTest(unittest.TestCase):
 
     def test_review_copy_fails(self):
         """a failed loop.yaml copy into a new review worktree opens no reviewer and leaves the record unprocessed"""
-        v = self.fx.bash(PI_LOOPS + "new_review_loop" + OUT)
+        v = self.pi_loop(finish=False)
         patch, hits = copy_failing("-review/")
         self.croute(v, [patch])
         self.assertEqual(hits, [v["LD"] + "-review/.agent-handoff/add-export/loop.yaml"])
@@ -256,7 +247,7 @@ class RouteWriteFailureTest(unittest.TestCase):
 
     def test_review_copy_retried(self):
         """the retry copies loop.yaml into the review worktree and opens the reviewer once"""
-        v = self.fx.bash(PI_LOOPS + "new_review_loop" + OUT)
+        v = self.pi_loop(finish=False)
         ld = v["LD"]
         patch, hits = copy_failing("-review/")
         self.croute(v, [patch])
@@ -268,7 +259,7 @@ class RouteWriteFailureTest(unittest.TestCase):
 
     def test_finish_pointer_fails(self):
         """a failed write of finish.worktree into loop.yaml opens no finish session and leaves the review unprocessed"""
-        v = self.fx.bash(PI_LOOPS + "auto_finish_loop" + OUT)
+        v = self.pi_loop(finish=True)
         lf = v["LD"] + "/.agent-handoff/add-export/loop.yaml"
         patch, hits = replace_failing(lf)
         self.croute(v, [patch])
@@ -278,7 +269,7 @@ class RouteWriteFailureTest(unittest.TestCase):
 
     def test_finish_pointer_retried(self):
         """after the write succeeds the prepared finish worktree is reused, trusted and opened once"""
-        v = self.fx.bash(PI_LOOPS + "auto_finish_loop" + OUT)
+        v = self.pi_loop(finish=True)
         ld = v["LD"]
         lf = ld + "/.agent-handoff/add-export/loop.yaml"
         patch, hits = replace_failing(lf)
@@ -291,7 +282,7 @@ class RouteWriteFailureTest(unittest.TestCase):
 
     def test_review_pointer_fails(self):
         """a failed write of reviewer.worktree into loop.yaml opens no reviewer and leaves the record unprocessed"""
-        v = self.fx.bash(PI_LOOPS + "new_review_loop" + OUT)
+        v = self.pi_loop(finish=False)
         lf = v["LD"] + "/.agent-handoff/add-export/loop.yaml"
         patch, hits = replace_failing(lf)
         self.croute(v, [patch])
@@ -301,7 +292,7 @@ class RouteWriteFailureTest(unittest.TestCase):
 
     def test_review_pointer_retried(self):
         """after the write succeeds the reviewer opens once in a trusted review worktree"""
-        v = self.fx.bash(PI_LOOPS + "new_review_loop" + OUT)
+        v = self.pi_loop(finish=False)
         ld = v["LD"]
         lf = ld + "/.agent-handoff/add-export/loop.yaml"
         patch, hits = replace_failing(lf)

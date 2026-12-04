@@ -2,6 +2,7 @@ import os
 import tempfile
 import unittest
 
+import handoffcases as handoffcases
 from handoff_runtime import kvfile
 
 

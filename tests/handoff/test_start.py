@@ -8,9 +8,10 @@ import contextlib
 import unittest
 from unittest import mock
 
+import handoffcases as handoffcases
 from handoff_runtime import HandoffError, kvfile
 from handoff_runtime.commands import start
-from loopfixture import Fixture, entry_point, run_main
+from loopfixture import Fixture, run_main
 
 ARGV = '["--model","opus","--effort","high","--name","claude - impl - add-export"]'
 
@@ -19,14 +20,16 @@ class StartArgvFailureTest(unittest.TestCase):
     def setUp(self):
         self.fx = Fixture()
         self.addCleanup(self.fx.close)
-        self.v = self.fx.bash('''Q13="$tmp/herdr-argv-fail"; herdr_project "$Q13"; fresh_state h-argv-fail
-out Q13 "$Q13" STATE "$FAKE_XIRP_DIR" PROJECT "$FAKE_PROJECT_PATH" HOME "$TEST_HOME"''')
+        project = self.fx.tmp / "herdr-argv-fail"
+        self.fx.herdr_project(project)
+        self.fx.fresh_state("h-argv-fail")
+        self.v = self.fx.values(Q13=project)
         self.loop = self.v["Q13"] + "-add-export/.agent-handoff/add-export/loop.yaml"
 
     def start(self, patches=()):
         v = self.v
         env = {"HOME": v["HOME"], "HANDOFF_CREATE_WAIT": "2", "FAKE_XIRP_DIR": v["STATE"], "FAKE_PROJECT_PATH": v["PROJECT"]}
-        with entry_point(v["Q13"], env), contextlib.ExitStack() as stack:
+        with self.fx.entry_point(v["Q13"], env), contextlib.ExitStack() as stack:
             for p in patches:
                 stack.enter_context(p)
             return run_main("start", start.main, ["add-export"])

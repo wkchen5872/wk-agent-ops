@@ -8,10 +8,10 @@ import sys
 import tempfile
 import unittest
 
+from handoffcases import SKILL
 from handoff_runtime import kvfile, prompts
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
-EXAMPLE = os.path.join(ROOT, "template", "common", "skills", "agent-handoff", "roles.example.yaml")
+EXAMPLE = SKILL / "roles.example.yaml"
 AUTHOR = "（啟動資訊，以寫入當下所知的 model 為準）。GitHub 回覆與報告的結尾，依所用 skill 的 trailer 規則寫署名。"
 W = ".agents/skills/agent-handoff/scripts/handoff-write"
 

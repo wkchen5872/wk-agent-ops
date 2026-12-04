@@ -4,6 +4,7 @@ import importlib
 import sys
 import unittest
 
+import handoffcases as handoffcases
 from handoff_runtime import route
 from handoff_runtime.kvfile import KV
 from handoff_runtime.model import Loop, Record

@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from unittest import mock
 
+import handoffcases as handoffcases
 from handoff_runtime import cp, kvfile
 from handoff_runtime.commands import finish, role
 

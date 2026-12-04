@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr
 
+import handoffcases as handoffcases
 from handoff_runtime import HandoffError, cli
 
 RUNTIME = os.path.dirname(os.path.dirname(os.path.abspath(cli.__file__)))

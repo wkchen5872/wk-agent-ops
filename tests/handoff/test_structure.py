@@ -8,6 +8,7 @@ import os
 import tokenize
 import unittest
 
+import handoffcases as handoffcases
 import handoff_runtime
 
 RUNTIME = os.path.dirname(os.path.abspath(handoff_runtime.__file__))

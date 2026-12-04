@@ -1,5 +1,6 @@
 import unittest
 
+import handoffcases as handoffcases
 from handoff_runtime import HandoffError, kvfile
 from handoff_runtime.model import Loop, Record, Role, legacy_delivery_check
 

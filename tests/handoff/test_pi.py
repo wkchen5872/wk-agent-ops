@@ -10,23 +10,18 @@ import subprocess
 import tempfile
 import unittest
 
+from handoffcases import FAKES
 from handoff_runtime import HandoffError, kvfile, launch, pi
 from handoff_runtime.hosts.delivery import Status
-from loopfixture import Fixture, entry_point
-from test_finish import PI_LOOP
+from loopfixture import MODELS, Fixture
 from test_harness import between, example_lines
-
-FAKES = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "fakes"))
-MODELS = ["openai gpt-6.2-sol yes", "openai-codex gpt-6.2-sol yes", "openai-codex gpt-6.1-terra yes",
-          "openai gpt-api-only yes", "anthropic claude-opus-4-7 yes", "openai-codex plain-1 no"]
-
 
 class VerifyTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
         self.saved = {k: os.environ.get(k) for k in ("PATH", "FAKE_PI_DIR")}
         os.environ["FAKE_PI_DIR"] = self.dir
-        os.environ["PATH"] = FAKES + os.pathsep + self.saved["PATH"]
+        os.environ["PATH"] = str(FAKES) + os.pathsep + self.saved["PATH"]
         with open(os.path.join(self.dir, "models"), "w") as f:
             f.write("\n".join(MODELS) + "\n")
         self.auth("openai-codex", "ready", "oauth")
@@ -99,7 +94,7 @@ class VerifyTest(unittest.TestCase):
             try:
                 got, msg = self.v("implement", "openai-codex", "gpt-6.2-sol", "high", "subscription")
             finally:
-                os.environ["PATH"] = FAKES + os.pathsep + self.saved["PATH"]
+                os.environ["PATH"] = str(FAKES) + os.pathsep + self.saved["PATH"]
                 os.rmdir(nopi)
             self.assertFalse(got)
             self.assertIn("pi", msg)
@@ -153,9 +148,17 @@ class SettingsTest(unittest.TestCase):
     def test_settings(self):
         fx = Fixture()
         self.addCleanup(fx.close)
-        v = fx.bash(r'''S="$tmp/pi-set"; new_repo "$S"; git -C "$S" worktree add -q --detach "$S-wt"
-S2="$tmp/pi-set-tracked"; new_repo "$S2"; mkdir -p "$S2/.pi"; printf '{"defaultModel":"x"}\n' > "$S2/.pi/settings.json"; git -C "$S2" add .pi; git -C "$S2" commit -qm pi
-out S "$S" SW "$S-wt" S2 "$S2"''')
+        directory = fx.tmp / "pi-set"
+        tracked = fx.tmp / "pi-set-tracked"
+        worktree = f"{directory}-wt"
+        fx.new_repo(directory)
+        fx.git(directory, "worktree", "add", "-q", "--detach", worktree)
+        fx.new_repo(tracked)
+        (tracked / ".pi").mkdir()
+        (tracked / ".pi/settings.json").write_text('{"defaultModel":"x"}\n', encoding="utf-8")
+        fx.git(tracked, "add", ".pi")
+        fx.git(tracked, "commit", "-qm", "pi")
+        v = {"S": str(directory), "SW": worktree, "S2": str(tracked)}
         sw, f = v["SW"], v["SW"] + "/.pi/settings.json"
         ex = git("-C", v["S"], "rev-parse", "--path-format=absolute", "--git-path", "info/exclude").rstrip("\n")
 
@@ -190,11 +193,20 @@ class OpenRoleTrustTest(unittest.TestCase):
         """a Pi role is not opened in a worktree the Pi trigger would not trust"""
         fx = Fixture()
         self.addCleanup(fx.close)
-        v = fx.bash(PI_LOOP + '''LD="$tmp/pi-tg"; new_loop "$LD"; use_project "$LD"; fresh_state pitg; pi_state tg; pi_home tg "$LD"; pi_template "$LD" review_template
-lset "$LD/.agent-handoff/add-export/loop.yaml" reviewer.worktree "$tmp/pi-elsewhere"; git -C "$LD" worktree add -q --detach "$tmp/pi-elsewhere"
-out LD "$LD" W "$tmp/pi-elsewhere" STATE "$FAKE_XIRP_DIR" PROJECT "$FAKE_PROJECT_PATH" HOME "$PI_HOME" PI "$FAKE_PI_DIR" HEAD "$(git -C "$LD" rev-parse HEAD)"''')
+        directory = fx.tmp / "pi-tg"
+        elsewhere = fx.tmp / "pi-elsewhere"
+        fx.new_loop(directory)
+        fx.use_project(directory)
+        fx.fresh_state("pitg")
+        fx.pi_state("tg")
+        home = fx.pi_home("tg", directory)
+        fx.pi_template(directory, "review_template")
+        fx.lset(directory / ".agent-handoff/add-export/loop.yaml", "reviewer.worktree", elsewhere)
+        fx.git(directory, "worktree", "add", "-q", "--detach", elsewhere)
+        v = fx.values(home=home, LD=directory, W=elsewhere, PI=fx.env["FAKE_PI_DIR"],
+                      HEAD=fx.git(directory, "rev-parse", "HEAD"))
         buf = io.StringIO()
-        with entry_point(v["LD"], {"HOME": v["HOME"], "HANDOFF_CREATE_WAIT": "2", "FAKE_XIRP_DIR": v["STATE"],
+        with fx.entry_point(v["LD"], {"HOME": v["HOME"], "HANDOFF_CREATE_WAIT": "2", "FAKE_XIRP_DIR": v["STATE"],
                                    "FAKE_PROJECT_PATH": v["PROJECT"], "FAKE_PI_DIR": v["PI"]}), contextlib.redirect_stderr(buf):
             d = launch.open_role(v["LD"] + "/.agent-handoff/add-export", "review_template", v["W"], v["HEAD"], "1", "")
         out = buf.getvalue()

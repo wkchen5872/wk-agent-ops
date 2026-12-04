@@ -3,8 +3,9 @@ import os
 import unittest
 from unittest import mock
 
+import handoffcases as handoffcases
 from handoff_runtime.commands import cleanup
-from loopfixture import Fixture, entry_point, run_main
+from loopfixture import Fixture, run_main
 
 
 class ArchiveFailureTest(unittest.TestCase):
@@ -12,8 +13,10 @@ class ArchiveFailureTest(unittest.TestCase):
         """an archive directory that cannot be created is named as mkdir names it, then nothing is removed"""
         fx = Fixture()
         self.addCleanup(fx.close)
-        v = fx.bash('new_loop "$tmp/p"; fresh_state c1; out D "$tmp/p" STATE "$FAKE_XIRP_DIR"')
-        d, to = v["D"], v["D"] + "/.agent-handoff/archive/add-export/p"
+        d = str(fx.tmp / "p")
+        fx.new_loop(d)
+        fx.fresh_state("c1")
+        to = d + "/.agent-handoff/archive/add-export/p"
         real, hits = os.makedirs, []
 
         def makedirs(path, *a, **k):
@@ -22,7 +25,7 @@ class ArchiveFailureTest(unittest.TestCase):
                 raise PermissionError(13, "Permission denied", path)
             return real(path, *a, **k)
 
-        with entry_point(d, {"FAKE_XIRP_DIR": v["STATE"]}), mock.patch("os.makedirs", makedirs):
+        with fx.entry_point(d, {}), mock.patch("os.makedirs", makedirs):
             rc, out = run_main("cleanup", cleanup.main, ["add-export", "--abandon", "--yes"])
         self.assertEqual(hits, [to])
         self.assertEqual(rc, 1)

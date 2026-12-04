@@ -1,6 +1,7 @@
 """worktree.placement: where a role opens (the rules of ho_harness_role_change_files and ho_finish_worktree)."""
 import unittest
 
+import handoffcases as handoffcases
 from handoff_runtime import kvfile
 from handoff_runtime.model import Loop, Role
 from handoff_runtime.worktree import Placement, placement

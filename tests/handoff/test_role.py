@@ -11,46 +11,37 @@ import subprocess
 import unittest
 from unittest import mock
 
+from handoffcases import FAKES
 from handoff_runtime import kvfile
 from handoff_runtime.commands import role
-from loopfixture import FAKES, HERE, Fixture, entry_point, run_main
+from loopfixture import IMPLEMENT_DONE, Fixture, run_main
 
-ROUTE = os.path.abspath(os.path.join(HERE, "..", "..", "..", "scripts", "handoff", "handoff-route"))
-# Helpers of tests/handoff/pi.sh the fixtures below use.
-PI_PROJECT = '''pi_auth() { printf '{"status":"%s","provider":"%s","authType":"%s","token":"tok-SECRET-1"}\\n' "$2" "$1" "$3" > "$FAKE_PI_DIR/auth-$1.json"; }
-pi_state() {
-  export FAKE_PI_DIR="$tmp/fakepi-$1"; rm -rf "$FAKE_PI_DIR"; mkdir -p "$FAKE_PI_DIR"
-  printf '%s\\n' 'openai gpt-6.2-sol yes' 'openai-codex gpt-6.2-sol yes' 'openai-codex gpt-6.1-terra yes' 'openai gpt-api-only yes' \\
-    'anthropic claude-opus-4-7 yes' 'openai-codex plain-1 no' > "$FAKE_PI_DIR/models"
-  pi_auth openai-codex ready oauth; pi_auth openai ready api_key; pi_auth anthropic ready api_key
-}
-pi_home() {
-  local h="$tmp/home-pi-$1" j='{}' d; shift; rm -rf "$h"; mkdir -p "$h/.pi/agent/extensions"; : > "$h/.pi/agent/extensions/wk-handoff.ts"
-  for d in "$@"; do j="$(jq --arg d "$d" '. + {($d): true}' <<<"$j")"; done
-  printf '%s\\n' "$j" > "$h/.pi/agent/trust.json"; hook_home "$h"; export PI_HOME="$h"
-}
-role_block() {
-  local sec="$1" h="$2" m="$3" e="$4" kv; shift 4
-  printf '%s:\\n  harness: %s\\n  model: %s\\n  effort: %s\\n  name: "%s - %s - {change}"\\n  prompt: "do {change} {author}"\\n' "$sec" "$h" "$m" "$e" "$h" "$sec"
-  for kv in "$@"; do printf '  %s: %s\\n' "${kv%%=*}" "${kv#*=}"; done
-}
-pi_roles() { { printf 'max_rounds: 3\\n\\n'; printf '%s\\n\\n' "$2" "$3" "$4"; } > "$1/.agent-handoff/roles.yaml"; }
-CX_IMPL="$(role_block implement codex gpt-6.1-sol high)"
-CX_REV="$(role_block review codex gpt-6.1-sol high worktree=shared)"
-CX_FIN="$(role_block finish codex gpt-5.6-terra medium worktree=shared)"
-pi_state base
-pi_project() { PD="$tmp/pi-p"; PW="$PD-add-export"; new_project "$PD"; use_project "$PD"; fresh_state pip; pi_roles "$PD" "$1" "$2" "$3"; pi_home p "$PD"; }
-# A Codex loop whose Codex reviewer (sess-2) received round 1, the review worktree given (shared or new).
-open_reviewer() {
-  pi_project "$CX_IMPL" "$(role_block review codex gpt-6.1-sol high worktree=$1)" "$CX_FIN"; HOME="$PI_HOME" start_in "$PD" add-export >/dev/null 2>&1
-  commit_in "$PW" impl; hw "$PW" --role implement --status done --head HEAD; HOME="$PI_HOME" route_in "$PW" >/dev/null 2>&1
-}
-'''
-OUT = 'out PW "$PW" STATE "$FAKE_XIRP_DIR" PROJECT "$FAKE_PROJECT_PATH" HOME "$PI_HOME" FAKE_PI_DIR "$FAKE_PI_DIR"'
-# A loop whose reviewer runs in its own worktree and asked for changes, so nothing waits for the reviewer.
-REVIEWED_IN_OWN_WORKTREE = PI_PROJECT + '''open_reviewer new
-wrpt "$PW-review"; hw "$PW-review" --role review --status done --verdict changes-required --head HEAD --report r.md
-''' + OUT
+ROLES = """max_rounds: 3
+
+implement:
+  harness: codex
+  model: gpt-6.1-sol
+  effort: high
+  name: "codex - implement - {{change}}"
+  prompt: "do {{change}} {{author}}"
+
+review:
+  harness: codex
+  model: gpt-6.1-sol
+  effort: high
+  name: "codex - review - {{change}}"
+  prompt: "do {{change}} {{author}}"
+  worktree: {worktree}
+
+finish:
+  harness: codex
+  model: gpt-5.6-terra
+  effort: medium
+  name: "codex - finish - {{change}}"
+  prompt: "do {{change}} {{author}}"
+  worktree: shared
+
+"""
 
 
 def _holds(path, text):
@@ -83,29 +74,50 @@ class RoleWriteFailureTest(unittest.TestCase):
         self.addCleanup(self.fx.close)
 
     def env(self, v):
-        return {"HOME": v["HOME"], "HANDOFF_CREATE_WAIT": "2", "HANDOFF_NOTIFY": FAKES + "/notify.py",
+        return {"HOME": v["HOME"], "HANDOFF_CREATE_WAIT": "2", "HANDOFF_NOTIFY": str(FAKES / "notify.py"),
                 "FAKE_XIRP_DIR": v["STATE"], "FAKE_PROJECT_PATH": v["PROJECT"], "FAKE_PI_DIR": v["FAKE_PI_DIR"]}
 
     def role(self, v, args, patches=()):
-        with entry_point(v["PW"], self.env(v)), contextlib.ExitStack() as stack:
+        with self.fx.entry_point(v["PW"], self.env(v)), contextlib.ExitStack() as stack:
             for p in patches:
                 stack.enter_context(p)
             return run_main("role", role.main, ["add-export"] + args)
 
     def route_fg(self, v):
         """ROUTE_FG of pi.sh: the route run in the foreground in the implementer worktree."""
-        env = dict(os.environ, PATH=FAKES + os.pathsep + os.environ.get("PATH", ""), CLAUDE_PROJECT_DIR=v["PW"],
-                   **self.env(v))
-        env.pop("HC_TERMINAL_ID", None)
-        subprocess.run(["bash", ROUTE, "--foreground"], cwd=v["PW"], env=env, stdin=subprocess.DEVNULL,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        env = {**self.env(v), "CLAUDE_PROJECT_DIR": v["PW"]}
+        self.fx.run_entry("route", v["PW"], ("--foreground",), env, stderr=subprocess.DEVNULL)
+
+    def open_reviewer(self, mode):
+        fx = self.fx
+        fx.pi_state("base")
+        project = fx.tmp / "pi-p"
+        worktree = f"{project}-add-export"
+        fx.new_project(project)
+        fx.use_project(project)
+        fx.fresh_state("pip")
+        (project / ".agent-handoff/roles.yaml").write_text(ROLES.format(worktree=mode), encoding="utf-8")
+        home = fx.pi_home("p", project)
+        fx.start_in(project, "add-export", env={"HOME": home}, stderr=subprocess.STDOUT, check=True)
+        fx.commit_in(worktree, "impl")
+        fx.hw(worktree, *IMPLEMENT_DONE).check_returncode()
+        fx.route_in(worktree, env={"HOME": home}, stderr=subprocess.STDOUT)
+        return fx.values(home=home, PW=worktree)
+
+    def reviewed_in_own_worktree(self):
+        v = self.open_reviewer("new")
+        review = v["PW"] + "-review"
+        self.fx.wrpt(review)
+        self.fx.hw(review, "--role", "review", "--status", "done", "--verdict", "changes-required", "--head",
+                   "HEAD", "--report", "r.md").check_returncode()
+        return v
 
     def created(self, v):
         return self.fx.read(v["STATE"] + "/count").strip() or "0"
 
     def test_routed_marker_not_cleared(self):
         """a hand-off marker that cannot be cleared is reported, and the documented steps complete it (codex-role-review-r02/F-03)"""
-        v = self.fx.bash(PI_PROJECT + "open_reviewer shared\n" + OUT)
+        v = self.open_reviewer("shared")
         routed = v["PW"] + "/.agent-handoff/add-export/.routed"
         patch, hits = replace_failing("*/.routed")
         rc, out = self.role(v, ["review", "codex:gpt-6.2-sol:high", "--replace"], [patch])
@@ -125,7 +137,7 @@ class RoleWriteFailureTest(unittest.TestCase):
 
     def test_copy_write_fails(self):
         """a loop.yaml copy whose write fails stays whole, and a rerun completes every copy (codex-role-review-r02/F-04)"""
-        v = self.fx.bash(REVIEWED_IN_OWN_WORKTREE)
+        v = self.reviewed_in_own_worktree()
         rvl = v["PW"] + "-review/.agent-handoff/add-export/loop.yaml"
         c0 = self.fx.read(rvl)
         args = ["review", "pi:openai/gpt-6.2-sol:medium:api", "--replace"]
@@ -142,7 +154,7 @@ class RoleWriteFailureTest(unittest.TestCase):
 
     def test_copy_second_write_fails(self):
         """a copy write interrupted after its first change never leaves a partial earlier template (codex-role-review-r02/F-04)"""
-        v = self.fx.bash(REVIEWED_IN_OWN_WORKTREE)
+        v = self.reviewed_in_own_worktree()
         rvl = v["PW"] + "-review/.agent-handoff/add-export/loop.yaml"
         c0 = self.fx.read(rvl)
         args = ["review", "pi:openai/gpt-6.2-sol:medium:api", "--replace"]
@@ -164,7 +176,7 @@ class RoleWriteFailureTest(unittest.TestCase):
     def unrecorded_reviewer(self):
         """open_reviewer, then a replacement whose new reviewer (sess-3) opens but whose session ID cannot be written to
         loop.yaml (FAKE_MV_FAIL='*/loop.yaml' FAKE_MV_IF='session: sess-3'), then ROUTE_FG."""
-        v = self.fx.bash(PI_PROJECT + "open_reviewer shared\n" + OUT)
+        v = self.open_reviewer("shared")
         patch, hits = replace_failing("*/loop.yaml", contains="session: sess-3")
         rc, out = self.role(v, ["review", "codex:gpt-6.2-sol:high", "--replace"], [patch])
         self.route_fg(v)

@@ -5,11 +5,11 @@ import json
 import os
 import unittest
 
-from loopfixture import Fixture, entry_point
-
+import handoffcases as handoffcases
 from handoff_runtime import HandoffError
 from handoff_runtime.commands import design
 from handoff_runtime.hosts import herdr, herdr_app, xirp
+from loopfixture import Fixture
 
 NO_HOST = {"HC_TERMINAL_ID": "", "HERDR_ENV": "", "HERDR_PANE_ID": "", "CHIRP_SESSION_ID": ""}
 
@@ -17,7 +17,7 @@ NO_HOST = {"HC_TERMINAL_ID": "", "HERDR_ENV": "", "HERDR_PANE_ID": "", "CHIRP_SE
 class AuthorTest(unittest.TestCase):
     def setUp(self):
         self.fx = Fixture()
-        self.state = self.fx.tmp + "/state"
+        self.state = str(self.fx.tmp / "state")
         os.makedirs(self.state + "/hc")
         os.makedirs(self.state + "/herdr")
 
@@ -27,7 +27,7 @@ class AuthorTest(unittest.TestCase):
     def env(self, **kw):
         e = dict(NO_HOST, FAKE_XIRP_DIR=self.state)
         e.update(kw)
-        return entry_point(self.fx.tmp, e)
+        return self.fx.entry_point(self.fx.tmp, e)
 
     def xirp_session(self, **fields):
         with open(self.state + "/session.json", "w") as f:

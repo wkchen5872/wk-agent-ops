@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from unittest import mock
 
+import handoffcases as handoffcases
 from handoff_runtime import notify
 
 FAKE_PY = '''import json, os, sys
