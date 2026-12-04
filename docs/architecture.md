@@ -161,6 +161,7 @@ branch 完成。每個 Worktree 同一時間只能有一個 active writer，跨 
 | `bash tests/run_all.sh` | Run `tests/test_*.sh` and `tests/*/test_all.py` in parallel (`TEST_JOBS`, default CPU count up to 8, and `HANDOFF_TEST_JOBS`, default 4) and print a per-file summary |
 | `python3 -I -B tests/notify/test_all.py` | Run only the offline notify suite |
 | `python3 -I -B tests/repo/test_all.py [name...]` | repo-issue / repo-pr tests: GitHub entry skills, their installation, and safe retirement of shipped guidance; the target resolver, PR publication, Issue queue and trailers. A name runs only `test_<name>.py` |
+| `python3 -I -B tests/openspec-commit/test_all.py [name...]` | `openspec-commit` and `doc-updater` script tests: skill installation, `archive-change` (real OpenSpec CLI), `select-change`, `resolve-range`. Runs sequentially; a name runs only `test_<name>.py` |
 | `bash tests/test_installed_sync.sh` | This repository's installed agent configuration and managed docs equal a fresh install from `template/common` |
 | `python3 -I -B tests/repo/test_all.py template_copies` | Blocks and scripts that `template/common` keeps in several places stay identical |
 | `bash tests/test_retired_cleanup.sh` | Installer removal of retired entries whatever their content, including legacy acceptance-case copies, and symlinks kept and reported |
