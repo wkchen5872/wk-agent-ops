@@ -70,7 +70,7 @@ def _last(text: str) -> str:
 
 def retry_next(root: str) -> str:
     # The installed hook is not on PATH, so the retry line names its full path.
-    return "原因排除後在 %s 執行：bash ~/.config/wk-workflow/handoff/handoff-route --foreground" % root
+    return "原因排除後在 %s 執行：python3 ~/.config/wk-workflow/handoff/handoff-route --foreground" % root
 
 
 def _host(loop_path: str, role: str) -> str:

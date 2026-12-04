@@ -659,6 +659,8 @@ class RouteCases(unittest.TestCase):
         self.assertEqual((self.box.mode_of(self.mode_copy), self.box.created()), ("600", "0"))
         self.assertFalse(self.box.routed(self.mode, "01-implement.yaml"))
         self.assertIn("01-implement.yaml action=reviewer:open-failed", self.log(self.mode))
+        self.assertTrue(self.box.jt(lambda n: "python3 ~/.config/wk-workflow/handoff/handoff-route --foreground" in n.get("next", "")),
+                        self.box.notes())
 
     def test_route_62(self):
         """the retry opens the reviewer and the copy is still 0600"""
