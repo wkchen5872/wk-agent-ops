@@ -6,6 +6,24 @@
 # and register handoff-route as a Stop hook for Claude Code, Codex and Antigravity. Idempotent.
 set -euo pipefail
 
+require_python() {
+  local version problem
+  if ! command -v python3 >/dev/null 2>&1; then
+    problem="the python3 command was not found"
+  elif ! version="$(python3 -c 'import sys; print("%d.%d.%d" % sys.version_info[:3])' 2>/dev/null)" ||
+       [[ ! "$version" =~ ^([0-9]+)\.([0-9]+)\.[0-9]+$ ]]; then
+    problem="could not determine the python3 version"
+  elif (( 10#${BASH_REMATCH[1]} < 3 || (10#${BASH_REMATCH[1]} == 3 && 10#${BASH_REMATCH[2]} < 9) )); then
+    problem="found python3 $version"
+  else
+    return 0
+  fi
+  printf '❌ Python 3.9 or later is required as python3 (%s)\n' "$problem" >&2
+  return 1
+}
+
+require_python
+
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$SRC/../.." && pwd)"
 BIN_DIR="$HOME/.local/bin"
