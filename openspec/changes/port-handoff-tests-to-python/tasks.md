@@ -66,13 +66,14 @@
 ## 10. 整體驗證
 
 - [x] 10.1 依 design D7 執行完整性檢查：`baseline.txt`、`coverage.md`、`T-DISC` 輸出逐筆對應。測試要求：691 列都對應到恰好一個方法、docstring 相符、結果 ok；原 unit 方法數不少於搬移前；`T-DISC` exit 0。
-- [ ] 10.2 執行完整必要檢查。測試要求：`bash tests/run_all.sh` exit 0；`openspec validate port-handoff-tests-to-python --strict` 通過。
+- [x] 10.2 執行完整必要檢查。測試要求：`bash tests/run_all.sh` exit 0；`openspec validate port-handoff-tests-to-python --strict` 通過。
 
 **驗證紀錄**（測試程式版本 `600e709`）
 
 - macOS discovery 執行 783 個方法，全部通過。對照程式逐筆驗證 691 個 Bash 基準，另計出 92 個原 unit 方法。
 - 將暫存日誌的 `test_cleanup_01` 改成 FAIL 後，對照程式以 exit 1 拒絕。
 - Debian 容器以非 root 使用者執行新入口，108 個執行單元通過，0 個失敗。
+- 本機全套驗證（`17d38e4`）的 24 個測試入口全部通過，OpenSpec strict 驗證通過。
 
 ### 重跑基準對照
 
