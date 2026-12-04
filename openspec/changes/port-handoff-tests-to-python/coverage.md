@@ -592,66 +592,66 @@
 
 | 序號 | 原描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 01 | a Pi template without billing is refused and names billing | | |
-| 02 | an unknown billing value is refused and names subscription and api | | |
-| 03 | an effort that is not a Pi thinking level is refused | | |
-| 04 | a Codex template that sets billing is refused | | |
-| 05 | a gemini harness is refused and names claude, codex, pi and agy | | |
-| 06 | a Pi model with a provider/ prefix is refused | | |
-| 07 | a listed handoff worktree of a trusted repository is trusted, from any subdirectory | | |
-| 08 | the main worktree is left to Pi | | |
-| 09 | a worktree without loop.yaml is left to Pi | | |
-| 10 | a tracked loop.yaml does not grant trust | | |
-| 11 | a loop.yaml that does not list this worktree does not grant trust | | |
-| 12 | an untrusted repository's worktree is left to Pi | | |
-| 13 | a trusted parent of the main worktree counts | | |
-| 14 | the nearest saved decision wins | | |
-| 15 | the trust check never edits trust.json | | |
-| 16 | a finish role whose billing does not match stops before any worktree or session | | |
-| 17 | two Pi roles in the implementer worktree are refused, naming both | | |
-| 18 | the refusal tells the user to give the Pi role worktree: new | | |
-| 19 | a second Pi role with worktree: new starts | | |
-| 20 | a Pi role without the installed trigger is refused | | |
-| 21 | a Pi role in an untrusted repository is refused with the /trust step | | |
-| 22 | a Pi implementer is opened through Xirp with model, provider and thinking | | |
-| 23 | the implementer worktree gets the Pi settings and stays clean | | |
-| 24 | loop.yaml records the implement template's harness, provider, model, effort and billing | | |
-| 25 | a Pi role's prompt names Pi and its template model, not handoff-author | | |
-| 26 | a branch that tracks .pi/settings.json is refused before a worktree is created | | |
-| 27 | a matching Anthropic subscription starts with the warning on stderr | | |
-| 28 | handoff-start opens nothing when the credential check fails (codex-pi-handoff-r03/F-04) | | |
-| 29 | handoff-start opens nothing when the credential answer cannot be parsed (codex-pi-handoff-r04/F-02) | | |
-| 30 | a refused second start writes no Pi settings or exclude rule (codex-pi-handoff-r04/F-01) | | |
-| 31 | a Pi override without billing shows the expected form | | |
-| 32 | a Pi override is recorded in loop.yaml and roles.yaml is unchanged | | |
-| 33 | a Pi override renames the session and keeps a prompt that starts with no skill call | | |
-| 34 | a Codex override replaces a Pi template without its provider and billing | | |
-| 35 | a Pi override is verified like a template | | |
-| 36 | a Pi model its provider does not list fails the role check, naming role, provider and model | | |
-| 37 | a ready Pi role passes with its verified model and Pi version | | |
-| 38 | a record written in Pi carries the session's agent identity | | |
-| 39 | a failed credential check writes billing unknown and still writes the record | | |
-| 40 | a failing credential check writes billing unknown even when it prints ready (codex-pi-handoff-r03/F-04) | | |
-| 41 | an unparsable credential answer writes billing unknown (codex-pi-handoff-r04/F-02) | | |
-| 42 | a record written outside Pi has no agent section | | |
-| 43 | handoff-write takes no agent arguments | | |
-| 44 | a record on another provider stops with one notice and is processed | | |
-| 45 | a record on another model stops with one notice naming the model | | |
-| 46 | a record at another effort stops with one notice naming the effort | | |
-| 47 | a record with another billing stops with one notice naming the billing | | |
-| 48 | a Pi role's record without an agent section stops with one notice | | |
-| 49 | a record with an unknown value stops with one notice showing unknown | | |
-| 50 | a record without a Pi session ID stops with one notice (codex-pi-handoff-r03/F-03) | | |
-| 51 | a matching Pi record is routed as usual | | |
-| 52 | the notice shows Pi's provider, model, effort and subscription from the record | | |
-| 53 | an API record is labelled API | | |
-| 54 | the mismatch notice shows unknown billing | | |
-| 55 | a manual foreground retry still shows the Pi agent from the record | | |
-| 56 | the notifier's dry run titles a Pi handoff with provider and billing | | |
-| 57 | a Pi reviewer whose billing no longer matches is not opened, one notice names it, and the record waits | | |
-| 58 | after the fix the hook opens the Pi reviewer with its settings and sends no second attention | | |
-| 59 | a review worktree with other Pi settings is not opened and the file is kept | | |
-| 60 | handoff-finish refuses a Pi finish role that fails verification | | |
+| 01 | a Pi template without billing is refused and names billing | test_pi_cases.PiCases.test_pi_001 |  |
+| 02 | an unknown billing value is refused and names subscription and api | test_pi_cases.PiCases.test_pi_002 |  |
+| 03 | an effort that is not a Pi thinking level is refused | test_pi_cases.PiCases.test_pi_003 |  |
+| 04 | a Codex template that sets billing is refused | test_pi_cases.PiCases.test_pi_004 |  |
+| 05 | a gemini harness is refused and names claude, codex, pi and agy | test_pi_cases.PiCases.test_pi_005 |  |
+| 06 | a Pi model with a provider/ prefix is refused | test_pi_cases.PiCases.test_pi_006 |  |
+| 07 | a listed handoff worktree of a trusted repository is trusted, from any subdirectory | test_pi_cases.PiCases.test_pi_007 | `jq --arg d ... '. + {($d): true}'` → `Fixture.pi_home` 以目錄為鍵產生 trust JSON，12、13 與後續專案共用同一轉換 |
+| 08 | the main worktree is left to Pi | test_pi_cases.PiCases.test_pi_008 |  |
+| 09 | a worktree without loop.yaml is left to Pi | test_pi_cases.PiCases.test_pi_009 |  |
+| 10 | a tracked loop.yaml does not grant trust | test_pi_cases.PiCases.test_pi_010 |  |
+| 11 | a loop.yaml that does not list this worktree does not grant trust | test_pi_cases.PiCases.test_pi_011 |  |
+| 12 | an untrusted repository's worktree is left to Pi | test_pi_cases.PiCases.test_pi_012 |  |
+| 13 | a trusted parent of the main worktree counts | test_pi_cases.PiCases.test_pi_013 |  |
+| 14 | the nearest saved decision wins | test_pi_cases.PiCases.test_pi_014 | trust.json 的祖先 true、最近目錄 false 由 JSON 序列化保留 |
+| 15 | the trust check never edits trust.json | test_pi_cases.PiCases.test_pi_015 |  |
+| 16 | a finish role whose billing does not match stops before any worktree or session | test_pi_cases.PiCases.test_pi_016 |  |
+| 17 | two Pi roles in the implementer worktree are refused, naming both | test_pi_cases.PiCases.test_pi_017 |  |
+| 18 | the refusal tells the user to give the Pi role worktree: new | test_pi_cases.PiCases.test_pi_018 |  |
+| 19 | a second Pi role with worktree: new starts | test_pi_cases.PiCases.test_pi_019 |  |
+| 20 | a Pi role without the installed trigger is refused | test_pi_cases.PiCases.test_pi_020 |  |
+| 21 | a Pi role in an untrusted repository is refused with the /trust step | test_pi_cases.PiCases.test_pi_021 |  |
+| 22 | a Pi implementer is opened through Xirp with model, provider and thinking | test_pi_cases.PiCases.test_pi_022 | `jq -e .agent.agentName=="pi" and .agent.options=={...}` → JSON 欄位與預期完整 options 字典相等 |
+| 23 | the implementer worktree gets the Pi settings and stays clean | test_pi_cases.PiCases.test_pi_023 | `jq -c .` → `jq_c(json.loads(...))`，保留緊湊 JSON 的鍵序 |
+| 24 | loop.yaml records the implement template's harness, provider, model, effort and billing | test_pi_cases.PiCases.test_pi_024 |  |
+| 25 | a Pi role's prompt names Pi and its template model, not handoff-author | test_pi_cases.PiCases.test_pi_025 | `jq -r .goal` → 讀取 create JSON 的 goal，保留固定文字與 ERE 排除 |
+| 26 | a branch that tracks .pi/settings.json is refused before a worktree is created | test_pi_cases.PiCases.test_pi_026 |  |
+| 27 | a matching Anthropic subscription starts with the warning on stderr | test_pi_cases.PiCases.test_pi_027 |  |
+| 28 | handoff-start opens nothing when the credential check fails (codex-pi-handoff-r03/F-04) | test_pi_cases.PiCases.test_pi_028 |  |
+| 29 | handoff-start opens nothing when the credential answer cannot be parsed (codex-pi-handoff-r04/F-02) | test_pi_cases.PiCases.test_pi_029 |  |
+| 30 | a refused second start writes no Pi settings or exclude rule (codex-pi-handoff-r04/F-01) | test_pi_cases.PiCases.test_pi_030 |  |
+| 31 | a Pi override without billing shows the expected form | test_pi_cases.PiCases.test_pi_031 |  |
+| 32 | a Pi override is recorded in loop.yaml and roles.yaml is unchanged | test_pi_cases.PiCases.test_pi_032 |  |
+| 33 | a Pi override renames the session and keeps a prompt that starts with no skill call | test_pi_cases.PiCases.test_pi_033 |  |
+| 34 | a Codex override replaces a Pi template without its provider and billing | test_pi_cases.PiCases.test_pi_034 | `jq -e .agent.agentName=="codex" and (.agent.options\|has("provider")\|not)` → agentName 相等且 options 無 provider 鍵 |
+| 35 | a Pi override is verified like a template | test_pi_cases.PiCases.test_pi_035 |  |
+| 36 | a Pi model its provider does not list fails the role check, naming role, provider and model | test_pi_cases.PiCases.test_pi_036 |  |
+| 37 | a ready Pi role passes with its verified model and Pi version | test_pi_cases.PiCases.test_pi_037 |  |
+| 38 | a record written in Pi carries the session's agent identity | test_pi_cases.PiCases.test_pi_038 |  |
+| 39 | a failed credential check writes billing unknown and still writes the record | test_pi_cases.PiCases.test_pi_039 |  |
+| 40 | a failing credential check writes billing unknown even when it prints ready (codex-pi-handoff-r03/F-04) | test_pi_cases.PiCases.test_pi_040 |  |
+| 41 | an unparsable credential answer writes billing unknown (codex-pi-handoff-r04/F-02) | test_pi_cases.PiCases.test_pi_041 |  |
+| 42 | a record written outside Pi has no agent section | test_pi_cases.PiCases.test_pi_042 |  |
+| 43 | handoff-write takes no agent arguments | test_pi_cases.PiCases.test_pi_043 |  |
+| 44 | a record on another provider stops with one notice and is processed | test_pi_cases.PiCases.test_pi_044 | `jt --arg p ... '.detail\|contains($p)'` → 對最後一則 JSON 的 detail 做字面子字串比對。同一轉換適用 45–50 |
+| 45 | a record on another model stops with one notice naming the model | test_pi_cases.PiCases.test_pi_045 |  |
+| 46 | a record at another effort stops with one notice naming the effort | test_pi_cases.PiCases.test_pi_046 |  |
+| 47 | a record with another billing stops with one notice naming the billing | test_pi_cases.PiCases.test_pi_047 |  |
+| 48 | a Pi role's record without an agent section stops with one notice | test_pi_cases.PiCases.test_pi_048 |  |
+| 49 | a record with an unknown value stops with one notice showing unknown | test_pi_cases.PiCases.test_pi_049 |  |
+| 50 | a record without a Pi session ID stops with one notice (codex-pi-handoff-r03/F-03) | test_pi_cases.PiCases.test_pi_050 |  |
+| 51 | a matching Pi record is routed as usual | test_pi_cases.PiCases.test_pi_051 | `kinds` 的 `jq -r .kind` → `Sandbox.kinds` 依 JSONL 通知順序連接 kind，後續同 |
+| 52 | the notice shows Pi's provider, model, effort and subscription from the record | test_pi_cases.PiCases.test_pi_052 | `jl \| tail -1 \| jq -r .agent` → 最後一則 JSON 的 agent 原字串。同一轉換適用 53–55 |
+| 53 | an API record is labelled API | test_pi_cases.PiCases.test_pi_053 |  |
+| 54 | the mismatch notice shows unknown billing | test_pi_cases.PiCases.test_pi_054 |  |
+| 55 | a manual foreground retry still shows the Pi agent from the record | test_pi_cases.PiCases.test_pi_055 |  |
+| 56 | the notifier's dry run titles a Pi handoff with provider and billing | test_pi_cases.PiCases.test_pi_056 |  |
+| 57 | a Pi reviewer whose billing no longer matches is not opened, one notice names it, and the record waits | test_pi_cases.PiCases.test_pi_057 | `jt '.detail\|test("billing")'` → 最後一則通知的 detail 透過 `grep` 比對相同正規式 |
+| 58 | after the fix the hook opens the Pi reviewer with its settings and sends no second attention | test_pi_cases.PiCases.test_pi_058 | `jq -e .agent.agentName=="pi" and .agent.options.provider=="openai-codex"` 與 `jq -r .defaultProvider` → JSON 欄位逐項比對 |
+| 59 | a review worktree with other Pi settings is not opened and the file is kept | test_pi_cases.PiCases.test_pi_059 |  |
+| 60 | handoff-finish refuses a Pi finish role that fails verification | test_pi_cases.PiCases.test_pi_060 |  |
 | 61 | handoff-finish refuses a passing Pi review that differs from its template | | |
 | 62 | handoff-finish accepts a matching passing Pi review | | |
 | 63 | a finish retry ignores a passing Pi review that differs from its template | | |
@@ -792,5 +792,6 @@
 | hookinstall | 移除暫存安裝的 handoff-start 執行位元 | test_hookinstall_01 |
 | herdr | PATH 前置暫存 herdr 副本並將版本由 0.9.5 改為 0.0.1 | test_herdr_01 |
 | happ | PATH 前置暫存 hc 副本並將版本由 0.1.21 改為 0.0.1 | test_happ_01 |
+| pi 前半 | 在暫存 create-1.json 將 agent.options.thinking 改為 off | test_pi_022 |
 
 `HANDOFF_TEST_JOBS=8 python3 -I -B tests/handoff/test_all.py start` 連跑 3 次，均通過。設計列出的 reused reviewer 第 1 輪訊息案例三次均未重現失敗。
