@@ -19,10 +19,10 @@
 
 ## 2. 四個區段
 
-- [ ] 2.1 `test_branch.py`（opsx-branch 與 4 個 hook 輸入格式），依 design D4 不讀全域與系統 git 設定。測試要求：該區段每個基準案例有一個方法、docstring 為原描述；`T-ONE branch` 通過；做一次因果檢查；`coverage.md` 填好對應列。
-- [ ] 2.2 `test_installer.py`（含 `|| true` 的寬鬆判斷與 l.233 的三種空值）。測試要求：同 2.1。
-- [ ] 2.3 `test_retire.py`（fixture 沿用 `tests/fixtures/workflow-legacy/`）。測試要求：同 2.1。
-- [ ] 2.4 `test_completion.py`（`zsh -fc`）。測試要求：同 2.1。
+- [x] 2.1 `test_branch.py`（opsx-branch 與 4 個 hook 輸入格式），依 design D4 不讀全域與系統 git 設定。測試要求：該區段每個基準案例有一個方法、docstring 為原描述；`T-ONE branch` 通過；做一次因果檢查；`coverage.md` 填好對應列。
+- [x] 2.2 `test_installer.py`（含 `|| true` 的寬鬆判斷與 l.233 的三種空值）。測試要求：同 2.1。
+- [x] 2.3 `test_retire.py`（fixture 沿用 `tests/fixtures/workflow-legacy/`）。測試要求：同 2.1。
+- [x] 2.4 `test_completion.py`（`zsh -fc`）。測試要求：同 2.1。
 
 ## 3. 移除 Bash 測試與更新文件
 
