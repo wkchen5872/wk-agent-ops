@@ -33,7 +33,7 @@
 
 ## 5. work_items（55）
 
-- [ ] 5.1 含 `wi_view` 的忽略區塊處理、`GIT_CONFIG_GLOBAL` 隔離與 harness hygiene（D2）。測試要求：同 2.1。
+- [x] 5.1 含 `wi_view` 的忽略區塊處理、`GIT_CONFIG_GLOBAL` 隔離與 harness hygiene（D2）。測試要求：同 2.1。
 
 ## 6. retired_cleanup（106）與移除
 

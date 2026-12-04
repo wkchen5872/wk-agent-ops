@@ -22,6 +22,7 @@
 | `test_change_impl_review.py` | `scripts/skills/install.sh` l.807：'calls change-review' -> 'invokes change-review' | `test_006`, `test_007`, `test_008`, `test_019` |
 | `test_mutation_skills.py` | `scripts/skills/install.sh` l.746：刪除 `--yes`（`--agent codex` → `codexx` 試過，`grep -F` 子字串比對仍符合，照原樣不算有效） | `test_008`, `test_019` |
 | `test_agents_dir.py` | `scripts/skills/install.sh` l.274：'$link is a symlink.' -> '$link is a link.' | `test_027`–`test_033` |
+| `test_work_items.py` | `scripts/skills/install.sh`：'protection is NOT in effect' -> 'protection is NOT active' | `test_018`, `test_019`, `test_044`, `test_050` |
 
 <!-- rows -->
 
@@ -329,58 +330,58 @@
 
 | # | 完整描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 1 | first install creates work-items/AGENTS.md byte-identical |  |  |
-| 2 | re-install overwrites a locally edited managed file |  |  |
-| 3 | managed docs still delivered |  |  |
-| 4 | seed docs still delivered |  |  |
-| 5 | existing AGENTS.md untouched |  |  |
-| 6 | existing CLAUDE.md untouched |  |  |
-| 7 | existing record content untouched |  |  |
-| 8 | no file added or removed inside WI-*/ |  |  |
-| 9 | rule appended once to an existing .gitignore |  |  |
-| 10 | pre-existing lines preserved in order |  |  |
-| 11 | exactly one rule line after two runs |  |  |
-| 12 | existing versioned equivalent rule is not duplicated |  |  |
-| 13 | missing .gitignore is created with the rule |  |  |
-| 14 | untracked record resolves as ignored |  |  |
-| 15 | convention file stays trackable |  |  |
-| 16 | git add -A stages no record |  |  |
-| 17 | parent-level rule reported |  |  |
-| 18 | parent-level case does not claim protection |  |  |
-| 19 | negation reported with path and responsible rule |  |  |
-| 20 | negation case appends no duplicate rule |  |  |
-| 21 | tracked record reported |  |  |
-| 22 | installer leaves the Git index unmodified |  |  |
-| 23 | info/exclude effect still gets the versioned rule |  |  |
-| 24 | repository-local exclude file not edited |  |  |
-| 25 | personal excludesFile effect still gets the versioned rule |  |  |
-| 26 | personal Git configuration not changed |  |  |
-| 27 | versioned rule alone supplies the effect |  |  |
-| 28 | versioned rule alone keeps records out of staging |  |  |
-| 29 | rules entry reaches .claude/rules and the .agents/rules mirror |  |  |
-| 30 | every protocol reference ships into the target |  |  |
-| 31 | install leaves a target CLAUDE.md byte-identical |  |  |
-| 32 | complete chain is confirmed |  |  |
-| 33 | broken first link reported |  |  |
-| 34 | report names the examined file |  |  |
-| 35 | report states the pointer section to add |  |  |
-| 36 | project AGENTS.md left byte-identical |  |  |
-| 37 | broken chain is not reported as confirmed |  |  |
-| 38 | provider rules installed yet chain still reported broken |  |  |
-| 39 | override file is the one examined |  |  |
-| 40 | override case reported broken |  |  |
-| 41 | no project-owned instruction file modified |  |  |
-| 42 | undeterminable root instruction reported unverified |  |  |
-| 43 | per-record exception reported with the concrete path |  |  |
-| 44 | per-record exception does not claim protection |  |  |
-| 45 | report names the rule source and line |  |  |
-| 46 | user exception is not rewritten |  |  |
-| 47 | staging of the exempt record is a reported gap, not a silent pass |  |  |
-| 48 | per-file exception reported (top-level file) |  |  |
-| 49 | per-file exception reported (nested file) |  |  |
-| 50 | per-file exception does not claim protection |  |  |
-| 51 | report names the file-specific rule that wins |  |  |
-| 52 | per-file exception is not rewritten |  |  |
-| 53 | subtree-equivalent versioned rule is not duplicated |  |  |
-| 54 | subtree-equivalent rule counts as protection in effect |  |  |
-| 55 | targets are created under the single cleanup root |  |  |
+| 1 | first install creates work-items/AGENTS.md byte-identical | WorkItemsTests.test_001 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 2 | re-install overwrites a locally edited managed file | WorkItemsTests.test_002 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 3 | managed docs still delivered | WorkItemsTests.test_003 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 4 | seed docs still delivered | WorkItemsTests.test_004 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 5 | existing AGENTS.md untouched | WorkItemsTests.test_005 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 6 | existing CLAUDE.md untouched | WorkItemsTests.test_006 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 7 | existing record content untouched | WorkItemsTests.test_007 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 8 | no file added or removed inside WI-*/ | WorkItemsTests.test_008 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 9 | rule appended once to an existing .gitignore | WorkItemsTests.test_009 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 10 | pre-existing lines preserved in order | WorkItemsTests.test_010 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 11 | exactly one rule line after two runs | WorkItemsTests.test_011 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 12 | existing versioned equivalent rule is not duplicated | WorkItemsTests.test_012 | 同一類別依序執行；target 以 `new_target(user=True)` 建立；`wi_view`（兩段 awk）改 Python：去掉 handoff 忽略區塊的兩行與結尾空行 |
+| 13 | missing .gitignore is created with the rule | WorkItemsTests.test_013 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 14 | untracked record resolves as ignored | WorkItemsTests.test_014 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 15 | convention file stays trackable | WorkItemsTests.test_015 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 16 | git add -A stages no record | WorkItemsTests.test_016 | 同一類別依序執行；target 以 `new_target(user=True)` 建立；`git diff --cached --name-only \\| grep -q` 改逐行 `re.search` |
+| 17 | parent-level rule reported | WorkItemsTests.test_017 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 18 | parent-level case does not claim protection | WorkItemsTests.test_018 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 19 | negation reported with path and responsible rule | WorkItemsTests.test_019 | 同一類別依序執行；target 以 `new_target(user=True)` 建立；`grep -qE` 改 `re.search` |
+| 20 | negation case appends no duplicate rule | WorkItemsTests.test_020 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 21 | tracked record reported | WorkItemsTests.test_021 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 22 | installer leaves the Git index unmodified | WorkItemsTests.test_022 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 23 | info/exclude effect still gets the versioned rule | WorkItemsTests.test_023 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 24 | repository-local exclude file not edited | WorkItemsTests.test_024 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 25 | personal excludesFile effect still gets the versioned rule | WorkItemsTests.test_025 | 同一類別依序執行；target 以 `new_target(user=True)` 建立；`GIT_CONFIG_GLOBAL` 指向本案例的設定檔，照原樣隔離 |
+| 26 | personal Git configuration not changed | WorkItemsTests.test_026 | 同一類別依序執行；target 以 `new_target(user=True)` 建立；`GIT_CONFIG_GLOBAL` 指向本案例的設定檔，照原樣隔離 |
+| 27 | versioned rule alone supplies the effect | WorkItemsTests.test_027 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 28 | versioned rule alone keeps records out of staging | WorkItemsTests.test_028 | 同一類別依序執行；target 以 `new_target(user=True)` 建立；`git diff --cached --name-only \\| grep -q` 改逐行 `re.search` |
+| 29 | rules entry reaches .claude/rules and the .agents/rules mirror | WorkItemsTests.test_029 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 30 | every protocol reference ships into the target | WorkItemsTests.test_030 | 同一類別依序執行；target 以 `new_target(user=True)` 建立；邊界案例保留（protocol 提到的文件是否送達）；`grep -oE` 改逐行 `re.finditer` |
+| 31 | install leaves a target CLAUDE.md byte-identical | WorkItemsTests.test_031 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 32 | complete chain is confirmed | WorkItemsTests.test_032 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 33 | broken first link reported | WorkItemsTests.test_033 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 34 | report names the examined file | WorkItemsTests.test_034 | 同一類別依序執行；target 以 `new_target(user=True)` 建立；BRE `grep -q `AGENTS.md`` 改 `re.search`（`.` 仍為任意字元） |
+| 35 | report states the pointer section to add | WorkItemsTests.test_035 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 36 | project AGENTS.md left byte-identical | WorkItemsTests.test_036 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 37 | broken chain is not reported as confirmed | WorkItemsTests.test_037 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 38 | provider rules installed yet chain still reported broken | WorkItemsTests.test_038 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 39 | override file is the one examined | WorkItemsTests.test_039 | 同一類別依序執行；target 以 `new_target(user=True)` 建立；BRE `grep -q `AGENTS.override.md`` 改 `re.search`（`.` 仍為任意字元） |
+| 40 | override case reported broken | WorkItemsTests.test_040 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 41 | no project-owned instruction file modified | WorkItemsTests.test_041 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 42 | undeterminable root instruction reported unverified | WorkItemsTests.test_042 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 43 | per-record exception reported with the concrete path | WorkItemsTests.test_043 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 44 | per-record exception does not claim protection | WorkItemsTests.test_044 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 45 | report names the rule source and line | WorkItemsTests.test_045 | 同一類別依序執行；target 以 `new_target(user=True)` 建立；`grep -qE` 改 `re.search` |
+| 46 | user exception is not rewritten | WorkItemsTests.test_046 | 同一類別依序執行；target 以 `new_target(user=True)` 建立；`wi_view`（兩段 awk）改 Python：去掉 handoff 忽略區塊的兩行與結尾空行 |
+| 47 | staging of the exempt record is a reported gap, not a silent pass | WorkItemsTests.test_047 | 同一類別依序執行；target 以 `new_target(user=True)` 建立；`git diff --cached --name-only \\| grep -q` 改逐行 `re.search` |
+| 48 | per-file exception reported (top-level file) | WorkItemsTests.test_048 | 同一類別依序執行；target 以 `new_target(user=True)` 建立；BRE `grep -q `context.md`` 改 `re.search`（`.` 仍為任意字元） |
+| 49 | per-file exception reported (nested file) | WorkItemsTests.test_049 | 同一類別依序執行；target 以 `new_target(user=True)` 建立；BRE `grep -q `agents/note.md`` 改 `re.search`（`.` 仍為任意字元） |
+| 50 | per-file exception does not claim protection | WorkItemsTests.test_050 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 51 | report names the file-specific rule that wins | WorkItemsTests.test_051 | 同一類別依序執行；target 以 `new_target(user=True)` 建立；`grep -qE` 改 `re.search` |
+| 52 | per-file exception is not rewritten | WorkItemsTests.test_052 | 同一類別依序執行；target 以 `new_target(user=True)` 建立；`wi_view`（兩段 awk）改 Python：去掉 handoff 忽略區塊的兩行與結尾空行 |
+| 53 | subtree-equivalent versioned rule is not duplicated | WorkItemsTests.test_053 | 同一類別依序執行；target 以 `new_target(user=True)` 建立；`wi_view`（兩段 awk）改 Python：去掉 handoff 忽略區塊的兩行與結尾空行 |
+| 54 | subtree-equivalent rule counts as protection in effect | WorkItemsTests.test_054 | 同一類別依序執行；target 以 `new_target(user=True)` 建立 |
+| 55 | targets are created under the single cleanup root | WorkItemsTests.test_055 | 同一類別依序執行；target 以 `new_target(user=True)` 建立；依 D2 改為檢查本類別建立的所有 target 都在 Sandbox 根目錄下 |
