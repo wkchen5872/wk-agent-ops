@@ -11,7 +11,7 @@ import unittest
 
 from test_no_jq import INSTALL_INPUT, path_environments
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2] / "scripts" / "notify"
 # Stands in for the previous Bash hook: it runs only while the lib/ it sources is beside it.
 PREVIOUS_HOOK = '#!/usr/bin/env bash\nsource "$(dirname "$0")/../lib/config.sh"\ncat >/dev/null\necho "previous hook: $*"\n'
 SETUP = ROOT / "telegram/setup.py"

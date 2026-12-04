@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "notify"))
 
 from notify_runtime import hosts, jsonfile
 
@@ -24,7 +24,7 @@ class HostsFixture(unittest.TestCase):
         self.use_patch(patch.dict(os.environ, {
             "HOME": str(self.home),
             "PI_CODING_AGENT_DIR": str(self.home / ".pi/agent"),
-            "NOTIFY_SOURCE_ROOT": str(Path(__file__).resolve().parents[1]),
+            "NOTIFY_SOURCE_ROOT": str(Path(__file__).resolve().parents[2] / "scripts" / "notify"),
         }))
         self.use_patch(patch("notify_runtime.hosts._backup_run", None))
         self.stdout, self.stderr = StringIO(), StringIO()

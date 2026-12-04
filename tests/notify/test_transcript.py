@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "notify"))
 from notify_runtime import transcript  # noqa: E402
 
 

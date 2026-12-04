@@ -54,8 +54,8 @@ scripts/notify/
 ├── codex/             # wait.py（檢查器入口）, requirements.txt
 ├── pi/                # ai-notify.ts（Pi 全域 Extension 原始碼）
 ├── telegram/          # setup.py, hook.py（hook 入口）, events.tsv, templates/*.md
-├── tests/             # Python 測試套件（由 tests/test_notify.sh 執行）
 └── README.md          # 維護者 Provider 擴充指南
+tests/notify/           # Python 離線測試套件，入口為 test_all.py
 
 # 本機部署狀態（由 setup.py install / update 建立）
 ~/.config/ai-notify/

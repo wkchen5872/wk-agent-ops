@@ -80,7 +80,7 @@ wk-agent-ops/
 │   │   └── openspec-branch-creator/  ← PostToolUse hook: auto-creates feature branches
 │   └── notify/telegram/       ← Telegram notification hook setup
 │
-├── tests/                     ← Offline test suites (16 handoff sections) and Skill acceptance cases for manual drill runs
+├── tests/                     ← Offline suites (notify in notify/, 16 handoff sections) and Skill acceptance cases
 │
 ├── openspec/
 │   ├── specs/                 ← Canonical requirements (source of truth for behaviour)
@@ -158,7 +158,8 @@ branch 完成。每個 Worktree 同一時間只能有一個 active writer，跨 
 | `diff template/common/.codex/agents/... .codex/agents/...` | Confirm Codex custom agents match their templates |
 | `diff template/common/docs/agent-protocol.md docs/agent-protocol.md` | Confirm managed policy matches source |
 | `diff template/common/work-items/AGENTS.md work-items/AGENTS.md` | Confirm the managed Work Item convention matches its source |
-| `bash tests/run_all.sh` | Run every `tests/test_*.sh` in parallel (`TEST_JOBS`, default CPU count up to 8; `HANDOFF_TEST_JOBS` defaults to 4 here) and print a per-file summary |
+| `bash tests/run_all.sh` | Run `tests/test_*.sh` and `tests/*/test_all.py` in parallel (`TEST_JOBS`, default CPU count up to 8, and `HANDOFF_TEST_JOBS`, default 4) and print a per-file summary |
+| `python3 -I -B tests/notify/test_all.py` | Run only the offline notify suite |
 | `bash tests/test_repo_handoff.sh` | GitHub entry skills, their installation, and safe retirement of shipped guidance |
 | `bash tests/test_installed_sync.sh` | This repository's installed agent configuration and managed docs equal a fresh install from `template/common` |
 | `bash tests/test_template_copies.sh` | Blocks and scripts that `template/common` keeps in several places stay identical |

@@ -10,7 +10,7 @@ import unittest
 import hookimpl
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2] / "scripts" / "notify"
 HOOK = hookimpl.source_hook()
 SETUP = ROOT / "telegram/setup.py"
 

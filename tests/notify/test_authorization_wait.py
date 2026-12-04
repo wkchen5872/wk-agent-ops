@@ -22,7 +22,7 @@ import unittest
 
 import hookimpl
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2] / "scripts" / "notify"
 SESSION = "abcdef12-3456-7890-abcd-ef1234567890"
 CONFIRMED = "Waiting for Your Approval"
 UNCONFIRMED = "may be waiting for approval, but this could not be confirmed"

@@ -8,7 +8,7 @@ import textwrap
 import unittest
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2] / "scripts" / "notify"
 sys.path.insert(0, str(ROOT))
 from notify_runtime import hook  # noqa: E402
 

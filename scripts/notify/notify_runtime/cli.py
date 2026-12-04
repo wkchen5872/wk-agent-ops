@@ -14,7 +14,7 @@ from .config import Config, normalize_level
 SETUP = "python3 scripts/notify/telegram/setup.py"
 UPDATE_KEYS = "token|chat_id|types|notify_level|fix-hooks|copilot-hooks|status"
 USAGE = f"Usage: {SETUP} {{install|update [{UPDATE_KEYS}]|uninstall}}"
-TESTS = Path(__file__).resolve().parents[1] / "tests"
+TESTS = Path(__file__).resolve().parents[3] / "tests" / "notify"
 
 
 def step(number: int, title: str) -> None:

@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Run every tests/test_*.sh in parallel, TEST_JOBS at a time (default: CPU count, at most 8; 1 runs them one by one).
-# Prints each file's output in name order, then one line per file with its time and result; exits 1 if any failed.
+# Run tests/test_*.sh and tests/*/test_all.py in parallel, TEST_JOBS at a time (default: CPU count, at most 8).
+# Prints each file's output, then one line per file with its time and result. Exits 1 if any failed.
 # Usage: bash tests/run_all.sh
 set -u
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Slowest first (measured 2026-12-03), so the longest file never waits for a free slot; the rest follow by name.
-SLOW=(test_notify.sh test_agent_handoff.sh test_repo_handoff.sh test_repo_resolver.sh test_change_impl_review.sh test_work_items.sh)
+SLOW=(notify/test_all.py test_agent_handoff.sh test_repo_handoff.sh test_repo_resolver.sh test_change_impl_review.sh test_work_items.sh)
 
 files=(); launch=()
-for f in "$DIR"/test_*.sh; do [[ -e "$f" ]] && files+=("$(basename "$f")"); done
-(( ${#files[@]} )) || { printf 'run_all: no test_*.sh in %s\n' "$DIR" >&2; exit 2; }
-for s in "${SLOW[@]}"; do [[ -e "$DIR/$s" ]] && launch+=("$s"); done
+for f in "$DIR"/test_*.sh "$DIR"/*/test_all.py; do [[ -f "$f" ]] && files+=("${f#"$DIR"/}"); done
+(( ${#files[@]} )) || { printf 'run_all: no test_*.sh or */test_all.py in %s\n' "$DIR" >&2; exit 2; }
+for s in "${SLOW[@]}"; do [[ -f "$DIR/$s" ]] && launch+=("$s"); done
 for f in "${files[@]}"; do [[ " ${SLOW[*]} " == *" $f "* ]] || launch+=("$f"); done
 
 jobs="${TEST_JOBS:-}"
@@ -22,13 +22,22 @@ logs="$(mktemp -d "${TMPDIR:-/tmp}/wk-run-all.XXXXXX")"; trap 'rm -rf "$logs"' E
 
 start=$SECONDS
 # The file name is the last argument, so the paths are passed as they are (no {} substitution).
-printf '%s\n' "${launch[@]}" | xargs -n 1 -P "$jobs" bash -c \
-  's=$SECONDS; bash "$1/$3" > "$2/$3.log" 2>&1; echo "$? $((SECONDS - s))" > "$2/$3.rc"' _ "$DIR" "$logs"
+printf '%s\0' "${launch[@]}" | xargs -0 -n 1 -P "$jobs" bash -c '
+  s=$SECONDS
+  log="$2/${3//\//_}"
+  if [[ "$3" == *.py ]]; then
+    python3 -I -B "$1/$3"
+  else
+    bash "$1/$3"
+  fi > "$log.log" 2>&1
+  echo "$? $((SECONDS - s))" > "$log.rc"
+' _ "$DIR" "$logs"
 
 fail=0; summary=""
 for f in "${files[@]}"; do
-  printf '=== %s\n' "$f"; cat "$logs/$f.log" 2>/dev/null
-  read -r rc secs < "$logs/$f.rc" 2>/dev/null || { rc=missing; secs=?; }
+  log="$logs/${f//\//_}"
+  printf '=== %s\n' "$f"; cat "$log.log" 2>/dev/null
+  read -r rc secs < "$log.rc" 2>/dev/null || { rc=missing; secs=?; }
   if [[ "$rc" == 0 ]]; then summary+="$(printf '  ok   %4ss  %s' "$secs" "$f")"$'\n'
   else summary+="$(printf '  FAIL %4ss  %s (exit %s)' "$secs" "$f" "$rc")"$'\n'; fail=1; fi
 done

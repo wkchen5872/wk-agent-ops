@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-SETUP = Path(__file__).resolve().parents[1] / "telegram/setup.py"
+SETUP = Path(__file__).resolve().parents[2] / "scripts" / "notify" / "telegram/setup.py"
 HOST_STEPS = ("Claude Code", "Gemini (legacy cleanup)", "Codex",
               "Antigravity completion", "Antigravity approval", "Pi", "Copilot CLI")
 INDEPENDENT_STEPS = (*HOST_STEPS, "remaining hosts", "Antigravity state", "Codex runtime")

@@ -16,7 +16,7 @@ import unittest
 
 import hookimpl
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2] / "scripts" / "notify"
 SETUP = ROOT / "telegram/setup.py"
 ENV = {key: value for key, value in os.environ.items()
        if not key.startswith(("TELEGRAM_", "NOTIFY_", "CLAUDE_", "GITHUB_COPILOT_", "GEMINI_", "CODEX_", "PI_"))

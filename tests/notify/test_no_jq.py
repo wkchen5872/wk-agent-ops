@@ -15,7 +15,7 @@ import unittest
 import hookimpl
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2] / "scripts" / "notify"
 SETUP = ROOT / "telegram/setup.py"
 INSTALL_INPUT = "fixture-token\n\nall\ny\n"
 

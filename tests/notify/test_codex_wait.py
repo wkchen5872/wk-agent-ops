@@ -14,7 +14,7 @@ import importlib.util
 
 import hookimpl
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2] / "scripts" / "notify"
 SESSION = "12345678-abcd-abcd-abcd-123456789abc"
 TURN = "87654321-abcd-abcd-abcd-123456789abc"
 # The checker and the fake daemon both speak websocket-client, which deploy installs in the checker's own

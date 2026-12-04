@@ -156,11 +156,11 @@ python3 scripts/notify/telegram/setup.py update copilot-hooks # 補充註冊專�
 
 ### 執行測試
 
-從 repo 根目錄執行。完整離線套件與 `setup.py update` 選單第 7 項都執行 `scripts/notify/tests/` 的 Python 測試。其中 `test_jsonfile.py` 需要 jq，Pi Extension 測試需要支援 TypeScript type stripping 的 Node（沒有時標為 skip），詳見 [維護者指南](../../scripts/notify/README.md#測試你的-hook)。
+從 repo 根目錄執行以下指令。也可從 `setup.py update` 選單第 7 項執行同一套 `tests/notify/` 測試。其中 `test_jsonfile.py` 需要 jq，Pi Extension 測試需要支援 TypeScript type stripping 的 Node（沒有時標為 skip），詳見 [維護者指南](../../scripts/notify/README.md#測試你的-hook)。
 
 ```bash
 # 完整離線套件（不連線 Telegram）
-bash tests/test_notify.sh
+python3 -I -B tests/notify/test_all.py
 
 # 使用暫存 HOME，僅印出 Task Complete 範本
 (

@@ -17,7 +17,7 @@ import sys
 import tempfile
 import unittest
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2] / "scripts" / "notify"
 SCRIPT_DIR = ROOT / "telegram"
 HOOK = SCRIPT_DIR / "hook.py"
 ENV = {key: value for key, value in os.environ.items()

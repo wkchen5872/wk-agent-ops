@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-SETUP = Path(__file__).resolve().parents[1] / "telegram" / "setup.py"
+SETUP = Path(__file__).resolve().parents[2] / "scripts" / "notify" / "telegram" / "setup.py"
 
 
 class SetupEntryTest(unittest.TestCase):

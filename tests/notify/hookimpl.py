@@ -10,7 +10,7 @@ from pathlib import Path
 import shutil
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2] / "scripts" / "notify"
 IMPL = os.environ.get("NOTIFY_HOOK_IMPL") or "python"
 if IMPL != "python":
     raise SystemExit(f"NOTIFY_HOOK_IMPL must be python, not {IMPL!r}")
