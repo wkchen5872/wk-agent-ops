@@ -32,7 +32,7 @@ else
   bad "repo-issue and repo-pr hold an identical shared frame"
 fi
 r_pr="$(rid3 "$PR_SKILL/references/reply.md")"
-[[ -n "$r_pr" ]] && grep -qF 'keep identical in repo-pr, change-design-review and change-impl-review' <<<"$r_pr" \
+[[ -n "$r_pr" ]] \
   && [[ "$r_pr" == "$(rid3 "$SKILLS/change-design-review/SKILL.md")" && "$r_pr" == "$(rid3 "$SKILLS/change-impl-review/SKILL.md")" ]] \
   && ok "repo-pr, change-design-review and change-impl-review hold identical review-identity blocks" \
   || bad "repo-pr, change-design-review and change-impl-review hold identical review-identity blocks"

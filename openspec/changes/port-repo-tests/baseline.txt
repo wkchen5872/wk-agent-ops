@@ -1,0 +1,648 @@
+=== bash tests/test_repo_handoff.sh (exit 0)
+1.2 retired identity script
+  ok   template no longer ships scripts/github/check-identity.sh
+4.1 managed delivery
+  ok   fresh install omits .claude/rules/github-handoff.md
+  ok   fresh install omits .agents/rules/github-handoff.md
+  ok   fresh install omits .claude/rules/repo-handoff.md
+  ok   fresh install omits .agents/rules/repo-handoff.md
+  ok   fresh install omits docs/github-handoff.md
+  ok   fresh install omits docs/diagrams/github-handoff.svg
+  ok   fresh install omits docs/repo-handoff.md
+  ok   fresh install omits docs/diagrams/repo-handoff.svg
+  ok   fresh install omits docs/repo-handoff/README.md
+  ok   fresh install omits docs/repo-handoff/diagrams/repo-handoff.svg
+  ok   fresh install delivers .claude/skills/repo-issue
+  ok   fresh install delivers .agents/skills/repo-issue
+  ok   fresh install delivers .claude/skills/repo-pr
+  ok   fresh install delivers .agents/skills/repo-pr
+  ok   fresh install delivers .claude/skills/change-design-review
+  ok   fresh install delivers .agents/skills/change-design-review
+  ok   fresh install delivers .claude/skills/change-impl-review
+  ok   fresh install delivers .agents/skills/change-impl-review
+  ok   fresh install delivers .claude/agents/repo-issue-agent.md
+  ok   fresh install delivers .codex/agents/repo-issue-agent.toml
+  ok   fresh install delivers .claude/agents/repo-pr-agent.md
+  ok   fresh install delivers .codex/agents/repo-pr-agent.toml
+  ok   first install delivers docs/agent-protocol.md
+  ok   first install delivers docs/openspec-workflow.md
+  ok   fresh install does not deliver the retired script
+  ok   re-install refreshes edited docs/agent-protocol.md
+  ok   re-install refreshes edited docs/openspec-workflow.md
+  ok   a further install is idempotent
+  ok   unrelated scripts, diagrams, Work Items and credential config preserved
+  ok   installer output carries no credential configuration
+  ok   unmodified legacy script is removed
+  ok   neighbouring project script survives the removal
+  ok   removal is reported
+  ok   both empty identity script parents are removed
+3.1 retired identity symlinks
+  ok   identity symlink at scripts keeps its target
+  ok   identity symlink at scripts preserves destination bytes
+  ok   identity symlink at scripts is reported
+  ok   identity symlink at scripts/github keeps its target
+  ok   identity symlink at scripts/github preserves destination bytes
+  ok   identity symlink at scripts/github is reported
+  ok   identity symlink at scripts/github/check-identity.sh keeps its target
+  ok   identity symlink at scripts/github/check-identity.sh preserves destination bytes
+  ok   identity symlink at scripts/github/check-identity.sh is reported
+F-01 referenced identity cleanup paths
+  ok   symlink to scripts/github/check-identity.sh keeps its exact destination
+  ok   symlink to scripts/github/check-identity.sh keeps the shipped identity bytes
+  ok   warning identifies scripts/github/check-identity.sh and .claude/agents/git-commit-writer.md for scripts/github/check-identity.sh
+  ok   symlink to scripts/github keeps its exact destination
+  ok   referenced scripts/github directory survives
+  ok   ordinary identity script inside the referenced directory is removed
+  ok   warning identifies scripts/github and .claude/agents/git-commit-writer.md for scripts/github
+  ok   symlink to scripts/github/CHECK-IDENTITY.SH keeps its exact destination
+  ok   symlink to scripts/github/CHECK-IDENTITY.SH keeps the shipped identity bytes
+  ok   warning identifies scripts/github/check-identity.sh and .claude/agents/git-commit-writer.md for scripts/github/CHECK-IDENTITY.SH
+r03/F-03 hardlinked cleanup paths
+  ok   installer succeeds with hardlinked cleanup paths
+  ok   hardlinked cleanup path .claude/agents/doc-updater.md is removed
+  ok   hardlinked cleanup path .agents/rules/openspec-commits.md is removed
+  ok   hardlinked cleanup path scripts/github/check-identity.sh is removed
+  ok   hardlinked cleanup path openspec/.entropy-state is removed
+  ok   symlink to the kept hardlink name keeps its exact destination
+  ok   symlink to the kept hardlink name keeps the shipped bytes
+  ok   no dependency warning for distinct hardlink names
+r04/F-01 Unicode aliases of cleanup paths
+  ok   r04/F-01 C scripts/github/check-identity.sh via checK-identity.sh installer succeeds
+  ok   r04/F-01 C scripts/github/check-identity.sh via checK-identity.sh keeps the exact link target
+  ok   r04/F-01 C scripts/github/check-identity.sh via checK-identity.sh keeps the linked bytes
+  ok   r04/F-01 C scripts/github/check-identity.sh via checK-identity.sh keeps the cleanup entry
+  ok   r04/F-01 C scripts/github/check-identity.sh via checK-identity.sh warning names scripts/github/check-identity.sh and .claude/agents/git-commit-writer.md
+  ok   r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh installer succeeds
+  ok   r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh keeps the exact link target
+  ok   r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh keeps the linked bytes
+  ok   r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh keeps the cleanup entry
+  ok   r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh warning names scripts/github/check-identity.sh and .claude/agents/git-commit-writer.md
+  ok   r04/F-01 en_US.UTF-8 scripts/github/check-identity.sh via check-identity.ſh installer succeeds
+  ok   r04/F-01 en_US.UTF-8 scripts/github/check-identity.sh via check-identity.ſh keeps the exact link target
+  ok   r04/F-01 en_US.UTF-8 scripts/github/check-identity.sh via check-identity.ſh keeps the linked bytes
+  ok   r04/F-01 en_US.UTF-8 scripts/github/check-identity.sh via check-identity.ſh keeps the cleanup entry
+  ok   r04/F-01 en_US.UTF-8 scripts/github/check-identity.sh via check-identity.ſh warning names scripts/github/check-identity.sh and .claude/agents/git-commit-writer.md
+  ok   r04/F-01 C .claude/rules/openspec-commits.md via openspec-commitſ.md installer succeeds
+  ok   r04/F-01 C .claude/rules/openspec-commits.md via openspec-commitſ.md keeps the exact link target
+  ok   r04/F-01 C .claude/rules/openspec-commits.md via openspec-commitſ.md keeps the linked bytes
+  ok   r04/F-01 C .claude/rules/openspec-commits.md via openspec-commitſ.md keeps the cleanup entry
+  ok   r04/F-01 C .claude/rules/openspec-commits.md via openspec-commitſ.md warning names .claude/rules/openspec-commits.md and .claude/agents/git-commit-writer.md
+  ok   r04/F-01 C .agents/rules/openspec-commits.md via openspec-commitſ.md installer succeeds
+  ok   r04/F-01 C .agents/rules/openspec-commits.md via openspec-commitſ.md keeps the exact link target
+  ok   r04/F-01 C .agents/rules/openspec-commits.md via openspec-commitſ.md keeps the linked bytes
+  ok   r04/F-01 C .agents/rules/openspec-commits.md via openspec-commitſ.md keeps the cleanup entry
+  ok   r04/F-01 C .agents/rules/openspec-commits.md via openspec-commitſ.md warning names .agents/rules/openspec-commits.md and .claude/agents/git-commit-writer.md
+  ok   r04/F-01 C openspec/.entropy-state via .entropy-ſtate installer succeeds
+  ok   r04/F-01 C openspec/.entropy-state via .entropy-ſtate keeps the exact link target
+  ok   r04/F-01 C openspec/.entropy-state via .entropy-ſtate keeps the linked bytes
+  ok   r04/F-01 C openspec/.entropy-state via .entropy-ſtate keeps the cleanup entry
+  ok   r04/F-01 C openspec/.entropy-state via .entropy-ſtate warning names openspec/.entropy-state and .claude/agents/git-commit-writer.md
+  ok   r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh (sibling hardlink) installer succeeds
+  ok   r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh (sibling hardlink) keeps the exact link target
+  ok   r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh (sibling hardlink) keeps the linked bytes
+  ok   r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh (sibling hardlink) keeps the cleanup entry
+  ok   r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh (sibling hardlink) preserves the distinct hardlink
+  ok   r04/F-01 C scripts/github/check-identity.sh via check-identity.ſh (sibling hardlink) warning names scripts/github/check-identity.sh and .claude/agents/git-commit-writer.md
+  ok   r04/F-01 C scripts/github/check-identity.sh via local-noteſ.sh (referent hardlink) installer succeeds
+  ok   r04/F-01 C scripts/github/check-identity.sh via local-noteſ.sh (referent hardlink) keeps the exact link target
+  ok   r04/F-01 C scripts/github/check-identity.sh via local-noteſ.sh (referent hardlink) keeps the linked bytes
+  ok   r04/F-01 C scripts/github/check-identity.sh via local-noteſ.sh (referent hardlink) removes the separate cleanup name
+  ok   r04/F-01 C scripts/github/check-identity.sh via local-noteſ.sh (referent hardlink) has no dependency warning
+  ok   repo-issue and its cases reach both skill directories
+  ok   repo-pr and its cases reach both skill directories
+4.2 repository installation
+  ok   repository no longer carries the retired script
+SPT-3 installer never writes the override file (behavior already present)
+  ok   first install creates no docs/agent-trailers.md
+  ok   reinstall leaves an existing override unchanged
+NRS-1.1 (a) entries install under platform-neutral names
+  ok   .claude/skills/repo-issue installed with name repo-issue
+  ok   .agents/skills/repo-issue installed with name repo-issue
+  ok   .claude/skills/repo-pr installed with name repo-pr
+  ok   .agents/skills/repo-pr installed with name repo-pr
+  ok   .claude/agents/repo-issue-agent.md named repo-issue-agent
+  ok   .codex/agents/repo-issue-agent.toml named repo-issue-agent
+  ok   .claude/agents/repo-pr-agent.md named repo-pr-agent
+  ok   .codex/agents/repo-pr-agent.toml named repo-pr-agent
+  ok   installed instruction and workflow links resolve
+NRS-1.2 (b) callers name installed Issue/PR entries
+  ok   every Issue/PR entry a caller names is installed
+NRS-2.1 retired single files
+retire-repo-handoff-guidance: historical copies
+  ok   upgrade removes shipped .claude/rules/github-handoff.md
+  ok   upgrade removes shipped .agents/rules/github-handoff.md
+  ok   upgrade removes shipped .claude/rules/repo-handoff.md
+  ok   upgrade removes shipped .agents/rules/repo-handoff.md
+  ok   upgrade removes shipped docs/github-handoff.md
+  ok   upgrade removes shipped docs/diagrams/github-handoff.svg
+  ok   upgrade removes shipped docs/repo-handoff.md
+  ok   upgrade removes shipped docs/diagrams/repo-handoff.svg
+  ok   upgrade removes shipped docs/repo-handoff/README.md
+  ok   upgrade removes shipped docs/repo-handoff/diagrams/repo-handoff.svg
+retire-repo-handoff-guidance: local copies and repeat install
+  ok   custom or changed .agents/rules/repo-handoff.md is removed on AGENTS.md install
+  ok   custom or changed .agents/rules/github-handoff.md is removed on AGENTS.md install
+  ok   custom or changed .claude/rules/github-handoff.md is removed on AGENTS.md install
+  ok   custom or changed docs/repo-handoff.md is removed on AGENTS.md install
+  ok   only the stale reference from the active AGENTS.md is reported
+  ok   custom or changed .agents/rules/repo-handoff.md is removed on AGENTS.override.md install
+  ok   custom or changed .agents/rules/github-handoff.md is removed on AGENTS.override.md install
+  ok   custom or changed .claude/rules/github-handoff.md is removed on AGENTS.override.md install
+  ok   custom or changed docs/repo-handoff.md is removed on AGENTS.override.md install
+  ok   only the stale reference from the active AGENTS.override.md is reported
+  ok   backup filename in active override does not trigger retirement warning
+  ok   prose reference in AGENTS.md is reported for Read docs/repo-handoff/README.md.
+  ok   prose reference in AGENTS.md is reported for 請先看 @docs/repo-handoff/README.md。
+  ok   prose reference in AGENTS.override.md is reported for Read docs/repo-handoff/README.md.
+  ok   prose reference in AGENTS.override.md is reported for 請先看 @docs/repo-handoff/README.md。
+  ok   first install preserves symlink and original and custom rules
+  ok   first install preserves mode 0700 for .claude/rules
+  ok   first linked install delivers .claude/rules/multi-tool-compatibility.md
+  ok   first linked install delivers .claude/rules/supabase-migrations.md
+  ok   first linked install delivers .claude/rules/tdd-enforcement.md
+  ok   first linked install delivers .claude/rules/work-items.md
+  ok   first install preserves mode 0700 for .agents/rules
+  ok   first linked install delivers .agents/rules/multi-tool-compatibility.md
+  ok   first linked install delivers .agents/rules/supabase-migrations.md
+  ok   first linked install delivers .agents/rules/tdd-enforcement.md
+  ok   first linked install delivers .agents/rules/work-items.md
+  ok   second install preserves symlink and original and custom rules
+  ok   second install preserves mode 0700 for .claude/rules
+  ok   second linked install delivers .claude/rules/multi-tool-compatibility.md
+  ok   second linked install delivers .claude/rules/supabase-migrations.md
+  ok   second linked install delivers .claude/rules/tdd-enforcement.md
+  ok   second linked install delivers .claude/rules/work-items.md
+  ok   second install preserves mode 0700 for .agents/rules
+  ok   second linked install delivers .agents/rules/multi-tool-compatibility.md
+  ok   second linked install delivers .agents/rules/supabase-migrations.md
+  ok   second linked install delivers .agents/rules/tdd-enforcement.md
+  ok   second linked install delivers .agents/rules/work-items.md
+  ok   first install preserves github-handoff.md shared through .claude
+  ok   first install preserves repo-handoff.md shared through .claude
+  ok   second install preserves github-handoff.md shared through .claude
+  ok   second install preserves repo-handoff.md shared through .claude
+  ok   first install preserves github-handoff.md shared through .agents
+  ok   first install preserves repo-handoff.md shared through .agents
+  ok   second install preserves github-handoff.md shared through .agents
+  ok   second install preserves repo-handoff.md shared through .agents
+  ok   installer reports the blocked .claude/rules destination
+  ok   install preserves mode 0500, symlink and custom rule for .claude/rules
+  ok   installer reports the blocked .agents/rules destination
+  ok   install preserves mode 0500, symlink and custom rule for .agents/rules
+  ok   first install preserves .claude/rules/github-handoff.md and its shipped target
+  ok   first install preserves .claude/rules/repo-handoff.md and its shipped target
+  ok   second install preserves .claude/rules/github-handoff.md and its shipped target
+  ok   second install preserves .claude/rules/repo-handoff.md and its shipped target
+  ok   first install preserves .agents/rules/github-handoff.md and its shipped target
+  ok   first install preserves .agents/rules/repo-handoff.md and its shipped target
+  ok   second install preserves .agents/rules/github-handoff.md and its shipped target
+  ok   second install preserves .agents/rules/repo-handoff.md and its shipped target
+  ok   first install preserves linked docs/repo-handoff/README.md and its target
+  ok   first install preserves linked docs/repo-handoff/diagrams/repo-handoff.svg and its target
+  ok   second install preserves linked docs/repo-handoff/README.md and its target
+  ok   second install preserves linked docs/repo-handoff/diagrams/repo-handoff.svg and its target
+  ok   install preserves mode 0500 and content in the plain team subtree
+  ok   first install syncs the plain team subtree and preserves all modes
+  ok   second install syncs the plain team subtree and preserves all modes
+  ok   install preserves mode 0500 and content in the linked team subtree
+  ok   first install syncs the linked team subtree and preserves all modes
+  ok   second install syncs the linked team subtree and preserves all modes
+  ok   first install reports destination and source for source-root mirror overlap
+  ok   first install preserves source-root symlink and complete source rules tree
+  ok   second install reports destination and source for source-root mirror overlap
+  ok   second install preserves source-root symlink and complete source rules tree
+  ok   first install reports destination and source for source-sibling mirror overlap
+  ok   first install preserves source-sibling symlink and complete source rules tree
+  ok   second install reports destination and source for source-sibling mirror overlap
+  ok   second install preserves source-sibling symlink and complete source rules tree
+  ok   first install reports destination and source for top-overlap mirror overlap
+  ok   first install preserves top-overlap symlink and complete source rules tree
+  ok   second install reports destination and source for top-overlap mirror overlap
+  ok   second install preserves top-overlap symlink and complete source rules tree
+  ok   first install mirrors writable external layout
+  ok   first install preserves external symlink and complete source rules tree
+  ok   second install mirrors writable external layout
+  ok   second install preserves external symlink and complete source rules tree
+  ok   first install mirrors writable corresponding layout
+  ok   first install preserves corresponding symlink and complete source rules tree
+  ok   second install mirrors writable corresponding layout
+  ok   second install preserves corresponding symlink and complete source rules tree
+  ok   first install reports destination and source for case-alias mirror overlap
+  ok   first install preserves case-alias symlink and complete source rules tree
+  ok   second install reports destination and source for case-alias mirror overlap
+  ok   second install preserves case-alias symlink and complete source rules tree
+  ok   first install reports destination and source for trailing-newline mirror overlap
+  ok   first install preserves trailing-newline symlink and complete source rules tree
+  ok   second install reports destination and source for trailing-newline mirror overlap
+  ok   second install preserves trailing-newline symlink and complete source rules tree
+  ok   first install mirrors independent path with the same prefix
+  ok   first install preserves prefix-external symlink and complete source rules tree
+  ok   second install mirrors independent path with the same prefix
+  ok   second install preserves prefix-external symlink and complete source rules tree
+  ok   dangling symlink is preserved and unavailable rules are reported for both providers
+  ok   fresh install prints no removal or keep message
+  ok   unmodified .claude/agents/github-pr-agent.md is removed
+  ok   removal of .claude/agents/github-pr-agent.md is reported
+  ok   unmodified .claude/agents/github-issue-agent.md is removed
+  ok   removal of .claude/agents/github-issue-agent.md is reported
+  ok   unmodified .codex/agents/github-pr-agent.toml is removed
+  ok   removal of .codex/agents/github-pr-agent.toml is reported
+  ok   unmodified .codex/agents/github-issue-agent.toml is removed
+  ok   removal of .codex/agents/github-issue-agent.toml is reported
+  ok   unmodified .claude/rules/github-handoff.md is removed
+  ok   removal of .claude/rules/github-handoff.md is reported
+  ok   unmodified .agents/rules/github-handoff.md is removed
+  ok   removal of .agents/rules/github-handoff.md is reported
+  ok   unmodified docs/github-handoff.md is removed
+  ok   removal of docs/github-handoff.md is reported
+  ok   unmodified docs/diagrams/github-handoff.svg is removed
+  ok   removal of docs/diagrams/github-handoff.svg is reported
+  ok   a removal names the replacement
+  ok   the repo-* names are installed beside the removal
+  ok   a second run removes nothing more
+NRS-4.1 repo-issue actions and tool references
+  ok   both repo-issue tool references are installed
+NRS-4.2 repo-pr actions and tool references
+  ok   both repo-pr tool references are installed
+NRS-3.5 resolver copies
+  ok   .claude/skills/repo-issue/scripts/resolve-repo is installed executable and matches source
+  ok   .claude/skills/repo-issue copy gives the template's result
+  ok   .claude/skills/repo-pr/scripts/resolve-repo is installed executable and matches source
+  ok   .claude/skills/repo-pr copy gives the template's result
+  ok   .agents/skills/repo-issue/scripts/resolve-repo is installed executable and matches source
+  ok   .agents/skills/repo-issue copy gives the template's result
+  ok   .agents/skills/repo-pr/scripts/resolve-repo is installed executable and matches source
+  ok   .agents/skills/repo-pr copy gives the template's result
+NRS-2.4 installed locations of this repository
+  ok   no earlier-name file under .claude/, .agents/, .codex/agents/ or docs/
+RRI-3.1 single-source resolve-repo distribution
+  ok   fresh install: .claude/skills/repo-issue/scripts/resolve-repo is executable and matches source
+  ok   fresh install: .claude/skills/repo-pr/scripts/resolve-repo is executable and matches source
+  ok   fresh install: .agents/skills/repo-issue/scripts/resolve-repo is executable and matches source
+  ok   fresh install: .agents/skills/repo-pr/scripts/resolve-repo is executable and matches source
+  ok   upgrade+reinstall: .claude/skills/repo-issue/scripts/resolve-repo is executable and matches source
+  ok   upgrade+reinstall: .claude/skills/repo-pr/scripts/resolve-repo is executable and matches source
+  ok   upgrade+reinstall: .agents/skills/repo-issue/scripts/resolve-repo is executable and matches source
+  ok   upgrade+reinstall: .agents/skills/repo-pr/scripts/resolve-repo is executable and matches source
+  ok   standalone copied repo-issue skill resolves test repo independently
+RRP-2.2 relative link integrity, examples, docs, and cross-skill parity
+  ok   all relative links and anchors in installed .claude/skills/repo-pr resolve
+  ok   installed .claude/skills/repo-pr/SKILL.md matches template
+  ok   installed .claude/skills/repo-pr/references/create.md matches template
+  ok   installed .claude/skills/repo-pr/references/update.md matches template
+  ok   installed .claude/skills/repo-pr/references/reply.md matches template
+  ok   installed .claude/skills/repo-pr/references/close.md matches template
+  ok   installed .claude/skills/repo-pr/references/closing-eligibility.md matches template
+  ok   installed .claude/skills/repo-pr/references/approval-records.md matches template
+  ok   installed .claude/skills/repo-pr/references/examples.md matches template
+  ok   installed .claude/skills/repo-pr/references/tool-gh.md matches template
+  ok   installed .claude/skills/repo-pr/references/tool-github-mcp.md matches template
+  ok   installed .claude/skills/repo-pr/references/tool-gitlab.md matches template
+  ok   installed .claude/skills/repo-pr/scripts/trailer matches template
+  ok   installed .claude/skills/repo-pr/scripts/resolve-repo matches shared source
+  ok   all relative links and anchors in installed .agents/skills/repo-pr resolve
+  ok   installed .agents/skills/repo-pr/SKILL.md matches template
+  ok   installed .agents/skills/repo-pr/references/create.md matches template
+  ok   installed .agents/skills/repo-pr/references/update.md matches template
+  ok   installed .agents/skills/repo-pr/references/reply.md matches template
+  ok   installed .agents/skills/repo-pr/references/close.md matches template
+  ok   installed .agents/skills/repo-pr/references/closing-eligibility.md matches template
+  ok   installed .agents/skills/repo-pr/references/approval-records.md matches template
+  ok   installed .agents/skills/repo-pr/references/examples.md matches template
+  ok   installed .agents/skills/repo-pr/references/tool-gh.md matches template
+  ok   installed .agents/skills/repo-pr/references/tool-github-mcp.md matches template
+  ok   installed .agents/skills/repo-pr/references/tool-gitlab.md matches template
+  ok   installed .agents/skills/repo-pr/scripts/trailer matches template
+  ok   installed .agents/skills/repo-pr/scripts/resolve-repo matches shared source
+  ok   installed Claude repo-pr-agent.md matches template
+  ok   installed Codex repo-pr-agent.toml matches template
+
+PASS
+=== bash tests/test_repo_resolver.sh (exit 0)
+harness: every fake leaves a mark
+  ok   a run that starts ssh is caught
+  ok   a run that starts gh is caught
+  ok   a run that starts ls is caught
+  ok   a run that starts find is caught
+  ok   a run that starts sort is caught
+  ok   a run that starts cat is caught
+  ok   a run that starts sed is caught
+  ok   a run that starts awk is caught
+  ok   a run that starts tr is caught
+  ok   a run that starts dirname is caught
+  ok   a run that starts basename is caught
+  ok   a run that starts readlink is caught
+  ok   a run that starts stat is caught
+  ok   a run that starts realpath is caught
+3.1 single remote and URL forms
+  ok   resolve-repo exists and is executable
+  ok   https://github.com/acme/widgets.git resolves to github.com/acme/widgets
+  ok   git@github.com:acme/widgets.git resolves to github.com/acme/widgets
+  ok   ssh://git@github.com:22/acme/widgets resolves to github.com/acme/widgets
+  ok   ssh://git@github.com:2222/acme/widgets.git resolves to github.com/acme/widgets
+  ok   https://github.com/acme/widgets resolves to github.com/acme/widgets
+  ok   a URL rewritten by url.insteadOf resolves as rewritten
+  ok   a GitLab subgroup keeps every segment before the last as the owner
+  ok   a URL carrying a user and a token
+  ok   output contains neither the user nor the secret
+  ok   not a git repository
+  ok   no remote
+  ok   the only remote cannot be parsed
+  ok   two remotes that cannot be parsed are none/unparsed, not ambiguous
+  ok   a changed remote URL is read again on the next run
+3.2 several remotes and defaults
+  ok   HTTPS and SSH remotes for the same repository count as one
+  ok   fork with default 'base' on upstream
+  ok   fork with default 'github.com/acme/widgets' on upstream
+  ok   fork with default 'acme/widgets' on upstream
+  ok   fork with default 'acme/widgets' written on the first remote, as gh does
+  ok   fork without a default chooses neither origin nor upstream
+  ok   two defaults pointing at different repositories conflict
+  ok   an owner/repo default matching candidates on two hosts is not unique
+  ok   a default matching no candidate is ignored
+  ok   a default of unrecognised form is ignored
+  ok   one repository with an unusable default is still resolved
+  ok   one parsed and one unparsed remote are ambiguous
+  ok   --remote upstream is used as named
+  ok   --remote naming a missing remote does not fall back
+  ok   --remote naming an unparsable remote does not fall back
+3.3 host confirmation, platform and cli
+  ok   HTTPS remote ignores an SSH configuration with Match
+  ok   literal alias mapped statically
+  ok   dotted alias mapped statically
+  ok   user configuration with Match
+  ok   user configuration with Include of a missing file
+  ok   user configuration with CanonicalizeHostname
+  ok   dotted host under a static wildcard HostName takes that HostName, not the written host
+  ok   wildcard entry before the literal alias, both with HostName
+  ok   Host * with options other than HostName
+  ok   only HostName entry negates this host
+  ok   only HostName entry negates another host
+  ok   core.sshCommand is set
+  ok   the replacement command is not printed
+  ok   GIT_SSH_COMMAND is set
+  ok   GIT_SSH_COMMAND is not printed
+  ok   GIT_SSH is set
+  ok   GIT_SSH is not printed
+  ok   global HostName before any Host
+  ok   HostName with a %h token
+  ok   dotless host with no mapping
+  ok   no SSH configuration files
+  ok   an existing but unreadable configuration file
+  ok   an unreadable file leaves a dotted SSH host unconfirmed
+  ok   quoted Host patterns: target unconfirmed
+  ok   quoted Host patterns: candidate, push and pushread unconfirmed
+  ok   quoted Host patterns: no comment text in any host
+  ok   a literal bracket in a Host pattern: target unconfirmed
+  ok   a literal bracket in a Host pattern: candidate, push and pushread unconfirmed
+  ok   a literal bracket in a Host pattern: no comment text in any host
+  ok   a HostName with a trailing comment: target unconfirmed
+  ok   a HostName with a trailing comment: candidate, push and pushread unconfirmed
+  ok   a HostName with a trailing comment: no comment text in any host
+  ok   a quoted HostName: target unconfirmed
+  ok   a quoted HostName: candidate, push and pushread unconfirmed
+  ok   a quoted HostName: no comment text in any host
+  ok   a Host line with a trailing comment: target unconfirmed
+  ok   a Host line with a trailing comment: candidate, push and pushread unconfirmed
+  ok   a Host line with a trailing comment: no comment text in any host
+  ok   a quoted directive name: target unconfirmed
+  ok   a quoted directive name: candidate, push and pushread unconfirmed
+  ok   a quoted directive name: no comment text in any host
+  ok   an upper-case Host pattern does not match the lower-case host, as in OpenSSH
+  ok   upper-case pattern: candidate, push and pushread keep github.com
+  ok   mixed-case scp URL: host mixed.example, as OpenSSH selects
+  ok   mixed-case scp URL: candidate, push and pushread name mixed.example
+  ok   mixed-case ssh:// URL: host mixed.example, as OpenSSH selects
+  ok   mixed-case ssh:// URL: candidate, push and pushread name mixed.example
+  ok   mixed-case URL while the lower-case alias maps to github.com: host mixed.example, as OpenSSH selects
+  ok   mixed-case URL while the lower-case alias maps to github.com: candidate, push and pushread name mixed.example
+  ok   lower-case scp URL (control): host lower.example, as OpenSSH selects
+  ok   lower-case scp URL (control): candidate, push and pushread name lower.example
+  ok   lower-case ssh:// URL (control): host lower.example, as OpenSSH selects
+  ok   lower-case ssh:// URL (control): candidate, push and pushread name lower.example
+  ok   a mixed-case host with no SSH entry is reported in lower case
+  ok   ssh:// URL with an encoded host: unparsed, nothing resolved
+  ok   ssh:// URL with an encoded host: candidate, push and pushread unparsed
+  ok   ssh:// URL with an encoded host: no encoded text in the output
+  ok   ssh:// URL with an encoded owner: unparsed, nothing resolved
+  ok   ssh:// URL with an encoded owner: candidate, push and pushread unparsed
+  ok   ssh:// URL with an encoded owner: no encoded text in the output
+  ok   ssh:// URL with an encoded repository: unparsed, nothing resolved
+  ok   ssh:// URL with an encoded repository: candidate, push and pushread unparsed
+  ok   ssh:// URL with an encoded repository: no encoded text in the output
+  ok   https URL with an encoded owner: unparsed, nothing resolved
+  ok   https URL with an encoded owner: candidate, push and pushread unparsed
+  ok   https URL with an encoded owner: no encoded text in the output
+  ok   plain ssh:// URL (control) still resolves
+  ok   encoded credentials are dropped, not judged
+  ok   scp form keeps its literal path, as Git passes it
+  ok   github.com is GitHub
+  ok   *.ghe.com is GitHub
+  ok   gitlab.com is GitLab
+  ok   gitlab.<domain> is GitLab
+  ok   another host is unknown
+  ok   cli is none when gh is not on PATH
+3.4 push destinations
+  ok   one url, no pushurl, no push-only rewrite: push lines
+  ok   one url, no pushurl, no push-only rewrite: the candidate is the fetch side
+  ok   status and repository are unchanged by push settings
+  ok   one url, no pushurl, pushInsteadOf sends pushes elsewhere: push lines
+  ok   one url, no pushurl, pushInsteadOf sends pushes elsewhere: the candidate is the fetch side
+  ok   pushInsteadOf does not change the target
+  ok   two urls and no pushurl push to both: push lines
+  ok   two urls and no pushurl push to both: the candidate is the fetch side
+  ok   a pushurl for another repository: push lines
+  ok   a pushurl for another repository: the candidate is the fetch side
+  ok   a pushurl is never reported as the target
+  ok   two pushurls: push lines
+  ok   two pushurls: the candidate is the fetch side
+  ok   pushInsteadOf does not rewrite an explicit pushurl: push lines
+  ok   pushInsteadOf does not rewrite an explicit pushurl: the candidate is the fetch side
+  ok   a push URL that cannot be parsed: push lines
+  ok   a push URL that cannot be parsed: the candidate is the fetch side
+  ok   a push destination through an unconfirmed SSH host: push lines
+  ok   a push destination through an unconfirmed SSH host: the candidate is the fetch side
+  ok   HTTPS push whose read side is rewritten to SSH with a replaced SSH command: push lines
+  ok   HTTPS push whose read side is rewritten to SSH with a replaced SSH command: the candidate is the fetch side
+  ok   reading the push destination is rewritten to another repository: push lines
+  ok   reading the push destination is rewritten to another repository: the candidate is the fetch side
+Include directives
+ 1.2 global Include with settled paths
+  ok   an included file maps the alias
+  ok   control: the same Include after a Host line
+  ok   a missing file under an enterable directory includes nothing
+  ok   a missing file under a directory that can be entered but not listed includes nothing
+  ok   control: a directory on the way cannot be entered
+  ok   two paths on one line are both read
+  ok   control: only the first path
+  ok   a relative path is read from the user configuration's directory
+  ok   control: a file of that name elsewhere is not read
+  ok   a ~/ path in the user configuration
+  ok   control: a ~/ path in the system configuration
+  ok   a global HostName after an included Host entry stays global
+  ok   control: the same HostName before the Include gives the same result
+  ok   a second Include after an included Host entry is still global
+  ok   control: a Host line of its own before the second Include
+  ok   a missing path and an existing one on one line
+  ok   text after a comment mark is never read as a path
+  ok   an Include after a Host line
+  ok   an Include with a trailing comment
+  ok   a backslash-escaped space
+  ok   a quoted path
+  ok   a %h token
+  ok   an environment variable
+  ok   a bracket pattern
+  ok   a brace pattern
+  ok   a ~user path
+  ok   a ~/ path in the system configuration
+  ok   a path naming a directory
+  ok   an included file that cannot be read
+  ok   an included file holding Match host *
+  ok   an included file holding CanonicalizeHostname yes
+  ok   an included file holding "HostName" proxy.example.com
+  ok   an Include after a Host line inside an included file
+  ok   HTTPS ignores an Include after a Host line
+  ok   HTTPS ignores an Include with a comment
+ 1.3 wildcards in the last component
+  ok   system default shape with an empty include directory
+  ok   system default shape with no include directory
+  ok   a wildcard matching a file that maps the alias
+  ok   control: the same wildcard after a Host line
+  ok   a ? wildcard
+  ok   two matches, one with an applicable HostName
+  ok   the same two matches with their names swapped
+  ok   two matches that both map the alias
+  ok   a match whose name holds a space is one file
+  ok   control: the same name written out is two paths
+  ok   a match whose name holds a line break is one file
+  ok   a hidden file is not matched by *
+  ok   control: the same file without the leading dot
+  ok   a wildcard in a directory component
+  ok   a wildcard matching a directory
+  ok   a match holding Match
+  ok   a wildcard in a directory that can be entered but not listed
+  ok   a wildcard in a directory that cannot be entered
+  ok   one of the matches cannot be read
+  ok   an empty wildcard match with a later mapping (default options)
+  ok   the same with failglob set at startup
+  ok   a hidden file and *.conf (default options)
+  ok   the same with dotglob set at startup
+  ok   an upper-case suffix and *.conf (default options)
+  ok   the same with nocaseglob set at startup
+  ok   an extended-glob-looking name (default options)
+  ok   the same with extglob set at startup
+  ok   a GLOBIGNORE set at startup filters no match
+  ok   a writable GLOBIGNORE set at startup
+  ok   a read-only non-empty GLOBIGNORE leaves the host unconfirmed
+  ok   a read-only GLOBIGNORE causes no shell error
+  ok   a read-only empty GLOBIGNORE filters nothing
+  ok   a read-only empty GLOBIGNORE causes no shell error
+  ok   system default shape with an empty directory under a read-only GLOBIGNORE
+  ok   a match that a read-only GLOBIGNORE would hide leaves the host unconfirmed
+  ok   a base directory with brackets and a match (default options)
+  ok   a base directory with brackets and a match under a read-only GLOBIGNORE
+  ok   a base directory with brackets and no match under a read-only GLOBIGNORE
+  ok   two paths on one line are split on blanks whatever IFS a startup file set
+  ok   expand_glob leaves the caller's state as it was (set -f; shopt -s dotglob failglob extglob nocaseglob; GLOBIGNORE="x*")
+  ok   expand_glob leaves the caller's state as it was (set +f; unset GLOBIGNORE)
+  ok   expand_glob leaves the caller's state as it was (set -f; readonly GLOBIGNORE="*.bak")
+  ok   Host * after a wildcard Include is matched, not expanded
+  ok   control: the same entry without the Include
+ 1.4 nested Include, depth and cycles
+  ok   two levels, the second maps the alias
+  ok   control: the nested Include after its own Host line
+  ok   sixteen included files are all read
+  ok   a seventeenth level is not followed
+  ok   one file included once by each of two chains is not a cycle
+  ok   control: a file that includes its includer is a cycle
+  ok   a relative path in a nested file resolves against the starting directory
+  ok   a file that includes itself
+  ok   two files that include each other
+  ok   a nested file holding Match
+  ok   push, read and candidate locations are judged separately with a followed Include
+delivered copies match maintained source
+  ok   delivered .claude/skills/repo-issue/scripts/resolve-repo is executable and matches maintained source
+  ok   delivered .claude/skills/repo-pr/scripts/resolve-repo is executable and matches maintained source
+  ok   delivered .agents/skills/repo-issue/scripts/resolve-repo is executable and matches maintained source
+  ok   delivered .agents/skills/repo-pr/scripts/resolve-repo is executable and matches maintained source
+
+PASS
+=== bash tests/test_repo_pr_publication.sh (exit 0)
+scoped commit
+  ok   scoped commit succeeds (git commit --cleanup=verbatim -m "<message>" -- <pr-paths>)
+  ok   the committed message ends with Refs followed by the scripted trailer
+  ok   the scoped commit has no Committed-By
+  ok   commit holds only the PR files (pr_a.txt pr_new.txt )
+  ok   unrelated staged, unstaged and untracked state is unchanged
+  ok   unrelated staged entry is still staged
+  ok   unrelated unstaged edit stays unstaged
+push and readback
+  ok   push destination is the verified remote
+  ok   normal push succeeds
+  ok   remote head equals the local commit
+rerun reuses completed stages
+  ok   no PR change left, so no second commit
+  ok   repeat push is a no-op
+  ok   commit count and remote head unchanged after rerun
+failing hook is not bypassed
+  ok   a failing hook stops the commit
+  ok   HEAD unchanged after the hook failure
+  ok   staged work survives the failed commit
+already committed, not yet pushed
+  ok   existing commit is published without a new commit
+non-fast-forward is not forced
+  ok   a non-fast-forward push is rejected
+  ok   remote head is not overwritten
+existing unpublished predecessor base
+  ok   the existing base ref is published as it is
+push destinations against real repositories
+  ok   (a) push lands in the fork only and is read back there (published 2872397ac4ef62e1c60eb86c2e579c65f5adba08)
+  ok   (b) a same-named ref in the base is not taken as published (published 14b629eba0313000933b8ca39412fbbdef00b951)
+  ok   (c) pushing by remote name reaches the fork and nowhere else (published 4dfd0168a63678cff4ff62ffed90a0d9b1bc0ec4)
+  ok   (d) the rewritten push destination is reported and the procedure stops with no new ref (stop: push destination github.com/third/widgets is not a confirmed head)
+  ok   (e) a read side rewritten elsewhere stops with no new commit or ref (stop: read side github.com/third/widgets confirmed)
+  ok   (f) an unconfirmed SSH read side stops before any remote read, commit or push (stop: read side github.com/me/widgets unconfirmed)
+  ok   (f) no tool check, remote read, stage, commit or push ran
+  ok   (g) an unconfirmed predecessor base stops with no remote read, stage, commit or push (stop: push destination unconfirmed (predecessor base))
+  ok   on success the remote calls start only after the check
+
+PASS
+=== bash tests/test_queue_next.sh (exit 0)
+QN-0 executable presence
+  ok   queue-next exists and is executable
+QN-1 fixture: sorting (2 vs 10), regular labels, double triage, bot, open/closed blockers, reason counts
+  ok   complete-mixed matches expected JSON contract
+QN-2 fixture: incomplete labels/assignees/blockers, missing state, total_count mismatch, triage_answers
+  ok   incomplete-fields matches expected JSON contract
+QN-3 fixture: interrupted outer pagination with zero candidates
+  ok   partial-empty reports list_complete=false with empty takeable list
+QN-4 gh and MCP equivalent observations produce identical output
+  ok   gh and MCP equivalent observations yield byte-identical output
+QN-5 malformed inputs fail cleanly with non-zero exit and no writes
+  ok   malformed input rejected: not json
+  ok   malformed input rejected: []
+  ok   malformed input rejected: {"issues": []}
+  ok   malformed input rejected: {"list_complete": "yes", "issues": []}
+  ok   malformed input rejected: {"list_complete": true}
+  ok   malformed input rejected: {"list_complete": true, "issues": [{"number":
+
+PASS
+=== bash tests/test_trailer.sh (exit 0)
+✓ Trailer output, errors and Pi model (bundled copies: tests/test_template_copies.sh)
+=== bash tests/test_template_copies.sh (exit 0)
+skill blocks
+  ok   repo-issue and repo-pr hold an identical shared frame
+  ok   repo-pr, change-design-review and change-impl-review hold identical review-identity blocks
+  ok   template/common/skills/repo-issue/SKILL.md trailer block matches git-commit-writer
+  ok   template/common/skills/repo-pr/SKILL.md trailer block matches git-commit-writer
+  ok   the two target-and-tool blocks are byte-identical and non-empty
+  ok   the two tool-gh.md issue.closer sections are identical
+bundled scripts
+  ok   repo-issue/scripts/trailer is executable and identical to git-commit-writer's
+  ok   repo-pr/scripts/trailer is executable and identical to git-commit-writer's
+Claude and Codex agents
+  ok   Claude and Codex repo-issue-agent list the same operations
+  ok   Claude and Codex repo-issue-agent bodies are identical
+  ok   Claude and Codex repo-pr-agent bodies are identical
+
+PASS

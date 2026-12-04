@@ -754,23 +754,6 @@ echo "NRS-4.2 repo-pr actions and tool references"
 [[ -s "$IT/.claude/skills/repo-pr/references/tool-gh.md" && -s "$IT/.claude/skills/repo-pr/references/tool-github-mcp.md" ]] \
   && ok "both repo-pr tool references are installed" || bad "both repo-pr tool references are installed"
 
-# ── neutralize-repo-skills 6.2: Issue progress comments are confirmed from the returned URL ──
-echo "NRS-6.2 repo-issue progress comments"
-# One assertion over the three installed places that state the rule.
-c62="$(new_target)"; run_install "$c62"; incons=""
-grep -qF 'returned URL names the target' "$c62/.claude/skills/repo-issue/references/issue-lifecycle.md" && grep -qF 'returned-url' "$c62/.claude/skills/repo-issue/SKILL.md" || incons="$incons skill"
-grep -qF 'progress comment is confirmed by its returned URL (`returned-url`)' "$c62/.claude/agents/repo-issue-agent.md" || incons="$incons agent"
-{ grep -qF 'at the level the skill defines' "$c62/docs/agent-protocol.md" && ! grep -qF 'read the result back afterward' "$c62/docs/agent-protocol.md"; } || incons="$incons protocol"
-[[ -z "$incons" ]] && ok "installed skill, agent and protocol agree on progress comments" || bad "installed skill, agent and protocol agree on progress comments (differs:$incons)"
-
-# ── neutralize-repo-skills 6.3: PR Changes and progress replies are confirmed from the returned URL ──
-echo "NRS-6.3 repo-pr reply confirmation levels"
-c63="$(new_target)"; run_install "$c63"; incons=""
-grep -qF '| Changes reply (fix report) | Returned result |' "$c63/.claude/skills/repo-pr/references/reply.md" && grep -qF 'returned-url' "$c63/.claude/skills/repo-pr/SKILL.md" || incons="$incons skill"
-grep -qF 'Changes or progress reply is confirmed by its returned URL (`returned-url`)' "$c63/.claude/agents/repo-pr-agent.md" || incons="$incons agent"
-{ grep -qF 'at the level the skill defines' "$c63/docs/agent-protocol.md" && ! grep -qF 'read the result back afterward' "$c63/docs/agent-protocol.md"; } || incons="$incons protocol"
-[[ -z "$incons" ]] && ok "installed skill, agent and protocol agree on fix reports" || bad "installed skill, agent and protocol agree on fix reports (differs:$incons)"
-
 # ── neutralize-repo-skills 3.5: the resolver ships byte-identical in both skills ──
 echo "NRS-3.5 resolver copies"
 RI="$COMMON/shared-scripts/resolve-repo"

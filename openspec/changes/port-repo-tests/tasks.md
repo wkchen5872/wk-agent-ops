@@ -18,9 +18,9 @@
 
 ## 1. 刪除措辭斷言與建立基準
 
-- [ ] 1.1 依 design D5 刪除 `tests/test_repo_handoff.sh` 的「installed skill, agent and protocol agree on progress comments」「... on fix reports」兩個案例，以及 `tests/test_template_copies.sh` l.35 的標記文字檢查（保留同案例的位元比對）。測試要求：`T-OLD repo_handoff` 印出 298 個 `ok`、`T-OLD template_copies` 印出 11 個 `ok`，皆 0 個 `FAIL`。
-- [ ] 1.2 依 design D8 逐檔執行 `T-OLD <name>`（6 個檔），完整輸出存成 `openspec/changes/port-repo-tests/baseline.txt`；建立 `coverage.md` 骨架：依檔案與輸出順序每列一個描述（`trailer` 列 18 個斷言名稱），方法 ID 欄先留空，另列 D5 刪除的項目與理由。測試要求：基準共 298 + 236 + 29 + 11 + 11 個 `ok` 與 `trailer` 的 1 個 `✓`；`openspec validate port-repo-tests --strict` 通過。
-- [ ] 1.3 依 design D3、D6 新增 `tests/repo/repocases.py` 與 `tests/repo/test_all.py`。測試要求：`python3 -I -B -c 'import sys; sys.path.insert(0, "tests/repo"); import repocases'` 成功；`T-ONE nosuch` exit 2 並列出可用名稱。
+- [x] 1.1 依 design D5 刪除 `tests/test_repo_handoff.sh` 的「installed skill, agent and protocol agree on progress comments」「... on fix reports」兩個案例，以及 `tests/test_template_copies.sh` l.35 的標記文字檢查（保留同案例的位元比對）。測試要求：`T-OLD repo_handoff` 印出 298 個 `ok`、`T-OLD template_copies` 印出 11 個 `ok`，皆 0 個 `FAIL`。
+- [x] 1.2 依 design D8 逐檔執行 `T-OLD <name>`（6 個檔），完整輸出存成 `openspec/changes/port-repo-tests/baseline.txt`；建立 `coverage.md` 骨架：依檔案與輸出順序每列一個描述（`trailer` 列 18 個斷言名稱），方法 ID 欄先留空，另列 D5 刪除的項目與理由。測試要求：基準共 298 + 236 + 29 + 11 + 11 個 `ok` 與 `trailer` 的 1 個 `✓`；`openspec validate port-repo-tests --strict` 通過。
+- [x] 1.3 依 design D3、D6 新增 `tests/repo/repocases.py` 與 `tests/repo/test_all.py`。測試要求：`python3 -I -B -c 'import sys; sys.path.insert(0, "tests/repo"); import repocases'` 成功；`T-ONE nosuch` exit 2 並列出可用名稱。
 
 ## 2. 小檔：trailer、template_copies、queue_next（40 個方法）
 
