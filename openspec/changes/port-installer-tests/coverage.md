@@ -21,6 +21,7 @@
 | `test_tdd_enforcement.py` | `scripts/skills/install.sh` 的 `MANAGED_FILES` 拿掉 `docs/openspec-workflow.md` | `test_002` |
 | `test_change_impl_review.py` | `scripts/skills/install.sh` l.807：'calls change-review' -> 'invokes change-review' | `test_006`, `test_007`, `test_008`, `test_019` |
 | `test_mutation_skills.py` | `scripts/skills/install.sh` l.746：刪除 `--yes`（`--agent codex` → `codexx` 試過，`grep -F` 子字串比對仍符合，照原樣不算有效） | `test_008`, `test_019` |
+| `test_agents_dir.py` | `scripts/skills/install.sh` l.274：'$link is a symlink.' -> '$link is a link.' | `test_027`–`test_033` |
 
 <!-- rows -->
 
@@ -28,79 +29,79 @@
 
 | # | 完整描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 1 | first install succeeds |  |  |
-| 2 | .agents/workflows populated |  |  |
-| 3 | .agents/rules populated |  |  |
-| 4 | Claude commit entrypoint copied exactly |  |  |
-| 5 | Antigravity commit entrypoint copied exactly |  |  |
-| 6 | no singular .agent/ dir created |  |  |
-| 7 | Claude commit agent copied exactly |  |  |
-| 8 | Claude doc agent copied exactly |  |  |
-| 9 | Codex commit agent copied exactly |  |  |
-| 10 | Codex doc agent copied exactly |  |  |
-| 11 | unrelated Codex content preserved |  |  |
-| 12 | obsolete managed agent names removed |  |  |
-| 13 | unrelated custom agents preserved |  |  |
-| 14 | retired openspec commit rule removed |  |  |
-| 15 | retired entropy artifacts removed |  |  |
-| 16 | unrelated ignore kept, retired rule removed, Work Item rule added once |  |  |
-| 17 | records effectively ignored and convention trackable |  |  |
-| 18 | second install succeeds |  |  |
-| 19 | second install has no further retirements and keeps custom content |  |  |
-| 20 | install with linked legacy paths succeeds |  |  |
-| 21 | .claude/agents/git-commit-writer.md keeps its link target |  |  |
-| 22 | .codex/agents keeps its link target |  |  |
-| 23 | .claude/rules/openspec-commits.md keeps its link target |  |  |
-| 24 | .agents/rules/openspec-commits.md keeps its link target |  |  |
-| 25 | .claude/skills keeps its link target |  |  |
-| 26 | openspec/.entropy-state keeps its link target |  |  |
-| 27 | .claude/agents/git-commit-writer.md reports its protection |  |  |
-| 28 | .codex/agents/git-commit-writer.toml reports its protection |  |  |
-| 29 | .codex/agents/doc-updater.toml reports its protection |  |  |
-| 30 | .claude/rules/openspec-commits.md reports its protection |  |  |
-| 31 | .agents/rules/openspec-commits.md reports its protection |  |  |
-| 32 | .claude/skills/entropy-check reports its protection |  |  |
-| 33 | openspec/.entropy-state reports its protection |  |  |
-| 34 | linked agent, rule and entropy content is retained |  |  |
-| 35 | ordinary agent and entropy paths still retire in a mixed install |  |  |
-| 36 | install with referenced retirement targets succeeds |  |  |
-| 37 | .claude/agents/git-commit-writer.md keeps its destination and content |  |  |
-| 38 | .claude/agents/doc-updater.md reports the referring symlink |  |  |
-| 39 | openspec/.entropy-state keeps its destination and content |  |  |
-| 40 | .claude/skills/entropy-check reports the referring symlink |  |  |
-| 41 | .agents/skills/mutation-setup keeps its destination and content |  |  |
-| 42 | .claude/skills/mutation-check reports the referring symlink |  |  |
-| 43 | unrelated retirements still complete |  |  |
-| 44 | install with added mirror link succeeds |  |  |
-| 45 | mirrored rule link and both references survive |  |  |
-| 46 | added mirror link is reported as an entropy dependency |  |  |
-| 47 | install with replaced mirror link succeeds |  |  |
-| 48 | replaced mirror link no longer prevents entropy cleanup |  |  |
-| 49 | plain link install succeeds |  |  |
-| 50 | plain link keeps exact target and content |  |  |
-| 51 | plain link is reported as a mutation dependency |  |  |
-| 52 | trailing-newline link install succeeds |  |  |
-| 53 | trailing-newline link keeps exact target and content |  |  |
-| 54 | trailing-newline link is reported as a mutation dependency |  |  |
-| 55 | readlink error stops cleanup with 0 output bytes |  |  |
-| 56 | readlink error stops cleanup with 5 output bytes |  |  |
-| 57 | agent batch reports and returns the removal failure |  |  |
-| 58 | agent batch still removes a later ordinary path |  |  |
-| 59 | rule batch reports and returns the removal failure |  |  |
-| 60 | rule batch still removes a later ordinary path |  |  |
-| 61 | entropy batch reports and returns the removal failure |  |  |
-| 62 | entropy batch still removes a later ordinary path |  |  |
-| 63 | mutation batch reports and returns the removal failure |  |  |
-| 64 | mutation batch still removes a later ordinary path |  |  |
-| 65 | linked worktree accepted as repository root |  |  |
-| 66 | linked worktree receives Claude entrypoint |  |  |
-| 67 | linked worktree receives Antigravity entrypoint |  |  |
-| 68 | linked worktree profile hook uses Git hooks path |  |  |
-| 69 | repository subdirectory rejected as install target |  |  |
-| 70 | installer copies Claude repo-pr-agent |  |  |
-| 71 | installer copies Codex repo-pr-agent |  |  |
-| 72 | installer copies Claude repo-issue-agent |  |  |
-| 73 | installer copies Codex repo-issue-agent |  |  |
+| 1 | first install succeeds | AgentsDirTests.test_001 | 同一類別依序執行；假 `npx`（只 exit 0）放在 PATH 最前面，安裝 `python` profile |
+| 2 | .agents/workflows populated | AgentsDirTests.test_002 | 同一類別依序執行 |
+| 3 | .agents/rules populated | AgentsDirTests.test_003 | 同一類別依序執行 |
+| 4 | Claude commit entrypoint copied exactly | AgentsDirTests.test_004 | 同一類別依序執行 |
+| 5 | Antigravity commit entrypoint copied exactly | AgentsDirTests.test_005 | 同一類別依序執行 |
+| 6 | no singular .agent/ dir created | AgentsDirTests.test_006 | 同一類別依序執行 |
+| 7 | Claude commit agent copied exactly | AgentsDirTests.test_007 | 同一類別依序執行 |
+| 8 | Claude doc agent copied exactly | AgentsDirTests.test_008 | 同一類別依序執行 |
+| 9 | Codex commit agent copied exactly | AgentsDirTests.test_009 | 同一類別依序執行 |
+| 10 | Codex doc agent copied exactly | AgentsDirTests.test_010 | 同一類別依序執行 |
+| 11 | unrelated Codex content preserved | AgentsDirTests.test_011 | 同一類別依序執行 |
+| 12 | obsolete managed agent names removed | AgentsDirTests.test_012 | 同一類別依序執行 |
+| 13 | unrelated custom agents preserved | AgentsDirTests.test_013 | 同一類別依序執行 |
+| 14 | retired openspec commit rule removed | AgentsDirTests.test_014 | 同一類別依序執行 |
+| 15 | retired entropy artifacts removed | AgentsDirTests.test_015 | 同一類別依序執行 |
+| 16 | unrelated ignore kept, retired rule removed, Work Item rule added once | AgentsDirTests.test_016 | 同一類別依序執行；`grep -qxF`／`grep -cxF` 改整行比對與計數 |
+| 17 | records effectively ignored and convention trackable | AgentsDirTests.test_017 | 同一類別依序執行 |
+| 18 | second install succeeds | AgentsDirTests.test_018 | 同一類別依序執行；假 `npx`（只 exit 0）放在 PATH 最前面，安裝 `python` profile |
+| 19 | second install has no further retirements and keeps custom content | AgentsDirTests.test_019 | 同一類別依序執行 |
+| 20 | install with linked legacy paths succeeds | AgentsDirTests.test_020 | 同一類別依序執行 |
+| 21 | .claude/agents/git-commit-writer.md keeps its link target | AgentsDirTests.test_021 | 同一類別依序執行；`readlink` 改 `os.readlink` |
+| 22 | .codex/agents keeps its link target | AgentsDirTests.test_022 | 同一類別依序執行；`readlink` 改 `os.readlink` |
+| 23 | .claude/rules/openspec-commits.md keeps its link target | AgentsDirTests.test_023 | 同一類別依序執行；`readlink` 改 `os.readlink` |
+| 24 | .agents/rules/openspec-commits.md keeps its link target | AgentsDirTests.test_024 | 同一類別依序執行；`readlink` 改 `os.readlink` |
+| 25 | .claude/skills keeps its link target | AgentsDirTests.test_025 | 同一類別依序執行；`readlink` 改 `os.readlink` |
+| 26 | openspec/.entropy-state keeps its link target | AgentsDirTests.test_026 | 同一類別依序執行；`readlink` 改 `os.readlink` |
+| 27 | .claude/agents/git-commit-writer.md reports its protection | AgentsDirTests.test_027 | 同一類別依序執行 |
+| 28 | .codex/agents/git-commit-writer.toml reports its protection | AgentsDirTests.test_028 | 同一類別依序執行 |
+| 29 | .codex/agents/doc-updater.toml reports its protection | AgentsDirTests.test_029 | 同一類別依序執行 |
+| 30 | .claude/rules/openspec-commits.md reports its protection | AgentsDirTests.test_030 | 同一類別依序執行 |
+| 31 | .agents/rules/openspec-commits.md reports its protection | AgentsDirTests.test_031 | 同一類別依序執行 |
+| 32 | .claude/skills/entropy-check reports its protection | AgentsDirTests.test_032 | 同一類別依序執行 |
+| 33 | openspec/.entropy-state reports its protection | AgentsDirTests.test_033 | 同一類別依序執行 |
+| 34 | linked agent, rule and entropy content is retained | AgentsDirTests.test_034 | 同一類別依序執行 |
+| 35 | ordinary agent and entropy paths still retire in a mixed install | AgentsDirTests.test_035 | 同一類別依序執行 |
+| 36 | install with referenced retirement targets succeeds | AgentsDirTests.test_036 | 同一類別依序執行 |
+| 37 | .claude/agents/git-commit-writer.md keeps its destination and content | AgentsDirTests.test_037 | 同一類別依序執行；`readlink` 改 `os.readlink` |
+| 38 | .claude/agents/doc-updater.md reports the referring symlink | AgentsDirTests.test_038 | 同一類別依序執行 |
+| 39 | openspec/.entropy-state keeps its destination and content | AgentsDirTests.test_039 | 同一類別依序執行；`readlink` 改 `os.readlink` |
+| 40 | .claude/skills/entropy-check reports the referring symlink | AgentsDirTests.test_040 | 同一類別依序執行 |
+| 41 | .agents/skills/mutation-setup keeps its destination and content | AgentsDirTests.test_041 | 同一類別依序執行；`readlink` 改 `os.readlink` |
+| 42 | .claude/skills/mutation-check reports the referring symlink | AgentsDirTests.test_042 | 同一類別依序執行 |
+| 43 | unrelated retirements still complete | AgentsDirTests.test_043 | 同一類別依序執行 |
+| 44 | install with added mirror link succeeds | AgentsDirTests.test_044 | 同一類別依序執行 |
+| 45 | mirrored rule link and both references survive | AgentsDirTests.test_045 | 同一類別依序執行 |
+| 46 | added mirror link is reported as an entropy dependency | AgentsDirTests.test_046 | 同一類別依序執行 |
+| 47 | install with replaced mirror link succeeds | AgentsDirTests.test_047 | 同一類別依序執行 |
+| 48 | replaced mirror link no longer prevents entropy cleanup | AgentsDirTests.test_048 | 同一類別依序執行 |
+| 49 | plain link install succeeds | AgentsDirTests.test_049 | 同一類別依序執行；開頭回報原 l.229（replaced mirror link still reported as a dependency）的只在失敗時印出檢查 |
+| 50 | plain link keeps exact target and content | AgentsDirTests.test_050 | 同一類別依序執行；`readlink` 改 `os.readlink`；`readlink -n … && printf .` 改 `os.readlink() + "."`，保留結尾換行 |
+| 51 | plain link is reported as a mutation dependency | AgentsDirTests.test_051 | 同一類別依序執行 |
+| 52 | trailing-newline link install succeeds | AgentsDirTests.test_052 | 同一類別依序執行 |
+| 53 | trailing-newline link keeps exact target and content | AgentsDirTests.test_053 | 同一類別依序執行；`readlink` 改 `os.readlink`；`readlink -n … && printf .` 改 `os.readlink() + "."`，保留結尾換行 |
+| 54 | trailing-newline link is reported as a mutation dependency | AgentsDirTests.test_054 | 同一類別依序執行 |
+| 55 | readlink error stops cleanup with 0 output bytes | AgentsDirTests.test_055 | 同一類別依序執行；描述中的位元組數來自固定常數（0、5），docstring 寫實際值；假 `readlink`（`READLINK_PARTIAL`，exit 67） |
+| 56 | readlink error stops cleanup with 5 output bytes | AgentsDirTests.test_056 | 同一類別依序執行；描述中的位元組數來自固定常數（0、5），docstring 寫實際值；假 `readlink`（`READLINK_PARTIAL`，exit 67） |
+| 57 | agent batch reports and returns the removal failure | AgentsDirTests.test_057 | 同一類別依序執行；假 `rm`（`LEGACY_TEST_FAIL_PATH`、`LEGACY_TEST_REAL_RM`）；失敗路徑以 `realpath` 取代 `pwd -P` |
+| 58 | agent batch still removes a later ordinary path | AgentsDirTests.test_058 | 同一類別依序執行 |
+| 59 | rule batch reports and returns the removal failure | AgentsDirTests.test_059 | 同一類別依序執行；假 `rm`（`LEGACY_TEST_FAIL_PATH`、`LEGACY_TEST_REAL_RM`）；失敗路徑以 `realpath` 取代 `pwd -P` |
+| 60 | rule batch still removes a later ordinary path | AgentsDirTests.test_060 | 同一類別依序執行 |
+| 61 | entropy batch reports and returns the removal failure | AgentsDirTests.test_061 | 同一類別依序執行；假 `rm`（`LEGACY_TEST_FAIL_PATH`、`LEGACY_TEST_REAL_RM`）；失敗路徑以 `realpath` 取代 `pwd -P` |
+| 62 | entropy batch still removes a later ordinary path | AgentsDirTests.test_062 | 同一類別依序執行 |
+| 63 | mutation batch reports and returns the removal failure | AgentsDirTests.test_063 | 同一類別依序執行；假 `rm`（`LEGACY_TEST_FAIL_PATH`、`LEGACY_TEST_REAL_RM`）；失敗路徑以 `realpath` 取代 `pwd -P` |
+| 64 | mutation batch still removes a later ordinary path | AgentsDirTests.test_064 | 同一類別依序執行 |
+| 65 | linked worktree accepted as repository root | AgentsDirTests.test_065 | 同一類別依序執行；假 `npx`（只 exit 0）放在 PATH 最前面，安裝 `python` profile；worktree 區塊所有 git 與 installer 呼叫加 `GIT_CONFIG_GLOBAL=/dev/null`、`GIT_CONFIG_NOSYSTEM=1`（D4）；準備時以 `git rev-parse HEAD` 確認 baseline commit 存在（本機全域 `init.templatedir` 存在，隔離後仍成功） |
+| 66 | linked worktree receives Claude entrypoint | AgentsDirTests.test_066 | 同一類別依序執行；worktree 區塊所有 git 與 installer 呼叫加 `GIT_CONFIG_GLOBAL=/dev/null`、`GIT_CONFIG_NOSYSTEM=1`（D4） |
+| 67 | linked worktree receives Antigravity entrypoint | AgentsDirTests.test_067 | 同一類別依序執行；worktree 區塊所有 git 與 installer 呼叫加 `GIT_CONFIG_GLOBAL=/dev/null`、`GIT_CONFIG_NOSYSTEM=1`（D4） |
+| 68 | linked worktree profile hook uses Git hooks path | AgentsDirTests.test_068 | 同一類別依序執行；worktree 區塊所有 git 與 installer 呼叫加 `GIT_CONFIG_GLOBAL=/dev/null`、`GIT_CONFIG_NOSYSTEM=1`（D4） |
+| 69 | repository subdirectory rejected as install target | AgentsDirTests.test_069 | 同一類別依序執行；worktree 區塊所有 git 與 installer 呼叫加 `GIT_CONFIG_GLOBAL=/dev/null`、`GIT_CONFIG_NOSYSTEM=1`（D4） |
+| 70 | installer copies Claude repo-pr-agent | AgentsDirTests.test_070 | 同一類別依序執行 |
+| 71 | installer copies Codex repo-pr-agent | AgentsDirTests.test_071 | 同一類別依序執行 |
+| 72 | installer copies Claude repo-issue-agent | AgentsDirTests.test_072 | 同一類別依序執行 |
+| 73 | installer copies Codex repo-issue-agent | AgentsDirTests.test_073 | 同一類別依序執行 |
 
 ### `test_installed_sync.sh` → `tests/installer/test_installed_sync.py`（5）
 
