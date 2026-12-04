@@ -30,7 +30,7 @@
 
 ## 4. 移除 Bash 測試與更新文件
 
-- [ ] 4.1 刪除 4 支 `tests/test_*.sh`；更新 `AGENTS.md`「相關文件」加入 `tests/openspec-commit/` 一行，`docs/test-suite-performance.md` 只改現行指令。測試要求：`git grep -n "test_openspec_commit\|test_archive_change\|test_select_change\|test_doc_range_resolver" -- ':!openspec/changes' ':!docs/test-suite-performance.md'` 無結果；`bash tests/run_all.sh` exit 0，摘要含 `ok ... openspec-commit/test_all.py`。
+- [x] 4.1 刪除 4 支 `tests/test_*.sh`；更新 `AGENTS.md`「相關文件」加入 `tests/openspec-commit/` 一行，`docs/test-suite-performance.md` 只改現行指令。測試要求：`git grep -n "test_openspec_commit\|test_archive_change\|test_select_change\|test_doc_range_resolver" -- ':!openspec/changes' ':!docs/test-suite-performance.md'` 無結果；`bash tests/run_all.sh` exit 0，摘要含 `ok ... openspec-commit/test_all.py`。
 
 ## 5. 整體驗證
 

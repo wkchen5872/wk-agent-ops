@@ -405,6 +405,9 @@ not edit it here. Keep project-specific rules in this file or under `docs/`.
 - `tests/repo/` — repo-issue／repo-pr 相關測試：GitHub 入口、安裝與舊版指引退役，target resolver、PR 發布流程、Issue 佇列、trailer，
   以及 template 內刻意多處保存的區塊與腳本（shared frame、review-identity、trailer 等）保持一致。`python3 -I -B tests/repo/test_all.py [name...]`
   循序執行全部，或只跑 `test_<name>.py`（例如 `trailer`、`repo_resolver`）
+- `tests/openspec-commit/` — `openspec-commit` 與 `doc-updater` 的腳本測試：skill 安裝、`archive-change`（使用真的 OpenSpec CLI）、
+  `select-change`、`resolve-range`。`python3 -I -B tests/openspec-commit/test_all.py [name...]` 循序執行全部，或只跑 `test_<name>.py`
+  （例如 `select_change`）
 - `tests/acceptance/` — Skill 行為驗收案例與執行方法（不隨安裝散布）
 - `tests/test_retired_cleanup.sh` — installer 移除退役項目（不論內容）與 symlink 保留的集中測試
 - `tests/test_installed_sync.sh` — 本 repo 的 `.claude/`、`.agents/`、`.codex/agents/` 與 managed 文件是否等於 installer 從 template 產出的內容（抓「改了 template 但沒跑 installer」）
