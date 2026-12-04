@@ -54,40 +54,40 @@
 
 | 序號 | 原描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 01 | adds /.agent-handoff/ to .gitignore exactly once | | |
-| 02 | keeps existing ignore rules | | |
-| 03 | handoff files are ignored by effect | | |
-| 04 | seeds roles.yaml from the example when missing | | |
-| 05 | never overwrites an existing roles.yaml | | |
-| 06 | installs handoff-write under .agents/ and .claude/ skills | | |
-| 07 | reports a negation that un-ignores handoff files and leaves it unchanged | | |
-| 08 | first install with an old runtime warns and exits 0 | | |
-| 09 | reinstall with an old runtime warns and exits 0 | | |
-| 10 | a current runtime and no loop give no warning | | |
-| 11 | an installed handoff-author copy is not deleted | | |
-| 12 | a runtime whose review message names change-review warns | | |
-| 13 | a runtime whose review message names change-impl-review gives no warning | | |
-| 14 | no installed runtime gives no runtime warning | | |
-| 15 | a loop in the target warns and names its worktree | | |
-| 16 | a loop only in a linked worktree warns from the main worktree and names it | | |
-| 17 | a loop in a worktree whose path has a newline still warns and names the change | | |
-| 18 | an older Git without worktree list -z still warns and states the scan limit | | |
-| 19 | a failed worktree scan is reported and the install still completes | | |
-| 20 | the NUL listing that is read is the one checked (a later listing failure cannot hide the loop) | | |
-| 21 | on an older Git the line listing that is read is the one checked | | |
-| 22 | a failed NUL listing is not trusted; the line listing is used instead | | |
-| 23 | an unusable temporary directory reports the loop check as skipped and the install still completes | | |
-| 24 | fixture: roles.yaml names github-pr update | | |
-| 25 | roles.yaml naming github-pr warns with the new name, is left byte-identical, and the install exits 0 | | |
-| 26 | roles.yaml with the new names gives no warning | | |
-| 27 | no roles.yaml gives no warning | | |
-| 28 | fixture: runtime names github-pr but not handoff-author | | |
-| 29 | a runtime still naming github-pr warns and names the upgrade command | | |
-| 30 | a current runtime gives no runtime warning | | |
-| 31 | no installed runtime still gives no runtime warning | | |
-| 32 | upgrading the runtime and then the skills gives no warning, renders the new prompt and installs the agents | | |
-| 33 | example templates default to shared worktrees, ask and 3 rounds | | |
-| 34 | every role template sets harness, model, effort, name and prompt | | |
+| 01 | adds /.agent-handoff/ to .gitignore exactly once | test_install_cases.InstallCases.test_install_01 | grep -cx '/.agent-handoff/' → len(grep(..., line=True))，保留 BRE 的 . |
+| 02 | keeps existing ignore rules | test_install_cases.InstallCases.test_install_02 |  |
+| 03 | handoff files are ignored by effect | test_install_cases.InstallCases.test_install_03 |  |
+| 04 | seeds roles.yaml from the example when missing | test_install_cases.InstallCases.test_install_04 |  |
+| 05 | never overwrites an existing roles.yaml | test_install_cases.InstallCases.test_install_05 |  |
+| 06 | installs handoff-write under .agents/ and .claude/ skills | test_install_cases.InstallCases.test_install_06 |  |
+| 07 | reports a negation that un-ignores handoff files and leaves it unchanged | test_install_cases.InstallCases.test_install_07 |  |
+| 08 | first install with an old runtime warns and exits 0 | test_install_cases.InstallCases.test_install_08 |  |
+| 09 | reinstall with an old runtime warns and exits 0 | test_install_cases.InstallCases.test_install_09 |  |
+| 10 | a current runtime and no loop give no warning | test_install_cases.InstallCases.test_install_10 |  |
+| 11 | an installed handoff-author copy is not deleted | test_install_cases.InstallCases.test_install_11 |  |
+| 12 | a runtime whose review message names change-review warns | test_install_cases.InstallCases.test_install_12 |  |
+| 13 | a runtime whose review message names change-impl-review gives no warning | test_install_cases.InstallCases.test_install_13 |  |
+| 14 | no installed runtime gives no runtime warning | test_install_cases.InstallCases.test_install_14 |  |
+| 15 | a loop in the target warns and names its worktree | test_install_cases.InstallCases.test_install_15 |  |
+| 16 | a loop only in a linked worktree warns from the main worktree and names it | test_install_cases.InstallCases.test_install_16 |  |
+| 17 | a loop in a worktree whose path has a newline still warns and names the change | test_install_cases.InstallCases.test_install_17 |  |
+| 18 | an older Git without worktree list -z still warns and states the scan limit | test_install_cases.InstallCases.test_install_18 |  |
+| 19 | a failed worktree scan is reported and the install still completes | test_install_cases.InstallCases.test_install_19 |  |
+| 20 | the NUL listing that is read is the one checked (a later listing failure cannot hide the loop) | test_install_cases.InstallCases.test_install_20 |  |
+| 21 | on an older Git the line listing that is read is the one checked | test_install_cases.InstallCases.test_install_21 |  |
+| 22 | a failed NUL listing is not trusted; the line listing is used instead | test_install_cases.InstallCases.test_install_22 |  |
+| 23 | an unusable temporary directory reports the loop check as skipped and the install still completes | test_install_cases.InstallCases.test_install_23 |  |
+| 24 | fixture: roles.yaml names github-pr update | test_install_cases.InstallCases.test_install_24 |  |
+| 25 | roles.yaml naming github-pr warns with the new name, is left byte-identical, and the install exits 0 | test_install_cases.InstallCases.test_install_25 | 兩次 grep → 先用 fixed 篩選 roles.yaml 行，再用 fixed 查 repo-pr。shasum 比對改用直接位元組相等。 |
+| 26 | roles.yaml with the new names gives no warning | test_install_cases.InstallCases.test_install_26 | shasum 比對改用直接位元組相等。 |
+| 27 | no roles.yaml gives no warning | test_install_cases.InstallCases.test_install_27 |  |
+| 28 | fixture: runtime names github-pr but not handoff-author | test_install_cases.InstallCases.test_install_28 |  |
+| 29 | a runtime still naming github-pr warns and names the upgrade command | test_install_cases.InstallCases.test_install_29 |  |
+| 30 | a current runtime gives no runtime warning | test_install_cases.InstallCases.test_install_30 |  |
+| 31 | no installed runtime still gives no runtime warning | test_install_cases.InstallCases.test_install_31 |  |
+| 32 | upgrading the runtime and then the skills gives no warning, renders the new prompt and installs the agents | test_install_cases.InstallCases.test_install_32 | grep -qE 'handoff runtime\|loop is in progress' → 逐項固定字串檢查皆不存在。 |
+| 33 | example templates default to shared worktrees, ask and 3 rounds | test_install_cases.InstallCases.test_install_33 |  |
+| 34 | every role template sets harness, model, effort, name and prompt | test_install_cases.InstallCases.test_install_34 |  |
 
 ## route
 
@@ -221,14 +221,14 @@
 
 | 序號 | 原描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 01 | both updated, notifier first: handoff events with their own titles | | |
-| 02 | both updated, handoff side first: handoff events with their own titles | | |
-| 03 | only telegram-notify.py installed: handoff events with their own titles | | |
-| 04 | with dry-run off, a routed implement record reaches Telegram through telegram-notify.py | | |
-| 05 | never installed notifier: nothing is sent and routing is unchanged | | |
-| 06 | only a leftover unmarked telegram-notify.sh: the shell hook is not run, nothing is sent and routing is unchanged | | |
-| 07 | only a leftover marked telegram-notify.sh: the shell hook is not run, nothing is sent and routing is unchanged | | |
-| 08 | the registered hook command is unchanged for Claude Code and Codex | | |
+| 01 | both updated, notifier first: handoff events with their own titles | test_mixed_cases.MixedCases.test_mixed_01 | 動態 BRE needs-decision-$tag → 使用相同 tag 插值後以 grep() 比對。第 02、03 列共用此轉換。 |
+| 02 | both updated, handoff side first: handoff events with their own titles | test_mixed_cases.MixedCases.test_mixed_02 |  |
+| 03 | only telegram-notify.py installed: handoff events with their own titles | test_mixed_cases.MixedCases.test_mixed_03 |  |
+| 04 | with dry-run off, a routed implement record reaches Telegram through telegram-notify.py | test_mixed_cases.MixedCases.test_mixed_04 | grep -c '^argv ' → len(grep(calls, '^argv '))。 |
+| 05 | never installed notifier: nothing is sent and routing is unchanged | test_mixed_cases.MixedCases.test_mixed_05 |  |
+| 06 | only a leftover unmarked telegram-notify.sh: the shell hook is not run, nothing is sent and routing is unchanged | test_mixed_cases.MixedCases.test_mixed_06 |  |
+| 07 | only a leftover marked telegram-notify.sh: the shell hook is not run, nothing is sent and routing is unchanged | test_mixed_cases.MixedCases.test_mixed_07 |  |
+| 08 | the registered hook command is unchanged for Claude Code and Codex | test_mixed_cases.MixedCases.test_mixed_08 | jq [.hooks.Stop[]?.hooks[]?.command \| select(test(\"handoff-route\"))] \| join(\"\|\") → 讀兩份 JSON 並逐項取 command、篩選後以直線符號串接。 |
 
 ## start
 
@@ -781,3 +781,5 @@
 | kv | 將暫存 sample.yaml 的 change 改為 other | test_kv_01 |
 | write | 真實寫入成功後刪除暫存 repo 的 01-implement.yaml | test_write_01 |
 | skill | 將測試指向沒有執行位元的 handoff-write 暫存副本 | test_skill_01 |
+| install | 在暫存目標的 .gitignore 重複加入 /.agent-handoff/ | test_install_01 |
+| mixed | 在暫存 HOME 的 Codex hooks.json 改掉 handoff-route 命令 | test_mixed_08 |

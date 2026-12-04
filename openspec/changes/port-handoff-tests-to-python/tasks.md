@@ -26,7 +26,7 @@
 ## 2. 小區段：kv、write、skill、install、mixed（74 個）
 
 - [x] 2.1 kv（13）、write（18）、skill（1）。測試要求：各區段的每個原案例依 design D1 有一個方法、docstring 為原描述；`T-SEC <s>` 通過；做一次因果檢查；`coverage.md` 填好對應列，非字面 BRE 與 jq filter 的改寫寫在備註。
-- [ ] 2.2 install（34）、mixed（8）。測試要求：同 2.1。
+- [x] 2.2 install（34）、mixed（8）。測試要求：同 2.1。
 
 ## 3. 路由與通知（118 個）
 
