@@ -23,6 +23,7 @@
 | `test_mutation_skills.py` | `scripts/skills/install.sh` l.746：刪除 `--yes`（`--agent codex` → `codexx` 試過，`grep -F` 子字串比對仍符合，照原樣不算有效） | `test_008`, `test_019` |
 | `test_agents_dir.py` | `scripts/skills/install.sh` l.274：'$link is a symlink.' -> '$link is a link.' | `test_027`–`test_033` |
 | `test_work_items.py` | `scripts/skills/install.sh`：'protection is NOT in effect' -> 'protection is NOT active' | `test_018`, `test_019`, `test_044`, `test_050` |
+| `test_retired_cleanup.py` | `scripts/skills/install.sh` l.325：'no longer uses it' -> 'does not use it' | `test_075` |
 
 <!-- rows -->
 
@@ -118,112 +119,112 @@
 
 | # | 完整描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 1 | no retired entry exists |  |  |
-| 2 | no removal is reported |  |  |
-| 3 | install succeeds over modified retired entries |  |  |
-| 4 | modified: .claude/skills/github-issue is removed |  |  |
-| 5 | modified: removal of .claude/skills/github-issue names repo-issue |  |  |
-| 6 | modified: .claude/skills/github-pr is removed |  |  |
-| 7 | modified: removal of .claude/skills/github-pr names repo-pr |  |  |
-| 8 | modified: .claude/skills/change-review is removed |  |  |
-| 9 | modified: removal of .claude/skills/change-review names change-design-review and change-impl-review |  |  |
-| 10 | modified: .agents/skills/github-issue is removed |  |  |
-| 11 | modified: removal of .agents/skills/github-issue names repo-issue |  |  |
-| 12 | modified: .agents/skills/github-pr is removed |  |  |
-| 13 | modified: removal of .agents/skills/github-pr names repo-pr |  |  |
-| 14 | modified: .agents/skills/change-review is removed |  |  |
-| 15 | modified: removal of .agents/skills/change-review names change-design-review and change-impl-review |  |  |
-| 16 | modified: .claude/agents/github-issue-agent.md is removed |  |  |
-| 17 | modified: removal of .claude/agents/github-issue-agent.md names repo-issue |  |  |
-| 18 | modified: .claude/agents/github-pr-agent.md is removed |  |  |
-| 19 | modified: removal of .claude/agents/github-pr-agent.md names repo-pr |  |  |
-| 20 | modified: .codex/agents/github-issue-agent.toml is removed |  |  |
-| 21 | modified: removal of .codex/agents/github-issue-agent.toml names repo-issue |  |  |
-| 22 | modified: .codex/agents/github-pr-agent.toml is removed |  |  |
-| 23 | modified: removal of .codex/agents/github-pr-agent.toml names repo-pr |  |  |
-| 24 | repo-issue is installed beside the removal |  |  |
-| 25 | repo-pr is installed beside the removal |  |  |
-| 26 | change-design-review is installed beside the removal |  |  |
-| 27 | change-impl-review is installed beside the removal |  |  |
-| 28 | a second run reports no removal |  |  |
-| 29 | unmodified: .claude/skills/github-issue is removed |  |  |
-| 30 | unmodified: removal of .claude/skills/github-issue names repo-issue |  |  |
-| 31 | unmodified: .claude/skills/github-pr is removed |  |  |
-| 32 | unmodified: removal of .claude/skills/github-pr names repo-pr |  |  |
-| 33 | unmodified: .claude/skills/change-review is removed |  |  |
-| 34 | unmodified: removal of .claude/skills/change-review names change-design-review and change-impl-review |  |  |
-| 35 | unmodified: .agents/skills/github-issue is removed |  |  |
-| 36 | unmodified: removal of .agents/skills/github-issue names repo-issue |  |  |
-| 37 | unmodified: .agents/skills/github-pr is removed |  |  |
-| 38 | unmodified: removal of .agents/skills/github-pr names repo-pr |  |  |
-| 39 | unmodified: .agents/skills/change-review is removed |  |  |
-| 40 | unmodified: removal of .agents/skills/change-review names change-design-review and change-impl-review |  |  |
-| 41 | the linked skill and its target are kept |  |  |
-| 42 | the link is reported with its replacement |  |  |
-| 43 | the link's target is reported with its replacement |  |  |
-| 44 | beside a kept link: .claude/skills/github-issue is removed |  |  |
-| 45 | beside a kept link: removal of .claude/skills/github-issue names repo-issue |  |  |
-| 46 | the skill behind the linked root is kept |  |  |
-| 47 | the linked skills root is reported |  |  |
-| 48 | modified guidance: .claude/rules/github-handoff.md is removed |  |  |
-| 49 | modified guidance: removal of .claude/rules/github-handoff.md names handoff guidance is retired |  |  |
-| 50 | modified guidance: .agents/rules/github-handoff.md is removed |  |  |
-| 51 | modified guidance: removal of .agents/rules/github-handoff.md names handoff guidance is retired |  |  |
-| 52 | modified guidance: .claude/rules/repo-handoff.md is removed |  |  |
-| 53 | modified guidance: removal of .claude/rules/repo-handoff.md names handoff guidance is retired |  |  |
-| 54 | modified guidance: .agents/rules/repo-handoff.md is removed |  |  |
-| 55 | modified guidance: removal of .agents/rules/repo-handoff.md names handoff guidance is retired |  |  |
-| 56 | modified guidance: docs/github-handoff.md is removed |  |  |
-| 57 | modified guidance: removal of docs/github-handoff.md names handoff guidance is retired |  |  |
-| 58 | modified guidance: docs/diagrams/github-handoff.svg is removed |  |  |
-| 59 | modified guidance: removal of docs/diagrams/github-handoff.svg names handoff guidance is retired |  |  |
-| 60 | modified guidance: docs/repo-handoff.md is removed |  |  |
-| 61 | modified guidance: removal of docs/repo-handoff.md names handoff guidance is retired |  |  |
-| 62 | modified guidance: docs/diagrams/repo-handoff.svg is removed |  |  |
-| 63 | modified guidance: removal of docs/diagrams/repo-handoff.svg names handoff guidance is retired |  |  |
-| 64 | modified guidance: docs/repo-handoff/README.md is removed |  |  |
-| 65 | modified guidance: removal of docs/repo-handoff/README.md names handoff guidance is retired |  |  |
-| 66 | modified guidance: docs/repo-handoff/diagrams/repo-handoff.svg is removed |  |  |
-| 67 | modified guidance: removal of docs/repo-handoff/diagrams/repo-handoff.svg names handoff guidance is retired |  |  |
-| 68 | a file beside the retired guide is kept |  |  |
-| 69 | a second run reports no guidance removal |  |  |
-| 70 | beside a linked rule: .claude/rules/repo-handoff.md is removed |  |  |
-| 71 | beside a linked rule: removal of .claude/rules/repo-handoff.md names handoff guidance is retired |  |  |
-| 72 | the linked Antigravity rule and its target are kept |  |  |
-| 73 | the linked rule is reported |  |  |
-| 74 | modified identity script: scripts/github/check-identity.sh is removed |  |  |
-| 75 | modified identity script: removal of scripts/github/check-identity.sh names no longer uses it |  |  |
-| 76 | the emptied scripts/github and scripts are removed |  |  |
-| 77 | the identity script is removed |  |  |
-| 78 | only the emptied scripts/github is removed |  |  |
-| 79 | modified acceptance reference: .claude/skills/openspec-commit/references/acceptance-cases.md is removed |  |  |
-| 80 | modified acceptance reference: removal of .claude/skills/openspec-commit/references/acceptance-cases.md names tests/acceptance/ |  |  |
-| 81 | modified acceptance reference: .claude/skills/git-commit-writer/references/acceptance-cases.md is removed |  |  |
-| 82 | modified acceptance reference: removal of .claude/skills/git-commit-writer/references/acceptance-cases.md names tests/acceptance/ |  |  |
-| 83 | modified acceptance reference: .agents/skills/openspec-commit/references/acceptance-cases.md is removed |  |  |
-| 84 | modified acceptance reference: removal of .agents/skills/openspec-commit/references/acceptance-cases.md names tests/acceptance/ |  |  |
-| 85 | modified acceptance reference: .agents/skills/git-commit-writer/references/acceptance-cases.md is removed |  |  |
-| 86 | modified acceptance reference: removal of .agents/skills/git-commit-writer/references/acceptance-cases.md names tests/acceptance/ |  |  |
-| 87 | modified commit-scoped: .claude/skills/git-commit-writer/scripts/commit-scoped is removed |  |  |
-| 88 | modified commit-scoped: removal of .claude/skills/git-commit-writer/scripts/commit-scoped names native Git |  |  |
-| 89 | modified commit-scoped: .agents/skills/git-commit-writer/scripts/commit-scoped is removed |  |  |
-| 90 | modified commit-scoped: removal of .agents/skills/git-commit-writer/scripts/commit-scoped names native Git |  |  |
-| 91 | a kept acceptance reference is not described as a skill |  |  |
-| 92 | a references directory holding other files is kept |  |  |
-| 93 | an emptied references directory is removed |  |  |
-| 94 | a same-named file in an unlisted skill is untouched |  |  |
-| 95 | a second run removes nothing more |  |  |
-| 96 | a copy beside a symlinked one is removed |  |  |
-| 97 | a symlink is kept |  |  |
-| 98 | a kept symlink is reported |  |  |
-| 99 | a symlink target is untouched |  |  |
-| 100 | installer completes with symlinked ancestors |  |  |
-| 101 | a file behind a symlinked references directory is untouched |  |  |
-| 102 | the symlinked references directory is kept |  |  |
-| 103 | a symlinked references directory is reported |  |  |
-| 104 | a file behind a symlinked skills root is untouched |  |  |
-| 105 | the symlinked skills root is kept |  |  |
-| 106 | a symlinked skills root is reported |  |  |
+| 1 | no retired entry exists | RetiredCleanupTests.test_001 | 同一類別依序執行 |
+| 2 | no removal is reported | RetiredCleanupTests.test_002 | 同一類別依序執行 |
+| 3 | install succeeds over modified retired entries | RetiredCleanupTests.test_003 | 同一類別依序執行 |
+| 4 | modified: .claude/skills/github-issue is removed | RetiredCleanupTests.test_004 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 5 | modified: removal of .claude/skills/github-issue names repo-issue | RetiredCleanupTests.test_005 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 6 | modified: .claude/skills/github-pr is removed | RetiredCleanupTests.test_006 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 7 | modified: removal of .claude/skills/github-pr names repo-pr | RetiredCleanupTests.test_007 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 8 | modified: .claude/skills/change-review is removed | RetiredCleanupTests.test_008 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 9 | modified: removal of .claude/skills/change-review names change-design-review and change-impl-review | RetiredCleanupTests.test_009 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 10 | modified: .agents/skills/github-issue is removed | RetiredCleanupTests.test_010 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 11 | modified: removal of .agents/skills/github-issue names repo-issue | RetiredCleanupTests.test_011 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 12 | modified: .agents/skills/github-pr is removed | RetiredCleanupTests.test_012 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 13 | modified: removal of .agents/skills/github-pr names repo-pr | RetiredCleanupTests.test_013 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 14 | modified: .agents/skills/change-review is removed | RetiredCleanupTests.test_014 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 15 | modified: removal of .agents/skills/change-review names change-design-review and change-impl-review | RetiredCleanupTests.test_015 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 16 | modified: .claude/agents/github-issue-agent.md is removed | RetiredCleanupTests.test_016 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 17 | modified: removal of .claude/agents/github-issue-agent.md names repo-issue | RetiredCleanupTests.test_017 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 18 | modified: .claude/agents/github-pr-agent.md is removed | RetiredCleanupTests.test_018 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 19 | modified: removal of .claude/agents/github-pr-agent.md names repo-pr | RetiredCleanupTests.test_019 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 20 | modified: .codex/agents/github-issue-agent.toml is removed | RetiredCleanupTests.test_020 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 21 | modified: removal of .codex/agents/github-issue-agent.toml names repo-issue | RetiredCleanupTests.test_021 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 22 | modified: .codex/agents/github-pr-agent.toml is removed | RetiredCleanupTests.test_022 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 23 | modified: removal of .codex/agents/github-pr-agent.toml names repo-pr | RetiredCleanupTests.test_023 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 24 | repo-issue is installed beside the removal | RetiredCleanupTests.test_024 | 同一類別依序執行 |
+| 25 | repo-pr is installed beside the removal | RetiredCleanupTests.test_025 | 同一類別依序執行 |
+| 26 | change-design-review is installed beside the removal | RetiredCleanupTests.test_026 | 同一類別依序執行 |
+| 27 | change-impl-review is installed beside the removal | RetiredCleanupTests.test_027 | 同一類別依序執行 |
+| 28 | a second run reports no removal | RetiredCleanupTests.test_028 | 同一類別依序執行 |
+| 29 | unmodified: .claude/skills/github-issue is removed | RetiredCleanupTests.test_029 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in`；`git archive \\| tar -x --strip-components=4` 照原樣執行（讀 `33d7c80^`、`6c45adc^`），缺歷史時 `skipTest`（理由同原 skip） |
+| 30 | unmodified: removal of .claude/skills/github-issue names repo-issue | RetiredCleanupTests.test_030 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in`；`git archive \\| tar -x --strip-components=4` 照原樣執行（讀 `33d7c80^`、`6c45adc^`），缺歷史時 `skipTest`（理由同原 skip） |
+| 31 | unmodified: .claude/skills/github-pr is removed | RetiredCleanupTests.test_031 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in`；`git archive \\| tar -x --strip-components=4` 照原樣執行（讀 `33d7c80^`、`6c45adc^`），缺歷史時 `skipTest`（理由同原 skip） |
+| 32 | unmodified: removal of .claude/skills/github-pr names repo-pr | RetiredCleanupTests.test_032 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in`；`git archive \\| tar -x --strip-components=4` 照原樣執行（讀 `33d7c80^`、`6c45adc^`），缺歷史時 `skipTest`（理由同原 skip） |
+| 33 | unmodified: .claude/skills/change-review is removed | RetiredCleanupTests.test_033 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in`；`git archive \\| tar -x --strip-components=4` 照原樣執行（讀 `33d7c80^`、`6c45adc^`），缺歷史時 `skipTest`（理由同原 skip） |
+| 34 | unmodified: removal of .claude/skills/change-review names change-design-review and change-impl-review | RetiredCleanupTests.test_034 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in`；`git archive \\| tar -x --strip-components=4` 照原樣執行（讀 `33d7c80^`、`6c45adc^`），缺歷史時 `skipTest`（理由同原 skip） |
+| 35 | unmodified: .agents/skills/github-issue is removed | RetiredCleanupTests.test_035 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in`；`git archive \\| tar -x --strip-components=4` 照原樣執行（讀 `33d7c80^`、`6c45adc^`），缺歷史時 `skipTest`（理由同原 skip） |
+| 36 | unmodified: removal of .agents/skills/github-issue names repo-issue | RetiredCleanupTests.test_036 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in`；`git archive \\| tar -x --strip-components=4` 照原樣執行（讀 `33d7c80^`、`6c45adc^`），缺歷史時 `skipTest`（理由同原 skip） |
+| 37 | unmodified: .agents/skills/github-pr is removed | RetiredCleanupTests.test_037 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in`；`git archive \\| tar -x --strip-components=4` 照原樣執行（讀 `33d7c80^`、`6c45adc^`），缺歷史時 `skipTest`（理由同原 skip） |
+| 38 | unmodified: removal of .agents/skills/github-pr names repo-pr | RetiredCleanupTests.test_038 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in`；`git archive \\| tar -x --strip-components=4` 照原樣執行（讀 `33d7c80^`、`6c45adc^`），缺歷史時 `skipTest`（理由同原 skip） |
+| 39 | unmodified: .agents/skills/change-review is removed | RetiredCleanupTests.test_039 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in`；`git archive \\| tar -x --strip-components=4` 照原樣執行（讀 `33d7c80^`、`6c45adc^`），缺歷史時 `skipTest`（理由同原 skip） |
+| 40 | unmodified: removal of .agents/skills/change-review names change-design-review and change-impl-review | RetiredCleanupTests.test_040 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in`；`git archive \\| tar -x --strip-components=4` 照原樣執行（讀 `33d7c80^`、`6c45adc^`），缺歷史時 `skipTest`（理由同原 skip） |
+| 41 | the linked skill and its target are kept | RetiredCleanupTests.test_041 | 同一類別依序執行 |
+| 42 | the link is reported with its replacement | RetiredCleanupTests.test_042 | 同一類別依序執行 |
+| 43 | the link's target is reported with its replacement | RetiredCleanupTests.test_043 | 同一類別依序執行 |
+| 44 | beside a kept link: .claude/skills/github-issue is removed | RetiredCleanupTests.test_044 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 45 | beside a kept link: removal of .claude/skills/github-issue names repo-issue | RetiredCleanupTests.test_045 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 46 | the skill behind the linked root is kept | RetiredCleanupTests.test_046 | 同一類別依序執行 |
+| 47 | the linked skills root is reported | RetiredCleanupTests.test_047 | 同一類別依序執行 |
+| 48 | modified guidance: .claude/rules/github-handoff.md is removed | RetiredCleanupTests.test_048 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 49 | modified guidance: removal of .claude/rules/github-handoff.md names handoff guidance is retired | RetiredCleanupTests.test_049 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 50 | modified guidance: .agents/rules/github-handoff.md is removed | RetiredCleanupTests.test_050 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 51 | modified guidance: removal of .agents/rules/github-handoff.md names handoff guidance is retired | RetiredCleanupTests.test_051 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 52 | modified guidance: .claude/rules/repo-handoff.md is removed | RetiredCleanupTests.test_052 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 53 | modified guidance: removal of .claude/rules/repo-handoff.md names handoff guidance is retired | RetiredCleanupTests.test_053 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 54 | modified guidance: .agents/rules/repo-handoff.md is removed | RetiredCleanupTests.test_054 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 55 | modified guidance: removal of .agents/rules/repo-handoff.md names handoff guidance is retired | RetiredCleanupTests.test_055 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 56 | modified guidance: docs/github-handoff.md is removed | RetiredCleanupTests.test_056 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 57 | modified guidance: removal of docs/github-handoff.md names handoff guidance is retired | RetiredCleanupTests.test_057 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 58 | modified guidance: docs/diagrams/github-handoff.svg is removed | RetiredCleanupTests.test_058 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 59 | modified guidance: removal of docs/diagrams/github-handoff.svg names handoff guidance is retired | RetiredCleanupTests.test_059 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 60 | modified guidance: docs/repo-handoff.md is removed | RetiredCleanupTests.test_060 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 61 | modified guidance: removal of docs/repo-handoff.md names handoff guidance is retired | RetiredCleanupTests.test_061 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 62 | modified guidance: docs/diagrams/repo-handoff.svg is removed | RetiredCleanupTests.test_062 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 63 | modified guidance: removal of docs/diagrams/repo-handoff.svg names handoff guidance is retired | RetiredCleanupTests.test_063 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 64 | modified guidance: docs/repo-handoff/README.md is removed | RetiredCleanupTests.test_064 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 65 | modified guidance: removal of docs/repo-handoff/README.md names handoff guidance is retired | RetiredCleanupTests.test_065 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 66 | modified guidance: docs/repo-handoff/diagrams/repo-handoff.svg is removed | RetiredCleanupTests.test_066 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 67 | modified guidance: removal of docs/repo-handoff/diagrams/repo-handoff.svg names handoff guidance is retired | RetiredCleanupTests.test_067 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 68 | a file beside the retired guide is kept | RetiredCleanupTests.test_068 | 同一類別依序執行 |
+| 69 | a second run reports no guidance removal | RetiredCleanupTests.test_069 | 同一類別依序執行 |
+| 70 | beside a linked rule: .claude/rules/repo-handoff.md is removed | RetiredCleanupTests.test_070 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 71 | beside a linked rule: removal of .claude/rules/repo-handoff.md names handoff guidance is retired | RetiredCleanupTests.test_071 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 72 | the linked Antigravity rule and its target are kept | RetiredCleanupTests.test_072 | 同一類別依序執行 |
+| 73 | the linked rule is reported | RetiredCleanupTests.test_073 | 同一類別依序執行 |
+| 74 | modified identity script: scripts/github/check-identity.sh is removed | RetiredCleanupTests.test_074 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 75 | modified identity script: removal of scripts/github/check-identity.sh names no longer uses it | RetiredCleanupTests.test_075 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 76 | the emptied scripts/github and scripts are removed | RetiredCleanupTests.test_076 | 同一類別依序執行 |
+| 77 | the identity script is removed | RetiredCleanupTests.test_077 | 同一類別依序執行 |
+| 78 | only the emptied scripts/github is removed | RetiredCleanupTests.test_078 | 同一類別依序執行 |
+| 79 | modified acceptance reference: .claude/skills/openspec-commit/references/acceptance-cases.md is removed | RetiredCleanupTests.test_079 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 80 | modified acceptance reference: removal of .claude/skills/openspec-commit/references/acceptance-cases.md names tests/acceptance/ | RetiredCleanupTests.test_080 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 81 | modified acceptance reference: .claude/skills/git-commit-writer/references/acceptance-cases.md is removed | RetiredCleanupTests.test_081 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 82 | modified acceptance reference: removal of .claude/skills/git-commit-writer/references/acceptance-cases.md names tests/acceptance/ | RetiredCleanupTests.test_082 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 83 | modified acceptance reference: .agents/skills/openspec-commit/references/acceptance-cases.md is removed | RetiredCleanupTests.test_083 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 84 | modified acceptance reference: removal of .agents/skills/openspec-commit/references/acceptance-cases.md names tests/acceptance/ | RetiredCleanupTests.test_084 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 85 | modified acceptance reference: .agents/skills/git-commit-writer/references/acceptance-cases.md is removed | RetiredCleanupTests.test_085 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 86 | modified acceptance reference: removal of .agents/skills/git-commit-writer/references/acceptance-cases.md names tests/acceptance/ | RetiredCleanupTests.test_086 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 87 | modified commit-scoped: .claude/skills/git-commit-writer/scripts/commit-scoped is removed | RetiredCleanupTests.test_087 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 88 | modified commit-scoped: removal of .claude/skills/git-commit-writer/scripts/commit-scoped names native Git | RetiredCleanupTests.test_088 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 89 | modified commit-scoped: .agents/skills/git-commit-writer/scripts/commit-scoped is removed | RetiredCleanupTests.test_089 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 90 | modified commit-scoped: removal of .agents/skills/git-commit-writer/scripts/commit-scoped names native Git | RetiredCleanupTests.test_090 | 同一類別依序執行；`removed` 表格列（每次 2 個案例，D2）；`grep -F … \\| grep -qF` 改逐行 `in` |
+| 91 | a kept acceptance reference is not described as a skill | RetiredCleanupTests.test_091 | 同一類別依序執行 |
+| 92 | a references directory holding other files is kept | RetiredCleanupTests.test_092 | 同一類別依序執行 |
+| 93 | an emptied references directory is removed | RetiredCleanupTests.test_093 | 同一類別依序執行 |
+| 94 | a same-named file in an unlisted skill is untouched | RetiredCleanupTests.test_094 | 同一類別依序執行 |
+| 95 | a second run removes nothing more | RetiredCleanupTests.test_095 | 同一類別依序執行 |
+| 96 | a copy beside a symlinked one is removed | RetiredCleanupTests.test_096 | 同一類別依序執行 |
+| 97 | a symlink is kept | RetiredCleanupTests.test_097 | 同一類別依序執行 |
+| 98 | a kept symlink is reported | RetiredCleanupTests.test_098 | 同一類別依序執行 |
+| 99 | a symlink target is untouched | RetiredCleanupTests.test_099 | 同一類別依序執行 |
+| 100 | installer completes with symlinked ancestors | RetiredCleanupTests.test_100 | 同一類別依序執行 |
+| 101 | a file behind a symlinked references directory is untouched | RetiredCleanupTests.test_101 | 同一類別依序執行；`shasum` 改 `sha_of` |
+| 102 | the symlinked references directory is kept | RetiredCleanupTests.test_102 | 同一類別依序執行 |
+| 103 | a symlinked references directory is reported | RetiredCleanupTests.test_103 | 同一類別依序執行 |
+| 104 | a file behind a symlinked skills root is untouched | RetiredCleanupTests.test_104 | 同一類別依序執行；`shasum` 改 `sha_of` |
+| 105 | the symlinked skills root is kept | RetiredCleanupTests.test_105 | 同一類別依序執行 |
+| 106 | a symlinked skills root is reported | RetiredCleanupTests.test_106 | 同一類別依序執行 |
 
 ### `test_tdd_enforcement.sh` → `tests/installer/test_tdd_enforcement.py`（6）
 

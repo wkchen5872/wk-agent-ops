@@ -272,7 +272,7 @@ def _(t):
     t.assertIsNone(re.search("FAKE_SECRET_INSTALL_TEST", log_of(S.t41)))
 
 
-# The retired script is a managed artifact: remove it (a modified copy: tests/test_retired_cleanup.sh).
+# The retired script is a managed artifact: remove it (a modified copy: tests/installer/test_retired_cleanup.py).
 @case("unmodified legacy script is removed")
 def _(t):
     T = S.tleg = target()
@@ -498,7 +498,7 @@ for _skill in ["repo-issue", "repo-pr"]:
 
 
 # ── 4.2 This repository no longer carries the retired script ──────────────────
-# (Installed copies matching their sources: tests/test_installed_sync.sh.)
+# (Installed copies matching their sources: tests/installer/test_installed_sync.py.)
 @case("repository no longer carries the retired script")
 def _(t):
     t.assertFalse(os.path.exists(p(ROOT, LEGACY)))

@@ -401,7 +401,8 @@ not edit it here. Keep project-specific rules in this file or under `docs/`.
 - `scripts/skills/install.sh` — 安裝腳本
 - `template/common/work-items/AGENTS.md` — Work Item 協作紀錄規範（managed；唯一來源）
 - `tests/run_all.sh` — 平行執行 `tests/test_*.sh` 與 `tests/*/test_all.py`，最後列出各檔的耗時與結果。`TEST_JOBS` 預設為 CPU 數、最多 8，`HANDOFF_TEST_JOBS` 在此預設為 4
-- `tests/test_work_items.sh` — Work Item 投遞、忽略規則與啟用鏈的行為測試
+- `tests/installer/` — `scripts/skills/install.sh` 的行為測試，`python3 -I -B tests/installer/test_all.py [name...]` 循序執行全部，或只跑
+  `test_<name>.py`。`python3 -I -B tests/installer/test_all.py work_items`：Work Item 投遞、忽略規則與啟用鏈
 - `tests/repo/` — repo-issue／repo-pr 相關測試：GitHub 入口、安裝與舊版指引退役，target resolver、PR 發布流程、Issue 佇列、trailer，
   以及 template 內刻意多處保存的區塊與腳本（shared frame、review-identity、trailer 等）保持一致。`python3 -I -B tests/repo/test_all.py [name...]`
   循序執行全部，或只跑 `test_<name>.py`（例如 `trailer`、`repo_resolver`）
@@ -409,8 +410,8 @@ not edit it here. Keep project-specific rules in this file or under `docs/`.
   `select-change`、`resolve-range`。`python3 -I -B tests/openspec-commit/test_all.py [name...]` 循序執行全部，或只跑 `test_<name>.py`
   （例如 `select_change`）
 - `tests/acceptance/` — Skill 行為驗收案例與執行方法（不隨安裝散布）
-- `tests/test_retired_cleanup.sh` — installer 移除退役項目（不論內容）與 symlink 保留的集中測試
-- `tests/test_installed_sync.sh` — 本 repo 的 `.claude/`、`.agents/`、`.codex/agents/` 與 managed 文件是否等於 installer 從 template 產出的內容（抓「改了 template 但沒跑 installer」）
+- `python3 -I -B tests/installer/test_all.py retired_cleanup` — installer 移除退役項目（不論內容）與 symlink 保留的集中測試
+- `python3 -I -B tests/installer/test_all.py installed_sync` — 本 repo 的 `.claude/`、`.agents/`、`.codex/agents/` 與 managed 文件是否等於 installer 從 template 產出的內容（抓「改了 template 但沒跑 installer」）
 - `tests/test_python_lint.sh` — 以 `pyproject.toml` 的規則對 `scripts/`、`tests/` 的 Python 跑 `ruff check`；未安裝 ruff 時失敗（只用於本 repo，不隨 installer 散布）
 - `tests/test_agent_handoff.sh` — handoff 迴圈離線測試的執行器（`[section|all]`；`all` 平行執行，
   並發數用 `HANDOFF_TEST_JOBS` 調整）；各區段在 `tests/handoff/<section>.sh`，共用 helper 在

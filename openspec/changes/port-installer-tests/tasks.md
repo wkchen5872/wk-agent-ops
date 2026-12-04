@@ -37,8 +37,8 @@
 
 ## 6. retired_cleanup（106）與移除
 
-- [ ] 6.1 `retired_cleanup`（106），`removed` 以表格建立方法，缺 repo 歷史時 skip。測試要求：同 2.1。
-- [ ] 6.2 依 design D6 刪除 7 支 `tests/test_*.sh`，更新 `tests/run_all.sh` 的 `SLOW` 與文件。測試要求：`git grep -n "test_agents_dir\|test_installed_sync\|test_retired_cleanup\|test_tdd_enforcement\|test_mutation_skills\|test_change_impl_review\|test_work_items" -- ':!openspec/changes' ':!docs/test-suite-performance.md'` 無結果；`bash tests/run_all.sh` exit 0，摘要含 `ok ... installer/test_all.py`；文件中的新指令照寫可執行。
+- [x] 6.1 `retired_cleanup`（106），`removed` 以表格建立方法，缺 repo 歷史時 skip。測試要求：同 2.1。
+- [x] 6.2 依 design D6 刪除 7 支 `tests/test_*.sh`，更新 `tests/run_all.sh` 的 `SLOW` 與文件。測試要求：`git grep -n "test_agents_dir\|test_installed_sync\|test_retired_cleanup\|test_tdd_enforcement\|test_mutation_skills\|test_change_impl_review\|test_work_items" -- ':!openspec/changes' ':!docs/test-suite-performance.md'` 無結果；`bash tests/run_all.sh` exit 0，摘要含 `ok ... installer/test_all.py`；文件中的新指令照寫可執行。
 
 ## 7. 整體驗證
 

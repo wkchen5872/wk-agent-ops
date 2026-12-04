@@ -75,7 +75,7 @@ sources:
 
 **決策**：已安裝的 skill 由 installer 管理，現役 skill 的本機修改本來就會在每次安裝時被覆蓋；
 退役項目改為與之一致——路徑上沒有 symlink、也不是保留中 symlink 的指向時，不論內容都刪除，並逐項回報替代項目。
-刪除出貨紀錄 `retired-rename-manifest.txt`、其產生腳本與所有 blob 清單；退役清理的測試集中在 `tests/test_retired_cleanup.sh`。
+刪除出貨紀錄 `retired-rename-manifest.txt`、其產生腳本與所有 blob 清單；退役清理的測試集中在 `tests/installer/test_retired_cleanup.py`。
 以 OpenSpec change `simplify-retired-cleanup` 修改 `install-profile-cli` 規格後實作（merge `b4f30f3`）。[^retired-cleanup]
 
 - 不採「搬到備份目錄」：可復原，但會多一個需要人清理的目錄。
