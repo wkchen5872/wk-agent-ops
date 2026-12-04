@@ -23,7 +23,7 @@
 
 ## 3. Pi trigger 與訊息
 
-- [ ] 3.1 修改 pi 測試的預期：trigger 以 `python3` 執行 `handoff-pi-trust` 與 `handoff-route`。測試要求：Red。
+- [x] 3.1 修改 pi 測試的預期：trigger 以 `python3` 執行 `handoff-pi-trust` 與 `handoff-route`。測試要求：Red。
 - [ ] 3.2 依 design D4 修改 `pi/wk-handoff.ts`。測試要求：3.1 Green；`T-SEC pi` 通過。
 - [ ] 3.3 修改 route／design 測試中修復指令的預期為 `python3 ~/.config/wk-workflow/handoff/handoff-route --foreground`，再依 design D5 改 `route.py`、`design.py`。測試要求：先 Red 後 Green；`T-SEC route`、`T-SEC design` 通過。
 
@@ -72,3 +72,7 @@
 ### 2.3 三個宿主的註冊測試
 
 - Red：`PYTHONPATH=tests/handoff python3 -B -m unittest test_hookinstall_cases.HookinstallCases.test_installer_registers_python3_stop_hooks test_hookinstall_cases.HookinstallCases.test_installer_migrates_bash_stop_hooks_in_place` exit 1。2 tests、9 個子案例失敗。全新安裝與兩輪升級都留下 `bash`，預期是 `python3`。Codex fixture 另預置同路徑的 Python 註冊，驗證只留一筆並保留原自訂名稱。
+
+### 3.1 Pi trigger 測試
+
+- Red：`PYTHONPATH=tests/handoff python3 -B -m unittest test_pi_cases.PiTriggerCases.test_executes_trust_and_route_entries_with_python3` exit 1。假 Pi 的兩筆記錄分別為 `bash [handoff-pi-trust, cwd]` 與 `printf "%s" "$1" | bash "$2"`，兩者都應以 Python 執行入口。測試也比對 Stop JSON payload。
