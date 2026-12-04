@@ -717,62 +717,62 @@
 
 | 序號 | 原描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 01 | design start records phase design, the adopted Claude author in its checkout, the design review template and no finish | | |
-| 02 | 01-implement.yaml names HEAD and one reviewer opens in the author's checkout with a design review prompt | | |
-| 03 | design start outside every host refuses | | |
-| 04 | design start refuses a Pi author and names it | | |
-| 05 | design start on main names feature/add-export | | |
-| 06 | design start with uncommitted artifacts asks to commit them | | |
-| 07 | --design --worktree here is refused by name | | |
-| 08 | --design --impl is refused by name | | |
-| 09 | --design --finish is refused by name | | |
-| 10 | design start without design_review names the section and the example | | |
-| 11 | a design_review with worktree: new is refused | | |
-| 12 | design start without the change at HEAD refuses | | |
-| 13 | a failed handoff-write leaves no loop file and opens nothing | | |
-| 14 | after the fix design start runs again from round 1 | | |
-| 15 | a reviewer that cannot open keeps the loop and 01-implement.yaml unprocessed with one attention notice | | |
-| 16 | design start run again refuses, writes no record, and names the retry and --abandon | | |
-| 17 | handoff-route --foreground opens exactly one reviewer for round 1 | | |
-| 18 | a reused reviewer running Claude Code when the tool is Codex is refused naming claude | | |
-| 19 | a reused reviewer whose agent is not reported is refused | | |
-| 20 | the author's own Herdr app terminal is refused as reviewer | | |
-| 21 | a reused reviewer in another worktree is refused naming both directories | | |
-| 22 | the author's own Xirp session is refused as reviewer | | |
-| 23 | a reused herdr reviewer whose directory herdr does not report is refused | | |
-| 24 | a reused Codex reviewer in the author's checkout gets a round 1 design review message naming commit, reports and handoff-write | | |
-| 25 | the reused reviewer's record in the author's checkout is routed to the author | | |
-| 26 | changes-required gives the author the report's absolute path and both handoff-write commands | | |
-| 27 | the second design review names change-design-review, round 2 and the previous report | | |
-| 28 | a design pass only notifies the user with the cleanup and --worktree here commands | | |
-| 29 | rounds without blocked: reviews of rounds 1, 2, 3, then the limit stops for the user | | |
-| 30 | a blocked author notifies the user with the note and messages no reviewer | | |
-| 31 | after blocked the author's next record is reviewed as round 3 | | |
-| 32 | rounds with one blocked: two reviews, then the limit stops for the user | | |
-| 33 | with max_rounds 4 the same sequence returns round 3 to the author | | |
-| 34 | a blocked round 3 stops for the user | | |
-| 35 | after the user decides, round 4 is sent for a third review | | |
-| 36 | a changes-required review of round 4 stops for the user and the author gets no message | | |
-| 37 | cleanup refuses a design loop whose newest review is changes-required | | |
-| 38 | cleanup refuses a design loop whose newest review is blocked with pass | | |
-| 39 | cleanup refuses an unclean author checkout, archives nothing and closes nothing | | |
-| 40 | a passed design loop is cleaned up: author worktree and terminal kept, reviewer closed, records in design-01 | | |
-| 41 | a second design loop archives to design-02 and leaves design-01 unchanged | | |
-| 42 | cleanup keeps a reused reviewer and the author | | |
-| 43 | --abandon --yes closes only the reviewer the loop opened and keeps the checkout and branch | | |
-| 44 | an implementation start during a design loop refuses and suggests handoff-cleanup | | |
-| 45 | handoff-finish refuses a design loop | | |
-| 46 | handoff-role review codex:gpt-6.2-sol:high refuses a design loop | | |
-| 47 | handoff-role review codex:gpt-6.2-sol:high --replace refuses a design loop | | |
-| 48 | handoff-role finish codex:gpt-6.2-sol:high refuses a design loop | | |
-| 49 | handoff-doctor checks design_review when roles.yaml has it | | |
-| 50 | handoff-doctor <change> on a design loop checks only the review role | | |
-| 51 | handoff-doctor without design_review prints what the three-role check prints | | |
-| 52 | in a checkout with a space, the done command in the repair message writes the author's record (r01/F-01) | | |
-| 53 | the blocked command writes a record with the full note, and the report path is absolute (r01/F-01) | | |
-| 54 | design cleanup neither lists nor archives Work Items of the kept author checkout (r01/F-02) | | |
-| 55 | without design_review, --review still names the section and the example (r01/F-03) | | |
-| 56 | --review overrides design_review for this loop only, switching the skill call | | |
+| 01 | design start records phase design, the adopted Claude author in its checkout, the design review template and no finish | test_design_cases.DesignCases.test_design_01 |  |
+| 02 | 01-implement.yaml names HEAD and one reviewer opens in the author's checkout with a design review prompt | test_design_cases.DesignCases.test_design_02 | jq 讀 happ/calls 篩出 space.new/tab.new，再取 --folder/--task 的值 → Sandbox.happ_do() 讀 JSON 陣列、happ_opt() 取同一參數。命令中的 change-design-review add-export.*$head.*reviews/ 以 HEAD 插值至同一個 BRE。後續拒絕與清理案例仍以 happ_do() 核對呼叫記錄。 |
+| 03 | design start outside every host refuses | test_design_cases.DesignCases.test_design_03 |  |
+| 04 | design start refuses a Pi author and names it | test_design_cases.DesignCases.test_design_04 |  |
+| 05 | design start on main names feature/add-export | test_design_cases.DesignCases.test_design_05 |  |
+| 06 | design start with uncommitted artifacts asks to commit them | test_design_cases.DesignCases.test_design_06 |  |
+| 07 | --design --worktree here is refused by name | test_design_cases.DesignCases.test_design_07 |  |
+| 08 | --design --impl is refused by name | test_design_cases.DesignCases.test_design_08 |  |
+| 09 | --design --finish is refused by name | test_design_cases.DesignCases.test_design_09 |  |
+| 10 | design start without design_review names the section and the example | test_design_cases.DesignCases.test_design_10 | sed 依 design_review: 至空白行刪除段落 → re.sub 刪除同一區塊，保留其他範本欄位。第 51、55 列共用。 |
+| 11 | a design_review with worktree: new is refused | test_design_cases.DesignCases.test_design_11 | sed 僅在 design_review 段內變更 worktree → re.sub 選同一段，將 worktree: shared 改為 worktree: new 後再還原。 |
+| 12 | design start without the change at HEAD refuses | test_design_cases.DesignCases.test_design_12 |  |
+| 13 | a failed handoff-write leaves no loop file and opens nothing | test_design_cases.DesignCases.test_design_13 |  |
+| 14 | after the fix design start runs again from round 1 | test_design_cases.DesignCases.test_design_14 |  |
+| 15 | a reviewer that cannot open keeps the loop and 01-implement.yaml unprocessed with one attention notice | test_design_cases.DesignCases.test_design_15 | kinds 的 jq -r .kind 與 paste → Sandbox.kinds() 逐筆解碼 JSON，取相同欄位後以空格連接，再以 grep 比對 attention。 |
+| 16 | design start run again refuses, writes no record, and names the retry and --abandon | test_design_cases.DesignCases.test_design_16 |  |
+| 17 | handoff-route --foreground opens exactly one reviewer for round 1 | test_design_cases.DesignCases.test_design_17 |  |
+| 18 | a reused reviewer running Claude Code when the tool is Codex is refused naming claude | test_design_cases.DesignCases.test_design_18 |  |
+| 19 | a reused reviewer whose agent is not reported is refused | test_design_cases.DesignCases.test_design_19 |  |
+| 20 | the author's own Herdr app terminal is refused as reviewer | test_design_cases.DesignCases.test_design_20 |  |
+| 21 | a reused reviewer in another worktree is refused naming both directories | test_design_cases.DesignCases.test_design_21 | 動態 BRE $tmp/elsewhere.*$V\\|$V.*$tmp/elsewhere → 將同兩個路徑插值至同一個 BRE，允許原先的兩種順序。 |
+| 22 | the author's own Xirp session is refused as reviewer | test_design_cases.DesignCases.test_design_22 | awk 插入 design_review 的 host → 以 str.replace 在原節點下一行插入。printf 產生 session JSON → json.dumps 產生 currentAgent、worktreePath 同樣的值。第 23 列共用 host 插入。 |
+| 23 | a reused herdr reviewer whose directory herdr does not report is refused | test_design_cases.DesignCases.test_design_23 |  |
+| 24 | a reused Codex reviewer in the author's checkout gets a round 1 design review message naming commit, reports and handoff-write | test_design_cases.DesignCases.test_design_24 | 動態 grep -q "$(git -C "$V" rev-parse HEAD)" → 用同一個 HEAD 當 BRE 尋找。hc_sends \| grep ^tR<TAB> → grep 比對原前綴；後續以相同方式篩 tA 和 t1。 |
+| 25 | the reused reviewer's record in the author's checkout is routed to the author | test_design_cases.DesignCases.test_design_25 |  |
+| 26 | changes-required gives the author the report's absolute path and both handoff-write commands | test_design_cases.DesignCases.test_design_26 | grep -qF "$M/r.md"、grep -qF "$M/.../handoff-write" → 固定字串比對完整絕對路徑。第 27 列同樣用固定字串比對上一輪報告。 |
+| 27 | the second design review names change-design-review, round 2 and the previous report | test_design_cases.DesignCases.test_design_27 |  |
+| 28 | a design pass only notifies the user with the cleanup and --worktree here commands | test_design_cases.DesignCases.test_design_28 | sed 擷取 routing.log 的 action，再以 paste 接成一行、awk 取最後欄 → re.sub 逐行擷取同樣的 action，再用空格拼接和取得尾項。jt '.kind == "attention"' → 對尾筆 JSON 的 kind 做同一等值檢查。 |
+| 29 | rounds without blocked: reviews of rounds 1, 2, 3, then the limit stops for the user | test_design_cases.DesignCases.test_design_29 |  |
+| 30 | a blocked author notifies the user with the note and messages no reviewer | test_design_cases.DesignCases.test_design_30 |  |
+| 31 | after blocked the author's next record is reviewed as round 3 | test_design_cases.DesignCases.test_design_31 |  |
+| 32 | rounds with one blocked: two reviews, then the limit stops for the user | test_design_cases.DesignCases.test_design_32 |  |
+| 33 | with max_rounds 4 the same sequence returns round 3 to the author | test_design_cases.DesignCases.test_design_33 |  |
+| 34 | a blocked round 3 stops for the user | test_design_cases.DesignCases.test_design_34 |  |
+| 35 | after the user decides, round 4 is sent for a third review | test_design_cases.DesignCases.test_design_35 |  |
+| 36 | a changes-required review of round 4 stops for the user and the author gets no message | test_design_cases.DesignCases.test_design_36 |  |
+| 37 | cleanup refuses a design loop whose newest review is changes-required | test_design_cases.DesignCases.test_design_37 |  |
+| 38 | cleanup refuses a design loop whose newest review is blocked with pass | test_design_cases.DesignCases.test_design_38 |  |
+| 39 | cleanup refuses an unclean author checkout, archives nothing and closes nothing | test_design_cases.DesignCases.test_design_39 | 動態 grep -qF "$CW" → 以實際作者工作樹路徑當固定字串；第 40 列用同樣方式檢查 git worktree list。happ_do space.close/tab.close JSON 篩選同第 02 列。 |
+| 40 | a passed design loop is cleaned up: author worktree and terminal kept, reviewer closed, records in design-01 | test_design_cases.DesignCases.test_design_40 |  |
+| 41 | a second design loop archives to design-02 and leaves design-01 unchanged | test_design_cases.DesignCases.test_design_41 | diff -r 比對舊封存 → 遞迴比對相對路徑、目錄及檔案位元組。 |
+| 42 | cleanup keeps a reused reviewer and the author | test_design_cases.DesignCases.test_design_42 |  |
+| 43 | --abandon --yes closes only the reviewer the loop opened and keeps the checkout and branch | test_design_cases.DesignCases.test_design_43 |  |
+| 44 | an implementation start during a design loop refuses and suggests handoff-cleanup | test_design_cases.DesignCases.test_design_44 | cksum → 比對完整 loop.yaml 位元組；原 wc -l < sends 缺檔時展開沒有數值，等同同一份空讀取的行數 0。第 45–48 列共用。 |
+| 45 | handoff-finish refuses a design loop | test_design_cases.DesignCases.test_design_45 |  |
+| 46 | handoff-role review codex:gpt-6.2-sol:high refuses a design loop | test_design_cases.DesignCases.test_design_46 |  |
+| 47 | handoff-role review codex:gpt-6.2-sol:high --replace refuses a design loop | test_design_cases.DesignCases.test_design_47 |  |
+| 48 | handoff-role finish codex:gpt-6.2-sol:high refuses a design loop | test_design_cases.DesignCases.test_design_48 |  |
+| 49 | handoff-doctor checks design_review when roles.yaml has it | test_design_cases.DesignCases.test_design_49 |  |
+| 50 | handoff-doctor <change> on a design loop checks only the review role | test_design_cases.DesignCases.test_design_50 | BRE finish\\|implement → 保留原樣條件與兩者皆不得存在的檢查。 |
+| 51 | handoff-doctor without design_review prints what the three-role check prints | test_design_cases.DesignCases.test_design_51 |  |
+| 52 | in a checkout with a space, the done command in the repair message writes the author's record (r01/F-01) | test_design_cases.DesignCases.test_design_52 | grep -o 提取回覆的單引號完整 writer 路徑與引數 → grep(..., only=True) 保留同一個 BRE，並在含空格的作者工作樹用 shell 原樣執行所得命令。 |
+| 53 | the blocked command writes a record with the full note, and the report path is absolute (r01/F-01) | test_design_cases.DesignCases.test_design_53 | grep -o 提取 blocked 命令後 sed 換 note → grep(..., only=True) 使用相同 BRE，re.sub 寫入同一個帶空格決策。grep -qF "$SP/r.md" → 固定比對絕對路徑。 |
+| 54 | design cleanup neither lists nor archives Work Items of the kept author checkout (r01/F-02) | test_design_cases.DesignCases.test_design_54 | find archive -path '*work-items*' 空結果 → 確認 archive 下不存在含 work-items 的路徑。保留對計畫文字和原始 Work Item 的斷言。 |
+| 55 | without design_review, --review still names the section and the example (r01/F-03) | test_design_cases.DesignCases.test_design_55 |  |
+| 56 | --review overrides design_review for this loop only, switching the skill call | test_design_cases.DesignCases.test_design_56 | cksum → 比對 roles.yaml 完整位元組，保留 review_template 的兩個欄位以及技能呼叫的匹配。 |
 
 ## 因果檢查
 
@@ -794,5 +794,6 @@
 | happ | PATH 前置暫存 hc 副本並將版本由 0.1.21 改為 0.0.1 | test_happ_01 |
 | pi 前半 | 在暫存 create-1.json 將 agent.options.thinking 改為 off | test_pi_022 |
 | pi 後半 | 在暫存 create-2.json 改掉 customName | test_pi_077 |
+| design | 在暫存 loop.yaml 將 phase 從 design 改為 implement | test_design_01 |
 
 `HANDOFF_TEST_JOBS=8 python3 -I -B tests/handoff/test_all.py start` 連跑 3 次，均通過。設計列出的 reused reviewer 第 1 輪訊息案例三次均未重現失敗。
