@@ -20,8 +20,8 @@
 
 ## 2. 安裝與封存（14）
 
-- [ ] 2.1 `openspec_commit`（3）。測試要求：每個基準案例有一個方法、docstring 為原描述；`T-ONE openspec_commit` 通過；做一次因果檢查；`coverage.md` 填好對應列。
-- [ ] 2.2 `archive_change`（11），對照組仍以真的 `openspec archive` 建立。測試要求：同 2.1。
+- [x] 2.1 `openspec_commit`（3）。測試要求：每個基準案例有一個方法、docstring 為原描述；`T-ONE openspec_commit` 通過；做一次因果檢查；`coverage.md` 填好對應列。
+- [x] 2.2 `archive_change`（11），對照組仍以真的 `openspec archive` 建立。測試要求：同 2.1。
 
 ## 3. 選擇與範圍解析（85）
 

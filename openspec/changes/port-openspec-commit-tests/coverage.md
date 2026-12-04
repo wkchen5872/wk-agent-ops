@@ -17,6 +17,8 @@
 
 | 測試檔 | 暫時的改動 | 失敗的測試 |
 |---|---|---|
+| `test_openspec_commit.py` | `scripts/skills/install.sh` l.108：`sync_dir` 的 rsync 加 `--exclude examples.md` | `test_001` |
+| `test_archive_change.py` | `openspec-commit/scripts/archive-change` l.57：'"already-synced"' -> '"synced-again"' | `test_004` |
 
 <!-- rows -->
 
@@ -24,25 +26,25 @@
 
 | # | 完整描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 1 | skill and references reach both skill roots after reinstall |  |  |
-| 2 | third-party skill and Work Item survive |  |  |
-| 3 | personal flow doc is not installed |  |  |
+| 1 | skill and references reach both skill roots after reinstall | InstallationTests.test_001 | 兩次安裝在 `setUpClass`；`diff -r` 照原樣呼叫取 exit code（D4）；git 照原樣不隔離（D6） |
+| 2 | third-party skill and Work Item survive | InstallationTests.test_002 |  |
+| 3 | personal flow doc is not installed | InstallationTests.test_003 |  |
 
 ### `test_archive_change.sh` → `tests/openspec-commit/test_archive_change.py`（11）
 
 | # | 完整描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 1 | delta specs are synced |  |  |
-| 2 | result matches a direct openspec archive |  |  |
-| 3 | no delta specs |  |  |
-| 4 | delta already synced |  |  |
-| 5 | incomplete tasks stop |  |  |
-| 6 | incomplete tasks leave the tree untouched |  |  |
-| 7 | validation failure stops |  |  |
-| 8 | conflicting delta stops |  |  |
-| 9 | conflicting delta leaves the tree untouched |  |  |
-| 10 | missing argument |  |  |
-| 11 | extra argument |  |  |
+| 1 | delta specs are synced | ArchiveChangeTests.test_001 | 同一類別依序執行（D2）；`FULL_DELTA` 照 `$(...)` 去掉結尾換行；封存日期在 `setUpClass` 以 `datetime.date.today()` 推算（跨午夜問題照舊） |
+| 2 | result matches a direct openspec archive | ArchiveChangeTests.test_002 | 同一類別依序執行（D2）；對照組仍以真的 `openspec archive demo -y` 建立，`diff -r` 照原樣呼叫 |
+| 3 | no delta specs | ArchiveChangeTests.test_003 | 同一類別依序執行（D2） |
+| 4 | delta already synced | ArchiveChangeTests.test_004 | 同一類別依序執行（D2） |
+| 5 | incomplete tasks stop | ArchiveChangeTests.test_005 | 同一類別依序執行（D2） |
+| 6 | incomplete tasks leave the tree untouched | ArchiveChangeTests.test_006 | 同一類別依序執行（D2） |
+| 7 | validation failure stops | ArchiveChangeTests.test_007 | 同一類別依序執行（D2）；`[[ $out == *…* ]]` 改 `assertIn` |
+| 8 | conflicting delta stops | ArchiveChangeTests.test_008 | 同一類別依序執行（D2）；`[[ $out == *…* ]]` 改 `assertIn` |
+| 9 | conflicting delta leaves the tree untouched | ArchiveChangeTests.test_009 | 同一類別依序執行（D2） |
+| 10 | missing argument | ArchiveChangeTests.test_010 | 同一類別依序執行（D2）；沿用 test_003 的 `none` repo |
+| 11 | extra argument | ArchiveChangeTests.test_011 | 同一類別依序執行（D2）；沿用 test_003 的 `none` repo |
 
 ### `test_select_change.sh` → `tests/openspec-commit/test_select_change.py`（40）
 
