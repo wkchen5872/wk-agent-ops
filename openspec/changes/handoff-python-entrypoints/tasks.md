@@ -24,7 +24,7 @@
 ## 3. Pi trigger 與訊息
 
 - [x] 3.1 修改 pi 測試的預期：trigger 以 `python3` 執行 `handoff-pi-trust` 與 `handoff-route`。測試要求：Red。
-- [ ] 3.2 依 design D4 修改 `pi/wk-handoff.ts`。測試要求：3.1 Green；`T-SEC pi` 通過。
+- [x] 3.2 依 design D4 修改 `pi/wk-handoff.ts`。測試要求：3.1 Green；`T-SEC pi` 通過。
 - [ ] 3.3 修改 route／design 測試中修復指令的預期為 `python3 ~/.config/wk-workflow/handoff/handoff-route --foreground`，再依 design D5 改 `route.py`、`design.py`。測試要求：先 Red 後 Green；`T-SEC route`、`T-SEC design` 通過。
 
 ## 4. 文件
@@ -80,3 +80,7 @@
 ### 2.4 就地遷移 Stop hook
 
 - Green：2.3 的兩項測試重跑通過。`python3 -I -B tests/handoff/test_all.py hookinstall doctor mixed` exit 0，3 units、0 failed。已確認普通升級、相同 Python 命令同時存在、保留設定欄位、Antigravity symlink 及通知混合安裝。重複的精確註冊以舊 handler 為準，其自訂資料一併保留。
+
+### 3.2 Pi 透過 Python 執行入口
+
+- Green：3.1 指令 exit 0；`python3 -I -B tests/handoff/test_all.py pi` exit 0，2 units、0 skips。已安裝 Pi 的 `dist/core/exec.d.ts` 中 `ExecOptions` 沒有 stdin 選項，因此保留 bash 管線承接 JSON，由 `python3` 執行路由。
