@@ -409,6 +409,8 @@ not edit it here. Keep project-specific rules in this file or under `docs/`.
 - `tests/openspec-commit/` — `openspec-commit` 與 `doc-updater` 的腳本測試：skill 安裝、`archive-change`（使用真的 OpenSpec CLI）、
   `select-change`、`resolve-range`。`python3 -I -B tests/openspec-commit/test_all.py [name...]` 循序執行全部，或只跑 `test_<name>.py`
   （例如 `select_change`）
+- `tests/workflow/` — `scripts/workflow/`（`opsx-branch`、branch hook、installer 與 zsh completion）的測試，每個區段一個檔：
+  `python3 -I -B tests/workflow/test_all.py [section...]` 循序執行全部，或只跑某個區段（`branch`、`installer`、`retire`、`completion`）
 - `tests/acceptance/` — Skill 行為驗收案例與執行方法（不隨安裝散布）
 - `python3 -I -B tests/installer/test_all.py retired_cleanup` — installer 移除退役項目（不論內容）與 symlink 保留的集中測試
 - `python3 -I -B tests/installer/test_all.py installed_sync` — 本 repo 的 `.claude/`、`.agents/`、`.codex/agents/` 與 managed 文件是否等於 installer 從 template 產出的內容（抓「改了 template 但沒跑 installer」）

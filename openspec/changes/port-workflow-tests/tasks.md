@@ -26,7 +26,7 @@
 
 ## 3. 移除 Bash 測試與更新文件
 
-- [ ] 3.1 刪除 `tests/test_workflow.sh`；`AGENTS.md`「相關文件」新增 `tests/workflow/` 一行；`docs/test-suite-performance.md` 只改現行指令。測試要求：`git grep -n "test_workflow.sh" -- ':!openspec/changes' ':!docs/test-suite-performance.md'` 無結果；`bash tests/run_all.sh` exit 0，摘要含 `ok ... workflow/test_all.py`。
+- [x] 3.1 刪除 `tests/test_workflow.sh`；`AGENTS.md`「相關文件」新增 `tests/workflow/` 一行；`docs/test-suite-performance.md` 只改現行指令。測試要求：`git grep -n "test_workflow.sh" -- ':!openspec/changes' ':!docs/test-suite-performance.md'` 無結果；`bash tests/run_all.sh` exit 0，摘要含 `ok ... workflow/test_all.py`。
 
 ## 4. 整體驗證
 
