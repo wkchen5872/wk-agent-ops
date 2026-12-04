@@ -408,10 +408,9 @@ not edit it here. Keep project-specific rules in this file or under `docs/`.
 - `tests/test_installed_sync.sh` — 本 repo 的 `.claude/`、`.agents/`、`.codex/agents/` 與 managed 文件是否等於 installer 從 template 產出的內容（抓「改了 template 但沒跑 installer」）
 - `tests/test_python_lint.sh` — 以 `pyproject.toml` 的規則對 `scripts/`、`tests/` 的 Python 跑 `ruff check`；未安裝 ruff 時失敗（只用於本 repo，不隨 installer 散布）
 - `tests/test_template_copies.sh` — template 內刻意多處保存的區塊與腳本（shared frame、review-identity、trailer 等）保持一致
-- `tests/test_agent_handoff.sh` — handoff 迴圈離線測試的執行器（`[section|all]`；`all` 平行執行，
-  並發數用 `HANDOFF_TEST_JOBS` 調整）；各區段在 `tests/handoff/<section>.sh`，共用 helper 在
-  `tests/handoff/lib.sh`，假 CLI 在 `tests/handoff/fakes/`（檔頭註明模擬的版本與可切換的狀態檔）；
-  `unit` 區段以 `python3 -I -B` 執行 `tests/handoff/unit/` 的 Python runtime 測試（`test_*.py`，`unittest`）
+- `python3 -I -B tests/handoff/test_all.py [section...]` — handoff 迴圈離線測試。省略區段時平行執行全部測試，並發數用
+  `HANDOFF_TEST_JOBS` 調整。`test_<section>_cases.py` 是區段測試，`unit` 執行 runtime 單元測試。
+  共用測試工具在 `tests/handoff/handoffcases.py`，假 CLI 在 `tests/handoff/fakes/`。
 - `docs/architecture.md` — 專案架構與模組邊界
 - `docs/conventions.md` — Bash 腳本與 handoff runtime 的 Python 規範
 - `docs/workflow/guide.md` — PM/RD 協作完整指南
