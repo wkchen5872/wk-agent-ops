@@ -416,11 +416,11 @@ class Sandbox:
         data = {"address": terminal, "state": "live", "argv": [program], "turn": 1, "cwd": str(cwd)}
         (self.hc() / f"term-{terminal}").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
-    def dstart(self, directory, *args, env=None, **options):
+    def dstart(self, directory, *args, env=None, change="add-export", **options):
         flags = {**self.env, **(env or {})}
         defaults = {"HANDOFF_NOTIFY": FAKES / "notify.py", "HANDOFF_CREATE_WAIT": "2",
                     "HC_TERMINAL_ID": flags.get("AUTHOR", "tA"), "CHIRP_SESSION_ID": flags.get("T_CHIRP", "")}
-        return self.run_entry("start", directory, ("add-export", "--design", *args),
+        return self.run_entry("start", directory, (change, "--design", *args),
                               {**defaults, **(env or {})}, **options)
 
 

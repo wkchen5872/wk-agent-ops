@@ -470,3 +470,21 @@ exec {git} "$@"
         self.assertTrue(link.is_symlink())
         self.assertEqual(os.readlink(link), "dd")
         self.assertEqual(self.listing(archive / "dd"), self.root_before)
+
+    def test_cleanup_by_branch(self):
+        """the full feature branch name cleans up the loop of its change and keeps the branch"""
+        path = self.project("by-branch", "c-branch")
+        self.box.git(path, "switch", "-q", "feature/add-export")
+        self.box.start_in(path, "add-export", "--worktree", "here", stderr=subprocess.STDOUT)
+        self.box.hw(path, *IMPLEMENT)
+        (path / ".agent-handoff/r.md").write_text("r\n")
+        self.box.hw(path, *REVIEW, "--report", ".agent-handoff/r.md")
+        self.box.hw(path, *FINISH)
+        refused = self.box.hclean(path, "session/add-export", "--yes", stderr=subprocess.STDOUT)
+        self.assertNotEqual(refused.returncode, 0, refused.stdout)
+        self.assertIn("feature/<change-id>", refused.stdout)
+        self.assertTrue((path / HANDOFF / "loop.yaml").is_file(), refused.stdout)
+        out = self.box.hclean(path, "feature/add-export", "--yes", stderr=subprocess.STDOUT)
+        self.assertEqual(out.returncode, 0, out.stdout)
+        self.assertTrue((path / ARCHIVE / path.name / "03-finish.yaml").is_file(), out.stdout)
+        self.branch(path)

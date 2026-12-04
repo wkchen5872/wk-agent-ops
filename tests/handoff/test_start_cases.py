@@ -365,3 +365,34 @@ class StartCases(unittest.TestCase):
         self.assertFalse(self.wt(path).is_dir())
         calls = self.box.herdr_calls()
         self.assertFalse(calls and grep(calls, r"status\|integration\|version", invert=True), calls)
+
+    def test_start_37(self):
+        """the full feature branch name starts the same loop as the change id"""
+        path = self.project("branch-arg", "s13")
+        out = self.start(path, change="feature/add-export")
+        self.assertEqual((out.returncode, self.box.created()), (0, "1"), out.stdout)
+        self.assertEqual(self.box.git(self.wt(path), "branch", "--show-current"), "feature/add-export")
+        self.assertEqual(self.config(self.wt(path), "change"), "add-export")
+
+    def test_start_38(self):
+        """another branch prefix or a nested name is refused before anything is created"""
+        path = self.project("branch-bad", "s14")
+        for arg in ("fix/add-export", "feature/a/b", "feature/"):
+            with self.subTest(arg=arg):
+                self.reject(self.start(path, change=arg))
+                self.assertFalse(self.wt(path).is_dir())
+                self.assertFalse((path / ".agent-handoff/add-export").exists())
+        self.assertIn("feature/<change-id>", self.start(path, change="fix/add-export").stdout)
+
+    def test_start_39(self):
+        """finish, role and doctor take feature/<change-id> as the change id and refuse other prefixes"""
+        calls = {"finish": (self.box.finish_in, ()), "role": (self.box.role_in, ("review", "--worktree", "new")),
+                 "doctor": (self.box.doctor_in, ())}
+        for name, (run, rest) in calls.items():
+            with self.subTest(command=name):
+                found = run(self.main, "feature/no-loop", *rest, stderr=subprocess.STDOUT)
+                self.assertNotEqual(found.returncode, 0, found.stdout)
+                self.assertIn("no loop for 'no-loop'", found.stdout)
+                refused = run(self.main, "fix/no-loop", *rest, stderr=subprocess.STDOUT)
+                self.assertNotEqual(refused.returncode, 0, refused.stdout)
+                self.assertIn("feature/<change-id>", refused.stdout)

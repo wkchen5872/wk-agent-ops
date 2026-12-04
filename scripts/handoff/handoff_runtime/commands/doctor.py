@@ -6,10 +6,11 @@ import re
 import sys
 from typing import List
 
-from .. import HandoffError, checks, git, kvfile
+from .. import HandoffError, change_from_arg, checks, git, kvfile
 
 HELP = """Check that this machine can run an agent handoff loop, before any session opens.
-Usage: handoff-doctor [change-id]
+Usage: handoff-doctor [branch]
+  branch:       feature/<change-id>, or the change id alone; no other branch prefix
   no change id: check the three roles of <main worktree>/.agent-handoff/roles.yaml, and design_review when it is there
   change id:    check the roles recorded in that loop's loop.yaml (a design loop: its review role only)
 Prints one line per check: <ok|warn|fail> <base|host|harness|role|notify> <message>.
@@ -23,7 +24,7 @@ def main(args: List[str]) -> int:
         sys.stdout.write(HELP)
         return 0
     if len(args) > 1:
-        raise HandoffError("usage: handoff-doctor [change-id]")
+        raise HandoffError("usage: handoff-doctor [branch]")
     if not args or not args[0]:
         main_wt = git.main_worktree()
         if main_wt is None:
@@ -31,11 +32,12 @@ def main(args: List[str]) -> int:
         roles = main_wt + "/.agent-handoff/roles.yaml"
         design = os.path.isfile(roles) and bool(kvfile.load(roles).section("design_review"))
         return checks.preflight(roles, ["implement", "review", "finish"] + (["design_review"] if design else []))
-    if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", args[0]):
+    change = change_from_arg(args[0])
+    if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", change):
         raise HandoffError("change must be a kebab-case id")
-    d = git.find_loop_dir(args[0])
+    d = git.find_loop_dir(change)
     if d is None:
-        raise HandoffError("no loop for '%s' in this repository's worktrees" % args[0])
+        raise HandoffError("no loop for '%s' in this repository's worktrees" % change)
     if kvfile.load(d + "/loop.yaml").value("phase") == "design":
         return checks.preflight(d + "/loop.yaml", ["review_template"])
     return checks.preflight(d + "/loop.yaml", ["implement_template", "review_template", "finish_template"])

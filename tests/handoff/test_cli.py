@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import handoffcases as handoffcases
-from handoff_runtime import HandoffError, cli
+from handoff_runtime import HandoffError, change_from_arg, cli
 
 class CliTest(unittest.TestCase):
     def test_entry_rejects_python_38_before_loading_runtime(self):
@@ -36,6 +36,13 @@ class CliTest(unittest.TestCase):
         with redirect_stderr(err):
             rc = cli.main(argv)
         return rc, err.getvalue()
+
+    def test_change_from_arg(self):
+        self.assertEqual(change_from_arg("add-export"), "add-export")
+        self.assertEqual(change_from_arg("feature/add-export"), "add-export")
+        for arg in ("fix/add-export", "feature/a/b"):
+            with self.subTest(arg=arg), self.assertRaises(HandoffError):
+                change_from_arg(arg)
 
     def test_unknown_command(self):
         """cli: an unknown command prints an error and exits 1"""
