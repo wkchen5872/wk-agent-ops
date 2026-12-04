@@ -42,8 +42,8 @@
 
 ## 7. 整體驗證
 
-- [ ] 7.1 完整性檢查：`baseline.txt`、`coverage.md`、`T-DISC` 輸出逐筆對應。測試要求：325 個基準案例各對應到恰好一個方法、docstring 相符（`{…}` 為萬用字元）、結果 ok；`T-DISC` exit 0。
-- [ ] 7.2 完整必要檢查，並記錄 `T-ALL` 的總耗時。測試要求：`T-ALL` 與 `bash tests/run_all.sh` exit 0；`openspec validate port-installer-tests --strict` 通過；耗時寫進 `coverage.md`，供是否另開共用平行執行器的判斷。
+- [x] 7.1 完整性檢查：`baseline.txt`、`coverage.md`、`T-DISC` 輸出逐筆對應。測試要求：325 個基準案例各對應到恰好一個方法、docstring 相符（`{…}` 為萬用字元）、結果 ok；`T-DISC` exit 0。
+- [x] 7.2 完整必要檢查，並記錄 `T-ALL` 的總耗時。測試要求：`T-ALL` 與 `bash tests/run_all.sh` exit 0；`openspec validate port-installer-tests --strict` 通過；耗時寫進 `coverage.md`，供是否另開共用平行執行器的判斷。
 
 ## Workflow follow-up
 

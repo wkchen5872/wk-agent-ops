@@ -11,6 +11,22 @@
 
 （無）
 
+## 完整性檢查
+
+2026-12-04，`python3 -I -B -m unittest discover -s tests/installer -v`：325 個方法、exit 0、0 個 skip（與基準相同）。
+`baseline.txt` 的 325 個案例逐一比對 docstring（`{…}` 為萬用字元，只有 `installed_sync` 的 `compared {…} installed files`
+一處）：每個恰好對應一個方法、結果 ok，沒有多出的方法。
+
+## 耗時（task 7.2，供是否另開共用平行執行器的判斷）
+
+| 量測 | 結果 |
+|---|---|
+| `T-ALL` 單獨循序執行 | 73 秒（325 個方法） |
+| 原 7 支 Bash 檔各自單獨執行的時間加總（design 的表） | 約 192 秒 |
+| `bash tests/run_all.sh` 中的 `installer/test_all.py` | 139 秒（整體 229 秒，最慢的仍是 `test_agent_handoff.sh` 的 229 秒） |
+
+`run_all.sh` 的總時間由 `test_agent_handoff.sh` 決定，`installer/test_all.py` 沒有成為瓶頸；本 change 不建立共用平行執行器。
+
 ## 因果檢查
 
 每個新測試檔各做一次：暫時改壞受測條件，確認對應測試失敗，再還原（`git diff` 為空）。
