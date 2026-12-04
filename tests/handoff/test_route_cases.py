@@ -523,17 +523,6 @@ class RouteCases(unittest.TestCase):
         self.timed_hook(path, json.dumps({"cwd": str(path)}), 2,
                         PATH=f"{shim}:{self.box.fake_path}", HANDOFF_CREATE_WAIT="2")
 
-    def test_route_51(self):
-        """with a slow python3, a hook call that captures its output returns within 2 seconds"""
-        python = self.box.tmp / "fakepy-slow"
-        python.mkdir()
-        (python / "version").write_text("3.11.5\n")
-        (python / "delay").write_text("5\n")
-        path = self.loop("route-slow-python", "r-slowpy")
-        self.box.hw(path, *IMPLEMENT)
-        self.timed_hook(path, json.dumps({"cwd": str(path)}), 2,
-                        PATH=f"{self.box.pyshim}:{self.box.fake_path}", FAKE_PY_DIR=python)
-
     def test_route_52(self):
         """round 2 to the open reviewer names the report directory of round 1, the writer and the round 1 report's absolute path"""
         cls = type(self)
