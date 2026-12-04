@@ -1,0 +1,775 @@
+# Coverage: Bash → Python
+
+`baseline.txt` 保存 16 個 Bash 區段的完整輸出。下表依原執行器的區段順序與各區段的案例順序排列。
+序號用於識別描述相同的案例。方法 ID 格式為 `模組.類別.方法`。
+
+## kv
+
+| 序號 | 原描述 | 方法 ID | 備註 |
+|---|---|---|---|
+| 01 | reads a top-level value | | |
+| 02 | keeps colons inside a value | | |
+| 03 | reads a nested value | | |
+| 04 | keeps sections apart | | |
+| 05 | strips surrounding double quotes | | |
+| 06 | missing key fails | | |
+| 07 | missing nested key fails | | |
+| 08 | empty value reads as empty | | |
+| 09 | every key of the 7 fixtures reads the same value, or is absent, in kv_get and python | | |
+| 10 | python updates a key in place and leaves every other line where it was | | |
+| 11 | python adds a key to its section and only adds that line | | |
+| 12 | python adds a missing section at the end of the file | | |
+| 13 | python writes backslashes as they are and kv_get reads them back | | |
+
+## write
+
+| 序號 | 原描述 | 方法 ID | 備註 |
+|---|---|---|---|
+| 01 | writes the first record as 01-implement.yaml | | |
+| 02 | records change, role, status, full head, round and note | | |
+| 03 | implement record has no verdict | | |
+| 04 | at is ISO 8601 with offset | | |
+| 05 | record does not show in git status | | |
+| 06 | review record is 02-review.yaml with verdict, report and round 1 | | |
+| 07 | next implement record is 03 in round 2 and earlier files are unchanged | | |
+| 08 | rejects an unknown verdict | | |
+| 09 | rejects an unknown role | | |
+| 10 | rejects an unknown status | | |
+| 11 | rejects a head that is not a commit | | |
+| 12 | rejects a review without a report | | |
+| 13 | rejects a report that does not exist | | |
+| 14 | rejects a verdict on an implement record | | |
+| 15 | rejects a review without a verdict | | |
+| 16 | rejects a change id that leaves .agent-handoff/ | | |
+| 17 | sequence continues across the implementer and review worktrees | | |
+| 18 | a worktree listed for several roles is counted once | | |
+
+## skill
+
+| 序號 | 原描述 | 方法 ID | 備註 |
+|---|---|---|---|
+| 01 | handoff-write is executable | | |
+
+## install
+
+| 序號 | 原描述 | 方法 ID | 備註 |
+|---|---|---|---|
+| 01 | adds /.agent-handoff/ to .gitignore exactly once | | |
+| 02 | keeps existing ignore rules | | |
+| 03 | handoff files are ignored by effect | | |
+| 04 | seeds roles.yaml from the example when missing | | |
+| 05 | never overwrites an existing roles.yaml | | |
+| 06 | installs handoff-write under .agents/ and .claude/ skills | | |
+| 07 | reports a negation that un-ignores handoff files and leaves it unchanged | | |
+| 08 | first install with an old runtime warns and exits 0 | | |
+| 09 | reinstall with an old runtime warns and exits 0 | | |
+| 10 | a current runtime and no loop give no warning | | |
+| 11 | an installed handoff-author copy is not deleted | | |
+| 12 | a runtime whose review message names change-review warns | | |
+| 13 | a runtime whose review message names change-impl-review gives no warning | | |
+| 14 | no installed runtime gives no runtime warning | | |
+| 15 | a loop in the target warns and names its worktree | | |
+| 16 | a loop only in a linked worktree warns from the main worktree and names it | | |
+| 17 | a loop in a worktree whose path has a newline still warns and names the change | | |
+| 18 | an older Git without worktree list -z still warns and states the scan limit | | |
+| 19 | a failed worktree scan is reported and the install still completes | | |
+| 20 | the NUL listing that is read is the one checked (a later listing failure cannot hide the loop) | | |
+| 21 | on an older Git the line listing that is read is the one checked | | |
+| 22 | a failed NUL listing is not trusted; the line listing is used instead | | |
+| 23 | an unusable temporary directory reports the loop check as skipped and the install still completes | | |
+| 24 | fixture: roles.yaml names github-pr update | | |
+| 25 | roles.yaml naming github-pr warns with the new name, is left byte-identical, and the install exits 0 | | |
+| 26 | roles.yaml with the new names gives no warning | | |
+| 27 | no roles.yaml gives no warning | | |
+| 28 | fixture: runtime names github-pr but not handoff-author | | |
+| 29 | a runtime still naming github-pr warns and names the upgrade command | | |
+| 30 | a current runtime gives no runtime warning | | |
+| 31 | no installed runtime still gives no runtime warning | | |
+| 32 | upgrading the runtime and then the skills gives no warning, renders the new prompt and installs the agents | | |
+| 33 | example templates default to shared worktrees, ask and 3 rounds | | |
+| 34 | every role template sets harness, model, effort, name and prompt | | |
+
+## route
+
+| 序號 | 原描述 | 方法 ID | 備註 |
+|---|---|---|---|
+| 01 | no record: nothing is sent | | |
+| 02 | record without loop.yaml: nothing is sent | | |
+| 03 | first implement handoff opens the reviewer in the shared worktree and records it | | |
+| 04 | reviewer prompt names the handed-over commit and round | | |
+| 05 | reviewer prompt names its launch tool and template model, not handoff-author | | |
+| 06 | the implement record keeps its fields | | |
+| 07 | the routing log keeps its action, session and model fields | | |
+| 08 | routing log records the action and the session's model | | |
+| 09 | outside herdr the routing log names the Xirp session | | |
+| 10 | the same record is routed only once | | |
+| 11 | inside a herdr pane the routing log does not name an inherited Xirp session | | |
+| 12 | changes-required asks the implementer with the absolute report path and no report content | | |
+| 13 | later implement handoffs message the same reviewer | | |
+| 14 | a loop.yaml without host fields is routed through Xirp | | |
+| 15 | a blocked review only notifies the user | | |
+| 16 | handoff notices use the handoff event without an environment override | | |
+| 17 | round limit stops automatic repair and notifies the user | | |
+| 18 | pass with trigger ask only notifies the user | | |
+| 19 | pass with trigger auto opens the finish session | | |
+| 20 | a finish record only notifies the user | | |
+| 21 | a blocked finish notice in a clean worktree gives the reason and both next steps | | |
+| 22 | a blocked finish notice in a dirty worktree gives the reason and both next steps | | |
+| 23 | auto finish refuses a legacy delivery and records the stop while the hook exits 0 | | |
+| 24 | auto finish refuses a legacy prompt and records the stop while the hook exits 0 | | |
+| 25 | auto finish refuses a legacy delivery-with-missing-host and records the stop while the hook exits 0 | | |
+| 26 | auto finish from a separate review worktree refuses the legacy key in the implementer loop without changing either copy | | |
+| 27 | auto finish refuses an unclean pass | | |
+| 28 | uncommitted changes stop the handoff | | |
+| 29 | a moved HEAD stops the handoff | | |
+| 30 | without xirp the hook does nothing and exits 0 | | |
+| 31 | new review worktree is created at the head and both loop copies list it | | |
+| 32 | review in B is numbered 02 and the implementer gets B's absolute report path | | |
+| 33 | round 2 moves B to the new head before messaging the reviewer | | |
+| 34 | pass in B is numbered 04 and notifies the user | | |
+| 35 | an unclean review worktree is not moved and the reviewer is not messaged | | |
+| 36 | hook mode returns at once and routes in the background | | |
+| 37 | with an empty payload the hook routes CLAUDE_PROJECT_DIR before the working directory | | |
+| 38 | with an empty payload and no CLAUDE_PROJECT_DIR the hook routes the working directory | | |
+| 39 | with not json { the hook routes CLAUDE_PROJECT_DIR before the working directory | | |
+| 40 | with not json { and no CLAUDE_PROJECT_DIR the hook routes the working directory | | |
+| 41 | with {"hook_event_name":"Stop"} the hook routes CLAUDE_PROJECT_DIR before the working directory | | |
+| 42 | with {"hook_event_name":"Stop"} and no CLAUDE_PROJECT_DIR the hook routes the working directory | | |
+| 43 | with {"cwd":""} the hook routes CLAUDE_PROJECT_DIR before the working directory | | |
+| 44 | with {"cwd":""} and no CLAUDE_PROJECT_DIR the hook routes the working directory | | |
+| 45 | with {"cwd":null} the hook routes CLAUDE_PROJECT_DIR before the working directory | | |
+| 46 | with {"cwd":null} and no CLAUDE_PROJECT_DIR the hook routes the working directory | | |
+| 47 | with {"cwd":false} the hook routes CLAUDE_PROJECT_DIR before the working directory | | |
+| 48 | with {"cwd":false} and no CLAUDE_PROJECT_DIR the hook routes the working directory | | |
+| 49 | a valid cwd in the payload is routed before CLAUDE_PROJECT_DIR and the working directory | | |
+| 50 | with a slow git, a hook call that captures its output returns within 2 seconds | | |
+| 51 | with a slow python3, a hook call that captures its output returns within 2 seconds | | |
+| 52 | round 2 to the open reviewer names the report directory of round 1, the writer and the round 1 report's absolute path | | |
+| 53 | the reviewer message copies no report content and does not mention a PR | | |
+| 54 | the reviewer message names change-impl-review | | |
+| 55 | a reviewer replaced with another tool opens from the template with round 3, its commit and the round 2 report in another worktree | | |
+| 56 | when the previous report no longer exists the prompt says it is unavailable | | |
+| 57 | the open reviewer gets a report path with literal placeholders verbatim | | |
+| 58 | a replaced reviewer gets the same path verbatim from the template | | |
+| 59 | an unreadable previous report is named unreadable and the round is reviewed as a first round | | |
+| 60 | a replaced reviewer is told the previous report is unreadable | | |
+| 61 | a review worktree copy keeps the 0600 mode when the reviewer cannot be opened, and the record stays unprocessed | | |
+| 62 | the retry opens the reviewer and the copy is still 0600 | | |
+| 63 | handoff-role rewrites both loop.yaml copies and both stay 0600 | | |
+| 64 | max_rounds 3: round 2 goes back to the implementer | | |
+| 65 | max_rounds 3: round 3 stops with no message to the implementer | | |
+| 66 | max_rounds with two spaces before 2 stops at round 2 | | |
+| 67 | max_rounds with two spaces before 2: round 1 goes back to the implementer | | |
+| 68 | max_rounds 2 with a trailing space stops at round 2 | | |
+| 69 | max_rounds 010 (octal 8): round 7 goes back to the implementer | | |
+| 70 | max_rounds 010 (octal 8): round 8 stops with no message to the implementer | | |
+| 71 | max_rounds 1+1 is reported invalid: no message to the implementer, the stop is recorded once | | |
+| 72 | max_rounds 2#10 is reported invalid: no message to the implementer, the stop is recorded once | | |
+| 73 | max_rounds abc is reported invalid: no message to the implementer, the stop is recorded once | | |
+| 74 | a review loop.yaml symlinked to the implementer's leaves it whole and 0600, opens no reviewer and leaves the record unprocessed | | |
+| 75 | after the symlink is replaced with a file the rerun opens the reviewer | | |
+| 76 | routing never calls gh | | |
+
+## notify
+
+| 序號 | 原描述 | 方法 ID | 備註 |
+|---|---|---|---|
+| 01 | notifies through the handoff event without an environment override | | |
+| 02 | implementation handover names change, round, 7-character commit and the reviewer step | | |
+| 03 | agent label comes from Xirp's tool, model and effort | | |
+| 04 | changes-required sends a review notice that the implementer was asked | | |
+| 05 | a later handover names round 2 and its commit | | |
+| 06 | a pass with trigger ask is an attention notice to run handoff-finish | | |
+| 07 | a finish record sends a finish notice | | |
+| 08 | notices follow the loop in order | | |
+| 09 | an agent stopping again sends nothing new | | |
+| 10 | a pass with trigger auto opens finish and sends a review notice | | |
+| 11 | an unknown effort is left out of the agent label | | |
+| 12 | Codex effort is read from reasoning_effort | | |
+| 13 | the agent label shows the model in use, not the one requested at launch | | |
+| 14 | agent values are passed as reported | | |
+| 15 | when Xirp cannot report the session the record is routed and notified without agent parts | | |
+| 16 | the notice carries the native session id from the hook input | | |
+| 17 | a manual foreground run routes the record and leaves out the agent and session label | | |
+| 18 | a failing notifier changes neither routing nor the exit status | | |
+| 19 | a blocked record is one attention notice with its note | | |
+| 20 | the round limit is one attention notice and the implementer gets no message | | |
+| 21 | an unclean worktree is one attention notice | | |
+| 22 | a worktree at another head is one attention notice | | |
+| 23 | an unreadable record is one attention notice | | |
+| 24 | a stopped finish is one attention notice with the reason and the retry command | | |
+| 25 | a pass waiting for handoff-finish is notified once | | |
+| 26 | a refused automatic finish is one attention notice | | |
+| 27 | a message the reviewer did not get is one attention notice and stays unprocessed | | |
+| 28 | a retry that reaches the reviewer sends the message and the progress notice once | | |
+| 29 | a retried record's notice leaves out the agent and session label of whoever triggered the retry | | |
+| 30 | a message the implementer did not get is one attention notice and stays unprocessed | | |
+| 31 | a retry that reaches the implementer sends the message and the review notice once | | |
+| 32 | a reviewer that cannot be opened is one attention notice and stays unprocessed | | |
+| 33 | a later run opens the reviewer and sends the progress notice | | |
+| 34 | a review worktree that cannot be created is one attention notice and stays unprocessed | | |
+| 35 | a later run creates the review worktree and opens the reviewer | | |
+| 36 | a review worktree that cannot be moved is one attention notice and stays unprocessed | | |
+| 37 | a finish session that cannot be opened leaves the prepared finish worktree and the record unprocessed | | |
+| 38 | a retry reuses that finish worktree, opens one finish session and sends one review notice | | |
+| 39 | an unclean finish worktree is not reused and its content is kept | | |
+| 40 | an unclean reused review worktree stops for the user without opening the reviewer | | |
+| 41 | that stop is not notified again | | |
+| 42 | without a notification hook nothing is sent, records are processed and the reviewer is opened | | |
+
+## mixed
+
+| 序號 | 原描述 | 方法 ID | 備註 |
+|---|---|---|---|
+| 01 | both updated, notifier first: handoff events with their own titles | | |
+| 02 | both updated, handoff side first: handoff events with their own titles | | |
+| 03 | only telegram-notify.py installed: handoff events with their own titles | | |
+| 04 | with dry-run off, a routed implement record reaches Telegram through telegram-notify.py | | |
+| 05 | never installed notifier: nothing is sent and routing is unchanged | | |
+| 06 | only a leftover unmarked telegram-notify.sh: the shell hook is not run, nothing is sent and routing is unchanged | | |
+| 07 | only a leftover marked telegram-notify.sh: the shell hook is not run, nothing is sent and routing is unchanged | | |
+| 08 | the registered hook command is unchanged for Claude Code and Codex | | |
+
+## start
+
+| 序號 | 原描述 | 方法 ID | 備註 |
+|---|---|---|---|
+| 01 | missing roles.yaml stops before opening anything | | |
+| 02 | unknown change stops without a worktree or session | | |
+| 03 | missing feature branch stops | | |
+| 04 | a change committed only on its feature branch can be started | | |
+| 05 | a change missing from its feature branch is refused | | |
+| 06 | default opens the implementer in a new worktree and keeps the main worktree on main | | |
+| 07 | only the implementer is opened, with explicit model, effort and pinned name | | |
+| 08 | implementer prompt is rendered from the template | | |
+| 09 | implementer prompt names its launch tool and template model and points to the skill's trailer rules | | |
+| 10 | loop.yaml records the implementer, limits, finish settings and templates | | |
+| 11 | a new loop has no finish.delivery key | | |
+| 12 | branch already in another worktree stops and names it | | |
+| 13 | --worktree here uses the current checkout on the feature branch | | |
+| 14 | --worktree here refuses a checkout on another branch | | |
+| 15 | template without model is refused | | |
+| 16 | unknown worktree mode is refused and allowed values named | | |
+| 17 | start refuses a legacy finish delivery before opening a session or worktree | | |
+| 18 | start refuses a legacy finish prompt before opening a session or worktree | | |
+| 19 | start refuses a legacy finish name before opening a session or worktree | | |
+| 20 | a profile on a Claude template is refused | | |
+| 21 | a finish profile is copied into loop.yaml | | |
+| 22 | per-loop overrides are recorded in loop.yaml and roles.yaml is unchanged | | |
+| 23 | an override that changes the tool rewrites the skill call and session name | | |
+| 24 | a Codex implement override opens with $git-commit-writer and the change's subject | | |
+| 25 | an override that keeps the tool keeps the prompt and session name | | |
+| 26 | an existing reviewer session is recorded and not reopened | | |
+| 27 | a reused reviewer's round 1 message names the loop round, the report directory and the handoff writer | | |
+| 28 | a Claude Code reviewer with the example prompt's $ changed to / opens with /change-impl-review, the report directory and --report | | |
+| 29 | the example review template opens round 1 with the report directory, writer, --report and the handed-over commit | | |
+| 30 | an unknown reviewer session is refused | | |
+| 31 | without a host in roles.yaml every role records host xirp | | |
+| 32 | a role that sets host: herdr records it, and the implementer still opens through Xirp | | |
+| 33 | outside herdr the herdr role uses herdr_session from roles.yaml | | |
+| 34 | inside a herdr pane the herdr role uses the pane's session | | |
+| 35 | without herdr_session the herdr role uses the default session | | |
+| 36 | an unknown host is refused, naming the role and the accepted hosts, and nothing opens | | |
+
+## finish
+
+| 序號 | 原描述 | 方法 ID | 備註 |
+|---|---|---|---|
+| 01 | a current passing review opens one finish session | | |
+| 02 | a template without profile sends no Codex profile | | |
+| 03 | a Codex template profile is passed to the new session | | |
+| 04 | a second handoff-finish reuses the open finish session | | |
+| 05 | a recorded finish session that is gone is replaced by a new one | | |
+| 06 | refuses a changes-required review | | |
+| 07 | refuses a blocked pass | | |
+| 08 | refuses a pass after a new commit and names both commits | | |
+| 09 | refuses a pass superseded by a new implement record | | |
+| 10 | refuses when the worktree has uncommitted changes | | |
+| 11 | refuses when the loop already finished | | |
+| 12 | a blocked finish is retried by messaging the existing finish session | | |
+| 13 | the finish retry message keeps tasks pending final acceptance unticked without asking | | |
+| 14 | an unarchived blocked finish asks to run openspec-commit again | | |
+| 15 | a blocked finish whose session is gone opens a new finish session | | |
+| 16 | a clean archived finish worktree refuses retry and directs the user to manual completion | | |
+| 17 | the archived replacement fixture has a clean separate finish worktree, open session and retry claim | | |
+| 18 | an archived finish replacement refuses and directs the user to manual completion | | |
+| 19 | an archived finish replacement leaves the fake host state unchanged | | |
+| 20 | an archived finish replacement leaves both loop copies unchanged | | |
+| 21 | an archived finish replacement leaves the retry claim in place | | |
+| 22 | an archived finish replacement leaves the worktrees in place | | |
+| 23 | an archived finish with a recorded session gives manual guidance even without --replace | | |
+| 24 | the archived fixture also supports a finish with no recorded session | | |
+| 25 | an archived finish with no recorded session refuses a template change | | |
+| 26 | an archived finish with no recorded session leaves both loop copies unchanged | | |
+| 27 | first finish refuses legacy delivery before touching the session, loop or worktree | | |
+| 28 | first finish refuses legacy prompt before touching the session, loop or worktree | | |
+| 29 | retry finish refuses legacy delivery before touching the session, loop or worktree | | |
+| 30 | retry finish refuses legacy prompt before touching the session, loop or worktree | | |
+| 31 | a blocked finish is not retried with uncommitted changes | | |
+| 32 | a finished loop is not retried | | |
+| 33 | a blocked finish is not retried when HEAD does not build on the passing review | | |
+| 34 | finish replacement refuses legacy template without closing the old session or rewriting loop.yaml | | |
+| 35 | finish replacement refuses legacy delivery without closing the old session or rewriting loop.yaml | | |
+| 36 | finish replacement refuses legacy prompt without closing the old session or rewriting loop.yaml | | |
+| 37 | a blocked finish whose role is replaced opens a new finish session with the finish prompt | | |
+| 38 | a finish session opened for a passing review is replaced by a new one | | |
+| 39 | a passing review whose finish has not opened only changes the finish role | | |
+| 40 | a blocked shared finish moved to its own worktree resumes there on the feature branch (codex-role-review-r01/F-08) | | |
+| 41 | a finish that cannot open after a replacement sends one attention notice | | |
+| 42 | a blocked finish is not moved onto a feature branch tip other than its commit (codex-role-review-r02/F-08) | | |
+| 43 | a blocked finish is not moved from a worktree that no longer holds its commit (codex-role-review-r03/F-08) | | |
+| 44 | a finish worktree that checked out another commit is not opened (codex-role-review-r03/F-08) | | |
+| 45 | a pass in the separate review worktree lets A finish | | |
+| 46 | finish worktree new detaches A at the head and opens the finish session on the branch | | |
+| 47 | finish worktree new does nothing when A is unclean | | |
+
+## doctor
+
+| 序號 | 原描述 | 方法 ID | 備註 |
+|---|---|---|---|
+| 01 | a ready machine has only ok and warn lines, each with its area, and passes | | |
+| 02 | a Claude model is ok and marked not verified | | |
+| 03 | Codex hook trust is a warning that points to /hooks | | |
+| 04 | harness lines show the tool version and the host line names Xirp | | |
+| 05 | a missing codex is a failed harness check naming the review role | | |
+| 06 | an unregistered Xirp project is a failed host check that shows how to register it | | |
+| 07 | a missing notifier is only a warning | | |
+| 08 | with only telegram-notify.py installed, an ok notify line names it | | |
+| 09 | with only a leftover telegram-notify.sh, the warn notify line says there is no notifier and doctor passes | | |
+| 10 | a Claude Code Stop hook that is not registered is a failed harness check | | |
+| 11 | a missing template file fails the base check and nothing else is checked | | |
+| 12 | an unknown host fails the role check | | |
+| 13 | handoff-doctor passes all three roles from the example roles.yaml | | |
+| 14 | doctor fails the finish role with a legacy delivery | | |
+| 15 | doctor fails the finish role with a legacy prompt | | |
+| 16 | handoff-doctor exits non-zero on a failed check | | |
+| 17 | handoff-doctor <change> checks the roles recorded in that loop's loop.yaml | | |
+| 18 | handoff-doctor changes no loop file or record and sends nothing to a session | | |
+| 19 | handoff-start with a missing reviewer tool prints the failed check and opens nothing | | |
+| 20 | handoff-start prints warnings and still opens the implementer | | |
+| 21 | handoff-role refuses a role whose tool is missing and keeps loop.yaml | | |
+| 22 | handoff-finish with a missing finish tool prints the failed check and opens nothing | | |
+| 23 | handoff-doctor refuses an unknown change | | |
+| 24 | with Python 3.9 or later, an ok base line shows the Python version | | |
+| 25 | handoff-doctor prints a fail base line naming Python 3.9 or later and with no python3 exits 1 without starting the runtime | | |
+| 26 | handoff-doctor prints a fail base line naming Python 3.9 or later and with a python3 that exits non-zero exits 1 without starting the runtime | | |
+| 27 | handoff-doctor prints a fail base line naming Python 3.9 or later and with a python3 that prints no version exits 1 without starting the runtime | | |
+| 28 | handoff-doctor prints a fail base line naming Python 3.9 or later and with Python 3.8 exits 1 without starting the runtime | | |
+| 29 | handoff-pi-trust trusts the handoff worktree when Python is usable | | |
+| 30 | handoff-pi-trust on a handoff worktree it would trust with no python3 exits 1 without starting the runtime | | |
+| 31 | handoff-pi-trust on a handoff worktree it would trust with a python3 that exits non-zero exits 1 without starting the runtime | | |
+| 32 | handoff-pi-trust on a handoff worktree it would trust with a python3 that prints no version exits 1 without starting the runtime | | |
+| 33 | handoff-pi-trust on a handoff worktree it would trust with Python 3.8 exits 1 without starting the runtime | | |
+| 34 | handoff-cleanup prints on stderr that it needs Python 3.9 or later and with no python3 exits 1 without starting the runtime | | |
+| 35 | handoff-cleanup prints on stderr that it needs Python 3.9 or later and with a python3 that exits non-zero exits 1 without starting the runtime | | |
+| 36 | handoff-cleanup prints on stderr that it needs Python 3.9 or later and with a python3 that prints no version exits 1 without starting the runtime | | |
+| 37 | handoff-cleanup prints on stderr that it needs Python 3.9 or later and with Python 3.8 exits 1 without starting the runtime | | |
+| 38 | handoff-finish prints the fail base line naming Python 3.9 or later and with no python3 exits 1 without starting the runtime | | |
+| 39 | handoff-finish prints the fail base line naming Python 3.9 or later and with a python3 that exits non-zero exits 1 without starting the runtime | | |
+| 40 | handoff-finish prints the fail base line naming Python 3.9 or later and with a python3 that prints no version exits 1 without starting the runtime | | |
+| 41 | handoff-finish prints the fail base line naming Python 3.9 or later and with Python 3.8 exits 1 without starting the runtime | | |
+| 42 | handoff-start prints the fail base line naming Python 3.9 or later and with no python3 exits 1 without starting the runtime | | |
+| 43 | handoff-start prints the fail base line naming Python 3.9 or later and with a python3 that exits non-zero exits 1 without starting the runtime | | |
+| 44 | handoff-start prints the fail base line naming Python 3.9 or later and with a python3 that prints no version exits 1 without starting the runtime | | |
+| 45 | handoff-start prints the fail base line naming Python 3.9 or later and with Python 3.8 exits 1 without starting the runtime | | |
+| 46 | handoff-role prints the fail base line naming Python 3.9 or later and with no python3 exits 1 without starting the runtime | | |
+| 47 | handoff-role prints the fail base line naming Python 3.9 or later and with a python3 that exits non-zero exits 1 without starting the runtime | | |
+| 48 | handoff-role prints the fail base line naming Python 3.9 or later and with a python3 that prints no version exits 1 without starting the runtime | | |
+| 49 | handoff-role prints the fail base line naming Python 3.9 or later and with Python 3.8 exits 1 without starting the runtime | | |
+| 50 | handoff-route --foreground writes nothing and with no python3 exits 0 without starting the runtime | | |
+| 51 | handoff-route --foreground writes nothing and with a python3 that exits non-zero exits 0 without starting the runtime | | |
+| 52 | handoff-route --foreground writes nothing and with a python3 that prints no version exits 0 without starting the runtime | | |
+| 53 | handoff-route --foreground writes nothing and with Python 3.8 exits 0 without starting the runtime | | |
+| 54 | handoff-route with HANDOFF_ROUTE_WAIT=1 writes nothing and with no python3 exits 0 without starting the runtime | | |
+| 55 | handoff-route with HANDOFF_ROUTE_WAIT=1 writes nothing and with a python3 that exits non-zero exits 0 without starting the runtime | | |
+| 56 | handoff-route with HANDOFF_ROUTE_WAIT=1 writes nothing and with a python3 that prints no version exits 0 without starting the runtime | | |
+| 57 | handoff-route with HANDOFF_ROUTE_WAIT=1 writes nothing and with Python 3.8 exits 0 without starting the runtime | | |
+| 58 | handoff-route (fg) exits 0 and writes nothing when Python answers its version but the runtime fails | | |
+| 59 | handoff-route (wait) exits 0 and writes nothing when Python answers its version but the runtime fails | | |
+| 60 | handoff-route routes the same waiting record when Python is usable | | |
+| 61 | doctor refuses default Xirp for an Antigravity role | | |
+| 62 | start refuses Antigravity on Xirp before opening anything | | |
+| 63 | doctor reports how to install the missing Antigravity Stop hook | | |
+| 64 | doctor sees the Antigravity version, renamed hook group and herdr integration | | |
+
+## herdr
+
+| 序號 | 原描述 | 方法 ID | 備註 |
+|---|---|---|---|
+| 01 | a herdr loop checks herdr and the server of herdr_session, and not Xirp | | |
+| 02 | inside a herdr pane the check uses the pane's session | | |
+| 03 | a herdr server that is not running fails the host check | | |
+| 04 | handoff-start refuses when the herdr server is not running and opens nothing on any host | | |
+| 05 | a missing herdr integration for a herdr role's tool is a warning | | |
+| 06 | a missing herdr command fails the host check | | |
+| 07 | a missing repository workspace is opened, then the loop's worktree workspace under it | | |
+| 08 | the implementer's tab is named after the template | | |
+| 09 | Claude Code starts with the template's model, effort and name | | |
+| 10 | the implement prompt is sent separately and waits only until the agent starts working | | |
+| 11 | every workspace and tab opens without focus | | |
+| 12 | loop.yaml records the pane, herdr session, native session ID, tab and the workspace the loop opened | | |
+| 13 | a shared herdr reviewer opens in a new tab of the loop's workspace with Codex's model and effort | | |
+| 14 | changes-required is sent to the implementer's pane | | |
+| 15 | the routing log shows a herdr role's model from its template, marked as such | | |
+| 16 | a reviewer pane that now runs a shell gets no text and the record stays unprocessed | | |
+| 17 | a reviewer waiting on a dialog gets no text and no second notice | | |
+| 18 | a pane whose agent has another native session is treated as gone | | |
+| 19 | a retry sends the review message to the recorded pane once | | |
+| 20 | a reviewer stopped at a trust dialog keeps its pane, sends one notice naming its workspace and tab, and answers nothing | | |
+| 21 | the dialog is notified only once | | |
+| 22 | a foreground retry sends the review prompt to the same pane and marks the record processed | | |
+| 23 | an implementer stopped at a dialog keeps its pane and handoff-start says to run it again | | |
+| 24 | running handoff-start again sends the implement prompt to the same pane | | |
+| 25 | with the implementer on Xirp and the reviewer on herdr, each message goes through its receiver's host | | |
+| 26 | a herdr loop is routed on a machine without xirp | | |
+| 27 | the cleanup preview lists the herdr workspace the loop opened and closes nothing | | |
+| 28 | cleanup closes the loop's herdr workspace once, before its worktree is removed, and keeps the repository workspace | | |
+| 29 | cleanup of a loop in the main worktree closes only the loop's tabs | | |
+| 30 | cleanup of a loop on both hosts deletes the Xirp session and closes the herdr tab | | |
+| 31 | cleanup keeps the worktrees and fails when herdr cannot close the loop's workspace (codex-herdr-r01/F-01) | | |
+| 32 | a rerun of cleanup treats a workspace herdr no longer has as closed | | |
+| 33 | cleanup closes the herdr workspace of a loop whose path has spaces | | |
+| 34 | a reused herdr reviewer's native session ID is recorded (codex-herdr-r01/F-02) | | |
+| 35 | a reused pane now running another session of the same tool gets no prompt | | |
+| 36 | an unconfirmed submission is not resent: one notice, the message kept in a file, the record processed (codex-herdr-r01/F-03) | | |
+| 37 | a stalled prompt gets one more Enter and counts as delivered once the agent starts working | | |
+| 38 | a prompt still not taken after the extra Enter is kept unconfirmed: one notice, never resent | | |
+| 39 | an open reviewer waiting on a dialog gets one notice naming its workspace and tab (codex-herdr-r01/F-05) | | |
+| 40 | a pass waiting for handoff-finish is notified when the finish host is not installed (codex-herdr-r01/F-04) | | |
+| 41 | a host that is not exactly xirp or herdr fails doctor and start, and nothing is created (codex-herdr-r01/F-06) | | |
+| 42 | an unconfirmed automatic finish prompt is shown, kept and not taken as opened on the next hook (codex-herdr-r03, r01/F-03) | | |
+| 43 | after the user removes the file, the finish counts as opened without sending the prompt again | | |
+| 44 | a finish retry whose prompt herdr did not confirm is not sent again by the next handoff-finish (codex-herdr-r03, r01/F-03) | | |
+| 45 | a reused reviewer waiting on a dialog gets one notice naming its actual workspace and tab (codex-herdr-r03, r01/F-05) | | |
+| 46 | cleanup never closes a reused reviewer's tab | | |
+| 47 | a herdr stop is logged with its herdr pane and native session, not the inherited Xirp ID (codex-herdr-r03/F-01) | | |
+| 48 | after the user clears an unconfirmed finish retry, handoff-finish does not resend it for the same record (codex-herdr-r04, r01/F-03) | | |
+| 49 | a delivered finish retry is sent once per blocked record | | |
+| 50 | two overlapping handoff-finish runs submit the retry for one blocked record once (codex-herdr-r05, r01/F-03) | | |
+| 51 | a finish retry herdr did not send (a dialog) can be retried once the dialog is answered | | |
+| 52 | a manual run logs the stopping session as unknown and names who ran it separately (codex-herdr-r04, r03/F-01) | | |
+| 53 | an open repository workspace is reused, and a busy new pane is retried | | |
+| 54 | an implementer in the main worktree opens a tab in the repository workspace | | |
+| 55 | replacing a herdr reviewer closes only its tab and clears its session | | |
+| 56 | a herdr reviewer pane that now runs another session is not closed (codex-role-review-r01/F-02) | | |
+| 57 | a herdr reviewer without a recorded tab is not closed (codex-role-review-r01/F-02) | | |
+| 58 | a replacement whose new prompt herdr did not confirm is not sent again (codex-role-review-r02/F-03) | | |
+| 59 | replacing a finish role whose prompt herdr did not confirm opens the new one with one prompt (codex-role-review-r01/F-05) | | |
+| 60 | a name with spaces reaches herdr as one argument (codex-extract-handoff-r01/F-02) | | |
+| 61 | an empty name reaches herdr as the empty value of --name (codex-extract-handoff-r02/F-01) | | |
+
+## happ
+
+| 序號 | 原描述 | 方法 ID | 備註 |
+|---|---|---|---|
+| 01 | a herdr-app loop checks the Herdr app and herdr-core, shows the core version, and not Xirp or herdr | | |
+| 02 | a closed Herdr app fails the host check and asks to open it | | |
+| 03 | handoff-start refuses while the Herdr app is closed and opens no session on any host | | |
+| 04 | herdr-core that is not running fails the host check | | |
+| 05 | a Herdr app status that exits non-zero fails the host check even with JSON, and start opens nothing (codex-herdr-app-r01/F-03) | | |
+| 06 | a missing herdr-app command fails the host check and names it | | |
+| 07 | a missing hc command fails the host check and names it | | |
+| 08 | host: herdr-app is recorded for every role and no herdr TUI or Xirp command is used | | |
+| 09 | the implementer opens a space named after the change, with Claude's argv, the prompt as its task and no focus | | |
+| 10 | loop.yaml records the terminal, space, tab and the space the loop opened | | |
+| 11 | a shared reviewer opens as a tab in the loop's space with Codex's argv | | |
+| 12 | changes-required is sent to the implementer's idle terminal and the record is processed | | |
+| 13 | without HC_TERMINAL_ID the routing log names the session as before, with the herdr-app role's template model | | |
+| 14 | with HC_TERMINAL_ID the routing log names herdr-app:<terminal>, never an inherited Xirp ID | | |
+| 15 | a reviewer at a permission dialog gets no text, one notice naming its space and tab, and the record stays unprocessed | | |
+| 16 | after the dialog is answered a foreground retry sends the round once | | |
+| 17 | a reviewer terminal that has finished gets no text and the delivery fails | | |
+| 18 | a reviewer terminal that now runs a shell gets no text, even with the agent's stale idle status (codex-herdr-app-r01/F-02) | | |
+| 19 | a reviewer that reports no status gets no text, since idle cannot be confirmed (codex-herdr-app-r01/F-02) | | |
+| 20 | a send that did not start a turn is kept in an unconfirmed file and not sent again | | |
+| 21 | a first prompt with no started turn is kept unconfirmed with one notice and not resent | | |
+| 22 | an implementer first prompt handoff-start cannot confirm gets one attention notice and is not resent (codex-herdr-app-r01/F-04) | | |
+| 23 | a handoff-start retry after the dialog whose prompt is still not observed keeps the terminal and notifies once (codex-herdr-app-r02, r01/F-04) | | |
+| 24 | a reviewer whose first prompt waits on a dialog keeps its tab and gets one notice naming its space and tab | | |
+| 25 | a waiting reviewer whose terminal hc cannot report on keeps its tab and no second one opens (codex-herdr-app-r01/F-05) | | |
+| 26 | after the dialog a retry takes the handed prompt as delivered without opening or sending again | | |
+| 27 | a reviewer with worktree new opens a space of its own | | |
+| 28 | with the implementer on Xirp and the reviewer on the Herdr app, each message goes through its receiver's CLI | | |
+| 29 | the cleanup preview lists the Herdr app space the loop opened, once, and closes nothing | | |
+| 30 | cleanup with the Herdr app closed fails, asks to open it and removes no worktree | | |
+| 31 | cleanup closes the loop's space before removing the worktree, removes its terminals and keeps the branch | | |
+| 32 | a role in a space the loop did not open has only its tab closed | | |
+| 33 | cleanup after a reviewer was reopened closes the loop's space with the old tab and removes the old terminal (codex-herdr-app-r02/F-01) | | |
+| 34 | an old reviewer terminal the app no longer shows is still removed from herdr-core (codex-herdr-app-r02/F-01) | | |
+| 35 | with a user tab in the loop's space, the reopened reviewer's old tab is listed and closed too, and the user's tab stays (codex-herdr-app-r02/F-01) | | |
+| 36 | an old reviewer tab in another space with a user tab is previewed and closed alone (codex-herdr-app-r03/F-01) | | |
+| 37 | an old reviewer space holding only loop resources is previewed and closed, leaving no space behind (codex-herdr-app-r03/F-01) | | |
+| 38 | a space holding a tab the user added keeps that tab: only the loop's tabs close (codex-herdr-app-r01/F-01) | | |
+| 39 | a loop tab that also holds a terminal the loop did not open is not closed and the worktree is kept (codex-herdr-app-r01/F-01) | | |
+| 40 | an existing Herdr app terminal running the review harness can be reused as the reviewer | | |
+| 41 | cleanup never closes or removes a reused terminal | | |
+| 42 | a reviewer terminal that does not exist is refused | | |
+| 43 | Herdr app starts Antigravity with trust for this worktree only and -i for the appended task | | |
+| 44 | Herdr app opens the Antigravity reviewer and passes its slash skill prompt | | |
+| 45 | the existing Antigravity reviewer passes the foreground check and receives the next round via hc send | | |
+
+## hookinstall
+
+| 序號 | 原描述 | 方法 ID | 備註 |
+|---|---|---|---|
+| 01 | installs the commands and the hook, without the bash libraries | | |
+| 02 | installs the Python runtime package handoff_runtime/ beside the hook | | |
+| 03 | upgrading from the bash runtime (lib/ and bash entries only) ends as a fresh install | | |
+| 04 | a half-installed runtime (handoff_runtime/ in place, old entries and lib/ still there) ends as a fresh install | | |
+| 05 | an installed entry truncated by an interrupted install is replaced by a rerun | | |
+| 06 | a truncated file in handoff_runtime/ is replaced by a rerun | | |
+| 07 | files in the installed handoff_runtime/ that the source no longer has are removed by a rerun | | |
+| 08 | registers exactly one Stop hook for Claude Code and Codex after two runs | | |
+| 09 | creates the handoff-net Codex profile with network access | | |
+| 10 | never overwrites an existing handoff-net profile | | |
+| 11 | tells the user to trust the Codex hook and leaves Codex trust state alone | | |
+| 12 | installed handoff-start runs with the installed library | | |
+| 13 | names the new Codex Stop hook and leaves the Claude Code hook format alone | | |
+| 14 | fills absent, null, empty and whitespace handoff names in place | | |
+| 15 | keeps a custom handoff name and a third-party Stop hook unchanged across two runs without touching trust | | |
+| 16 | naming an existing handoff hook changes only its statusMessage | | |
+| 17 | installer creates Antigravity hooks.json with the expanded route command | | |
+| 18 | installer appends the Antigravity handler and preserves all existing groups, events and handlers | | |
+| 19 | reinstall leaves the registered Antigravity file byte-for-byte unchanged | | |
+| 20 | the documented rollback preserves the preexisting Antigravity hooks | | |
+| 21 | installer preserves 1 Antigravity registration(s) in custom groups across two runs | | |
+| 22 | installer preserves 2 Antigravity registration(s) in custom groups across two runs | | |
+| 23 | installer rejects malformed Antigravity group or Stop list without modifying it | | |
+| 24 | installer rejects malformed Antigravity group or Stop list without modifying it | | |
+| 25 | installer keeps a relative Antigravity hooks symlink and appends only to the target | | |
+| 26 | reinstall leaves the Antigravity symlink and its registered target unchanged | | |
+| 27 | installer reports an unresolved Antigravity hook symlink and leaves it in place | | |
+
+## cleanup
+
+| 序號 | 原描述 | 方法 ID | 備註 |
+|---|---|---|---|
+| 01 | an unfinished loop is refused and the newest record named | | |
+| 02 | a worktree with uncommitted changes stops cleanup and is named | | |
+| 03 | without --yes it lists the sessions and worktrees and changes nothing | | |
+| 04 | the preview names the Work Items it will archive | | |
+| 05 | records and review reports are archived in the main worktree | | |
+| 06 | a Work Item in a removed worktree is archived with its files | | |
+| 07 | each loop session is deleted once | | |
+| 08 | loop worktrees are removed and the feature branch is kept | | |
+| 09 | the archive stays out of Git | | |
+| 10 | an implementer in the main worktree keeps the main worktree | | |
+| 11 | a Work Item in the kept main worktree stays in place | | |
+| 12 | --abandon without --yes lists the plan for an unfinished loop and changes nothing | | |
+| 13 | --abandon still refuses a worktree with uncommitted changes | | |
+| 14 | --abandon --yes archives, deletes the sessions and worktrees, and keeps the branch | | |
+| 15 | rerun-records: a refused worktree removal fails cleanup and leaves the worktree and its symlink | | |
+| 16 | rerun-records: the rerun completes, removes the worktree and keeps the branch | | |
+| 17 | rerun-records: the symlink stays a symlink with its target in the archive | | |
+| 18 | rerun-work-item: a refused worktree removal fails cleanup and leaves the worktree and its symlink | | |
+| 19 | rerun-work-item: the rerun completes, removes the worktree and keeps the branch | | |
+| 20 | rerun-work-item: the symlink stays a symlink with its target in the archive | | |
+| 21 | relink-records: the failed run archived the file | | |
+| 22 | relink-records: the rerun completes, removes the worktree and keeps the branch | | |
+| 23 | relink-records: the archive holds the symlink with its target | | |
+| 24 | relink-work-item: the failed run archived the file | | |
+| 25 | relink-work-item: the rerun completes, removes the worktree and keeps the branch | | |
+| 26 | relink-work-item: the archive holds the symlink with its target | | |
+| 27 | unlink-records: the failed run archived the symlink | | |
+| 28 | unlink-records: the rerun completes, removes the worktree and keeps the branch | | |
+| 29 | unlink-records: the archive holds a regular file with the new content | | |
+| 30 | unlink-records: the former link target in the archive is untouched | | |
+| 31 | unlink-work-item: the failed run archived the symlink | | |
+| 32 | unlink-work-item: the rerun completes, removes the worktree and keeps the branch | | |
+| 33 | unlink-work-item: the archive holds a regular file with the new content | | |
+| 34 | unlink-work-item: the former link target in the archive is untouched | | |
+| 35 | dirlink-records: the failed run archived the directory and its symlink | | |
+| 36 | dirlink-records: the rerun is refused, naming the archive failure, and keeps the worktree and branch | | |
+| 37 | dirlink-records: the archive is unchanged and the link target was not written through | | |
+| 38 | dirlink-work-item: the failed run archived the directory and its symlink | | |
+| 39 | dirlink-work-item: the rerun is refused, naming the archive failure, and keeps the worktree and branch | | |
+| 40 | dirlink-work-item: the archive is unchanged and the link target was not written through | | |
+| 41 | rootlink: the failed run archived a symlink where the Work Item's archive will go | | |
+| 42 | rootlink: the rerun is refused and keeps the worktree | | |
+| 43 | rootlink: the archived directory the symlink points to is unchanged | | |
+
+## pi
+
+| 序號 | 原描述 | 方法 ID | 備註 |
+|---|---|---|---|
+| 01 | a Pi template without billing is refused and names billing | | |
+| 02 | an unknown billing value is refused and names subscription and api | | |
+| 03 | an effort that is not a Pi thinking level is refused | | |
+| 04 | a Codex template that sets billing is refused | | |
+| 05 | a gemini harness is refused and names claude, codex, pi and agy | | |
+| 06 | a Pi model with a provider/ prefix is refused | | |
+| 07 | a listed handoff worktree of a trusted repository is trusted, from any subdirectory | | |
+| 08 | the main worktree is left to Pi | | |
+| 09 | a worktree without loop.yaml is left to Pi | | |
+| 10 | a tracked loop.yaml does not grant trust | | |
+| 11 | a loop.yaml that does not list this worktree does not grant trust | | |
+| 12 | an untrusted repository's worktree is left to Pi | | |
+| 13 | a trusted parent of the main worktree counts | | |
+| 14 | the nearest saved decision wins | | |
+| 15 | the trust check never edits trust.json | | |
+| 16 | a finish role whose billing does not match stops before any worktree or session | | |
+| 17 | two Pi roles in the implementer worktree are refused, naming both | | |
+| 18 | the refusal tells the user to give the Pi role worktree: new | | |
+| 19 | a second Pi role with worktree: new starts | | |
+| 20 | a Pi role without the installed trigger is refused | | |
+| 21 | a Pi role in an untrusted repository is refused with the /trust step | | |
+| 22 | a Pi implementer is opened through Xirp with model, provider and thinking | | |
+| 23 | the implementer worktree gets the Pi settings and stays clean | | |
+| 24 | loop.yaml records the implement template's harness, provider, model, effort and billing | | |
+| 25 | a Pi role's prompt names Pi and its template model, not handoff-author | | |
+| 26 | a branch that tracks .pi/settings.json is refused before a worktree is created | | |
+| 27 | a matching Anthropic subscription starts with the warning on stderr | | |
+| 28 | handoff-start opens nothing when the credential check fails (codex-pi-handoff-r03/F-04) | | |
+| 29 | handoff-start opens nothing when the credential answer cannot be parsed (codex-pi-handoff-r04/F-02) | | |
+| 30 | a refused second start writes no Pi settings or exclude rule (codex-pi-handoff-r04/F-01) | | |
+| 31 | a Pi override without billing shows the expected form | | |
+| 32 | a Pi override is recorded in loop.yaml and roles.yaml is unchanged | | |
+| 33 | a Pi override renames the session and keeps a prompt that starts with no skill call | | |
+| 34 | a Codex override replaces a Pi template without its provider and billing | | |
+| 35 | a Pi override is verified like a template | | |
+| 36 | a Pi model its provider does not list fails the role check, naming role, provider and model | | |
+| 37 | a ready Pi role passes with its verified model and Pi version | | |
+| 38 | a record written in Pi carries the session's agent identity | | |
+| 39 | a failed credential check writes billing unknown and still writes the record | | |
+| 40 | a failing credential check writes billing unknown even when it prints ready (codex-pi-handoff-r03/F-04) | | |
+| 41 | an unparsable credential answer writes billing unknown (codex-pi-handoff-r04/F-02) | | |
+| 42 | a record written outside Pi has no agent section | | |
+| 43 | handoff-write takes no agent arguments | | |
+| 44 | a record on another provider stops with one notice and is processed | | |
+| 45 | a record on another model stops with one notice naming the model | | |
+| 46 | a record at another effort stops with one notice naming the effort | | |
+| 47 | a record with another billing stops with one notice naming the billing | | |
+| 48 | a Pi role's record without an agent section stops with one notice | | |
+| 49 | a record with an unknown value stops with one notice showing unknown | | |
+| 50 | a record without a Pi session ID stops with one notice (codex-pi-handoff-r03/F-03) | | |
+| 51 | a matching Pi record is routed as usual | | |
+| 52 | the notice shows Pi's provider, model, effort and subscription from the record | | |
+| 53 | an API record is labelled API | | |
+| 54 | the mismatch notice shows unknown billing | | |
+| 55 | a manual foreground retry still shows the Pi agent from the record | | |
+| 56 | the notifier's dry run titles a Pi handoff with provider and billing | | |
+| 57 | a Pi reviewer whose billing no longer matches is not opened, one notice names it, and the record waits | | |
+| 58 | after the fix the hook opens the Pi reviewer with its settings and sends no second attention | | |
+| 59 | a review worktree with other Pi settings is not opened and the file is kept | | |
+| 60 | handoff-finish refuses a Pi finish role that fails verification | | |
+| 61 | handoff-finish refuses a passing Pi review that differs from its template | | |
+| 62 | handoff-finish accepts a matching passing Pi review | | |
+| 63 | a finish retry ignores a passing Pi review that differs from its template | | |
+| 64 | a new finish worktree's loop.yaml lists it, so the Pi trigger trusts it | | |
+| 65 | reopening finish in the prepared worktree restores its loop.yaml entry | | |
+| 66 | a hand-made worktree with the finish worktree's name is left alone and nothing opens | | |
+| 67 | a Pi reviewer on herdr gets its settings file and runs Pi on the template's provider, model and thinking | | |
+| 68 | the cleanup preview names the Pi settings it will remove | | |
+| 69 | cleanup removes the Pi settings the loop wrote in the main worktree | | |
+| 70 | cleanup keeps Pi settings it did not write | | |
+| 71 | cleanup keeps identical Pi settings that existed before the loop (codex-pi-handoff-r03/F-01) | | |
+| 72 | cleanup of a loop without Pi roles leaves .pi alone | | |
+| 73 | the installer puts exactly one Pi trigger in Pi's extensions and installs the trust check | | |
+| 74 | the installer tells the user about /reload and /trust | | |
+| 75 | Claude Code and Codex keep one Stop hook each | | |
+| 76 | handoff-role changes a review role that has not opened, and roles.yaml is unchanged | | |
+| 77 | the hook opens the reviewer from the changed role | | |
+| 78 | handoff-role refuses a role whose session is open and names it | | |
+| 79 | handoff-role refuses a Pi role that fails verification and keeps loop.yaml | | |
+| 80 | handoff-role refuses a malformed override and shows the form | | |
+| 81 | handoff-role changes a finish role that has not opened | | |
+| 82 | handoff-role refuses a second Pi role in the implementer worktree | | |
+| 83 | handoff-role refuses to change the implementer | | |
+| 84 | handoff-role refuses --worktree shared | | |
+| 85 | a replacement that fails its checks deletes nothing and keeps loop.yaml | | |
+| 86 | a replacement whose old session cannot be deleted keeps loop.yaml | | |
+| 87 | the README example replaces an open reviewer and hands the waiting round to the new Pi reviewer | | |
+| 88 | a hand-off that fails after a replacement leaves the record unprocessed with one attention notice | | |
+| 89 | a reviewer replaced while the implementer works is deleted and nothing opens | | |
+| 90 | a Pi reviewer next to a shared Pi finish role is refused without --worktree new | | |
+| 91 | with --worktree new the Pi reviewer passes the one-Pi-role check | | |
+| 92 | --worktree new alone changes only the role's worktree | | |
+| 93 | a replacement whose old session Xirp neither deletes nor confirms gone keeps loop.yaml (codex-role-review-r01/F-01) | | |
+| 94 | a failed Xirp lookup does not skip deleting the old session (codex-role-review-r01/F-01) | | |
+| 95 | a replacement goes ahead when Xirp no longer lists the old session (codex-role-review-r01/F-01) | | |
+| 96 | the hand-off routes the record's own worktree when CLAUDE_PROJECT_DIR names another (codex-role-review-r01/F-03) | | |
+| 97 | a record that never reached the old reviewer is not handed to the new one (codex-role-review-r01/F-03) | | |
+| 98 | a hand-off stopped by an unclean review worktree is retried after the worktree is cleaned (codex-role-review-r01/F-03) | | |
+| 99 | a loop.yaml write that fails after the deletion exits non-zero and names the rerun (codex-role-review-r01/F-04) | | |
+| 100 | rerunning the replacement after a failed write hands the round to the new reviewer (codex-role-review-r01/F-04) | | |
+| 101 | a failed write to another loop.yaml copy keeps the old session recorded for a rerun (codex-role-review-r01/F-04) | | |
+| 102 | a Pi reviewer replaced in the same worktree rewrites the settings the loop wrote (codex-role-review-r01/F-06) | | |
+| 103 | Pi settings the loop did not write refuse the replacement before the old session is deleted (codex-role-review-r01/F-06) | | |
+| 104 | a Codex pass recorded before the reviewer became Pi still lets the loop finish (codex-role-review-r01/F-07) | | |
+| 105 | a blocked finish is retried after a further reviewer change (codex-role-review-r01/F-07) | | |
+| 106 | an unreadable Xirp session list does not prove the old session gone (codex-role-review-r02/F-01) | | |
+| 107 | Pi settings tracked in the commit a new worktree will check out refuse the replacement first (codex-role-review-r02/F-06) | | |
+| 108 | a Xirp list followed by unparsable output does not prove the old session gone (codex-role-review-r03/F-01) | | |
+| 109 | a hand-off whose result could not be logged is never sent again (codex-role-review-r03/F-03) | | |
+| 110 | Pi settings the shared worktree's index tracks, even when not checked out, refuse the replacement first (codex-role-review-r03/F-06) | | |
+| 111 | a blocked finish in its own worktree is checked at that worktree's commit, not the implementer's (codex-role-review-r03/F-06) | | |
+| 112 | with no round waiting, an earlier review's commit is not checked as the next checkout (codex-role-review-r03/F-06) | | |
+| 113 | a Pi implementer on the Herdr app starts with provider, model and thinking, and its worktree gets the Pi settings | | |
+| 114 | a Pi design reviewer opens in the linked author checkout with its settings | | |
+| 115 | design cleanup removes the Pi settings the loop wrote and keeps the checkout | | |
+| 116 | a second design loop with another Pi model opens with its own settings | | |
+| 117 | the second design cleanup removes its Pi settings too | | |
+| 118 | design cleanup keeps Pi settings the user changed | | |
+| 119 | Pi settings that existed before the loop are kept and the reviewer is not opened | | |
+| 120 | a Pi design reviewer whose model is not listed is refused naming the role, writing nothing | | |
+
+## design
+
+| 序號 | 原描述 | 方法 ID | 備註 |
+|---|---|---|---|
+| 01 | design start records phase design, the adopted Claude author in its checkout, the design review template and no finish | | |
+| 02 | 01-implement.yaml names HEAD and one reviewer opens in the author's checkout with a design review prompt | | |
+| 03 | design start outside every host refuses | | |
+| 04 | design start refuses a Pi author and names it | | |
+| 05 | design start on main names feature/add-export | | |
+| 06 | design start with uncommitted artifacts asks to commit them | | |
+| 07 | --design --worktree here is refused by name | | |
+| 08 | --design --impl is refused by name | | |
+| 09 | --design --finish is refused by name | | |
+| 10 | design start without design_review names the section and the example | | |
+| 11 | a design_review with worktree: new is refused | | |
+| 12 | design start without the change at HEAD refuses | | |
+| 13 | a failed handoff-write leaves no loop file and opens nothing | | |
+| 14 | after the fix design start runs again from round 1 | | |
+| 15 | a reviewer that cannot open keeps the loop and 01-implement.yaml unprocessed with one attention notice | | |
+| 16 | design start run again refuses, writes no record, and names the retry and --abandon | | |
+| 17 | handoff-route --foreground opens exactly one reviewer for round 1 | | |
+| 18 | a reused reviewer running Claude Code when the tool is Codex is refused naming claude | | |
+| 19 | a reused reviewer whose agent is not reported is refused | | |
+| 20 | the author's own Herdr app terminal is refused as reviewer | | |
+| 21 | a reused reviewer in another worktree is refused naming both directories | | |
+| 22 | the author's own Xirp session is refused as reviewer | | |
+| 23 | a reused herdr reviewer whose directory herdr does not report is refused | | |
+| 24 | a reused Codex reviewer in the author's checkout gets a round 1 design review message naming commit, reports and handoff-write | | |
+| 25 | the reused reviewer's record in the author's checkout is routed to the author | | |
+| 26 | changes-required gives the author the report's absolute path and both handoff-write commands | | |
+| 27 | the second design review names change-design-review, round 2 and the previous report | | |
+| 28 | a design pass only notifies the user with the cleanup and --worktree here commands | | |
+| 29 | rounds without blocked: reviews of rounds 1, 2, 3, then the limit stops for the user | | |
+| 30 | a blocked author notifies the user with the note and messages no reviewer | | |
+| 31 | after blocked the author's next record is reviewed as round 3 | | |
+| 32 | rounds with one blocked: two reviews, then the limit stops for the user | | |
+| 33 | with max_rounds 4 the same sequence returns round 3 to the author | | |
+| 34 | a blocked round 3 stops for the user | | |
+| 35 | after the user decides, round 4 is sent for a third review | | |
+| 36 | a changes-required review of round 4 stops for the user and the author gets no message | | |
+| 37 | cleanup refuses a design loop whose newest review is changes-required | | |
+| 38 | cleanup refuses a design loop whose newest review is blocked with pass | | |
+| 39 | cleanup refuses an unclean author checkout, archives nothing and closes nothing | | |
+| 40 | a passed design loop is cleaned up: author worktree and terminal kept, reviewer closed, records in design-01 | | |
+| 41 | a second design loop archives to design-02 and leaves design-01 unchanged | | |
+| 42 | cleanup keeps a reused reviewer and the author | | |
+| 43 | --abandon --yes closes only the reviewer the loop opened and keeps the checkout and branch | | |
+| 44 | an implementation start during a design loop refuses and suggests handoff-cleanup | | |
+| 45 | handoff-finish refuses a design loop | | |
+| 46 | handoff-role review codex:gpt-6.2-sol:high refuses a design loop | | |
+| 47 | handoff-role review codex:gpt-6.2-sol:high --replace refuses a design loop | | |
+| 48 | handoff-role finish codex:gpt-6.2-sol:high refuses a design loop | | |
+| 49 | handoff-doctor checks design_review when roles.yaml has it | | |
+| 50 | handoff-doctor <change> on a design loop checks only the review role | | |
+| 51 | handoff-doctor without design_review prints what the three-role check prints | | |
+| 52 | in a checkout with a space, the done command in the repair message writes the author's record (r01/F-01) | | |
+| 53 | the blocked command writes a record with the full note, and the report path is absolute (r01/F-01) | | |
+| 54 | design cleanup neither lists nor archives Work Items of the kept author checkout (r01/F-02) | | |
+| 55 | without design_review, --review still names the section and the example (r01/F-03) | | |
+| 56 | --review overrides design_review for this loop only, switching the skill call | | |
