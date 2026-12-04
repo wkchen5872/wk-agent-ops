@@ -21,7 +21,7 @@
 - [x] 1.1 依 design D7 逐區段執行 `T-OLD <s>`（16 個區段），完整輸出存成 `openspec/changes/port-handoff-tests-to-python/baseline.txt`，建立 `coverage.md` 骨架：依區段與輸出順序每列一個描述，方法 ID 欄先留空。測試要求：691 個 `ok`、0 個 `FAIL`；`openspec validate port-handoff-tests-to-python --strict` 通過。
 - [x] 1.2 依 design D2 新增 `tests/handoff/handoffcases.py`（`Sandbox`、lib.sh 各 helper、`entry()`／`run_entry()`／`run_write()`、`grep()`）。測試要求：此時尚無呼叫端，以 1.3 的 unit 測試與 2.1 起的區段驗證；`python3 -I -B -c 'import sys; sys.path.insert(0, "tests/handoff"); import handoffcases'` 成功且未留下暫存目錄。
 - [x] 1.3 依 design D4 把 `tests/handoff/unit/*.py`（`run.py` 除外）搬到 `tests/handoff/`，加上 `import handoffcases`，`loopfixture.Fixture.bash()` 的 21 處呼叫改用 `Sandbox` 方法。測試要求：`T-DISC` 跑出的原 unit 方法數與搬移前相同且全部通過；`grep -rn "lib.sh" tests/handoff/*.py` 無結果。
-- [ ] 1.4 依 design D5 新增 `tests/handoff/test_all.py`。測試要求：`T-ALL` exit 0；`T-SEC unit` 只跑原 unit 測試；`T-SEC nosuch` exit 2 並列出可用名稱；`T-DISC` 輸出中沒有第二次平行執行的摘要。
+- [x] 1.4 依 design D5 新增 `tests/handoff/test_all.py`。測試要求：`T-ALL` exit 0；`T-SEC unit` 只跑原 unit 測試；`T-SEC nosuch` exit 2 並列出可用名稱；`T-DISC` 輸出中沒有第二次平行執行的摘要。
 
 ## 2. 小區段：kv、write、skill、install、mixed（74 個）
 
