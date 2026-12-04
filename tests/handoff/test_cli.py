@@ -1,11 +1,13 @@
 import io
 import os
 import re
+import runpy
 import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
+from unittest.mock import patch
 
 import handoffcases as handoffcases
 from handoff_runtime import HandoffError, cli
@@ -17,6 +19,25 @@ with open(os.path.join(RUNTIME, "handoff-shim")) as _f:
 
 
 class CliTest(unittest.TestCase):
+    def test_entry_rejects_python_38_before_loading_runtime(self):
+        required = "Python 3.9 or later is required as python3 (found python3 3.8.0)\n"
+        for command, code, stdout, stderr in (
+            ("route", 0, "", ""),
+            ("pi-trust", 1, "", ""),
+            ("cleanup", 1, "", "handoff-cleanup: " + required),
+            ("start", 1, "", "handoff-start: fail base " + required),
+            ("role", 1, "", "handoff-role: fail base " + required),
+            ("finish", 1, "", "handoff-finish: fail base " + required),
+            ("doctor", 1, "fail base " + required, ""),
+        ):
+            with self.subTest(command=command):
+                entry = str(handoffcases.entry(command))
+                out, err = io.StringIO(), io.StringIO()
+                with patch.object(sys, "version_info", (3, 8, 0)), patch.object(sys, "argv", [entry]):
+                    with redirect_stdout(out), redirect_stderr(err), self.assertRaises(SystemExit) as exited:
+                        runpy.run_path(entry, run_name="__main__")
+                self.assertEqual((exited.exception.code, out.getvalue(), err.getvalue()), (code, stdout, stderr))
+
     def run_main(self, argv):
         err = io.StringIO()
         with redirect_stderr(err):
