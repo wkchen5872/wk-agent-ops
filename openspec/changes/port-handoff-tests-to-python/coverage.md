@@ -234,42 +234,42 @@
 
 | 序號 | 原描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 01 | missing roles.yaml stops before opening anything | | |
-| 02 | unknown change stops without a worktree or session | | |
-| 03 | missing feature branch stops | | |
-| 04 | a change committed only on its feature branch can be started | | |
-| 05 | a change missing from its feature branch is refused | | |
-| 06 | default opens the implementer in a new worktree and keeps the main worktree on main | | |
-| 07 | only the implementer is opened, with explicit model, effort and pinned name | | |
-| 08 | implementer prompt is rendered from the template | | |
-| 09 | implementer prompt names its launch tool and template model and points to the skill's trailer rules | | |
-| 10 | loop.yaml records the implementer, limits, finish settings and templates | | |
-| 11 | a new loop has no finish.delivery key | | |
-| 12 | branch already in another worktree stops and names it | | |
-| 13 | --worktree here uses the current checkout on the feature branch | | |
-| 14 | --worktree here refuses a checkout on another branch | | |
-| 15 | template without model is refused | | |
-| 16 | unknown worktree mode is refused and allowed values named | | |
-| 17 | start refuses a legacy finish delivery before opening a session or worktree | | |
-| 18 | start refuses a legacy finish prompt before opening a session or worktree | | |
-| 19 | start refuses a legacy finish name before opening a session or worktree | | |
-| 20 | a profile on a Claude template is refused | | |
-| 21 | a finish profile is copied into loop.yaml | | |
-| 22 | per-loop overrides are recorded in loop.yaml and roles.yaml is unchanged | | |
-| 23 | an override that changes the tool rewrites the skill call and session name | | |
-| 24 | a Codex implement override opens with $git-commit-writer and the change's subject | | |
-| 25 | an override that keeps the tool keeps the prompt and session name | | |
-| 26 | an existing reviewer session is recorded and not reopened | | |
-| 27 | a reused reviewer's round 1 message names the loop round, the report directory and the handoff writer | | |
-| 28 | a Claude Code reviewer with the example prompt's $ changed to / opens with /change-impl-review, the report directory and --report | | |
-| 29 | the example review template opens round 1 with the report directory, writer, --report and the handed-over commit | | |
-| 30 | an unknown reviewer session is refused | | |
-| 31 | without a host in roles.yaml every role records host xirp | | |
-| 32 | a role that sets host: herdr records it, and the implementer still opens through Xirp | | |
-| 33 | outside herdr the herdr role uses herdr_session from roles.yaml | | |
-| 34 | inside a herdr pane the herdr role uses the pane's session | | |
-| 35 | without herdr_session the herdr role uses the default session | | |
-| 36 | an unknown host is refused, naming the role and the accepted hosts, and nothing opens | | |
+| 01 | missing roles.yaml stops before opening anything | test_start_cases.StartCases.test_start_01 |  |
+| 02 | unknown change stops without a worktree or session | test_start_cases.StartCases.test_start_02 |  |
+| 03 | missing feature branch stops | test_start_cases.StartCases.test_start_03 |  |
+| 04 | a change committed only on its feature branch can be started | test_start_cases.StartCases.test_start_04 |  |
+| 05 | a change missing from its feature branch is refused | test_start_cases.StartCases.test_start_05 |  |
+| 06 | default opens the implementer in a new worktree and keeps the main worktree on main | test_start_cases.StartCases.test_start_06 |  |
+| 07 | only the implementer is opened, with explicit model, effort and pinned name | test_start_cases.StartCases.test_start_07 | jq .worktreePath, .customName, .agent.agentName, .agent.options.model, .agent.options.effort → 讀取 create-1.json 並逐欄比對，保留建立數。 |
+| 08 | implementer prompt is rendered from the template | test_start_cases.StartCases.test_start_08 | jq -r .goal → JSON goal 原文，使用原 BRE 比對兩段提示。 |
+| 09 | implementer prompt names its launch tool and template model and points to the skill's trailer rules | test_start_cases.StartCases.test_start_09 | jq -r .goal → JSON goal 原文，保留兩個固定比對與 ERE 的四項排除。 |
+| 10 | loop.yaml records the implementer, limits, finish settings and templates | test_start_cases.StartCases.test_start_10 |  |
+| 11 | a new loop has no finish.delivery key | test_start_cases.StartCases.test_start_11 |  |
+| 12 | branch already in another worktree stops and names it | test_start_cases.StartCases.test_start_12 | 動態 BRE $WT → 傳入 worktree 路徑給 grep()。 |
+| 13 | --worktree here uses the current checkout on the feature branch | test_start_cases.StartCases.test_start_13 |  |
+| 14 | --worktree here refuses a checkout on another branch | test_start_cases.StartCases.test_start_14 |  |
+| 15 | template without model is refused | test_start_cases.StartCases.test_start_15 |  |
+| 16 | unknown worktree mode is refused and allowed values named | test_start_cases.StartCases.test_start_16 |  |
+| 17 | start refuses a legacy finish delivery before opening a session or worktree | test_start_cases.StartCases.test_start_17 | 動態 grep -qF $expected → 直接比對輸出是否包含舊欄位或 placeholder，同樣用於第 18–19 列。 |
+| 18 | start refuses a legacy finish prompt before opening a session or worktree | test_start_cases.StartCases.test_start_18 |  |
+| 19 | start refuses a legacy finish name before opening a session or worktree | test_start_cases.StartCases.test_start_19 |  |
+| 20 | a profile on a Claude template is refused | test_start_cases.StartCases.test_start_20 |  |
+| 21 | a finish profile is copied into loop.yaml | test_start_cases.StartCases.test_start_21 |  |
+| 22 | per-loop overrides are recorded in loop.yaml and roles.yaml is unchanged | test_start_cases.StartCases.test_start_22 | jq .agent.agentName、.agent.options.model、.agent.options.reasoning_effort → JSON 欄位逐一比對；原 roles 與四項設定同步核對。 |
+| 23 | an override that changes the tool rewrites the skill call and session name | test_start_cases.StartCases.test_start_23 | jq .customName 與 .goal\|startswith(...) → JSON 欄位相等及 str.startswith()。 |
+| 24 | a Codex implement override opens with $git-commit-writer and the change's subject | test_start_cases.StartCases.test_start_24 | jq .goal 的兩項 contains 與一項排除 → goal 原文比對，保留空格與完整主旨。 |
+| 25 | an override that keeps the tool keeps the prompt and session name | test_start_cases.StartCases.test_start_25 |  |
+| 26 | an existing reviewer session is recorded and not reopened | test_start_cases.StartCases.test_start_26 |  |
+| 27 | a reused reviewer's round 1 message names the loop round, the report directory and the handoff writer | test_start_cases.StartCases.test_start_27 | 動態 grep -qF $R-add-export/.../reviews/ → 插值後比對最後的 reviewer 訊息中含原絕對目錄。 |
+| 28 | a Claude Code reviewer with the example prompt's $ changed to / opens with /change-impl-review, the report directory and --report | test_start_cases.StartCases.test_start_28 | jq -r .goal 與 .agent.agentName=="claude" → JSON 字串與欄位比對，保留提示前綴、目錄與 --report。 |
+| 29 | the example review template opens round 1 with the report directory, writer, --report and the handed-over commit | test_start_cases.StartCases.test_start_29 | jq -r .goal → JSON goal 原文，比對原 SHA 與其餘四段固定字串。 |
+| 30 | an unknown reviewer session is refused | test_start_cases.StartCases.test_start_30 |  |
+| 31 | without a host in roles.yaml every role records host xirp | test_start_cases.StartCases.test_start_31 |  |
+| 32 | a role that sets host: herdr records it, and the implementer still opens through Xirp | test_start_cases.StartCases.test_start_32 |  |
+| 33 | outside herdr the herdr role uses herdr_session from roles.yaml | test_start_cases.StartCases.test_start_33 |  |
+| 34 | inside a herdr pane the herdr role uses the pane's session | test_start_cases.StartCases.test_start_34 |  |
+| 35 | without herdr_session the herdr role uses the default session | test_start_cases.StartCases.test_start_35 |  |
+| 36 | an unknown host is refused, naming the role and the accepted hosts, and nothing opens | test_start_cases.StartCases.test_start_36 |  |
 
 ## finish
 
@@ -785,3 +785,6 @@
 | mixed | 在暫存 HOME 的 Codex hooks.json 改掉 handoff-route 命令 | test_mixed_08 |
 | route | 在暫存 create-1.json 的 goal 將交接 SHA 換成另一個值 | test_route_04 |
 | notify | 在暫存 handoff.jsonl 的最後一則通知改掉 commit | test_notify_02 |
+| start | 在暫存 create-1.json 改掉 implementer 的 customName | test_start_07 |
+
+`HANDOFF_TEST_JOBS=8 python3 -I -B tests/handoff/test_all.py start` 連跑 3 次，均通過。設計列出的 reused reviewer 第 1 輪訊息案例三次均未重現失敗。
