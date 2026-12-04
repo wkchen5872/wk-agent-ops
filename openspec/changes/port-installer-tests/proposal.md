@@ -11,6 +11,9 @@
 - 7 支 Bash 檔的案例逐一改寫成 `tests/installer/` 下的 `unittest` 方法，**沿用相同的 fixture、輸入與斷言**，
   不新增、不刪減、不放寬：`test_agents_dir.sh`（73）、`test_installed_sync.sh`（5）、`test_retired_cleanup.sh`（106）、
   `test_tdd_enforcement.sh`（6）、`test_mutation_skills.sh`（59）、`test_change_impl_review.sh`（21）、`test_work_items.sh`（55）。
+- `agents_dir` 的 linked worktree 區塊改為不讀開發者的全域與系統 git 設定（`GIT_CONFIG_GLOBAL=/dev/null`、
+  `GIT_CONFIG_NOSYSTEM=1`）。原本開發者全域 `init.templatedir` 的 pre-commit hook 會擋下準備用的 baseline commit，
+  使該區塊在不同機器上跑不同情境。只改環境準備，不改斷言。
 - 7 支檔都沒有嚴格意義的措辭斷言；3 個邊界案例（檢查的是 installer 自己會讀的字串或連結是否送達）保留。
 - 新增共用 helper `tests/installer/installcases.py`，統一 target 建立、執行 installer、讀 log 與假程式；入口
   `python3 -I -B tests/installer/test_all.py [name...]`（`unittest` discover，不平行）。
@@ -21,8 +24,7 @@
 
 ### Non-goals
 
-- 不修改 `scripts/skills/install.sh` 與 template。盤點時發現的兩個測試本身問題（`agents_dir` 的 git 讀到開發者全域
-  `init.templatedir`、`change_impl_review` 兩個案例的目錄名相撞）照原樣搬移，記錄下來交給使用者決定。
+- 不修改 `scripts/skills/install.sh` 與 template。
 - 不處理 workflow 的 Bash 測試；不與其他 feature 共用 helper 或執行器（若整體太慢，另開共用執行器的 change）。
 
 支援的 AI CLI 工具不受影響（只改測試）。

@@ -29,7 +29,7 @@
 
 ## 4. agents_dir（73）
 
-- [ ] 4.1 含假 `readlink`／`rm`、換行結尾的 symlink、worktree 區塊。測試要求：同 2.1；l.229 的只在失敗時印出的檢查依 D2 歸屬。
+- [ ] 4.1 含假 `readlink`／`rm`、換行結尾的 symlink、worktree 區塊；worktree 區塊依 design D4 不讀全域與系統 git 設定。測試要求：同 2.1；l.229 的只在失敗時印出的檢查依 D2 歸屬；在開發者全域 `init.templatedir` 含擋 commit 的 hook 的本機上，worktree 區塊的 baseline commit 仍成功（`setUpClass` 以 `git rev-parse HEAD` 確認）。
 
 ## 5. work_items（55）
 

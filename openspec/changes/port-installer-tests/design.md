@@ -32,9 +32,12 @@
   產生 1 MiB 檔；`agents_dir` 有名稱以換行結尾的 symlink、相對與絕對連結目標；macOS 的 `/var`→`/private/var` 以 `pwd -P` 處理；
   `installed_sync` 以 awk 讀 install.sh 的 `MANAGED_FILES`，並和本 repo 工作樹比較；`work_items` 的「harness hygiene」案例
   檢查所有暫存 target 都在 `TMPROOT` 下。
-- **既有的測試問題**（照原樣搬移）：
-  - `agents_dir` 的 `git init` 會套用開發者全域 `init.templatedir` 的 pre-commit hook，l.335–339 的 commit 因此失敗，但沒有斷言檢查它；
-  - `change_impl_review` 的 `'$change-review'` 與 `'/change-review'` 兩案例經 `tr -c 'a-z' 'x'` 後目錄名相同，第二個沿用第一個的目錄。
+- **全域 git 設定外洩**：`agents_dir` 的 linked worktree 區塊（l.331–362）沒有隔離 git 設定。開發者全域 `init.templatedir`
+  若含 pre-commit hook（例如要求 repository-local `user.name`），`git init` 會把它複製進暫存 repo，l.335–339 的 baseline commit
+  因此失敗；git 仍從沒有 commit 的 repo 開出 worktree，案例照樣通過，但跑的不是原本設想的「有 commit 的 repo」。
+  2026-12-04 在本機重現。
+- `change_impl_review` 的 `'$change-review'` 與 `'/change-review'` 兩案例經 `tr -c 'a-z' 'x'` 後目錄名相同，第二個沿用第一個的目錄；
+  第二個案例會重寫 `roles.yaml` 並重新安裝、比對自己寫的內容，結果不受影響，照原樣搬移。
 - **措辭斷言**：嚴格算 0 個。邊界案例：`tdd_enforcement` l.36（AGENTS.md 含 `docs/agent-protocol.md`，installer 在 install.sh:697
   讀同一字串）、`work_items` l.216（protocol 提到的文件都有送到 target）、`change_impl_review` l.118（安裝後的 roles.yaml 指向
   `change-impl-review`，handoff runtime 會讀）。三者檢查的是機器會讀的字串或連結是否送達，保留。
@@ -49,7 +52,7 @@
 
 **Non-Goals:**
 
-- 不修正上述兩個既有測試問題、不改 installer；不新增案例。
+- 不改 installer；不新增案例；不改 `change_impl_review` 的目錄命名。
 - 不加平行執行（見 Risks）；不 import 其他 feature 的 helper。
 
 ## Decisions
@@ -78,6 +81,7 @@ tests/installer/
 - 只在失敗時印出的檢查放進原始碼中緊接其後的案例方法，`coverage.md` 註明。
 - 「安裝一次、多個檢查」與「安裝、修改、再安裝」的區塊各為一個類別：安裝在 `setUpClass`，後續步驟依原順序在方法中執行。
 - 缺 repo 歷史時 `self.skipTest`，理由與原 `skip` 相同。
+- `agents_dir` 的 linked worktree 區塊（D4）在 `setUpClass` 確認 baseline commit 成功；這是環境準備的防護，不是新案例。
 - `work_items` 的「harness hygiene」改為檢查本類別建立的所有 target 都在 Sandbox 的暫存根目錄下（同一件事的 Python 版）。
 
 ### D3. `tests/installer/installcases.py`
@@ -97,6 +101,10 @@ tests/installer/
 installer 一律以 `bash INSTALLER --target ...` 執行，環境變數（`NPX_ARGS_LOG`、`NPX_CWD_LOG`、`NPX_EXIT_CODE`、`READLINK_PARTIAL`、
 `LEGACY_TEST_*`、`GIT_CONFIG_GLOBAL`）照搬。`change_impl_review` 的卡住偵測改用 `subprocess` 的 `timeout=30` 與
 `start_new_session=True`（逾時時殺整個行程群組），等價於原本的輪詢與 killtree；`chmod 000` 在 `finally` 還原。
+
+**唯一的環境修正**：`agents_dir` 的 linked worktree 區塊中，所有 git 與 installer 呼叫加上 `GIT_CONFIG_GLOBAL=/dev/null`、
+`GIT_CONFIG_NOSYSTEM=1`（與 `tests/openspec-commit/` 測試的 git 隔離相同），讓 baseline commit 在任何機器上都成功，
+區塊驗證的是原本設想的「有 commit 的 repo 開出的 linked worktree」。只改環境，不改斷言與案例數。其餘檔案照原樣，不額外加隔離。
 
 ### D5. 入口 `tests/installer/test_all.py`
 
@@ -126,7 +134,8 @@ installer 一律以 `bash INSTALLER --target ...` 執行，環境變數（`NPX_A
 - [動態描述讓對照不是純字串相等] → D2 的 `{…}` 標記與 `coverage.md` 註明。
 - [合併 helper 時改變了某檔原本的 target 建立方式] → D3 保留三種寫法，不統一成一種。
 - [假 readlink／rm 與受限 PATH 在 Python 下設定錯誤，讓案例誤過] → 每檔因果檢查；`coverage.md` 列出每個假程式的使用案例。
-- [既有的全域 git template 外洩與目錄名相撞] → 照原樣搬移並記錄；是否修正由使用者另行決定。
+- [隔離全域 git 設定後，linked worktree 區塊的案例在本機改變結果] → 隔離後 baseline commit 成功，屬原本設想的情境；
+  若案例因此失敗，代表 installer 對有 commit 的 worktree 有問題，停下回報，不放寬斷言。
 
 ## Migration Plan
 
