@@ -795,6 +795,8 @@
 | pi 前半 | 在暫存 create-1.json 將 agent.options.thinking 改為 off | test_pi_022 |
 | pi 後半 | 在暫存 create-2.json 改掉 customName | test_pi_077 |
 | design | 在暫存 loop.yaml 將 phase 從 design 改為 implement | test_design_01 |
+| pi 權限複核 | 將暫存 handoff-pi-trust 權限設為 0645，保留其他人的執行位元但擁有者無法執行 | test_pi_073 |
+| design 拒絕複核 | 在應該尚未寫入 loop 的暫存路徑放入一般檔案 | test_design_13 |
 
 `HANDOFF_TEST_JOBS=8 python3 -I -B tests/handoff/test_all.py start` 連跑 3 次，均通過。設計列出的 reused reviewer 第 1 輪訊息案例三次均未重現失敗。
 

@@ -43,7 +43,8 @@ class DesignCases(unittest.TestCase):
 
     def nothing_written(self, directory, message):
         handoff = directory / HANDOFF
-        self.assertFalse(handoff.is_dir() and any(handoff.iterdir()), message)
+        empty = not any(handoff.iterdir()) if handoff.is_dir() else not (handoff.exists() or handoff.is_symlink())
+        self.assertTrue(empty, message)
         self.assertEqual(self.box.happ_do("space.new") + self.box.happ_do("tab.new"), "", message)
 
     def remove_review(self, directory):

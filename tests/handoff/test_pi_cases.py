@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import unittest
 from pathlib import Path
@@ -865,7 +866,7 @@ design_review:
         self.assertEqual(sorted(path.name for path in extensions.iterdir() if not path.name.startswith(".")), ["wk-handoff.ts"])
         self.assertEqual((extensions / "wk-handoff.ts").read_bytes(), (ROOT / "scripts/handoff/pi/wk-handoff.ts").read_bytes())
         trust = home / ".config/wk-workflow/handoff/handoff-pi-trust"
-        self.assertTrue(trust.is_file() and bool(trust.stat().st_mode & 0o111))
+        self.assertTrue(trust.is_file() and os.access(trust, os.X_OK))
 
     def test_pi_074(self):
         """the installer tells the user about /reload and /trust"""
