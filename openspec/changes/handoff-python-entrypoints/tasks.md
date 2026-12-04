@@ -29,7 +29,7 @@
 
 ## 4. 文件
 
-- [ ] 4.1 依 design D5 更新 `scripts/handoff/README.md`（入口、升級時重跑安裝器並在 Codex 重新信任、回滾步驟）與 `docs/agent-handoff/` 中提到 bash 入口、`handoff-shim` 或沒有 Python 時行為的段落。測試要求：`git grep -n "bash ~/.config/wk-workflow/handoff\|bash \\\"\$HOME_DIR" -- ':!openspec/changes'` 無結果；文件中的指令照寫可執行。
+- [x] 4.1 依 design D5 更新 `scripts/handoff/README.md`（入口、升級時重跑安裝器並在 Codex 重新信任、回滾步驟）與 `docs/agent-handoff/` 中提到 bash 入口、`handoff-shim` 或沒有 Python 時行為的段落。測試要求：`git grep -n "bash ~/.config/wk-workflow/handoff\|bash \\\"\$HOME_DIR" -- ':!openspec/changes'` 無結果；文件中的指令照寫可執行。
 
 ## 5. 整體驗證
 
@@ -89,3 +89,8 @@
 
 - Red：`PYTHONPATH=tests/handoff python3 -B -m unittest test_route_cases.RouteCases.test_route_61 test_design_cases.DesignCases.test_design_15 test_design_cases.DesignCases.test_design_16` exit 1。失敗案為 `test_route_61` 及 `test_design_16`，通知與 stderr 皆寫 `bash ~/.config/wk-workflow/handoff/handoff-route --foreground`。
 - Green：同一指令 exit 0，3 tests。`python3 -I -B tests/handoff/test_all.py route design` exit 0，2 units、0 failed。
+
+### 4.1 文件與流程圖
+
+- 文件檢查 Red：`git grep -n -F -e 'bash ~/.config/wk-workflow/handoff' -e 'bash \"$HOME_DIR' -- ':!openspec/changes'` exit 0，在 3 份文件找到 5 個舊命令。Green：同一指令 exit 1，無命中。
+- 在暫存 HOME 實跑文件中的 `bash scripts/handoff/install.sh` 與 `python3 ~/.config/wk-workflow/handoff/handoff-route --foreground`，皆 exit 0，假宿主測試產生 `.routed`。用 `rsvg-convert` 轉譯並檢視 runtime 分層圖，更新文字在框內。

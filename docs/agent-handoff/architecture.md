@@ -18,7 +18,7 @@ sources:
 
 ## 1. 核心架構：三軸設計
 
-交接迴圈將運作拆分為三個獨立維度，彼此解耦：指令從 bash shim、Python runtime 經 harness 與 host 轉到 agent，再由 Stop hook 回流的完整路徑見 [Runtime 分層圖（SVG）](diagrams/agent-handoff-runtime.svg)。
+交接迴圈將運作拆分為三個獨立維度，彼此解耦：指令從 Python 入口、runtime 經 harness 與 host 轉到 agent，再由 Stop hook 回流的完整路徑見 [Runtime 分層圖（SVG）](diagrams/agent-handoff-runtime.svg)。
 
 ```text
 ┌───────────────────┐     ┌───────────────────┐     ┌───────────────────┐
@@ -33,7 +33,7 @@ sources:
 ```
 
 - **單機範圍**：交件單（`.agent-handoff/`）與 Stop hook 僅存在於本機。預設不執行 `git push`、不開 PR、不寫 GitHub。跨人協作一律透過 GitHub PR（`repo-pr`、`change-impl-review`）。
-- **零模型開銷的派送**：Stop hook（`handoff-route`）由 bash shim 讀入 hook 輸入後轉到背景，再以 Python 3.9 標準函式庫執行，不呼叫任何 LLM、不輪詢，只在 Agent 回合結束停下時觸發。
+- **零模型開銷的派送**：Stop hook（`handoff-route`）由 Python 入口讀完 hook 輸入，再將輸入交給背景子行程派送，不呼叫任何 LLM、不輪詢，只在 Agent 回合結束停下時觸發。
 - **Antigravity 派送**：首次派送等到交件者完全閒置。宿主辨識條件見 [Session Hosts](hosts.md#antigravity-的-stop-hook)。
 
 ---
@@ -78,7 +78,7 @@ Stop hook 觸發 handoff-route
 | **Stops for you**（停下等你） | `blocked`、達輪數上限、設計審查通過、實作審查 `pass` + `ask`、worktree 不乾淨、記錄無法讀取、Pi 角色與範本不符，或審查者已開啟但 `loop.yaml` 寫入失敗（`opened-unrecorded`） | 一則「需要你處理」通知 | 是 |
 | **Retry**（待重試） | 宿主訊息未送達、無法開啟下一個 Session、審查 worktree 建立／移動失敗 | 一則「需要你處理」通知（記於 `.notified`） | **否** |
 
-- **重試方式**：下次同一 worktree 觸發 hook 時會自動重試。也可以在該 worktree 執行 `bash ~/.config/wk-workflow/handoff/handoff-route --foreground` 立即重試。同一筆待重試記錄最多嘗試發送一次注意通知，成功送達後才發進度通知。
+- **重試方式**：下次同一 worktree 觸發 hook 時會自動重試。也可以在該 worktree 執行 `python3 ~/.config/wk-workflow/handoff/handoff-route --foreground` 立即重試。同一筆待重試記錄最多嘗試發送一次注意通知，成功送達後才發進度通知。
 - **重試時重用 worktree**：只有當失敗嘗試所建立的 review／finish worktree 保持乾淨、位於 `feature/<change-id>` 且屬於本迴圈時才會重用；手動建立的同名目錄不會被接管。
 
 ### `blocked` 後如何繼續
