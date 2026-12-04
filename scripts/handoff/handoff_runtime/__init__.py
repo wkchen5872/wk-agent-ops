@@ -18,6 +18,14 @@ class HandoffError(Exception):
     """A failure the user sees: the message is printed as it is, so its text is part of the contract."""
 
 
+def change_from_arg(arg: str) -> str:
+    """feature/<change-id> or <change-id> → <change-id>; any other branch prefix is refused."""
+    change = arg[len("feature/"):] if arg.startswith("feature/") else arg
+    if "/" in change:
+        raise HandoffError("takes feature/<change-id> or a change id, got '%s'" % arg)
+    return change
+
+
 def os_error_text(tool: str, e: OSError) -> str:
     """What the shell tool the bash runtime ran would have printed for e, in BSD wording ("cp: /x: Permission denied")."""
     if isinstance(e, shutil.Error):  # copytree's collected (src, dst, why) failures

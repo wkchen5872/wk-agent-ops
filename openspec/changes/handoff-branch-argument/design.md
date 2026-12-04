@@ -2,7 +2,7 @@
 
 ## Context
 
-`commands/start.py` 與 `commands/cleanup.py` 各自解析位置參數，再用 `[a-z0-9]+(-[a-z0-9]+)*` 檢查 change-id；
+`commands/` 下的 `start`、`cleanup`、`finish`、`role`、`doctor` 各自解析位置參數，再用 `[a-z0-9]+(-[a-z0-9]+)*` 檢查 change-id；
 之後所有程式（`start`、`design`、`finish`、`cleanup`）都以 `"feature/" + change` 推回 branch。
 動機見 proposal.md「Why」。
 
@@ -26,9 +26,9 @@ def change_from_arg(arg: str) -> str:
 ```
 
 - 去掉一個開頭的 `feature/`；剩下的字串若含 `/`，拋 `HandoffError("takes feature/<change-id> or a change id, got '<arg>'")`。
-- 不在這裡檢查 kebab-case：兩個指令既有的檢查與錯誤訊息保留，`feature/`、`feature/a/b` 自然落到既有的拒絕路徑
+- 不在這裡檢查 kebab-case：各指令既有的檢查與錯誤訊息保留，`feature/`、`feature/a/b` 自然落到既有的拒絕路徑
   （`feature/a/b` 剩下的 `a/b` 含 `/`，由本函式拒絕；`feature/` 剩下空字串，由既有檢查拒絕）。
-- 放在 `HandoffError` 旁邊，兩個 command 都已經從 `..` 匯入它，不新增模組。
+- 放在 `HandoffError` 旁邊，五個 command 都已經從 `..` 匯入它，不新增模組。
 
 替代方案：
 
@@ -40,7 +40,7 @@ def change_from_arg(arg: str) -> str:
 ### D2 在 `main()` 拿到位置參數後立刻轉換
 
 `start.main` 在檢查 kebab-case 之前呼叫 `change_from_arg`，因此 `--design` 與一般迴圈共用結果；
-`cleanup.main` 同樣在 kebab-case 檢查之前呼叫。轉換失敗時，還沒讀 `roles.yaml`、沒查 Git，也沒有建立任何東西。
+`cleanup`、`finish`、`role`、`doctor` 的 `main` 同樣在 kebab-case 檢查之前呼叫（`doctor` 只在有給 change 時）。轉換失敗時，還沒讀 `roles.yaml`、沒查 Git，也沒有建立任何東西。
 
 ### TDD 策略與測試邊界
 
@@ -49,15 +49,16 @@ def change_from_arg(arg: str) -> str:
   - `handoff-start feature/add-export` 與 `add-export` 產生相同的 worktree 與 `loop.yaml`；
   - `handoff-start fix/add-export` 非零結束且沒有 worktree、session、loop；
   - `handoff-start feature/add-export --design` 開設計迴圈；
-  - `handoff-cleanup feature/add-export --yes` 清理已完成的迴圈。
+  - `handoff-cleanup feature/add-export --yes` 清理已完成的迴圈；
+  - `handoff-finish`、`handoff-role`、`handoff-doctor` 以 `feature/add-export` 呼叫時與給 change-id 結果相同，給 `fix/…` 時拒絕。
 - 先寫行為案例跑出 Red（目前因 kebab-case 檢查而拒絕 `feature/add-export`），再實作。
 - 不測 `--help` 與文件的文字內容。
 
 ## Risks / Trade-offs
 
-- [以後要支援 `fix/` 等前綴] → 屆時需要在 `loop.yaml` 記錄 branch 並改所有推算 branch 的地方；本函式是唯一的入口，改動點明確。
+- [以後要支援 `fix/` 等前綴] → 屆時需要在 `loop.yaml` 記錄 branch 並改所有推算 branch 的地方；本函式是五個指令共用的入口，改動點明確。
 - [使用者在 branch 名稱與 change 不同名的 repo 使用] → 會照舊報「branch 不存在」或「branch 上沒有 change」，不會誤判。
 
 ## Migration Plan
 
-重跑 `bash scripts/handoff/install.sh`。舊寫法不變，不需要遷移；回滾只需還原兩個 command 的參數解析。
+重跑 `bash scripts/handoff/install.sh`。舊寫法不變，不需要遷移；回滾只需還原五個 command 的參數解析。

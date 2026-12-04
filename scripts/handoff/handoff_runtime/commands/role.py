@@ -14,7 +14,7 @@ import sys
 import tempfile
 from typing import List, Optional, Tuple
 
-from .. import HandoffError, checks, cp, git, harness, kvfile, os_error_text, worktree
+from .. import HandoffError, change_from_arg, checks, cp, git, harness, kvfile, os_error_text, worktree
 from ..hosts import HOSTS
 from ..model import Loop, Role, RoleTemplate, legacy_delivery_check
 from ..notify import log, notify
@@ -23,7 +23,8 @@ from . import finish
 from . import route as route_cmd
 
 HELP = """Change the review or finish role of a running loop.
-Usage: handoff-role <change-id> <review|finish> [<override>] [--worktree new] [--replace]
+Usage: handoff-role <branch> <review|finish> [<override>] [--worktree new] [--replace]
+  <branch>        feature/<change-id>, or the change id alone; no other branch prefix
   <override>: %s
   --worktree new  run the role in a worktree of its own instead of the implementer's
   --replace       replace a role whose session is open: delete that session first, then hand the
@@ -31,7 +32,7 @@ Usage: handoff-role <change-id> <review|finish> [<override>] [--worktree new] [-
 Runs the handoff-doctor checks for that role and the one-Pi-role-per-worktree check, and changes
 nothing unless all pass. The implementer and roles.yaml are never changed.
 """ % harness.OVERRIDE_FORMAT
-USAGE = "usage: handoff-role <change-id> <review|finish> [<override>] [--worktree new] [--replace]"
+USAGE = "usage: handoff-role <branch> <review|finish> [<override>] [--worktree new] [--replace]"
 SNAPSHOT_KEYS = ("harness", "provider", "model", "effort", "billing")
 RERUN = "fix that, then run the same handoff-role command again (with --replace)"
 
@@ -290,7 +291,7 @@ def main(args: List[str]) -> int:
         i += 1
     if len(positional) not in (2, 3):
         raise HandoffError(USAGE)
-    change, name, override = positional[0], positional[1], positional[2] if len(positional) == 3 else ""
+    change, name, override = change_from_arg(positional[0]), positional[1], positional[2] if len(positional) == 3 else ""
     if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", change):
         raise HandoffError("change must be a kebab-case id")
     if name == "implement":

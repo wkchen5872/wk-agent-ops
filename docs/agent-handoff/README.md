@@ -80,7 +80,9 @@ bash scripts/handoff/install.sh
 
 ## 常用指令一覽
 
-### 1. `handoff-doctor [change-id]` — 環境預檢
+以下指令的 `<branch>` 可寫完整 branch 名稱 `feature/add-export`，或省略前綴寫 `add-export`；去掉 `feature/` 後就是 change 名稱。其他前綴（例如 `fix/`、`session/`）會被拒絕。
+
+### 1. `handoff-doctor [branch]` — 環境預檢
 
 檢查本機工具、宿主、Stop hook、角色範本（`roles.yaml` 或指定迴圈的 `loop.yaml`）與通知設定是否就緒，不開啟 Session 也不修改檔案：
 
@@ -91,12 +93,12 @@ handoff-doctor add-export # 檢查執行中迴圈的實際設定（設計迴圈�
 
 若 `handoff-doctor` 回報 `warn notify`，迴圈仍可派送給下一個 Agent。需要 Telegram 提醒時，請依[通知安裝與升級說明](architecture.md#3-telegram-通知整合)確認 Python hook，再重跑 `handoff-doctor`。
 
-### 2. `handoff-start <change-id>` — 啟動交接迴圈
+### 2. `handoff-start <branch>` — 啟動交接迴圈
 
 確認 `feature/<change-id>` 存在後，準備實作者 worktree、寫入 `loop.yaml`，並只開啟實作者 Session（審查者會在實作者首次寫入交件單時由 hook 自動開啟）：
 
 ```bash
-handoff-start <change-id> [選項]
+handoff-start <branch> [選項]
 ```
 
 | 選項 | 說明 |
@@ -108,7 +110,7 @@ handoff-start <change-id> [選項]
 | `--finish ask\|auto` | 覆寫收尾觸發模式（`ask` 通知你執行；`auto` 通過審查後自動開啟） |
 | `--reviewer-session <id>` | 重用審查宿主上既有的 Session（Xirp ID、herdr pane ID 或 Herdr App 終端機位址） |
 
-### 3. `handoff-role <change-id> <review|finish> [<override>] [--worktree new] [--replace]` — 動態置換角色
+### 3. `handoff-role <branch> <review|finish> [<override>] [--worktree new] [--replace]` — 動態置換角色
 
 在迴圈進行中更換審查者或收尾者的工具／模型，或將角色移至獨立 worktree（`roles.yaml` 與實作者不會被更動）：
 
@@ -120,24 +122,24 @@ handoff-role add-export review pi:openai/gpt-6.2-sol:medium:api --worktree new -
 - `--worktree new`：將角色移至獨立 worktree（`<worktree>-review` 或 `<worktree>-finish`）。
 - `--replace`：若該角色已有紀錄中的 Session，先透過宿主關閉舊 Session，再以新設定接手待處理的交件單（`herdr-app` 暫不支援 `--replace`；若 Change 已封存且最新為 `finish/blocked`，會拒絕更動收尾角色）。
 
-### 4. `handoff-finish <change-id>` — 啟動或重試收尾
+### 4. `handoff-finish <branch>` — 啟動或重試收尾
 
 當最新交件單為目前乾淨 `HEAD` 的 `review/pass` 時，開啟收尾 Session 執行 `openspec-commit`（若設為 `finish.worktree: new`，會建立 `../<repo>-<change-id>-finish`）。
 
 - 若收尾因 `finish/blocked` 停下且 Change **尚未封存**、worktree 乾淨，修正原因後可再執行一次 `handoff-finish <change-id>` 重試（每筆 blocked 僅限重試一次）。若已封存，請依 [受阻恢復表](hosts.md#2-handoff-finish-受阻恢復) 手動補齊並以 `--abandon` 清理。
 
-### 5. `handoff-cleanup <change-id> [--abandon] [--yes]` — 歸檔與清理
+### 5. `handoff-cleanup <branch> [--abandon] [--yes]` — 歸檔與清理
 
 迴圈以 `finish/done` 結束且所有 worktree 乾淨後執行（加上 `--abandon` 可清理未走完的迴圈）：
 
 ```bash
-handoff-cleanup <change-id>        # 預覽將歸檔與刪除的項目
-handoff-cleanup <change-id> --yes  # 實際執行歸檔與清理
+handoff-cleanup <branch>        # 預覽將歸檔與刪除的項目
+handoff-cleanup <branch> --yes  # 實際執行歸檔與清理
 ```
 
 - `--yes`：將交件單、審查報告與被移除 worktree 的 `work-items/WI-*` 歸檔至主 worktree 的 `.agent-handoff/archive/<change-id>/` → 刪除迴圈開啟的 Session／Tab／Space → 移除臨時 worktree（保留 `feature/<change-id>` 分支供後續合併）。
 
-### 6. `handoff-start <change-id> --design` — 設計審查迴圈
+### 6. `handoff-start <branch> --design` — 設計審查迴圈
 
 建立 Change 並 commit planning artifacts 之後，在**作者自己的 Session** 內執行（Herdr App 終端機、herdr pane 或 Xirp Session）。執行指令的 Session 就是作者，工具以宿主回報的 agent 判斷，須為 Claude Code、Codex 或 Antigravity CLI。指令不建 worktree，也不開作者 Session：
 

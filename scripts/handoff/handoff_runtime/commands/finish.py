@@ -14,14 +14,15 @@ import re
 import sys
 from typing import Callable, List, Optional, Tuple
 
-from .. import HandoffError, checks, cp, git, harness, kvfile, launch, model, os_error_text, proc, worktree
+from .. import HandoffError, change_from_arg, checks, cp, git, harness, kvfile, launch, model, os_error_text, proc, worktree
 from ..hosts.delivery import Status, guard
 from ..model import Loop, Role
 from ..prompts import HANDOFF_WRITE_REL
 from ..worktree import loop_set
 
 HELP = """Open the finish session for a loop whose newest record is a current passing review.
-Usage: handoff-finish <change-id>
+Usage: handoff-finish <branch>
+  <branch>  feature/<change-id>, or the change id alone; no other branch prefix
 Requirements: the newest record of the loop is review/done/pass, its head equals the
 implementer worktree's HEAD, that worktree is clean, and no finish record exists.
 Run again before the finish session writes a record, it reports that session instead of opening another.
@@ -29,7 +30,7 @@ After a blocked finish, it retries if the Change is unarchived and the finish wo
 and builds on the passing review. The existing session retries, or a new one opens.
 With finish worktree "new", the implementer worktree is detached at the same commit
 """
-USAGE = "Usage: handoff-finish <change-id>"
+USAGE = "Usage: handoff-finish <branch>"
 
 
 def captured(fn: Callable, *args) -> Tuple[object, str]:
@@ -341,7 +342,7 @@ def main(args: List[str]) -> int:
     if first == "":
         _err(USAGE)
         return 1
-    change = first
+    change = change_from_arg(first)
     if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", change):
         raise HandoffError("change must be a kebab-case id")
     d = git.find_loop_dir(change)

@@ -646,3 +646,10 @@ class DesignCases(unittest.TestCase):
         self.assertEqual(loop.value("review_template.model"), "opus", result.stdout)
         self.assertEqual((directory / ROLES).read_bytes(), before, result.stdout)
         self.assert_patterns(loop.value("review_template.prompt"), "^/change-design-review")
+
+    def test_design_by_branch(self):
+        """the full feature branch name starts the design loop of its change"""
+        directory = self.project("design-branch", "d-branch")
+        result = self.box.dstart(directory, change=BRANCH, stderr=subprocess.STDOUT)
+        loop = kvfile.load(str(directory / LOOP))
+        self.assertEqual((result.returncode, loop.value("phase"), loop.value("change")), (0, "design", CHANGE), result.stdout)

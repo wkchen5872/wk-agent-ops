@@ -9,13 +9,14 @@ import shutil
 import sys
 from typing import List
 
-from .. import HandoffError, git, harness, kvfile, os_error_text, worktree
+from .. import HandoffError, change_from_arg, git, harness, kvfile, os_error_text, worktree
 from ..hosts import HOSTS, herdr, herdr_app
 from ..model import Role, RoleTemplate
 
 HELP = """Clean up a finished handoff loop: archive its records, delete its sessions (Xirp) or close what it
 opened (herdr, the Herdr app), then remove its worktrees.
-Usage: handoff-cleanup <change-id> [--abandon] [--yes]
+Usage: handoff-cleanup <branch> [--abandon] [--yes]
+  <branch>    feature/<change-id>, or the change id alone; no other branch prefix
   --yes       act; without it the command only lists what it would remove
   --abandon   clean up a loop that will not finish (no finish/done record needed)
 Requirements: the newest record is finish/done (unless --abandon) and every loop worktree is clean.
@@ -101,8 +102,9 @@ def main(args: List[str]) -> int:
             raise HandoffError("only one change id is allowed")
         else:
             change = a
+    change = change_from_arg(change)
     if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", change):
-        raise HandoffError("usage: handoff-cleanup <change-id> [--abandon] [--yes]")
+        raise HandoffError("usage: handoff-cleanup <branch> [--abandon] [--yes]")
 
     d = git.find_loop_dir(change)
     if d is None:

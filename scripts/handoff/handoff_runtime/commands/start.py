@@ -12,7 +12,7 @@ import sys
 import tempfile
 from typing import List
 
-from .. import HandoffError, checks, cp, git, kvfile, launch, proc
+from .. import HandoffError, change_from_arg, checks, cp, git, kvfile, launch, proc
 from ..harness import HARNESSES, OVERRIDE_FORMAT, Harness, parse_override, shared_worktree_error
 from ..hosts import HOSTS, herdr
 from ..hosts.delivery import Status
@@ -23,9 +23,10 @@ from ..prompts import apply_override, render
 from . import design
 
 HELP = """Start an implement–review–finish loop for one OpenSpec change.
-Usage: handoff-start <change-id> [--worktree new|here] [--impl <override>]
+Usage: handoff-start <branch> [--worktree new|here] [--impl <override>]
                      [--review <override>] [--finish ask|auto] [--reviewer-session <id>]
-       handoff-start <change-id> --design [--review <override>] [--reviewer-session <id>]
+       handoff-start <branch> --design [--review <override>] [--reviewer-session <id>]
+  <branch>                    feature/<change-id>, or the change id alone; no other branch prefix
   --worktree new|here         new (default): open the implementer in ../<repo>-<change-id>;
                               here: use the current checkout, which must be on feature/<change-id>
   --impl <override>           override the implement template for this loop
@@ -266,6 +267,7 @@ def main(args: List[str]) -> int:
     if not change:
         sys.stderr.write(HELP)
         return 1
+    change = change_from_arg(change)
     if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", change):
         raise HandoffError("change must be a kebab-case id")
     refused = [a for a in given if a in ("--worktree", "--impl", "--finish")]
