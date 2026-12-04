@@ -1,0 +1,42 @@
+# Tasks
+
+前置：`port-handoff-tests-to-python` 已封存並合併；開始前在本分支 rebase 到含該 change 的 `main`。
+
+每個 task 依 `docs/agent-protocol.md` §4 執行：先寫測試並取得預期的 Red（記錄指令、測試名稱、exit code、失敗原因與輸出摘要），
+再實作到 Green。測試指令縮寫：
+
+- `T-SEC <s>`：`python3 -I -B tests/handoff/test_all.py <s>`
+- `T-ALL`：`python3 -I -B tests/handoff/test_all.py`
+
+## 1. Python 入口
+
+- [ ] 1.1 依 design D6 新增入口測試：以 `runpy` 執行 `scripts/handoff/handoff-shim`，patch `sys.version_info` 為 3.8，對 route、pi-trust、cleanup、start、doctor 各斷言現行的 exit code 與訊息；版本足夠時以實際入口執行 `handoff-doctor` 得到 `ok base python3 <版本>`。測試要求：在 bash 版入口上 Red（runpy 無法解析 bash），記錄 Red 證據。
+- [ ] 1.2 依 design D1 將 `handoff-shim` 改寫為 Python，symlink 不變；同步更新 `test_cli.py`（不再讀 `BOOT=`）與 `handoffcases.py`，移除 Python「不存在／探測失敗／沒有版本」的入口測試並在驗證紀錄列出被移除的方法。測試要求：1.1 Green；`T-ALL` 通過。
+- [ ] 1.3 依 design D2 實作 route 的 hook 模式背景執行，並新增保護測試：hook 模式前景在路由完成前 exit 0，之後 `.routed` 在等待上限內出現；payload 經背景子行程正確送達。測試要求：新測試先在 1.2 之前的提交上確認為綠（既有行為），實作後仍綠；`T-SEC route`、`T-SEC pi` 通過。
+
+## 2. 安裝器
+
+- [ ] 2.1 依 design D6 新增測試：`python3` 不存在、版本 3.8 時執行 `install.sh` → exit 1、訊息含所需版本與實際情況、暫存 HOME 沒有新檔與 hook 變更。測試要求：Red（現行安裝器會照常安裝）。
+- [ ] 2.2 依 design D3 在 `install.sh` 開頭加入 Python 檢查。測試要求：2.1 Green；`T-SEC hookinstall`、`T-SEC install` 通過。
+- [ ] 2.3 依 design D6 修改／新增 hookinstall 測試：全新安裝三個宿主的 command 為 `python3 "<dir>/handoff-route"`；舊 `bash "<dir>/handoff-route"`（Codex 帶自訂 `statusMessage`、旁邊有無關 Stop hook）升級後各剩一筆 python3、其他欄位與無關 hook 不變；重跑冪等。測試要求：Red（現行註冊 bash，且會新增第二筆）。
+- [ ] 2.4 依 design D3 改 `HOOK_CMD` 並加入就地換掉舊 command 的 jq 函式。測試要求：2.3 Green；`T-SEC hookinstall`、`T-SEC doctor` 通過。
+
+## 3. Pi trigger 與訊息
+
+- [ ] 3.1 修改 pi 測試的預期：trigger 以 `python3` 執行 `handoff-pi-trust` 與 `handoff-route`。測試要求：Red。
+- [ ] 3.2 依 design D4 修改 `pi/wk-handoff.ts`。測試要求：3.1 Green；`T-SEC pi` 通過。
+- [ ] 3.3 修改 route／design 測試中修復指令的預期為 `python3 ~/.config/wk-workflow/handoff/handoff-route --foreground`，再依 design D5 改 `route.py`、`design.py`。測試要求：先 Red 後 Green；`T-SEC route`、`T-SEC design` 通過。
+
+## 4. 文件
+
+- [ ] 4.1 依 design D5 更新 `scripts/handoff/README.md`（入口、升級時重跑安裝器並在 Codex 重新信任、回滾步驟）與 `docs/agent-handoff/` 中提到 bash 入口、`handoff-shim` 或沒有 Python 時行為的段落。測試要求：`git grep -n "bash ~/.config/wk-workflow/handoff\|bash \\\"\$HOME_DIR" -- ':!openspec/changes'` 無結果；文件中的指令照寫可執行。
+
+## 5. 整體驗證
+
+- [ ] 5.1 執行完整必要檢查。測試要求：`bash tests/run_all.sh` exit 0；`openspec validate handoff-python-entrypoints --strict` 通過；有 docker 時 `bash tests/run_handoff_linux.sh` exit 0，沒有時記錄未執行。
+- [ ] 5.2 以暫存 HOME 實際執行一次升級：先用 `main` 上的舊版 `install.sh` 安裝，再用本分支的 `install.sh` 安裝，檢查三個宿主的設定檔各只剩一筆 python3 handoff hook，並以 `HANDOFF_ROUTE_WAIT=1` 執行已安裝的 `handoff-route` 確認 exit 0。測試要求：結果記在本檔驗證紀錄。
+
+## Workflow follow-up
+
+- 依專案流程審查後，以 `openspec-commit` 封存並提交。
+- 合併後在本機重跑 `bash scripts/handoff/install.sh`，於 Codex `/hooks` 重新信任「Agent 交接派送」，Pi 執行 `/reload`。
