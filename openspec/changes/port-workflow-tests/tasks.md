@@ -14,8 +14,8 @@
 
 ## 1. 基準與共用工具
 
-- [ ] 1.1 執行 `T-OLD all`，輸出存成 `openspec/changes/port-workflow-tests/baseline.txt`；建立 `coverage.md` 骨架，標出退役清理相關的案例（l.322、343、348、357、380、390，以及部分涉及的 l.409、432）。測試要求：29 個 `ok`、0 個 `FAIL`；`openspec validate port-workflow-tests --strict` 通過。
-- [ ] 1.2 依 design D3、D1 新增 `tests/workflow/workflowcases.py` 與 `test_all.py`。測試要求：`python3 -I -B -c 'import sys; sys.path.insert(0, "tests/workflow"); import workflowcases'` 成功；`T-ONE nosuch` exit 2 並列出可用名稱。
+- [x] 1.1 執行 `T-OLD all`，輸出存成 `openspec/changes/port-workflow-tests/baseline.txt`；建立 `coverage.md` 骨架，標出退役清理相關的案例（l.322、343、348、357、380、390，以及部分涉及的 l.409、432）。測試要求：29 個 `ok`、0 個 `FAIL`；`openspec validate port-workflow-tests --strict` 通過。
+- [x] 1.2 依 design D3、D1 新增 `tests/workflow/workflowcases.py` 與 `test_all.py`。測試要求：`python3 -I -B -c 'import sys; sys.path.insert(0, "tests/workflow"); import workflowcases'` 成功；`T-ONE nosuch` exit 2 並列出可用名稱。
 
 ## 2. 四個區段
 

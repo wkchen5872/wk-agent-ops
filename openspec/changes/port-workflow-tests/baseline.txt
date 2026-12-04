@@ -1,0 +1,36 @@
+=== bash tests/test_workflow.sh all (exit 0)
+branch-first entry point
+  ok   creates and switches to a new planning branch
+  ok   switches to an existing planning branch
+  ok   rejects a branch held by another worktree
+  ok   rejects a non-kebab-case change ID
+  ok   hook delegates Claude/Codex payloads to opsx-branch
+  ok   hook normalizes Copilot camelCase payloads
+  ok   hook ignores explicit Codex command failure
+  ok   delegated branch failure remains fail-soft
+installer and branch hooks
+  ok   installer deploys opsx-branch and its completion
+  ok   installer is idempotent across two runs
+  ok   installer registers Claude, Codex, and Copilot without an Antigravity hook
+  ok   installer removes legacy entropy hooks without changing unrelated hooks
+  ok   installer preserves one migrated Codex registration
+  ok   new Codex branch hook is named; Claude and Copilot formats are unchanged
+  ok   migrated Codex branch entry gets its name in place
+  ok   null, empty, and whitespace branch names are filled
+  ok   custom branch name and same-group third-party handler survive two installs unchanged
+  ok   filling a branch name changes only that handler's statusMessage
+  ok   uninstaller removes Codex and Copilot registrations
+legacy helper retirement
+  ok   fresh install deploys only opsx-branch and its completion
+  ok   upgrade removes and reports recognized legacy copies
+  ok   upgrade leaves work data and unrelated files untouched
+  ok   repeat install after upgrade is idempotent
+  ok   modified, unknown, and symlinked legacy entries are preserved
+  ok   preserved legacy entries are reported for manual cleanup
+opsx-branch zsh completion
+  ok   completion registers only opsx-branch
+  ok   completion suggests each local feature ID once
+  ok   completion offers no retired commands or options
+  ok   completion is silent outside a repository
+
+PASS
