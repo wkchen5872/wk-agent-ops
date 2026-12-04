@@ -18,7 +18,7 @@
 
 - [x] 2.1 依 design D6 新增測試：`python3` 不存在、版本 3.8 時執行 `install.sh` → exit 1、訊息含所需版本與實際情況、暫存 HOME 沒有新檔與 hook 變更。測試要求：Red（現行安裝器會照常安裝）。
 - [x] 2.2 依 design D3 在 `install.sh` 開頭加入 Python 檢查。測試要求：2.1 Green；`T-SEC hookinstall`、`T-SEC install` 通過。
-- [ ] 2.3 依 design D6 修改／新增 hookinstall 測試：全新安裝三個宿主的 command 為 `python3 "<dir>/handoff-route"`；舊 `bash "<dir>/handoff-route"`（Codex 帶自訂 `statusMessage`、旁邊有無關 Stop hook）升級後各剩一筆 python3、其他欄位與無關 hook 不變；重跑冪等。測試要求：Red（現行註冊 bash，且會新增第二筆）。
+- [x] 2.3 依 design D6 修改／新增 hookinstall 測試：全新安裝三個宿主的 command 為 `python3 "<dir>/handoff-route"`；舊 `bash "<dir>/handoff-route"`（Codex 帶自訂 `statusMessage`、旁邊有無關 Stop hook）升級後各剩一筆 python3、其他欄位與無關 hook 不變；重跑冪等。測試要求：Red（現行註冊 bash，且會新增第二筆）。
 - [ ] 2.4 依 design D3 改 `HOOK_CMD` 並加入就地換掉舊 command 的 jq 函式。測試要求：2.3 Green；`T-SEC hookinstall`、`T-SEC doctor` 通過。
 
 ## 3. Pi trigger 與訊息
@@ -68,3 +68,7 @@
 - 既有行為基線：把新增的 `test_background_route_delivers_payload_after_hook_exits` 套到 `git archive 0215ec5` 的暫存 checkout，`python3 -B -m unittest test_route_cases.RouteCases.test_background_route_delivers_payload_after_hook_exits` exit 0。前景先回傳 0，解除 git 阻擋後才出現 `.routed`。128 KiB payload 的 cwd 決定實際派送目標。
 - 回歸 Red：`PYTHONPATH=tests/handoff python3 -B -m unittest test_route_cases.RouteCases.test_foreground_without_payload_routes_actual_working_directory` exit 1，輸出 `AssertionError: False is not true`。直接以 Python 呼叫時，過期的 PWD 讓前景模式沒處理實際工作目錄的記錄。改以程序實際 cwd 作為最後 fallback。
 - Green：同一指令加上背景案例兩項皆通過。`python3 -I -B tests/handoff/test_all.py route pi` exit 0，2 units、0 failed、0 skips。保留 `test_route_30` 缺少 Xirp 的條件，同時以測試指定的 Python 執行。
+
+### 2.3 三個宿主的註冊測試
+
+- Red：`PYTHONPATH=tests/handoff python3 -B -m unittest test_hookinstall_cases.HookinstallCases.test_installer_registers_python3_stop_hooks test_hookinstall_cases.HookinstallCases.test_installer_migrates_bash_stop_hooks_in_place` exit 1。2 tests、9 個子案例失敗。全新安裝與兩輪升級都留下 `bash`，預期是 `python3`。Codex fixture 另預置同路徑的 Python 註冊，驗證只留一筆並保留原自訂名稱。

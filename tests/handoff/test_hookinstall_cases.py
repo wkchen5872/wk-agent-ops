@@ -53,8 +53,8 @@ class HookinstallCases(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
-    def command(self, home):
-        return f'bash "{home / INSTALL_HOME / "handoff-route"}"'
+    def command(self, home, interpreter="bash"):
+        return f'{interpreter} "{home / INSTALL_HOME / "handoff-route"}"'
 
     def entry(self, home, **fields):
         return {"type": "command", "command": self.command(home), "timeout": 10, **fields}
@@ -161,6 +161,45 @@ class HookinstallCases(unittest.TestCase):
                 self.assertIn("Python 3.9 or later is required as python3", result.stdout)
                 self.assertIn(expected, result.stdout)
                 self.assertEqual(self.tree(home), before)
+
+    def test_installer_registers_python3_stop_hooks(self):
+        expected = self.command(self.home, "python3")
+        for config in (CLAUDE, CODEX, AGY):
+            with self.subTest(config=config):
+                if config == AGY:
+                    hooks = self.load(self.home / config)["agent-handoff"]["Stop"]
+                else:
+                    hooks = self.stop_hooks(self.home / config)
+                self.assertEqual([hook["command"] for hook in hooks], [expected])
+
+    def test_installer_migrates_bash_stop_hooks_in_place(self):
+        home = self.box.tmp / "switch-home"
+        legacy = self.command(home, "bash")
+        current = self.command(home, "python3")
+        other = {"type": "command", "command": "other-stop", "timeout": 42}
+        before, after = {}, {}
+        for config in (CLAUDE, CODEX, AGY):
+            hook = {"type": "command", "command": legacy, "timeout": 27, "extra": True}
+            if config == CODEX:
+                hook["statusMessage"] = "我的交接"
+            duplicate = {"type": "command", "command": current}
+            if config == AGY:
+                before[config] = {"custom": {"Stop": [other, hook], "other": "keep"}}
+                after[config] = copy.deepcopy(before[config])
+                after[config]["custom"]["Stop"][1]["command"] = current
+            else:
+                before[config] = {"hooks": {"Stop": [{"matcher": "keep", "hooks": [other, hook]}]}}
+                after[config] = copy.deepcopy(before[config])
+                after[config]["hooks"]["Stop"][0]["hooks"][1]["command"] = current
+                if config == CODEX:
+                    before[config]["hooks"]["Stop"][0]["hooks"].append(duplicate)
+            self.write(home / config, before[config])
+
+        for run in (1, 2):
+            self.installed(home)
+            for config, expected in after.items():
+                with self.subTest(config=config, run=run):
+                    self.assertEqual(self.load(home / config), expected)
 
     def test_hookinstall_01(self):
         """installs the commands and the hook, without the bash libraries"""
