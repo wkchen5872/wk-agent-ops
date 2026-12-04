@@ -1,22 +1,36 @@
 import io
-import os
-import re
+import runpy
 import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
 
 import handoffcases as handoffcases
 from handoff_runtime import HandoffError, cli
 
-RUNTIME = os.path.dirname(os.path.dirname(os.path.abspath(cli.__file__)))
-# How handoff-shim starts the runtime (design D3), read from the shim: only the runtime directory is put on sys.path.
-with open(os.path.join(RUNTIME, "handoff-shim")) as _f:
-    SHIM_BOOT = re.search(r"^BOOT='(.*)'$", _f.read(), re.M).group(1)
-
-
 class CliTest(unittest.TestCase):
+    def test_entry_rejects_python_38_before_loading_runtime(self):
+        required = "Python 3.9 or later is required as python3 (found python3 3.8.0)\n"
+        for command, code, stdout, stderr in (
+            ("route", 0, "", ""),
+            ("pi-trust", 1, "", ""),
+            ("cleanup", 1, "", "handoff-cleanup: " + required),
+            ("start", 1, "", "handoff-start: fail base " + required),
+            ("role", 1, "", "handoff-role: fail base " + required),
+            ("finish", 1, "", "handoff-finish: fail base " + required),
+            ("doctor", 1, "fail base " + required, ""),
+        ):
+            with self.subTest(command=command):
+                entry = str(handoffcases.entry(command))
+                out, err = io.StringIO(), io.StringIO()
+                with patch.object(sys, "version_info", (3, 8, 0)), patch.object(sys, "argv", [entry]):
+                    with redirect_stdout(out), redirect_stderr(err), self.assertRaises(SystemExit) as exited:
+                        runpy.run_path(entry, run_name="__main__")
+                self.assertEqual((exited.exception.code, out.getvalue(), err.getvalue()), (code, stdout, stderr))
+
     def run_main(self, argv):
         err = io.StringIO()
         with redirect_stderr(err):
@@ -41,16 +55,16 @@ class CliTest(unittest.TestCase):
     def test_isolated_from_working_directory(self):
         """cli: run as the shim runs it, a json.py in the working directory is not imported"""
         with tempfile.TemporaryDirectory() as d:
-            with open(os.path.join(d, "json.py"), "w") as f:
+            with (Path(d) / "json.py").open("w") as f:
                 f.write("raise SystemExit('planted json.py was imported')\n")
             # Without -I the planted module does shadow json, so the case below can fail.
             plain = subprocess.run([sys.executable, "-B", "-c", "import json"], cwd=d, capture_output=True, text=True)
             self.assertIn("planted json.py was imported", plain.stderr)
-            # cli imports every command, and with them json.
-            shim = subprocess.run(["python3", "-I", "-B", "-c", SHIM_BOOT, RUNTIME, "nosuch"],
+            shim = subprocess.run([sys.executable, handoffcases.entry("start"), "--help"],
                                   cwd=d, capture_output=True, text=True)
-            self.assertEqual((shim.returncode, shim.stderr), (1, 'handoff: unknown command "nosuch"\n'))
-            self.assertEqual(os.listdir(d), ["json.py"])
+            self.assertEqual((shim.returncode, shim.stderr), (0, ""))
+            self.assertIn("handoff-start", shim.stdout)
+            self.assertEqual(list(Path(d).iterdir()), [Path(d) / "json.py"])
 
 
 if __name__ == "__main__":

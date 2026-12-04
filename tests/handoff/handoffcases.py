@@ -90,7 +90,6 @@ class Sandbox:
         self.tmp = Path(self._temp.name).resolve()
         self.home = self.tmp / "home-test"
         self.gitshim = self.tmp / "gitshim"
-        self.pyshim = self.tmp / "pyshim"
         self.env = {key: value for key, value in os.environ.items()
                     if not key.startswith(("GIT_", "FAKE_", "HANDOFF_", "CHIRP_", "HERDR_", "HC_", "XDG_"))
                     and key not in ("BASH_ENV", "ENV", "CLAUDE_PROJECT_DIR", "PI_CODING_AGENT",
@@ -103,7 +102,6 @@ class Sandbox:
                          f'#!/bin/sh\nexec {shlex.quote(sys.executable)} "$@"\n')
         git = shlex.quote(shutil.which("git", path=path) or "git")
         self._executable(self.gitshim / "git", GIT_SHIM.replace("@REAL_GIT@", git))
-        self._executable(self.pyshim / "python3", PY_SHIM)
 
     def close(self):
         self._temp.cleanup()
@@ -324,7 +322,7 @@ class Sandbox:
         shutil.copytree(FAKES, bindir)
         (bindir / name).unlink(missing_ok=True)
         (bindir / "jq").symlink_to(shutil.which("jq", path=self.path))
-        return f"{bindir}:/usr/bin:/bin"
+        return f"{bindir}:{self.tmp / 'python-bin'}:/usr/bin:/bin"
 
     def nopy_path(self):
         bindir = self.tmp / "bin-nopython"
@@ -338,26 +336,6 @@ class Sandbox:
                 if executable and os.path.isabs(executable):
                     (bindir / command).symlink_to(executable)
         return str(bindir)
-
-    def py_unusable(self, condition):
-        state = self.tmp / f"fakepy-{condition}"
-        if state.exists():
-            shutil.rmtree(state)
-        state.mkdir()
-        self.env["FAKE_PY_DIR"] = str(state)
-        if condition == "exit-nonzero":
-            (state / "probe-rc").write_text("3\n", encoding="utf-8")
-        elif condition == "3.8":
-            (state / "version").write_text("3.8.18\n", encoding="utf-8")
-        path = self.nopy_path()
-        self.py_path = path if condition == "missing" else f"{self.pyshim}{os.pathsep}{path}"
-        return self.py_path
-
-    def py_only_probed(self, condition):
-        if condition == "missing":
-            return True
-        calls = read(Path(self.env["FAKE_PY_DIR"]) / "calls").splitlines()
-        return sum(bool(call) for call in calls) == 1 and sum(call.startswith("probe ") for call in calls) == 1
 
     def hs(self):
         return self.state / "herdr"
@@ -478,15 +456,4 @@ finish_template:
 GIT_SHIM = r"""#!/usr/bin/env bash
 if [[ -n "${FAKE_GIT_MOVE_TO:-}" && "$1" == -C && " $* " == *" worktree add "* ]]; then @REAL_GIT@ -C "$2" update-ref refs/heads/feature/add-export "$FAKE_GIT_MOVE_TO"; fi
 exec @REAL_GIT@ "$@"
-"""
-
-
-PY_SHIM = r"""#!/usr/bin/env bash
-D="${FAKE_PY_DIR:?}"
-sleep "$(cat "$D/delay" 2>/dev/null || echo 0)"
-c=0; for ((i = 1; i <= $#; i++)); do [[ "${!i}" == -c ]] && { c=$i; break; }; done
-if (( c && $# == c + 1 )); then
-  printf 'probe %s\n' "$*" >> "$D/calls"; cat "$D/version" 2>/dev/null; exit "$(cat "$D/probe-rc" 2>/dev/null || echo 0)"
-fi
-printf 'run %s\n' "$*" >> "$D/calls"; exit "$(cat "$D/run-rc" 2>/dev/null || echo 0)"
 """

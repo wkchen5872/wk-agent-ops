@@ -36,20 +36,20 @@ Check, in one place and before any session opens, that this machine can run an a
 - **WHEN** `python3` on `PATH` reports version 3.9 or later
 - **THEN** an `ok base` line shows the Python version
 
-#### Scenario: Python is missing
-- **WHEN** no `python3` command is on `PATH`
-- **THEN** `handoff-doctor` prints a `fail base` line that names Python 3.9 or later as required, and exits non-zero
-
-#### Scenario: Python cannot run
-- **WHEN** `python3` is on `PATH` but exits non-zero or prints no version when asked for its version
-- **THEN** `handoff-doctor` prints a `fail base` line that names Python 3.9 or later as required, and exits non-zero
-
 #### Scenario: Python is too old
 - **WHEN** `python3` on `PATH` reports version 3.8
 - **THEN** `handoff-doctor` prints a `fail base` line that shows the found version and names Python 3.9 or later as required, and exits non-zero
 
+#### Scenario: Python is missing
+- **WHEN** no `python3` command is on `PATH`
+- **THEN** `handoff-doctor` does not start and the system reports that `python3` is not found; the installer, not the entry point, requires Python 3.9 or later
+
+#### Scenario: Python cannot run
+- **WHEN** `python3` is on `PATH` but cannot start a program
+- **THEN** `handoff-doctor` does not start and the system reports the failure; no handoff file or session is changed
+
 #### Scenario: Start without a usable Python
-- **WHEN** `handoff-start add-export` runs and `python3` is missing, cannot run, or is older than 3.9
+- **WHEN** `handoff-start add-export` runs and `python3` is older than 3.9
 - **THEN** it prints the `fail base` line, opens no session, creates no worktree, and writes no `loop.yaml`
 
 ### Requirement: Doctor marks what it cannot verify

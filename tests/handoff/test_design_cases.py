@@ -257,7 +257,8 @@ class DesignCases(unittest.TestCase):
         result = self.start(self.open_failure)
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertFalse((self.open_failure / HANDOFF / "02-implement.yaml").exists(), result.stdout)
-        self.assert_patterns(result.stdout, "handoff-route --foreground", "handoff-cleanup add-export --abandon")
+        self.assert_patterns(result.stdout, "python3 ~/.config/wk-workflow/handoff/handoff-route --foreground",
+                             "handoff-cleanup add-export --abandon")
 
     def test_design_17(self):
         """handoff-route --foreground opens exactly one reviewer for round 1"""

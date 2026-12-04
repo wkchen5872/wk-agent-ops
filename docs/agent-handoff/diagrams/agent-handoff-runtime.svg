@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1600" viewBox="0 0 1400 1600" role="img" aria-labelledby="title desc">
 <title id="title">Handoff runtime 分層：指令怎麼轉到 agent，又怎麼回來</title>
-<desc id="desc">兩個進入點：使用者在終端機執行 handoff-start、handoff-finish、handoff-cleanup、handoff-role、handoff-doctor；agent 停下時 Stop hook 執行 handoff-route。兩者都先進 bash 的 handoff-shim：依程式名稱決定子指令、找 runtime、確認 python3 至少 3.9，再 exec python3 執行 handoff_runtime.cli；route 會讀完 stdin 後轉到背景並一律以 0 結束。cli.py 依 COMMANDS 分派到 commands 下的各指令。需要開角色或傳訊息時經過 launch.py，它從 loop.yaml 讀角色範本，再用 harness 註冊表決定 agent CLI 的命令列（claude、codex、pi、agy），用 host 註冊表決定開在哪裡（xirp、herdr、herdr-app），host 回傳 Delivery 結果。host 開出的 pane 裡執行 agent，agent 完成工作後以 handoff-write 寫交件單並停下，觸發 Stop hook，回到 handoff-route 決定下一步。程式可選用 Telegram 通知，以 Python 執行 telegram-notify.py handoff 並從 stdin 傳入 JSON 事件。下方列出本機狀態檔與圖例。</desc>
+<desc id="desc">兩個進入點：使用者在終端機執行 handoff-start、handoff-finish、handoff-cleanup、handoff-role、handoff-doctor；agent 停下時 Stop hook 執行 handoff-route。兩者都進入 Python 程式 handoff-shim。確認版本至少 3.9，依入口名稱分派，再載入 handoff_runtime.cli。route 在 hook 模式讀完 stdin，把輸入交給背景子行程，前景以 0 結束。cli.py 依 COMMANDS 分派到 commands 下的各指令。需要開角色或傳訊息時經過 launch.py，它從 loop.yaml 讀角色範本，再用 harness 註冊表決定 agent CLI 的命令列（claude、codex、pi、agy），用 host 註冊表決定開在哪裡（xirp、herdr、herdr-app），host 回傳 Delivery 結果。host 開出的 pane 裡執行 agent，agent 完成工作後以 handoff-write 寫交件單並停下，觸發 Stop hook，回到 handoff-route 決定下一步。程式可選用 Telegram 通知，以 Python 執行 telegram-notify.py handoff 並從 stdin 傳入 JSON 事件。下方列出本機狀態檔與圖例。</desc>
 <defs>
 <marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0 0 L14 7 L0 14 Z" fill="#647a94"/></marker>
 <marker id="arrow-green" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0 0 L14 7 L0 14 Z" fill="#1f7a4d"/></marker>
@@ -8,7 +8,7 @@
 <rect width="1400" height="1600" fill="#f5f7fb"/>
 <g font-family="PingFang TC, Noto Sans CJK TC, sans-serif">
 <text x="40" y="70" font-size="34" fill="#19344c" font-weight="700">Handoff runtime 分層：指令怎麼轉到 agent，又怎麼回來</text>
-<text x="40" y="108" font-size="19" fill="#42556d">bash 只做入口與 Python 檢查；邏輯都在 Python；agent 不互相呼叫，只寫交件單後停下，由 Stop hook 接手</text>
+<text x="40" y="108" font-size="19" fill="#42556d">七個入口共用 Python 程式。Agent 寫完交件單後停下，由 Stop hook 接手派送。</text>
 <rect x="1222" y="40" width="138" height="42" rx="21" fill="#fde8d7"/>
 <text x="1291" y="68" font-size="19" fill="#9a3412" font-weight="600" text-anchor="middle">已實作</text>
 
@@ -21,7 +21,7 @@
 
 <rect x="690" y="150" width="610" height="150" rx="14" fill="#ffffff" stroke="#1f7a4d" stroke-width="2"/>
 <text x="710" y="184" font-size="20" fill="#19344c" font-weight="700">進入點 2：Agent 停下，Stop hook 觸發</text>
-<text x="710" y="210" font-size="15" fill="#19344c" font-family="SF Mono, Menlo, monospace">handoff-route（stdin 帶 hook payload）</text>
+<text x="710" y="210" font-size="15" fill="#19344c" font-family="SF Mono, Menlo, monospace">python3 執行 handoff-route（stdin 帶 hook payload）</text>
 <text x="710" y="232" font-size="15" fill="#42556d">Claude：~/.claude/settings.json · Codex：~/.codex/hooks.json</text>
 <text x="710" y="252" font-size="15" fill="#42556d">Pi：~/.pi/agent/extensions/wk-handoff.ts（agent_settled）</text>
 <text x="710" y="272" font-size="15" fill="#42556d">Antigravity：~/.gemini/config/hooks.json（完全閒置時派送）</text>
@@ -30,17 +30,17 @@
 <line x1="345" y1="300" x2="345" y2="338" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)"/>
 <line x1="995" y1="300" x2="995" y2="338" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)"/>
 
-<!-- Row B: bash shim -->
+<!-- Row B: Python entry -->
 <rect x="40" y="340" width="1260" height="190" rx="14" fill="#eef3f9" stroke="#b4c6d8" stroke-width="2"/>
-<text x="60" y="376" font-size="20" fill="#19344c" font-weight="700">bash：handoff-shim（7 個入口都是它的 symlink；installer 複製成實體檔）</text>
-<text x="60" y="410" font-size="15" fill="#19344c">① cmd = basename "$0" 去掉 handoff-，名稱決定子指令</text>
+<text x="60" y="376" font-size="20" fill="#19344c" font-weight="700">Python：handoff-shim（7 個入口都是它的 symlink；installer 複製成實體檔）</text>
+<text x="60" y="410" font-size="15" fill="#19344c">① 從入口檔名去掉 handoff-，以名稱決定子指令</text>
 <text x="60" y="438" font-size="15" fill="#19344c">② runtime：旁邊有 handoff_runtime/ 就用，否則用 ~/.config/wk-workflow/handoff</text>
-<text x="60" y="466" font-size="15" fill="#19344c">③ python_problem()：python3 須 ≥ 3.9；不符時依指令印錯誤並 exit 1</text>
-<text x="60" y="500" font-size="15" fill="#19344c" font-family="SF Mono, Menlo, monospace">④ exec python3 -I -B -c "$BOOT" "$rt" "$cmd" "$@"</text>
+<text x="60" y="466" font-size="15" fill="#19344c">③ Python 低於 3.9 時，依入口回報版本需求或退出</text>
+<text x="60" y="500" font-size="15" fill="#19344c" font-family="SF Mono, Menlo, monospace">④ handoff_runtime.cli.main([cmd] + args)</text>
 <rect x="890" y="392" width="390" height="120" rx="10" fill="#ffffff" stroke="#1f7a4d" stroke-width="1.5"/>
 <text x="908" y="420" font-size="16" fill="#1f7a4d" font-weight="700">route 特例：不能卡住 agent</text>
 <text x="908" y="448" font-size="14" fill="#42556d">讀完 stdin → 轉到背景 → 一律 exit 0</text>
-<text x="908" y="472" font-size="14" fill="#42556d">沒有可用的 Python 就不派送</text>
+<text x="908" y="472" font-size="14" fill="#42556d">Python 版本過舊時不派送</text>
 <text x="908" y="496" font-size="14" fill="#42556d">--foreground 或 HANDOFF_ROUTE_WAIT=1 時同步</text>
 
 <line x1="670" y1="530" x2="670" y2="568" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)"/>

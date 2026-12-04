@@ -4,11 +4,12 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 import time
 import unittest
 from pathlib import Path
 
-from handoffcases import FAKES, Sandbox, grep, read
+from handoffcases import FAKES, Sandbox, entry, grep, read
 from handoff_runtime import kvfile
 
 HANDOFF = ".agent-handoff/add-export"
@@ -389,7 +390,7 @@ class RouteCases(unittest.TestCase):
         path = self.loop("route-noxirp", "r8", use=False)
         self.box.hw(path, *IMPLEMENT)
         out = self.box.run_entry("route", path, ("--foreground",),
-                                 {"PATH": "/usr/bin:/bin", "HANDOFF_NOTIFY": FAKES / "notify.py"})
+                                 {"PATH": self.box.path_without("xirp"), "HANDOFF_NOTIFY": FAKES / "notify.py"})
         self.assertEqual((out.returncode, self.box.created(), self.box.notes()), (0, "0", ""))
         self.assertFalse((path / HANDOFF / ".routed").exists())
 
@@ -513,6 +514,46 @@ class RouteCases(unittest.TestCase):
         self.routed_only(path, self.box.route_in(self.other, stdin=json.dumps({"cwd": str(path), "session_id": "native-1"}),
                                                 env={"CLAUDE_PROJECT_DIR": self.other}))
 
+    def test_background_route_delivers_payload_after_hook_exits(self):
+        path = self.loop("route-background", "r-background")
+        self.box.hw(path, *IMPLEMENT)
+        gate = self.box.tmp / "allow-background-git"
+        shim = self.box.tmp / "gated-git"
+        git = shlex.quote(shutil.which("git"))
+        gate_arg = shlex.quote(str(gate))
+        self.box._executable(
+            shim / "git",
+            f'#!/usr/bin/env bash\n'
+            f'for ((i=0; i<200; i++)); do\n'
+            f'  if [[ -f {gate_arg} ]]; then exec {git} "$@"; fi\n'
+            f'  sleep 0.05\n'
+            f'done\nexit 1\n',
+        )
+        # Force routing to use the payload, with a field larger than a typical pipe buffer.
+        payload = json.dumps({"padding": "x" * (128 * 1024), "cwd": str(path), "session_id": "native-1"})
+        try:
+            self.timed_hook(self.box.tmp, payload, 4, PATH=f"{shim}:{self.box.fake_path}",
+                            CLAUDE_PROJECT_DIR=None, HANDOFF_CREATE_WAIT="2")
+            self.assertFalse((path / HANDOFF / ".routed").exists())
+        finally:
+            gate.touch()
+        deadline = time.monotonic() + 10
+        while not self.box.routed(path, "01-implement.yaml") and time.monotonic() < deadline:
+            time.sleep(0.05)
+        self.assertTrue(self.box.routed(path, "01-implement.yaml"), self.log(path))
+        self.assertEqual(self.box.created(), "1")
+
+    def test_foreground_without_payload_routes_actual_working_directory(self):
+        path = self.loop("route-actual-cwd", "r-actual-cwd")
+        self.box.hw(path, *IMPLEMENT)
+        result = self.box.run(
+            [sys.executable, entry("route"), "--foreground"], cwd=path,
+            env={"PATH": self.box.fake_path, "PWD": self.box.tmp, "HANDOFF_NOTIFY": FAKES / "notify.py"},
+            stderr=subprocess.STDOUT,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertTrue(self.box.routed(path, "01-implement.yaml"), self.log(path))
+
     def test_route_50(self):
         """with a slow git, a hook call that captures its output returns within 2 seconds"""
         shim = self.box.tmp / "slowgit"
@@ -522,17 +563,6 @@ class RouteCases(unittest.TestCase):
         self.box.hw(path, *IMPLEMENT)
         self.timed_hook(path, json.dumps({"cwd": str(path)}), 2,
                         PATH=f"{shim}:{self.box.fake_path}", HANDOFF_CREATE_WAIT="2")
-
-    def test_route_51(self):
-        """with a slow python3, a hook call that captures its output returns within 2 seconds"""
-        python = self.box.tmp / "fakepy-slow"
-        python.mkdir()
-        (python / "version").write_text("3.11.5\n")
-        (python / "delay").write_text("5\n")
-        path = self.loop("route-slow-python", "r-slowpy")
-        self.box.hw(path, *IMPLEMENT)
-        self.timed_hook(path, json.dumps({"cwd": str(path)}), 2,
-                        PATH=f"{self.box.pyshim}:{self.box.fake_path}", FAKE_PY_DIR=python)
 
     def test_route_52(self):
         """round 2 to the open reviewer names the report directory of round 1, the writer and the round 1 report's absolute path"""
@@ -629,6 +659,8 @@ class RouteCases(unittest.TestCase):
         self.assertEqual((self.box.mode_of(self.mode_copy), self.box.created()), ("600", "0"))
         self.assertFalse(self.box.routed(self.mode, "01-implement.yaml"))
         self.assertIn("01-implement.yaml action=reviewer:open-failed", self.log(self.mode))
+        self.assertTrue(self.box.jt(lambda n: "python3 ~/.config/wk-workflow/handoff/handoff-route --foreground" in n.get("next", "")),
+                        self.box.notes())
 
     def test_route_62(self):
         """the retry opens the reviewer and the copy is still 0600"""

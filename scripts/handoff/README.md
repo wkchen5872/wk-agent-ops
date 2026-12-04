@@ -9,7 +9,10 @@
 
 ## 維護者擴充指南（For maintainers）
 
-七個入口都是指向 `handoff-shim` 的 symlink（installer 會複製 shim 的內容）。shim 依 `basename "$0"` 決定子指令，確認 `python3` 為 3.9 以上後，以 `python3 -I -B` 執行 `handoff_runtime.cli`；Python 不可用時，`handoff-route` 不派送並以 0 結束，`handoff-pi-trust` 以 1 結束，其餘入口印出需要 Python 3.9 以上的說明並以 1 結束。Python 撰寫規範（3.9 下限、只用標準函式庫、`HandoffError`、外部 CLI 只經 `proc.run`、依賴方向）見 [docs/conventions.md](../../docs/conventions.md) 第 8 節。
+七個入口都以 symlink 指向 Python 程式 `handoff-shim`。安裝器會複製成保留各自名稱的可執行檔。
+程式以入口名稱選擇子指令，確認 Python 版本後載入 `handoff_runtime.cli`。安裝前，`python3` 必須為 3.9 以上。
+安裝後若 Python 被降版，`handoff-route` 以 0 結束、`handoff-pi-trust` 以 1 結束，其餘入口會說明版本需求並以 1 結束。
+若 `python3` 已被移除，由作業系統或宿主回報無法啟動。Python 程式慣例見 [docs/conventions.md](../../docs/conventions.md#8-python)。
 
 交接迴圈拆分為三個正交維度：**Session Host** × **Harness（AI 工具 CLI）** × **Model**。`handoff_runtime/` 以兩張註冊表挑選實作，`commands/` 的各指令只透過它們互動：
 
@@ -34,6 +37,15 @@
 3. 在 `tests/handoff/fakes/` 新增該 host 的假 CLI，補齊黑箱案例，再執行完整測試。
 
 ---
+
+## 升級與回退 Python 入口
+
+在沒有進行中迴圈時，從本 repo 根目錄重跑 `bash scripts/handoff/install.sh`。
+安裝器將 Claude Code、Codex、Antigravity 的原有 handoff Stop hook 改為透過 `python3` 執行。
+在新 Codex Session 的 `/hooks` 重新信任「Agent 交接派送」，既有 Pi Session 執行 `/reload`，Antigravity 開新 Session。
+
+回退時從舊版 checkout 重跑安裝器前，先將三個宿主的 handoff Stop hook 直譯器改回 Bash，以保留原有欄位。
+設定檔位置與操作順序見[升級及回退步驟](../../docs/agent-handoff/README.md#升級到-python-入口)。
 
 ## Upgrading from the earlier entry names
 

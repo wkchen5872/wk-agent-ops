@@ -1,11 +1,12 @@
 import json
 import os
+import shutil
 import subprocess
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from handoffcases import FAKES, ROOT, grep, jq_c, read
+from handoffcases import FAKES, ROOT, Sandbox, grep, jq_c, read
 from handoff_runtime import kvfile
 from loopfixture import IMPLEMENT_DONE, PI_ENV, REVIEW_PASS, Fixture
 
@@ -31,6 +32,50 @@ CX_REV = role_block("review", "codex", "gpt-6.1-sol", "high", worktree="shared")
 CX_FIN = role_block("finish", "codex", "gpt-5.6-terra", "medium", worktree="shared")
 PI_REV_SHARED = role_block("review", "pi", MODEL, "high", worktree="shared", provider=PROVIDER, billing="subscription")
 PI_REV_NEW = role_block("review", "pi", MODEL, "high", worktree="new", provider=PROVIDER, billing="subscription")
+
+
+class PiTriggerCases(unittest.TestCase):
+    def test_executes_trust_and_route_entries_with_python3(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js with TypeScript support is required for the fake Pi trigger")
+        box = Sandbox()
+        self.addCleanup(box.close)
+        node_args = [node, "--experimental-strip-types"]
+        probe = box.run([*node_args, "-e", ""], stderr=subprocess.STDOUT)
+        if probe.returncode:
+            self.skipTest("Node.js does not support stripping TypeScript types")
+        script = """
+import { pathToFileURL } from "node:url";
+const { default: register } = await import(pathToFileURL(process.argv[1]));
+const events = {};
+const calls = [];
+register({
+  on: (event, handler) => { events[event] = handler; },
+  exec: async (program, args) => { calls.push([program, args]); return { code: 0 }; },
+});
+const cwd = process.argv[2];
+const trust = await events.project_trust({ cwd });
+await events.agent_settled({}, { cwd, sessionManager: { getSessionId: () => "pi-1" } });
+console.log(JSON.stringify({ trust, calls }));
+"""
+        result = box.run(
+            [*node_args, "--input-type=module", "-e", script, ROOT / "scripts/handoff/pi/wk-handoff.ts", box.tmp],
+            env={"PI_SUBAGENT_PARENT_SESSION": None}, stderr=subprocess.PIPE, check=True,
+        )
+        data = json.loads(result.stdout)
+        self.assertEqual(data["trust"], {"trusted": "yes"})
+        self.assertEqual(len(data["calls"]), 2)
+        directory = box.home / ".config/wk-workflow/handoff"
+        trust, route = data["calls"]
+        with self.subTest(entry="handoff-pi-trust"):
+            self.assertEqual(trust, ["python3", [str(directory / "handoff-pi-trust"), str(box.tmp)]])
+        with self.subTest(entry="handoff-route"):
+            program, args = route
+            self.assertEqual(program, "bash")
+            self.assertEqual(args[:3], ["-c", 'printf "%s" "$1" | python3 "$2"', "wk-handoff"])
+            self.assertEqual(json.loads(args[3]), {"hook_event_name": "Stop", "cwd": str(box.tmp), "session_id": "pi-1"})
+            self.assertEqual(args[4:], [str(directory / "handoff-route")])
 
 
 class PiCases(unittest.TestCase):
