@@ -2,7 +2,7 @@
 # Install the shared agent package for the current user:
 #   ~/.config/wk-workflow/agent/agent_runtime/ (the Python package)
 #   ~/.local/bin/agent-start
-# scripts/handoff/install.sh runs this first. Idempotent: agent_runtime/ is replaced whole.
+# scripts/handoff/install.sh runs this first. Idempotent: agent_runtime/ is replaced whole, or left as it was when a copy fails.
 set -euo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -10,9 +10,16 @@ BIN_DIR="$HOME/.local/bin"
 HOME_DIR="$HOME/.config/wk-workflow/agent"
 
 mkdir -p "$BIN_DIR" "$HOME_DIR"
-rm -rf "$HOME_DIR/agent_runtime"
+# Copy into a staging directory first, so a failed copy leaves the installed package (and handoff, which loads it)
+# as it was; then swap it in.
+stage="$(mktemp -d "$HOME_DIR/.agent_runtime.XXXXXX")"
+trap 'rm -rf "$stage"' EXIT
 (cd "$SRC" && find agent_runtime -name '*.py') | while IFS= read -r f; do
-  mkdir -p "$HOME_DIR/$(dirname "$f")" && install -m 0644 "$SRC/$f" "$HOME_DIR/$f" || exit 1
+  mkdir -p "$stage/$(dirname "$f")" && install -m 0644 "$SRC/$f" "$stage/$f" || exit 1
 done
+rm -rf "$HOME_DIR/agent_runtime.old"
+if [[ -e "$HOME_DIR/agent_runtime" ]]; then mv "$HOME_DIR/agent_runtime" "$HOME_DIR/agent_runtime.old"; fi
+mv "$stage/agent_runtime" "$HOME_DIR/agent_runtime"
+rm -rf "$HOME_DIR/agent_runtime.old"
 install -m 0755 "$SRC/agent-start" "$BIN_DIR/agent-start"
 echo "  ✓ Installed agent_runtime in $HOME_DIR and agent-start in $BIN_DIR"

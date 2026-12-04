@@ -51,17 +51,20 @@ def current_branch(d: str) -> str:
 
 
 def local_branches(d: str) -> List[str]:
-    return [b for b in (_out(d, "for-each-ref", "--format=%(refname:short)", "refs/heads/") or "").split("\n") if b]
+    # Full ref names: refname:short turns a branch that shares its name with a tag into heads/<name>.
+    refs = (_out(d, "for-each-ref", "--format=%(refname)", "refs/heads/") or "").split("\n")
+    return [r[len("refs/heads/"):] for r in refs if r.startswith("refs/heads/")]
 
 
 def _worktrees(d: str) -> List[Tuple[str, str]]:
-    """(path, branch) of each worktree of the repository; branch is "" when detached."""
+    """(path, branch) of each worktree of the repository; branch is "" when detached. NUL-separated, so a path may
+    hold a newline."""
     out: List[Tuple[str, str]] = []
-    for line in proc.run(["git", "-C", d, "worktree", "list", "--porcelain"]).stdout.split("\n"):
-        if line.startswith("worktree "):
-            out.append((line[9:], ""))
-        elif line.startswith("branch refs/heads/") and out:
-            out[-1] = (out[-1][0], line[len("branch refs/heads/"):])
+    for field in proc.run(["git", "-C", d, "worktree", "list", "--porcelain", "-z"]).stdout.split("\0"):
+        if field.startswith("worktree "):
+            out.append((field[9:], ""))
+        elif field.startswith("branch refs/heads/") and out:
+            out[-1] = (out[-1][0], field[len("branch refs/heads/"):])
     return out
 
 

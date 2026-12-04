@@ -147,6 +147,25 @@ class SwitchTest(StartCase):
         self.assertNotIn("new1", " ".join(self.branches()))
         self.no_agent()
 
+    def test_tag_with_the_branch_name(self):
+        self.box.git(self.repo, "branch", "fix/dupe")
+        self.box.git(self.repo, "commit", "-q", "--allow-empty", "-m", "tagged")
+        self.box.git(self.repo, "tag", "fix/dupe")
+        for name in ("dupe", "fix/dupe"):
+            with self.subTest(name=name):
+                self.box.git(self.repo, "switch", "-q", "main")
+                self.box.reset()
+                code, out = self.start(name, "--agent", "claude")
+                self.assertEqual(code, 0, out)
+                self.assertEqual(self.branch_of(self.repo), "fix/dupe")
+                self.assertEqual(self.box.git(self.repo, "rev-parse", "HEAD"),
+                                 self.box.git(self.repo, "rev-parse", "refs/heads/fix/dupe"))
+        self.box.git(self.repo, "switch", "-q", "main")
+        self.box.reset()
+        code, out = self.start("dupe", "--agent", "claude", "--worktree")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.branch_of(self.repo.parent / "wk-agent-ops-dupe"), "fix/dupe")
+
     def test_branch_checked_out_elsewhere(self):
         self.box.git(self.repo, "worktree", "add", "-q", str(self.box.tmp / "other"), "fix/fix123")
         code, out = self.start("fix/fix123", "--agent", "claude")
@@ -235,6 +254,25 @@ class WorktreeTest(StartCase):
         self.assertEqual(self.branch_of(scratch), "")
         self.assertEqual(self.box.git(scratch, "rev-parse", "HEAD"), self.box.git(self.repo, "rev-parse", "HEAD"))
         self.assertEqual(self.agent()[1], str(scratch))
+
+    def test_path_with_a_newline_is_reused(self):
+        for args in (("fix123",), ()):
+            with self.subTest(args=args):
+                path = self.box.tmp / ("new\nline" + str(len(args)))
+                for _ in range(2):
+                    self.box.reset()
+                    code, out = self.start(*args, "--agent", "claude", "--worktree=" + str(path))
+                    self.assertEqual(code, 0, out)
+                    self.assertEqual(self.agent()[1], str(path))
+                self.assertEqual(self.branch_of(path), "fix/fix123" if args else "")
+
+    def test_branch_in_a_worktree_with_a_newline(self):
+        path = self.box.tmp / "new\nline"
+        self.box.git(self.repo, "worktree", "add", "-q", str(path), "fix/fix123")
+        code, out = self.start("fix/fix123", "--agent", "claude", "--worktree")
+        self.assertNotEqual(code, 0, out)
+        self.assertIn(str(path), out)
+        self.no_agent()
 
     def test_path_not_a_worktree(self):
         (self.src / "scratch").mkdir()
@@ -347,6 +385,17 @@ class HostTest(StartCase):
                 self.assertNotIn("fix/new1", self.branches())
                 self.assertFalse((self.repo.parent / "wk-agent-ops-new1").exists())
         self.assertIn("--prompt", self.start("fix123", "--agent", "codex", tty=False, env={"CHIRP_SESSION_ID": "s1"})[1])
+
+    def test_xirp_project_query_fails(self):
+        self.box.xirp_project(self.repo)
+        self.box.fail("xirp")
+        code, out = self.start("fix/new1", "--agent", "codex", "--worktree", "--prompt", "go", tty=False,
+                               env={"CHIRP_SESSION_ID": "s1"})
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("xirp is not running", out)
+        self.assertNotIn("fix/new1", self.branches())
+        self.assertFalse((self.repo.parent / "wk-agent-ops-new1").exists())
+        self.assertEqual([c for c in self.box.calls("xirp") if c["argv"][:2] == ["api", "send"]], [])
 
     def test_xirp_unregistered_repository(self):
         code, out = self.start("fix/new1", "--agent", "codex", "--worktree", "--prompt", "go", tty=False,

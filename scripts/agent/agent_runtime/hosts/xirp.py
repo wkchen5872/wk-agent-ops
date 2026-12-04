@@ -11,11 +11,14 @@ EFFORT_KEYS = {"claude": "effort", "codex": "reasoning_effort", "pi": "thinking"
 
 
 def project_id(path: str) -> str:
-    """The ID of the Xirp project registered at path, or ""."""
+    """The ID of the Xirp project registered at path, or "". Raises AgentError when Xirp cannot answer."""
+    r = proc.run(["xirp", "project", "list", "--json"])
+    if r.returncode != 0:
+        raise AgentError("xirp project list failed: %s" % ((r.stderr or r.stdout).strip() or "exit %d" % r.returncode))
     try:
-        projects = json.loads(proc.run(["xirp", "project", "list", "--json"]).stdout)
+        projects = json.loads(r.stdout)
     except ValueError:
-        return ""
+        raise AgentError("xirp project list did not answer JSON: " + r.stdout.strip())
     if isinstance(projects, dict):
         projects = list(projects.values())
     for p in projects if isinstance(projects, list) else []:

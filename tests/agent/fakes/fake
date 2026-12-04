@@ -10,6 +10,12 @@ d, prog, args = os.environ["AGENT_FAKE_DIR"], os.path.basename(sys.argv[0]), sys
 with open(os.path.join(d, "calls"), "a", encoding="utf-8") as f:
     f.write(json.dumps({"prog": prog, "argv": args, "cwd": os.getcwd()}) + "\n")
 if os.path.exists(os.path.join(d, prog + "-fail")):
+    if prog == "xirp" and args[:2] == ["project", "list"] and os.path.exists(os.path.join(d, "xirp-projects")):
+        # A failed query whose stdout still parses as a match.
+        with open(os.path.join(d, "xirp-projects"), encoding="utf-8") as f:
+            print(f.read())
+        print("xirp is not running", file=sys.stderr)
+        sys.exit(9)
     print('{ "error": { "code": "%s-down", "message": "%s is not running" } }' % (prog, prog))
     sys.exit(1)
 if prog == "herdr-app":

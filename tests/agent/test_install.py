@@ -18,10 +18,10 @@ class InstallTest(unittest.TestCase):
         self.box = Sandbox()
         self.addCleanup(self.box.close)
 
-    def install(self):
-        r = subprocess.run(["bash", str(INSTALL)], env=self.box.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+    def install(self, script=INSTALL, env=None, ok=True):
+        r = subprocess.run(["bash", str(script)], env={**self.box.env, **(env or {})}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                            encoding="utf-8")
-        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(r.returncode == 0, ok, r.stdout)
         return tree(self.box.home)
 
     def test_twice_is_the_same(self):
@@ -38,6 +38,31 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         (call,) = self.box.calls("claude")
         self.assertEqual(call["cwd"], str(plain))
+
+
+    def test_failed_copy_keeps_the_installed_package(self):
+        """a module that cannot be copied fails the upgrade and leaves both installed entries working"""
+        self.install(ROOT / "scripts" / "handoff" / "install.sh")
+        before = tree(self.box.home / ".config/wk-workflow/agent")
+        bindir = self.box.tmp / "failing-install"
+        bindir.mkdir()
+        fake = bindir / "install"
+        fake.write_text('#!/bin/sh\ncase "$*" in *agent_runtime/start.py*) exit 73;; esac\nexec /usr/bin/install "$@"\n')
+        fake.chmod(0o755)
+        self.install(env={"PATH": "%s:%s" % (bindir, self.box.env["PATH"])}, ok=False)
+        self.assertEqual(tree(self.box.home / ".config/wk-workflow/agent"), before)
+        self.assertEqual(self.entries_help(), [0, 0])
+        self.install()
+        self.assertEqual(self.entries_help(), [0, 0])
+        self.assertEqual(tree(self.box.home / ".config/wk-workflow/agent"), before)
+
+    def entries_help(self):
+        out = []
+        for entry in (".local/bin/agent-start", ".local/bin/handoff-doctor"):
+            r = subprocess.run(["python3", str(self.box.home / entry), "--help"], cwd=str(self.box.tmp), env=self.box.env,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8")
+            out.append(r.returncode)
+        return out
 
 
 if __name__ == "__main__":
