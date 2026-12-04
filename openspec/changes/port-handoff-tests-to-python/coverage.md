@@ -462,51 +462,51 @@
 
 | 序號 | 原描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 01 | a herdr-app loop checks the Herdr app and herdr-core, shows the core version, and not Xirp or herdr | | |
-| 02 | a closed Herdr app fails the host check and asks to open it | | |
-| 03 | handoff-start refuses while the Herdr app is closed and opens no session on any host | | |
-| 04 | herdr-core that is not running fails the host check | | |
-| 05 | a Herdr app status that exits non-zero fails the host check even with JSON, and start opens nothing (codex-herdr-app-r01/F-03) | | |
-| 06 | a missing herdr-app command fails the host check and names it | | |
-| 07 | a missing hc command fails the host check and names it | | |
-| 08 | host: herdr-app is recorded for every role and no herdr TUI or Xirp command is used | | |
-| 09 | the implementer opens a space named after the change, with Claude's argv, the prompt as its task and no focus | | |
-| 10 | loop.yaml records the terminal, space, tab and the space the loop opened | | |
-| 11 | a shared reviewer opens as a tab in the loop's space with Codex's argv | | |
-| 12 | changes-required is sent to the implementer's idle terminal and the record is processed | | |
-| 13 | without HC_TERMINAL_ID the routing log names the session as before, with the herdr-app role's template model | | |
-| 14 | with HC_TERMINAL_ID the routing log names herdr-app:<terminal>, never an inherited Xirp ID | | |
-| 15 | a reviewer at a permission dialog gets no text, one notice naming its space and tab, and the record stays unprocessed | | |
-| 16 | after the dialog is answered a foreground retry sends the round once | | |
-| 17 | a reviewer terminal that has finished gets no text and the delivery fails | | |
-| 18 | a reviewer terminal that now runs a shell gets no text, even with the agent's stale idle status (codex-herdr-app-r01/F-02) | | |
-| 19 | a reviewer that reports no status gets no text, since idle cannot be confirmed (codex-herdr-app-r01/F-02) | | |
-| 20 | a send that did not start a turn is kept in an unconfirmed file and not sent again | | |
-| 21 | a first prompt with no started turn is kept unconfirmed with one notice and not resent | | |
-| 22 | an implementer first prompt handoff-start cannot confirm gets one attention notice and is not resent (codex-herdr-app-r01/F-04) | | |
-| 23 | a handoff-start retry after the dialog whose prompt is still not observed keeps the terminal and notifies once (codex-herdr-app-r02, r01/F-04) | | |
-| 24 | a reviewer whose first prompt waits on a dialog keeps its tab and gets one notice naming its space and tab | | |
-| 25 | a waiting reviewer whose terminal hc cannot report on keeps its tab and no second one opens (codex-herdr-app-r01/F-05) | | |
-| 26 | after the dialog a retry takes the handed prompt as delivered without opening or sending again | | |
-| 27 | a reviewer with worktree new opens a space of its own | | |
-| 28 | with the implementer on Xirp and the reviewer on the Herdr app, each message goes through its receiver's CLI | | |
-| 29 | the cleanup preview lists the Herdr app space the loop opened, once, and closes nothing | | |
-| 30 | cleanup with the Herdr app closed fails, asks to open it and removes no worktree | | |
-| 31 | cleanup closes the loop's space before removing the worktree, removes its terminals and keeps the branch | | |
-| 32 | a role in a space the loop did not open has only its tab closed | | |
-| 33 | cleanup after a reviewer was reopened closes the loop's space with the old tab and removes the old terminal (codex-herdr-app-r02/F-01) | | |
-| 34 | an old reviewer terminal the app no longer shows is still removed from herdr-core (codex-herdr-app-r02/F-01) | | |
-| 35 | with a user tab in the loop's space, the reopened reviewer's old tab is listed and closed too, and the user's tab stays (codex-herdr-app-r02/F-01) | | |
-| 36 | an old reviewer tab in another space with a user tab is previewed and closed alone (codex-herdr-app-r03/F-01) | | |
-| 37 | an old reviewer space holding only loop resources is previewed and closed, leaving no space behind (codex-herdr-app-r03/F-01) | | |
-| 38 | a space holding a tab the user added keeps that tab: only the loop's tabs close (codex-herdr-app-r01/F-01) | | |
-| 39 | a loop tab that also holds a terminal the loop did not open is not closed and the worktree is kept (codex-herdr-app-r01/F-01) | | |
-| 40 | an existing Herdr app terminal running the review harness can be reused as the reviewer | | |
-| 41 | cleanup never closes or removes a reused terminal | | |
-| 42 | a reviewer terminal that does not exist is refused | | |
-| 43 | Herdr app starts Antigravity with trust for this worktree only and -i for the appended task | | |
-| 44 | Herdr app opens the Antigravity reviewer and passes its slash skill prompt | | |
-| 45 | the existing Antigravity reviewer passes the foreground check and receives the next round via hc send | | |
+| 01 | a herdr-app loop checks the Herdr app and herdr-core, shows the core version, and not Xirp or herdr | test_happ_cases.HappCases.test_happ_01 |  |
+| 02 | a closed Herdr app fails the host check and asks to open it | test_happ_cases.HappCases.test_happ_02 |  |
+| 03 | handoff-start refuses while the Herdr app is closed and opens no session on any host | test_happ_cases.HappCases.test_happ_03 | happ_do 的 jq select(.[0]=="do" and .[1]==$c) → Sandbox.happ_do 逐列 json.loads、call[:2] 等值與 jq_c，確認沒有 space.new 或 tab.new。後續同名用法一致。 |
+| 04 | herdr-core that is not running fails the host check | test_happ_cases.HappCases.test_happ_04 |  |
+| 05 | a Herdr app status that exits non-zero fails the host check even with JSON, and start opens nothing (codex-herdr-app-r01/F-03) | test_happ_cases.HappCases.test_happ_05 | happ_do 以 JSON 逐列篩選 do space.new / tab.new，維持兩類命令都沒有的斷言。 |
+| 06 | a missing herdr-app command fails the host check and names it | test_happ_cases.HappCases.test_happ_06 |  |
+| 07 | a missing hc command fails the host check and names it | test_happ_cases.HappCases.test_happ_07 |  |
+| 08 | host: herdr-app is recorded for every role and no herdr TUI or Xirp command is used | test_happ_cases.HappCases.test_happ_08 |  |
+| 09 | the implementer opens a space named after the change, with Claude's argv, the prompt as its task and no focus | test_happ_cases.HappCases.test_happ_09 | happ_opt 的 jq 索引篩選 $a[.]==$k 並取 $a[.+1]、第一項 // empty → Sandbox.happ_opt 在 JSON 陣列取第一個 "--"+option 的下一項、略過 None 和 False，jq_r 保留原字串或緊湊 JSON。此列取 name、folder、tab、focus、argv、task。 |
+| 10 | loop.yaml records the terminal, space, tab and the space the loop opened | test_happ_cases.HappCases.test_happ_10 |  |
+| 11 | a shared reviewer opens as a tab in the loop's space with Codex's argv | test_happ_cases.HappCases.test_happ_11 | happ_do 逐列讀取 JSON、比對 do/tab.new 或 do/space.new。happ_opt 讀 space、name、focus、argv、task 並保留緊湊 argv 文字。 |
+| 12 | changes-required is sent to the implementer's idle terminal and the record is processed | test_happ_cases.HappCases.test_happ_12 |  |
+| 13 | without HC_TERMINAL_ID the routing log names the session as before, with the herdr-app role's template model | test_happ_cases.HappCases.test_happ_13 |  |
+| 14 | with HC_TERMINAL_ID the routing log names herdr-app:<terminal>, never an inherited Xirp ID | test_happ_cases.HappCases.test_happ_14 |  |
+| 15 | a reviewer at a permission dialog gets no text, one notice naming its space and tab, and the record stays unprocessed | test_happ_cases.HappCases.test_happ_15 | jq .kind=="attention" 與 .detail 對 permission、add-export、codex - review - add-export 的三個 test → kind 等值與 detail 的三次 re.search。 |
+| 16 | after the dialog is answered a foreground retry sends the round once | test_happ_cases.HappCases.test_happ_16 |  |
+| 17 | a reviewer terminal that has finished gets no text and the delivery fails | test_happ_cases.HappCases.test_happ_17 |  |
+| 18 | a reviewer terminal that now runs a shell gets no text, even with the agent's stale idle status (codex-herdr-app-r01/F-02) | test_happ_cases.HappCases.test_happ_18 |  |
+| 19 | a reviewer that reports no status gets no text, since idle cannot be confirmed (codex-herdr-app-r01/F-02) | test_happ_cases.HappCases.test_happ_19 |  |
+| 20 | a send that did not start a turn is kept in an unconfirmed file and not sent again | test_happ_cases.HappCases.test_happ_20 |  |
+| 21 | a first prompt with no started turn is kept unconfirmed with one notice and not resent | test_happ_cases.HappCases.test_happ_21 | jq .kind=="attention" → kind 等值。happ_do 逐列讀取 do/tab.new 並以 splitlines 計數。 |
+| 22 | an implementer first prompt handoff-start cannot confirm gets one attention notice and is not resent (codex-herdr-app-r01/F-04) | test_happ_cases.HappCases.test_happ_22 | jq .kind=="attention"、.detail 對 implementer/t1 的 test、.next 對 implementer-unconfirmed.txt 的 test → kind 等值及分欄 re.search；happ_do 篩選 do/space.new 後計數。 |
+| 23 | a handoff-start retry after the dialog whose prompt is still not observed keeps the terminal and notifies once (codex-herdr-app-r02, r01/F-04) | test_happ_cases.HappCases.test_happ_23 | jq .kind=="attention" and (.next\|test("implementer-unconfirmed.txt")) → kind 等值及 next 的 re.search；逐列檢查 space.new 一筆且 tab.new 無。 |
+| 24 | a reviewer whose first prompt waits on a dialog keeps its tab and gets one notice naming its space and tab | test_happ_cases.HappCases.test_happ_24 | jq .kind=="attention"、.detail 對 add-export 與 codex - review - add-export 的 test、.next 對 handoff-route --foreground 的 test → kind 等值及分欄 re.search。 |
+| 25 | a waiting reviewer whose terminal hc cannot report on keeps its tab and no second one opens (codex-herdr-app-r01/F-05) | test_happ_cases.HappCases.test_happ_25 | happ_do 取 do/tab.new 的 JSONL 列數，保留原本只開一個 tab。 |
+| 26 | after the dialog a retry takes the handed prompt as delivered without opening or sending again | test_happ_cases.HappCases.test_happ_26 | happ_do 取 do/tab.new 的 JSONL 列數，保留原本只開一個 tab。 |
+| 27 | a reviewer with worktree new opens a space of its own | test_happ_cases.HappCases.test_happ_27 | happ_do 選 do/space.new 後取最後一列；happ_opt 取 name、folder、tab；另確認 do/tab.new 沒有列。 |
+| 28 | with the implementer on Xirp and the reviewer on the Herdr app, each message goes through its receiver's CLI | test_happ_cases.HappCases.test_happ_28 | happ_do 選 do/space.new，happ_opt 取 --name 的下一項。 |
+| 29 | the cleanup preview lists the Herdr app space the loop opened, once, and closes nothing | test_happ_cases.HappCases.test_happ_29 |  |
+| 30 | cleanup with the Herdr app closed fails, asks to open it and removes no worktree | test_happ_cases.HappCases.test_happ_30 |  |
+| 31 | cleanup closes the loop's space before removing the worktree, removes its terminals and keeps the branch | test_happ_cases.HappCases.test_happ_31 | happ_do 選 do/space.close 後用 jq_c 輸出 JSONL，保留對 '"--confirmed","true"' 的字面檢查。 |
+| 32 | a role in a space the loop did not open has only its tab closed | test_happ_cases.HappCases.test_happ_32 |  |
+| 33 | cleanup after a reviewer was reopened closes the loop's space with the old tab and removes the old terminal (codex-herdr-app-r02/F-01) | test_happ_cases.HappCases.test_happ_33 |  |
+| 34 | an old reviewer terminal the app no longer shows is still removed from herdr-core (codex-herdr-app-r02/F-01) | test_happ_cases.HappCases.test_happ_34 |  |
+| 35 | with a user tab in the loop's space, the reopened reviewer's old tab is listed and closed too, and the user's tab stays (codex-herdr-app-r02/F-01) | test_happ_cases.HappCases.test_happ_35 | jq -r .state 讀 term-t4 → json.loads(...).get("state") 比對 live。 |
+| 36 | an old reviewer tab in another space with a user tab is previewed and closed alone (codex-herdr-app-r03/F-01) | test_happ_cases.HappCases.test_happ_36 | jq -r .state 讀 term-t4 → JSON state 比對 live。預覽的 grep/sed/排序 → grep 後 re.sub 將類型轉成 .close，再排序列表。 |
+| 37 | an old reviewer space holding only loop resources is previewed and closed, leaving no space behind (codex-herdr-app-r03/F-01) | test_happ_cases.HappCases.test_happ_37 | 預覽的 grep/sed/排序 → grep 後 re.sub 將類型轉成 .close，再排序列表。 |
+| 38 | a space holding a tab the user added keeps that tab: only the loop's tabs close (codex-herdr-app-r01/F-01) | test_happ_cases.HappCases.test_happ_38 | jq -r .state 讀 term-t3 → JSON state 比對 live。 |
+| 39 | a loop tab that also holds a terminal the loop did not open is not closed and the worktree is kept (codex-herdr-app-r01/F-01) | test_happ_cases.HappCases.test_happ_39 |  |
+| 40 | an existing Herdr app terminal running the review harness can be reused as the reviewer | test_happ_cases.HappCases.test_happ_40 | jq -n 建立 t9 終端 JSON → Python dict 以 jq_c 序列化，保留 argv 陣列、turn 整數與 labels 欄位。 |
+| 41 | cleanup never closes or removes a reused terminal | test_happ_cases.HappCases.test_happ_41 |  |
+| 42 | a reviewer terminal that does not exist is refused | test_happ_cases.HappCases.test_happ_42 |  |
+| 43 | Herdr app starts Antigravity with trust for this worktree only and -i for the appended task | test_happ_cases.HappCases.test_happ_43 | jq -nc --arg wt / tojson → 內層 jq_c({"trustedWorkspaces": [str(worktree)]}) 產生 settings 字串，外層 jq_c 產生 argv 緊湊 JSON；happ_opt 取實際 argv。 |
+| 44 | Herdr app opens the Antigravity reviewer and passes its slash skill prompt | test_happ_cases.HappCases.test_happ_44 | happ_do 取 do/tab.new，happ_opt 讀 argv 與 task。argv 沿用 43 的雙層 JSON，task 保留 BRE 起首錨點。 |
+| 45 | the existing Antigravity reviewer passes the foreground check and receives the next round via hc send | test_happ_cases.HappCases.test_happ_45 |  |
 
 ## hookinstall
 
@@ -791,5 +791,6 @@
 | doctor | 將實際 preflight 輸出中的 not verified 替換為其他文字 | test_doctor_02 |
 | hookinstall | 移除暫存安裝的 handoff-start 執行位元 | test_hookinstall_01 |
 | herdr | PATH 前置暫存 herdr 副本並將版本由 0.9.5 改為 0.0.1 | test_herdr_01 |
+| happ | PATH 前置暫存 hc 副本並將版本由 0.1.21 改為 0.0.1 | test_happ_01 |
 
 `HANDOFF_TEST_JOBS=8 python3 -I -B tests/handoff/test_all.py start` 連跑 3 次，均通過。設計列出的 reused reviewer 第 1 輪訊息案例三次均未重現失敗。
