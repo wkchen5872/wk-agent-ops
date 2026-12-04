@@ -5,8 +5,8 @@
 set -u
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# Slowest first (measured 2026-12-03), so the longest file never waits for a free slot; the rest follow by name.
-SLOW=(handoff/test_all.py notify/test_all.py test_repo_handoff.sh test_repo_resolver.sh test_change_impl_review.sh test_work_items.sh)
+# Slowest first (measured 2026-12-03; handoff/, repo/ and installer/test_all.py 2026-12-04), so the longest file never waits for a free slot; the rest follow by name.
+SLOW=(handoff/test_all.py repo/test_all.py installer/test_all.py notify/test_all.py)
 
 files=(); launch=()
 for f in "$DIR"/test_*.sh "$DIR"/*/test_all.py; do [[ -f "$f" ]] && files+=("${f#"$DIR"/}"); done

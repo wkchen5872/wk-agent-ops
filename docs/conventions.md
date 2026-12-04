@@ -172,7 +172,7 @@ Rules for a new skill and for any change to an existing one:
 - ❌ **No new wording assertions** — a test must not check that a skill, reference, diagram, or doc
   contains (or lacks) a phrase. Such a check proves the sentence is there, not that an agent follows it.
 - **One exception:** the text is a command that will be executed, and the same test file runs that
-  command for real (as `tests/test_repo_pr_publication.sh` does).
+  command for real (as `tests/repo/test_repo_pr_publication.py` does).
 - Write acceptance cases for common situations affected by a skill change. Run only the affected skills' cases and check the resulting commits, files, Issues, or PRs. Record results in the Work Item or PR.
 - Existing wording assertions are not cleaned up in advance. When a skill change breaks one,
   **delete the broken assertion; do not rewrite it** to match the new wording.

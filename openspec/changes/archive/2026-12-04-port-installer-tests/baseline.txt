@@ -1,0 +1,373 @@
+=== bash tests/test_agents_dir.sh (exit 0)
+  ok   first install succeeds
+  ok   .agents/workflows populated
+  ok   .agents/rules populated
+  ok   Claude commit entrypoint copied exactly
+  ok   Antigravity commit entrypoint copied exactly
+  ok   no singular .agent/ dir created
+  ok   Claude commit agent copied exactly
+  ok   Claude doc agent copied exactly
+  ok   Codex commit agent copied exactly
+  ok   Codex doc agent copied exactly
+  ok   unrelated Codex content preserved
+  ok   obsolete managed agent names removed
+  ok   unrelated custom agents preserved
+  ok   retired openspec commit rule removed
+  ok   retired entropy artifacts removed
+  ok   unrelated ignore kept, retired rule removed, Work Item rule added once
+  ok   records effectively ignored and convention trackable
+  ok   second install succeeds
+  ok   second install has no further retirements and keeps custom content
+  ok   install with linked legacy paths succeeds
+  ok   .claude/agents/git-commit-writer.md keeps its link target
+  ok   .codex/agents keeps its link target
+  ok   .claude/rules/openspec-commits.md keeps its link target
+  ok   .agents/rules/openspec-commits.md keeps its link target
+  ok   .claude/skills keeps its link target
+  ok   openspec/.entropy-state keeps its link target
+  ok   .claude/agents/git-commit-writer.md reports its protection
+  ok   .codex/agents/git-commit-writer.toml reports its protection
+  ok   .codex/agents/doc-updater.toml reports its protection
+  ok   .claude/rules/openspec-commits.md reports its protection
+  ok   .agents/rules/openspec-commits.md reports its protection
+  ok   .claude/skills/entropy-check reports its protection
+  ok   openspec/.entropy-state reports its protection
+  ok   linked agent, rule and entropy content is retained
+  ok   ordinary agent and entropy paths still retire in a mixed install
+  ok   install with referenced retirement targets succeeds
+  ok   .claude/agents/git-commit-writer.md keeps its destination and content
+  ok   .claude/agents/doc-updater.md reports the referring symlink
+  ok   openspec/.entropy-state keeps its destination and content
+  ok   .claude/skills/entropy-check reports the referring symlink
+  ok   .agents/skills/mutation-setup keeps its destination and content
+  ok   .claude/skills/mutation-check reports the referring symlink
+  ok   unrelated retirements still complete
+  ok   install with added mirror link succeeds
+  ok   mirrored rule link and both references survive
+  ok   added mirror link is reported as an entropy dependency
+  ok   install with replaced mirror link succeeds
+  ok   replaced mirror link no longer prevents entropy cleanup
+  ok   plain link install succeeds
+  ok   plain link keeps exact target and content
+  ok   plain link is reported as a mutation dependency
+  ok   trailing-newline link install succeeds
+  ok   trailing-newline link keeps exact target and content
+  ok   trailing-newline link is reported as a mutation dependency
+  ok   readlink error stops cleanup with 0 output bytes
+  ok   readlink error stops cleanup with 5 output bytes
+  ok   agent batch reports and returns the removal failure
+  ok   agent batch still removes a later ordinary path
+  ok   rule batch reports and returns the removal failure
+  ok   rule batch still removes a later ordinary path
+  ok   entropy batch reports and returns the removal failure
+  ok   entropy batch still removes a later ordinary path
+  ok   mutation batch reports and returns the removal failure
+  ok   mutation batch still removes a later ordinary path
+Commit blocked: set repository-local user.name first.
+  git config --local user.name "Your Name"
+  git config --local user.email "you@example.com"
+  ok   linked worktree accepted as repository root
+  ok   linked worktree receives Claude entrypoint
+  ok   linked worktree receives Antigravity entrypoint
+  ok   linked worktree profile hook uses Git hooks path
+  ok   repository subdirectory rejected as install target
+  ok   installer copies Claude repo-pr-agent
+  ok   installer copies Codex repo-pr-agent
+  ok   installer copies Claude repo-issue-agent
+  ok   installer copies Codex repo-issue-agent
+
+PASS
+=== bash tests/test_installed_sync.sh (exit 0)
+  ok   installer runs into a fresh target
+  ok   installer MANAGED_FILES list is readable
+  ok   compared 138 installed files
+  ok   every installed file matches this repository's copy
+  ok   installed executables are executable here too
+
+PASS
+=== bash tests/test_retired_cleanup.sh (exit 0)
+SRC-0 a fresh install has no retired entry and reports no removal
+  ok   no retired entry exists
+  ok   no removal is reported
+SRC-1 modified retired skills and agents are removed
+  ok   install succeeds over modified retired entries
+  ok   modified: .claude/skills/github-issue is removed
+  ok   modified: removal of .claude/skills/github-issue names repo-issue
+  ok   modified: .claude/skills/github-pr is removed
+  ok   modified: removal of .claude/skills/github-pr names repo-pr
+  ok   modified: .claude/skills/change-review is removed
+  ok   modified: removal of .claude/skills/change-review names change-design-review and change-impl-review
+  ok   modified: .agents/skills/github-issue is removed
+  ok   modified: removal of .agents/skills/github-issue names repo-issue
+  ok   modified: .agents/skills/github-pr is removed
+  ok   modified: removal of .agents/skills/github-pr names repo-pr
+  ok   modified: .agents/skills/change-review is removed
+  ok   modified: removal of .agents/skills/change-review names change-design-review and change-impl-review
+  ok   modified: .claude/agents/github-issue-agent.md is removed
+  ok   modified: removal of .claude/agents/github-issue-agent.md names repo-issue
+  ok   modified: .claude/agents/github-pr-agent.md is removed
+  ok   modified: removal of .claude/agents/github-pr-agent.md names repo-pr
+  ok   modified: .codex/agents/github-issue-agent.toml is removed
+  ok   modified: removal of .codex/agents/github-issue-agent.toml names repo-issue
+  ok   modified: .codex/agents/github-pr-agent.toml is removed
+  ok   modified: removal of .codex/agents/github-pr-agent.toml names repo-pr
+  ok   repo-issue is installed beside the removal
+  ok   repo-pr is installed beside the removal
+  ok   change-design-review is installed beside the removal
+  ok   change-impl-review is installed beside the removal
+  ok   a second run reports no removal
+SRC-1 unmodified retired skills from Git history are removed
+  ok   unmodified: .claude/skills/github-issue is removed
+  ok   unmodified: removal of .claude/skills/github-issue names repo-issue
+  ok   unmodified: .claude/skills/github-pr is removed
+  ok   unmodified: removal of .claude/skills/github-pr names repo-pr
+  ok   unmodified: .claude/skills/change-review is removed
+  ok   unmodified: removal of .claude/skills/change-review names change-design-review and change-impl-review
+  ok   unmodified: .agents/skills/github-issue is removed
+  ok   unmodified: removal of .agents/skills/github-issue names repo-issue
+  ok   unmodified: .agents/skills/github-pr is removed
+  ok   unmodified: removal of .agents/skills/github-pr names repo-pr
+  ok   unmodified: .agents/skills/change-review is removed
+  ok   unmodified: removal of .agents/skills/change-review names change-design-review and change-impl-review
+SRC-1 a retired skill linked from the other provider is kept
+  ok   the linked skill and its target are kept
+  ok   the link is reported with its replacement
+  ok   the link's target is reported with its replacement
+  ok   beside a kept link: .claude/skills/github-issue is removed
+  ok   beside a kept link: removal of .claude/skills/github-issue names repo-issue
+SRC-1 a retired skill under a symlinked skills root is kept
+  ok   the skill behind the linked root is kept
+  ok   the linked skills root is reported
+SRC-2 modified handoff guidance is removed
+  ok   modified guidance: .claude/rules/github-handoff.md is removed
+  ok   modified guidance: removal of .claude/rules/github-handoff.md names handoff guidance is retired
+  ok   modified guidance: .agents/rules/github-handoff.md is removed
+  ok   modified guidance: removal of .agents/rules/github-handoff.md names handoff guidance is retired
+  ok   modified guidance: .claude/rules/repo-handoff.md is removed
+  ok   modified guidance: removal of .claude/rules/repo-handoff.md names handoff guidance is retired
+  ok   modified guidance: .agents/rules/repo-handoff.md is removed
+  ok   modified guidance: removal of .agents/rules/repo-handoff.md names handoff guidance is retired
+  ok   modified guidance: docs/github-handoff.md is removed
+  ok   modified guidance: removal of docs/github-handoff.md names handoff guidance is retired
+  ok   modified guidance: docs/diagrams/github-handoff.svg is removed
+  ok   modified guidance: removal of docs/diagrams/github-handoff.svg names handoff guidance is retired
+  ok   modified guidance: docs/repo-handoff.md is removed
+  ok   modified guidance: removal of docs/repo-handoff.md names handoff guidance is retired
+  ok   modified guidance: docs/diagrams/repo-handoff.svg is removed
+  ok   modified guidance: removal of docs/diagrams/repo-handoff.svg names handoff guidance is retired
+  ok   modified guidance: docs/repo-handoff/README.md is removed
+  ok   modified guidance: removal of docs/repo-handoff/README.md names handoff guidance is retired
+  ok   modified guidance: docs/repo-handoff/diagrams/repo-handoff.svg is removed
+  ok   modified guidance: removal of docs/repo-handoff/diagrams/repo-handoff.svg names handoff guidance is retired
+  ok   a file beside the retired guide is kept
+  ok   a second run reports no guidance removal
+SRC-2 a symlinked provider rule is kept
+  ok   beside a linked rule: .claude/rules/repo-handoff.md is removed
+  ok   beside a linked rule: removal of .claude/rules/repo-handoff.md names handoff guidance is retired
+  ok   the linked Antigravity rule and its target are kept
+  ok   the linked rule is reported
+SRC-3 a modified identity script is removed with its emptied parents
+  ok   modified identity script: scripts/github/check-identity.sh is removed
+  ok   modified identity script: removal of scripts/github/check-identity.sh names no longer uses it
+  ok   the emptied scripts/github and scripts are removed
+SRC-3 parents that hold other files are kept
+  ok   the identity script is removed
+  ok   only the emptied scripts/github is removed
+SRC-4 modified acceptance references and commit-scoped helpers are removed
+  ok   modified acceptance reference: .claude/skills/openspec-commit/references/acceptance-cases.md is removed
+  ok   modified acceptance reference: removal of .claude/skills/openspec-commit/references/acceptance-cases.md names tests/acceptance/
+  ok   modified acceptance reference: .claude/skills/git-commit-writer/references/acceptance-cases.md is removed
+  ok   modified acceptance reference: removal of .claude/skills/git-commit-writer/references/acceptance-cases.md names tests/acceptance/
+  ok   modified acceptance reference: .agents/skills/openspec-commit/references/acceptance-cases.md is removed
+  ok   modified acceptance reference: removal of .agents/skills/openspec-commit/references/acceptance-cases.md names tests/acceptance/
+  ok   modified acceptance reference: .agents/skills/git-commit-writer/references/acceptance-cases.md is removed
+  ok   modified acceptance reference: removal of .agents/skills/git-commit-writer/references/acceptance-cases.md names tests/acceptance/
+  ok   modified commit-scoped: .claude/skills/git-commit-writer/scripts/commit-scoped is removed
+  ok   modified commit-scoped: removal of .claude/skills/git-commit-writer/scripts/commit-scoped names native Git
+  ok   modified commit-scoped: .agents/skills/git-commit-writer/scripts/commit-scoped is removed
+  ok   modified commit-scoped: removal of .agents/skills/git-commit-writer/scripts/commit-scoped names native Git
+  ok   a kept acceptance reference is not described as a skill
+  ok   a references directory holding other files is kept
+  ok   an emptied references directory is removed
+SRC-5 acceptance references: scope, repeat runs and symlinks
+  ok   a same-named file in an unlisted skill is untouched
+  ok   a second run removes nothing more
+  ok   a copy beside a symlinked one is removed
+  ok   a symlink is kept
+  ok   a kept symlink is reported
+  ok   a symlink target is untouched
+  ok   installer completes with symlinked ancestors
+  ok   a file behind a symlinked references directory is untouched
+  ok   the symlinked references directory is kept
+  ok   a symlinked references directory is reported
+  ok   a file behind a symlinked skills root is untouched
+  ok   the symlinked skills root is kept
+  ok   a symlinked skills root is reported
+
+PASS
+=== bash tests/test_tdd_enforcement.sh (exit 0)
+  ok   OpenSpec playbook installed exactly
+  ok   OpenSpec playbook refreshed on reinstall
+  ok   Claude receives thin entrypoint
+  ok   Antigravity receives identical thin entrypoint
+  ok   installed AGENTS.md keeps portable pointer
+  ok   installer does not invent .codex/rules
+
+PASS
+=== bash tests/test_mutation_skills.sh (exit 0)
+  ok   node profile installs
+  ok   node uses testland/qa
+  ok   node installs one runner
+  ok   node installs triage once
+  ok   node selects Claude Code
+  ok   node selects Codex
+  ok   node selects Antigravity
+  ok   node installs non-interactively
+  ok   node stays project-local
+  ok   node keeps link mode
+  ok   node runs skills CLI in target
+  ok   python profile installs
+  ok   python uses testland/qa
+  ok   python installs one runner
+  ok   python installs triage once
+  ok   python selects Claude Code
+  ok   python selects Codex
+  ok   python selects Antigravity
+  ok   python installs non-interactively
+  ok   python stays project-local
+  ok   python keeps link mode
+  ok   python runs skills CLI in target
+  ok   multiple profiles install
+  ok   multi-profile installs stryker-mutation once
+  ok   multi-profile installs mutmut-mutation once
+  ok   multi-profile installs triage once
+  ok   common-only install succeeds
+  ok   common-only skips npx
+  ok   playbook propagates as managed doc
+  ok   protocol propagates as managed doc
+  ok   ruby is rejected
+  ok   ruby reports an unknown profile
+  ok   ruby lists supported profiles
+  ok   ruby stops before install
+  ok   jvm is rejected
+  ok   jvm reports an unknown profile
+  ok   jvm lists supported profiles
+  ok   jvm stops before install
+  ok   dotnet is rejected
+  ok   dotnet reports an unknown profile
+  ok   dotnet lists supported profiles
+  ok   dotnet stops before install
+  ok   missing npx fails
+  ok   missing npx prints replay command
+  ok   skills CLI failure propagates
+  ok   skills CLI failure prints replay command
+  ok   .claude removes mutation-setup
+  ok   .claude removes mutation-check
+  ok   .claude preserves user skill
+  ok   .agents removes mutation-setup
+  ok   .agents removes mutation-check
+  ok   .agents preserves user skill
+  ok   mutation install with linked legacy paths succeeds
+  ok   reports ancestor of mutation-setup
+  ok   reports ancestor of mutation-check
+  ok   reports linked mutation-setup
+  ok   mutation links and their contents are retained
+  ok   ordinary mutation-check still retires
+  ok   manual mutation decisions remain readable
+
+PASS
+=== bash tests/test_change_impl_review.sh (exit 0)
+installation
+  ok   change-impl-review reaches both skill directories
+  ok   change-design-review reaches both skill directories
+  ok   a second install refreshes the examples
+  ok   unrelated skills are untouched
+5.2 role prompts that name the earlier change-review skill
+  ok   roles.yaml that calls change-review is reported with change-impl-review and left unchanged
+  ok   roles.yaml calling $change-review is reported and left unchanged
+warning: re-init: ignored --initial-branch=main
+  ok   roles.yaml calling /change-review is reported and left unchanged
+  ok   roles.yaml calling /skill:change-review is reported and left unchanged
+  ok   roles.yaml calling /skill:change-impl-review gives no earlier-name warning
+  ok   roles.yaml calling $change-review-extra gives no earlier-name warning
+  ok   roles.yaml calling /skill:change-reviewer gives no earlier-name warning
+  ok   a shipped earlier review prompt renamed only (line 35) is reported as missing the report directory and {report}
+  ok   a shipped earlier review prompt renamed only (line 75) is reported as missing the report directory and {report}
+  ok   an earlier name only in a comment gives no warning
+  ok   another role's prompt mentioning change-impl-review gives no missing-part warning
+  ok   the missing-part warning says how to convert the example for each tool
+  ok   an unreadable roles.yaml is reported as not checked, the install completes and the file is untouched
+  ok   a named-pipe roles.yaml is not read: one warning, the install completes within 30 s, the pipe stays
+  ok   an earlier review call is still reported when a 1 MiB prompt follows it
+  ok   a review prompt copied from the example gives no warning
+  ok   without roles.yaml there is no warning and the example uses change-impl-review
+
+PASS
+=== bash tests/test_work_items.sh (exit 0)
+2.1 managed delivery
+  ok   first install creates work-items/AGENTS.md byte-identical
+  ok   re-install overwrites a locally edited managed file
+  ok   managed docs still delivered
+  ok   seed docs still delivered
+  ok   existing AGENTS.md untouched
+  ok   existing CLAUDE.md untouched
+  ok   existing record content untouched
+  ok   no file added or removed inside WI-*/
+2.2 versioned ignore rule merge
+  ok   rule appended once to an existing .gitignore
+  ok   pre-existing lines preserved in order
+  ok   exactly one rule line after two runs
+  ok   existing versioned equivalent rule is not duplicated
+  ok   missing .gitignore is created with the rule
+2.3 effect verification and reporting
+  ok   untracked record resolves as ignored
+  ok   convention file stays trackable
+  ok   git add -A stages no record
+  ok   parent-level rule reported
+  ok   parent-level case does not claim protection
+  ok   negation reported with path and responsible rule
+  ok   negation case appends no duplicate rule
+  ok   tracked record reported
+  ok   installer leaves the Git index unmodified
+2.4 non-versioned exclusion
+  ok   info/exclude effect still gets the versioned rule
+  ok   repository-local exclude file not edited
+  ok   personal excludesFile effect still gets the versioned rule
+  ok   personal Git configuration not changed
+  ok   versioned rule alone supplies the effect
+  ok   versioned rule alone keeps records out of staging
+3.1 activation entry
+  ok   rules entry reaches .claude/rules and the .agents/rules mirror
+3.2 protocol pointer
+  ok   every protocol reference ships into the target
+3.3 target CLAUDE.md untouched
+  ok   install leaves a target CLAUDE.md byte-identical
+3.4 activation chain check
+  ok   complete chain is confirmed
+  ok   broken first link reported
+  ok   report names the examined file
+  ok   report states the pointer section to add
+  ok   project AGENTS.md left byte-identical
+  ok   broken chain is not reported as confirmed
+  ok   provider rules installed yet chain still reported broken
+  ok   override file is the one examined
+  ok   override case reported broken
+  ok   no project-owned instruction file modified
+  ok   undeterminable root instruction reported unverified
+2.6 real record paths and equivalent rules
+  ok   per-record exception reported with the concrete path
+  ok   per-record exception does not claim protection
+  ok   report names the rule source and line
+  ok   user exception is not rewritten
+  ok   staging of the exempt record is a reported gap, not a silent pass
+  ok   per-file exception reported (top-level file)
+  ok   per-file exception reported (nested file)
+  ok   per-file exception does not claim protection
+  ok   report names the file-specific rule that wins
+  ok   per-file exception is not rewritten
+  ok   subtree-equivalent versioned rule is not duplicated
+  ok   subtree-equivalent rule counts as protection in effect
+harness hygiene
+  ok   targets are created under the single cleanup root
+
+PASS

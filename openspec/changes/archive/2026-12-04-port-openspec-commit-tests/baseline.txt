@@ -1,0 +1,108 @@
+=== bash tests/test_openspec_commit.sh (exit 0)
+
+installation (5.1)
+  ok   skill and references reach both skill roots after reinstall
+  ok   third-party skill and Work Item survive
+  ok   personal flow doc is not installed
+
+PASS
+=== bash tests/test_archive_change.sh (exit 0)
+PASS delta specs are synced
+PASS result matches a direct openspec archive
+PASS no delta specs
+PASS delta already synced
+PASS incomplete tasks stop
+PASS incomplete tasks leave the tree untouched
+PASS validation failure stops
+PASS conflicting delta stops
+PASS conflicting delta leaves the tree untouched
+PASS missing argument
+PASS extra argument
+PASS
+=== bash tests/test_select_change.sh (exit 0)
+PASS outside Git
+PASS extra arguments
+PASS no changes directory
+PASS explicit active change
+PASS mixed candidates sorted
+PASS unknown name with candidates
+PASS archive dated name refused
+PASS archive directory refused
+PASS only registered change
+PASS only unregistered change
+PASS unstaged path
+PASS staged path
+PASS untracked nested path
+PASS ignored content
+PASS mtime-only change
+PASS matching finish worktree is clean
+PASS unresolvable project directory stops
+PASS different linked worktree cannot hide untracked content
+PASS matching finish worktree detects untracked content
+PASS different linked worktree cannot hide unstaged content
+PASS matching finish worktree detects unstaged content
+PASS different linked worktree cannot hide staged content
+PASS matching finish worktree detects staged content
+PASS archived leftovers are not resumed
+PASS cached clean filtered file is accepted
+PASS filtered mtime-only change stops without running clean filter
+PASS same-size filtered content change stops without running clean filter
+PASS untracked submodule content is still dirty
+PASS submodule filter cannot run during status
+PASS empty-name clean filter in root stops verification
+PASS empty-name process filter in root stops verification
+PASS empty-name clean filter in submodule stops verification
+PASS empty-name process filter in submodule stops verification
+PASS same-size LFS content change stops without writing objects
+PASS partial clone stops when index attributes are missing
+PASS partial clone never treats missing attributes as clean
+PASS partial clone stops when its configured attributes tree lacks a blob
+PASS partial clone stops when attributes specified in the environment are missing
+PASS partial clone continues when its required attributes are local
+PASS locally available attributes subtree is accepted
+=== bash tests/test_doc_range_resolver.sh (exit 0)
+✓ scope is required
+✓ two scopes conflict
+✓ repeated scope conflicts
+✓ base is branch-only
+✓ missing flag value
+✓ exact, non-contiguous change scope and raw paths
+✓ missing change
+✓ invalid change name
+✓ newline path fails atomically
+✓ local branch wins and main is the default
+✓ remote-tracking branch
+✓ equal remote-tracking tips agree
+✓ different remote-tracking tips
+✓ branch is missing
+✓ remote name with a slash
+✓ remote namespace is not part of the branch name
+✓ a slash-named remote can disagree with another remote
+✓ a similarly qualified tag is not a branch
+✓ base is missing
+✓ branch has no own commits
+✓ branch merged into main
+✓ specified base uses release merge even on main
+✓ multiple landing merges
+✓ new commits since an earlier merge
+✓ topic tip reachable on another branch
+✓ new topic tip unreachable on base
+✓ unreachable tip takes precedence over multiple merge bases
+✓ criss-cross merge bases after an earlier landing
+✓ branch and base have no shared ancestor
+✓ fast-forward has no landing merge
+✓ merge inside branch scope excludes its own paths
+✓ unmerged branch with explicit base
+✓ explicit range
+✓ missing range start
+✓ missing range end
+✓ backward range
+✓ triple-dot is not a range
+✓ equal ends
+✓ range end outside checkout
+✓ merge-only range
+✓ only touched paths can be dirty and staged changes survive worktree cancellation
+✓ resolver leaves worktree, index, refs and config unchanged
+✓ outside a Git repository
+✓ modified filtered file is still dirty
+✓ configured clean filter was not executed
