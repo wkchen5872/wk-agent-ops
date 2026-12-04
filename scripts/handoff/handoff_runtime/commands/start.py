@@ -12,7 +12,9 @@ import sys
 import tempfile
 from typing import List
 
-from .. import HandoffError, change_from_arg, checks, cp, git, kvfile, launch, proc
+from agent_runtime import AgentError, git, proc
+
+from .. import HandoffError, change_from_arg, checks, cp, kvfile, launch, worktree
 from ..harness import HARNESSES, OVERRIDE_FORMAT, Harness, parse_override, shared_worktree_error
 from ..hosts import HOSTS, herdr
 from ..hosts.delivery import Status
@@ -92,13 +94,10 @@ def _reviewer_native(roles: KV, reviewer: str) -> str:
 
 def _branch_in_use(main: str, branch: str) -> str:
     """The worktrees that have branch checked out, one per line."""
-    out, wt = [], ""
-    for line in proc.run(["git", "-C", main, "worktree", "list", "--porcelain"]).stdout.split("\n"):
-        if line.startswith("worktree "):
-            wt = line[9:]
-        if line == "branch refs/heads/" + branch:
-            out.append(wt)
-    return "\n".join(out)
+    try:
+        return "\n".join(git.branch_worktrees(main, branch))
+    except AgentError as e:
+        raise HandoffError(str(e))
 
 
 def _resume(change: str, loop_dir: str) -> int:
@@ -134,7 +133,7 @@ def _create_worktree(main: str, change: str, mode: str) -> str:
     wt = "%s/%s-%s" % (os.path.dirname(main), os.path.basename(main), change)
     if os.path.exists(wt):
         raise HandoffError(wt + " already exists")
-    r = proc.run(["git", "-C", main, "worktree", "add", "-q", wt, branch])
+    r = git.worktree_add(main, wt, branch)
     sys.stdout.write(r.stdout)
     sys.stdout.flush()
     sys.stderr.write(r.stderr)
@@ -144,7 +143,7 @@ def _create_worktree(main: str, change: str, mode: str) -> str:
 
 
 def _start(change: str, mode: str, main: str, scratch: str, tfile: str, finish_ov: str, reviewer: str) -> int:
-    d = git.find_any_loop(change, main)
+    d = worktree.find_any_loop(change, main)
     if d is not None and kvfile.load(d + "/loop.yaml").value("phase") == "design":
         raise HandoffError("the design loop of %s is not cleaned up (%s); run handoff-cleanup %s first" % (change, d, change))
     if not checks.preflight_or_refuse("handoff-start", tfile, ["implement", "review", "finish"]):
@@ -169,7 +168,7 @@ def _start(change: str, mode: str, main: str, scratch: str, tfile: str, finish_o
     if why:
         raise HandoffError(why)
 
-    d = git.find_loop_dir(change, main)
+    d = worktree.find_loop_dir(change, main)
     if d is not None and _pending(d):
         return _resume(change, d)
 

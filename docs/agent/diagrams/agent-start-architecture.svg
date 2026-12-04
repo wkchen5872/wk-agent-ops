@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1090" viewBox="0 0 1400 1090" role="img" aria-labelledby="title desc">
+<title id="title">agent-start 架構：共用套件與 handoff 的關係</title>
+<desc id="desc">兩個進入點。左邊是使用者手動執行 agent-start，進入新增的共用套件 scripts/agent/agent_runtime。套件內分兩組：目前只有 agent-start 使用的 start.py、branch.py、settings.py 與 hosts（判斷目前的 session host，並請 herdr-app、herdr 或 xirp 開一個 agent）；以及 handoff 也使用的 agents.py、git.py、proc.py。右邊是既有的 handoff 指令，進入 scripts/handoff/handoff_runtime，內含 commands 與 route.py、launch.py、hosts（下一個 change 改用共用的 hosts）、harness.py 與 pi.py、model.py 與 kvfile.py。handoff_runtime 單向依賴共用套件的 agents、git、proc，反向不依賴。下方是外部 CLI：共用套件呼叫 git 與四種 agent CLI（claude、codex、pi、agy）；共用套件的 hosts 與 handoff 的 hosts 各自呼叫 herdr-app、herdr、xirp；hc 只有 handoff 使用。最下方列出安裝後的本機檔案與圖例。</desc>
+<defs>
+<marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0 0 L14 7 L0 14 Z" fill="#647a94"/></marker>
+<marker id="arrow-green" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0 0 L14 7 L0 14 Z" fill="#1f7a4d"/></marker>
+</defs>
+<rect width="1400" height="1090" fill="#f5f7fb"/>
+<g font-family="PingFang TC, Noto Sans CJK TC, sans-serif">
+<text x="40" y="70" font-size="34" fill="#19344c" font-weight="700">agent-start 架構：共用套件與 handoff 的關係</text>
+<text x="40" y="108" font-size="19" fill="#42556d">Git 與 agent 的啟動搬到共用套件。handoff 只負責多個 agent 之間的任務派送。</text>
+
+<!-- Row A: entries -->
+<rect x="40" y="150" width="610" height="120" rx="14" fill="#ffffff" stroke="#1f7a4d" stroke-width="2"/>
+<text x="60" y="184" font-size="20" fill="#19344c" font-weight="700">進入點 1：你手動開一個 agent（新增）</text>
+<text x="60" y="216" font-size="15" fill="#19344c" font-family="SF Mono, Menlo, monospace">agent-start [branch] --agent A [--worktree[=DIR]]</text>
+<text x="60" y="246" font-size="15" fill="#5f7186">在 terminal 輸入，或在 agent 內用 ! 執行</text>
+
+<rect x="750" y="150" width="610" height="120" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
+<text x="770" y="184" font-size="20" fill="#19344c" font-weight="700">進入點 2：handoff 迴圈（既有）</text>
+<text x="770" y="216" font-size="15" fill="#19344c" font-family="SF Mono, Menlo, monospace">handoff-start / -role / -finish / -cleanup / -route</text>
+<text x="770" y="246" font-size="15" fill="#5f7186">實作、審查、收尾三個角色自動接力</text>
+
+<line x1="345" y1="270" x2="345" y2="308" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)"/>
+<line x1="1055" y1="270" x2="1055" y2="308" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+<!-- Row B left: shared package -->
+<rect x="40" y="310" width="610" height="390" rx="14" fill="#ffffff" stroke="#1f7a4d" stroke-width="2"/>
+<text x="60" y="344" font-size="20" fill="#19344c" font-weight="700">共用套件（新增）</text>
+<text x="60" y="370" font-size="15" fill="#19344c" font-family="SF Mono, Menlo, monospace">scripts/agent/agent_runtime/</text>
+
+<text x="60" y="402" font-size="15" fill="#42556d" font-weight="600">目前只有 agent-start 使用</text>
+<rect x="60" y="412" width="280" height="56" rx="8" fill="#f2f7f4" stroke="#b9d6c6" stroke-width="1.5"/>
+<text x="74" y="435" font-size="15" fill="#19344c" font-weight="700" font-family="SF Mono, Menlo, monospace">start.py</text>
+<text x="74" y="457" font-size="14" fill="#42556d">檢查 → 準備 worktree → 啟動</text>
+<rect x="350" y="412" width="280" height="56" rx="8" fill="#f2f7f4" stroke="#b9d6c6" stroke-width="1.5"/>
+<text x="364" y="435" font-size="15" fill="#19344c" font-weight="700" font-family="SF Mono, Menlo, monospace">branch.py</text>
+<text x="364" y="457" font-size="14" fill="#42556d">解析 branch、算 worktree 路徑</text>
+<rect x="60" y="478" width="280" height="56" rx="8" fill="#f2f7f4" stroke="#b9d6c6" stroke-width="1.5"/>
+<text x="74" y="501" font-size="15" fill="#19344c" font-weight="700" font-family="SF Mono, Menlo, monospace">settings.py</text>
+<text x="74" y="523" font-size="14" fill="#42556d">命令列 › 設定檔 › 內建預設</text>
+<rect x="350" y="478" width="280" height="56" rx="8" fill="#f2f7f4" stroke="#b9d6c6" stroke-width="1.5"/>
+<text x="364" y="501" font-size="15" fill="#19344c" font-weight="700" font-family="SF Mono, Menlo, monospace">hosts/</text>
+<text x="364" y="523" font-size="14" fill="#42556d">判斷目前的 host，請它開 agent</text>
+
+<text x="60" y="570" font-size="15" fill="#42556d" font-weight="600">handoff 也使用（從 handoff 搬入）</text>
+<rect x="60" y="580" width="183" height="100" rx="8" fill="#e8f3ec" stroke="#1f7a4d" stroke-width="1.5"/>
+<text x="74" y="606" font-size="15" fill="#19344c" font-weight="700" font-family="SF Mono, Menlo, monospace">agents.py</text>
+<text x="74" y="632" font-size="13" fill="#42556d">四種 agent 的指令列</text>
+<text x="74" y="652" font-size="13" fill="#42556d">與內建預設 model</text>
+<rect x="253" y="580" width="183" height="100" rx="8" fill="#e8f3ec" stroke="#1f7a4d" stroke-width="1.5"/>
+<text x="267" y="606" font-size="15" fill="#19344c" font-weight="700" font-family="SF Mono, Menlo, monospace">git.py</text>
+<text x="267" y="632" font-size="13" fill="#42556d">Git 查詢、switch、</text>
+<text x="267" y="652" font-size="13" fill="#42556d">worktree add</text>
+<rect x="446" y="580" width="184" height="100" rx="8" fill="#e8f3ec" stroke="#1f7a4d" stroke-width="1.5"/>
+<text x="460" y="606" font-size="15" fill="#19344c" font-weight="700" font-family="SF Mono, Menlo, monospace">proc.py</text>
+<text x="460" y="632" font-size="13" fill="#42556d">執行外部 CLI 的</text>
+<text x="460" y="652" font-size="13" fill="#42556d">唯一出口</text>
+
+<!-- Row B right: handoff runtime -->
+<rect x="750" y="310" width="610" height="390" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
+<text x="770" y="344" font-size="20" fill="#19344c" font-weight="700">handoff runtime（既有，行為不變）</text>
+<text x="770" y="370" font-size="15" fill="#19344c" font-family="SF Mono, Menlo, monospace">scripts/handoff/handoff_runtime/</text>
+
+<rect x="770" y="390" width="570" height="50" rx="8" fill="#f7f9fc" stroke="#cdd8e4" stroke-width="1.5"/>
+<text x="784" y="421" font-size="15" fill="#19344c" font-weight="700" font-family="SF Mono, Menlo, monospace">commands/ · route.py</text>
+<text x="1000" y="421" font-size="14" fill="#42556d">各指令；讀交件單決定下一棒</text>
+<rect x="770" y="450" width="570" height="50" rx="8" fill="#f7f9fc" stroke="#cdd8e4" stroke-width="1.5"/>
+<text x="784" y="481" font-size="15" fill="#19344c" font-weight="700" font-family="SF Mono, Menlo, monospace">launch.py</text>
+<text x="1000" y="481" font-size="14" fill="#42556d">依角色範本開 session、傳訊息</text>
+<rect x="770" y="510" width="570" height="50" rx="8" fill="#f7f9fc" stroke="#cdd8e4" stroke-width="1.5"/>
+<text x="784" y="541" font-size="15" fill="#19344c" font-weight="700" font-family="SF Mono, Menlo, monospace">hosts/</text>
+<text x="1000" y="541" font-size="14" fill="#42556d">開 session、傳訊息（下個 change 改用共用 hosts）</text>
+<rect x="770" y="570" width="570" height="50" rx="8" fill="#f7f9fc" stroke="#cdd8e4" stroke-width="1.5"/>
+<text x="784" y="601" font-size="15" fill="#19344c" font-weight="700" font-family="SF Mono, Menlo, monospace">harness.py · pi.py</text>
+<text x="1000" y="601" font-size="14" fill="#42556d">迴圈用的檢查；指令列轉呼叫 agents.py</text>
+<rect x="770" y="630" width="570" height="50" rx="8" fill="#f7f9fc" stroke="#cdd8e4" stroke-width="1.5"/>
+<text x="784" y="661" font-size="15" fill="#19344c" font-weight="700" font-family="SF Mono, Menlo, monospace">model.py · kvfile.py</text>
+<text x="1000" y="661" font-size="14" fill="#42556d">roles.yaml、loop.yaml、交件單</text>
+
+<!-- dependency arrow -->
+<line x1="750" y1="630" x2="653" y2="630" stroke="#1f7a4d" stroke-width="3" marker-end="url(#arrow-green)"/>
+<text x="700" y="616" font-size="15" fill="#1f7a4d" font-weight="700" text-anchor="middle">單向依賴</text>
+
+<!-- Row C: external CLIs -->
+<text x="40" y="875" font-size="15" fill="#42556d" font-weight="600">以上是外部 CLI，都經過 proc.py 執行。</text>
+<line x1="150" y1="700" x2="150" y2="768" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)"/>
+<line x1="440" y1="700" x2="440" y2="768" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)"/>
+<line x1="590" y1="700" x2="740" y2="768" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)"/>
+<line x1="900" y1="700" x2="900" y2="768" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)"/>
+<line x1="1240" y1="700" x2="1240" y2="768" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+<rect x="40" y="770" width="220" height="80" rx="12" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
+<text x="150" y="803" font-size="18" fill="#19344c" font-weight="700" text-anchor="middle" font-family="SF Mono, Menlo, monospace">git</text>
+<text x="150" y="830" font-size="14" fill="#5f7186" text-anchor="middle">branch 與 worktree</text>
+<rect x="280" y="770" width="330" height="80" rx="12" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
+<text x="445" y="803" font-size="18" fill="#19344c" font-weight="700" text-anchor="middle" font-family="SF Mono, Menlo, monospace">claude · codex · pi · agy</text>
+<text x="445" y="830" font-size="14" fill="#5f7186" text-anchor="middle">agent CLI，帶明確的 model 與 effort</text>
+<rect x="630" y="770" width="470" height="80" rx="12" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
+<text x="865" y="803" font-size="18" fill="#19344c" font-weight="700" text-anchor="middle" font-family="SF Mono, Menlo, monospace">herdr-app · herdr · xirp</text>
+<text x="865" y="830" font-size="14" fill="#5f7186" text-anchor="middle">session host：兩邊各自呼叫（下個 change 合併）</text>
+<rect x="1120" y="770" width="240" height="80" rx="12" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
+<text x="1240" y="803" font-size="18" fill="#19344c" font-weight="700" text-anchor="middle" font-family="SF Mono, Menlo, monospace">hc</text>
+<text x="1240" y="830" font-size="14" fill="#5f7186" text-anchor="middle">只有 handoff 使用</text>
+
+<!-- Row D: files and legend -->
+<rect x="40" y="890" width="800" height="160" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
+<text x="60" y="924" font-size="18" fill="#19344c" font-weight="700">安裝後的本機檔案</text>
+<text x="60" y="956" font-size="14" fill="#19344c" font-family="SF Mono, Menlo, monospace">~/.local/bin/agent-start</text>
+<text x="470" y="956" font-size="14" fill="#5f7186">入口（Python 3.9 以上）</text>
+<text x="60" y="986" font-size="14" fill="#19344c" font-family="SF Mono, Menlo, monospace">~/.config/wk-workflow/agent/agent_runtime/</text>
+<text x="470" y="986" font-size="14" fill="#5f7186">共用套件，handoff 入口也載入它</text>
+<text x="60" y="1016" font-size="14" fill="#19344c" font-family="SF Mono, Menlo, monospace">~/.config/wk-workflow/agent-start.json</text>
+<text x="470" y="1016" font-size="14" fill="#5f7186">選用：預設 model、effort</text>
+
+<rect x="880" y="890" width="480" height="160" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
+<text x="900" y="924" font-size="18" fill="#19344c" font-weight="700">圖例</text>
+<rect x="900" y="942" width="34" height="20" rx="4" fill="#ffffff" stroke="#1f7a4d" stroke-width="2"/>
+<text x="946" y="958" font-size="14" fill="#42556d">綠框：本次新增</text>
+<rect x="900" y="974" width="34" height="20" rx="4" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
+<text x="946" y="990" font-size="14" fill="#42556d">灰框：既有</text>
+<line x1="900" y1="1018" x2="934" y2="1018" stroke="#1f7a4d" stroke-width="3" marker-end="url(#arrow-green)"/>
+<text x="946" y="1023" font-size="14" fill="#42556d">綠箭頭：套件依賴方向（handoff 依賴共用套件）</text>
+<line x1="1130" y1="952" x2="1164" y2="952" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text x="1176" y="957" font-size="14" fill="#42556d">灰箭頭：呼叫</text>
+</g>
+</svg>

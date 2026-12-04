@@ -183,7 +183,7 @@ Background and the measurements behind this rule: Issue #25.
 
 ## 8. Python
 
-These rules apply to `scripts/handoff/handoff_runtime/`, `scripts/notify/notify_runtime/`, and their tests.
+These rules apply to `scripts/agent/agent_runtime/`, `scripts/handoff/handoff_runtime/`, `scripts/notify/notify_runtime/`, and their tests.
 
 - **Python 3.9 or later.** 3.9.6 is the `python3` that macOS Command Line Tools ships. Use only what 3.9 has:
   start each file that has type annotations with `from __future__ import annotations`; `dataclasses`, `enum`, `typing.Protocol`,
@@ -200,8 +200,12 @@ These rules apply to `scripts/handoff/handoff_runtime/`, `scripts/notify/notify_
   disables bytecode writes, and accepts `python3 .../setup.py` directly.
 - **Use the package's error type.** Notify uses `NotifyError` with messages handled at `setup.py`'s CLI boundary.
   Handoff's `cli.main` prints `HandoffError` messages as `handoff-<cmd>: <message>` on stderr and exits 1. Messages ported from bash keep their exact text.
+  `agent-start` prints `AgentError` messages as `agent-start: <message>` on stderr and exits 1.
 - **External CLIs only through `proc.run`.** Tests replace a CLI with a fake on `PATH`; no other injection.
 - **Dependencies point down only:** `cli` → `commands/` → `route`, `worktree`, `checks`, `prompts`, `hosts/`,
   `harness`/`pi` → `model` → `kvfile`, with `proc`, `git` and `notify` at the bottom. `model`, `kvfile`, `route`
   and `prompts` import no `proc`, `git` or host; hosts and harnesses import no `commands`. Notify's CLI calls
   menu, host, deployment, and Telegram modules, which use config, JSON file handling, or `proc` below them.
+- **The shared agent package sits below handoff.** `handoff_runtime` imports `agent_runtime` (`proc`, `git`, `agents`);
+  `agent_runtime` never imports `handoff_runtime`. Inside it: `start` → `hosts/`, `settings`, `branch` → `agents`, `git`
+  → `proc`. `agents`, `branch` and `hosts.detect` run no CLI.

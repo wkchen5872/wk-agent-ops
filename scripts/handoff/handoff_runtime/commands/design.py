@@ -6,7 +6,9 @@ import os
 import sys
 from dataclasses import dataclass
 
-from .. import HandoffError, checks, git, kvfile, proc
+from agent_runtime import git, proc
+
+from .. import HandoffError, checks, kvfile, worktree
 from ..harness import HARNESSES
 from ..hosts import HOSTS, herdr
 from ..kvfile import KV
@@ -53,7 +55,7 @@ def author() -> Author:
 
 def _refuse_existing(change: str, wt: str) -> None:
     """Any loop of the change, in any worktree, refuses a new design loop (design D5)."""
-    d = git.find_any_loop(change, wt)
+    d = worktree.find_any_loop(change, wt)
     if d is None:
         return
     if Loop.from_kv(kvfile.load(d + "/loop.yaml")).phase == "design":

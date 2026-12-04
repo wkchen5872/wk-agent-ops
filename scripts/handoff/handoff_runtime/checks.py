@@ -11,7 +11,9 @@ import shutil
 import sys
 from typing import Dict, List, Optional, Tuple
 
-from . import HandoffError, git, harness, kvfile, proc
+from agent_runtime import git, proc
+
+from . import HandoffError, harness, kvfile
 from .notify import notifier
 from .hosts import HOSTS, herdr
 from .model import RoleTemplate, check_line, role_of

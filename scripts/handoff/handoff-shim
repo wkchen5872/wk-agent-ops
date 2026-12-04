@@ -26,7 +26,13 @@ def run(cmd, args):
     here = os.path.dirname(os.path.abspath(sys.argv[0]))
     if not os.path.isdir(os.path.join(here, "handoff_runtime")):
         here = os.path.expanduser("~/.config/wk-workflow/handoff")
-    sys.path.insert(0, here)
+    # The shared agent package sits beside the handoff one: scripts/agent in the repo, ~/.config/wk-workflow/agent installed.
+    agent = os.path.join(os.path.dirname(here), "agent")
+    if not os.path.isdir(os.path.join(agent, "agent_runtime")):
+        print("handoff-%s: %s/agent_runtime is missing; rerun bash scripts/handoff/install.sh" % (cmd, agent),
+              file=sys.stderr)
+        return 1
+    sys.path[:0] = [here, agent]
     from handoff_runtime.cli import main
 
     return main([cmd] + args)

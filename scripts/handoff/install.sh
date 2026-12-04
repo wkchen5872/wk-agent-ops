@@ -3,6 +3,7 @@
 #   ~/.local/bin/handoff-start, handoff-finish, handoff-cleanup, handoff-role, handoff-doctor
 #   ~/.config/wk-workflow/handoff/handoff-route, handoff-pi-trust and handoff_runtime/ (the Python runtime)
 #   ~/.pi/agent/extensions/wk-handoff.ts (the Pi trigger)
+#   the shared agent package, through scripts/agent/install.sh
 # and register handoff-route as a Stop hook for Claude Code, Codex and Antigravity. Idempotent.
 set -euo pipefail
 
@@ -62,6 +63,7 @@ replace_old_stop_hook() {
   trap - EXIT
 }
 
+bash "$REPO/scripts/agent/install.sh"
 mkdir -p "$BIN_DIR" "$HOME_DIR"
 # Design D12, in this order: the Python runtime, the entries, then the bash runtime's leftovers. A rerun
 # converges to a fresh install: handoff_runtime/ is replaced whole, so truncated or stale files do not survive.

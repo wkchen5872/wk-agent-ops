@@ -6,7 +6,9 @@ import re
 import sys
 from typing import List
 
-from .. import HandoffError, change_from_arg, checks, git, kvfile
+from agent_runtime import git
+
+from .. import HandoffError, change_from_arg, checks, kvfile, worktree
 
 HELP = """Check that this machine can run an agent handoff loop, before any session opens.
 Usage: handoff-doctor [branch]
@@ -35,7 +37,7 @@ def main(args: List[str]) -> int:
     change = change_from_arg(args[0])
     if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", change):
         raise HandoffError("change must be a kebab-case id")
-    d = git.find_loop_dir(change)
+    d = worktree.find_loop_dir(change)
     if d is None:
         raise HandoffError("no loop for '%s' in this repository's worktrees" % change)
     if kvfile.load(d + "/loop.yaml").value("phase") == "design":

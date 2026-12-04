@@ -14,7 +14,9 @@ import sys
 import tempfile
 from typing import List, Optional, Tuple
 
-from .. import HandoffError, change_from_arg, checks, cp, git, harness, kvfile, os_error_text, worktree
+from agent_runtime import git
+
+from .. import HandoffError, change_from_arg, checks, cp, harness, kvfile, os_error_text, worktree
 from ..hosts import HOSTS
 from ..model import Loop, Role, RoleTemplate, legacy_delivery_check
 from ..notify import log, notify
@@ -303,7 +305,7 @@ def main(args: List[str]) -> int:
         raise HandoffError(USAGE)
     if override and harness.parse_override(override) is None:
         raise HandoffError("override must be %s, got '%s'" % (harness.OVERRIDE_FORMAT, override))
-    d = git.find_loop_dir(change)
+    d = worktree.find_loop_dir(change)
     if d is None:
         raise HandoffError("no loop for '%s' in this repository's worktrees" % change)
     if kvfile.load(d + "/loop.yaml").value("phase") == "design":

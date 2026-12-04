@@ -14,7 +14,9 @@ import re
 import sys
 from typing import Callable, List, Optional, Tuple
 
-from .. import HandoffError, change_from_arg, checks, cp, git, harness, kvfile, launch, model, os_error_text, proc, worktree
+from agent_runtime import git, proc
+
+from .. import HandoffError, change_from_arg, checks, cp, harness, kvfile, launch, model, os_error_text, worktree
 from ..hosts.delivery import Status, guard
 from ..model import Loop, Role
 from ..prompts import HANDOFF_WRITE_REL
@@ -345,7 +347,7 @@ def main(args: List[str]) -> int:
     change = change_from_arg(first)
     if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", change):
         raise HandoffError("change must be a kebab-case id")
-    d = git.find_loop_dir(change)
+    d = worktree.find_loop_dir(change)
     if d is None:
         raise HandoffError("no loop for '%s' in this repository's worktrees" % change)
     if kvfile.load(d + "/loop.yaml").value("phase") == "design":

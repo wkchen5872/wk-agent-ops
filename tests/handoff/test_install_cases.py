@@ -49,6 +49,7 @@ class InstallCases(unittest.TestCase):
         else:
             shutil.copy(entry("route").with_name("handoff-shim"), runtime / "handoff-route")
             shutil.copytree(entry("route").with_name("handoff_runtime"), runtime / "handoff_runtime")
+            shutil.copytree(ROOT / "scripts/agent/agent_runtime", home / ".config/wk-workflow/agent/agent_runtime")
             if route is not None:
                 (runtime / "handoff-route").write_text(route)
         return home
@@ -283,9 +284,10 @@ fi"""
         self.box.run(["bash", entry("route").with_name("install.sh")], env={"HOME": home}, stderr=subprocess.STDOUT)
         out = self.install(target, home)
         self.expect(out, absent=("handoff runtime", "loop is in progress"))
-        code = ('import sys; sys.path.insert(0, sys.argv[1]); from handoff_runtime import prompts; '
+        code = ('import sys; sys.path[:0] = [sys.argv[1], sys.argv[2]]; from handoff_runtime import prompts; '
                 'print(prompts.render("p {author}", "c", "h", "1", "r", "codex", "gpt-6.1-sol"))')
-        rendered = self.box.run(["python3", "-I", "-B", "-c", code, home / RUNTIME], stderr=subprocess.DEVNULL).stdout
+        rendered = self.box.run(["python3", "-I", "-B", "-c", code, home / RUNTIME, home / ".config/wk-workflow/agent"],
+                                stderr=subprocess.DEVNULL).stdout
         self.assertTrue(grep(rendered, "啟動時的工具是 Codex、範本 model 是 gpt-6.1-sol", fixed=True)
                         and not grep(rendered, "handoff-author"), rendered)
         for role in ("repo-pr-agent", "repo-issue-agent"):

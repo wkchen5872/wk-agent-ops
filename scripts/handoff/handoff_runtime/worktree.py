@@ -8,7 +8,9 @@ import sys
 from dataclasses import dataclass
 from typing import Callable, List, Optional
 
-from . import kvfile, proc
+from agent_runtime import proc
+
+from . import kvfile
 from .model import Loop, Role
 
 ROLE_WORKTREES = ("implementer.worktree", "reviewer.worktree", "finish.worktree")
@@ -35,6 +37,30 @@ def loop_set(d: str, key: str, value: str) -> bool:
         except OSError:
             ok = False
     return ok
+
+
+def find_loop_dir(change: str, d: Optional[str] = None) -> Optional[str]:
+    """The implementer's change directory of <change>'s loop, found from any worktree of the repository."""
+    out = proc.run(["git", "-C", d or os.getcwd(), "worktree", "list", "--porcelain"]).stdout
+    for line in out.split("\n"):
+        if not line.startswith("worktree "):
+            continue
+        rel = "/.agent-handoff/" + change + "/loop.yaml"
+        if not os.path.isfile(line[9:] + rel):
+            continue
+        impl = kvfile.load(line[9:] + rel).value("implementer.worktree")
+        if impl and os.path.isfile(impl + rel):
+            return impl + "/.agent-handoff/" + change
+    return None
+
+
+def find_any_loop(change: str, d: Optional[str] = None) -> Optional[str]:
+    """The first change directory of <change> holding a loop.yaml, in any worktree of the repository."""
+    out = proc.run(["git", "-C", d or os.getcwd(), "worktree", "list", "--porcelain"]).stdout
+    for line in out.split("\n"):
+        if line.startswith("worktree ") and os.path.isfile(line[9:] + "/.agent-handoff/" + change + "/loop.yaml"):
+            return line[9:] + "/.agent-handoff/" + change
+    return None
 
 
 def has_finish_record(d: str) -> bool:

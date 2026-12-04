@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import sys
 
-from . import HandoffError, git, kvfile
+from agent_runtime import git
+
+from . import HandoffError, kvfile
 from .harness import HARNESSES, Harness
 from .hosts import HOSTS
 from .hosts.delivery import Delivery, Status

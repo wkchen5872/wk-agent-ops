@@ -10,7 +10,9 @@ import sys
 import time
 from typing import Dict, List, Optional, Tuple
 
-from .. import HandoffError, git, kvfile, proc
+from agent_runtime import git, proc
+
+from .. import HandoffError, kvfile
 from ..harness import Harness, argv
 from ..jsonvalues import alt_empty, items, json_values, raw, raw_field
 from ..kvfile import KV

@@ -1,0 +1,22 @@
+#!/usr/bin/env python3
+"""agent-start: open one coding agent with an explicit model and effort, on a branch and in a worktree.
+
+Runs from the repository (scripts/agent) or installed in ~/.local/bin with the package in ~/.config/wk-workflow/agent.
+"""
+import os
+import sys
+
+sys.dont_write_bytecode = True
+
+if __name__ == "__main__":
+    if sys.version_info < (3, 9):
+        print("agent-start: Python 3.9 or later is required as python3 (found python3 %d.%d.%d)" % sys.version_info[:3],
+              file=sys.stderr)
+        sys.exit(1)
+    here = os.path.dirname(os.path.abspath(sys.argv[0]))
+    if not os.path.isdir(os.path.join(here, "agent_runtime")):
+        here = os.path.expanduser("~/.config/wk-workflow/agent")
+    sys.path.insert(0, here)
+    from agent_runtime.start import main
+
+    sys.exit(main(sys.argv[1:]))

@@ -6,7 +6,8 @@ import os
 import sys
 import time
 
-from . import proc
+from agent_runtime import proc
+
 
 def notifier() -> str:
     """HANDOFF_NOTIFY when set, else the installed telegram-notify.py."""
