@@ -174,48 +174,48 @@
 
 | 序號 | 原描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 01 | notifies through the handoff event without an environment override | | |
-| 02 | implementation handover names change, round, 7-character commit and the reviewer step | | |
-| 03 | agent label comes from Xirp's tool, model and effort | | |
-| 04 | changes-required sends a review notice that the implementer was asked | | |
-| 05 | a later handover names round 2 and its commit | | |
-| 06 | a pass with trigger ask is an attention notice to run handoff-finish | | |
-| 07 | a finish record sends a finish notice | | |
-| 08 | notices follow the loop in order | | |
-| 09 | an agent stopping again sends nothing new | | |
-| 10 | a pass with trigger auto opens finish and sends a review notice | | |
-| 11 | an unknown effort is left out of the agent label | | |
-| 12 | Codex effort is read from reasoning_effort | | |
-| 13 | the agent label shows the model in use, not the one requested at launch | | |
-| 14 | agent values are passed as reported | | |
-| 15 | when Xirp cannot report the session the record is routed and notified without agent parts | | |
-| 16 | the notice carries the native session id from the hook input | | |
-| 17 | a manual foreground run routes the record and leaves out the agent and session label | | |
-| 18 | a failing notifier changes neither routing nor the exit status | | |
-| 19 | a blocked record is one attention notice with its note | | |
-| 20 | the round limit is one attention notice and the implementer gets no message | | |
-| 21 | an unclean worktree is one attention notice | | |
-| 22 | a worktree at another head is one attention notice | | |
-| 23 | an unreadable record is one attention notice | | |
-| 24 | a stopped finish is one attention notice with the reason and the retry command | | |
-| 25 | a pass waiting for handoff-finish is notified once | | |
-| 26 | a refused automatic finish is one attention notice | | |
-| 27 | a message the reviewer did not get is one attention notice and stays unprocessed | | |
-| 28 | a retry that reaches the reviewer sends the message and the progress notice once | | |
-| 29 | a retried record's notice leaves out the agent and session label of whoever triggered the retry | | |
-| 30 | a message the implementer did not get is one attention notice and stays unprocessed | | |
-| 31 | a retry that reaches the implementer sends the message and the review notice once | | |
-| 32 | a reviewer that cannot be opened is one attention notice and stays unprocessed | | |
-| 33 | a later run opens the reviewer and sends the progress notice | | |
-| 34 | a review worktree that cannot be created is one attention notice and stays unprocessed | | |
-| 35 | a later run creates the review worktree and opens the reviewer | | |
-| 36 | a review worktree that cannot be moved is one attention notice and stays unprocessed | | |
-| 37 | a finish session that cannot be opened leaves the prepared finish worktree and the record unprocessed | | |
-| 38 | a retry reuses that finish worktree, opens one finish session and sends one review notice | | |
-| 39 | an unclean finish worktree is not reused and its content is kept | | |
-| 40 | an unclean reused review worktree stops for the user without opening the reviewer | | |
-| 41 | that stop is not notified again | | |
-| 42 | without a notification hook nothing is sent, records are processed and the reviewer is opened | | |
+| 01 | notifies through the handoff event without an environment override | test_notify_cases.NotifyCases.test_notify_01 |  |
+| 02 | implementation handover names change, round, 7-character commit and the reviewer step | test_notify_cases.NotifyCases.test_notify_02 | jq 的 kind、change、round、commit、cwd 相等與 .next\|test("審查者")、test("1") → notice 的欄位相等與 re.search，保留 7 字元 SHA。 |
+| 03 | agent label comes from Xirp's tool, model and effort | test_notify_cases.NotifyCases.test_notify_03 | jq .agent=="Claude / fake-model / high" → notice 的 agent 字串相等。 |
+| 04 | changes-required sends a review notice that the implementer was asked | test_notify_cases.NotifyCases.test_notify_04 | jq .kind、.verdict、.round 相等與 .next\|test("實作者") → notice 比對欄位與 re.search。 |
+| 05 | a later handover names round 2 and its commit | test_notify_cases.NotifyCases.test_notify_05 | jq .kind、.round、.commit 相等與 .next\|test("第 2 輪") → notice 比對欄位與 re.search。 |
+| 06 | a pass with trigger ask is an attention notice to run handoff-finish | test_notify_cases.NotifyCases.test_notify_06 | jq .kind=="attention" 與 .next\|test("handoff-finish add-export") → notice 比對欄位與 re.search。 |
+| 07 | a finish record sends a finish notice | test_notify_cases.NotifyCases.test_notify_07 | jq .kind=="finish" → notice 的 kind 字串相等。 |
+| 08 | notices follow the loop in order | test_notify_cases.NotifyCases.test_notify_08 | jq -r .kind 逐列與 paste → Sandbox.kinds() 逐筆載入 JSON 取 kind 並以空格連接，同樣用於後面的通知順序斷言。 |
+| 09 | an agent stopping again sends nothing new | test_notify_cases.NotifyCases.test_notify_09 |  |
+| 10 | a pass with trigger auto opens finish and sends a review notice | test_notify_cases.NotifyCases.test_notify_10 | jq .verdict=="pass" 與 .next\|test("收尾") → notice 比對欄位與 re.search，保留 session 建立數與通知 kind。 |
+| 11 | an unknown effort is left out of the agent label | test_notify_cases.NotifyCases.test_notify_11 | jq -r .agent → 取最後一筆 JSON 的 agent 並比較完整字串，同樣用於第 12–14 列。JSON fixture 的 null 用 Python None 產生。 |
+| 12 | Codex effort is read from reasoning_effort | test_notify_cases.NotifyCases.test_notify_12 |  |
+| 13 | the agent label shows the model in use, not the one requested at launch | test_notify_cases.NotifyCases.test_notify_13 |  |
+| 14 | agent values are passed as reported | test_notify_cases.NotifyCases.test_notify_14 |  |
+| 15 | when Xirp cannot report the session the record is routed and notified without agent parts | test_notify_cases.NotifyCases.test_notify_15 | jq .kind=="implement" and .agent=="" → notice 兩欄比對，保留空字串。 |
+| 16 | the notice carries the native session id from the hook input | test_notify_cases.NotifyCases.test_notify_16 | jq .session_id=="native-1" → notice 比對 session_id。 |
+| 17 | a manual foreground run routes the record and leaves out the agent and session label | test_notify_cases.NotifyCases.test_notify_17 | jq .kind=="implement" and .agent=="" and .session_id=="" → notice 三欄比對，兩欄須是空字串。 |
+| 18 | a failing notifier changes neither routing nor the exit status | test_notify_cases.NotifyCases.test_notify_18 |  |
+| 19 | a blocked record is one attention notice with its note | test_notify_cases.NotifyCases.test_notify_19 | jq .kind=="attention"、.detail\|test($d)、.next\|test($n) → notice 比對 kind，並用原 detail 及 next_step 樣式做 re.search。第 20–26 列共用此轉換。 |
+| 20 | the round limit is one attention notice and the implementer gets no message | test_notify_cases.NotifyCases.test_notify_20 |  |
+| 21 | an unclean worktree is one attention notice | test_notify_cases.NotifyCases.test_notify_21 |  |
+| 22 | a worktree at another head is one attention notice | test_notify_cases.NotifyCases.test_notify_22 |  |
+| 23 | an unreadable record is one attention notice | test_notify_cases.NotifyCases.test_notify_23 |  |
+| 24 | a stopped finish is one attention notice with the reason and the retry command | test_notify_cases.NotifyCases.test_notify_24 |  |
+| 25 | a pass waiting for handoff-finish is notified once | test_notify_cases.NotifyCases.test_notify_25 | jq .next\|test("^請執行：handoff-finish add-export$") → 保留 ^ 與 $ 交由 re.search 比對原欄位。 |
+| 26 | a refused automatic finish is one attention notice | test_notify_cases.NotifyCases.test_notify_26 |  |
+| 27 | a message the reviewer did not get is one attention notice and stays unprocessed | test_notify_cases.NotifyCases.test_notify_27 | jq .kind=="attention"、.detail\|test($d)、.next\|test("handoff-route --foreground") → notice 比對 kind 及兩個正規表示式，同樣用於第 30、32、34、36 列。 |
+| 28 | a retry that reaches the reviewer sends the message and the progress notice once | test_notify_cases.NotifyCases.test_notify_28 | 動態組合的 BRE ^sess-r<TAB> → 插入 session 後 len(grep(...)) 比對一次。第 31 列對 impl-1 採同一轉換。 |
+| 29 | a retried record's notice leaves out the agent and session label of whoever triggered the retry | test_notify_cases.NotifyCases.test_notify_29 | 首筆 jq -r .agent → 第一筆 JSON 的 agent 比對完整字串。最後一筆 jq .agent=="" and .session_id=="" → notice 比對兩欄皆為空字串。 |
+| 30 | a message the implementer did not get is one attention notice and stays unprocessed | test_notify_cases.NotifyCases.test_notify_30 |  |
+| 31 | a retry that reaches the implementer sends the message and the review notice once | test_notify_cases.NotifyCases.test_notify_31 |  |
+| 32 | a reviewer that cannot be opened is one attention notice and stays unprocessed | test_notify_cases.NotifyCases.test_notify_32 |  |
+| 33 | a later run opens the reviewer and sends the progress notice | test_notify_cases.NotifyCases.test_notify_33 |  |
+| 34 | a review worktree that cannot be created is one attention notice and stays unprocessed | test_notify_cases.NotifyCases.test_notify_34 |  |
+| 35 | a later run creates the review worktree and opens the reviewer | test_notify_cases.NotifyCases.test_notify_35 |  |
+| 36 | a review worktree that cannot be moved is one attention notice and stays unprocessed | test_notify_cases.NotifyCases.test_notify_36 |  |
+| 37 | a finish session that cannot be opened leaves the prepared finish worktree and the record unprocessed | test_notify_cases.NotifyCases.test_notify_37 |  |
+| 38 | a retry reuses that finish worktree, opens one finish session and sends one review notice | test_notify_cases.NotifyCases.test_notify_38 | jq .verdict=="pass" 與 create-1.json 的 .worktreePath==$w → notice 驗證 verdict，再讀 create-1.json 比對完整 worktree 路徑。 |
+| 39 | an unclean finish worktree is not reused and its content is kept | test_notify_cases.NotifyCases.test_notify_39 |  |
+| 40 | an unclean reused review worktree stops for the user without opening the reviewer | test_notify_cases.NotifyCases.test_notify_40 | jq .detail\|test("未提交") → notice 對 detail 執行 re.search，保留其他工作樹與路由斷言。 |
+| 41 | that stop is not notified again | test_notify_cases.NotifyCases.test_notify_41 |  |
+| 42 | without a notification hook nothing is sent, records are processed and the reviewer is opened | test_notify_cases.NotifyCases.test_notify_42 |  |
 
 ## mixed
 
@@ -784,3 +784,4 @@
 | install | 在暫存目標的 .gitignore 重複加入 /.agent-handoff/ | test_install_01 |
 | mixed | 在暫存 HOME 的 Codex hooks.json 改掉 handoff-route 命令 | test_mixed_08 |
 | route | 在暫存 create-1.json 的 goal 將交接 SHA 換成另一個值 | test_route_04 |
+| notify | 在暫存 handoff.jsonl 的最後一則通知改掉 commit | test_notify_02 |
