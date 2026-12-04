@@ -10,6 +10,8 @@
 
 - `tests/test_workflow.sh` 的 29 個案例逐一改寫成 `tests/workflow/` 下的 `unittest` 方法，**沿用相同的 fixture、輸入與斷言**，
   不新增、不刪減、不放寬。沒有措辭斷言需要刪除。
+- branch 區段改為不讀開發者的全域與系統 git 設定（`GIT_CONFIG_GLOBAL=/dev/null`、`GIT_CONFIG_NOSYSTEM=1`），
+  避免開發者的 `~/.gitconfig`（例如 `init.templatedir` 帶進的 hook）影響結果。只改環境準備，不改斷言。
 - 原本的 4 個區段各成一個測試檔（`test_branch.py`、`test_installer.py`、`test_retire.py`、`test_completion.py`），
   `python3 -I -B tests/workflow/test_all.py [section...]` 保留「只跑某個區段」的用法。
 - 新增 helper `tests/workflow/workflowcases.py` 與入口 `test_all.py`（`unittest` discover，不平行）。
@@ -21,7 +23,7 @@
 ### Non-goals
 
 - 不修改 `scripts/workflow/` 與 `tests/fixtures/workflow-legacy/`；不提前移除退役清理（保留到約 2027-03-04）。
-- 不修正盤點發現的既有測試問題（branch 區段未隔離 HOME）；記錄下來交給使用者決定。
+- 除下述 git 設定隔離外，不改變測試的環境準備。
 
 支援的 AI CLI 工具不受影響（只改測試；hook 案例仍以 Claude Code／Codex 的 snake_case 與 Copilot 的 camelCase 輸入驗證）。
 

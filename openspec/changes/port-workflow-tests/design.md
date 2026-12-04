@@ -23,7 +23,9 @@
 - **斷言寫法**：`grep -F`／`-E` 系列 11、`grep -c` 2、jq 讀取約 19、`cksum` 比對 2 組、其餘 `[[ ]]`（相等、包含、`-x`、`-L`、`readlink` 等）
   與 exit code。l.233 在一個案例中以迴圈測三種空值（`null`、`""`、`"   "`）。
 - **刻意寬鬆**：l.160、199、210、278 以 `|| true` 忽略安裝的 exit code；l.151、317 只看 exit 0。
-- **既有測試問題**：每個區段重設 `trap EXIT`，`all` 時前三個區段的暫存目錄沒刪；branch 區段未隔離 HOME，git 讀開發者全域設定。
+- **既有測試問題**：每個區段重設 `trap EXIT`，`all` 時前三個區段的暫存目錄沒刪；branch 區段沒有隔離 git 設定，
+  `git init`、commit 與受測的 `opsx-branch.sh` 都讀開發者的 `~/.gitconfig`（含 `init.templatedir` 帶進暫存 repo 的 hook）。
+  目前 `new_repo` 有設 local user，開發者的 hook 不擋，所以沒有實際影響。
 - **措辭斷言**：0 個。檢查腳本輸出字串（`kebab-case`、`warning`、`Removed legacy`、`manual cleanup`）與 Codex 讀取的
   `statusMessage` 欄位不算措辭。
 - **退役清理相關的案例**：l.322（同時驗證 opsx-branch 部署）、343、348、357、380、390；completion 的 l.409、432 部分涉及。
@@ -37,7 +39,7 @@
 
 **Non-Goals:**
 
-- 不新增案例、不修正受測腳本；不改變 `|| true` 的寬鬆判斷；不修正 branch 區段未隔離 HOME。
+- 不新增案例、不修正受測腳本；不改變 `|| true` 的寬鬆判斷。
 
 ## Decisions
 
@@ -76,7 +78,10 @@ tests/workflow/
 ### D4. 受測對象照原方式執行
 
 腳本仍以 `bash <path>` 執行；installer 的 `HOME`、`SHELL=/bin/zsh` 與 `|| true` 照搬；completion 仍以 `zsh -fc` 執行原本的 zsh 片段
-（含 `${^fpath}/compinit(N:h)`）。branch 區段照原樣不設 HOME。
+（含 `${^fpath}/compinit(N:h)`）。
+
+**唯一的環境修正**：branch 區段的所有子行程（`new_repo` 的 git、`opsx-branch.sh`、hook）加上 `GIT_CONFIG_GLOBAL=/dev/null`、
+`GIT_CONFIG_NOSYSTEM=1`，不讀開發者的 git 設定。不另設 HOME（受測腳本不讀 HOME 下的其他設定）。只改環境，不改斷言與案例數。
 
 ### D5. TDD 與驗證
 
@@ -84,7 +89,7 @@ tests/workflow/
 （例如暫時改壞 hook 的一個欄位名、installer 的一個 marker）；`baseline.txt`、`coverage.md`、
 `python3 -I -B -m unittest discover -s tests/workflow -v` 逐筆對應完整性檢查。
 
-**測試邊界**：暫存 repo 與假 HOME；不寫開發者的 shell 設定；hook 以 stub 取代真的 `opsx-branch`。
+**測試邊界**：暫存 repo 與假 HOME；branch 區段不讀開發者的 git 設定；不寫開發者的 shell 設定；hook 以 stub 取代真的 `opsx-branch`。
 
 ## Risks / Trade-offs
 
