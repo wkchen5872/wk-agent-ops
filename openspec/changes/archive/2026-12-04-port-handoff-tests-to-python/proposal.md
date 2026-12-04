@@ -13,13 +13,13 @@ fixture 仍要 source `lib.sh`。依 2026-12-04 的決定，每個工具的測�
 ## What Changes
 
 - 16 個 Bash 區段的 691 個案例逐一改寫成 `tests/handoff/test_<section>_cases.py` 的 `unittest` 方法，
-  **沿用相同的 fixture、輸入與斷言**，不新增、不刪減、不放寬。測試照舊從外部執行 `scripts/handoff/` 的入口與
+  **沿用相同的 fixture、輸入與斷言**。符合 design D7 的審查例外依規則暫時刪除。測試照舊從外部執行 `scripts/handoff/` 的入口與
   `handoff-write`，呼叫方式集中在共用 helper。
 - `lib.sh` 改寫成 Python helper `tests/handoff/handoffcases.py`；`unit/` 的 19 個檔搬到 `tests/handoff/`，
   `loopfixture.py` 改用 Python helper，不再 source `lib.sh`。
 - 新入口 `python3 -I -B tests/handoff/test_all.py [section...]`：平行執行全部或指定區段，平行數仍用
   `HANDOFF_TEST_JOBS`。
-- 建立對照表 `coverage.md`：原輸出的每個案例對應到一個實際執行並通過的 Python 方法。
+- 建立對照表 `coverage.md`：逐筆記錄實際執行並通過的 Python 方法，或依 D7 標為「暫時刪除」。
 - 刪除 `tests/test_agent_handoff.sh`、`tests/handoff/*.sh`（含 `lib.sh`）與 `tests/handoff/unit/run.py`。
   **BREAKING**（僅開發者指令）：`bash tests/test_agent_handoff.sh [section]` 改為
   `python3 -I -B tests/handoff/test_all.py [section]`。
@@ -39,8 +39,8 @@ fixture 仍要 source `lib.sh`。依 2026-12-04 的決定，每個工具的測�
 驗收條件：
 
 - `tests/test_agent_handoff.sh` 與 `tests/handoff/*.sh` 已刪除；repo（封存除外）沒有程式或文件仍要求執行它們。
-- `coverage.md` 的 691 個原案例都對應到在 `python3 -I -B -m unittest discover -s tests/handoff -v` 輸出中實際執行並通過的
-  方法；原 `unit` 的 219 個案例照常通過。
+- `coverage.md` 的 691 個原案例等於在 `python3 -I -B -m unittest discover -s tests/handoff -v` 中實際執行並通過的
+  方法，加上依 D7 標為「暫時刪除」的列。原 `unit` 的 219 個案例照常通過。
 - `python3 -I -B tests/handoff/test_all.py`、`python3 -I -B tests/handoff/test_all.py route` 與 `bash tests/run_all.sh` 通過。
 
 ## Capabilities

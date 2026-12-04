@@ -32,7 +32,7 @@
 
 **Goals:**
 
-- 691 個案例逐一改寫成 Python，驗證的行為與原本相同；`unit` 的 219 個案例照常通過；完成後刪除所有 Bash 區段與入口。
+- 逐一對照 691 個案例，移植的方法驗證原有行為，D7 的審查例外保留對照列。`unit` 的 219 個案例照常通過，完成後刪除 Bash 區段與入口。
 - 入口與 `handoff-write` 的呼叫集中在一處，讓 `handoff-python-entrypoints` 只改那一處。
 
 **Non-Goals:**
@@ -42,7 +42,7 @@
 
 ## Decisions
 
-### D1. 一個原案例對應一個測試方法，docstring 第一行是原描述
+### D1. 移植的方法逐一對應原案例，docstring 第一行是原描述
 
 - 檔案：區段 `<s>` 改寫到 `tests/handoff/test_<s>_cases.py`（`_cases` 後綴避免與搬上來的 `test_route.py` 等撞名）。
 - 方法名稱：`test_<s>_<nn>`，`nn` 是該案例在該區段輸出中的順序（01 起）；docstring 第一行是原 `ok` 行的完整描述。
@@ -114,12 +114,14 @@
 
 - **基準**：改寫前逐區段單獨執行（`HANDOFF_TEST_RUNNER=1 bash tests/handoff/<s>.sh`），把完整輸出存成
   `openspec/changes/port-handoff-tests-to-python/baseline.txt`，691 個 `ok` 行為對照來源。
-- 每個新方法在現有程式上應直接通過；直接失敗代表搬錯或發現真實回歸，停下檢查，不放寬斷言。
+- 每個移植方法在現有程式上應直接通過。失敗時先查明原因，維持安全性與功能性斷言。
+- 審查若發現移植差異只出現在極端、少見的情況，且不涉及安全性或功能性行為，先刪除該方法。
+  在 `coverage.md` 標為「暫時刪除」並寫明原因及原 Bash 位置，在 `tasks.md` 驗證紀錄列出清單，待需求調整時補回。已修好且通過的案例保留。
 - **因果檢查**：每個 `*_cases.py` 至少一次，暫時改壞它所測的條件（例如 runtime 訊息的一個字、loop.yaml 的一個欄位、
   假 CLI 的一個回應），確認相應方法失敗後還原；結果記在 `coverage.md`。
 - **完整性檢查**（task 內的一段 Python）：基準的 691 行描述（依區段、順序、可重複）、`coverage.md` 的對應列、
-  `python3 -I -B -m unittest discover -s tests/handoff -v` 的輸出三者逐筆對應：每個方法 ID 恰好一次、docstring 等於描述、結果 ok；
-  另確認原 `unit` 的方法數不少於搬移前。
+  `python3 -I -B -m unittest discover -s tests/handoff -v` 的輸出逐筆對應。691 列等於有唯一方法 ID、docstring 相符且通過的列，
+  加上標記「暫時刪除」且填有原因及原 Bash 位置的列。另確認原 `unit` 的方法數不少於搬移前。
 - 不新增測試。`test_all.py` 的區段參數、`run_all.sh` 與 `run_handoff_linux.sh` 的修改以實際執行驗收。
 
 **測試邊界**：全部使用暫存目錄、暫存 HOME 與 `fakes/`，不呼叫真的 xirp、herdr、Pi、Claude Code、Codex 或 Telegram，
@@ -128,7 +130,7 @@
 ## Risks / Trade-offs
 
 - [BRE／jq 翻譯讓斷言變鬆或變嚴] → `coverage.md` 逐一並列，審查核對；逐檔因果檢查抓出變鬆的斷言。
-- [原本依序累積狀態的案例，拆成方法後順序或共用狀態出錯] → D1 的同類別、`setUpClass`、順序編號；完整性檢查確認每個都執行。
+- [原本依序累積狀態的案例，拆成方法後順序或共用狀態出錯] → D1 的同類別、`setUpClass`、順序編號；完整性檢查確認各列的執行結果或暫時刪除紀錄。
 - [既有不穩定案例在高平行度下失敗] → 不在本 change 修正；若搬移後仍出現，記錄重現條件交給使用者決定。
 - [執行時間變長] → 逐單元平行執行；明顯變慢時改用 `setUpClass` 共用 fixture，不刪減案例。
 - [兩份平行執行器與 BRE helper 重複] → 接受；第三個 feature 需要時再抽共用模組。

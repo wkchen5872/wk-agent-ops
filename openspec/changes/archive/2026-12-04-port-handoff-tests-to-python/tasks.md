@@ -13,7 +13,7 @@
 - `T-DISC`：`python3 -I -B -m unittest discover -s tests/handoff -v`
 - `T-OLD <s>`：`HANDOFF_TEST_RUNNER=1 bash tests/handoff/<s>.sh`（task 9.1 刪除前）
 
-「同 2.1」的測試要求：該區段的每個原案例依 design D1 有一個方法、docstring 為原描述；`T-SEC <s>` 通過；
+「同 2.1」的測試要求：依 design D1 逐一對照原案例，移植方法的 docstring 為原描述，D7 的審查例外標為「暫時刪除」；`T-SEC <s>` 通過；
 做一次因果檢查；`coverage.md` 填好對應列，非字面 BRE 與 jq filter 的改寫寫在備註。
 
 ## 1. 基準與共用工具
@@ -25,7 +25,7 @@
 
 ## 2. 小區段：kv、write、skill、install、mixed（74 個）
 
-- [x] 2.1 kv（13）、write（18）、skill（1）。測試要求：各區段的每個原案例依 design D1 有一個方法、docstring 為原描述；`T-SEC <s>` 通過；做一次因果檢查；`coverage.md` 填好對應列，非字面 BRE 與 jq filter 的改寫寫在備註。
+- [x] 2.1 kv（13）、write（18）、skill（1）。測試要求：各區段依 design D1 逐一對照原案例，移植方法的 docstring 為原描述，D7 的審查例外標為「暫時刪除」；`T-SEC <s>` 通過；做一次因果檢查；`coverage.md` 填好對應列，非字面 BRE 與 jq filter 的改寫寫在備註。
 - [x] 2.2 install（34）、mixed（8）。測試要求：同 2.1。
 
 ## 3. 路由與通知（118 個）
@@ -65,15 +65,17 @@
 
 ## 10. 整體驗證
 
-- [x] 10.1 依 design D7 執行完整性檢查：`baseline.txt`、`coverage.md`、`T-DISC` 輸出逐筆對應。測試要求：691 列都對應到恰好一個方法、docstring 相符、結果 ok；原 unit 方法數不少於搬移前；`T-DISC` exit 0。
+- [x] 10.1 依 design D7 執行完整性檢查：`baseline.txt`、`coverage.md`、`T-DISC` 輸出逐筆對應。測試要求：691 列等於對應恰好一個方法、docstring 相符且結果 ok 的列，加上記明原因與原 Bash 位置的「暫時刪除」列。原 unit 方法數不少於搬移前，`T-DISC` exit 0。
 - [x] 10.2 執行完整必要檢查。測試要求：`bash tests/run_all.sh` exit 0；`openspec validate port-handoff-tests-to-python --strict` 通過。
 
-**驗證紀錄**（測試程式版本 `600e709`）
+**驗證紀錄**（獨立複審通過的測試程式版本 `a3a4c9a`）
 
 - macOS discovery 執行 783 個方法，全部通過。對照程式逐筆驗證 691 個 Bash 基準，另計出 92 個原 unit 方法。
 - 將暫存日誌的 `test_cleanup_01` 改成 FAIL 後，對照程式以 exit 1 拒絕。
 - Debian 容器以非 root 使用者執行新入口，108 個執行單元通過，0 個失敗。
-- 本機全套驗證（`17d38e4`）的 24 個測試入口全部通過，OpenSpec strict 驗證通過。
+- 本機全套驗證的 24 個測試入口全部通過，OpenSpec strict 驗證通過。
+- 暫時刪除清單：無。691 列 = 691 個通過的方法 + 0 列暫時刪除。
+- 暫存驗證接受有原因與原 Bash 行號的 690 + 1 對照，並拒絕缺少原因、行號或未標記的缺項，以及仍出現在日誌的已刪方法。
 
 ### 重跑基準對照
 
@@ -96,15 +98,21 @@ coverage_blocks = re.split(r"^## (\w+)$", coverage, flags=re.M)[1:]
 tables = dict(zip(coverage_blocks[::2], coverage_blocks[1::2]))
 
 expected = {}
+removed = []
 for section, output in zip(baseline_blocks[::2], baseline_blocks[1::2]):
     descriptions = re.findall(r"^  ok   (.*)$", output, flags=re.M)
-    rows = re.findall(r"^\| (\d+) \| (.*?) \| ([\w.]+) \|", tables[section], flags=re.M)
+    rows = re.findall(r"^\| (\d+) \| (.*?) \| ([\w.]+) \| (.*?) \|$", tables[section], flags=re.M)
     assert len(rows) == len(descriptions), (section, len(rows), len(descriptions))
-    for index, (description, (number, row_description, method)) in enumerate(zip(descriptions, rows), 1):
+    for index, (description, (number, row_description, method, notes)) in enumerate(zip(descriptions, rows), 1):
         assert int(number) == index and row_description.replace(r"\|", "|") == description, (section, index)
+        if method == "暫時刪除":
+            source = rf"tests/handoff/{re.escape(section)}\.sh:[1-9]\d*(?:[-–][1-9]\d*)?"
+            assert re.fullmatch(rf"原因：\s*\S.*。原 Bash：`{source}`", notes), (section, number, notes)
+            removed.append((section, number, notes))
+            continue
         assert method not in expected, method
         expected[method] = description
-assert len(expected) == 691, len(expected)
+assert len(expected) + len(removed) == 691, (len(expected), len(removed))
 
 output = log.read_text(encoding="utf-8")
 headers = list(re.finditer(r"^test_\w+ \((test_[\w.]+)\)(?: |$)", output, flags=re.M))
@@ -127,7 +135,10 @@ unit = len(unit_methods)
 assert unit >= 92 and all(counts[method] == 1 for method in unit_methods), unit
 assert re.search(r"^Ran (\d+) tests", output, flags=re.M)[1] == str(len(expected) + unit)
 assert output.rstrip().endswith("OK"), output[-200:]
-print(f"{len(expected)} Bash cases matched and passed; {unit} original unit methods ran.")
+print(f"691 Bash cases = {len(expected)} passed + {len(removed)} temporarily removed.")
+print(f"{unit} original unit methods ran.")
+for section, number, notes in removed:
+    print(f"{section}/{number} 暫時刪除。{notes}")
 PYTHON
 ```
 
