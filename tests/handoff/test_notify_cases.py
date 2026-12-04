@@ -49,7 +49,8 @@ class NotifyCases(unittest.TestCase):
         repo = self.one_record(f"n-agent-{name}", name, *IMPLEMENT)
         (self.box.state / "session.json").write_text(json.dumps(payload) + "\n")
         self.box.route_in(repo)
-        return json.loads(self.box.jl().splitlines()[-1]).get("agent")
+        line = self.box.last_notice_line()
+        return json.loads(line).get("agent") if line.strip() else ""
 
     def stopped(self, repo, detail, next_step):
         self.notice(kind="attention", detail=detail, next_step=next_step)

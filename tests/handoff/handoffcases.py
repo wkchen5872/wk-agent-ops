@@ -122,10 +122,15 @@ class Sandbox:
                 environment.pop(key, None)
             else:
                 environment[key] = str(value)
-        input_args = {"stdin": subprocess.DEVNULL} if stdin is None else {"input": stdin}
+        input_args = {"stdin": subprocess.DEVNULL} if stdin is None else {"input": stdin.encode("utf-8")}
         result = subprocess.run([str(arg) for arg in argv], cwd=cwd, env=environment,
-                                stdout=subprocess.PIPE, stderr=stderr, encoding="utf-8",
-                                check=check, **input_args)
+                                stdout=subprocess.PIPE, stderr=stderr, **input_args)
+        result.stdout = result.stdout.decode("utf-8")
+        if result.stderr is not None:
+            result.stderr = result.stderr.decode("utf-8")
+        if check:
+            result.check_returncode()
+        # Command substitution drops trailing LF without normalizing CR or CRLF.
         result.stdout = result.stdout.rstrip("\n")
         return result
 
@@ -235,11 +240,13 @@ class Sandbox:
     def kinds(self):
         return " ".join(jq_r(json.loads(row).get("kind")) for row in self.jl().splitlines() if row.strip())
 
+    def last_notice_line(self):
+        return read(self.state / "handoff.jsonl").removesuffix("\n").rsplit("\n", 1)[-1]
+
     def jt(self, predicate):
         """Evaluate the translated jq predicate on the last notification."""
-        last = read(self.state / "handoff.jsonl").removesuffix("\n").rsplit("\n", 1)[-1]
         try:
-            event = json.loads(last)
+            event = json.loads(self.last_notice_line())
         except json.JSONDecodeError:
             return False
         return bool(predicate(event))

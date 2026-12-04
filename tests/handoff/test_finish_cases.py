@@ -117,7 +117,11 @@ class FinishCases(unittest.TestCase):
 
     def test_finish_02(self):
         """a template without profile sends no Codex profile"""
-        self.assertNotIn("profile", self.created()["agent"]["options"])
+        agent = self.created().get("agent")
+        options = agent.get("options") if agent is not None else None
+        if options is not None:
+            self.assertIsInstance(options, dict)
+            self.assertNotIn("profile", options)
 
     def test_finish_03(self):
         """a Codex template profile is passed to the new session"""

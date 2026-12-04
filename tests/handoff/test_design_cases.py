@@ -358,11 +358,12 @@ class DesignCases(unittest.TestCase):
         """a design pass only notifies the user with the cleanup and --worktree here commands"""
         self.review(self.messages, "pass")
         actions = self.actions(self.messages)
-        notice = self.box.jl().splitlines()[-1]
+        notice = self.box.last_notice_line()
         detail = f"{actions}\n{notice}"
         self.assertEqual(actions.split()[-1], "user:design-pass", detail)
         self.assertEqual(len(grep(read(self.box.ha() / "spaces"), ".")), 1, detail)
-        self.assertEqual(json.loads(notice).get("kind"), "attention", detail)
+        kind = json.loads(notice).get("kind") if notice.strip() else ""
+        self.assertEqual(kind, "attention", detail)
         self.assert_patterns(notice, "handoff-cleanup add-export --yes", "--worktree here")
         self.assertEqual(len(self.box.hc_sends().splitlines()), 2, detail)
 
@@ -387,7 +388,7 @@ class DesignCases(unittest.TestCase):
         type(self).blocked = self.loop_at("design-r2", "d10")
         self.review(self.blocked, "changes-required")
         self.author(self.blocked, "blocked", "need a decision")
-        notice = self.box.jl().splitlines()[-1]
+        notice = self.box.last_notice_line()
         self.assertEqual(len(self.sends(REVIEWER)), 0, notice)
         self.assert_patterns(notice, "need a decision")
 

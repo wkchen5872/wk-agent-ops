@@ -142,7 +142,8 @@ class PiCases(unittest.TestCase):
                         diagnostic)
 
     def agent_label(self):
-        return json.loads(self.box.jl().splitlines()[-1])["agent"]
+        line = self.box.last_notice_line()
+        return json.loads(line).get("agent") if line.strip() else ""
 
     def reviewer_loop(self):
         directory = self.pi_loop("review_template", "r")
@@ -501,7 +502,10 @@ design_review:
         self.assertEqual(result.returncode, 0, result.stdout)
         agent = self.create()["agent"]
         self.assertEqual(agent["agentName"], "codex", result.stdout)
-        self.assertNotIn("provider", agent["options"])
+        options = agent.get("options")
+        if options is not None:
+            self.assertIsInstance(options, dict)
+            self.assertNotIn("provider", options)
         self.assertFalse((self.state.work / SETTINGS).exists())
 
     def test_pi_035(self):

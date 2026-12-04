@@ -54,7 +54,7 @@
 
 | 序號 | 原描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 01 | adds /.agent-handoff/ to .gitignore exactly once | test_install_cases.InstallCases.test_install_01 | grep -cx '/.agent-handoff/' → len(grep(..., line=True))，保留 BRE 的 . |
+| 01 | adds /.agent-handoff/ to .gitignore exactly once | test_install_cases.InstallCases.test_install_01 | grep -cx '/.agent-handoff/' → len(grep(..., line=True))，保留 BRE 的 . grep 樣式 「/.agent-handoff/」→ grep(line=True) 沿用原樣式。 |
 | 02 | keeps existing ignore rules | test_install_cases.InstallCases.test_install_02 |  |
 | 03 | handoff files are ignored by effect | test_install_cases.InstallCases.test_install_03 |  |
 | 04 | seeds roles.yaml from the example when missing | test_install_cases.InstallCases.test_install_04 |  |
@@ -99,16 +99,16 @@
 | 04 | reviewer prompt names the handed-over commit and round | test_route_cases.RouteCases.test_route_04 | jq -r .goal → JSON goal 欄位。動態 BRE commit $X round 1 → 以原完整 SHA 插值後呼叫 grep()。 |
 | 05 | reviewer prompt names its launch tool and template model, not handoff-author | test_route_cases.RouteCases.test_route_05 |  |
 | 06 | the implement record keeps its fields | test_route_cases.RouteCases.test_route_06 | sed 與 tr → re.findall(r"^([a-z_]*):", ..., re.M)，依序比對七個原欄位。 |
-| 07 | the routing log keeps its action, session and model fields | test_route_cases.RouteCases.test_route_07 |  |
-| 08 | routing log records the action and the session's model | test_route_cases.RouteCases.test_route_08 |  |
+| 07 | the routing log keeps its action, session and model fields | test_route_cases.RouteCases.test_route_07 | grep 樣式 「action=reviewer:opened:sess-1 session=[^ ]+ .*model=」→ grep(extended=True) 沿用原樣式。 |
+| 08 | routing log records the action and the session's model | test_route_cases.RouteCases.test_route_08 | grep 樣式 「action=reviewer:opened:sess-1 .*model=」→ grep() 沿用原樣式。 |
 | 09 | outside herdr the routing log names the Xirp session | test_route_cases.RouteCases.test_route_09 |  |
 | 10 | the same record is routed only once | test_route_cases.RouteCases.test_route_10 |  |
 | 11 | inside a herdr pane the routing log does not name an inherited Xirp session | test_route_cases.RouteCases.test_route_11 |  |
-| 12 | changes-required asks the implementer with the absolute report path and no report content | test_route_cases.RouteCases.test_route_12 | 動態 BRE $A/report-r1.md、$X → 插入報告絕對路徑與 SHA 後呼叫 grep()，保留原 BRE 的點字元。 |
+| 12 | changes-required asks the implementer with the absolute report path and no report content | test_route_cases.RouteCases.test_route_12 | 動態 BRE $A/report-r1.md、$X → 插入報告絕對路徑與 SHA 後呼叫 grep()，保留原 BRE 的點字元。 grep 樣式 「^impl-1&#92;t」→ grep() 沿用原樣式。 |
 | 13 | later implement handoffs message the same reviewer | test_route_cases.RouteCases.test_route_13 | 動態 BRE ^sess-1<TAB>.*$Y → 以原 SHA 插值後呼叫 grep()。 |
-| 14 | a loop.yaml without host fields is routed through Xirp | test_route_cases.RouteCases.test_route_14 |  |
+| 14 | a loop.yaml without host fields is routed through Xirp | test_route_cases.RouteCases.test_route_14 | grep 樣式 「^sess-1&#92;t」→ grep() 沿用原樣式。 |
 | 15 | a blocked review only notifies the user | test_route_cases.RouteCases.test_route_15 |  |
-| 16 | handoff notices use the handoff event without an environment override | test_route_cases.RouteCases.test_route_16 |  |
+| 16 | handoff notices use the handoff event without an environment override | test_route_cases.RouteCases.test_route_16 | grep 樣式 「^event=handoff action_required=unset 」→ grep() 沿用原樣式。 |
 | 17 | round limit stops automatic repair and notifies the user | test_route_cases.RouteCases.test_route_17 |  |
 | 18 | pass with trigger ask only notifies the user | test_route_cases.RouteCases.test_route_18 |  |
 | 19 | pass with trigger auto opens the finish session | test_route_cases.RouteCases.test_route_19 | jq 比對 customName、agent.options.model → JSON 欄位逐一比對，另檢查 finish.session 與建立數量。 |
@@ -144,14 +144,14 @@
 | 49 | a valid cwd in the payload is routed before CLAUDE_PROJECT_DIR and the working directory | test_route_cases.RouteCases.test_route_49 | JSON payload 的 cwd 與 session_id 由 json.dumps 產生，保留原值。 |
 | 50 | with a slow git, a hook call that captures its output returns within 2 seconds | test_route_cases.RouteCases.test_route_50 |  |
 | 51 | with a slow python3, a hook call that captures its output returns within 2 seconds | test_route_cases.RouteCases.test_route_51 |  |
-| 52 | round 2 to the open reviewer names the report directory of round 1, the writer and the round 1 report's absolute path | test_route_cases.RouteCases.test_route_52 | jq -r .goal → JSON goal 欄位。固定字串斷言保留完整 SHA、報告目錄和路徑。 |
+| 52 | round 2 to the open reviewer names the report directory of round 1, the writer and the round 1 report's absolute path | test_route_cases.RouteCases.test_route_52 | jq -r .goal → JSON goal 欄位。固定字串斷言保留完整 SHA、報告目錄和路徑。 BRE「^sess-1&#92;t」→ grep() 依同一前綴篩選後取最後一則，再檢查原固定字串。 |
 | 53 | the reviewer message copies no report content and does not mention a PR | test_route_cases.RouteCases.test_route_53 |  |
-| 54 | the reviewer message names change-impl-review | test_route_cases.RouteCases.test_route_54 |  |
+| 54 | the reviewer message names change-impl-review | test_route_cases.RouteCases.test_route_54 | grep 樣式 「(^&#124;[^-])change-review」→ grep(extended=True) 沿用原樣式。 |
 | 55 | a reviewer replaced with another tool opens from the template with round 3, its commit and the round 2 report in another worktree | test_route_cases.RouteCases.test_route_55 | jq 比對 worktreePath 與 agent.agentName，另讀 .goal → JSON 欄位逐一比對，保留其餘訊息及可讀性斷言。 |
 | 56 | when the previous report no longer exists the prompt says it is unavailable | test_route_cases.RouteCases.test_route_56 | jq -r .goal → JSON goal，保留三個固定字串斷言。 |
-| 57 | the open reviewer gets a report path with literal placeholders verbatim | test_route_cases.RouteCases.test_route_57 |  |
+| 57 | the open reviewer gets a report path with literal placeholders verbatim | test_route_cases.RouteCases.test_route_57 | grep 樣式 「^sess-1&#92;t」→ grep() 沿用原樣式。 |
 | 58 | a replaced reviewer gets the same path verbatim from the template | test_route_cases.RouteCases.test_route_58 | jq -r .goal → JSON goal，保留含字面 placeholder 路徑的固定比對。 |
-| 59 | an unreadable previous report is named unreadable and the round is reviewed as a first round | test_route_cases.RouteCases.test_route_59 |  |
+| 59 | an unreadable previous report is named unreadable and the round is reviewed as a first round | test_route_cases.RouteCases.test_route_59 | grep 樣式 「^sess-1&#92;t」→ grep() 沿用原樣式。 |
 | 60 | a replaced reviewer is told the previous report is unreadable | test_route_cases.RouteCases.test_route_60 | jq -r .goal → JSON goal，比對無法讀取。 |
 | 61 | a review worktree copy keeps the 0600 mode when the reviewer cannot be opened, and the record stays unprocessed | test_route_cases.RouteCases.test_route_61 |  |
 | 62 | the retry opens the reviewer and the copy is still 0600 | test_route_cases.RouteCases.test_route_62 |  |
@@ -174,7 +174,7 @@
 
 | 序號 | 原描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 01 | notifies through the handoff event without an environment override | test_notify_cases.NotifyCases.test_notify_01 |  |
+| 01 | notifies through the handoff event without an environment override | test_notify_cases.NotifyCases.test_notify_01 | grep 樣式 「^event=handoff action_required=unset 」→ grep() 沿用原樣式。 |
 | 02 | implementation handover names change, round, 7-character commit and the reviewer step | test_notify_cases.NotifyCases.test_notify_02 | jq 的 kind、change、round、commit、cwd 相等與 .next\|test("審查者")、test("1") → notice 的欄位相等與 re.search，保留 7 字元 SHA。 |
 | 03 | agent label comes from Xirp's tool, model and effort | test_notify_cases.NotifyCases.test_notify_03 | jq .agent=="Claude / fake-model / high" → notice 的 agent 字串相等。 |
 | 04 | changes-required sends a review notice that the implementer was asked | test_notify_cases.NotifyCases.test_notify_04 | jq .kind、.verdict、.round 相等與 .next\|test("實作者") → notice 比對欄位與 re.search。 |
@@ -224,31 +224,31 @@
 | 01 | both updated, notifier first: handoff events with their own titles | test_mixed_cases.MixedCases.test_mixed_01 | 動態 BRE needs-decision-$tag → 使用相同 tag 插值後以 grep() 比對。第 02、03 列共用此轉換。 |
 | 02 | both updated, handoff side first: handoff events with their own titles | test_mixed_cases.MixedCases.test_mixed_02 |  |
 | 03 | only telegram-notify.py installed: handoff events with their own titles | test_mixed_cases.MixedCases.test_mixed_03 |  |
-| 04 | with dry-run off, a routed implement record reaches Telegram through telegram-notify.py | test_mixed_cases.MixedCases.test_mixed_04 | grep -c '^argv ' → len(grep(calls, '^argv '))。 |
+| 04 | with dry-run off, a routed implement record reaches Telegram through telegram-notify.py | test_mixed_cases.MixedCases.test_mixed_04 | grep -c '^argv ' → len(grep(calls, '^argv '))。 grep 樣式 「^argv 」→ grep() 沿用原樣式。 |
 | 05 | never installed notifier: nothing is sent and routing is unchanged | test_mixed_cases.MixedCases.test_mixed_05 |  |
 | 06 | only a leftover unmarked telegram-notify.sh: the shell hook is not run, nothing is sent and routing is unchanged | test_mixed_cases.MixedCases.test_mixed_06 |  |
 | 07 | only a leftover marked telegram-notify.sh: the shell hook is not run, nothing is sent and routing is unchanged | test_mixed_cases.MixedCases.test_mixed_07 |  |
-| 08 | the registered hook command is unchanged for Claude Code and Codex | test_mixed_cases.MixedCases.test_mixed_08 | jq [.hooks.Stop[]?.hooks[]?.command \| select(test(\"handoff-route\"))] \| join(\"\|\") → 讀兩份 JSON 並逐項取 command、篩選後以直線符號串接。 |
+| 08 | the registered hook command is unchanged for Claude Code and Codex | test_mixed_cases.MixedCases.test_mixed_08 | jq [.hooks.Stop[]?.hooks[]?.command \| select(test(\"handoff-route\"))] \| join(\"\|\") → 各檔篩選 command 後先以直線符號串接，再依 Claude Code、Codex 的順序拼接兩檔結果，保留空檔的分隔符。 |
 
 ## start
 
 | 序號 | 原描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 01 | missing roles.yaml stops before opening anything | test_start_cases.StartCases.test_start_01 |  |
+| 01 | missing roles.yaml stops before opening anything | test_start_cases.StartCases.test_start_01 | grep 樣式 「roles.yaml」→ grep() 沿用原樣式。 |
 | 02 | unknown change stops without a worktree or session | test_start_cases.StartCases.test_start_02 |  |
 | 03 | missing feature branch stops | test_start_cases.StartCases.test_start_03 |  |
 | 04 | a change committed only on its feature branch can be started | test_start_cases.StartCases.test_start_04 |  |
 | 05 | a change missing from its feature branch is refused | test_start_cases.StartCases.test_start_05 |  |
 | 06 | default opens the implementer in a new worktree and keeps the main worktree on main | test_start_cases.StartCases.test_start_06 |  |
 | 07 | only the implementer is opened, with explicit model, effort and pinned name | test_start_cases.StartCases.test_start_07 | jq .worktreePath, .customName, .agent.agentName, .agent.options.model, .agent.options.effort → 讀取 create-1.json 並逐欄比對，保留建立數。 |
-| 08 | implementer prompt is rendered from the template | test_start_cases.StartCases.test_start_08 | jq -r .goal → JSON goal 原文，使用原 BRE 比對兩段提示。 |
+| 08 | implementer prompt is rendered from the template | test_start_cases.StartCases.test_start_08 | jq -r .goal → JSON goal 原文，使用原 BRE 比對兩段提示。 grep 樣式 「.agents/skills/agent-handoff/scripts/handoff-write」→ grep() 沿用原樣式。 |
 | 09 | implementer prompt names its launch tool and template model and points to the skill's trailer rules | test_start_cases.StartCases.test_start_09 | jq -r .goal → JSON goal 原文，保留兩個固定比對與 ERE 的四項排除。 |
 | 10 | loop.yaml records the implementer, limits, finish settings and templates | test_start_cases.StartCases.test_start_10 |  |
 | 11 | a new loop has no finish.delivery key | test_start_cases.StartCases.test_start_11 |  |
 | 12 | branch already in another worktree stops and names it | test_start_cases.StartCases.test_start_12 | 動態 BRE $WT → 傳入 worktree 路徑給 grep()。 |
 | 13 | --worktree here uses the current checkout on the feature branch | test_start_cases.StartCases.test_start_13 |  |
 | 14 | --worktree here refuses a checkout on another branch | test_start_cases.StartCases.test_start_14 |  |
-| 15 | template without model is refused | test_start_cases.StartCases.test_start_15 |  |
+| 15 | template without model is refused | test_start_cases.StartCases.test_start_15 | grep 樣式 「^  model: opus$」→ grep(invert=True) 沿用原樣式。 |
 | 16 | unknown worktree mode is refused and allowed values named | test_start_cases.StartCases.test_start_16 |  |
 | 17 | start refuses a legacy finish delivery before opening a session or worktree | test_start_cases.StartCases.test_start_17 | 動態 grep -qF $expected → 直接比對輸出是否包含舊欄位或 placeholder，同樣用於第 18–19 列。 |
 | 18 | start refuses a legacy finish prompt before opening a session or worktree | test_start_cases.StartCases.test_start_18 |  |
@@ -260,7 +260,7 @@
 | 24 | a Codex implement override opens with $git-commit-writer and the change's subject | test_start_cases.StartCases.test_start_24 | jq .goal 的兩項 contains 與一項排除 → goal 原文比對，保留空格與完整主旨。 |
 | 25 | an override that keeps the tool keeps the prompt and session name | test_start_cases.StartCases.test_start_25 |  |
 | 26 | an existing reviewer session is recorded and not reopened | test_start_cases.StartCases.test_start_26 |  |
-| 27 | a reused reviewer's round 1 message names the loop round, the report directory and the handoff writer | test_start_cases.StartCases.test_start_27 | 動態 grep -qF $R-add-export/.../reviews/ → 插值後比對最後的 reviewer 訊息中含原絕對目錄。 |
+| 27 | a reused reviewer's round 1 message names the loop round, the report directory and the handoff writer | test_start_cases.StartCases.test_start_27 | 動態 grep -qF $R-add-export/.../reviews/ → 插值後比對最後的 reviewer 訊息中含原絕對目錄。 grep 樣式 「^rev-9&#92;t」→ grep() 沿用原樣式。 |
 | 28 | a Claude Code reviewer with the example prompt's $ changed to / opens with /change-impl-review, the report directory and --report | test_start_cases.StartCases.test_start_28 | jq -r .goal 與 .agent.agentName=="claude" → JSON 字串與欄位比對，保留提示前綴、目錄與 --report。 |
 | 29 | the example review template opens round 1 with the report directory, writer, --report and the handed-over commit | test_start_cases.StartCases.test_start_29 | jq -r .goal → JSON goal 原文，比對原 SHA 與其餘四段固定字串。 |
 | 30 | an unknown reviewer session is refused | test_start_cases.StartCases.test_start_30 |  |
@@ -269,16 +269,16 @@
 | 33 | outside herdr the herdr role uses herdr_session from roles.yaml | test_start_cases.StartCases.test_start_33 |  |
 | 34 | inside a herdr pane the herdr role uses the pane's session | test_start_cases.StartCases.test_start_34 |  |
 | 35 | without herdr_session the herdr role uses the default session | test_start_cases.StartCases.test_start_35 |  |
-| 36 | an unknown host is refused, naming the role and the accepted hosts, and nothing opens | test_start_cases.StartCases.test_start_36 |  |
+| 36 | an unknown host is refused, naming the role and the accepted hosts, and nothing opens | test_start_cases.StartCases.test_start_36 | grep 樣式 「status&#92;&#124;integration&#92;&#124;version」→ grep(invert=True) 沿用原樣式。 |
 
 ## finish
 
 | 序號 | 原描述 | 方法 ID | 備註 |
 |---|---|---|---|
 | 01 | a current passing review opens one finish session | test_finish_cases.FinishCases.test_finish_01 | jq .worktreePath==$w and .customName==... → 讀 JSON 同時比對 worktreePath 與 customName；仍檢查建立數與 finish.session。 |
-| 02 | a template without profile sends no Codex profile | test_finish_cases.FinishCases.test_finish_02 | jq .agent.options\|has("profile")\|not → profile 不在 options 的 keys，保留缺少欄位與 null 的區別。 |
+| 02 | a template without profile sends no Codex profile | test_finish_cases.FinishCases.test_finish_02 | jq .agent.options\|has("profile")\|not → options 缺欄或為 null 時視為無 profile，否則須為物件且無 profile 鍵。 |
 | 03 | a Codex template profile is passed to the new session | test_finish_cases.FinishCases.test_finish_03 | jq .agent.options.profile == "handoff-net" → JSON options.profile 比對。 |
-| 04 | a second handoff-finish reuses the open finish session | test_finish_cases.FinishCases.test_finish_04 |  |
+| 04 | a second handoff-finish reuses the open finish session | test_finish_cases.FinishCases.test_finish_04 | grep 樣式 「already open.*sess-1」→ grep() 沿用原樣式。 |
 | 05 | a recorded finish session that is gone is replaced by a new one | test_finish_cases.FinishCases.test_finish_05 |  |
 | 06 | refuses a changes-required review | test_finish_cases.FinishCases.test_finish_06 |  |
 | 07 | refuses a blocked pass | test_finish_cases.FinishCases.test_finish_07 |  |
@@ -286,9 +286,9 @@
 | 09 | refuses a pass superseded by a new implement record | test_finish_cases.FinishCases.test_finish_09 |  |
 | 10 | refuses when the worktree has uncommitted changes | test_finish_cases.FinishCases.test_finish_10 |  |
 | 11 | refuses when the loop already finished | test_finish_cases.FinishCases.test_finish_11 |  |
-| 12 | a blocked finish is retried by messaging the existing finish session | test_finish_cases.FinishCases.test_finish_12 |  |
+| 12 | a blocked finish is retried by messaging the existing finish session | test_finish_cases.FinishCases.test_finish_12 | grep 樣式 「^fin-9」→ grep() 沿用原樣式。 |
 | 13 | the finish retry message keeps tasks pending final acceptance unticked without asking | test_finish_cases.FinishCases.test_finish_13 |  |
-| 14 | an unarchived blocked finish asks to run openspec-commit again | test_finish_cases.FinishCases.test_finish_14 |  |
+| 14 | an unarchived blocked finish asks to run openspec-commit again | test_finish_cases.FinishCases.test_finish_14 | grep 樣式 「^fin-9」→ grep() 沿用原樣式。 |
 | 15 | a blocked finish whose session is gone opens a new finish session | test_finish_cases.FinishCases.test_finish_15 |  |
 | 16 | a clean archived finish worktree refuses retry and directs the user to manual completion | test_finish_cases.FinishCases.test_finish_16 |  |
 | 17 | the archived replacement fixture has a clean separate finish worktree, open session and retry claim | test_finish_cases.FinishCases.test_finish_17 |  |
@@ -311,7 +311,7 @@
 | 34 | finish replacement refuses legacy template without closing the old session or rewriting loop.yaml | test_finish_cases.FinishCases.test_finish_34 | 動態 grep -qF $expected → 比對對應舊欄位或 placeholder 的固定內容。第 35–36 列共用。 |
 | 35 | finish replacement refuses legacy delivery without closing the old session or rewriting loop.yaml | test_finish_cases.FinishCases.test_finish_35 |  |
 | 36 | finish replacement refuses legacy prompt without closing the old session or rewriting loop.yaml | test_finish_cases.FinishCases.test_finish_36 |  |
-| 37 | a blocked finish whose role is replaced opens a new finish session with the finish prompt | test_finish_cases.FinishCases.test_finish_37 | jq .agent.agentName、.customName 與 .goal\|test("openspec-commit add-export") → 讀取 JSON 並比對兩欄，另對 goal 作正規表示式搜尋。 |
+| 37 | a blocked finish whose role is replaced opens a new finish session with the finish prompt | test_finish_cases.FinishCases.test_finish_37 | jq .agent.agentName、.customName 與 .goal\|test("openspec-commit add-export") → 讀取 JSON 並比對兩欄，另對 goal 作正規表示式搜尋。 grep 樣式 「finish.yaml action=finish:opened:sess-1」→ grep() 沿用原樣式。 |
 | 38 | a finish session opened for a passing review is replaced by a new one | test_finish_cases.FinishCases.test_finish_38 |  |
 | 39 | a passing review whose finish has not opened only changes the finish role | test_finish_cases.FinishCases.test_finish_39 |  |
 | 40 | a blocked shared finish moved to its own worktree resumes there on the feature branch (codex-role-review-r01/F-08) | test_finish_cases.FinishCases.test_finish_40 | jq .worktreePath==$w → 讀取 JSON 並比對目的 worktree 絕對路徑。 |
@@ -327,31 +327,31 @@
 
 | 序號 | 原描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 01 | a ready machine has only ok and warn lines, each with its area, and passes | test_doctor_cases.DoctorCases.test_doctor_01 | grep -qv '^\(ok\\|warn\) \(base\\|host\\|harness\\|role\\|notify\) ' → grep(..., invert=True)，空結果才通過。 |
-| 02 | a Claude model is ok and marked not verified | test_doctor_cases.DoctorCases.test_doctor_02 |  |
-| 03 | Codex hook trust is a warning that points to /hooks | test_doctor_cases.DoctorCases.test_doctor_03 |  |
-| 04 | harness lines show the tool version and the host line names Xirp | test_doctor_cases.DoctorCases.test_doctor_04 |  |
-| 05 | a missing codex is a failed harness check naming the review role | test_doctor_cases.DoctorCases.test_doctor_05 |  |
-| 06 | an unregistered Xirp project is a failed host check that shows how to register it | test_doctor_cases.DoctorCases.test_doctor_06 |  |
-| 07 | a missing notifier is only a warning | test_doctor_cases.DoctorCases.test_doctor_07 |  |
+| 01 | a ready machine has only ok and warn lines, each with its area, and passes | test_doctor_cases.DoctorCases.test_doctor_01 | grep -qv '^\(ok&#92;&#124;warn\) \(base&#92;&#124;host&#92;&#124;harness&#92;&#124;role&#92;&#124;notify\) ' → grep(..., invert=True)，空結果才通過。 |
+| 02 | a Claude model is ok and marked not verified | test_doctor_cases.DoctorCases.test_doctor_02 | grep 樣式 「^ok role implement: .*opus.*not verified」→ grep() 沿用原樣式。 |
+| 03 | Codex hook trust is a warning that points to /hooks | test_doctor_cases.DoctorCases.test_doctor_03 | grep 樣式 「^warn harness .*codex.*/hooks」→ grep() 沿用原樣式。 |
+| 04 | harness lines show the tool version and the host line names Xirp | test_doctor_cases.DoctorCases.test_doctor_04 | grep 樣式 「^ok harness .*codex-cli 0.130.0」→ grep() 沿用原樣式、「^ok host .*xirp」→ grep() 沿用原樣式。 |
+| 05 | a missing codex is a failed harness check naming the review role | test_doctor_cases.DoctorCases.test_doctor_05 | grep 樣式 「^fail harness .*review.*codex」→ grep() 沿用原樣式。 |
+| 06 | an unregistered Xirp project is a failed host check that shows how to register it | test_doctor_cases.DoctorCases.test_doctor_06 | grep 樣式 「^fail host .*xirp project add」→ grep() 沿用原樣式。 |
+| 07 | a missing notifier is only a warning | test_doctor_cases.DoctorCases.test_doctor_07 | grep 樣式 「^warn notify 」→ grep() 沿用原樣式。 |
 | 08 | with only telegram-notify.py installed, an ok notify line names it | test_doctor_cases.DoctorCases.test_doctor_08 | grep -qxF "ok notify notifier $NH/.config/ai-notify/hooks/telegram-notify.py" → 對同一個 HOME 路徑插值後，用 grep(..., fixed=True, line=True) 比對整行。 |
-| 09 | with only a leftover telegram-notify.sh, the warn notify line says there is no notifier and doctor passes | test_doctor_cases.DoctorCases.test_doctor_09 | grep '^warn notify ' 後用 grep -qF 比對 no notifier at $NH/... → grep() 先取警告行後，對同一個 HOME 路徑插值做固定字串比對。 |
-| 10 | a Claude Code Stop hook that is not registered is a failed harness check | test_doctor_cases.DoctorCases.test_doctor_10 |  |
-| 11 | a missing template file fails the base check and nothing else is checked | test_doctor_cases.DoctorCases.test_doctor_11 | grep -q '^\(ok\\|fail\) \(host\\|harness\\|role\)' → grep(..., 原 BRE) 必須空。 |
-| 12 | an unknown host fails the role check | test_doctor_cases.DoctorCases.test_doctor_12 | awk 匹配 review: 並插入 host → 保留 review: 行，在它後面原樣插入 host: tmux。 |
+| 09 | with only a leftover telegram-notify.sh, the warn notify line says there is no notifier and doctor passes | test_doctor_cases.DoctorCases.test_doctor_09 | grep '^warn notify ' 後用 grep -qF 比對 no notifier at $NH/... → grep() 先取警告行後，對同一個 HOME 路徑插值做固定字串比對。 grep 樣式 「^warn notify 」→ grep() 沿用原樣式。 |
+| 10 | a Claude Code Stop hook that is not registered is a failed harness check | test_doctor_cases.DoctorCases.test_doctor_10 | grep 樣式 「^fail harness .*claude.*settings.json」→ grep() 沿用原樣式。 |
+| 11 | a missing template file fails the base check and nothing else is checked | test_doctor_cases.DoctorCases.test_doctor_11 | grep -q '^\(ok&#92;&#124;fail\) \(host&#92;&#124;harness&#92;&#124;role\)' → grep(..., 原 BRE) 必須空。 grep 樣式 「^fail base .*doc-none.yaml」→ grep() 沿用原樣式。 |
+| 12 | an unknown host fails the role check | test_doctor_cases.DoctorCases.test_doctor_12 | awk 匹配 review: 並插入 host → 保留 review: 行，在它後面原樣插入 host: tmux。 grep 樣式 「^fail role review.*xirp, herdr, herdr-app」→ grep() 沿用原樣式。 |
 | 13 | handoff-doctor passes all three roles from the example roles.yaml | test_doctor_cases.DoctorCases.test_doctor_13 | 三個 BRE ^ok role implement/review/finish → 逐一用同名角色組出原 BRE 後交給 grep。 |
 | 14 | doctor fails the finish role with a legacy delivery | test_doctor_cases.DoctorCases.test_doctor_14 | grep '^fail role finish:' 後用 grep -qF "$expected" → grep 先取角色錯誤行，固定匹配 finish.delivery。 |
 | 15 | doctor fails the finish role with a legacy prompt | test_doctor_cases.DoctorCases.test_doctor_15 | kv_get finish.prompt 附加 {delivery} → kvfile.load(...).value("finish.prompt") 後附加原字面字串；錯誤行固定匹配 {delivery}。 |
-| 16 | handoff-doctor exits non-zero on a failed check | test_doctor_cases.DoctorCases.test_doctor_16 |  |
-| 17 | handoff-doctor <change> checks the roles recorded in that loop's loop.yaml | test_doctor_cases.DoctorCases.test_doctor_17 | awk 在 review_template: 後插入第一個 model → 以 str.replace 插入同樣文字及位置；BRE '^ok role review_template\\|^ok role review: .*gpt-6.1-terra' 交給 grep。 |
-| 18 | handoff-doctor changes no loop file or record and sends nothing to a session | test_doctor_cases.DoctorCases.test_doctor_18 | ls -la 與 cat ./* 快照 → 比對目錄列表與每份可見檔案的位元組；tail 過濾新增呼叫後交給原 BRE 'api send\\|session message\\|session delete'。 |
-| 19 | handoff-start with a missing reviewer tool prints the failed check and opens nothing | test_doctor_cases.DoctorCases.test_doctor_19 |  |
+| 16 | handoff-doctor exits non-zero on a failed check | test_doctor_cases.DoctorCases.test_doctor_16 | grep 樣式 「^fail harness .*review.*codex」→ grep() 沿用原樣式。 |
+| 17 | handoff-doctor <change> checks the roles recorded in that loop's loop.yaml | test_doctor_cases.DoctorCases.test_doctor_17 | awk 在 review_template: 後插入第一個 model → 以 str.replace 插入同樣文字及位置；BRE '^ok role review_template&#92;&#124;^ok role review: .*gpt-6.1-terra' 交給 grep。 |
+| 18 | handoff-doctor changes no loop file or record and sends nothing to a session | test_doctor_cases.DoctorCases.test_doctor_18 | ls -la 與 cat ./* 快照 → 比對目錄列表與每份可見檔案的位元組；tail 過濾新增呼叫後交給原 BRE 'api send&#92;&#124;session message&#92;&#124;session delete'。 |
+| 19 | handoff-start with a missing reviewer tool prints the failed check and opens nothing | test_doctor_cases.DoctorCases.test_doctor_19 | grep 樣式 「handoff-start: fail harness .*review.*codex」→ grep() 沿用原樣式。 |
 | 20 | handoff-start prints warnings and still opens the implementer | test_doctor_cases.DoctorCases.test_doctor_20 |  |
-| 21 | handoff-role refuses a role whose tool is missing and keeps loop.yaml | test_doctor_cases.DoctorCases.test_doctor_21 |  |
-| 22 | handoff-finish with a missing finish tool prints the failed check and opens nothing | test_doctor_cases.DoctorCases.test_doctor_22 |  |
+| 21 | handoff-role refuses a role whose tool is missing and keeps loop.yaml | test_doctor_cases.DoctorCases.test_doctor_21 | grep 樣式 「handoff-role: fail harness .*review.*claude」→ grep() 沿用原樣式。 |
+| 22 | handoff-finish with a missing finish tool prints the failed check and opens nothing | test_doctor_cases.DoctorCases.test_doctor_22 | grep 樣式 「handoff-finish: fail harness .*finish.*codex」→ grep() 沿用原樣式。 |
 | 23 | handoff-doctor refuses an unknown change | test_doctor_cases.DoctorCases.test_doctor_23 |  |
-| 24 | with Python 3.9 or later, an ok base line shows the Python version | test_doctor_cases.DoctorCases.test_doctor_24 | grep -c '^ok base python3 ' 與 grep -qxF "ok base python3 $pyver" → grep 計數及以同一個直譯器的 platform.python_version() 組出原整行字串。 |
-| 25 | handoff-doctor prints a fail base line naming Python 3.9 or later and with no python3 exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_25 |  |
+| 24 | with Python 3.9 or later, an ok base line shows the Python version | test_doctor_cases.DoctorCases.test_doctor_24 | grep -c '^ok base python3 ' 與 grep -qxF "ok base python3 $pyver" → grep 計數及以同一個直譯器的 platform.python_version() 組出原整行字串。 grep 樣式 「^ok base python3 」→ grep() 沿用原樣式。 |
+| 25 | handoff-doctor prints a fail base line naming Python 3.9 or later and with no python3 exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_25 | 第 25–28 列共用 BRE「^fail base .*Python 3&#92;.9 or later」→ 以 grep() 逐行匹配；3.8 另檢查 fail base 行含 3.8.18。 |
 | 26 | handoff-doctor prints a fail base line naming Python 3.9 or later and with a python3 that exits non-zero exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_26 |  |
 | 27 | handoff-doctor prints a fail base line naming Python 3.9 or later and with a python3 that prints no version exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_27 |  |
 | 28 | handoff-doctor prints a fail base line naming Python 3.9 or later and with Python 3.8 exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_28 |  |
@@ -360,19 +360,19 @@
 | 31 | handoff-pi-trust on a handoff worktree it would trust with a python3 that exits non-zero exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_31 |  |
 | 32 | handoff-pi-trust on a handoff worktree it would trust with a python3 that prints no version exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_32 |  |
 | 33 | handoff-pi-trust on a handoff worktree it would trust with Python 3.8 exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_33 |  |
-| 34 | handoff-cleanup prints on stderr that it needs Python 3.9 or later and with no python3 exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_34 |  |
+| 34 | handoff-cleanup prints on stderr that it needs Python 3.9 or later and with no python3 exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_34 | 第 34–37 列共用 BRE「^handoff-cleanup: Python 3&#92;.9 or later is required」→ 以 grep() 逐行匹配。 |
 | 35 | handoff-cleanup prints on stderr that it needs Python 3.9 or later and with a python3 that exits non-zero exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_35 |  |
 | 36 | handoff-cleanup prints on stderr that it needs Python 3.9 or later and with a python3 that prints no version exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_36 |  |
 | 37 | handoff-cleanup prints on stderr that it needs Python 3.9 or later and with Python 3.8 exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_37 |  |
-| 38 | handoff-finish prints the fail base line naming Python 3.9 or later and with no python3 exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_38 |  |
+| 38 | handoff-finish prints the fail base line naming Python 3.9 or later and with no python3 exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_38 | 第 38–41 列共用 BRE「^handoff-finish: fail base .*Python 3&#92;.9 or later」→ 以 grep() 逐行匹配。 |
 | 39 | handoff-finish prints the fail base line naming Python 3.9 or later and with a python3 that exits non-zero exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_39 |  |
 | 40 | handoff-finish prints the fail base line naming Python 3.9 or later and with a python3 that prints no version exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_40 |  |
 | 41 | handoff-finish prints the fail base line naming Python 3.9 or later and with Python 3.8 exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_41 |  |
-| 42 | handoff-start prints the fail base line naming Python 3.9 or later and with no python3 exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_42 |  |
+| 42 | handoff-start prints the fail base line naming Python 3.9 or later and with no python3 exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_42 | 第 42–45 列共用 BRE「^handoff-start: fail base .*Python 3&#92;.9 or later」→ 以 grep() 逐行匹配。 |
 | 43 | handoff-start prints the fail base line naming Python 3.9 or later and with a python3 that exits non-zero exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_43 | find "$PS" -name loop.yaml 無結果 → pathlib.rglob("loop.yaml") 空列表。第 42–45 列共用。 |
 | 44 | handoff-start prints the fail base line naming Python 3.9 or later and with a python3 that prints no version exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_44 |  |
 | 45 | handoff-start prints the fail base line naming Python 3.9 or later and with Python 3.8 exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_45 |  |
-| 46 | handoff-role prints the fail base line naming Python 3.9 or later and with no python3 exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_46 |  |
+| 46 | handoff-role prints the fail base line naming Python 3.9 or later and with no python3 exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_46 | 第 46–49 列共用 BRE「^handoff-role: fail base .*Python 3&#92;.9 or later」→ 以 grep() 逐行匹配。 |
 | 47 | handoff-role prints the fail base line naming Python 3.9 or later and with a python3 that exits non-zero exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_47 |  |
 | 48 | handoff-role prints the fail base line naming Python 3.9 or later and with a python3 that prints no version exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_48 |  |
 | 49 | handoff-role prints the fail base line naming Python 3.9 or later and with Python 3.8 exits 1 without starting the runtime | test_doctor_cases.DoctorCases.test_doctor_49 |  |
@@ -387,41 +387,41 @@
 | 58 | handoff-route (fg) exits 0 and writes nothing when Python answers its version but the runtime fails | test_doctor_cases.DoctorCases.test_doctor_58 | grep -c '^probe ' 與 '^run .* route' → len(grep(..., 原 BRE)) 均須是 1。第 59 列使用相同翻譯。 |
 | 59 | handoff-route (wait) exits 0 and writes nothing when Python answers its version but the runtime fails | test_doctor_cases.DoctorCases.test_doctor_59 |  |
 | 60 | handoff-route routes the same waiting record when Python is usable | test_doctor_cases.DoctorCases.test_doctor_60 |  |
-| 61 | doctor refuses default Xirp for an Antigravity role | test_doctor_cases.DoctorCases.test_doctor_61 |  |
-| 62 | start refuses Antigravity on Xirp before opening anything | test_doctor_cases.DoctorCases.test_doctor_62 |  |
-| 63 | doctor reports how to install the missing Antigravity Stop hook | test_doctor_cases.DoctorCases.test_doctor_63 |  |
-| 64 | doctor sees the Antigravity version, renamed hook group and herdr integration | test_doctor_cases.DoctorCases.test_doctor_64 | printf Antigravity JSON → json.dumps 產生同一個 my-handoff Stop 命令結構。 |
+| 61 | doctor refuses default Xirp for an Antigravity role | test_doctor_cases.DoctorCases.test_doctor_61 | grep 樣式 「^fail role implement:.*xirp.*herdr.*herdr-app」→ grep() 沿用原樣式。 |
+| 62 | start refuses Antigravity on Xirp before opening anything | test_doctor_cases.DoctorCases.test_doctor_62 | grep 樣式 「xirp.*herdr.*herdr-app」→ grep() 沿用原樣式。 |
+| 63 | doctor reports how to install the missing Antigravity Stop hook | test_doctor_cases.DoctorCases.test_doctor_63 | grep 樣式 「^fail harness implement:.*hooks.json.*scripts/handoff/install.sh」→ grep() 沿用原樣式。 |
+| 64 | doctor sees the Antigravity version, renamed hook group and herdr integration | test_doctor_cases.DoctorCases.test_doctor_64 | printf Antigravity JSON → json.dumps 產生同一個 my-handoff Stop 命令結構。 grep 樣式 「^ok harness implement: agy 1.5.22」→ grep() 沿用原樣式、「^ok harness implement: Antigravity Stop hook registered」→ grep() 沿用原樣式、「^ok harness implement: herdr antigravity-cli integration installed」→ grep() 沿用原樣式。 |
 
 ## herdr
 
 | 序號 | 原描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 01 | a herdr loop checks herdr and the server of herdr_session, and not Xirp | test_herdr_cases.HerdrCases.test_herdr_01 |  |
-| 02 | inside a herdr pane the check uses the pane's session | test_herdr_cases.HerdrCases.test_herdr_02 |  |
-| 03 | a herdr server that is not running fails the host check | test_herdr_cases.HerdrCases.test_herdr_03 |  |
-| 04 | handoff-start refuses when the herdr server is not running and opens nothing on any host | test_herdr_cases.HerdrCases.test_herdr_04 |  |
-| 05 | a missing herdr integration for a herdr role's tool is a warning | test_herdr_cases.HerdrCases.test_herdr_05 |  |
-| 06 | a missing herdr command fails the host check | test_herdr_cases.HerdrCases.test_herdr_06 |  |
-| 07 | a missing repository workspace is opened, then the loop's worktree workspace under it | test_herdr_cases.HerdrCases.test_herdr_07 | cut -f2 + awk 的前兩欄 → split("\t")[1].split()[:2]，接著用同一 BRE 排除 preflight。 |
+| 01 | a herdr loop checks herdr and the server of herdr_session, and not Xirp | test_herdr_cases.HerdrCases.test_herdr_01 | grep 樣式 「^ok host .*herdr 0.9.5」→ grep() 沿用原樣式、「^ok host .*work」→ grep() 沿用原樣式、「^work&#92;tstatus server」→ grep() 沿用原樣式。 |
+| 02 | inside a herdr pane the check uses the pane's session | test_herdr_cases.HerdrCases.test_herdr_02 | grep 樣式 「^dev&#92;tstatus server」→ grep() 沿用原樣式、「^work&#92;t」→ grep() 沿用原樣式。 |
+| 03 | a herdr server that is not running fails the host check | test_herdr_cases.HerdrCases.test_herdr_03 | grep 樣式 「^fail host .*not running」→ grep() 沿用原樣式。 |
+| 04 | handoff-start refuses when the herdr server is not running and opens nothing on any host | test_herdr_cases.HerdrCases.test_herdr_04 | grep 樣式 「handoff-start: fail host .*not running」→ grep() 沿用原樣式、「agent start&#92;&#124;workspace create&#92;&#124;worktree open」→ grep() 沿用原樣式。 |
+| 05 | a missing herdr integration for a herdr role's tool is a warning | test_herdr_cases.HerdrCases.test_herdr_05 | grep 樣式 「^warn harness review, finish: .*herdr.*codex.*integration」→ grep() 沿用原樣式、「^warn harness implement: .*integration」→ grep() 沿用原樣式。 |
+| 06 | a missing herdr command fails the host check | test_herdr_cases.HerdrCases.test_herdr_06 | grep 樣式 「^fail host .*herdr command was not found」→ grep() 沿用原樣式。 |
+| 07 | a missing repository workspace is opened, then the loop's worktree workspace under it | test_herdr_cases.HerdrCases.test_herdr_07 | cut -f2 + awk 的前兩欄 → split("\t")[1].split()[:2]，接著用同一 BRE 排除 preflight。 grep 樣式 「^status server&#92;&#124;^integration status&#92;&#124;^--version」→ grep(invert=True) 沿用原樣式。 |
 | 08 | the implementer's tab is named after the template | test_herdr_cases.HerdrCases.test_herdr_08 |  |
-| 09 | Claude Code starts with the template's model, effort and name | test_herdr_cases.HerdrCases.test_herdr_09 |  |
-| 10 | the implement prompt is sent separately and waits only until the agent starts working | test_herdr_cases.HerdrCases.test_herdr_10 |  |
+| 09 | Claude Code starts with the template's model, effort and name | test_herdr_cases.HerdrCases.test_herdr_09 | grep 樣式 「agent start impl-[a-z0-9]+ --kind claude --pane w2:p1 -- --model opus --effort high --name claude - impl - add-export$」→ grep(extended=True) 沿用原樣式。 |
+| 10 | the implement prompt is sent separately and waits only until the agent starts working | test_herdr_cases.HerdrCases.test_herdr_10 | grep 樣式 「^w2:p1&#92;t.*openspec-apply-change add-export」→ grep() 沿用原樣式、「--wait --until working --until blocked --timeout [0-9]」→ grep() 沿用原樣式。 |
 | 11 | every workspace and tab opens without focus | test_herdr_cases.HerdrCases.test_herdr_11 |  |
 | 12 | loop.yaml records the pane, herdr session, native session ID, tab and the workspace the loop opened | test_herdr_cases.HerdrCases.test_herdr_12 |  |
-| 13 | a shared herdr reviewer opens in a new tab of the loop's workspace with Codex's model and effort | test_herdr_cases.HerdrCases.test_herdr_13 | grep -c "worktree open --workspace w1 --path $QW --label add-export --no-focus" → len(grep(calls, f"...{self.shared}..."))，保留 BRE。 |
-| 14 | changes-required is sent to the implementer's pane | test_herdr_cases.HerdrCases.test_herdr_14 |  |
-| 15 | the routing log shows a herdr role's model from its template, marked as such | test_herdr_cases.HerdrCases.test_herdr_15 |  |
+| 13 | a shared herdr reviewer opens in a new tab of the loop's workspace with Codex's model and effort | test_herdr_cases.HerdrCases.test_herdr_13 | grep -c "worktree open --workspace w1 --path $QW --label add-export --no-focus" → len(grep(calls, f"...{self.shared}..."))，保留 BRE。 grep 樣式 「review-[a-z0-9]+ --kind codex --pane w2:p2 -- -m gpt-6.1-sol -c model_reasoning_effort=high$」→ grep(extended=True) 沿用原樣式、「^w2:p2&#92;t.*change-impl-review add-export」→ grep() 沿用原樣式。 |
+| 14 | changes-required is sent to the implementer's pane | test_herdr_cases.HerdrCases.test_herdr_14 | grep 樣式 「^w2:p1&#92;t.*changes-required」→ grep() 沿用原樣式。 |
+| 15 | the routing log shows a herdr role's model from its template, marked as such | test_herdr_cases.HerdrCases.test_herdr_15 | grep 樣式 「02-review.yaml action=implementer:messaged:w2:p1 .*model=gpt-6.1-sol(template)」→ grep() 沿用原樣式。 |
 | 16 | a reviewer pane that now runs a shell gets no text and the record stays unprocessed | test_herdr_cases.HerdrCases.test_herdr_16 |  |
 | 17 | a reviewer waiting on a dialog gets no text and no second notice | test_herdr_cases.HerdrCases.test_herdr_17 |  |
 | 18 | a pane whose agent has another native session is treated as gone | test_herdr_cases.HerdrCases.test_herdr_18 |  |
-| 19 | a retry sends the review message to the recorded pane once | test_herdr_cases.HerdrCases.test_herdr_19 |  |
-| 20 | a reviewer stopped at a trust dialog keeps its pane, sends one notice naming its workspace and tab, and answers nothing | test_herdr_cases.HerdrCases.test_herdr_20 | jq .detail\|test("w2:t2")、test("codex - review - add-export")、test("w2[^:]")，以及 .next\|test("handoff-route --foreground") → 分欄逐項 re.search。 |
+| 19 | a retry sends the review message to the recorded pane once | test_herdr_cases.HerdrCases.test_herdr_19 | grep 樣式 「^w2:p2&#92;t.*第 2 輪」→ grep() 沿用原樣式。 |
+| 20 | a reviewer stopped at a trust dialog keeps its pane, sends one notice naming its workspace and tab, and answers nothing | test_herdr_cases.HerdrCases.test_herdr_20 | jq .detail\|test("w2:t2")、test("codex - review - add-export")、test("w2[^:]")，以及 .next\|test("handoff-route --foreground") → 分欄逐項 re.search。 grep 樣式 「^w2:p2」→ grep() 沿用原樣式。 |
 | 21 | the dialog is notified only once | test_herdr_cases.HerdrCases.test_herdr_21 |  |
-| 22 | a foreground retry sends the review prompt to the same pane and marks the record processed | test_herdr_cases.HerdrCases.test_herdr_22 |  |
+| 22 | a foreground retry sends the review prompt to the same pane and marks the record processed | test_herdr_cases.HerdrCases.test_herdr_22 | grep 樣式 「^w2:p2&#92;t.*change-impl-review add-export」→ grep() 沿用原樣式。 |
 | 23 | an implementer stopped at a dialog keeps its pane and handoff-start says to run it again | test_herdr_cases.HerdrCases.test_herdr_23 |  |
-| 24 | running handoff-start again sends the implement prompt to the same pane | test_herdr_cases.HerdrCases.test_herdr_24 |  |
-| 25 | with the implementer on Xirp and the reviewer on herdr, each message goes through its receiver's host | test_herdr_cases.HerdrCases.test_herdr_25 |  |
-| 26 | a herdr loop is routed on a machine without xirp | test_herdr_cases.HerdrCases.test_herdr_26 |  |
+| 24 | running handoff-start again sends the implement prompt to the same pane | test_herdr_cases.HerdrCases.test_herdr_24 | grep 樣式 「^w2:p1&#92;t.*openspec-apply-change」→ grep() 沿用原樣式。 |
+| 25 | with the implementer on Xirp and the reviewer on herdr, each message goes through its receiver's host | test_herdr_cases.HerdrCases.test_herdr_25 | grep 樣式 「^w1:p2&#92;t.*change-impl-review」→ grep() 沿用原樣式、「^impl-1&#92;t.*changes-required」→ grep() 沿用原樣式。 |
+| 26 | a herdr loop is routed on a machine without xirp | test_herdr_cases.HerdrCases.test_herdr_26 | grep 樣式 「^w2:p2&#92;t.*change-impl-review」→ grep() 沿用原樣式。 |
 | 27 | the cleanup preview lists the herdr workspace the loop opened and closes nothing | test_herdr_cases.HerdrCases.test_herdr_27 |  |
 | 28 | cleanup closes the loop's herdr workspace once, before its worktree is removed, and keeps the repository workspace | test_herdr_cases.HerdrCases.test_herdr_28 |  |
 | 29 | cleanup of a loop in the main worktree closes only the loop's tabs | test_herdr_cases.HerdrCases.test_herdr_29 |  |
@@ -430,31 +430,31 @@
 | 32 | a rerun of cleanup treats a workspace herdr no longer has as closed | test_herdr_cases.HerdrCases.test_herdr_32 |  |
 | 33 | cleanup closes the herdr workspace of a loop whose path has spaces | test_herdr_cases.HerdrCases.test_herdr_33 |  |
 | 34 | a reused herdr reviewer's native session ID is recorded (codex-herdr-r01/F-02) | test_herdr_cases.HerdrCases.test_herdr_34 |  |
-| 35 | a reused pane now running another session of the same tool gets no prompt | test_herdr_cases.HerdrCases.test_herdr_35 |  |
+| 35 | a reused pane now running another session of the same tool gets no prompt | test_herdr_cases.HerdrCases.test_herdr_35 | grep 樣式 「^w9:p1」→ grep() 沿用原樣式。 |
 | 36 | an unconfirmed submission is not resent: one notice, the message kept in a file, the record processed (codex-herdr-r01/F-03) | test_herdr_cases.HerdrCases.test_herdr_36 | jq .kind=="attention" and (.detail\|test("w2:p1")) → kind 等值與 detail 的 re.search。 |
 | 37 | a stalled prompt gets one more Enter and counts as delivered once the agent starts working | test_herdr_cases.HerdrCases.test_herdr_37 | jq .kind=="review" → kind 等值。 |
 | 38 | a prompt still not taken after the extra Enter is kept unconfirmed: one notice, never resent | test_herdr_cases.HerdrCases.test_herdr_38 | jq .kind=="attention" and (.detail\|test("w2:p1")) → kind 等值與 detail 的 re.search。 |
 | 39 | an open reviewer waiting on a dialog gets one notice naming its workspace and tab (codex-herdr-r01/F-05) | test_herdr_cases.HerdrCases.test_herdr_39 | jq .kind=="attention" 與 .detail 對 workspace w2、w2:t2、codex - review - add-export 的三個 test → kind 等值與 detail 的三次 re.search。 |
 | 40 | a pass waiting for handoff-finish is notified when the finish host is not installed (codex-herdr-r01/F-04) | test_herdr_cases.HerdrCases.test_herdr_40 | jq .kind=="attention" and (.next\|test("handoff-finish add-export")) → kind 等值與 next 的 re.search。 |
-| 41 | a host that is not exactly xirp or herdr fails doctor and start, and nothing is created (codex-herdr-r01/F-06) | test_herdr_cases.HerdrCases.test_herdr_41 |  |
+| 41 | a host that is not exactly xirp or herdr fails doctor and start, and nothing is created (codex-herdr-r01/F-06) | test_herdr_cases.HerdrCases.test_herdr_41 | grep 樣式 「^fail role implement」→ grep() 沿用原樣式。 |
 | 42 | an unconfirmed automatic finish prompt is shown, kept and not taken as opened on the next hook (codex-herdr-r03, r01/F-03) | test_herdr_cases.HerdrCases.test_herdr_42 | jq .kind=="attention" and (.detail\|test("finish-unconfirmed.txt")) → kind 等值與 detail 的 re.search，保留點號模式。 |
 | 43 | after the user removes the file, the finish counts as opened without sending the prompt again | test_herdr_cases.HerdrCases.test_herdr_43 |  |
 | 44 | a finish retry whose prompt herdr did not confirm is not sent again by the next handoff-finish (codex-herdr-r03, r01/F-03) | test_herdr_cases.HerdrCases.test_herdr_44 |  |
 | 45 | a reused reviewer waiting on a dialog gets one notice naming its actual workspace and tab (codex-herdr-r03, r01/F-05) | test_herdr_cases.HerdrCases.test_herdr_45 | jq .detail 對 workspace w9、tab w9:t4、my review 的三個 test → detail 的三次 re.search。 |
 | 46 | cleanup never closes a reused reviewer's tab | test_herdr_cases.HerdrCases.test_herdr_46 |  |
-| 47 | a herdr stop is logged with its herdr pane and native session, not the inherited Xirp ID (codex-herdr-r03/F-01) | test_herdr_cases.HerdrCases.test_herdr_47 |  |
-| 48 | after the user clears an unconfirmed finish retry, handoff-finish does not resend it for the same record (codex-herdr-r04, r01/F-03) | test_herdr_cases.HerdrCases.test_herdr_48 |  |
+| 47 | a herdr stop is logged with its herdr pane and native session, not the inherited Xirp ID (codex-herdr-r03/F-01) | test_herdr_cases.HerdrCases.test_herdr_47 | grep 樣式 「02-implement.yaml action=reviewer:messaged:w2:p2 session=herdr:w2:p1 native=native-w2:p1 model=opus(template)」→ grep() 沿用原樣式。 |
+| 48 | after the user clears an unconfirmed finish retry, handoff-finish does not resend it for the same record (codex-herdr-r04, r01/F-03) | test_herdr_cases.HerdrCases.test_herdr_48 | grep 樣式 「already sent.*03-finish.yaml」→ grep() 沿用原樣式。 |
 | 49 | a delivered finish retry is sent once per blocked record | test_herdr_cases.HerdrCases.test_herdr_49 |  |
 | 50 | two overlapping handoff-finish runs submit the retry for one blocked record once (codex-herdr-r05, r01/F-03) | test_herdr_cases.HerdrCases.test_herdr_50 |  |
 | 51 | a finish retry herdr did not send (a dialog) can be retried once the dialog is answered | test_herdr_cases.HerdrCases.test_herdr_51 |  |
-| 52 | a manual run logs the stopping session as unknown and names who ran it separately (codex-herdr-r04, r03/F-01) | test_herdr_cases.HerdrCases.test_herdr_52 |  |
-| 53 | an open repository workspace is reused, and a busy new pane is retried | test_herdr_cases.HerdrCases.test_herdr_53 |  |
+| 52 | a manual run logs the stopping session as unknown and names who ran it separately (codex-herdr-r04, r03/F-01) | test_herdr_cases.HerdrCases.test_herdr_52 | grep 樣式 「02-implement.yaml action=reviewer:messaged:w2:p2 session=unknown trigger=herdr:w1:p9 model=opus(template)」→ grep() 沿用原樣式。 |
+| 53 | an open repository workspace is reused, and a busy new pane is retried | test_herdr_cases.HerdrCases.test_herdr_53 | grep 樣式 「--kind codex --pane w1:p1 -- -m gpt-x -c model_reasoning_effort=low$」→ grep(extended=True) 沿用原樣式。 |
 | 54 | an implementer in the main worktree opens a tab in the repository workspace | test_herdr_cases.HerdrCases.test_herdr_54 |  |
-| 55 | replacing a herdr reviewer closes only its tab and clears its session | test_herdr_cases.HerdrCases.test_herdr_55 |  |
+| 55 | replacing a herdr reviewer closes only its tab and clears its session | test_herdr_cases.HerdrCases.test_herdr_55 | grep 樣式 「^tab close w2:t2 」→ grep() 沿用原樣式、「^workspace close」→ grep() 沿用原樣式。 |
 | 56 | a herdr reviewer pane that now runs another session is not closed (codex-role-review-r01/F-02) | test_herdr_cases.HerdrCases.test_herdr_56 |  |
 | 57 | a herdr reviewer without a recorded tab is not closed (codex-role-review-r01/F-02) | test_herdr_cases.HerdrCases.test_herdr_57 |  |
 | 58 | a replacement whose new prompt herdr did not confirm is not sent again (codex-role-review-r02/F-03) | test_herdr_cases.HerdrCases.test_herdr_58 | grep -c "^$np"$'\t' → len(grep(prompts, f"^{pane}\t"))，保留 BRE。 |
-| 59 | replacing a finish role whose prompt herdr did not confirm opens the new one with one prompt (codex-role-review-r01/F-05) | test_herdr_cases.HerdrCases.test_herdr_59 | grep -c "^$np"$'\t' → len(grep(prompts, f"^{pane}\t"))，保留 BRE。 |
+| 59 | replacing a finish role whose prompt herdr did not confirm opens the new one with one prompt (codex-role-review-r01/F-05) | test_herdr_cases.HerdrCases.test_herdr_59 | grep -c "^$np"$'\t' → len(grep(prompts, f"^{pane}\t"))，保留 BRE。 grep 樣式 「^tab close」→ grep() 沿用原樣式。 |
 | 60 | a name with spaces reaches herdr as one argument (codex-extract-handoff-r01/F-02) | test_herdr_cases.HerdrCases.test_herdr_60 |  |
 | 61 | an empty name reaches herdr as the empty value of --name (codex-extract-handoff-r02/F-01) | test_herdr_cases.HerdrCases.test_herdr_61 |  |
 
@@ -462,23 +462,23 @@
 
 | 序號 | 原描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 01 | a herdr-app loop checks the Herdr app and herdr-core, shows the core version, and not Xirp or herdr | test_happ_cases.HappCases.test_happ_01 |  |
-| 02 | a closed Herdr app fails the host check and asks to open it | test_happ_cases.HappCases.test_happ_02 |  |
-| 03 | handoff-start refuses while the Herdr app is closed and opens no session on any host | test_happ_cases.HappCases.test_happ_03 | happ_do 的 jq select(.[0]=="do" and .[1]==$c) → Sandbox.happ_do 逐列 json.loads、call[:2] 等值與 jq_c，確認沒有 space.new 或 tab.new。後續同名用法一致。 |
-| 04 | herdr-core that is not running fails the host check | test_happ_cases.HappCases.test_happ_04 |  |
-| 05 | a Herdr app status that exits non-zero fails the host check even with JSON, and start opens nothing (codex-herdr-app-r01/F-03) | test_happ_cases.HappCases.test_happ_05 | happ_do 以 JSON 逐列篩選 do space.new / tab.new，維持兩類命令都沒有的斷言。 |
-| 06 | a missing herdr-app command fails the host check and names it | test_happ_cases.HappCases.test_happ_06 |  |
-| 07 | a missing hc command fails the host check and names it | test_happ_cases.HappCases.test_happ_07 |  |
+| 01 | a herdr-app loop checks the Herdr app and herdr-core, shows the core version, and not Xirp or herdr | test_happ_cases.HappCases.test_happ_01 | grep 樣式 「^ok host implement, review, finish: .*Herdr app.*herdr-core 0.1.21」→ grep() 沿用原樣式、「xirp&#92;&#124;^ok host .*herdr 0.9」→ grep() 沿用原樣式。 |
+| 02 | a closed Herdr app fails the host check and asks to open it | test_happ_cases.HappCases.test_happ_02 | grep 樣式 「^fail host .*Herdr app is not open.*open」→ grep() 沿用原樣式。 |
+| 03 | handoff-start refuses while the Herdr app is closed and opens no session on any host | test_happ_cases.HappCases.test_happ_03 | happ_do 的 jq select(.[0]=="do" and .[1]==$c) → Sandbox.happ_do 逐列 json.loads、call[:2] 等值與 jq_c，確認沒有 space.new 或 tab.new。後續同名用法一致。 grep 樣式 「handoff-start: fail host .*Herdr app」→ grep() 沿用原樣式。 |
+| 04 | herdr-core that is not running fails the host check | test_happ_cases.HappCases.test_happ_04 | grep 樣式 「^fail host .*herdr-core is not running」→ grep() 沿用原樣式。 |
+| 05 | a Herdr app status that exits non-zero fails the host check even with JSON, and start opens nothing (codex-herdr-app-r01/F-03) | test_happ_cases.HappCases.test_happ_05 | happ_do 以 JSON 逐列篩選 do space.new / tab.new，維持兩類命令都沒有的斷言。 grep 樣式 「^fail host .*Herdr app is not open」→ grep() 沿用原樣式。 |
+| 06 | a missing herdr-app command fails the host check and names it | test_happ_cases.HappCases.test_happ_06 | grep 樣式 「^fail host .*herdr-app command was not found」→ grep() 沿用原樣式。 |
+| 07 | a missing hc command fails the host check and names it | test_happ_cases.HappCases.test_happ_07 | grep 樣式 「^fail host .*hc command .*not found」→ grep() 沿用原樣式。 |
 | 08 | host: herdr-app is recorded for every role and no herdr TUI or Xirp command is used | test_happ_cases.HappCases.test_happ_08 |  |
 | 09 | the implementer opens a space named after the change, with Claude's argv, the prompt as its task and no focus | test_happ_cases.HappCases.test_happ_09 | happ_opt 的 jq 索引篩選 $a[.]==$k 並取 $a[.+1]、第一項 // empty → Sandbox.happ_opt 在 JSON 陣列取第一個 "--"+option 的下一項、略過 None 和 False，jq_r 保留原字串或緊湊 JSON。此列取 name、folder、tab、focus、argv、task。 |
 | 10 | loop.yaml records the terminal, space, tab and the space the loop opened | test_happ_cases.HappCases.test_happ_10 |  |
 | 11 | a shared reviewer opens as a tab in the loop's space with Codex's argv | test_happ_cases.HappCases.test_happ_11 | happ_do 逐列讀取 JSON、比對 do/tab.new 或 do/space.new。happ_opt 讀 space、name、focus、argv、task 並保留緊湊 argv 文字。 |
-| 12 | changes-required is sent to the implementer's idle terminal and the record is processed | test_happ_cases.HappCases.test_happ_12 |  |
-| 13 | without HC_TERMINAL_ID the routing log names the session as before, with the herdr-app role's template model | test_happ_cases.HappCases.test_happ_13 |  |
-| 14 | with HC_TERMINAL_ID the routing log names herdr-app:<terminal>, never an inherited Xirp ID | test_happ_cases.HappCases.test_happ_14 |  |
+| 12 | changes-required is sent to the implementer's idle terminal and the record is processed | test_happ_cases.HappCases.test_happ_12 | grep 樣式 「^t1&#92;t.*changes-required」→ grep() 沿用原樣式。 |
+| 13 | without HC_TERMINAL_ID the routing log names the session as before, with the herdr-app role's template model | test_happ_cases.HappCases.test_happ_13 | grep 樣式 「02-review.yaml action=implementer:messaged:t1 session=chirp-1 model=gpt-6.1-sol(template)」→ grep() 沿用原樣式。 |
+| 14 | with HC_TERMINAL_ID the routing log names herdr-app:<terminal>, never an inherited Xirp ID | test_happ_cases.HappCases.test_happ_14 | grep 樣式 「03-implement.yaml action=reviewer:messaged:t2 session=herdr-app:t1 native=native-1 model=opus(template)」→ grep() 沿用原樣式、「^t2&#92;t.*第 2 輪」→ grep() 沿用原樣式。 |
 | 15 | a reviewer at a permission dialog gets no text, one notice naming its space and tab, and the record stays unprocessed | test_happ_cases.HappCases.test_happ_15 | jq .kind=="attention" 與 .detail 對 permission、add-export、codex - review - add-export 的三個 test → kind 等值與 detail 的三次 re.search。 |
-| 16 | after the dialog is answered a foreground retry sends the round once | test_happ_cases.HappCases.test_happ_16 |  |
-| 17 | a reviewer terminal that has finished gets no text and the delivery fails | test_happ_cases.HappCases.test_happ_17 |  |
+| 16 | after the dialog is answered a foreground retry sends the round once | test_happ_cases.HappCases.test_happ_16 | grep 樣式 「^t2&#92;t.*第 3 輪」→ grep() 沿用原樣式。 |
+| 17 | a reviewer terminal that has finished gets no text and the delivery fails | test_happ_cases.HappCases.test_happ_17 | grep 樣式 「05-implement.yaml action=reviewer:send-failed:t2」→ grep() 沿用原樣式。 |
 | 18 | a reviewer terminal that now runs a shell gets no text, even with the agent's stale idle status (codex-herdr-app-r01/F-02) | test_happ_cases.HappCases.test_happ_18 |  |
 | 19 | a reviewer that reports no status gets no text, since idle cannot be confirmed (codex-herdr-app-r01/F-02) | test_happ_cases.HappCases.test_happ_19 |  |
 | 20 | a send that did not start a turn is kept in an unconfirmed file and not sent again | test_happ_cases.HappCases.test_happ_20 |  |
@@ -489,24 +489,24 @@
 | 25 | a waiting reviewer whose terminal hc cannot report on keeps its tab and no second one opens (codex-herdr-app-r01/F-05) | test_happ_cases.HappCases.test_happ_25 | happ_do 取 do/tab.new 的 JSONL 列數，保留原本只開一個 tab。 |
 | 26 | after the dialog a retry takes the handed prompt as delivered without opening or sending again | test_happ_cases.HappCases.test_happ_26 | happ_do 取 do/tab.new 的 JSONL 列數，保留原本只開一個 tab。 |
 | 27 | a reviewer with worktree new opens a space of its own | test_happ_cases.HappCases.test_happ_27 | happ_do 選 do/space.new 後取最後一列；happ_opt 取 name、folder、tab；另確認 do/tab.new 沒有列。 |
-| 28 | with the implementer on Xirp and the reviewer on the Herdr app, each message goes through its receiver's CLI | test_happ_cases.HappCases.test_happ_28 | happ_do 選 do/space.new，happ_opt 取 --name 的下一項。 |
+| 28 | with the implementer on Xirp and the reviewer on the Herdr app, each message goes through its receiver's CLI | test_happ_cases.HappCases.test_happ_28 | happ_do 選 do/space.new，happ_opt 取 --name 的下一項。 grep 樣式 「^impl-1&#92;t.*changes-required」→ grep() 沿用原樣式、「^t1&#92;t.*第 2 輪」→ grep() 沿用原樣式。 |
 | 29 | the cleanup preview lists the Herdr app space the loop opened, once, and closes nothing | test_happ_cases.HappCases.test_happ_29 |  |
 | 30 | cleanup with the Herdr app closed fails, asks to open it and removes no worktree | test_happ_cases.HappCases.test_happ_30 |  |
 | 31 | cleanup closes the loop's space before removing the worktree, removes its terminals and keeps the branch | test_happ_cases.HappCases.test_happ_31 | happ_do 選 do/space.close 後用 jq_c 輸出 JSONL，保留對 '"--confirmed","true"' 的字面檢查。 |
-| 32 | a role in a space the loop did not open has only its tab closed | test_happ_cases.HappCases.test_happ_32 |  |
+| 32 | a role in a space the loop did not open has only its tab closed | test_happ_cases.HappCases.test_happ_32 | grep 樣式 「^spU&#92;t」→ grep() 沿用原樣式。 |
 | 33 | cleanup after a reviewer was reopened closes the loop's space with the old tab and removes the old terminal (codex-herdr-app-r02/F-01) | test_happ_cases.HappCases.test_happ_33 |  |
 | 34 | an old reviewer terminal the app no longer shows is still removed from herdr-core (codex-herdr-app-r02/F-01) | test_happ_cases.HappCases.test_happ_34 |  |
 | 35 | with a user tab in the loop's space, the reopened reviewer's old tab is listed and closed too, and the user's tab stays (codex-herdr-app-r02/F-01) | test_happ_cases.HappCases.test_happ_35 | jq -r .state 讀 term-t4 → json.loads(...).get("state") 比對 live。 |
-| 36 | an old reviewer tab in another space with a user tab is previewed and closed alone (codex-herdr-app-r03/F-01) | test_happ_cases.HappCases.test_happ_36 | jq -r .state 讀 term-t4 → JSON state 比對 live。預覽的 grep/sed/排序 → grep 後 re.sub 將類型轉成 .close，再排序列表。 |
+| 36 | an old reviewer tab in another space with a user tab is previewed and closed alone (codex-herdr-app-r03/F-01) | test_happ_cases.HappCases.test_happ_36 | jq -r .state 讀 term-t4 → JSON state 比對 live。預覽的 grep/sed/排序 → grep 後 re.sub 將類型轉成 .close，再排序列表。 grep 樣式 「^sp2&#92;t」→ grep() 沿用原樣式。 |
 | 37 | an old reviewer space holding only loop resources is previewed and closed, leaving no space behind (codex-herdr-app-r03/F-01) | test_happ_cases.HappCases.test_happ_37 | 預覽的 grep/sed/排序 → grep 後 re.sub 將類型轉成 .close，再排序列表。 |
-| 38 | a space holding a tab the user added keeps that tab: only the loop's tabs close (codex-herdr-app-r01/F-01) | test_happ_cases.HappCases.test_happ_38 | jq -r .state 讀 term-t3 → JSON state 比對 live。 |
+| 38 | a space holding a tab the user added keeps that tab: only the loop's tabs close (codex-herdr-app-r01/F-01) | test_happ_cases.HappCases.test_happ_38 | jq -r .state 讀 term-t3 → JSON state 比對 live。 grep 樣式 「^sp1&#92;t」→ grep() 沿用原樣式。 |
 | 39 | a loop tab that also holds a terminal the loop did not open is not closed and the worktree is kept (codex-herdr-app-r01/F-01) | test_happ_cases.HappCases.test_happ_39 |  |
 | 40 | an existing Herdr app terminal running the review harness can be reused as the reviewer | test_happ_cases.HappCases.test_happ_40 | jq -n 建立 t9 終端 JSON → Python dict 以 jq_c 序列化，保留 argv 陣列、turn 整數與 labels 欄位。 |
 | 41 | cleanup never closes or removes a reused terminal | test_happ_cases.HappCases.test_happ_41 |  |
 | 42 | a reviewer terminal that does not exist is refused | test_happ_cases.HappCases.test_happ_42 |  |
 | 43 | Herdr app starts Antigravity with trust for this worktree only and -i for the appended task | test_happ_cases.HappCases.test_happ_43 | jq -nc --arg wt / tojson → 內層 jq_c({"trustedWorkspaces": [str(worktree)]}) 產生 settings 字串，外層 jq_c 產生 argv 緊湊 JSON；happ_opt 取實際 argv。 |
-| 44 | Herdr app opens the Antigravity reviewer and passes its slash skill prompt | test_happ_cases.HappCases.test_happ_44 | happ_do 取 do/tab.new，happ_opt 讀 argv 與 task。argv 沿用 43 的雙層 JSON，task 保留 BRE 起首錨點。 |
-| 45 | the existing Antigravity reviewer passes the foreground check and receives the next round via hc send | test_happ_cases.HappCases.test_happ_45 |  |
+| 44 | Herdr app opens the Antigravity reviewer and passes its slash skill prompt | test_happ_cases.HappCases.test_happ_44 | happ_do 取 do/tab.new，happ_opt 讀 argv 與 task。argv 沿用 43 的雙層 JSON，task 保留 BRE 起首錨點。 grep 樣式 「^/change-impl-review add-export」→ grep() 沿用原樣式。 |
+| 45 | the existing Antigravity reviewer passes the foreground check and receives the next round via hc send | test_happ_cases.HappCases.test_happ_45 | grep 樣式 「^t2&#92;t.*第 2 輪.*change-impl-review」→ grep() 沿用原樣式。 |
 
 ## hookinstall
 
@@ -611,13 +611,13 @@
 | 17 | two Pi roles in the implementer worktree are refused, naming both | test_pi_cases.PiCases.test_pi_017 |  |
 | 18 | the refusal tells the user to give the Pi role worktree: new | test_pi_cases.PiCases.test_pi_018 |  |
 | 19 | a second Pi role with worktree: new starts | test_pi_cases.PiCases.test_pi_019 |  |
-| 20 | a Pi role without the installed trigger is refused | test_pi_cases.PiCases.test_pi_020 |  |
+| 20 | a Pi role without the installed trigger is refused | test_pi_cases.PiCases.test_pi_020 | grep 樣式 「install.sh」→ grep() 沿用原樣式。 |
 | 21 | a Pi role in an untrusted repository is refused with the /trust step | test_pi_cases.PiCases.test_pi_021 |  |
 | 22 | a Pi implementer is opened through Xirp with model, provider and thinking | test_pi_cases.PiCases.test_pi_022 | `jq -e .agent.agentName=="pi" and .agent.options=={...}` → JSON 欄位與預期完整 options 字典相等 |
 | 23 | the implementer worktree gets the Pi settings and stays clean | test_pi_cases.PiCases.test_pi_023 | `jq -c .` → `jq_c(json.loads(...))`，保留緊湊 JSON 的鍵序 |
 | 24 | loop.yaml records the implement template's harness, provider, model, effort and billing | test_pi_cases.PiCases.test_pi_024 |  |
 | 25 | a Pi role's prompt names Pi and its template model, not handoff-author | test_pi_cases.PiCases.test_pi_025 | `jq -r .goal` → 讀取 create JSON 的 goal，保留固定文字與 ERE 排除 |
-| 26 | a branch that tracks .pi/settings.json is refused before a worktree is created | test_pi_cases.PiCases.test_pi_026 |  |
+| 26 | a branch that tracks .pi/settings.json is refused before a worktree is created | test_pi_cases.PiCases.test_pi_026 | grep 樣式 「settings.json」→ grep() 沿用原樣式。 |
 | 27 | a matching Anthropic subscription starts with the warning on stderr | test_pi_cases.PiCases.test_pi_027 |  |
 | 28 | handoff-start opens nothing when the credential check fails (codex-pi-handoff-r03/F-04) | test_pi_cases.PiCases.test_pi_028 |  |
 | 29 | handoff-start opens nothing when the credential answer cannot be parsed (codex-pi-handoff-r04/F-02) | test_pi_cases.PiCases.test_pi_029 |  |
@@ -625,15 +625,15 @@
 | 31 | a Pi override without billing shows the expected form | test_pi_cases.PiCases.test_pi_031 |  |
 | 32 | a Pi override is recorded in loop.yaml and roles.yaml is unchanged | test_pi_cases.PiCases.test_pi_032 |  |
 | 33 | a Pi override renames the session and keeps a prompt that starts with no skill call | test_pi_cases.PiCases.test_pi_033 |  |
-| 34 | a Codex override replaces a Pi template without its provider and billing | test_pi_cases.PiCases.test_pi_034 | `jq -e .agent.agentName=="codex" and (.agent.options\|has("provider")\|not)` → agentName 相等且 options 無 provider 鍵 |
+| 34 | a Codex override replaces a Pi template without its provider and billing | test_pi_cases.PiCases.test_pi_034 | `jq -e .agent.agentName=="codex" and (.agent.options\|has("provider")\|not)` → agentName 相等且 options 缺欄、為 null 或為無 provider 鍵的物件 |
 | 35 | a Pi override is verified like a template | test_pi_cases.PiCases.test_pi_035 |  |
-| 36 | a Pi model its provider does not list fails the role check, naming role, provider and model | test_pi_cases.PiCases.test_pi_036 |  |
-| 37 | a ready Pi role passes with its verified model and Pi version | test_pi_cases.PiCases.test_pi_037 |  |
+| 36 | a Pi model its provider does not list fails the role check, naming role, provider and model | test_pi_cases.PiCases.test_pi_036 | grep 樣式 「^fail role review」→ grep() 沿用原樣式。 |
+| 37 | a ready Pi role passes with its verified model and Pi version | test_pi_cases.PiCases.test_pi_037 | grep 樣式 「^ok role review: .*openai-codex/gpt-6.2-sol」→ grep() 沿用原樣式、「^ok harness .*pi 0.80.0」→ grep() 沿用原樣式。 |
 | 38 | a record written in Pi carries the session's agent identity | test_pi_cases.PiCases.test_pi_038 |  |
 | 39 | a failed credential check writes billing unknown and still writes the record | test_pi_cases.PiCases.test_pi_039 |  |
 | 40 | a failing credential check writes billing unknown even when it prints ready (codex-pi-handoff-r03/F-04) | test_pi_cases.PiCases.test_pi_040 |  |
 | 41 | an unparsable credential answer writes billing unknown (codex-pi-handoff-r04/F-02) | test_pi_cases.PiCases.test_pi_041 |  |
-| 42 | a record written outside Pi has no agent section | test_pi_cases.PiCases.test_pi_042 |  |
+| 42 | a record written outside Pi has no agent section | test_pi_cases.PiCases.test_pi_042 | grep 樣式 「^agent:」→ grep() 沿用原樣式。 |
 | 43 | handoff-write takes no agent arguments | test_pi_cases.PiCases.test_pi_043 |  |
 | 44 | a record on another provider stops with one notice and is processed | test_pi_cases.PiCases.test_pi_044 | `jt --arg p ... '.detail\|contains($p)'` → 對最後一則 JSON 的 detail 做字面子字串比對。同一轉換適用 45–50 |
 | 45 | a record on another model stops with one notice naming the model | test_pi_cases.PiCases.test_pi_045 |  |
@@ -658,7 +658,7 @@
 | 64 | a new finish worktree's loop.yaml lists it, so the Pi trigger trusts it | test_pi_cases.PiCases.test_pi_064 |  |
 | 65 | reopening finish in the prepared worktree restores its loop.yaml entry | test_pi_cases.PiCases.test_pi_065 |  |
 | 66 | a hand-made worktree with the finish worktree's name is left alone and nothing opens | test_pi_cases.PiCases.test_pi_066 |  |
-| 67 | a Pi reviewer on herdr gets its settings file and runs Pi on the template's provider, model and thinking | test_pi_cases.PiCases.test_pi_067 | `jq -r .defaultModel` → 讀取 worktree 設定的同名 JSON 欄位 |
+| 67 | a Pi reviewer on herdr gets its settings file and runs Pi on the template's provider, model and thinking | test_pi_cases.PiCases.test_pi_067 | `jq -r .defaultModel` → 讀取 worktree 設定的同名 JSON 欄位 grep 樣式 「--kind pi --pane w2:p1 -- --provider openai-codex --model gpt-6.2-sol --thinking high$」→ grep(extended=True) 沿用原樣式。 |
 | 68 | the cleanup preview names the Pi settings it will remove | test_pi_cases.PiCases.test_pi_068 |  |
 | 69 | cleanup removes the Pi settings the loop wrote in the main worktree | test_pi_cases.PiCases.test_pi_069 |  |
 | 70 | cleanup keeps Pi settings it did not write | test_pi_cases.PiCases.test_pi_070 |  |
@@ -678,7 +678,7 @@
 | 84 | handoff-role refuses --worktree shared | test_pi_cases.PiCases.test_pi_084 |  |
 | 85 | a replacement that fails its checks deletes nothing and keeps loop.yaml | test_pi_cases.PiCases.test_pi_085 |  |
 | 86 | a replacement whose old session cannot be deleted keeps loop.yaml | test_pi_cases.PiCases.test_pi_086 |  |
-| 87 | the README example replaces an open reviewer and hands the waiting round to the new Pi reviewer | test_pi_cases.PiCases.test_pi_087 | `jq -e --arg w ... '.agent.agentName=="pi" and .worktreePath==$w and (.goal\|test("add-export"))'` → JSON 欄位及相同 goal 樣式比對。保留 README 第一個命令與 delete/send 的相對順序 |
+| 87 | the README example replaces an open reviewer and hands the waiting round to the new Pi reviewer | test_pi_cases.PiCases.test_pi_087 | `jq -e --arg w ... '.agent.agentName=="pi" and .worktreePath==$w and (.goal\|test("add-export"))'` → JSON 欄位及相同 goal 樣式比對。保留 README 第一個命令與 delete/send 的相對順序 grep 樣式 「^ *handoff-role add-export review .*--replace」→ grep(extended=True) 沿用原樣式、「session delete sess-2&#92;&#124;api send」→ grep() 沿用原樣式、「implement.yaml action=reviewer:opened:sess-3」→ grep() 沿用原樣式。 |
 | 88 | a hand-off that fails after a replacement leaves the record unprocessed with one attention notice | test_pi_cases.PiCases.test_pi_088 | `jt '.kind=="attention"'` → 最後一則 JSON 通知的 kind 相等 |
 | 89 | a reviewer replaced while the implementer works is deleted and nothing opens | test_pi_cases.PiCases.test_pi_089 |  |
 | 90 | a Pi reviewer next to a shared Pi finish role is refused without --worktree new | test_pi_cases.PiCases.test_pi_090 |  |
@@ -696,11 +696,11 @@
 | 102 | a Pi reviewer replaced in the same worktree rewrites the settings the loop wrote (codex-role-review-r01/F-06) | test_pi_cases.PiCases.test_pi_102 | `jq -e '.defaultThinkingLevel=="medium"'` → JSON 讀取該欄位後比對 medium |
 | 103 | Pi settings the loop did not write refuse the replacement before the old session is deleted (codex-role-review-r01/F-06) | test_pi_cases.PiCases.test_pi_103 |  |
 | 104 | a Codex pass recorded before the reviewer became Pi still lets the loop finish (codex-role-review-r01/F-07) | test_pi_cases.PiCases.test_pi_104 |  |
-| 105 | a blocked finish is retried after a further reviewer change (codex-role-review-r01/F-07) | test_pi_cases.PiCases.test_pi_105 |  |
+| 105 | a blocked finish is retried after a further reviewer change (codex-role-review-r01/F-07) | test_pi_cases.PiCases.test_pi_105 | grep 樣式 「^sess-3」→ grep() 沿用原樣式。 |
 | 106 | an unreadable Xirp session list does not prove the old session gone (codex-role-review-r02/F-01) | test_pi_cases.PiCases.test_pi_106 |  |
 | 107 | Pi settings tracked in the commit a new worktree will check out refuse the replacement first (codex-role-review-r02/F-06) | test_pi_cases.PiCases.test_pi_107 |  |
 | 108 | a Xirp list followed by unparsable output does not prove the old session gone (codex-role-review-r03/F-01) | test_pi_cases.PiCases.test_pi_108 |  |
-| 109 | a hand-off whose result could not be logged is never sent again (codex-role-review-r03/F-03) | test_pi_cases.PiCases.test_pi_109 |  |
+| 109 | a hand-off whose result could not be logged is never sent again (codex-role-review-r03/F-03) | test_pi_cases.PiCases.test_pi_109 | grep 樣式 「^sess-3」→ grep() 沿用原樣式。 |
 | 110 | Pi settings the shared worktree's index tracks, even when not checked out, refuse the replacement first (codex-role-review-r03/F-06) | test_pi_cases.PiCases.test_pi_110 |  |
 | 111 | a blocked finish in its own worktree is checked at that worktree's commit, not the implementer's (codex-role-review-r03/F-06) | test_pi_cases.PiCases.test_pi_111 |  |
 | 112 | with no round waiting, an earlier review's commit is not checked as the next checkout (codex-role-review-r03/F-06) | test_pi_cases.PiCases.test_pi_112 |  |
@@ -717,7 +717,7 @@
 
 | 序號 | 原描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 01 | design start records phase design, the adopted Claude author in its checkout, the design review template and no finish | test_design_cases.DesignCases.test_design_01 |  |
+| 01 | design start records phase design, the adopted Claude author in its checkout, the design review template and no finish | test_design_cases.DesignCases.test_design_01 | grep 樣式 「^finish」→ grep() 沿用原樣式。 |
 | 02 | 01-implement.yaml names HEAD and one reviewer opens in the author's checkout with a design review prompt | test_design_cases.DesignCases.test_design_02 | jq 讀 happ/calls 篩出 space.new/tab.new，再取 --folder/--task 的值 → Sandbox.happ_do() 讀 JSON 陣列、happ_opt() 取同一參數。命令中的 change-design-review add-export.*$head.*reviews/ 以 HEAD 插值至同一個 BRE。後續拒絕與清理案例仍以 happ_do() 核對呼叫記錄。 |
 | 03 | design start outside every host refuses | test_design_cases.DesignCases.test_design_03 |  |
 | 04 | design start refuses a Pi author and names it | test_design_cases.DesignCases.test_design_04 |  |
@@ -737,24 +737,24 @@
 | 18 | a reused reviewer running Claude Code when the tool is Codex is refused naming claude | test_design_cases.DesignCases.test_design_18 |  |
 | 19 | a reused reviewer whose agent is not reported is refused | test_design_cases.DesignCases.test_design_19 |  |
 | 20 | the author's own Herdr app terminal is refused as reviewer | test_design_cases.DesignCases.test_design_20 |  |
-| 21 | a reused reviewer in another worktree is refused naming both directories | test_design_cases.DesignCases.test_design_21 | 動態 BRE $tmp/elsewhere.*$V\\|$V.*$tmp/elsewhere → 將同兩個路徑插值至同一個 BRE，允許原先的兩種順序。 |
+| 21 | a reused reviewer in another worktree is refused naming both directories | test_design_cases.DesignCases.test_design_21 | 動態 BRE $tmp/elsewhere.*$V&#92;&#124;$V.*$tmp/elsewhere → 將同兩個路徑插值至同一個 BRE，允許原先的兩種順序。 |
 | 22 | the author's own Xirp session is refused as reviewer | test_design_cases.DesignCases.test_design_22 | awk 插入 design_review 的 host → 以 str.replace 在原節點下一行插入。printf 產生 session JSON → json.dumps 產生 currentAgent、worktreePath 同樣的值。第 23 列共用 host 插入。 |
 | 23 | a reused herdr reviewer whose directory herdr does not report is refused | test_design_cases.DesignCases.test_design_23 |  |
 | 24 | a reused Codex reviewer in the author's checkout gets a round 1 design review message naming commit, reports and handoff-write | test_design_cases.DesignCases.test_design_24 | 動態 grep -q "$(git -C "$V" rev-parse HEAD)" → 用同一個 HEAD 當 BRE 尋找。hc_sends \| grep ^tR<TAB> → grep 比對原前綴；後續以相同方式篩 tA 和 t1。 |
-| 25 | the reused reviewer's record in the author's checkout is routed to the author | test_design_cases.DesignCases.test_design_25 |  |
+| 25 | the reused reviewer's record in the author's checkout is routed to the author | test_design_cases.DesignCases.test_design_25 | grep 樣式 「^tA&#92;t.*changes-required」→ grep() 沿用原樣式。 |
 | 26 | changes-required gives the author the report's absolute path and both handoff-write commands | test_design_cases.DesignCases.test_design_26 | grep -qF "$M/r.md"、grep -qF "$M/.../handoff-write" → 固定字串比對完整絕對路徑。第 27 列同樣用固定字串比對上一輪報告。 |
 | 27 | the second design review names change-design-review, round 2 and the previous report | test_design_cases.DesignCases.test_design_27 |  |
 | 28 | a design pass only notifies the user with the cleanup and --worktree here commands | test_design_cases.DesignCases.test_design_28 | sed 擷取 routing.log 的 action，再以 paste 接成一行、awk 取最後欄 → re.sub 逐行擷取同樣的 action，再用空格拼接和取得尾項。jt '.kind == "attention"' → 對尾筆 JSON 的 kind 做同一等值檢查。 |
-| 29 | rounds without blocked: reviews of rounds 1, 2, 3, then the limit stops for the user | test_design_cases.DesignCases.test_design_29 |  |
+| 29 | rounds without blocked: reviews of rounds 1, 2, 3, then the limit stops for the user | test_design_cases.DesignCases.test_design_29 | grep 樣式 「user:round-limit$」→ grep() 沿用原樣式。 |
 | 30 | a blocked author notifies the user with the note and messages no reviewer | test_design_cases.DesignCases.test_design_30 |  |
 | 31 | after blocked the author's next record is reviewed as round 3 | test_design_cases.DesignCases.test_design_31 |  |
-| 32 | rounds with one blocked: two reviews, then the limit stops for the user | test_design_cases.DesignCases.test_design_32 |  |
+| 32 | rounds with one blocked: two reviews, then the limit stops for the user | test_design_cases.DesignCases.test_design_32 | grep 樣式 「user:round-limit$」→ grep() 沿用原樣式。 |
 | 33 | with max_rounds 4 the same sequence returns round 3 to the author | test_design_cases.DesignCases.test_design_33 |  |
-| 34 | a blocked round 3 stops for the user | test_design_cases.DesignCases.test_design_34 |  |
+| 34 | a blocked round 3 stops for the user | test_design_cases.DesignCases.test_design_34 | grep 樣式 「user:blocked$」→ grep() 沿用原樣式。 |
 | 35 | after the user decides, round 4 is sent for a third review | test_design_cases.DesignCases.test_design_35 |  |
-| 36 | a changes-required review of round 4 stops for the user and the author gets no message | test_design_cases.DesignCases.test_design_36 |  |
-| 37 | cleanup refuses a design loop whose newest review is changes-required | test_design_cases.DesignCases.test_design_37 |  |
-| 38 | cleanup refuses a design loop whose newest review is blocked with pass | test_design_cases.DesignCases.test_design_38 |  |
+| 36 | a changes-required review of round 4 stops for the user and the author gets no message | test_design_cases.DesignCases.test_design_36 | grep 樣式 「user:round-limit$」→ grep() 沿用原樣式。 |
+| 37 | cleanup refuses a design loop whose newest review is changes-required | test_design_cases.DesignCases.test_design_37 | grep 樣式 「02-review.yaml」→ grep() 沿用原樣式。 |
+| 38 | cleanup refuses a design loop whose newest review is blocked with pass | test_design_cases.DesignCases.test_design_38 | grep 樣式 「03-review.yaml」→ grep() 沿用原樣式。 |
 | 39 | cleanup refuses an unclean author checkout, archives nothing and closes nothing | test_design_cases.DesignCases.test_design_39 | 動態 grep -qF "$CW" → 以實際作者工作樹路徑當固定字串；第 40 列用同樣方式檢查 git worktree list。happ_do space.close/tab.close JSON 篩選同第 02 列。 |
 | 40 | a passed design loop is cleaned up: author worktree and terminal kept, reviewer closed, records in design-01 | test_design_cases.DesignCases.test_design_40 |  |
 | 41 | a second design loop archives to design-02 and leaves design-01 unchanged | test_design_cases.DesignCases.test_design_41 | diff -r 比對舊封存 → 遞迴比對相對路徑、目錄及檔案位元組。 |
@@ -765,14 +765,14 @@
 | 46 | handoff-role review codex:gpt-6.2-sol:high refuses a design loop | test_design_cases.DesignCases.test_design_46 |  |
 | 47 | handoff-role review codex:gpt-6.2-sol:high --replace refuses a design loop | test_design_cases.DesignCases.test_design_47 |  |
 | 48 | handoff-role finish codex:gpt-6.2-sol:high refuses a design loop | test_design_cases.DesignCases.test_design_48 |  |
-| 49 | handoff-doctor checks design_review when roles.yaml has it | test_design_cases.DesignCases.test_design_49 |  |
-| 50 | handoff-doctor <change> on a design loop checks only the review role | test_design_cases.DesignCases.test_design_50 | BRE finish\\|implement → 保留原樣條件與兩者皆不得存在的檢查。 |
+| 49 | handoff-doctor checks design_review when roles.yaml has it | test_design_cases.DesignCases.test_design_49 | grep 樣式 「^ok role design_review」→ grep() 沿用原樣式。 |
+| 50 | handoff-doctor <change> on a design loop checks only the review role | test_design_cases.DesignCases.test_design_50 | BRE finish&#92;&#124;implement → 保留原樣條件與兩者皆不得存在的檢查。 grep 樣式 「^ok role review」→ grep() 沿用原樣式。 |
 | 51 | handoff-doctor without design_review prints what the three-role check prints | test_design_cases.DesignCases.test_design_51 |  |
 | 52 | in a checkout with a space, the done command in the repair message writes the author's record (r01/F-01) | test_design_cases.DesignCases.test_design_52 | grep -o 提取回覆的單引號完整 writer 路徑與引數 → grep(..., only=True) 保留同一個 BRE，並在含空格的作者工作樹用 shell 原樣執行所得命令。 |
 | 53 | the blocked command writes a record with the full note, and the report path is absolute (r01/F-01) | test_design_cases.DesignCases.test_design_53 | grep -o 提取 blocked 命令後 sed 換 note → grep(..., only=True) 使用相同 BRE，re.sub 寫入同一個帶空格決策。grep -qF "$SP/r.md" → 固定比對絕對路徑。 |
 | 54 | design cleanup neither lists nor archives Work Items of the kept author checkout (r01/F-02) | test_design_cases.DesignCases.test_design_54 | find archive -path '*work-items*' 空結果 → 確認 archive 下不存在含 work-items 的路徑。保留對計畫文字和原始 Work Item 的斷言。 |
 | 55 | without design_review, --review still names the section and the example (r01/F-03) | test_design_cases.DesignCases.test_design_55 |  |
-| 56 | --review overrides design_review for this loop only, switching the skill call | test_design_cases.DesignCases.test_design_56 | cksum → 比對 roles.yaml 完整位元組，保留 review_template 的兩個欄位以及技能呼叫的匹配。 |
+| 56 | --review overrides design_review for this loop only, switching the skill call | test_design_cases.DesignCases.test_design_56 | cksum → 比對 roles.yaml 完整位元組，保留 review_template 的兩個欄位以及技能呼叫的匹配。 grep 樣式 「^/change-design-review」→ grep() 沿用原樣式。 |
 
 ## 因果檢查
 
@@ -797,6 +797,10 @@
 | design | 在暫存 loop.yaml 將 phase 從 design 改為 implement | test_design_01 |
 | pi 權限複核 | 將暫存 handoff-pi-trust 權限設為 0645，保留其他人的執行位元但擁有者無法執行 | test_pi_073 |
 | design 拒絕複核 | 在應該尚未寫入 loop 的暫存路徑放入一般檔案 | test_design_13 |
+| mixed 複審 F-01 | 把 Codex 的 hook 搬到 Claude Code 設定，總數維持兩條 | test_mixed_08 |
+| doctor 複審 F-02 | 將整行版本標記以 CRLF 輸出 | 原 grep -qxF 與 Python grep(fixed=True, line=True) 都拒絕 |
+| finish、Pi 複審 F-03 | 以空陣列取代 options，另確認缺欄及 null 仍通過 | test_finish_02、test_pi_034 |
+| notify 複審 F-04 | 真實路由結束後在暫存 handoff.jsonl 追加空列 | test_notify_11 |
 
 `HANDOFF_TEST_JOBS=8 python3 -I -B tests/handoff/test_all.py start` 連跑 3 次，均通過。設計列出的 reused reviewer 第 1 輪訊息案例三次均未重現失敗。
 

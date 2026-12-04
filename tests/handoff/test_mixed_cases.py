@@ -117,10 +117,11 @@ class MixedCases(unittest.TestCase):
     def test_mixed_08(self):
         """the registered hook command is unchanged for Claude Code and Codex"""
         home = self.box.tmp / "m-home-nh"
-        commands = []
+        providers = []
         for path in (home / ".claude/settings.json", home / ".codex/hooks.json"):
             hooks = json.loads(read(path))
-            commands.extend(command for stop in hooks.get("hooks", {}).get("Stop", []) for hook in stop.get("hooks", [])
-                            if grep(command := hook["command"], "handoff-route", extended=True))
+            stops = (hooks.get("hooks") or {}).get("Stop") or []
+            commands = [hook["command"] for stop in stops for hook in stop.get("hooks") or []]
+            providers.append("|".join(command for command in commands if grep(command, "handoff-route", extended=True)))
         expected = f'bash "{home}/.config/wk-workflow/handoff/handoff-route"'
-        self.assertEqual("|".join(commands), f"{expected}|{expected}")
+        self.assertEqual("|".join(providers), f"{expected}|{expected}")
