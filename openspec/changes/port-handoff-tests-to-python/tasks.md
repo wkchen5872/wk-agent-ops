@@ -42,7 +42,7 @@
 ## 5. 環境檢查與 hook 安裝（91 個）
 
 - [x] 5.1 doctor（64），含 Python 不可用的情境（`nopy_path`、`py_unusable` 與假 `python3`）。測試要求：同 2.1。
-- [ ] 5.2 hookinstall（27）。測試要求：同 2.1。
+- [x] 5.2 hookinstall（27）。測試要求：同 2.1。
 
 ## 6. Herdr 宿主（106 個）
 

@@ -512,33 +512,33 @@
 
 | 序號 | 原描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 01 | installs the commands and the hook, without the bash libraries | | |
-| 02 | installs the Python runtime package handoff_runtime/ beside the hook | | |
-| 03 | upgrading from the bash runtime (lib/ and bash entries only) ends as a fresh install | | |
-| 04 | a half-installed runtime (handoff_runtime/ in place, old entries and lib/ still there) ends as a fresh install | | |
-| 05 | an installed entry truncated by an interrupted install is replaced by a rerun | | |
-| 06 | a truncated file in handoff_runtime/ is replaced by a rerun | | |
-| 07 | files in the installed handoff_runtime/ that the source no longer has are removed by a rerun | | |
-| 08 | registers exactly one Stop hook for Claude Code and Codex after two runs | | |
-| 09 | creates the handoff-net Codex profile with network access | | |
-| 10 | never overwrites an existing handoff-net profile | | |
-| 11 | tells the user to trust the Codex hook and leaves Codex trust state alone | | |
-| 12 | installed handoff-start runs with the installed library | | |
-| 13 | names the new Codex Stop hook and leaves the Claude Code hook format alone | | |
-| 14 | fills absent, null, empty and whitespace handoff names in place | | |
-| 15 | keeps a custom handoff name and a third-party Stop hook unchanged across two runs without touching trust | | |
-| 16 | naming an existing handoff hook changes only its statusMessage | | |
-| 17 | installer creates Antigravity hooks.json with the expanded route command | | |
-| 18 | installer appends the Antigravity handler and preserves all existing groups, events and handlers | | |
-| 19 | reinstall leaves the registered Antigravity file byte-for-byte unchanged | | |
-| 20 | the documented rollback preserves the preexisting Antigravity hooks | | |
-| 21 | installer preserves 1 Antigravity registration(s) in custom groups across two runs | | |
-| 22 | installer preserves 2 Antigravity registration(s) in custom groups across two runs | | |
-| 23 | installer rejects malformed Antigravity group or Stop list without modifying it | | |
-| 24 | installer rejects malformed Antigravity group or Stop list without modifying it | | |
-| 25 | installer keeps a relative Antigravity hooks symlink and appends only to the target | | |
-| 26 | reinstall leaves the Antigravity symlink and its registered target unchanged | | |
-| 27 | installer reports an unresolved Antigravity hook symlink and leaves it in place | | |
+| 01 | installs the commands and the hook, without the bash libraries | test_hookinstall_cases.HookinstallCases.test_hookinstall_01 |  |
+| 02 | installs the Python runtime package handoff_runtime/ beside the hook | test_hookinstall_cases.HookinstallCases.test_hookinstall_02 | diff -r → tree() 快照比對目錄、相對路徑與檔案位元組。 |
+| 03 | upgrading from the bash runtime (lib/ and bash entries only) ends as a fresh install | test_hookinstall_cases.HookinstallCases.test_hookinstall_03 | jq '[.hooks.Stop[]?.hooks[]? \| select(.command \| test("handoff-route"))] \| length' → handoff_count() 遍歷 Stop 事件與 hooks，對原命令做同一個比對後計數。第 03–08 列共用；舊版安裝的 jq -n 固定結構改用 Python 字典，保留各自的 statusMessage。 |
+| 04 | a half-installed runtime (handoff_runtime/ in place, old entries and lib/ still there) ends as a fresh install | test_hookinstall_cases.HookinstallCases.test_hookinstall_04 |  |
+| 05 | an installed entry truncated by an interrupted install is replaced by a rerun | test_hookinstall_cases.HookinstallCases.test_hookinstall_05 |  |
+| 06 | a truncated file in handoff_runtime/ is replaced by a rerun | test_hookinstall_cases.HookinstallCases.test_hookinstall_06 |  |
+| 07 | files in the installed handoff_runtime/ that the source no longer has are removed by a rerun | test_hookinstall_cases.HookinstallCases.test_hookinstall_07 |  |
+| 08 | registers exactly one Stop hook for Claude Code and Codex after two runs | test_hookinstall_cases.HookinstallCases.test_hookinstall_08 |  |
+| 09 | creates the handoff-net Codex profile with network access | test_hookinstall_cases.HookinstallCases.test_hookinstall_09 |  |
+| 10 | never overwrites an existing handoff-net profile | test_hookinstall_cases.HookinstallCases.test_hookinstall_10 |  |
+| 11 | tells the user to trust the Codex hook and leaves Codex trust state alone | test_hookinstall_cases.HookinstallCases.test_hookinstall_11 |  |
+| 12 | installed handoff-start runs with the installed library | test_hookinstall_cases.HookinstallCases.test_hookinstall_12 |  |
+| 13 | names the new Codex Stop hook and leaves the Claude Code hook format alone | test_hookinstall_cases.HookinstallCases.test_hookinstall_13 | jq -r 選 command 後取 statusMessage \| join("\|") → name_of() 比對完整命令並將 None 視為空串後以直線連接。jq '[.. \| objects \| select(has("statusMessage"))] \| length' → names() 遞迴尋找含該欄的字典並要求空。第 14、16 列共用 name_of()。 |
+| 14 | fills absent, null, empty and whitespace handoff names in place | test_hookinstall_cases.HookinstallCases.test_hookinstall_14 | jq -n + fromjson 產生 absent/null/empty/whitespace → Python 字典分別省略欄位或寫入 None、""、"   "。jq '[.hooks.Stop[]?.hooks[]?] \| length' → len(stop_hooks(...))。 |
+| 15 | keeps a custom handoff name and a third-party Stop hook unchanged across two runs without touching trust | test_hookinstall_cases.HookinstallCases.test_hookinstall_15 | jq -n 複製固定 Stop 結構 → Python 建出含自訂名稱、第三方命令、額外欄位與信任設定的同一個 fixture。兩次 jq -S . 輸出比較 → 反序列化 JSON 字典後精確相等。 |
+| 16 | naming an existing handoff hook changes only its statusMessage | test_hookinstall_cases.HookinstallCases.test_hookinstall_16 | jq -n 產生未命名與第三方並存的固定 Stop 結構 → Python 字典。jq -S 'walk(if type == "object" then del(.statusMessage) else . end)' → without_names() 遞迴移除所有 statusMessage，再和原字典精確相等。 |
+| 17 | installer creates Antigravity hooks.json with the expanded route command | test_hookinstall_cases.HookinstallCases.test_hookinstall_17 | jq '[.[] \| .Stop[]? \| select(.command \| contains("handoff-route"))] \| length' → agy_count() 遍歷各群組 Stop，計數命令包含 handoff-route 的處理器。第 17–19、21–22、25–26 列共用。jq -e '.[ "agent-handoff" ].Stop == [...]' → Python 清單完整比較，保留命令和 10 秒定時。 |
+| 18 | installer appends the Antigravity handler and preserves all existing groups, events and handlers | test_hookinstall_cases.HookinstallCases.test_hookinstall_18 | jq -S . → JSON 字典。jq -e 逐欄比對 herdr、telegram-notify、PreInvocation 及 Stop 追加項 → Python 保留同四項精確比較。 |
+| 19 | reinstall leaves the registered Antigravity file byte-for-byte unchanged | test_hookinstall_cases.HookinstallCases.test_hookinstall_19 |  |
+| 20 | the documented rollback preserves the preexisting Antigravity hooks | test_hookinstall_cases.HookinstallCases.test_hookinstall_20 | jq 依命令移除追加 Stop 處理器，且條件式刪除空 Stop 或空群組 → Python 執行同樣的刪除步驟。jq -S . 的比對改為結構精確相等。 |
+| 21 | installer preserves 1 Antigravity registration(s) in custom groups across two runs | test_hookinstall_cases.HookinstallCases.test_hookinstall_21 | jq -n 'reduce range($n)...' → 字典推導建立含原名和原命令的自訂群組。第 22 列使用相同翻譯。 |
+| 22 | installer preserves 2 Antigravity registration(s) in custom groups across two runs | test_hookinstall_cases.HookinstallCases.test_hookinstall_22 |  |
+| 23 | installer rejects malformed Antigravity group or Stop list without modifying it | test_hookinstall_cases.HookinstallCases.test_hookinstall_23 |  |
+| 24 | installer rejects malformed Antigravity group or Stop list without modifying it | test_hookinstall_cases.HookinstallCases.test_hookinstall_24 |  |
+| 25 | installer keeps a relative Antigravity hooks symlink and appends only to the target | test_hookinstall_cases.HookinstallCases.test_hookinstall_25 | jq -S --arg c "$acmd" '.[ "agent-handoff" ].Stop += [...]' → 深複製舊 JSON，追加相同的 command、type、timeout；反序列化 symlink target 後精確比較。 |
+| 26 | reinstall leaves the Antigravity symlink and its registered target unchanged | test_hookinstall_cases.HookinstallCases.test_hookinstall_26 |  |
+| 27 | installer reports an unresolved Antigravity hook symlink and leaves it in place | test_hookinstall_cases.HookinstallCases.test_hookinstall_27 |  |
 
 ## cleanup
 
@@ -789,5 +789,6 @@
 | finish | 在暫存 create-1.json 改掉 worktreePath | test_finish_01 |
 | cleanup | 確認暫存 Work Item 存在後移除 drill.md | test_cleanup_04 |
 | doctor | 將實際 preflight 輸出中的 not verified 替換為其他文字 | test_doctor_02 |
+| hookinstall | 移除暫存安裝的 handoff-start 執行位元 | test_hookinstall_01 |
 
 `HANDOFF_TEST_JOBS=8 python3 -I -B tests/handoff/test_all.py start` 連跑 3 次，均通過。設計列出的 reused reviewer 第 1 輪訊息案例三次均未重現失敗。
