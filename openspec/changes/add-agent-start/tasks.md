@@ -38,7 +38,7 @@
   假 `herdr-app` 收到 `space.new`、`--folder`、`--argv`，有 prompt 時多 `--task`；無 host 時印出目錄與指令列並 exit 1；假 `herdr-app` 失敗時 exit 非 0 且 worktree 還在。
 - [x] 2.8 `herdr`。測試要求：`T-AG start` 無終端機且 `HERDR_ENV=1`、`HERDR_PANE_ID`、`CHIRP_SESSION_ID` 都有時，假 `herdr` 依序收到 `tab create`、`agent start`
   （有 prompt 時再 `agent prompt`），假 `xirp` 沒被呼叫。
-- [x] 2.9 `xirp`。測試要求：`T-AG start` 有 `--prompt` 時假 `xirp` 收到含 `goal`、`worktreePath`、`agentName` 的 `session:create`；沒有 prompt、prompt 只有空白、
+- [x] 2.9 `xirp`。測試要求：`T-AG start` 有 `--prompt` 時假 `xirp` 收到含 `goal`、`placement`、`agentName` 的 `session:create`；沒有 prompt、prompt 只有空白、
   agent 是 `agy`、repo 未登記為 project 時 exit 非 0，且沒有建立 branch 或 worktree。
 - [x] 2.10 `scripts/agent/install.sh` 安裝 `agent-start`。測試要求：`T-AG install` 在暫存 `HOME` 安裝兩次結果相同，
   安裝後的 `agent-start --agent claude` 以假 agent 啟動。
@@ -52,7 +52,7 @@
 
 ## 4. 整體驗證
 
-- [ ] 4.1 手動驗收（真的 CLI，結果記在 Work Item 或 PR）。步驟與預期：
+- [x] 4.1 手動驗收（真的 CLI，結果記在 Work Item 或 PR）。步驟與預期：
   1. 在 terminal 於本 repo 執行 `agent-start fix/drill-agent-start --agent claude --worktree`：出現 `../wk-agent-ops-drill-agent-start`，
      Claude Code 在該目錄啟動，model 為 opus。
   2. 在 Herdr app 內的 Claude Code 輸入 `!agent-start drill-agent-start --agent codex --worktree`：Herdr app 開出新分頁，Codex 在同一個 worktree 啟動。

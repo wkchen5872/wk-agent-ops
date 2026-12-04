@@ -39,8 +39,9 @@ def refusal(agent: str, prompt: str) -> str:
 def open(agent: str, launch: Launch, cwd: str, name: str, prompt: str, project: str = "") -> None:
     options = {"model": launch.model, EFFORT_KEYS[agent]: launch.effort}
     options.update({k: v for k, v in (("profile", launch.profile), ("provider", launch.provider)) if v})
-    body = {"projectId": project, "worktreePath": cwd, "customName": name, "goal": prompt, "background": False,
-            "agent": {"agentName": agent, "options": options}}
+    # session:create takes the directory as a placement; it refuses the earlier worktreePath as an unknown parameter.
+    body = {"projectId": project, "placement": {"kind": "directory", "path": cwd}, "customName": name, "goal": prompt,
+            "background": False, "agent": {"agentName": agent, "options": options}}
     r = proc.run(["xirp", "api", "send", "session:create", "--json", json.dumps(body, ensure_ascii=False)],
                  merge_stderr=True)
     if r.returncode != 0:

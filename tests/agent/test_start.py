@@ -392,8 +392,9 @@ class HostTest(StartCase):
         create = [c["argv"] for c in self.box.calls("xirp") if c["argv"][:3] == ["api", "send", "session:create"]]
         self.assertEqual(len(create), 1, self.box.calls("xirp"))
         body = json.loads(create[0][create[0].index("--json") + 1])
-        self.assertEqual((body["goal"], body["worktreePath"], body["agent"]["agentName"], body["projectId"]),
-                         ("review the diff", str(self.wt), "codex", "pj1"))
+        self.assertEqual((body["goal"], body["placement"], body["agent"]["agentName"], body["projectId"]),
+                         ("review the diff", {"kind": "directory", "path": str(self.wt)}, "codex", "pj1"))
+        self.assertNotIn("worktreePath", body)
         self.assertEqual(body["agent"]["options"], {"model": "gpt-6.2-sol", "reasoning_effort": "medium"})
 
     def test_xirp_refuses_before_git(self):

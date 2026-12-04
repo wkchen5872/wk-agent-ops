@@ -153,7 +153,7 @@ handoff 的 `start.py` 改用共用的 `branch_worktrees` 與 `worktree_add`，�
 |---|---|---|
 | `herdr-app` | `herdr-app do space.new --name <名稱> --folder <dir> --tab <名稱> --argv <JSON argv>` | 有就加 `--task <prompt>`，並設 `task_follows` |
 | `herdr` | `herdr tab create --cwd <dir> --label <名稱>` 取得 pane，再 `herdr agent start <名稱> --kind <agent> --pane <pane> -- <argv[1:]>`；`HERDR_SESSION` 有值時帶 `--session` | 有就再 `herdr agent prompt <pane> <prompt>` |
-| `xirp` | 與 handoff 相同的 `xirp api send session:create`（`projectId`、`worktreePath`、`customName`、`goal`、`agent`），前景開啟 | 必填，作為 `goal` |
+| `xirp` | 與 handoff 相同的 `xirp api send session:create`（`projectId`、`placement: {kind: directory, path}`、`customName`、`goal`、`agent`），前景開啟 | 必填，作為 `goal` |
 
 - 無 host：印出 `cd <dir> && <指令列>`，以 1 結束。worktree 與 branch 保留。
 - `xirp` 的限制在動 Git 之前檢查：沒有非空白的 `--prompt`、agent 是 `agy`（Xirp 不支援，與 handoff 相同）、repo 沒有登記為 Xirp project，都停止。
