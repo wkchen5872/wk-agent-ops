@@ -652,66 +652,66 @@
 | 58 | after the fix the hook opens the Pi reviewer with its settings and sends no second attention | test_pi_cases.PiCases.test_pi_058 | `jq -e .agent.agentName=="pi" and .agent.options.provider=="openai-codex"` 與 `jq -r .defaultProvider` → JSON 欄位逐項比對 |
 | 59 | a review worktree with other Pi settings is not opened and the file is kept | test_pi_cases.PiCases.test_pi_059 |  |
 | 60 | handoff-finish refuses a Pi finish role that fails verification | test_pi_cases.PiCases.test_pi_060 |  |
-| 61 | handoff-finish refuses a passing Pi review that differs from its template | | |
-| 62 | handoff-finish accepts a matching passing Pi review | | |
-| 63 | a finish retry ignores a passing Pi review that differs from its template | | |
-| 64 | a new finish worktree's loop.yaml lists it, so the Pi trigger trusts it | | |
-| 65 | reopening finish in the prepared worktree restores its loop.yaml entry | | |
-| 66 | a hand-made worktree with the finish worktree's name is left alone and nothing opens | | |
-| 67 | a Pi reviewer on herdr gets its settings file and runs Pi on the template's provider, model and thinking | | |
-| 68 | the cleanup preview names the Pi settings it will remove | | |
-| 69 | cleanup removes the Pi settings the loop wrote in the main worktree | | |
-| 70 | cleanup keeps Pi settings it did not write | | |
-| 71 | cleanup keeps identical Pi settings that existed before the loop (codex-pi-handoff-r03/F-01) | | |
-| 72 | cleanup of a loop without Pi roles leaves .pi alone | | |
-| 73 | the installer puts exactly one Pi trigger in Pi's extensions and installs the trust check | | |
-| 74 | the installer tells the user about /reload and /trust | | |
-| 75 | Claude Code and Codex keep one Stop hook each | | |
-| 76 | handoff-role changes a review role that has not opened, and roles.yaml is unchanged | | |
-| 77 | the hook opens the reviewer from the changed role | | |
-| 78 | handoff-role refuses a role whose session is open and names it | | |
-| 79 | handoff-role refuses a Pi role that fails verification and keeps loop.yaml | | |
-| 80 | handoff-role refuses a malformed override and shows the form | | |
-| 81 | handoff-role changes a finish role that has not opened | | |
-| 82 | handoff-role refuses a second Pi role in the implementer worktree | | |
-| 83 | handoff-role refuses to change the implementer | | |
-| 84 | handoff-role refuses --worktree shared | | |
-| 85 | a replacement that fails its checks deletes nothing and keeps loop.yaml | | |
-| 86 | a replacement whose old session cannot be deleted keeps loop.yaml | | |
-| 87 | the README example replaces an open reviewer and hands the waiting round to the new Pi reviewer | | |
-| 88 | a hand-off that fails after a replacement leaves the record unprocessed with one attention notice | | |
-| 89 | a reviewer replaced while the implementer works is deleted and nothing opens | | |
-| 90 | a Pi reviewer next to a shared Pi finish role is refused without --worktree new | | |
-| 91 | with --worktree new the Pi reviewer passes the one-Pi-role check | | |
-| 92 | --worktree new alone changes only the role's worktree | | |
-| 93 | a replacement whose old session Xirp neither deletes nor confirms gone keeps loop.yaml (codex-role-review-r01/F-01) | | |
-| 94 | a failed Xirp lookup does not skip deleting the old session (codex-role-review-r01/F-01) | | |
-| 95 | a replacement goes ahead when Xirp no longer lists the old session (codex-role-review-r01/F-01) | | |
-| 96 | the hand-off routes the record's own worktree when CLAUDE_PROJECT_DIR names another (codex-role-review-r01/F-03) | | |
-| 97 | a record that never reached the old reviewer is not handed to the new one (codex-role-review-r01/F-03) | | |
-| 98 | a hand-off stopped by an unclean review worktree is retried after the worktree is cleaned (codex-role-review-r01/F-03) | | |
-| 99 | a loop.yaml write that fails after the deletion exits non-zero and names the rerun (codex-role-review-r01/F-04) | | |
-| 100 | rerunning the replacement after a failed write hands the round to the new reviewer (codex-role-review-r01/F-04) | | |
-| 101 | a failed write to another loop.yaml copy keeps the old session recorded for a rerun (codex-role-review-r01/F-04) | | |
-| 102 | a Pi reviewer replaced in the same worktree rewrites the settings the loop wrote (codex-role-review-r01/F-06) | | |
-| 103 | Pi settings the loop did not write refuse the replacement before the old session is deleted (codex-role-review-r01/F-06) | | |
-| 104 | a Codex pass recorded before the reviewer became Pi still lets the loop finish (codex-role-review-r01/F-07) | | |
-| 105 | a blocked finish is retried after a further reviewer change (codex-role-review-r01/F-07) | | |
-| 106 | an unreadable Xirp session list does not prove the old session gone (codex-role-review-r02/F-01) | | |
-| 107 | Pi settings tracked in the commit a new worktree will check out refuse the replacement first (codex-role-review-r02/F-06) | | |
-| 108 | a Xirp list followed by unparsable output does not prove the old session gone (codex-role-review-r03/F-01) | | |
-| 109 | a hand-off whose result could not be logged is never sent again (codex-role-review-r03/F-03) | | |
-| 110 | Pi settings the shared worktree's index tracks, even when not checked out, refuse the replacement first (codex-role-review-r03/F-06) | | |
-| 111 | a blocked finish in its own worktree is checked at that worktree's commit, not the implementer's (codex-role-review-r03/F-06) | | |
-| 112 | with no round waiting, an earlier review's commit is not checked as the next checkout (codex-role-review-r03/F-06) | | |
-| 113 | a Pi implementer on the Herdr app starts with provider, model and thinking, and its worktree gets the Pi settings | | |
-| 114 | a Pi design reviewer opens in the linked author checkout with its settings | | |
-| 115 | design cleanup removes the Pi settings the loop wrote and keeps the checkout | | |
-| 116 | a second design loop with another Pi model opens with its own settings | | |
-| 117 | the second design cleanup removes its Pi settings too | | |
-| 118 | design cleanup keeps Pi settings the user changed | | |
-| 119 | Pi settings that existed before the loop are kept and the reviewer is not opened | | |
-| 120 | a Pi design reviewer whose model is not listed is refused naming the role, writing nothing | | |
+| 61 | handoff-finish refuses a passing Pi review that differs from its template | test_pi_cases.PiCases.test_pi_061 |  |
+| 62 | handoff-finish accepts a matching passing Pi review | test_pi_cases.PiCases.test_pi_062 |  |
+| 63 | a finish retry ignores a passing Pi review that differs from its template | test_pi_cases.PiCases.test_pi_063 |  |
+| 64 | a new finish worktree's loop.yaml lists it, so the Pi trigger trusts it | test_pi_cases.PiCases.test_pi_064 |  |
+| 65 | reopening finish in the prepared worktree restores its loop.yaml entry | test_pi_cases.PiCases.test_pi_065 |  |
+| 66 | a hand-made worktree with the finish worktree's name is left alone and nothing opens | test_pi_cases.PiCases.test_pi_066 |  |
+| 67 | a Pi reviewer on herdr gets its settings file and runs Pi on the template's provider, model and thinking | test_pi_cases.PiCases.test_pi_067 | `jq -r .defaultModel` → 讀取 worktree 設定的同名 JSON 欄位 |
+| 68 | the cleanup preview names the Pi settings it will remove | test_pi_cases.PiCases.test_pi_068 |  |
+| 69 | cleanup removes the Pi settings the loop wrote in the main worktree | test_pi_cases.PiCases.test_pi_069 |  |
+| 70 | cleanup keeps Pi settings it did not write | test_pi_cases.PiCases.test_pi_070 |  |
+| 71 | cleanup keeps identical Pi settings that existed before the loop (codex-pi-handoff-r03/F-01) | test_pi_cases.PiCases.test_pi_071 |  |
+| 72 | cleanup of a loop without Pi roles leaves .pi alone | test_pi_cases.PiCases.test_pi_072 |  |
+| 73 | the installer puts exactly one Pi trigger in Pi's extensions and installs the trust check | test_pi_cases.PiCases.test_pi_073 |  |
+| 74 | the installer tells the user about /reload and /trust | test_pi_cases.PiCases.test_pi_074 |  |
+| 75 | Claude Code and Codex keep one Stop hook each | test_pi_cases.PiCases.test_pi_075 | `jq '[.hooks.Stop[]?.hooks[]? \| select(.command \| test("handoff-route"))] \| length'` → 展開預設空的 Stop hook 陣列，依相同 command 搜尋並加總 |
+| 76 | handoff-role changes a review role that has not opened, and roles.yaml is unchanged | test_pi_cases.PiCases.test_pi_076 |  |
+| 77 | the hook opens the reviewer from the changed role | test_pi_cases.PiCases.test_pi_077 | `jq -e .agent.agentName=="pi" and .customName=="pi - review - add-export"` → JSON 欄位成對相等。診斷改為輸出整個 create 資料 |
+| 78 | handoff-role refuses a role whose session is open and names it | test_pi_cases.PiCases.test_pi_078 | `grep "$(kv_get "$rl" reviewer.session)"` → 從同一 loop.yaml 取 reviewer.session 後以原 BRE 模式比對 |
+| 79 | handoff-role refuses a Pi role that fails verification and keeps loop.yaml | test_pi_cases.PiCases.test_pi_079 |  |
+| 80 | handoff-role refuses a malformed override and shows the form | test_pi_cases.PiCases.test_pi_080 |  |
+| 81 | handoff-role changes a finish role that has not opened | test_pi_cases.PiCases.test_pi_081 |  |
+| 82 | handoff-role refuses a second Pi role in the implementer worktree | test_pi_cases.PiCases.test_pi_082 |  |
+| 83 | handoff-role refuses to change the implementer | test_pi_cases.PiCases.test_pi_083 |  |
+| 84 | handoff-role refuses --worktree shared | test_pi_cases.PiCases.test_pi_084 |  |
+| 85 | a replacement that fails its checks deletes nothing and keeps loop.yaml | test_pi_cases.PiCases.test_pi_085 |  |
+| 86 | a replacement whose old session cannot be deleted keeps loop.yaml | test_pi_cases.PiCases.test_pi_086 |  |
+| 87 | the README example replaces an open reviewer and hands the waiting round to the new Pi reviewer | test_pi_cases.PiCases.test_pi_087 | `jq -e --arg w ... '.agent.agentName=="pi" and .worktreePath==$w and (.goal\|test("add-export"))'` → JSON 欄位及相同 goal 樣式比對。保留 README 第一個命令與 delete/send 的相對順序 |
+| 88 | a hand-off that fails after a replacement leaves the record unprocessed with one attention notice | test_pi_cases.PiCases.test_pi_088 | `jt '.kind=="attention"'` → 最後一則 JSON 通知的 kind 相等 |
+| 89 | a reviewer replaced while the implementer works is deleted and nothing opens | test_pi_cases.PiCases.test_pi_089 |  |
+| 90 | a Pi reviewer next to a shared Pi finish role is refused without --worktree new | test_pi_cases.PiCases.test_pi_090 |  |
+| 91 | with --worktree new the Pi reviewer passes the one-Pi-role check | test_pi_cases.PiCases.test_pi_091 |  |
+| 92 | --worktree new alone changes only the role's worktree | test_pi_cases.PiCases.test_pi_092 |  |
+| 93 | a replacement whose old session Xirp neither deletes nor confirms gone keeps loop.yaml (codex-role-review-r01/F-01) | test_pi_cases.PiCases.test_pi_093 |  |
+| 94 | a failed Xirp lookup does not skip deleting the old session (codex-role-review-r01/F-01) | test_pi_cases.PiCases.test_pi_094 |  |
+| 95 | a replacement goes ahead when Xirp no longer lists the old session (codex-role-review-r01/F-01) | test_pi_cases.PiCases.test_pi_095 |  |
+| 96 | the hand-off routes the record's own worktree when CLAUDE_PROJECT_DIR names another (codex-role-review-r01/F-03) | test_pi_cases.PiCases.test_pi_096 |  |
+| 97 | a record that never reached the old reviewer is not handed to the new one (codex-role-review-r01/F-03) | test_pi_cases.PiCases.test_pi_097 |  |
+| 98 | a hand-off stopped by an unclean review worktree is retried after the worktree is cleaned (codex-role-review-r01/F-03) | test_pi_cases.PiCases.test_pi_098 |  |
+| 99 | a loop.yaml write that fails after the deletion exits non-zero and names the rerun (codex-role-review-r01/F-04) | test_pi_cases.PiCases.test_pi_099 |  |
+| 100 | rerunning the replacement after a failed write hands the round to the new reviewer (codex-role-review-r01/F-04) | test_pi_cases.PiCases.test_pi_100 |  |
+| 101 | a failed write to another loop.yaml copy keeps the old session recorded for a rerun (codex-role-review-r01/F-04) | test_pi_cases.PiCases.test_pi_101 |  |
+| 102 | a Pi reviewer replaced in the same worktree rewrites the settings the loop wrote (codex-role-review-r01/F-06) | test_pi_cases.PiCases.test_pi_102 | `jq -e '.defaultThinkingLevel=="medium"'` → JSON 讀取該欄位後比對 medium |
+| 103 | Pi settings the loop did not write refuse the replacement before the old session is deleted (codex-role-review-r01/F-06) | test_pi_cases.PiCases.test_pi_103 |  |
+| 104 | a Codex pass recorded before the reviewer became Pi still lets the loop finish (codex-role-review-r01/F-07) | test_pi_cases.PiCases.test_pi_104 |  |
+| 105 | a blocked finish is retried after a further reviewer change (codex-role-review-r01/F-07) | test_pi_cases.PiCases.test_pi_105 |  |
+| 106 | an unreadable Xirp session list does not prove the old session gone (codex-role-review-r02/F-01) | test_pi_cases.PiCases.test_pi_106 |  |
+| 107 | Pi settings tracked in the commit a new worktree will check out refuse the replacement first (codex-role-review-r02/F-06) | test_pi_cases.PiCases.test_pi_107 |  |
+| 108 | a Xirp list followed by unparsable output does not prove the old session gone (codex-role-review-r03/F-01) | test_pi_cases.PiCases.test_pi_108 |  |
+| 109 | a hand-off whose result could not be logged is never sent again (codex-role-review-r03/F-03) | test_pi_cases.PiCases.test_pi_109 |  |
+| 110 | Pi settings the shared worktree's index tracks, even when not checked out, refuse the replacement first (codex-role-review-r03/F-06) | test_pi_cases.PiCases.test_pi_110 |  |
+| 111 | a blocked finish in its own worktree is checked at that worktree's commit, not the implementer's (codex-role-review-r03/F-06) | test_pi_cases.PiCases.test_pi_111 |  |
+| 112 | with no round waiting, an earlier review's commit is not checked as the next checkout (codex-role-review-r03/F-06) | test_pi_cases.PiCases.test_pi_112 |  |
+| 113 | a Pi implementer on the Herdr app starts with provider, model and thinking, and its worktree gets the Pi settings | test_pi_cases.PiCases.test_pi_113 | `happ_do space.new` 與 `happ_opt argv` → 共用 Sandbox 方法解析原 JSON calls。設定用 `jq_c(json.loads(...))` 保留 `jq -c .` 的緊湊鍵序 |
+| 114 | a Pi design reviewer opens in the linked author checkout with its settings | test_pi_cases.PiCases.test_pi_114 | `jq -r .defaultModel` → 讀取設計 worktree 設定的同名 JSON 欄位。116 同 |
+| 115 | design cleanup removes the Pi settings the loop wrote and keeps the checkout | test_pi_cases.PiCases.test_pi_115 |  |
+| 116 | a second design loop with another Pi model opens with its own settings | test_pi_cases.PiCases.test_pi_116 | `jq -r .defaultModel` → JSON 讀取同一欄位並比對 gpt-6.1-terra |
+| 117 | the second design cleanup removes its Pi settings too | test_pi_cases.PiCases.test_pi_117 |  |
+| 118 | design cleanup keeps Pi settings the user changed | test_pi_cases.PiCases.test_pi_118 |  |
+| 119 | Pi settings that existed before the loop are kept and the reviewer is not opened | test_pi_cases.PiCases.test_pi_119 |  |
+| 120 | a Pi design reviewer whose model is not listed is refused naming the role, writing nothing | test_pi_cases.PiCases.test_pi_120 |  |
 
 ## design
 
@@ -793,5 +793,6 @@
 | herdr | PATH 前置暫存 herdr 副本並將版本由 0.9.5 改為 0.0.1 | test_herdr_01 |
 | happ | PATH 前置暫存 hc 副本並將版本由 0.1.21 改為 0.0.1 | test_happ_01 |
 | pi 前半 | 在暫存 create-1.json 將 agent.options.thinking 改為 off | test_pi_022 |
+| pi 後半 | 在暫存 create-2.json 改掉 customName | test_pi_077 |
 
 `HANDOFF_TEST_JOBS=8 python3 -I -B tests/handoff/test_all.py start` 連跑 3 次，均通過。設計列出的 reused reviewer 第 1 輪訊息案例三次均未重現失敗。

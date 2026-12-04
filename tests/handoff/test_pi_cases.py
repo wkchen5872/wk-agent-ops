@@ -166,6 +166,98 @@ class PiCases(unittest.TestCase):
         return self.box.run(["bash", ROOT / "scripts/handoff/install.sh"],
                             env={"HOME": home}, stderr=subprocess.STDOUT)
 
+    def passing_loop(self, *, new_finish=False, write=True, **identity):
+        directory = self.pi_loop("review_template", "pf")
+        self.box.rpt(directory)
+        self.box.hw(directory, *IMPLEMENT_DONE)
+        if new_finish:
+            self.box.pi_template(directory, "finish_template")
+            self.box.lset(self.loop_file(directory), "finish_template.worktree", "new")
+        if write:
+            self.pi_write(directory, REVIEW_PASS, **identity)
+        return directory
+
+    def run_here(self, implement):
+        self.project(implement)
+        self.box.git(self.state.project, "switch", "-q", "feature/add-export")
+        return self.state.project
+
+    def clean(self, directory, *args, pi_home=True):
+        env = {"HOME": self.state.home} if pi_home else None
+        return self.box.hclean(directory, "add-export", *args, env=env, stderr=subprocess.STDOUT)
+
+    def review_template(self, path, *keys):
+        return self.values(self.loop_file(path), *(f"review_template.{key}" for key in keys))
+
+    def role(self, role, *args, **env):
+        s = self.state
+        return self.box.role_in(s.work, "add-export", role, *args, env={"HOME": s.home, **env},
+                                stderr=subprocess.STDOUT)
+
+    def open_reviewer(self, *, review=CX_REV, finish=CX_FIN, tracked_pi=False, skipped_pi=False):
+        self.project(review=review, finish=finish)
+        self.launch()
+        work = self.state.work
+        if tracked_pi:
+            self.settings(work, '{"defaultModel":"mine"}')
+            self.box.git(work, "add", "-f", SETTINGS)
+            self.box.git(work, "commit", "-qm", "own pi settings")
+            if skipped_pi:
+                self.box.git(work, "update-index", "--skip-worktree", SETTINGS)
+                (work / SETTINGS).unlink()
+                (work / ".pi").rmdir()
+        self.box.commit_in(work, "impl")
+        self.box.hw(work, *IMPLEMENT_DONE)
+        self.proute(work)
+        return work
+
+    def changes_record(self, directory):
+        self.box.wrpt(directory)
+        self.box.hw(directory, "--role", "review", "--status", "done", "--verdict", "changes-required",
+                    "--head", "HEAD", "--report", "r.md")
+
+    def refused_role(self, result, before, pattern=None, *, fixed=False):
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(read(self.loop_file(self.state.work)), before, result.stdout)
+        if pattern is not None:
+            self.assertTrue(grep(result.stdout, pattern, fixed=fixed), result.stdout)
+
+    def fake_xirp_error(self, *markers):
+        for marker in markers:
+            (self.box.state / marker).touch()
+
+    def clear_xirp_error(self, *markers):
+        for marker in markers:
+            (self.box.state / marker).unlink(missing_ok=True)
+
+    def foreground(self, work):
+        self.box.run_entry("route", work, ("--foreground",),
+                           {"HOME": self.state.home, "HANDOFF_NOTIFY": FAKES / "notify.py",
+                            "HANDOFF_CREATE_WAIT": "2", "CLAUDE_PROJECT_DIR": work}, stderr=subprocess.DEVNULL)
+
+    def design_roles(self, model):
+        roles = f"""max_rounds: 3
+design_review:
+  host: xirp
+  worktree: shared
+  harness: pi
+  provider: openai-codex
+  model: {model}
+  effort: high
+  billing: subscription
+  name: "pi - design-review - {{change}}"
+  prompt: "/skill:change-design-review {{change}} {{head}} {{round}} {{report}} {{handoff_write}} {{author}}"
+"""
+        (self.state.design_project / ".agent-handoff/roles.yaml").write_text(roles, encoding="utf-8")
+
+    def design_start(self):
+        return self.box.dstart(self.state.design_work, env={"HOME": self.state.home}, stderr=subprocess.STDOUT)
+
+    def design_pass(self):
+        work = self.state.design_work
+        self.box.wrpt(work)
+        self.box.hw(work, *REVIEW_PASS)
+
     def test_pi_001(self):
         """a Pi template without billing is refused and names billing"""
         self.project(role_block("implement", "pi", MODEL, "high", provider=PROVIDER))
@@ -646,3 +738,625 @@ class PiCases(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertEqual(self.box.created(), "0", result.stdout)
         self.assertIn("billing", result.stdout)
+
+    def test_pi_061(self):
+        """handoff-finish refuses a passing Pi review that differs from its template"""
+        directory = self.passing_loop(PI_MODEL="gpt-6.1-terra")
+        result = self.finish(directory)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.box.created(), "0", result.stdout)
+        self.assertIn("gpt-6.1-terra", result.stdout)
+
+    def test_pi_062(self):
+        """handoff-finish accepts a matching passing Pi review"""
+        directory = self.passing_loop()
+        result = self.finish(directory)
+        self.assertEqual((result.returncode, self.box.created()), (0, "1"), result.stdout)
+
+    def test_pi_063(self):
+        """a finish retry ignores a passing Pi review that differs from its template"""
+        directory = self.passing_loop(PI_MODEL="gpt-6.1-terra")
+        self.box.hw(directory, "--role", "finish", "--status", "blocked", "--head", "HEAD", "--note", "stopped")
+        result = self.finish(directory)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.box.created(), "0", result.stdout)
+        self.assertEqual(self.box.msgs(), "", result.stdout)
+        self.assertIn("passing review", result.stdout)
+
+    def test_pi_064(self):
+        """a new finish worktree's loop.yaml lists it, so the Pi trigger trusts it"""
+        s = self.state
+        s.finish_repo = directory = self.passing_loop(new_finish=True)
+        s.finish_work = work = Path(f"{directory}-finish")
+        self.finish(directory)
+        self.assertEqual(self.box.created(), "1")
+        self.assertEqual(self.values(self.loop_file(work), "finish.worktree"), (str(work),))
+        self.assertEqual(self.trust_status(s.home, work), 0)
+
+    def test_pi_065(self):
+        """reopening finish in the prepared worktree restores its loop.yaml entry"""
+        s = self.state
+        self.box.lset(self.loop_file(s.finish_work), "finish.worktree", "")
+        self.box.lset(self.loop_file(s.finish_repo), "finish.session", "missing-f")
+        self.finish(s.finish_repo)
+        self.assertEqual(self.box.created(), "2")
+        self.assertEqual(self.values(self.loop_file(s.finish_work), "finish.worktree"), (str(s.finish_work),))
+
+    def test_pi_066(self):
+        """a hand-made worktree with the finish worktree's name is left alone and nothing opens"""
+        directory = self.passing_loop(new_finish=True)
+        work = Path(f"{directory}-finish")
+        self.box.git(directory, "checkout", "-q", "--detach", "HEAD")
+        self.box.git(directory, "worktree", "add", "-q", work, "feature/add-export")
+        result = self.finish(directory)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.box.created(), "0", result.stdout)
+        self.assertFalse((work / SETTINGS).exists())
+        self.assertFalse((work / ".agent-handoff").exists())
+        self.assertEqual(self.values(self.loop_file(directory), "finish.worktree"), ("",))
+
+    def test_pi_067(self):
+        """a Pi reviewer on herdr gets its settings file and runs Pi on the template's provider, model and thinking"""
+        directory = self.pi_loop("review_template", "h", mode="new")
+        self.box.lset(self.loop_file(directory), "review_template.host", "herdr")
+        self.box.hw(directory, *IMPLEMENT_DONE)
+        self.proute(directory)
+        calls = self.box.herdr_calls()
+        self.assertEqual(self.box.created(), "0", calls)
+        self.assertEqual(json.loads(read(Path(f"{directory}-review") / SETTINGS))["defaultModel"], MODEL, calls)
+        self.assertTrue(self.box.routed(directory, "01-implement.yaml"), calls)
+        starts = "\n".join(grep(calls, "agent start"))
+        self.assertTrue(grep(starts, "--kind pi --pane w2:p1 -- --provider openai-codex --model gpt-6.2-sol --thinking high$",
+                             extended=True), calls)
+
+    def test_pi_068(self):
+        """the cleanup preview names the Pi settings it will remove"""
+        self.box.pi_state("cleanup")
+        project = self.run_here(PI_IMPL)
+        self.state.cleanup_start = self.launch("--worktree", "here")
+        preview = self.clean(project, "--abandon")
+        self.assertIn(str(project / SETTINGS), preview.stdout)
+        self.assertTrue((project / SETTINGS).is_file(), preview.stdout)
+
+    def test_pi_069(self):
+        """cleanup removes the Pi settings the loop wrote in the main worktree"""
+        project = self.state.project
+        self.assertTrue((project / SETTINGS).is_file(), self.state.cleanup_start.stdout)
+        result = self.clean(project, "--abandon", "--yes")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertFalse((project / SETTINGS).exists(), result.stdout)
+
+    def test_pi_070(self):
+        """cleanup keeps Pi settings it did not write"""
+        project = self.run_here(PI_IMPL)
+        self.launch("--worktree", "here")
+        settings = self.settings(project, '{"defaultModel":"mine"}')
+        self.clean(project, "--abandon", "--yes")
+        self.assertEqual(read(settings).rstrip("\n"), '{"defaultModel":"mine"}')
+
+    def test_pi_071(self):
+        """cleanup keeps identical Pi settings that existed before the loop (codex-pi-handoff-r03/F-01)"""
+        project = self.run_here(PI_IMPL)
+        self.exclude(project, SETTINGS)
+        settings = self.settings(project, jq_c(PI_SETTINGS))
+        snapshot = settings.read_bytes()
+        self.launch("--worktree", "here")
+        self.clean(project, "--abandon", "--yes")
+        self.assertEqual(settings.read_bytes(), snapshot)
+
+    def test_pi_072(self):
+        """cleanup of a loop without Pi roles leaves .pi alone"""
+        project = self.run_here(CX_IMPL)
+        self.exclude(project, SETTINGS)
+        settings = self.settings(project, jq_c(PI_SETTINGS))
+        self.launch("--worktree", "here")
+        self.clean(project, "--abandon", "--yes")
+        self.assertTrue(settings.is_file())
+
+    def test_pi_073(self):
+        """the installer puts exactly one Pi trigger in Pi's extensions and installs the trust check"""
+        s = self.state
+        s.installed_home = home = self.box.tmp / "pi-install-home"
+        home.mkdir()
+        s.install_output = self.runtime_install(home).stdout
+        self.runtime_install(home)
+        extensions = home / ".pi/agent/extensions"
+        self.assertEqual(sorted(path.name for path in extensions.iterdir() if not path.name.startswith(".")), ["wk-handoff.ts"])
+        self.assertEqual((extensions / "wk-handoff.ts").read_bytes(), (ROOT / "scripts/handoff/pi/wk-handoff.ts").read_bytes())
+        trust = home / ".config/wk-workflow/handoff/handoff-pi-trust"
+        self.assertTrue(trust.is_file() and bool(trust.stat().st_mode & 0o111))
+
+    def test_pi_074(self):
+        """the installer tells the user about /reload and /trust"""
+        self.assertIn("/reload", self.state.install_output)
+        self.assertIn("/trust", self.state.install_output)
+
+    def test_pi_075(self):
+        """Claude Code and Codex keep one Stop hook each"""
+        for relative in (".claude/settings.json", ".codex/hooks.json"):
+            path = self.state.installed_home / relative
+            stops = (json.loads(read(path)).get("hooks") or {}).get("Stop") or []
+            commands = (hook["command"] for stop in stops for hook in stop.get("hooks") or [])
+            self.assertEqual(sum(bool(grep(command, "handoff-route")) for command in commands), 1, path)
+
+    def test_pi_076(self):
+        """handoff-role changes a review role that has not opened, and roles.yaml is unchanged"""
+        self.project()
+        self.launch()
+        s = self.state
+        roles = s.project / ".agent-handoff/roles.yaml"
+        before = read(roles)
+        result = self.role("review", "pi:openai/gpt-6.2-sol:high:api")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.review_template(s.work, "harness", "provider", "model", "effort", "billing", "name"),
+                         ("pi", "openai", MODEL, "high", "api", "pi - review - {change}"), result.stdout)
+        self.assertEqual(read(roles), before, result.stdout)
+
+    def test_pi_077(self):
+        """the hook opens the reviewer from the changed role"""
+        work = self.state.work
+        self.box.commit_in(work, "impl")
+        self.box.hw(work, *IMPLEMENT_DONE)
+        self.proute(work)
+        created = self.create(2)
+        self.assertEqual((created["agent"]["agentName"], created["customName"]), ("pi", "pi - review - add-export"), created)
+
+    def test_pi_078(self):
+        """handoff-role refuses a role whose session is open and names it"""
+        loop = self.loop_file(self.state.work)
+        before = read(loop)
+        result = self.role("review", "codex:gpt-6.2-sol:high")
+        self.refused_role(result, before, self.values(loop, "reviewer.session")[0])
+        self.assertIn("--replace", result.stdout)
+
+    def test_pi_079(self):
+        """handoff-role refuses a Pi role that fails verification and keeps loop.yaml"""
+        self.project()
+        self.launch()
+        self.state.unopened = before = read(self.loop_file(self.state.work))
+        result = self.role("review", "pi:openai/not-a-model:high:api")
+        self.refused_role(result, before, "not-a-model")
+
+    def test_pi_080(self):
+        """handoff-role refuses a malformed override and shows the form"""
+        result = self.role("review", "pi:openai/gpt-6.2-sol:high")
+        self.refused_role(result, self.state.unopened, "pi:<provider>/<model>:<effort>:<billing>", fixed=True)
+
+    def test_pi_081(self):
+        """handoff-role changes a finish role that has not opened"""
+        result = self.role("finish", "claude:sonnet:high")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.values(self.loop_file(self.state.work), "finish_template.harness", "finish_template.name"),
+                         ("claude", "claude - finish - {change}"), result.stdout)
+
+    def test_pi_082(self):
+        """handoff-role refuses a second Pi role in the implementer worktree"""
+        self.project(PI_IMPL)
+        self.launch()
+        before = read(self.loop_file(self.state.work))
+        result = self.role("review", "pi:openai/gpt-6.2-sol:high:api")
+        self.refused_role(result, before, "one Pi role")
+
+    def test_pi_083(self):
+        """handoff-role refuses to change the implementer"""
+        work = self.open_reviewer()
+        self.state.open_before = before = read(self.loop_file(work))
+        result = self.role("implement", "claude:opus:high", "--replace")
+        self.refused_role(result, before, "only review and finish")
+        self.assertEqual(self.box.deleted(), "", result.stdout)
+
+    def test_pi_084(self):
+        """handoff-role refuses --worktree shared"""
+        result = self.role("review", "codex:gpt-6.2-sol:high", "--worktree", "shared", "--replace")
+        self.refused_role(result, self.state.open_before, "only --worktree new", fixed=True)
+        self.assertEqual(self.box.deleted(), "", result.stdout)
+
+    def test_pi_085(self):
+        """a replacement that fails its checks deletes nothing and keeps loop.yaml"""
+        result = self.role("review", "pi:openai/not-a-model:medium:api", "--worktree", "new", "--replace")
+        self.refused_role(result, self.state.open_before, "not-a-model")
+        self.assertEqual((self.box.deleted(), self.box.created()), ("", "2"), result.stdout)
+
+    def test_pi_086(self):
+        """a replacement whose old session cannot be deleted keeps loop.yaml"""
+        self.fake_xirp_error("delete-fail")
+        try:
+            result = self.role("review", "pi:openai/gpt-6.2-sol:medium:api", "--worktree", "new", "--replace")
+        finally:
+            self.clear_xirp_error("delete-fail")
+        self.refused_role(result, self.state.open_before, "sess-2")
+        self.assertEqual(self.box.created(), "2", result.stdout)
+
+    def test_pi_087(self):
+        """the README example replaces an open reviewer and hands the waiting round to the new Pi reviewer"""
+        s = self.state
+        readme = read(ROOT / "docs/agent-handoff/README.md")
+        example = grep(readme, "^ *handoff-role add-export review .*--replace", extended=True)
+        self.assertTrue(example, readme)
+        args = example[0].strip().split()[2:]
+        roles = s.project / ".agent-handoff/roles.yaml"
+        before = read(roles)
+        result = self.role(*args)
+        self.assertEqual((result.returncode, self.box.deleted(), self.box.created()), (0, "sess-2", "3"), result.stdout)
+        self.assertEqual(self.values(self.loop_file(s.work), "reviewer.session", "review_template.harness",
+                                     "review_template.worktree", "reviewer.worktree"),
+                         ("sess-3", "pi", "new", f"{s.work}-review"), result.stdout)
+        self.assertTrue(Path(f"{s.work}-review").is_dir(), result.stdout)
+        self.assertEqual(read(roles), before)
+        calls = read(self.box.state / "calls")
+        changes = grep(calls, r"session delete sess-2\|api send")
+        self.assertIn("session delete sess-2", next(iter(changes[-2:]), ""), calls)
+        created = self.create(3)
+        self.assertEqual((created["agent"]["agentName"], created["worktreePath"]), ("pi", f"{s.work}-review"), created)
+        self.assertTrue(grep(created["goal"], "add-export"), created)
+        self.assertTrue(grep(read(s.work / HANDOFF / "routing.log"), "implement.yaml action=reviewer:opened:sess-3"),
+                        result.stdout)
+
+    def test_pi_088(self):
+        """a hand-off that fails after a replacement leaves the record unprocessed with one attention notice"""
+        work = self.open_reviewer()
+        count = self.box.ncount()
+        self.fake_xirp_error("create-fail")
+        try:
+            result = self.role("review", "pi:openai/gpt-6.2-sol:medium:api", "--worktree", "new", "--replace")
+        finally:
+            self.clear_xirp_error("create-fail")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.box.deleted(), "sess-2", result.stdout)
+        self.assertEqual(self.values(self.loop_file(work), "reviewer.session"), ("",), result.stdout)
+        self.assertEqual(self.box.ncount() - count, 1, result.stdout)
+        self.assertFalse(self.box.routed(work, "01-implement.yaml"), result.stdout)
+        self.assertTrue(self.box.jt(lambda event: event.get("kind") == "attention"), self.box.jl())
+        self.assertIn("handoff-route --foreground", result.stdout)
+
+    def test_pi_089(self):
+        """a reviewer replaced while the implementer works is deleted and nothing opens"""
+        work = self.open_reviewer()
+        self.changes_record(work)
+        result = self.role("review", "pi:openai/gpt-6.2-sol:medium:api", "--replace")
+        self.assertEqual((result.returncode, self.box.deleted(), self.box.created()), (0, "sess-2", "2"), result.stdout)
+        self.assertEqual(self.values(self.loop_file(work), "reviewer.session", "review_template.harness",
+                                     "review_template.model"), ("", "pi", MODEL), result.stdout)
+
+    def test_pi_090(self):
+        """a Pi reviewer next to a shared Pi finish role is refused without --worktree new"""
+        self.project(finish=role_block("finish", "pi", MODEL, "high", worktree="shared",
+                                       provider=PROVIDER, billing="subscription"))
+        self.launch()
+        before = read(self.loop_file(self.state.work))
+        result = self.role("review", "pi:openai/gpt-6.2-sol:medium:api")
+        self.refused_role(result, before, "one Pi role")
+
+    def test_pi_091(self):
+        """with --worktree new the Pi reviewer passes the one-Pi-role check"""
+        result = self.role("review", "--worktree", "new", "pi:openai/gpt-6.2-sol:medium:api")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.review_template(self.state.work, "harness", "worktree"), ("pi", "new"), result.stdout)
+
+    def test_pi_092(self):
+        """--worktree new alone changes only the role's worktree"""
+        result = self.role("finish", "--worktree", "new")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.values(self.loop_file(self.state.work), "finish_template.worktree", "finish_template.harness",
+                                     "finish_template.model", "finish_template.provider"),
+                         ("new", "pi", MODEL, PROVIDER), result.stdout)
+
+    def test_pi_093(self):
+        """a replacement whose old session Xirp neither deletes nor confirms gone keeps loop.yaml (codex-role-review-r01/F-01)"""
+        work = self.open_reviewer()
+        before = read(self.loop_file(work))
+        markers = ("get-fail", "delete-fail", "list-fail")
+        self.fake_xirp_error(*markers)
+        try:
+            result = self.role("review", "pi:openai/gpt-6.2-sol:medium:api", "--worktree", "new", "--replace")
+        finally:
+            self.clear_xirp_error(*markers)
+        self.refused_role(result, before, "sess-2")
+        self.assertEqual(self.box.created(), "2", result.stdout)
+
+    def test_pi_094(self):
+        """a failed Xirp lookup does not skip deleting the old session (codex-role-review-r01/F-01)"""
+        work = self.open_reviewer()
+        self.changes_record(work)
+        self.fake_xirp_error("get-fail")
+        try:
+            result = self.role("review", "codex:gpt-6.2-sol:high", "--replace")
+        finally:
+            self.clear_xirp_error("get-fail")
+        self.assertEqual((result.returncode, self.box.deleted()), (0, "sess-2"), result.stdout)
+        self.assertEqual(self.values(self.loop_file(work), "reviewer.session"), ("",), result.stdout)
+
+    def test_pi_095(self):
+        """a replacement goes ahead when Xirp no longer lists the old session (codex-role-review-r01/F-01)"""
+        work = self.open_reviewer()
+        self.changes_record(work)
+        self.box.lset(self.loop_file(work), "reviewer.session", "missing-9")
+        result = self.role("review", "codex:gpt-6.2-sol:high", "--replace")
+        self.assertEqual((result.returncode, self.box.deleted()), (0, ""), result.stdout)
+        self.assertEqual(self.values(self.loop_file(work), "reviewer.session"), ("",), result.stdout)
+
+    def test_pi_096(self):
+        """the hand-off routes the record's own worktree when CLAUDE_PROJECT_DIR names another (codex-role-review-r01/F-03)"""
+        work = self.open_reviewer()
+        elsewhere = self.box.tmp / "pi-elsewhere"
+        self.box.new_repo(elsewhere)
+        result = self.role("review", "pi:openai/gpt-6.2-sol:medium:api", "--worktree", "new", "--replace",
+                           CLAUDE_PROJECT_DIR=elsewhere)
+        self.assertEqual((result.returncode, self.box.created()), (0, "3"), result.stdout)
+        self.assertEqual(self.values(self.loop_file(work), "reviewer.session"), ("sess-3",), result.stdout)
+
+    def test_pi_097(self):
+        """a record that never reached the old reviewer is not handed to the new one (codex-role-review-r01/F-03)"""
+        work = self.open_reviewer()
+        self.box.commit_in(work, "impl2")
+        dirty = work / "dirty.txt"
+        dirty.write_text("x\n", encoding="utf-8")
+        self.box.hw(work, *IMPLEMENT_DONE)
+        self.proute(work)
+        dirty.unlink()
+        result = self.role("review", "codex:gpt-6.2-sol:high", "--replace")
+        self.assertEqual((result.returncode, self.box.created()), (0, "2"), result.stdout)
+        self.assertEqual(self.values(self.loop_file(work), "reviewer.session"), ("",), result.stdout)
+        self.assertTrue(self.box.routed(work, "02-implement.yaml"), result.stdout)
+
+    def test_pi_098(self):
+        """a hand-off stopped by an unclean review worktree is retried after the worktree is cleaned (codex-role-review-r01/F-03)"""
+        work = self.open_reviewer()
+        review = Path(f"{work}-review")
+        self.box.git(work, "worktree", "add", "-q", "--detach", review, "HEAD")
+        stray = review / "stray.txt"
+        stray.write_text("x\n", encoding="utf-8")
+        result = self.role("review", "pi:openai/gpt-6.2-sol:medium:api", "--worktree", "new", "--replace")
+        stray.unlink()
+        self.foreground(work)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.values(self.loop_file(work), "reviewer.session"), ("sess-3",), result.stdout)
+        self.assertIn("handoff-route --foreground", result.stdout)
+
+    def test_pi_099(self):
+        """a loop.yaml write that fails after the deletion exits non-zero and names the rerun (codex-role-review-r01/F-04)"""
+        work = self.open_reviewer()
+        directory = work / HANDOFF
+        directory.chmod(0o555)
+        try:
+            result = self.role("review", "pi:openai/gpt-6.2-sol:medium:api", "--worktree", "new", "--replace")
+        finally:
+            directory.chmod(0o755)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertEqual((self.box.deleted(), self.box.created()), ("sess-2", "2"), result.stdout)
+        self.assertIn("--replace", result.stdout)
+
+    def test_pi_100(self):
+        """rerunning the replacement after a failed write hands the round to the new reviewer (codex-role-review-r01/F-04)"""
+        result = self.role("review", "pi:openai/gpt-6.2-sol:medium:api", "--worktree", "new", "--replace")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.values(self.loop_file(self.state.work), "reviewer.session"), ("sess-3",), result.stdout)
+
+    def test_pi_101(self):
+        """a failed write to another loop.yaml copy keeps the old session recorded for a rerun (codex-role-review-r01/F-04)"""
+        work = self.open_reviewer(review=role_block("review", "codex", "gpt-6.1-sol", "high", worktree="new"))
+        directory = Path(f"{work}-review") / HANDOFF
+        directory.chmod(0o555)
+        try:
+            result = self.role("review", "codex:gpt-6.2-sol:high", "--replace")
+        finally:
+            directory.chmod(0o755)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.box.created(), "2", result.stdout)
+        self.assertEqual(self.values(self.loop_file(work), "reviewer.session"), ("sess-2",), result.stdout)
+        self.assertIn("--replace", result.stdout)
+
+    def test_pi_102(self):
+        """a Pi reviewer replaced in the same worktree rewrites the settings the loop wrote (codex-role-review-r01/F-06)"""
+        work = self.open_reviewer(review=PI_REV_SHARED)
+        result = self.role("review", "pi:openai-codex/gpt-6.2-sol:medium:subscription", "--replace")
+        self.assertEqual((result.returncode, self.box.created()), (0, "3"), result.stdout)
+        self.assertEqual(self.values(self.loop_file(work), "reviewer.session"), ("sess-3",), result.stdout)
+        self.assertEqual(json.loads(read(work / SETTINGS))["defaultThinkingLevel"], "medium", result.stdout)
+
+    def test_pi_103(self):
+        """Pi settings the loop did not write refuse the replacement before the old session is deleted (codex-role-review-r01/F-06)"""
+        work = self.open_reviewer()
+        self.exclude(work, SETTINGS)
+        self.settings(work, '{"defaultModel":"mine"}')
+        before = read(self.loop_file(work))
+        result = self.role("review", "pi:openai/gpt-6.2-sol:medium:api", "--replace")
+        self.refused_role(result, before, "settings.json")
+        self.assertEqual(self.box.deleted(), "", result.stdout)
+
+    def test_pi_104(self):
+        """a Codex pass recorded before the reviewer became Pi still lets the loop finish (codex-role-review-r01/F-07)"""
+        work = self.open_reviewer()
+        self.box.wrpt(work)
+        self.box.hw(work, *REVIEW_PASS)
+        self.proute(work)
+        result = self.role("review", "pi:openai/gpt-6.2-sol:high:api", "--replace")
+        finished = self.finish(work)
+        self.assertEqual((result.returncode, finished.returncode, self.box.created()), (0, 0, "3"),
+                         (result.stdout, finished.stdout))
+        self.assertEqual(self.values(self.loop_file(work), "finish.session"), ("sess-3",), finished.stdout)
+
+    def test_pi_105(self):
+        """a blocked finish is retried after a further reviewer change (codex-role-review-r01/F-07)"""
+        work = self.state.work
+        self.box.hw(work, "--role", "finish", "--status", "blocked", "--head", "HEAD", "--note", "quota")
+        result = self.role("review", "pi:openai/gpt-api-only:high:api")
+        finished = self.finish(work)
+        self.assertEqual((result.returncode, finished.returncode), (0, 0), (result.stdout, finished.stdout))
+        self.assertTrue(grep(self.box.msgs(), "^sess-3"), self.box.msgs())
+
+    def test_pi_106(self):
+        """an unreadable Xirp session list does not prove the old session gone (codex-role-review-r02/F-01)"""
+        work = self.open_reviewer()
+        before = read(self.loop_file(work))
+        markers = ("delete-fail", "list-null")
+        self.fake_xirp_error(*markers)
+        try:
+            result = self.role("review", "codex:gpt-6.2-sol:high", "--replace")
+        finally:
+            self.clear_xirp_error(*markers)
+        self.refused_role(result, before)
+        self.assertEqual(self.box.created(), "2", result.stdout)
+
+    def test_pi_107(self):
+        """Pi settings tracked in the commit a new worktree will check out refuse the replacement first (codex-role-review-r02/F-06)"""
+        work = self.open_reviewer(tracked_pi=True)
+        before = read(self.loop_file(work))
+        result = self.role("review", "pi:openai/gpt-6.2-sol:medium:api", "--worktree", "new", "--replace")
+        self.refused_role(result, before, "tracked")
+        self.assertEqual(self.box.deleted(), "", result.stdout)
+        self.assertFalse(Path(f"{work}-review").is_dir(), result.stdout)
+
+    def test_pi_108(self):
+        """a Xirp list followed by unparsable output does not prove the old session gone (codex-role-review-r03/F-01)"""
+        work = self.open_reviewer()
+        before = read(self.loop_file(work))
+        markers = ("delete-fail", "list-truncated")
+        self.fake_xirp_error(*markers)
+        try:
+            result = self.role("review", "codex:gpt-6.2-sol:high", "--replace")
+        finally:
+            self.clear_xirp_error(*markers)
+        self.refused_role(result, before)
+        self.assertEqual(self.box.created(), "2", result.stdout)
+
+    def test_pi_109(self):
+        """a hand-off whose result could not be logged is never sent again (codex-role-review-r03/F-03)"""
+        work = self.open_reviewer()
+        log = work / HANDOFF / "routing.log"
+        log.chmod(0o444)
+        try:
+            result = self.role("review", "codex:gpt-6.2-sol:high", "--replace")
+        finally:
+            log.chmod(0o644)
+        self.foreground(work)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.box.created(), "3", result.stdout)
+        self.assertEqual(self.values(self.loop_file(work), "reviewer.session"), ("sess-3",), result.stdout)
+        self.assertFalse(grep(self.box.msgs(), "^sess-3"), self.box.msgs())
+        self.assertTrue(self.box.routed(work, "01-implement.yaml"), result.stdout)
+        self.assertIn("sess-3", result.stdout)
+
+    def test_pi_110(self):
+        """Pi settings the shared worktree's index tracks, even when not checked out, refuse the replacement first (codex-role-review-r03/F-06)"""
+        work = self.open_reviewer(tracked_pi=True, skipped_pi=True)
+        before = read(self.loop_file(work))
+        result = self.role("review", "pi:openai/gpt-6.2-sol:medium:api", "--replace")
+        self.refused_role(result, before, "tracked")
+        self.assertEqual(self.box.deleted(), "", result.stdout)
+
+    def test_pi_111(self):
+        """a blocked finish in its own worktree is checked at that worktree's commit, not the implementer's (codex-role-review-r03/F-06)"""
+        work = self.open_reviewer(finish=role_block("finish", "codex", "gpt-5.6-terra", "medium", worktree="new"),
+                                  tracked_pi=True)
+        self.box.wrpt(work)
+        self.box.hw(work, *REVIEW_PASS)
+        self.proute(work)
+        self.finish(work)
+        finish = Path(f"{work}-finish")
+        loop = self.loop_file(work)
+        old = self.values(loop, "finish.session")[0]
+        self.box.git(finish, "rm", "-q", SETTINGS)
+        self.box.git(finish, "commit", "-qm", "drop pi settings")
+        self.box.hw(finish, "--role", "finish", "--status", "blocked", "--head", "HEAD", "--note", "quota")
+        result = self.role("finish", "pi:openai/gpt-6.2-sol:high:api", "--replace")
+        new = self.values(loop, "finish.session")[0]
+        self.assertTrue(old, result.stdout)
+        self.assertEqual((result.returncode, self.box.deleted()), (0, old), result.stdout)
+        self.assertTrue(new, result.stdout)
+        self.assertNotEqual(new, old, result.stdout)
+
+    def test_pi_112(self):
+        """with no round waiting, an earlier review's commit is not checked as the next checkout (codex-role-review-r03/F-06)"""
+        work = self.open_reviewer(review=role_block("review", "codex", "gpt-6.1-sol", "high", worktree="new"),
+                                  tracked_pi=True)
+        self.changes_record(Path(f"{work}-review"))
+        self.box.git(work, "rm", "-q", SETTINGS)
+        self.box.git(work, "commit", "-qm", "drop pi settings")
+        result = self.role("review", "pi:openai/gpt-6.2-sol:medium:api", "--replace")
+        self.assertEqual((result.returncode, self.box.deleted(), self.box.created()), (0, "sess-2", "2"), result.stdout)
+        self.assertEqual(self.review_template(work, "harness"), ("pi",), result.stdout)
+
+    def test_pi_113(self):
+        """a Pi implementer on the Herdr app starts with provider, model and thinking, and its worktree gets the Pi settings"""
+        self.project(PI_IMPL)
+        s = self.state
+        roles = s.project / ".agent-handoff/roles.yaml"
+        roles.write_text("host: herdr-app\n" + read(roles), encoding="utf-8")
+        result = self.launch()
+        call = self.box.happ_do("space.new")
+        self.assertEqual((result.returncode, self.box.created()), (0, "0"), (result.stdout, call))
+        self.assertEqual(self.box.happ_opt(call, "argv"),
+                         '["pi","--provider","openai-codex","--model","gpt-6.2-sol","--thinking","high"]', call)
+        self.assertEqual(jq_c(json.loads(read(s.work / SETTINGS))), jq_c(PI_SETTINGS), result.stdout)
+
+    def test_pi_114(self):
+        """a Pi design reviewer opens in the linked author checkout with its settings"""
+        s = self.state
+        s.design_project = project = self.box.tmp / "pi-design"
+        s.design_work = work = Path(f"{project}-wt")
+        self.box.design_project(project)
+        self.box.git(project, "switch", "-q", "main")
+        self.box.git(project, "worktree", "add", "-q", work, "feature/add-export")
+        self.design_roles(MODEL)
+        self.box.fresh_state("pid1")
+        self.box.pi_state("pid1")
+        s.home = self.box.pi_home("pid1", project)
+        self.box.author_term("tA", "claude", work)
+        result = self.design_start()
+        self.assertEqual((result.returncode, self.box.created()), (0, "1"), result.stdout)
+        self.assertEqual(json.loads(read(work / SETTINGS))["defaultModel"], MODEL, result.stdout)
+
+    def test_pi_115(self):
+        """design cleanup removes the Pi settings the loop wrote and keeps the checkout"""
+        work = self.state.design_work
+        self.design_pass()
+        result = self.clean(work, "--yes", pi_home=False)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertFalse((work / SETTINGS).exists(), result.stdout)
+        self.assertTrue(work.is_dir(), result.stdout)
+        self.assertTrue(grep(self.box.deleted(), "sess-1", line=True), result.stdout)
+
+    def test_pi_116(self):
+        """a second design loop with another Pi model opens with its own settings"""
+        self.design_roles("gpt-6.1-terra")
+        result = self.design_start()
+        self.assertEqual((result.returncode, self.box.created()), (0, "2"), result.stdout)
+        self.assertEqual(json.loads(read(self.state.design_work / SETTINGS))["defaultModel"], "gpt-6.1-terra", result.stdout)
+
+    def test_pi_117(self):
+        """the second design cleanup removes its Pi settings too"""
+        work = self.state.design_work
+        self.design_pass()
+        self.clean(work, "--yes", pi_home=False)
+        self.assertFalse((work / SETTINGS).exists())
+
+    def test_pi_118(self):
+        """design cleanup keeps Pi settings the user changed"""
+        work = self.state.design_work
+        self.design_start()
+        settings = self.settings(work, '{"defaultModel":"changed"}')
+        self.design_pass()
+        result = self.clean(work, "--yes", pi_home=False)
+        self.assertEqual(read(settings).rstrip("\n"), '{"defaultModel":"changed"}', result.stdout)
+
+    def test_pi_119(self):
+        """Pi settings that existed before the loop are kept and the reviewer is not opened"""
+        work = self.state.design_work
+        self.design_start()
+        opened = self.box.created()
+        result = self.clean(work, "--abandon", "--yes", pi_home=False)
+        self.assertEqual(opened, "3", result.stdout)
+        self.assertEqual(read(work / SETTINGS).rstrip("\n"), '{"defaultModel":"changed"}', result.stdout)
+
+    def test_pi_120(self):
+        """a Pi design reviewer whose model is not listed is refused naming the role, writing nothing"""
+        work = self.state.design_work
+        self.design_roles("not-a-model")
+        (work / SETTINGS).unlink(missing_ok=True)
+        result = self.design_start()
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.box.created(), "3", result.stdout)
+        loop = work / HANDOFF
+        self.assertTrue(not loop.exists() or (loop.is_dir() and not any(loop.iterdir())), result.stdout)
+        self.assertIn("design_review", result.stdout)
