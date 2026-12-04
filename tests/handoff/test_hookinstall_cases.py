@@ -141,6 +141,27 @@ class HookinstallCases(unittest.TestCase):
         self.assertEqual(self.agy_file.read_bytes(), before, result.stdout)
         self.assertTrue(grep(result.stdout, "agent-handoff"), result.stdout)
 
+    def test_installer_requires_usable_python_before_writing_home(self):
+        for condition, expected in (
+            ("missing", "the python3 command was not found"),
+            ("3.8", "found python3 3.8.18"),
+        ):
+            with self.subTest(condition=condition):
+                home = self.box.tmp / ("python-check-" + condition)
+                self.write(home / CODEX, {"hooks": {"Stop": []}})
+                before = self.tree(home)
+                path = self.box.nopy_path()
+                if condition == "3.8":
+                    old = self.box.tmp / "old-python"
+                    self.box._executable(old / "python3", "#!/bin/sh\nprintf '3.8.18\\n'\n")
+                    path = f"{old}{os.pathsep}{path}"
+                result = self.box.run(["bash", RUNTIME / "install.sh"],
+                                      env={"HOME": home, "PATH": path}, stderr=subprocess.STDOUT)
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn("Python 3.9 or later is required as python3", result.stdout)
+                self.assertIn(expected, result.stdout)
+                self.assertEqual(self.tree(home), before)
+
     def test_hookinstall_01(self):
         """installs the commands and the hook, without the bash libraries"""
         self.assertEqual(self.fresh.returncode, 0, self.fresh.stdout)

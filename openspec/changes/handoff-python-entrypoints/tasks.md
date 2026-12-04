@@ -16,7 +16,7 @@
 
 ## 2. 安裝器
 
-- [ ] 2.1 依 design D6 新增測試：`python3` 不存在、版本 3.8 時執行 `install.sh` → exit 1、訊息含所需版本與實際情況、暫存 HOME 沒有新檔與 hook 變更。測試要求：Red（現行安裝器會照常安裝）。
+- [x] 2.1 依 design D6 新增測試：`python3` 不存在、版本 3.8 時執行 `install.sh` → exit 1、訊息含所需版本與實際情況、暫存 HOME 沒有新檔與 hook 變更。測試要求：Red（現行安裝器會照常安裝）。
 - [ ] 2.2 依 design D3 在 `install.sh` 開頭加入 Python 檢查。測試要求：2.1 Green；`T-SEC hookinstall`、`T-SEC install` 通過。
 - [ ] 2.3 依 design D6 修改／新增 hookinstall 測試：全新安裝三個宿主的 command 為 `python3 "<dir>/handoff-route"`；舊 `bash "<dir>/handoff-route"`（Codex 帶自訂 `statusMessage`、旁邊有無關 Stop hook）升級後各剩一筆 python3、其他欄位與無關 hook 不變；重跑冪等。測試要求：Red（現行註冊 bash，且會新增第二筆）。
 - [ ] 2.4 依 design D3 改 `HOOK_CMD` 並加入就地換掉舊 command 的 jq 函式。測試要求：2.3 Green；`T-SEC hookinstall`、`T-SEC doctor` 通過。
@@ -54,3 +54,7 @@
 - 為讓 1.2 的完整測試仍能通過，Python 入口同時維持了背景派送。1.3 另用可控的阻擋驗證前景與子行程順序及 payload。
 - 移除 `test_doctor_cases.DoctorCases` 的 `test_doctor_{25,26,27,30,31,32,34,35,36,38,39,40,42,43,44,46,47,48,50,51,52,54,55,56}`，舊入口的缺少 Python、探測失敗及無版本回覆已由系統或安裝器接管。保留各入口過舊版本的 side-effect assertions，以及同步派送的 runtime 退出非零案例。
 - 移除 `test_route_cases.RouteCases.test_route_51`，它刻意延遲 Bash 對外部 Python 的版本探測，該探測已不存在。保留 `test_route_50` 的慢 git 測試，1.3 另確認背景派送完成。前一 change 已封存的 coverage.md 保留當時的案例映射。
+
+### 2.1 安裝器版本測試
+
+- Red：`PYTHONPATH=tests/handoff python3 -B -m unittest test_hookinstall_cases.HookinstallCases.test_installer_requires_usable_python_before_writing_home` exit 1。兩個子案例（無 python3、3.8.18）都出現 `AssertionError: 0 != 1` 並輸出 `Installed handoff-start`。測試使用暫存 HOME 與限制過的 PATH，另檢查拒絕時 HOME 快照完全一致。Green 見 2.2。
