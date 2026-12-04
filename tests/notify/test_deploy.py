@@ -1,6 +1,5 @@
 """Deploying the Python hook: self-check, transition-file removal, Copilot registration, and full uninstall."""
 import json
-import os
 from pathlib import Path
 import re
 import shutil

@@ -189,6 +189,8 @@ These rules apply to `scripts/handoff/handoff_runtime/`, `scripts/notify/notify_
   start each file that has type annotations with `from __future__ import annotations`; `dataclasses`, `enum`, `typing.Protocol`,
   `json` and `subprocess` are fine. No `match` (3.10), `tomllib` (3.11), or `X | Y` types evaluated at runtime.
 - **Standard library only.** No `pip install`, no third-party packages.
+- **Lint with ruff.** `pyproject.toml` holds the rules (`F`, `E9`, target 3.9) and `tests/test_python_lint.sh` runs
+  `ruff check` in `tests/run_all.sh`. ruff is a dev tool, not a runtime dependency; install it with `uv tool install ruff`.
 - **Run it with `python3 -I -B`.** `-I` keeps the working directory, user site-packages and `PYTHON*` variables
   out of imports; `-B` writes no `__pycache__`. The caller puts the runtime directory on `sys.path` itself.
   Put feature tests in `tests/<feature>/`. Python feature suites use `tests/<feature>/test_all.py` as their entrypoint.

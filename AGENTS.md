@@ -406,6 +406,7 @@ not edit it here. Keep project-specific rules in this file or under `docs/`.
 - `tests/acceptance/` — Skill 行為驗收案例與執行方法（不隨安裝散布）
 - `tests/test_retired_cleanup.sh` — installer 移除退役項目（不論內容）與 symlink 保留的集中測試
 - `tests/test_installed_sync.sh` — 本 repo 的 `.claude/`、`.agents/`、`.codex/agents/` 與 managed 文件是否等於 installer 從 template 產出的內容（抓「改了 template 但沒跑 installer」）
+- `tests/test_python_lint.sh` — 以 `pyproject.toml` 的規則對 `scripts/`、`tests/` 的 Python 跑 `ruff check`；未安裝 ruff 時失敗（只用於本 repo，不隨 installer 散布）
 - `tests/test_template_copies.sh` — template 內刻意多處保存的區塊與腳本（shared frame、review-identity、trailer 等）保持一致
 - `tests/test_agent_handoff.sh` — handoff 迴圈離線測試的執行器（`[section|all]`；`all` 平行執行，
   並發數用 `HANDOFF_TEST_JOBS` 調整）；各區段在 `tests/handoff/<section>.sh`，共用 helper 在

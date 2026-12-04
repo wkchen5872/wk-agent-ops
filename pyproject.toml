@@ -1,0 +1,7 @@
+# Lint settings for this repo's own Python (scripts/, tests/). Not distributed by the installer.
+[tool.ruff]
+target-version = "py39"
+include = ["scripts/**/*.py", "tests/**/*.py"]
+
+[tool.ruff.lint]
+select = ["F", "E9"]
