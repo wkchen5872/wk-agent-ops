@@ -49,8 +49,8 @@
 
 ## 7. 整體驗證
 
-- [ ] 7.1 依 design D8 執行完整性檢查：`baseline.txt`、`coverage.md`、`T-DISC` 輸出逐筆對應。測試要求：每個基準案例（含 `trailer` 的 18 個斷言）對應到恰好一個方法、docstring 相符、結果 ok；`T-DISC` exit 0。
-- [ ] 7.2 執行完整必要檢查。測試要求：`T-ALL` 與 `bash tests/run_all.sh` exit 0；`openspec validate port-repo-tests --strict` 通過。
+- [x] 7.1 依 design D8 執行完整性檢查：`baseline.txt`、`coverage.md`、`T-DISC` 輸出逐筆對應。測試要求：每個基準案例（含 `trailer` 的 18 個斷言）對應到恰好一個方法、docstring 相符、結果 ok；`T-DISC` exit 0。
+- [x] 7.2 執行完整必要檢查。測試要求：`T-ALL` 與 `bash tests/run_all.sh` exit 0；`openspec validate port-repo-tests --strict` 通過。
 
 ## Workflow follow-up
 

@@ -28,6 +28,12 @@
   該案例仍照常執行自己的準備步驟（後續案例依賴它），最後一併回報。各列備註寫出原行號。`shipped_at` 照原方式讀取本 repo
   `main` 的歷史（結果快取，只讀）。
 
+## 完整性檢查
+
+2026-12-04，`python3 -I -B -m unittest discover -s tests/repo -v`：603 個方法、exit 0、0 個 skip（與基準相同）。
+`baseline.txt` 的 603 個案例（`trailer` 為 18 個斷言名稱）逐一以描述比對 docstring：每個恰好對應一個方法、結果 ok，
+沒有多出的方法。`repo_pr_publication` 第 21–23 列的描述含當次 commit SHA，比對時把 40 位 SHA 換成 `<sha>`。
+
 ## 因果檢查
 
 每個新測試檔各做一次：暫時改壞受測條件，確認對應測試失敗，再還原（`git diff` 為空）。
