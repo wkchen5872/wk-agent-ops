@@ -5,7 +5,7 @@ import os
 import subprocess
 from typing import List, Optional, Tuple
 
-from . import proc
+from . import AgentError, proc
 
 
 def _out(d: Optional[str], *args: str) -> Optional[str]:
@@ -57,10 +57,16 @@ def local_branches(d: str) -> List[str]:
 
 
 def _worktrees(d: str) -> List[Tuple[str, str]]:
-    """(path, branch) of each worktree of the repository; branch is "" when detached. NUL-separated, so a path may
-    hold a newline."""
+    """(path, branch) of each worktree of the repository; branch is "" when detached. Read NUL-separated, so a path
+    may hold a newline; Git before 2.36 has no -z, and then lines are read. Raises AgentError when Git cannot list."""
+    r = proc.run(["git", "-C", d, "worktree", "list", "--porcelain", "-z"])
+    sep = "\0"
+    if r.returncode != 0:
+        r, sep = proc.run(["git", "-C", d, "worktree", "list", "--porcelain"]), "\n"
+    if r.returncode != 0:
+        raise AgentError("git worktree list failed: %s" % ((r.stderr or r.stdout).strip() or "exit %d" % r.returncode))
     out: List[Tuple[str, str]] = []
-    for field in proc.run(["git", "-C", d, "worktree", "list", "--porcelain", "-z"]).stdout.split("\0"):
+    for field in r.stdout.split(sep):
         if field.startswith("worktree "):
             out.append((field[9:], ""))
         elif field.startswith("branch refs/heads/") and out:

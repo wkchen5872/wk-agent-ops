@@ -56,6 +56,24 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(self.entries_help(), [0, 0])
         self.assertEqual(tree(self.box.home / ".config/wk-workflow/agent"), before)
 
+    def test_failed_swap_keeps_the_installed_package(self):
+        """moving the staged package into place fails: the installed one stays, also when a retry fails the same way"""
+        self.install(ROOT / "scripts" / "handoff" / "install.sh")
+        before = tree(self.box.home / ".config/wk-workflow/agent")
+        bindir = self.box.tmp / "failing-mv"
+        bindir.mkdir()
+        fake = bindir / "mv"
+        fake.write_text('#!/bin/sh\ncase "$1" in *.agent_runtime.*) echo "staging promotion rejected" >&2; exit 74;; esac\n'
+                        'exec /bin/mv "$@"\n')
+        fake.chmod(0o755)
+        for _ in range(2):
+            self.install(env={"PATH": "%s:%s" % (bindir, self.box.env["PATH"])}, ok=False)
+            self.assertEqual(self.entries_help(), [0, 0])
+            self.assertEqual(tree(self.box.home / ".config/wk-workflow/agent"), before)
+        self.install()
+        self.assertEqual(self.entries_help(), [0, 0])
+        self.assertEqual(tree(self.box.home / ".config/wk-workflow/agent"), before)
+
     def entries_help(self):
         out = []
         for entry in (".local/bin/agent-start", ".local/bin/handoff-doctor"):

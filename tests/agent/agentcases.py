@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import pty
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -14,6 +15,15 @@ FAKES = Path(__file__).resolve().with_name("fakes")
 HOST_VARS = ("HC_TERMINAL_ID", "HERDR_ENV", "HERDR_PANE_ID", "HERDR_SESSION", "CHIRP_SESSION_ID")
 GIT_ID = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t",
           "GIT_COMMITTER_EMAIL": "t@example.com", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+
+
+FAKE_GIT = """#!/bin/sh
+case "$*" in *"worktree list"*)
+  [ -n "%s" ] && { echo "fatal: cannot list worktrees" >&2; exit 128; }
+  for a in "$@"; do [ "$a" = -z ] && { echo "error: unknown switch \\`z'" >&2; exit 129; }; done ;;
+esac
+exec "%s" "$@"
+"""
 
 
 class Sandbox:
@@ -85,6 +95,15 @@ class Sandbox:
         path = self.home / ".config" / "wk-workflow" / "agent-start.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(data), encoding="utf-8")
+
+    def git_without_z(self, broken=False):
+        """A PATH whose git rejects `worktree list -z` like Git before 2.36; with broken, every worktree list fails."""
+        bindir = self.tmp / ("git-broken" if broken else "git-without-z")
+        bindir.mkdir(exist_ok=True)
+        fake = bindir / "git"
+        fake.write_text(FAKE_GIT % ("1" if broken else "", shutil.which("git")))
+        fake.chmod(0o755)
+        return "%s:%s" % (bindir, self.env["PATH"])
 
     def xirp_project(self, path):
         (self.fake / "xirp-projects").write_text(json.dumps([{"id": "pj1", "path": str(path)}]), encoding="utf-8")

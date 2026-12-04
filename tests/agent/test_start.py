@@ -274,6 +274,28 @@ class WorktreeTest(StartCase):
         self.assertIn(str(path), out)
         self.no_agent()
 
+    def test_git_without_nul_output(self):
+        """Git without worktree list -z still finds an existing worktree, with and without a branch"""
+        path = self.src / "ordinary"
+        self.box.git(self.repo, "worktree", "add", "-q", str(path), "fix/fix123")
+        env = {"PATH": self.box.git_without_z()}
+        for args in (("fix123", "--worktree=ordinary"), ("--worktree=ordinary",)):
+            with self.subTest(args=args):
+                self.box.reset()
+                code, out = self.start(*args, "--agent", "codex", env=env)
+                self.assertEqual(code, 0, out)
+                self.assertEqual(self.agent()[1], str(path))
+        code, out = self.start("fix123", "--agent", "codex", "--worktree", env=env)
+        self.assertNotEqual(code, 0, out)
+        self.assertIn(str(path), out)
+
+    def test_worktree_list_fails(self):
+        code, out = self.start("fix123", "--agent", "codex", "--worktree", env={"PATH": self.box.git_without_z(broken=True)})
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("cannot list worktrees", out)
+        self.assertFalse((self.src / "wk-agent-ops-fix123").exists())
+        self.no_agent()
+
     def test_path_not_a_worktree(self):
         (self.src / "scratch").mkdir()
         code, out = self.start("--agent", "claude", "--worktree=scratch")

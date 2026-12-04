@@ -17,9 +17,17 @@ trap 'rm -rf "$stage"' EXIT
 (cd "$SRC" && find agent_runtime -name '*.py') | while IFS= read -r f; do
   mkdir -p "$stage/$(dirname "$f")" && install -m 0644 "$SRC/$f" "$stage/$f" || exit 1
 done
+# A swap that stopped half-way left the last working package as agent_runtime.old: put it back first.
+if [[ ! -e "$HOME_DIR/agent_runtime" && -d "$HOME_DIR/agent_runtime.old" ]]; then
+  mv "$HOME_DIR/agent_runtime.old" "$HOME_DIR/agent_runtime"
+fi
 rm -rf "$HOME_DIR/agent_runtime.old"
 if [[ -e "$HOME_DIR/agent_runtime" ]]; then mv "$HOME_DIR/agent_runtime" "$HOME_DIR/agent_runtime.old"; fi
-mv "$stage/agent_runtime" "$HOME_DIR/agent_runtime"
+if ! mv "$stage/agent_runtime" "$HOME_DIR/agent_runtime"; then
+  if [[ -d "$HOME_DIR/agent_runtime.old" ]]; then mv "$HOME_DIR/agent_runtime.old" "$HOME_DIR/agent_runtime"; fi
+  echo "❌ cannot move the new agent_runtime into $HOME_DIR; the installed one is kept" >&2
+  exit 1
+fi
 rm -rf "$HOME_DIR/agent_runtime.old"
 install -m 0755 "$SRC/agent-start" "$BIN_DIR/agent-start"
 echo "  ✓ Installed agent_runtime in $HOME_DIR and agent-start in $BIN_DIR"

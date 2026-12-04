@@ -12,7 +12,7 @@ import sys
 import tempfile
 from typing import List
 
-from agent_runtime import git, proc
+from agent_runtime import AgentError, git, proc
 
 from .. import HandoffError, checks, cp, kvfile, launch, worktree
 from ..harness import HARNESSES, OVERRIDE_FORMAT, Harness, parse_override, shared_worktree_error
@@ -93,7 +93,10 @@ def _reviewer_native(roles: KV, reviewer: str) -> str:
 
 def _branch_in_use(main: str, branch: str) -> str:
     """The worktrees that have branch checked out, one per line."""
-    return "\n".join(git.branch_worktrees(main, branch))
+    try:
+        return "\n".join(git.branch_worktrees(main, branch))
+    except AgentError as e:
+        raise HandoffError(str(e))
 
 
 def _resume(change: str, loop_dir: str) -> int:
