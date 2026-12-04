@@ -30,7 +30,7 @@
 
 ## 3. repo_pr_publication（29）
 
-- [ ] 3.1 依 design D4 改寫，`publish()`／`check_dest()` 改寫為 Python，l.22–109 的連續情境放同一類別。測試要求：同 2.1；`create.md` 的 `git commit` 指令仍從文件擷取並實際執行。
+- [x] 3.1 依 design D4 改寫，`publish()`／`check_dest()` 改寫為 Python，l.22–109 的連續情境放同一類別。測試要求：同 2.1；`create.md` 的 `git commit` 指令仍從文件擷取並實際執行。
 
 ## 4. repo_resolver（236）
 

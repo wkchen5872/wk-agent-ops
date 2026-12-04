@@ -24,6 +24,7 @@
 | `test_trailer.py` | `git-commit-writer/scripts/trailer`：'noreply@openai.com' -> 'noreply@openai.org' | `test_002`, `test_015`, `test_016` |
 | `test_template_copies.py` | `change-impl-review/SKILL.md` review-identity 區塊第 2 行末尾加 ' X' | `test_002` |
 | `test_queue_next.py` | `repo-issue/scripts/queue-next`：'takeable.sort(key=lambda x: x["number"])' -> 'key=lambda x: str(x["number"])' | `test_002` |
+| `test_repo_pr_publication.py` | `repo-pr/references/create.md`：'git commit --cleanup=verbatim -m' -> 'git commit -m'（文件中的指令被實際執行，`core.commentChar A` 吃掉 `AI-Assisted-By`） | `test_002` |
 
 <!-- rows -->
 
@@ -575,35 +576,35 @@
 
 | # | 完整描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 1 | scoped commit succeeds (git commit --cleanup=verbatim -m "<message>" -- <pr-paths>) |  |  |
-| 2 | the committed message ends with Refs followed by the scripted trailer |  |  |
-| 3 | the scoped commit has no Committed-By |  |  |
-| 4 | commit holds only the PR files (pr_a.txt pr_new.txt ) |  |  |
-| 5 | unrelated staged, unstaged and untracked state is unchanged |  |  |
-| 6 | unrelated staged entry is still staged |  |  |
-| 7 | unrelated unstaged edit stays unstaged |  |  |
-| 8 | push destination is the verified remote |  |  |
-| 9 | normal push succeeds |  |  |
-| 10 | remote head equals the local commit |  |  |
-| 11 | no PR change left, so no second commit |  |  |
-| 12 | repeat push is a no-op |  |  |
-| 13 | commit count and remote head unchanged after rerun |  |  |
-| 14 | a failing hook stops the commit |  |  |
-| 15 | HEAD unchanged after the hook failure |  |  |
-| 16 | staged work survives the failed commit |  |  |
-| 17 | existing commit is published without a new commit |  |  |
-| 18 | a non-fast-forward push is rejected |  |  |
-| 19 | remote head is not overwritten |  |  |
-| 20 | the existing base ref is published as it is |  |  |
-| 21 | (a) push lands in the fork only and is read back there (published 2872397ac4ef62e1c60eb86c2e579c65f5adba08) |  |  |
-| 22 | (b) a same-named ref in the base is not taken as published (published 14b629eba0313000933b8ca39412fbbdef00b951) |  |  |
-| 23 | (c) pushing by remote name reaches the fork and nowhere else (published 4dfd0168a63678cff4ff62ffed90a0d9b1bc0ec4) |  |  |
-| 24 | (d) the rewritten push destination is reported and the procedure stops with no new ref (stop: push destination github.com/third/widgets is not a confirmed head) |  |  |
-| 25 | (e) a read side rewritten elsewhere stops with no new commit or ref (stop: read side github.com/third/widgets confirmed) |  |  |
-| 26 | (f) an unconfirmed SSH read side stops before any remote read, commit or push (stop: read side github.com/me/widgets unconfirmed) |  |  |
-| 27 | (f) no tool check, remote read, stage, commit or push ran |  |  |
-| 28 | (g) an unconfirmed predecessor base stops with no remote read, stage, commit or push (stop: push destination unconfirmed (predecessor base)) |  |  |
-| 29 | on success the remote calls start only after the check |  |  |
+| 1 | scoped commit succeeds (git commit --cleanup=verbatim -m "<message>" -- <pr-paths>) | PublicationTests.test_001 | 指令照原樣從 `create.md` 的 `## Operation: create` 之後擷取第一個 `^ *git commit ` 行，以 `bash -c` 在 WORK 執行（`$msg` 由環境提供）；描述中的指令是基準當時擷取到的文字，Python 不另外比對 |
+| 2 | the committed message ends with Refs followed by the scripted trailer | PublicationTests.test_002 | `tail -n 3 \\| diff` 改為比較 `cat-file` 原始輸出的最後三行 |
+| 3 | the scoped commit has no Committed-By | PublicationTests.test_003 | BRE `grep -q '^Committed-By:'` 改 `str.startswith` |
+| 4 | commit holds only the PR files (pr_a.txt pr_new.txt ) | PublicationTests.test_004 | `sort \\| tr '\n' ' '` 改 `spaced()`；本方法開頭先 `--unset` cleanup 與 commentChar（原 l.54） |
+| 5 | unrelated staged, unstaged and untracked state is unchanged | PublicationTests.test_005 | BRE `grep ' u_\\|^. u_\\|^.. u_'` 改 `re.search(r" u_\\|^. u_\\|^.. u_")`；基準值在 `setUpClass` 以 `' u_' in line` 取得 |
+| 6 | unrelated staged entry is still staged | PublicationTests.test_006 |  |
+| 7 | unrelated unstaged edit stays unstaged | PublicationTests.test_007 |  |
+| 8 | push destination is the verified remote | PublicationTests.test_008 |  |
+| 9 | normal push succeeds | PublicationTests.test_009 |  |
+| 10 | remote head equals the local commit | PublicationTests.test_010 |  |
+| 11 | no PR change left, so no second commit | PublicationTests.test_011 |  |
+| 12 | repeat push is a no-op | PublicationTests.test_012 |  |
+| 13 | commit count and remote head unchanged after rerun | PublicationTests.test_013 |  |
+| 14 | a failing hook stops the commit | PublicationTests.test_014 |  |
+| 15 | HEAD unchanged after the hook failure | PublicationTests.test_015 |  |
+| 16 | staged work survives the failed commit | PublicationTests.test_016 |  |
+| 17 | existing commit is published without a new commit | PublicationTests.test_017 | 本方法開頭先移除 pre-commit hook（原 l.85） |
+| 18 | a non-fast-forward push is rejected | PublicationTests.test_018 |  |
+| 19 | remote head is not overwritten | PublicationTests.test_019 |  |
+| 20 | the existing base ref is published as it is | PublicationTests.test_020 |  |
+| 21 | (a) push lands in the fork only and is read back there (published <sha>) | PushDestinationTests.test_021 | 描述中的 commit SHA 每次執行不同，docstring 以 `<sha>` 代替；對照時把基準的 40 位 SHA 換成 `<sha>`。斷言照原樣只檢查 `published` 開頭；`publish()`／`check_dest()` 改寫為 Python，git 指令與順序不變 |
+| 22 | (b) a same-named ref in the base is not taken as published (published <sha>) | PushDestinationTests.test_022 | 描述中的 commit SHA 每次執行不同，docstring 以 `<sha>` 代替；對照時把基準的 40 位 SHA 換成 `<sha>`。斷言照原樣只檢查 `published` 開頭；`publish()`／`check_dest()` 改寫為 Python，git 指令與順序不變 |
+| 23 | (c) pushing by remote name reaches the fork and nowhere else (published <sha>) | PushDestinationTests.test_023 | 描述中的 commit SHA 每次執行不同，docstring 以 `<sha>` 代替；對照時把基準的 40 位 SHA 換成 `<sha>`。斷言照原樣只檢查 `published` 開頭；`publish()`／`check_dest()` 改寫為 Python，git 指令與順序不變 |
+| 24 | (d) the rewritten push destination is reported and the procedure stops with no new ref (stop: push destination github.com/third/widgets is not a confirmed head) | PushDestinationTests.test_024 | `publish()`／`check_dest()` 改寫為 Python，git 指令與順序不變；`r == stop:*` 改 `startswith` |
+| 25 | (e) a read side rewritten elsewhere stops with no new commit or ref (stop: read side github.com/third/widgets confirmed) | PushDestinationTests.test_025 | `publish()`／`check_dest()` 改寫為 Python，git 指令與順序不變 |
+| 26 | (f) an unconfirmed SSH read side stops before any remote read, commit or push (stop: read side github.com/me/widgets unconfirmed) | PushDestinationTests.test_026 | `publish()`／`check_dest()` 改寫為 Python，git 指令與順序不變 |
+| 27 | (f) no tool check, remote read, stage, commit or push ran | PushDestinationTests.test_027 | 讀取 test_026 留下的 actions 紀錄（同類別、依序執行） |
+| 28 | (g) an unconfirmed predecessor base stops with no remote read, stage, commit or push (stop: push destination unconfirmed (predecessor base)) | PushDestinationTests.test_028 | `publish()`／`check_dest()` 改寫為 Python，git 指令與順序不變；`r == *"(predecessor base)"` 改 `endswith`；`PRED_REMOTE` 改為 `pred_remote` 參數 |
+| 29 | on success the remote calls start only after the check | PushDestinationTests.test_029 | `publish()`／`check_dest()` 改寫為 Python，git 指令與順序不變 |
 
 ### `test_queue_next.sh` → `tests/repo/test_queue_next.py`（11）
 
