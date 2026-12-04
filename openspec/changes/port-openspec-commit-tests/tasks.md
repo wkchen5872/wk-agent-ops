@@ -34,8 +34,8 @@
 
 ## 5. 整體驗證
 
-- [ ] 5.1 完整性檢查：`baseline.txt`、`coverage.md`、`T-DISC` 輸出逐筆對應。測試要求：99 個基準案例各對應到恰好一個方法、docstring 相符、結果 ok（git-lfs 的 skip 與基準一致）；`T-DISC` exit 0。
-- [ ] 5.2 完整必要檢查。測試要求：`T-ALL` 與 `bash tests/run_all.sh` exit 0；`openspec validate port-openspec-commit-tests --strict` 通過。
+- [x] 5.1 完整性檢查：`baseline.txt`、`coverage.md`、`T-DISC` 輸出逐筆對應。測試要求：99 個基準案例各對應到恰好一個方法、docstring 相符、結果 ok（git-lfs 的 skip 與基準一致）；`T-DISC` exit 0。
+- [x] 5.2 完整必要檢查。測試要求：`T-ALL` 與 `bash tests/run_all.sh` exit 0；`openspec validate port-openspec-commit-tests --strict` 通過。
 
 ## Workflow follow-up
 

@@ -18,6 +18,12 @@
 
 （無）
 
+## 完整性檢查
+
+2026-12-04，`python3 -I -B -m unittest discover -s tests/openspec-commit -v`：99 個方法、exit 0、0 個 skip（git-lfs 可用，
+與基準的 0 個 SKIP 相同）。`baseline.txt` 的 99 個案例逐一以描述比對 docstring：每個恰好對應一個方法、結果 ok，
+沒有多出的方法。
+
 ## 因果檢查
 
 每個新測試檔各做一次：暫時改壞受測條件，確認對應測試失敗，再還原（`git diff` 為空）。
