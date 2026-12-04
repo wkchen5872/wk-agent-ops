@@ -15,8 +15,8 @@
 
 ## 1. 基準與共用工具
 
-- [ ] 1.1 逐檔執行 `T-OLD <name>`（7 個檔），輸出存成 `openspec/changes/port-installer-tests/baseline.txt`；建立 `coverage.md` 骨架。測試要求：共 325 個 `ok`、0 個 `FAIL`；`openspec validate port-installer-tests --strict` 通過。
-- [ ] 1.2 依 design D3、D5 新增 `tests/installer/installcases.py` 與 `test_all.py`。測試要求：`python3 -I -B -c 'import sys; sys.path.insert(0, "tests/installer"); import installcases'` 成功且未留下暫存目錄；`T-ONE nosuch` exit 2 並列出可用名稱。
+- [x] 1.1 逐檔執行 `T-OLD <name>`（7 個檔），輸出存成 `openspec/changes/port-installer-tests/baseline.txt`；建立 `coverage.md` 骨架。測試要求：共 325 個 `ok`、0 個 `FAIL`；`openspec validate port-installer-tests --strict` 通過。
+- [x] 1.2 依 design D3、D5 新增 `tests/installer/installcases.py` 與 `test_all.py`。測試要求：`python3 -I -B -c 'import sys; sys.path.insert(0, "tests/installer"); import installcases'` 成功且未留下暫存目錄；`T-ONE nosuch` exit 2 並列出可用名稱。
 
 ## 2. 小檔（32）
 

@@ -1,0 +1,381 @@
+# Coverage: installer Bash 測試 → `tests/installer/`
+
+`baseline.txt` 是 2026-12-04 逐檔執行 `bash tests/test_<name>.sh` 的完整輸出（macOS，全部通過、0 個 skip）：
+`agents_dir` 73、`installed_sync` 5、`retired_cleanup` 106、`tdd_enforcement` 6、`mutation_skills` 59、
+`change_impl_review` 21、`work_items` 55，共 325 個 `ok`。7 支檔都沒有嚴格意義的措辭斷言。
+
+下表依檔案與基準輸出順序逐列對應：完整描述、方法 ID（`類別.方法`，模組為 `tests/installer/test_<name>.py`），以及只在失敗時印出的
+檢查歸屬與非字面比較的改寫。docstring 中的 `{…}` 是原描述的動態值，對照時當成萬用字元。
+
+## 刪除的案例
+
+（無）
+
+## 因果檢查
+
+每個新測試檔各做一次：暫時改壞受測條件，確認對應測試失敗，再還原（`git diff` 為空）。
+
+| 測試檔 | 暫時的改動 | 失敗的測試 |
+|---|---|---|
+
+<!-- rows -->
+
+### `test_agents_dir.sh` → `tests/installer/test_agents_dir.py`（73）
+
+| # | 完整描述 | 方法 ID | 備註 |
+|---|---|---|---|
+| 1 | first install succeeds |  |  |
+| 2 | .agents/workflows populated |  |  |
+| 3 | .agents/rules populated |  |  |
+| 4 | Claude commit entrypoint copied exactly |  |  |
+| 5 | Antigravity commit entrypoint copied exactly |  |  |
+| 6 | no singular .agent/ dir created |  |  |
+| 7 | Claude commit agent copied exactly |  |  |
+| 8 | Claude doc agent copied exactly |  |  |
+| 9 | Codex commit agent copied exactly |  |  |
+| 10 | Codex doc agent copied exactly |  |  |
+| 11 | unrelated Codex content preserved |  |  |
+| 12 | obsolete managed agent names removed |  |  |
+| 13 | unrelated custom agents preserved |  |  |
+| 14 | retired openspec commit rule removed |  |  |
+| 15 | retired entropy artifacts removed |  |  |
+| 16 | unrelated ignore kept, retired rule removed, Work Item rule added once |  |  |
+| 17 | records effectively ignored and convention trackable |  |  |
+| 18 | second install succeeds |  |  |
+| 19 | second install has no further retirements and keeps custom content |  |  |
+| 20 | install with linked legacy paths succeeds |  |  |
+| 21 | .claude/agents/git-commit-writer.md keeps its link target |  |  |
+| 22 | .codex/agents keeps its link target |  |  |
+| 23 | .claude/rules/openspec-commits.md keeps its link target |  |  |
+| 24 | .agents/rules/openspec-commits.md keeps its link target |  |  |
+| 25 | .claude/skills keeps its link target |  |  |
+| 26 | openspec/.entropy-state keeps its link target |  |  |
+| 27 | .claude/agents/git-commit-writer.md reports its protection |  |  |
+| 28 | .codex/agents/git-commit-writer.toml reports its protection |  |  |
+| 29 | .codex/agents/doc-updater.toml reports its protection |  |  |
+| 30 | .claude/rules/openspec-commits.md reports its protection |  |  |
+| 31 | .agents/rules/openspec-commits.md reports its protection |  |  |
+| 32 | .claude/skills/entropy-check reports its protection |  |  |
+| 33 | openspec/.entropy-state reports its protection |  |  |
+| 34 | linked agent, rule and entropy content is retained |  |  |
+| 35 | ordinary agent and entropy paths still retire in a mixed install |  |  |
+| 36 | install with referenced retirement targets succeeds |  |  |
+| 37 | .claude/agents/git-commit-writer.md keeps its destination and content |  |  |
+| 38 | .claude/agents/doc-updater.md reports the referring symlink |  |  |
+| 39 | openspec/.entropy-state keeps its destination and content |  |  |
+| 40 | .claude/skills/entropy-check reports the referring symlink |  |  |
+| 41 | .agents/skills/mutation-setup keeps its destination and content |  |  |
+| 42 | .claude/skills/mutation-check reports the referring symlink |  |  |
+| 43 | unrelated retirements still complete |  |  |
+| 44 | install with added mirror link succeeds |  |  |
+| 45 | mirrored rule link and both references survive |  |  |
+| 46 | added mirror link is reported as an entropy dependency |  |  |
+| 47 | install with replaced mirror link succeeds |  |  |
+| 48 | replaced mirror link no longer prevents entropy cleanup |  |  |
+| 49 | plain link install succeeds |  |  |
+| 50 | plain link keeps exact target and content |  |  |
+| 51 | plain link is reported as a mutation dependency |  |  |
+| 52 | trailing-newline link install succeeds |  |  |
+| 53 | trailing-newline link keeps exact target and content |  |  |
+| 54 | trailing-newline link is reported as a mutation dependency |  |  |
+| 55 | readlink error stops cleanup with 0 output bytes |  |  |
+| 56 | readlink error stops cleanup with 5 output bytes |  |  |
+| 57 | agent batch reports and returns the removal failure |  |  |
+| 58 | agent batch still removes a later ordinary path |  |  |
+| 59 | rule batch reports and returns the removal failure |  |  |
+| 60 | rule batch still removes a later ordinary path |  |  |
+| 61 | entropy batch reports and returns the removal failure |  |  |
+| 62 | entropy batch still removes a later ordinary path |  |  |
+| 63 | mutation batch reports and returns the removal failure |  |  |
+| 64 | mutation batch still removes a later ordinary path |  |  |
+| 65 | linked worktree accepted as repository root |  |  |
+| 66 | linked worktree receives Claude entrypoint |  |  |
+| 67 | linked worktree receives Antigravity entrypoint |  |  |
+| 68 | linked worktree profile hook uses Git hooks path |  |  |
+| 69 | repository subdirectory rejected as install target |  |  |
+| 70 | installer copies Claude repo-pr-agent |  |  |
+| 71 | installer copies Codex repo-pr-agent |  |  |
+| 72 | installer copies Claude repo-issue-agent |  |  |
+| 73 | installer copies Codex repo-issue-agent |  |  |
+
+### `test_installed_sync.sh` → `tests/installer/test_installed_sync.py`（5）
+
+| # | 完整描述 | 方法 ID | 備註 |
+|---|---|---|---|
+| 1 | installer runs into a fresh target |  |  |
+| 2 | installer MANAGED_FILES list is readable |  |  |
+| 3 | compared 138 installed files |  |  |
+| 4 | every installed file matches this repository's copy |  |  |
+| 5 | installed executables are executable here too |  |  |
+
+### `test_retired_cleanup.sh` → `tests/installer/test_retired_cleanup.py`（106）
+
+| # | 完整描述 | 方法 ID | 備註 |
+|---|---|---|---|
+| 1 | no retired entry exists |  |  |
+| 2 | no removal is reported |  |  |
+| 3 | install succeeds over modified retired entries |  |  |
+| 4 | modified: .claude/skills/github-issue is removed |  |  |
+| 5 | modified: removal of .claude/skills/github-issue names repo-issue |  |  |
+| 6 | modified: .claude/skills/github-pr is removed |  |  |
+| 7 | modified: removal of .claude/skills/github-pr names repo-pr |  |  |
+| 8 | modified: .claude/skills/change-review is removed |  |  |
+| 9 | modified: removal of .claude/skills/change-review names change-design-review and change-impl-review |  |  |
+| 10 | modified: .agents/skills/github-issue is removed |  |  |
+| 11 | modified: removal of .agents/skills/github-issue names repo-issue |  |  |
+| 12 | modified: .agents/skills/github-pr is removed |  |  |
+| 13 | modified: removal of .agents/skills/github-pr names repo-pr |  |  |
+| 14 | modified: .agents/skills/change-review is removed |  |  |
+| 15 | modified: removal of .agents/skills/change-review names change-design-review and change-impl-review |  |  |
+| 16 | modified: .claude/agents/github-issue-agent.md is removed |  |  |
+| 17 | modified: removal of .claude/agents/github-issue-agent.md names repo-issue |  |  |
+| 18 | modified: .claude/agents/github-pr-agent.md is removed |  |  |
+| 19 | modified: removal of .claude/agents/github-pr-agent.md names repo-pr |  |  |
+| 20 | modified: .codex/agents/github-issue-agent.toml is removed |  |  |
+| 21 | modified: removal of .codex/agents/github-issue-agent.toml names repo-issue |  |  |
+| 22 | modified: .codex/agents/github-pr-agent.toml is removed |  |  |
+| 23 | modified: removal of .codex/agents/github-pr-agent.toml names repo-pr |  |  |
+| 24 | repo-issue is installed beside the removal |  |  |
+| 25 | repo-pr is installed beside the removal |  |  |
+| 26 | change-design-review is installed beside the removal |  |  |
+| 27 | change-impl-review is installed beside the removal |  |  |
+| 28 | a second run reports no removal |  |  |
+| 29 | unmodified: .claude/skills/github-issue is removed |  |  |
+| 30 | unmodified: removal of .claude/skills/github-issue names repo-issue |  |  |
+| 31 | unmodified: .claude/skills/github-pr is removed |  |  |
+| 32 | unmodified: removal of .claude/skills/github-pr names repo-pr |  |  |
+| 33 | unmodified: .claude/skills/change-review is removed |  |  |
+| 34 | unmodified: removal of .claude/skills/change-review names change-design-review and change-impl-review |  |  |
+| 35 | unmodified: .agents/skills/github-issue is removed |  |  |
+| 36 | unmodified: removal of .agents/skills/github-issue names repo-issue |  |  |
+| 37 | unmodified: .agents/skills/github-pr is removed |  |  |
+| 38 | unmodified: removal of .agents/skills/github-pr names repo-pr |  |  |
+| 39 | unmodified: .agents/skills/change-review is removed |  |  |
+| 40 | unmodified: removal of .agents/skills/change-review names change-design-review and change-impl-review |  |  |
+| 41 | the linked skill and its target are kept |  |  |
+| 42 | the link is reported with its replacement |  |  |
+| 43 | the link's target is reported with its replacement |  |  |
+| 44 | beside a kept link: .claude/skills/github-issue is removed |  |  |
+| 45 | beside a kept link: removal of .claude/skills/github-issue names repo-issue |  |  |
+| 46 | the skill behind the linked root is kept |  |  |
+| 47 | the linked skills root is reported |  |  |
+| 48 | modified guidance: .claude/rules/github-handoff.md is removed |  |  |
+| 49 | modified guidance: removal of .claude/rules/github-handoff.md names handoff guidance is retired |  |  |
+| 50 | modified guidance: .agents/rules/github-handoff.md is removed |  |  |
+| 51 | modified guidance: removal of .agents/rules/github-handoff.md names handoff guidance is retired |  |  |
+| 52 | modified guidance: .claude/rules/repo-handoff.md is removed |  |  |
+| 53 | modified guidance: removal of .claude/rules/repo-handoff.md names handoff guidance is retired |  |  |
+| 54 | modified guidance: .agents/rules/repo-handoff.md is removed |  |  |
+| 55 | modified guidance: removal of .agents/rules/repo-handoff.md names handoff guidance is retired |  |  |
+| 56 | modified guidance: docs/github-handoff.md is removed |  |  |
+| 57 | modified guidance: removal of docs/github-handoff.md names handoff guidance is retired |  |  |
+| 58 | modified guidance: docs/diagrams/github-handoff.svg is removed |  |  |
+| 59 | modified guidance: removal of docs/diagrams/github-handoff.svg names handoff guidance is retired |  |  |
+| 60 | modified guidance: docs/repo-handoff.md is removed |  |  |
+| 61 | modified guidance: removal of docs/repo-handoff.md names handoff guidance is retired |  |  |
+| 62 | modified guidance: docs/diagrams/repo-handoff.svg is removed |  |  |
+| 63 | modified guidance: removal of docs/diagrams/repo-handoff.svg names handoff guidance is retired |  |  |
+| 64 | modified guidance: docs/repo-handoff/README.md is removed |  |  |
+| 65 | modified guidance: removal of docs/repo-handoff/README.md names handoff guidance is retired |  |  |
+| 66 | modified guidance: docs/repo-handoff/diagrams/repo-handoff.svg is removed |  |  |
+| 67 | modified guidance: removal of docs/repo-handoff/diagrams/repo-handoff.svg names handoff guidance is retired |  |  |
+| 68 | a file beside the retired guide is kept |  |  |
+| 69 | a second run reports no guidance removal |  |  |
+| 70 | beside a linked rule: .claude/rules/repo-handoff.md is removed |  |  |
+| 71 | beside a linked rule: removal of .claude/rules/repo-handoff.md names handoff guidance is retired |  |  |
+| 72 | the linked Antigravity rule and its target are kept |  |  |
+| 73 | the linked rule is reported |  |  |
+| 74 | modified identity script: scripts/github/check-identity.sh is removed |  |  |
+| 75 | modified identity script: removal of scripts/github/check-identity.sh names no longer uses it |  |  |
+| 76 | the emptied scripts/github and scripts are removed |  |  |
+| 77 | the identity script is removed |  |  |
+| 78 | only the emptied scripts/github is removed |  |  |
+| 79 | modified acceptance reference: .claude/skills/openspec-commit/references/acceptance-cases.md is removed |  |  |
+| 80 | modified acceptance reference: removal of .claude/skills/openspec-commit/references/acceptance-cases.md names tests/acceptance/ |  |  |
+| 81 | modified acceptance reference: .claude/skills/git-commit-writer/references/acceptance-cases.md is removed |  |  |
+| 82 | modified acceptance reference: removal of .claude/skills/git-commit-writer/references/acceptance-cases.md names tests/acceptance/ |  |  |
+| 83 | modified acceptance reference: .agents/skills/openspec-commit/references/acceptance-cases.md is removed |  |  |
+| 84 | modified acceptance reference: removal of .agents/skills/openspec-commit/references/acceptance-cases.md names tests/acceptance/ |  |  |
+| 85 | modified acceptance reference: .agents/skills/git-commit-writer/references/acceptance-cases.md is removed |  |  |
+| 86 | modified acceptance reference: removal of .agents/skills/git-commit-writer/references/acceptance-cases.md names tests/acceptance/ |  |  |
+| 87 | modified commit-scoped: .claude/skills/git-commit-writer/scripts/commit-scoped is removed |  |  |
+| 88 | modified commit-scoped: removal of .claude/skills/git-commit-writer/scripts/commit-scoped names native Git |  |  |
+| 89 | modified commit-scoped: .agents/skills/git-commit-writer/scripts/commit-scoped is removed |  |  |
+| 90 | modified commit-scoped: removal of .agents/skills/git-commit-writer/scripts/commit-scoped names native Git |  |  |
+| 91 | a kept acceptance reference is not described as a skill |  |  |
+| 92 | a references directory holding other files is kept |  |  |
+| 93 | an emptied references directory is removed |  |  |
+| 94 | a same-named file in an unlisted skill is untouched |  |  |
+| 95 | a second run removes nothing more |  |  |
+| 96 | a copy beside a symlinked one is removed |  |  |
+| 97 | a symlink is kept |  |  |
+| 98 | a kept symlink is reported |  |  |
+| 99 | a symlink target is untouched |  |  |
+| 100 | installer completes with symlinked ancestors |  |  |
+| 101 | a file behind a symlinked references directory is untouched |  |  |
+| 102 | the symlinked references directory is kept |  |  |
+| 103 | a symlinked references directory is reported |  |  |
+| 104 | a file behind a symlinked skills root is untouched |  |  |
+| 105 | the symlinked skills root is kept |  |  |
+| 106 | a symlinked skills root is reported |  |  |
+
+### `test_tdd_enforcement.sh` → `tests/installer/test_tdd_enforcement.py`（6）
+
+| # | 完整描述 | 方法 ID | 備註 |
+|---|---|---|---|
+| 1 | OpenSpec playbook installed exactly |  |  |
+| 2 | OpenSpec playbook refreshed on reinstall |  |  |
+| 3 | Claude receives thin entrypoint |  |  |
+| 4 | Antigravity receives identical thin entrypoint |  |  |
+| 5 | installed AGENTS.md keeps portable pointer |  |  |
+| 6 | installer does not invent .codex/rules |  |  |
+
+### `test_mutation_skills.sh` → `tests/installer/test_mutation_skills.py`（59）
+
+| # | 完整描述 | 方法 ID | 備註 |
+|---|---|---|---|
+| 1 | node profile installs |  |  |
+| 2 | node uses testland/qa |  |  |
+| 3 | node installs one runner |  |  |
+| 4 | node installs triage once |  |  |
+| 5 | node selects Claude Code |  |  |
+| 6 | node selects Codex |  |  |
+| 7 | node selects Antigravity |  |  |
+| 8 | node installs non-interactively |  |  |
+| 9 | node stays project-local |  |  |
+| 10 | node keeps link mode |  |  |
+| 11 | node runs skills CLI in target |  |  |
+| 12 | python profile installs |  |  |
+| 13 | python uses testland/qa |  |  |
+| 14 | python installs one runner |  |  |
+| 15 | python installs triage once |  |  |
+| 16 | python selects Claude Code |  |  |
+| 17 | python selects Codex |  |  |
+| 18 | python selects Antigravity |  |  |
+| 19 | python installs non-interactively |  |  |
+| 20 | python stays project-local |  |  |
+| 21 | python keeps link mode |  |  |
+| 22 | python runs skills CLI in target |  |  |
+| 23 | multiple profiles install |  |  |
+| 24 | multi-profile installs stryker-mutation once |  |  |
+| 25 | multi-profile installs mutmut-mutation once |  |  |
+| 26 | multi-profile installs triage once |  |  |
+| 27 | common-only install succeeds |  |  |
+| 28 | common-only skips npx |  |  |
+| 29 | playbook propagates as managed doc |  |  |
+| 30 | protocol propagates as managed doc |  |  |
+| 31 | ruby is rejected |  |  |
+| 32 | ruby reports an unknown profile |  |  |
+| 33 | ruby lists supported profiles |  |  |
+| 34 | ruby stops before install |  |  |
+| 35 | jvm is rejected |  |  |
+| 36 | jvm reports an unknown profile |  |  |
+| 37 | jvm lists supported profiles |  |  |
+| 38 | jvm stops before install |  |  |
+| 39 | dotnet is rejected |  |  |
+| 40 | dotnet reports an unknown profile |  |  |
+| 41 | dotnet lists supported profiles |  |  |
+| 42 | dotnet stops before install |  |  |
+| 43 | missing npx fails |  |  |
+| 44 | missing npx prints replay command |  |  |
+| 45 | skills CLI failure propagates |  |  |
+| 46 | skills CLI failure prints replay command |  |  |
+| 47 | .claude removes mutation-setup |  |  |
+| 48 | .claude removes mutation-check |  |  |
+| 49 | .claude preserves user skill |  |  |
+| 50 | .agents removes mutation-setup |  |  |
+| 51 | .agents removes mutation-check |  |  |
+| 52 | .agents preserves user skill |  |  |
+| 53 | mutation install with linked legacy paths succeeds |  |  |
+| 54 | reports ancestor of mutation-setup |  |  |
+| 55 | reports ancestor of mutation-check |  |  |
+| 56 | reports linked mutation-setup |  |  |
+| 57 | mutation links and their contents are retained |  |  |
+| 58 | ordinary mutation-check still retires |  |  |
+| 59 | manual mutation decisions remain readable |  |  |
+
+### `test_change_impl_review.sh` → `tests/installer/test_change_impl_review.py`（21）
+
+| # | 完整描述 | 方法 ID | 備註 |
+|---|---|---|---|
+| 1 | change-impl-review reaches both skill directories |  |  |
+| 2 | change-design-review reaches both skill directories |  |  |
+| 3 | a second install refreshes the examples |  |  |
+| 4 | unrelated skills are untouched |  |  |
+| 5 | roles.yaml that calls change-review is reported with change-impl-review and left unchanged |  |  |
+| 6 | roles.yaml calling $change-review is reported and left unchanged |  |  |
+| 7 | roles.yaml calling /change-review is reported and left unchanged |  |  |
+| 8 | roles.yaml calling /skill:change-review is reported and left unchanged |  |  |
+| 9 | roles.yaml calling /skill:change-impl-review gives no earlier-name warning |  |  |
+| 10 | roles.yaml calling $change-review-extra gives no earlier-name warning |  |  |
+| 11 | roles.yaml calling /skill:change-reviewer gives no earlier-name warning |  |  |
+| 12 | a shipped earlier review prompt renamed only (line 35) is reported as missing the report directory and {report} |  |  |
+| 13 | a shipped earlier review prompt renamed only (line 75) is reported as missing the report directory and {report} |  |  |
+| 14 | an earlier name only in a comment gives no warning |  |  |
+| 15 | another role's prompt mentioning change-impl-review gives no missing-part warning |  |  |
+| 16 | the missing-part warning says how to convert the example for each tool |  |  |
+| 17 | an unreadable roles.yaml is reported as not checked, the install completes and the file is untouched |  |  |
+| 18 | a named-pipe roles.yaml is not read: one warning, the install completes within 30 s, the pipe stays |  |  |
+| 19 | an earlier review call is still reported when a 1 MiB prompt follows it |  |  |
+| 20 | a review prompt copied from the example gives no warning |  |  |
+| 21 | without roles.yaml there is no warning and the example uses change-impl-review |  |  |
+
+### `test_work_items.sh` → `tests/installer/test_work_items.py`（55）
+
+| # | 完整描述 | 方法 ID | 備註 |
+|---|---|---|---|
+| 1 | first install creates work-items/AGENTS.md byte-identical |  |  |
+| 2 | re-install overwrites a locally edited managed file |  |  |
+| 3 | managed docs still delivered |  |  |
+| 4 | seed docs still delivered |  |  |
+| 5 | existing AGENTS.md untouched |  |  |
+| 6 | existing CLAUDE.md untouched |  |  |
+| 7 | existing record content untouched |  |  |
+| 8 | no file added or removed inside WI-*/ |  |  |
+| 9 | rule appended once to an existing .gitignore |  |  |
+| 10 | pre-existing lines preserved in order |  |  |
+| 11 | exactly one rule line after two runs |  |  |
+| 12 | existing versioned equivalent rule is not duplicated |  |  |
+| 13 | missing .gitignore is created with the rule |  |  |
+| 14 | untracked record resolves as ignored |  |  |
+| 15 | convention file stays trackable |  |  |
+| 16 | git add -A stages no record |  |  |
+| 17 | parent-level rule reported |  |  |
+| 18 | parent-level case does not claim protection |  |  |
+| 19 | negation reported with path and responsible rule |  |  |
+| 20 | negation case appends no duplicate rule |  |  |
+| 21 | tracked record reported |  |  |
+| 22 | installer leaves the Git index unmodified |  |  |
+| 23 | info/exclude effect still gets the versioned rule |  |  |
+| 24 | repository-local exclude file not edited |  |  |
+| 25 | personal excludesFile effect still gets the versioned rule |  |  |
+| 26 | personal Git configuration not changed |  |  |
+| 27 | versioned rule alone supplies the effect |  |  |
+| 28 | versioned rule alone keeps records out of staging |  |  |
+| 29 | rules entry reaches .claude/rules and the .agents/rules mirror |  |  |
+| 30 | every protocol reference ships into the target |  |  |
+| 31 | install leaves a target CLAUDE.md byte-identical |  |  |
+| 32 | complete chain is confirmed |  |  |
+| 33 | broken first link reported |  |  |
+| 34 | report names the examined file |  |  |
+| 35 | report states the pointer section to add |  |  |
+| 36 | project AGENTS.md left byte-identical |  |  |
+| 37 | broken chain is not reported as confirmed |  |  |
+| 38 | provider rules installed yet chain still reported broken |  |  |
+| 39 | override file is the one examined |  |  |
+| 40 | override case reported broken |  |  |
+| 41 | no project-owned instruction file modified |  |  |
+| 42 | undeterminable root instruction reported unverified |  |  |
+| 43 | per-record exception reported with the concrete path |  |  |
+| 44 | per-record exception does not claim protection |  |  |
+| 45 | report names the rule source and line |  |  |
+| 46 | user exception is not rewritten |  |  |
+| 47 | staging of the exempt record is a reported gap, not a silent pass |  |  |
+| 48 | per-file exception reported (top-level file) |  |  |
+| 49 | per-file exception reported (nested file) |  |  |
+| 50 | per-file exception does not claim protection |  |  |
+| 51 | report names the file-specific rule that wins |  |  |
+| 52 | per-file exception is not rewritten |  |  |
+| 53 | subtree-equivalent versioned rule is not duplicated |  |  |
+| 54 | subtree-equivalent rule counts as protection in effect |  |  |
+| 55 | targets are created under the single cleanup root |  |  |
