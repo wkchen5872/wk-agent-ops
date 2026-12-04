@@ -115,7 +115,7 @@ class MixedCases(unittest.TestCase):
         self.leftover("marked")
 
     def test_mixed_08(self):
-        """the registered hook command is unchanged for Claude Code and Codex"""
+        """Claude Code and Codex still register the Python Stop hook with the notifier installed"""
         home = self.box.tmp / "m-home-nh"
         providers = []
         for path in (home / ".claude/settings.json", home / ".codex/hooks.json"):
@@ -123,5 +123,5 @@ class MixedCases(unittest.TestCase):
             stops = (hooks.get("hooks") or {}).get("Stop") or []
             commands = [hook["command"] for stop in stops for hook in stop.get("hooks") or []]
             providers.append("|".join(command for command in commands if grep(command, "handoff-route", extended=True)))
-        expected = f'bash "{home}/.config/wk-workflow/handoff/handoff-route"'
+        expected = f'python3 "{home}/.config/wk-workflow/handoff/handoff-route"'
         self.assertEqual("|".join(providers), f"{expected}|{expected}")

@@ -53,7 +53,7 @@ class HookinstallCases(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
-    def command(self, home, interpreter="bash"):
+    def command(self, home, interpreter="python3"):
         return f'{interpreter} "{home / INSTALL_HOME / "handoff-route"}"'
 
     def entry(self, home, **fields):
@@ -111,9 +111,10 @@ class HookinstallCases(unittest.TestCase):
         lib.mkdir()
         (lib / "handoff.sh").write_text("kv_set() { :; }\n", encoding="utf-8")
         (lib / "kv.sh").write_text("kv_get() { :; }\n", encoding="utf-8")
-        self.write(home / CLAUDE, {"hooks": {"Stop": [{"matcher": "", "hooks": [self.entry(home)]}]}})
+        legacy = self.command(home, "bash")
+        self.write(home / CLAUDE, {"hooks": {"Stop": [{"matcher": "", "hooks": [self.entry(home, command=legacy)]}]}})
         self.write(home / CODEX, {"hooks": {"Stop": [{"matcher": "", "hooks": [
-            self.entry(home, statusMessage=HOOK_NAME)]}]}})
+            self.entry(home, command=legacy, statusMessage=HOOK_NAME)]}]}})
 
     def agy_count(self):
         commands = [hook["command"] for group in self.load(self.agy_file).values()

@@ -28,11 +28,39 @@ SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$SRC/../.." && pwd)"
 BIN_DIR="$HOME/.local/bin"
 HOME_DIR="$HOME/.config/wk-workflow/handoff"
-HOOK_CMD="bash \"$HOME_DIR/handoff-route\""
+HOOK_CMD="python3 \"$HOME_DIR/handoff-route\""
+OLD_HOOK_CMD="bash ${HOOK_CMD#python3 }"
 
 command -v jq >/dev/null 2>&1 || { echo "❌ jq is required" >&2; exit 1; }
 # shellcheck source=../workflow/lib.sh
 source "$REPO/scripts/workflow/lib.sh"
+
+replace_old_stop_hook() {
+  local file="$1" layout="$2" updated tmp
+  [[ -f "$file" ]] || return 0
+  # Let the existing registrars handle invalid JSON.
+  jq empty "$file" 2>/dev/null || return 0
+  updated="$(jq -s --arg layout "$layout" --arg old "$OLD_HOOK_CMD" --arg new "$HOOK_CMD" '
+    def handlers:
+      (if $layout == "agy" then .[] | objects | .Stop | arrays | .[]
+       else .hooks | objects | .Stop | arrays | .[] | objects | .hooks | arrays | .[]
+       end) | objects | select(.type == "command");
+    if length != 1 or (.[0] | type) != "object" then empty else .[0] end
+    | [path(handlers | select(.command == $old))] as $legacy
+    | if ($legacy | length) == 0 then empty
+      else
+        [path(handlers | select(.command == $new))] as $current
+        | setpath($legacy[0] + ["command"]; $new)
+        | delpaths($legacy[1:] + $current)
+      end
+  ' "$file")"
+  [[ -n "$updated" ]] || return 0
+  tmp="$(mktemp "$file.XXXXXX")"
+  trap 'rm -f "$tmp"' EXIT
+  printf '%s\n' "$updated" > "$tmp"
+  mv "$tmp" "$file"
+  trap - EXIT
+}
 
 mkdir -p "$BIN_DIR" "$HOME_DIR"
 # Design D12, in this order: the Python runtime, the entries, then the bash runtime's leftovers. A rerun
@@ -73,7 +101,9 @@ TOML
   echo "  ✓ Created Codex profile $NET_PROFILE (workspace-write with network)"
 fi
 
+replace_old_stop_hook "$HOME/.claude/settings.json" settings
 _register_settings_hook "$HOME/.claude/settings.json" "Stop" "" "$HOOK_CMD"
+replace_old_stop_hook "$HOME/.codex/hooks.json" settings
 _register_settings_hook "$HOME/.codex/hooks.json" "Stop" "" "$HOOK_CMD" "Agent 交接派送"
 
 AGY_HOOKS="$HOME/.gemini/config/hooks.json"
@@ -86,6 +116,7 @@ if [[ -L "$AGY_HOOKS" ]]; then
   fi
   agy_target="${agy_target%.}"
 fi
+replace_old_stop_hook "$agy_target" agy
 agy_hooks='{}'
 if [[ -e "$agy_target" ]]; then
   agy_hooks="$(cat "$agy_target")"

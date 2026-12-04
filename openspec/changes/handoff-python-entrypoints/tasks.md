@@ -19,7 +19,7 @@
 - [x] 2.1 依 design D6 新增測試：`python3` 不存在、版本 3.8 時執行 `install.sh` → exit 1、訊息含所需版本與實際情況、暫存 HOME 沒有新檔與 hook 變更。測試要求：Red（現行安裝器會照常安裝）。
 - [x] 2.2 依 design D3 在 `install.sh` 開頭加入 Python 檢查。測試要求：2.1 Green；`T-SEC hookinstall`、`T-SEC install` 通過。
 - [x] 2.3 依 design D6 修改／新增 hookinstall 測試：全新安裝三個宿主的 command 為 `python3 "<dir>/handoff-route"`；舊 `bash "<dir>/handoff-route"`（Codex 帶自訂 `statusMessage`、旁邊有無關 Stop hook）升級後各剩一筆 python3、其他欄位與無關 hook 不變；重跑冪等。測試要求：Red（現行註冊 bash，且會新增第二筆）。
-- [ ] 2.4 依 design D3 改 `HOOK_CMD` 並加入就地換掉舊 command 的 jq 函式。測試要求：2.3 Green；`T-SEC hookinstall`、`T-SEC doctor` 通過。
+- [x] 2.4 依 design D3 改 `HOOK_CMD` 並加入就地換掉舊 command 的 jq 函式。測試要求：2.3 Green；`T-SEC hookinstall`、`T-SEC doctor` 通過。
 
 ## 3. Pi trigger 與訊息
 
@@ -76,3 +76,7 @@
 ### 3.1 Pi trigger 測試
 
 - Red：`PYTHONPATH=tests/handoff python3 -B -m unittest test_pi_cases.PiTriggerCases.test_executes_trust_and_route_entries_with_python3` exit 1。假 Pi 的兩筆記錄分別為 `bash [handoff-pi-trust, cwd]` 與 `printf "%s" "$1" | bash "$2"`，兩者都應以 Python 執行入口。測試也比對 Stop JSON payload。
+
+### 2.4 就地遷移 Stop hook
+
+- Green：2.3 的兩項測試重跑通過。`python3 -I -B tests/handoff/test_all.py hookinstall doctor mixed` exit 0，3 units、0 failed。已確認普通升級、相同 Python 命令同時存在、保留設定欄位、Antigravity symlink 及通知混合安裝。重複的精確註冊以舊 handler 為準，其自訂資料一併保留。
