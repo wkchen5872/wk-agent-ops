@@ -415,6 +415,9 @@ not edit it here. Keep project-specific rules in this file or under `docs/`.
 - `python3 -I -B tests/installer/test_all.py retired_cleanup` — installer 移除退役項目（不論內容）與 symlink 保留的集中測試
 - `python3 -I -B tests/installer/test_all.py installed_sync` — 本 repo 的 `.claude/`、`.agents/`、`.codex/agents/` 與 managed 文件是否等於 installer 從 template 產出的內容（抓「改了 template 但沒跑 installer」）
 - `tests/test_python_lint.sh` — 以 `pyproject.toml` 的規則對 `scripts/`、`tests/` 的 Python 跑 `ruff check`；未安裝 ruff 時失敗（只用於本 repo，不隨 installer 散布）
+- `python3 -I -B tests/agent/test_all.py [name...]` — `agent-start` 與共用套件 `scripts/agent/agent_runtime/` 的測試，循序執行全部，
+  或只跑 `test_<name>.py`（`agents`、`branch`、`settings`、`hosts`、`start`、`install`）。`start` 在暫存 repo 以 `tests/agent/fakes/`
+  的假 agent 與假 host 黑箱執行。用法見 [agent-start 使用指南](docs/agent/README.md)
 - `python3 -I -B tests/handoff/test_all.py [section...]` — handoff 迴圈離線測試。省略區段時平行執行全部測試，並發數用
   `HANDOFF_TEST_JOBS` 調整。`test_<section>_cases.py` 是區段測試，`unit` 執行 runtime 單元測試。
   共用測試工具在 `tests/handoff/handoffcases.py`，假 CLI 在 `tests/handoff/fakes/`。

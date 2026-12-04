@@ -4,11 +4,12 @@ A new harness is one Harness subclass and its entry in HARNESSES.
 """
 from __future__ import annotations
 
-import json
 import os
 import re
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Tuple
+
+from agent_runtime.agents import AGENTS, Launch
 
 from . import HandoffError, kvfile
 from .jsonvalues import items, json_values
@@ -60,7 +61,8 @@ class Harness:
 
     def argv(self, t: RoleTemplate, name: str, worktree: str) -> List[str]:
         """The agent's command line, program first."""
-        raise NotImplementedError
+        return AGENTS[self.name].argv(Launch(t.model, t.effort, name, worktree, t.provider, t.profile,
+                                             t.host == "herdr-app"))
 
     def check_template(self, t: RoleTemplate, sec: str) -> None:
         """The harness's own template rules, once the shared ones passed."""
@@ -123,9 +125,6 @@ def _stop_hook_lines(roles: str, tool: str, settings: str,
 class Claude(Harness):
     name, tool, skill_prefix, xirp_effort_key = "claude", "Claude Code", "/", "effort"
 
-    def argv(self, t: RoleTemplate, name: str, worktree: str) -> List[str]:
-        return ["claude", "--model", t.model, "--effort", t.effort, "--name", name]
-
     def check_trigger(self, roles: str) -> List[str]:
         return _stop_hook_lines(roles, self.tool, ".claude/settings.json")
 
@@ -133,9 +132,6 @@ class Claude(Harness):
 class Codex(Harness):
     name, tool, skill_prefix, xirp_effort_key = "codex", "Codex", "$", "reasoning_effort"
     takes_profile = True
-
-    def argv(self, t: RoleTemplate, name: str, worktree: str) -> List[str]:
-        return ["codex", "-m", t.model, "-c", "model_reasoning_effort=" + t.effort] + (["-p", t.profile] if t.profile else [])
 
     def check_trigger(self, roles: str) -> List[str]:
         return _stop_hook_lines(roles, self.tool, ".codex/hooks.json") + [check_line(
@@ -147,9 +143,6 @@ class Pi(Harness):
     name, tool, skill_prefix, xirp_effort_key = "pi", "Pi", "/skill:", "thinking"
     fields = ("provider", "billing")
     can_author = False
-
-    def argv(self, t: RoleTemplate, name: str, worktree: str) -> List[str]:
-        return ["pi", "--provider", t.provider, "--model", t.model, "--thinking", t.effort]
 
     # pi is imported where it is used: it runs git and pi, and prompts imports this module without them.
     def check_template(self, t: RoleTemplate, sec: str) -> None:
@@ -236,14 +229,6 @@ class Agy(Harness):
     @property
     def herdr_integration(self) -> str:
         return "antigravity-cli"
-
-    def argv(self, t: RoleTemplate, name: str, worktree: str) -> List[str]:
-        settings = json.dumps({"trustedWorkspaces": [os.path.realpath(worktree)]}, separators=(",", ":"))
-        args = [self.name, "--model", t.model, "--effort", t.effort, "--settings", settings]
-        if t.host == "herdr-app":
-            # Herdr app appends its task as the last argument, which agy accepts only after -i.
-            args.append("-i")
-        return args
 
     def check_template(self, t: RoleTemplate, sec: str) -> None:
         super().check_template(t, sec)

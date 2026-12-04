@@ -20,7 +20,9 @@ import sys
 from dataclasses import dataclass
 from typing import List, Optional
 
-from .. import HandoffError, cp, git, harness, kvfile, launch, os_error_text, proc, route, worktree
+from agent_runtime import git, proc
+
+from .. import HandoffError, cp, harness, kvfile, launch, os_error_text, route, worktree
 from ..hosts import xirp
 from ..hosts.delivery import Status
 from ..jsonvalues import field, json_values, raw_field, raw_text

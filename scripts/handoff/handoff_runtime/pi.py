@@ -8,7 +8,9 @@ import re
 import shutil
 from typing import TYPE_CHECKING, Optional, Tuple
 
-from . import HandoffError, git, kvfile, os_error_text, proc
+from agent_runtime import git, proc
+
+from . import HandoffError, kvfile, os_error_text
 from .jsonvalues import alt_empty, jq_text, json_values
 from .model import loop_key_of
 

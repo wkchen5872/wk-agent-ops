@@ -5,7 +5,8 @@ import json
 import time
 from typing import Dict, List, Optional
 
-from .. import git, proc
+from agent_runtime import git, proc
+
 from ..harness import HARNESSES
 from ..jsonvalues import alt_empty, items, json_values
 from ..kvfile import KV

@@ -9,7 +9,9 @@ import shutil
 import sys
 from typing import List
 
-from .. import HandoffError, git, harness, kvfile, os_error_text, worktree
+from agent_runtime import git
+
+from .. import HandoffError, harness, kvfile, os_error_text, worktree
 from ..hosts import HOSTS, herdr, herdr_app
 from ..model import Role, RoleTemplate
 
@@ -104,7 +106,7 @@ def main(args: List[str]) -> int:
     if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", change):
         raise HandoffError("usage: handoff-cleanup <change-id> [--abandon] [--yes]")
 
-    d = git.find_loop_dir(change)
+    d = worktree.find_loop_dir(change)
     if d is None:
         raise HandoffError("no loop for '%s' in this repository's worktrees" % change)
     main_wt = git.main_worktree(d)

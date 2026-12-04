@@ -74,13 +74,15 @@ wk-agent-ops/
 │   └── node/                  ← Node-specific: npm test hook
 │
 ├── scripts/
+│   ├── agent/                 ← agent-start (open one agent on a branch and worktree) and the shared package agent_runtime/
+│   │                             (proc, Git queries, agent command lines, settings, session hosts); install.sh
 │   ├── handoff/               ← Multi-agent handoff loop: Python entry shim (start, role, finish, cleanup, doctor, route, pi-trust) and runtime handoff_runtime/
 │   ├── skills/install.sh      ← Propagates template/ to .claude/ and target projects
 │   ├── workflow/              ← opsx-branch (global CLI) and its zsh completion
 │   │   └── openspec-branch-creator/  ← PostToolUse hook: auto-creates feature branches
 │   └── notify/telegram/       ← Telegram notification hook setup
 │
-├── tests/                     ← Offline Python suites (handoff/ and notify/) and Skill acceptance cases
+├── tests/                     ← Offline Python suites (agent/, handoff/, notify/ and others) and Skill acceptance cases
 │
 ├── openspec/
 │   ├── specs/                 ← Canonical requirements (source of truth for behaviour)
@@ -142,6 +144,10 @@ branch 完成。每個 Worktree 同一時間只能有一個 active writer，跨 
   one runner per profile and one deduplicated `mutant-survival-triage`; no
   third-party mutation SKILL.md is vendored in the template
 - **Notification setup and delivery** — `scripts/notify/telegram/setup.py` calls the Python package in `scripts/notify/notify_runtime/` to manage config, host registration, backups, and deployment. The notification hook is the Python entry `scripts/notify/telegram/hook.py` on the same package (standard library only, no jq), deployed as `~/.config/ai-notify/hooks/telegram-notify.py` with the package beside it. The handoff runtime runs only the Python hook. The previous `telegram-notify.sh` and `lib/` are no longer deployed; setup removes them once no local setting still runs the shell hook.
+- **handoff_runtime → agent_runtime** — the handoff runtime imports `proc`, `git` and the agent command lines
+  (`agents`) from `scripts/agent/agent_runtime/`; the shared package never imports handoff. Loop-only code
+  (`loop.yaml`, records, role templates, its own `hosts/` with delivery checks) stays in handoff. Both packages
+  have a `hosts/` layer for now: the shared one only opens an agent, for `agent-start`
 - **Workflow core remains provider-neutral** — `opsx-branch` 與 branch guard 不依
   Provider；Session 與 Worktree 管理交由使用者選用的工具；Gemini CLI 不再是支援目標
 
@@ -160,6 +166,7 @@ branch 完成。每個 Worktree 同一時間只能有一個 active writer，跨 
 | `diff template/common/work-items/AGENTS.md work-items/AGENTS.md` | Confirm the managed Work Item convention matches its source |
 | `bash tests/run_all.sh` | Run `tests/test_*.sh` and `tests/*/test_all.py` in parallel (`TEST_JOBS`, default CPU count up to 8, and `HANDOFF_TEST_JOBS`, default 4) and print a per-file summary |
 | `python3 -I -B tests/notify/test_all.py` | Run only the offline notify suite |
+| `python3 -I -B tests/agent/test_all.py [name...]` | `agent-start` and the shared `agent_runtime` package: `agents`, `branch`, `settings`, `hosts`, `start` (black box with fake CLIs) and `install` |
 | `python3 -I -B tests/handoff/test_all.py [section...]` | Run all offline handoff checks or select one or more sections. Use `unit` for runtime unit tests. |
 | `python3 -I -B tests/repo/test_all.py [name...]` | repo-issue / repo-pr tests: GitHub entry skills, their installation, and safe retirement of shipped guidance; the target resolver, PR publication, Issue queue and trailers. A name runs only `test_<name>.py` |
 | `python3 -I -B tests/openspec-commit/test_all.py [name...]` | `openspec-commit` and `doc-updater` script tests: skill installation, `archive-change` (real OpenSpec CLI), `select-change`, `resolve-range`. Runs sequentially; a name runs only `test_<name>.py` |

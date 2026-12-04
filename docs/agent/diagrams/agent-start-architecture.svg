@@ -9,8 +9,6 @@
 <g font-family="PingFang TC, Noto Sans CJK TC, sans-serif">
 <text x="40" y="70" font-size="34" fill="#19344c" font-weight="700">agent-start 架構：共用套件與 handoff 的關係</text>
 <text x="40" y="108" font-size="19" fill="#42556d">Git 與 agent 的啟動搬到共用套件。handoff 只負責多個 agent 之間的任務派送。</text>
-<rect x="1222" y="40" width="138" height="42" rx="21" fill="#e3ecf7"/>
-<text x="1291" y="68" font-size="19" fill="#1d4f8a" font-weight="600" text-anchor="middle">目標設計</text>
 
 <!-- Row A: entries -->
 <rect x="40" y="150" width="610" height="120" rx="14" fill="#ffffff" stroke="#1f7a4d" stroke-width="2"/>

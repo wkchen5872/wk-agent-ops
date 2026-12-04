@@ -13,10 +13,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 RUNTIME = ROOT / "scripts" / "handoff"
+AGENT = ROOT / "scripts" / "agent"
 SKILL = ROOT / "template" / "common" / "skills" / "agent-handoff"
 WRITE = SKILL / "scripts" / "handoff-write"
 FAKES = Path(__file__).resolve().with_name("fakes")
-sys.path.insert(0, str(RUNTIME))
+sys.path[:0] = [str(RUNTIME), str(AGENT)]
 
 from handoff_runtime import kvfile
 
@@ -307,9 +308,9 @@ class Sandbox:
         return read(self.state / "deleted").rstrip("\n")
 
     def pf(self, directory, path, *sections, env=None, **options):
-        code = ("import sys; sys.path.insert(0, sys.argv[1]); from handoff_runtime import checks; "
-                "sys.exit(checks.preflight(sys.argv[2], sys.argv[3:]))")
-        return self.run(["python3", "-I", "-B", "-c", code, RUNTIME, path, *sections], cwd=directory,
+        code = ("import sys; sys.path[:0] = [sys.argv[1], sys.argv[2]]; from handoff_runtime import checks; "
+                "sys.exit(checks.preflight(sys.argv[3], sys.argv[4:]))")
+        return self.run(["python3", "-I", "-B", "-c", code, RUNTIME, AGENT, path, *sections], cwd=directory,
                         env={**self._pf_env(env), **(env or {})}, **options)
 
     def doctor_in(self, directory, *args, env=None, **options):

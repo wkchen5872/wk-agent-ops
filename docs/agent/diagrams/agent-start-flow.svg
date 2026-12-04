@@ -8,8 +8,6 @@
 <g font-family="PingFang TC, Noto Sans CJK TC, sans-serif">
 <text x="40" y="70" font-size="34" fill="#19344c" font-weight="700">agent-start 執行流程：從輸入到 agent 啟動</text>
 <text x="40" y="108" font-size="19" fill="#42556d">所有檢查都在啟動之前完成。任何一步停止，agent 都不會被啟動。</text>
-<rect x="1022" y="40" width="138" height="42" rx="21" fill="#e3ecf7"/>
-<text x="1091" y="68" font-size="19" fill="#1d4f8a" font-weight="600" text-anchor="middle">目標設計</text>
 <rect x="40" y="140" width="1120" height="84" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
 <text x="60" y="174" font-size="20" fill="#19344c" font-weight="700">1　輸入</text>
 <text x="60" y="204" font-size="15" fill="#19344c" font-family="SF Mono, Menlo, monospace">agent-start [branch] --agent A [--model M] [--effort E] [--worktree[=DIR]] [--prompt P] [--host H]</text>

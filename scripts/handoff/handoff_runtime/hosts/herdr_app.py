@@ -9,7 +9,9 @@ from typing import Any, Dict, List, Optional, Tuple
 import json
 import os
 
-from .. import HandoffError, kvfile, proc
+from agent_runtime import proc
+
+from .. import HandoffError, kvfile
 from ..harness import HARNESSES, argv
 from ..jsonvalues import alt_empty, items, jq_text, json_values, raw, raw_field
 from ..kvfile import KV

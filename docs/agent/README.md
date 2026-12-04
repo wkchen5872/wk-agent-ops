@@ -3,24 +3,18 @@ type: Playbook
 title: agent-start 使用指南
 description: 以指定的 agent、model、effort，在指定的 branch 與 worktree 手動開啟一個 coding agent。
 tags: [agent-start, worktree, branch, agents, handoff]
-status: draft
-generated: { by: Claude Code/claude-fable-5-2, at: "2026-12-04T21:28:21+08:00" }
+status: stable
+generated: { by: Claude Code/claude-opus-5-5, at: "2026-12-04T22:00:00+08:00" }
 sources:
   - id: agent-start-spec
-    resource: /openspec/changes/add-agent-start/specs/agent-start/spec.md
-    title: agent-start 規格（OpenSpec change add-agent-start）
-  - id: agent-start-design
-    resource: /openspec/changes/add-agent-start/design.md
-    title: agent-start 設計
+    resource: /openspec/specs/agent-start/spec.md
+    title: agent-start 規格
 ---
 
 # agent-start 使用指南
 
 `agent-start` 用一個指令完成三件事：決定 branch、準備 worktree、以明確的 model 與 effort 啟動 agent。
 它不需要 handoff 迴圈、OpenSpec change 或 `roles.yaml`。[^agent-start-spec]
-
-> **實作狀態：目標設計，尚未實作。** 本文描述 OpenSpec change `add-agent-start` 核定後的行為，
-> 文中的指令與輸出都還沒有實際執行過。
 
 - **圖稿**：[執行流程圖（SVG）](diagrams/agent-start-flow.svg) · [架構圖（SVG）](diagrams/agent-start-architecture.svg)
 - **實作語言**：Python 3.9 以上，只用標準函式庫，與 handoff runtime 相同。
@@ -77,7 +71,7 @@ agent-start [<branch>] --agent <claude|codex|pi|agy>
 
 ## 預設值與設定檔
 
-每個值依序取自：命令列、設定檔、內建預設。[^agent-start-design]
+每個值依序取自：命令列、設定檔、內建預設。[^agent-start-spec]
 
 | agent | 內建預設 model |
 |---|---|
@@ -101,7 +95,7 @@ effort 的內建預設是 `medium`。
 }
 ```
 
-設定檔不存在時只用內建預設。內容不是合法 JSON 時，指令會停止並指出檔案。
+設定檔不存在時只用內建預設。內容不是合法 JSON，或欄位不是上面的形狀時，指令會停止並指出檔案。
 
 ## 行為規則
 
@@ -322,5 +316,4 @@ Xirp 開 session 必須有第一則訊息。加上 `--prompt "<要它做的事>"
 **用完的 worktree 怎麼清？**
 `agent-start` 不清理它開的 worktree。執行 `git worktree remove <路徑>`。
 
-[^agent-start-spec]: [agent-start 規格](/openspec/changes/add-agent-start/specs/agent-start/spec.md)
-[^agent-start-design]: [agent-start 設計](/openspec/changes/add-agent-start/design.md)，D5 預設值與設定檔。
+[^agent-start-spec]: [agent-start 規格](/openspec/specs/agent-start/spec.md)

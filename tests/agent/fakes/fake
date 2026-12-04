@@ -1,0 +1,24 @@
+#!/usr/bin/env python3
+"""Fake agent and host CLIs, chosen by the name it runs as. Each call is one JSON line {prog, argv, cwd} in
+$AGENT_FAKE_DIR/calls. A host fails (exit 1 with an error) while $AGENT_FAKE_DIR/<prog>-fail exists.
+xirp project list answers $AGENT_FAKE_DIR/xirp-projects (a JSON list), else []."""
+import json
+import os
+import sys
+
+d, prog, args = os.environ["AGENT_FAKE_DIR"], os.path.basename(sys.argv[0]), sys.argv[1:]
+with open(os.path.join(d, "calls"), "a", encoding="utf-8") as f:
+    f.write(json.dumps({"prog": prog, "argv": args, "cwd": os.getcwd()}) + "\n")
+if os.path.exists(os.path.join(d, prog + "-fail")):
+    print('{ "error": { "code": "%s-down", "message": "%s is not running" } }' % (prog, prog))
+    sys.exit(1)
+if prog == "herdr-app":
+    print(json.dumps({"space": "sp1", "tab": "tb1", "pane": "p1", "terminal": "t1"}))
+elif prog == "herdr" and "tab create" in " ".join(args):
+    print(json.dumps({"result": {"tab": {"tab_id": "w1:t1"}, "root_pane": {"pane_id": "w1:p1"}}}))
+elif prog == "xirp" and args[:2] == ["project", "list"]:
+    try:
+        with open(os.path.join(d, "xirp-projects"), encoding="utf-8") as f:
+            print(f.read())
+    except OSError:
+        print("[]")
