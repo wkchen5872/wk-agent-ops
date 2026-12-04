@@ -7,48 +7,48 @@
 
 | 序號 | 原描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 01 | reads a top-level value | | |
-| 02 | keeps colons inside a value | | |
-| 03 | reads a nested value | | |
-| 04 | keeps sections apart | | |
-| 05 | strips surrounding double quotes | | |
-| 06 | missing key fails | | |
-| 07 | missing nested key fails | | |
-| 08 | empty value reads as empty | | |
-| 09 | every key of the 7 fixtures reads the same value, or is absent, in kv_get and python | | |
-| 10 | python updates a key in place and leaves every other line where it was | | |
-| 11 | python adds a key to its section and only adds that line | | |
-| 12 | python adds a missing section at the end of the file | | |
-| 13 | python writes backslashes as they are and kv_get reads them back | | |
+| 01 | reads a top-level value | test_kv_cases.KvCases.test_kv_01 |  |
+| 02 | keeps colons inside a value | test_kv_cases.KvCases.test_kv_02 |  |
+| 03 | reads a nested value | test_kv_cases.KvCases.test_kv_03 |  |
+| 04 | keeps sections apart | test_kv_cases.KvCases.test_kv_04 |  |
+| 05 | strips surrounding double quotes | test_kv_cases.KvCases.test_kv_05 |  |
+| 06 | missing key fails | test_kv_cases.KvCases.test_kv_06 |  |
+| 07 | missing nested key fails | test_kv_cases.KvCases.test_kv_07 |  |
+| 08 | empty value reads as empty | test_kv_cases.KvCases.test_kv_08 |  |
+| 09 | every key of the 7 fixtures reads the same value, or is absent, in kv_get and python | test_kv_cases.KvCases.test_kv_09 | Bash awk 的 [[:space:]]、index(s, ':') → Python isspace()、lstrip()、partition(':')，逐 key 比對 kv_get。 |
+| 10 | python updates a key in place and leaves every other line where it was | test_kv_cases.KvCases.test_kv_10 | diff 的 ^[<>] 與 ^7c7$ → 同行數且只有第 7 行變更。 |
+| 11 | python adds a key to its section and only adds that line | test_kv_cases.KvCases.test_kv_11 | grep -vxF → 逐行排除完全相同的新增行，並比對原始文字。 |
+| 12 | python adds a missing section at the end of the file | test_kv_cases.KvCases.test_kv_12 |  |
+| 13 | python writes backslashes as they are and kv_get reads them back | test_kv_cases.KvCases.test_kv_13 |  |
 
 ## write
 
 | 序號 | 原描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 01 | writes the first record as 01-implement.yaml | | |
-| 02 | records change, role, status, full head, round and note | | |
-| 03 | implement record has no verdict | | |
-| 04 | at is ISO 8601 with offset | | |
-| 05 | record does not show in git status | | |
-| 06 | review record is 02-review.yaml with verdict, report and round 1 | | |
-| 07 | next implement record is 03 in round 2 and earlier files are unchanged | | |
-| 08 | rejects an unknown verdict | | |
-| 09 | rejects an unknown role | | |
-| 10 | rejects an unknown status | | |
-| 11 | rejects a head that is not a commit | | |
-| 12 | rejects a review without a report | | |
-| 13 | rejects a report that does not exist | | |
-| 14 | rejects a verdict on an implement record | | |
-| 15 | rejects a review without a verdict | | |
-| 16 | rejects a change id that leaves .agent-handoff/ | | |
-| 17 | sequence continues across the implementer and review worktrees | | |
-| 18 | a worktree listed for several roles is counted once | | |
+| 01 | writes the first record as 01-implement.yaml | test_write_cases.WriteCases.test_write_01 |  |
+| 02 | records change, role, status, full head, round and note | test_write_cases.WriteCases.test_write_02 |  |
+| 03 | implement record has no verdict | test_write_cases.WriteCases.test_write_03 |  |
+| 04 | at is ISO 8601 with offset | test_write_cases.WriteCases.test_write_04 |  |
+| 05 | record does not show in git status | test_write_cases.WriteCases.test_write_05 |  |
+| 06 | review record is 02-review.yaml with verdict, report and round 1 | test_write_cases.WriteCases.test_write_06 |  |
+| 07 | next implement record is 03 in round 2 and earlier files are unchanged | test_write_cases.WriteCases.test_write_07 |  |
+| 08 | rejects an unknown verdict | test_write_cases.WriteCases.test_write_08 |  |
+| 09 | rejects an unknown role | test_write_cases.WriteCases.test_write_09 |  |
+| 10 | rejects an unknown status | test_write_cases.WriteCases.test_write_10 |  |
+| 11 | rejects a head that is not a commit | test_write_cases.WriteCases.test_write_11 |  |
+| 12 | rejects a review without a report | test_write_cases.WriteCases.test_write_12 |  |
+| 13 | rejects a report that does not exist | test_write_cases.WriteCases.test_write_13 |  |
+| 14 | rejects a verdict on an implement record | test_write_cases.WriteCases.test_write_14 |  |
+| 15 | rejects a review without a verdict | test_write_cases.WriteCases.test_write_15 |  |
+| 16 | rejects a change id that leaves .agent-handoff/ | test_write_cases.WriteCases.test_write_16 |  |
+| 17 | sequence continues across the implementer and review worktrees | test_write_cases.WriteCases.test_write_17 |  |
+| 18 | a worktree listed for several roles is counted once | test_write_cases.WriteCases.test_write_18 |  |
 
 ## skill
 
 | 序號 | 原描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 01 | handoff-write is executable | | |
+| 01 | handoff-write is executable | test_skill_cases.SkillCases.test_skill_01 |  |
 
 ## install
 
@@ -773,3 +773,11 @@
 | 54 | design cleanup neither lists nor archives Work Items of the kept author checkout (r01/F-02) | | |
 | 55 | without design_review, --review still names the section and the example (r01/F-03) | | |
 | 56 | --review overrides design_review for this loop only, switching the skill call | | |
+
+## 因果檢查
+
+| 區段 | 暫時改動 | 確認失敗的方法 |
+|---|---|---|
+| kv | 將暫存 sample.yaml 的 change 改為 other | test_kv_01 |
+| write | 真實寫入成功後刪除暫存 repo 的 01-implement.yaml | test_write_01 |
+| skill | 將測試指向沒有執行位元的 handoff-write 暫存副本 | test_skill_01 |
