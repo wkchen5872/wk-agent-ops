@@ -33,6 +33,7 @@ def run(cmd, args):
 
 
 def route(args):
+    import shutil
     import subprocess
     import tempfile
     import traceback
@@ -51,7 +52,7 @@ def route(args):
     try:
         with tempfile.TemporaryFile() as payload:
             if not sys.stdin.isatty():
-                payload.write(sys.stdin.buffer.read())
+                shutil.copyfileobj(sys.stdin.buffer, payload)
             payload.seek(0)
             subprocess.Popen(
                 [sys.executable, os.path.abspath(sys.argv[0])] + args,

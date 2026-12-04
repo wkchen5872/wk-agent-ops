@@ -12,7 +12,7 @@
 
 - [x] 1.1 依 design D6 新增入口測試：以 `runpy` 執行 `scripts/handoff/handoff-shim`，patch `sys.version_info` 為 3.8，對 route、pi-trust、cleanup、start、doctor 各斷言現行的 exit code 與訊息；版本足夠時以實際入口執行 `handoff-doctor` 得到 `ok base python3 <版本>`。測試要求：在 bash 版入口上 Red（runpy 無法解析 bash），記錄 Red 證據。
 - [x] 1.2 依 design D1 將 `handoff-shim` 改寫為 Python，symlink 不變；同步更新 `test_cli.py`（不再讀 `BOOT=`）與 `handoffcases.py`，移除 Python「不存在／探測失敗／沒有版本」的入口測試並在驗證紀錄列出被移除的方法。測試要求：1.1 Green；`T-ALL` 通過。
-- [ ] 1.3 依 design D2 實作 route 的 hook 模式背景執行，並新增保護測試：hook 模式前景在路由完成前 exit 0，之後 `.routed` 在等待上限內出現；payload 經背景子行程正確送達。測試要求：新測試先在 1.2 之前的提交上確認為綠（既有行為），實作後仍綠；`T-SEC route`、`T-SEC pi` 通過。
+- [x] 1.3 依 design D2 實作 route 的 hook 模式背景執行，並新增保護測試：hook 模式前景在路由完成前 exit 0，之後 `.routed` 在等待上限內出現；payload 經背景子行程正確送達。測試要求：新測試先在 1.2 之前的提交上確認為綠（既有行為），實作後仍綠；`T-SEC route`、`T-SEC pi` 通過。
 
 ## 2. 安裝器
 
@@ -62,3 +62,9 @@
 ### 2.2 安裝器拒絕不支援的 Python
 
 - Green：`python3 -I -B tests/handoff/test_all.py hookinstall install` exit 0，2 units、0 failed，涵蓋 2.1 的兩個拒絕案例及暫存 HOME 無變更。 `bash -n scripts/handoff/install.sh` exit 0。
+
+### 1.3 背景派送與工作目錄
+
+- 既有行為基線：把新增的 `test_background_route_delivers_payload_after_hook_exits` 套到 `git archive 0215ec5` 的暫存 checkout，`python3 -B -m unittest test_route_cases.RouteCases.test_background_route_delivers_payload_after_hook_exits` exit 0。前景先回傳 0，解除 git 阻擋後才出現 `.routed`。128 KiB payload 的 cwd 決定實際派送目標。
+- 回歸 Red：`PYTHONPATH=tests/handoff python3 -B -m unittest test_route_cases.RouteCases.test_foreground_without_payload_routes_actual_working_directory` exit 1，輸出 `AssertionError: False is not true`。直接以 Python 呼叫時，過期的 PWD 讓前景模式沒處理實際工作目錄的記錄。改以程序實際 cwd 作為最後 fallback。
+- Green：同一指令加上背景案例兩項皆通過。`python3 -I -B tests/handoff/test_all.py route pi` exit 0，2 units、0 failed、0 skips。保留 `test_route_30` 缺少 Xirp 的條件，同時以測試指定的 Python 執行。

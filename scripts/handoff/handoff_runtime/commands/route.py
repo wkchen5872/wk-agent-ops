@@ -438,8 +438,7 @@ def main(args: List[str]) -> int:
     values, _ = json_values(payload)
     if any(isinstance(v, dict) and "fullyIdle" in v and v["fullyIdle"] is not True for v in values):
         return 0
-    cwd = (raw_field(payload, "cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or os.environ.get("PWD")
-           or os.getcwd())
+    cwd = raw_field(payload, "cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
     run(cwd, args[:1] == ["--foreground"],
         Stop(raw_field(payload, "session_id"), raw_field(payload, "conversationId"), raw_field(payload, "modelName")))
     return 0
