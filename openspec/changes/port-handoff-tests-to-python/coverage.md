@@ -275,53 +275,53 @@
 
 | 序號 | 原描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 01 | a current passing review opens one finish session | | |
-| 02 | a template without profile sends no Codex profile | | |
-| 03 | a Codex template profile is passed to the new session | | |
-| 04 | a second handoff-finish reuses the open finish session | | |
-| 05 | a recorded finish session that is gone is replaced by a new one | | |
-| 06 | refuses a changes-required review | | |
-| 07 | refuses a blocked pass | | |
-| 08 | refuses a pass after a new commit and names both commits | | |
-| 09 | refuses a pass superseded by a new implement record | | |
-| 10 | refuses when the worktree has uncommitted changes | | |
-| 11 | refuses when the loop already finished | | |
-| 12 | a blocked finish is retried by messaging the existing finish session | | |
-| 13 | the finish retry message keeps tasks pending final acceptance unticked without asking | | |
-| 14 | an unarchived blocked finish asks to run openspec-commit again | | |
-| 15 | a blocked finish whose session is gone opens a new finish session | | |
-| 16 | a clean archived finish worktree refuses retry and directs the user to manual completion | | |
-| 17 | the archived replacement fixture has a clean separate finish worktree, open session and retry claim | | |
-| 18 | an archived finish replacement refuses and directs the user to manual completion | | |
-| 19 | an archived finish replacement leaves the fake host state unchanged | | |
-| 20 | an archived finish replacement leaves both loop copies unchanged | | |
-| 21 | an archived finish replacement leaves the retry claim in place | | |
-| 22 | an archived finish replacement leaves the worktrees in place | | |
-| 23 | an archived finish with a recorded session gives manual guidance even without --replace | | |
-| 24 | the archived fixture also supports a finish with no recorded session | | |
-| 25 | an archived finish with no recorded session refuses a template change | | |
-| 26 | an archived finish with no recorded session leaves both loop copies unchanged | | |
-| 27 | first finish refuses legacy delivery before touching the session, loop or worktree | | |
-| 28 | first finish refuses legacy prompt before touching the session, loop or worktree | | |
-| 29 | retry finish refuses legacy delivery before touching the session, loop or worktree | | |
-| 30 | retry finish refuses legacy prompt before touching the session, loop or worktree | | |
-| 31 | a blocked finish is not retried with uncommitted changes | | |
-| 32 | a finished loop is not retried | | |
-| 33 | a blocked finish is not retried when HEAD does not build on the passing review | | |
-| 34 | finish replacement refuses legacy template without closing the old session or rewriting loop.yaml | | |
-| 35 | finish replacement refuses legacy delivery without closing the old session or rewriting loop.yaml | | |
-| 36 | finish replacement refuses legacy prompt without closing the old session or rewriting loop.yaml | | |
-| 37 | a blocked finish whose role is replaced opens a new finish session with the finish prompt | | |
-| 38 | a finish session opened for a passing review is replaced by a new one | | |
-| 39 | a passing review whose finish has not opened only changes the finish role | | |
-| 40 | a blocked shared finish moved to its own worktree resumes there on the feature branch (codex-role-review-r01/F-08) | | |
-| 41 | a finish that cannot open after a replacement sends one attention notice | | |
-| 42 | a blocked finish is not moved onto a feature branch tip other than its commit (codex-role-review-r02/F-08) | | |
-| 43 | a blocked finish is not moved from a worktree that no longer holds its commit (codex-role-review-r03/F-08) | | |
-| 44 | a finish worktree that checked out another commit is not opened (codex-role-review-r03/F-08) | | |
-| 45 | a pass in the separate review worktree lets A finish | | |
-| 46 | finish worktree new detaches A at the head and opens the finish session on the branch | | |
-| 47 | finish worktree new does nothing when A is unclean | | |
+| 01 | a current passing review opens one finish session | test_finish_cases.FinishCases.test_finish_01 | jq .worktreePath==$w and .customName==... → 讀 JSON 同時比對 worktreePath 與 customName；仍檢查建立數與 finish.session。 |
+| 02 | a template without profile sends no Codex profile | test_finish_cases.FinishCases.test_finish_02 | jq .agent.options\|has("profile")\|not → profile 不在 options 的 keys，保留缺少欄位與 null 的區別。 |
+| 03 | a Codex template profile is passed to the new session | test_finish_cases.FinishCases.test_finish_03 | jq .agent.options.profile == "handoff-net" → JSON options.profile 比對。 |
+| 04 | a second handoff-finish reuses the open finish session | test_finish_cases.FinishCases.test_finish_04 |  |
+| 05 | a recorded finish session that is gone is replaced by a new one | test_finish_cases.FinishCases.test_finish_05 |  |
+| 06 | refuses a changes-required review | test_finish_cases.FinishCases.test_finish_06 |  |
+| 07 | refuses a blocked pass | test_finish_cases.FinishCases.test_finish_07 |  |
+| 08 | refuses a pass after a new commit and names both commits | test_finish_cases.FinishCases.test_finish_08 | 動態 BRE $X4 → 插入通過審查時的完整 SHA 後以 grep() 比對。 |
+| 09 | refuses a pass superseded by a new implement record | test_finish_cases.FinishCases.test_finish_09 |  |
+| 10 | refuses when the worktree has uncommitted changes | test_finish_cases.FinishCases.test_finish_10 |  |
+| 11 | refuses when the loop already finished | test_finish_cases.FinishCases.test_finish_11 |  |
+| 12 | a blocked finish is retried by messaging the existing finish session | test_finish_cases.FinishCases.test_finish_12 |  |
+| 13 | the finish retry message keeps tasks pending final acceptance unticked without asking | test_finish_cases.FinishCases.test_finish_13 |  |
+| 14 | an unarchived blocked finish asks to run openspec-commit again | test_finish_cases.FinishCases.test_finish_14 |  |
+| 15 | a blocked finish whose session is gone opens a new finish session | test_finish_cases.FinishCases.test_finish_15 |  |
+| 16 | a clean archived finish worktree refuses retry and directs the user to manual completion | test_finish_cases.FinishCases.test_finish_16 |  |
+| 17 | the archived replacement fixture has a clean separate finish worktree, open session and retry claim | test_finish_cases.FinishCases.test_finish_17 |  |
+| 18 | an archived finish replacement refuses and directs the user to manual completion | test_finish_cases.FinishCases.test_finish_18 |  |
+| 19 | an archived finish replacement leaves the fake host state unchanged | test_finish_cases.FinishCases.test_finish_19 | diff -qr → 以相對路徑對照目錄與檔案位元組，確認兩份假宿主狀態相同。 |
+| 20 | an archived finish replacement leaves both loop copies unchanged | test_finish_cases.FinishCases.test_finish_20 | cmp -s → 讀取並比對兩份 loop.yaml 的位元組，也用於第 26 列。 |
+| 21 | an archived finish replacement leaves the retry claim in place | test_finish_cases.FinishCases.test_finish_21 |  |
+| 22 | an archived finish replacement leaves the worktrees in place | test_finish_cases.FinishCases.test_finish_22 | cmp -s → 比對 worktree list --porcelain 的內容。 |
+| 23 | an archived finish with a recorded session gives manual guidance even without --replace | test_finish_cases.FinishCases.test_finish_23 |  |
+| 24 | the archived fixture also supports a finish with no recorded session | test_finish_cases.FinishCases.test_finish_24 |  |
+| 25 | an archived finish with no recorded session refuses a template change | test_finish_cases.FinishCases.test_finish_25 |  |
+| 26 | an archived finish with no recorded session leaves both loop copies unchanged | test_finish_cases.FinishCases.test_finish_26 |  |
+| 27 | first finish refuses legacy delivery before touching the session, loop or worktree | test_finish_cases.FinishCases.test_finish_27 | 動態 grep -qF $legacy_loop 與 $expected → 保留 loop 絕對路徑，以及對應舊欄位或 placeholder 的固定內容比對。第 28–30 列共用。 |
+| 28 | first finish refuses legacy prompt before touching the session, loop or worktree | test_finish_cases.FinishCases.test_finish_28 |  |
+| 29 | retry finish refuses legacy delivery before touching the session, loop or worktree | test_finish_cases.FinishCases.test_finish_29 |  |
+| 30 | retry finish refuses legacy prompt before touching the session, loop or worktree | test_finish_cases.FinishCases.test_finish_30 |  |
+| 31 | a blocked finish is not retried with uncommitted changes | test_finish_cases.FinishCases.test_finish_31 |  |
+| 32 | a finished loop is not retried | test_finish_cases.FinishCases.test_finish_32 |  |
+| 33 | a blocked finish is not retried when HEAD does not build on the passing review | test_finish_cases.FinishCases.test_finish_33 |  |
+| 34 | finish replacement refuses legacy template without closing the old session or rewriting loop.yaml | test_finish_cases.FinishCases.test_finish_34 | 動態 grep -qF $expected → 比對對應舊欄位或 placeholder 的固定內容。第 35–36 列共用。 |
+| 35 | finish replacement refuses legacy delivery without closing the old session or rewriting loop.yaml | test_finish_cases.FinishCases.test_finish_35 |  |
+| 36 | finish replacement refuses legacy prompt without closing the old session or rewriting loop.yaml | test_finish_cases.FinishCases.test_finish_36 |  |
+| 37 | a blocked finish whose role is replaced opens a new finish session with the finish prompt | test_finish_cases.FinishCases.test_finish_37 | jq .agent.agentName、.customName 與 .goal\|test("openspec-commit add-export") → 讀取 JSON 並比對兩欄，另對 goal 作正規表示式搜尋。 |
+| 38 | a finish session opened for a passing review is replaced by a new one | test_finish_cases.FinishCases.test_finish_38 |  |
+| 39 | a passing review whose finish has not opened only changes the finish role | test_finish_cases.FinishCases.test_finish_39 |  |
+| 40 | a blocked shared finish moved to its own worktree resumes there on the feature branch (codex-role-review-r01/F-08) | test_finish_cases.FinishCases.test_finish_40 | jq .worktreePath==$w → 讀取 JSON 並比對目的 worktree 絕對路徑。 |
+| 41 | a finish that cannot open after a replacement sends one attention notice | test_finish_cases.FinishCases.test_finish_41 | jq .kind=="attention" → 最後通知的 JSON kind 相等。 |
+| 42 | a blocked finish is not moved onto a feature branch tip other than its commit (codex-role-review-r02/F-08) | test_finish_cases.FinishCases.test_finish_42 |  |
+| 43 | a blocked finish is not moved from a worktree that no longer holds its commit (codex-role-review-r03/F-08) | test_finish_cases.FinishCases.test_finish_43 |  |
+| 44 | a finish worktree that checked out another commit is not opened (codex-role-review-r03/F-08) | test_finish_cases.FinishCases.test_finish_44 |  |
+| 45 | a pass in the separate review worktree lets A finish | test_finish_cases.FinishCases.test_finish_45 |  |
+| 46 | finish worktree new detaches A at the head and opens the finish session on the branch | test_finish_cases.FinishCases.test_finish_46 | jq .worktreePath==$w → 讀取 JSON 並比對目的 worktree 絕對路徑。 |
+| 47 | finish worktree new does nothing when A is unclean | test_finish_cases.FinishCases.test_finish_47 |  |
 
 ## doctor
 
@@ -786,5 +786,6 @@
 | route | 在暫存 create-1.json 的 goal 將交接 SHA 換成另一個值 | test_route_04 |
 | notify | 在暫存 handoff.jsonl 的最後一則通知改掉 commit | test_notify_02 |
 | start | 在暫存 create-1.json 改掉 implementer 的 customName | test_start_07 |
+| finish | 在暫存 create-1.json 改掉 worktreePath | test_finish_01 |
 
 `HANDOFF_TEST_JOBS=8 python3 -I -B tests/handoff/test_all.py start` 連跑 3 次，均通過。設計列出的 reused reviewer 第 1 輪訊息案例三次均未重現失敗。
