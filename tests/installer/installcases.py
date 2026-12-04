@@ -48,13 +48,13 @@ class Sandbox:
         return os.path.realpath(target)
 
 
-def install(target, *profiles, env=None, path=None, log=None, cwd=None):
+def install(target, *profiles, env=None, path=None, log=None, cwd=None, bash="bash"):
     """bash install.sh --target <target> [profiles...]; returns (rc, stdout+stderr), also written to log
-    (default <target>/../install.log)."""
+    (default <target>/../install.log). bash is looked up on the run's PATH, as a PATH prefix in the shell does."""
     run_env = dict(os.environ if env is None else env)
     if path is not None:
         run_env["PATH"] = path
-    done = subprocess.run(["bash", INSTALLER, "--target", target, *profiles], cwd=cwd, env=run_env,
+    done = subprocess.run([bash, INSTALLER, "--target", target, *profiles], cwd=cwd, env=run_env,
                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     with open(log or os.path.join(target, "..", "install.log"), "wb") as f:
         f.write(done.stdout)

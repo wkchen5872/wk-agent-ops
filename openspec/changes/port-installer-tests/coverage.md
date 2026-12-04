@@ -20,6 +20,7 @@
 | `test_installed_sync.py` | `template/common/.claude/rules/work-items.md` 末尾加一行（未重跑 installer） | `test_004` |
 | `test_tdd_enforcement.py` | `scripts/skills/install.sh` 的 `MANAGED_FILES` 拿掉 `docs/openspec-workflow.md` | `test_002` |
 | `test_change_impl_review.py` | `scripts/skills/install.sh` l.807：'calls change-review' -> 'invokes change-review' | `test_006`, `test_007`, `test_008`, `test_019` |
+| `test_mutation_skills.py` | `scripts/skills/install.sh` l.746：刪除 `--yes`（`--agent codex` → `codexx` 試過，`grep -F` 子字串比對仍符合，照原樣不算有效） | `test_008`, `test_019` |
 
 <!-- rows -->
 
@@ -237,65 +238,65 @@
 
 | # | 完整描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 1 | node profile installs |  |  |
-| 2 | node uses testland/qa |  |  |
-| 3 | node installs one runner |  |  |
-| 4 | node installs triage once |  |  |
-| 5 | node selects Claude Code |  |  |
-| 6 | node selects Codex |  |  |
-| 7 | node selects Antigravity |  |  |
-| 8 | node installs non-interactively |  |  |
-| 9 | node stays project-local |  |  |
-| 10 | node keeps link mode |  |  |
-| 11 | node runs skills CLI in target |  |  |
-| 12 | python profile installs |  |  |
-| 13 | python uses testland/qa |  |  |
-| 14 | python installs one runner |  |  |
-| 15 | python installs triage once |  |  |
-| 16 | python selects Claude Code |  |  |
-| 17 | python selects Codex |  |  |
-| 18 | python selects Antigravity |  |  |
-| 19 | python installs non-interactively |  |  |
-| 20 | python stays project-local |  |  |
-| 21 | python keeps link mode |  |  |
-| 22 | python runs skills CLI in target |  |  |
-| 23 | multiple profiles install |  |  |
-| 24 | multi-profile installs stryker-mutation once |  |  |
-| 25 | multi-profile installs mutmut-mutation once |  |  |
-| 26 | multi-profile installs triage once |  |  |
-| 27 | common-only install succeeds |  |  |
-| 28 | common-only skips npx |  |  |
-| 29 | playbook propagates as managed doc |  |  |
-| 30 | protocol propagates as managed doc |  |  |
-| 31 | ruby is rejected |  |  |
-| 32 | ruby reports an unknown profile |  |  |
-| 33 | ruby lists supported profiles |  |  |
-| 34 | ruby stops before install |  |  |
-| 35 | jvm is rejected |  |  |
-| 36 | jvm reports an unknown profile |  |  |
-| 37 | jvm lists supported profiles |  |  |
-| 38 | jvm stops before install |  |  |
-| 39 | dotnet is rejected |  |  |
-| 40 | dotnet reports an unknown profile |  |  |
-| 41 | dotnet lists supported profiles |  |  |
-| 42 | dotnet stops before install |  |  |
-| 43 | missing npx fails |  |  |
-| 44 | missing npx prints replay command |  |  |
-| 45 | skills CLI failure propagates |  |  |
-| 46 | skills CLI failure prints replay command |  |  |
-| 47 | .claude removes mutation-setup |  |  |
-| 48 | .claude removes mutation-check |  |  |
-| 49 | .claude preserves user skill |  |  |
-| 50 | .agents removes mutation-setup |  |  |
-| 51 | .agents removes mutation-check |  |  |
-| 52 | .agents preserves user skill |  |  |
-| 53 | mutation install with linked legacy paths succeeds |  |  |
-| 54 | reports ancestor of mutation-setup |  |  |
-| 55 | reports ancestor of mutation-check |  |  |
-| 56 | reports linked mutation-setup |  |  |
-| 57 | mutation links and their contents are retained |  |  |
-| 58 | ordinary mutation-check still retires |  |  |
-| 59 | manual mutation decisions remain readable |  |  |
+| 1 | node profile installs | MutationSkillsTests.test_001 | 同一類別依序執行；`assert_profile` 的安裝在本方法，本列與其後 10 列以表格逐列建立（D2）；假 `npx` 記錄 argv、cwd，`PATH=$FAKE_BIN:/usr/bin:/bin` |
+| 2 | node uses testland/qa | MutationSkillsTests.test_002 | 同一類別依序執行；`assert_profile` 表格列；`grep -Fq`／`grep -oF \\| wc -l` 改 `in`／逐行 `str.count` |
+| 3 | node installs one runner | MutationSkillsTests.test_003 | 同一類別依序執行；`assert_profile` 表格列；`grep -Fq`／`grep -oF \\| wc -l` 改 `in`／逐行 `str.count` |
+| 4 | node installs triage once | MutationSkillsTests.test_004 | 同一類別依序執行；`assert_profile` 表格列；`grep -Fq`／`grep -oF \\| wc -l` 改 `in`／逐行 `str.count` |
+| 5 | node selects Claude Code | MutationSkillsTests.test_005 | 同一類別依序執行；`assert_profile` 表格列；`grep -Fq`／`grep -oF \\| wc -l` 改 `in`／逐行 `str.count` |
+| 6 | node selects Codex | MutationSkillsTests.test_006 | 同一類別依序執行；`assert_profile` 表格列；`grep -Fq`／`grep -oF \\| wc -l` 改 `in`／逐行 `str.count` |
+| 7 | node selects Antigravity | MutationSkillsTests.test_007 | 同一類別依序執行；`assert_profile` 表格列；`grep -Fq`／`grep -oF \\| wc -l` 改 `in`／逐行 `str.count` |
+| 8 | node installs non-interactively | MutationSkillsTests.test_008 | 同一類別依序執行；`assert_profile` 表格列；`grep -Fq`／`grep -oF \\| wc -l` 改 `in`／逐行 `str.count` |
+| 9 | node stays project-local | MutationSkillsTests.test_009 | 同一類別依序執行；`assert_profile` 表格列；`grep -Fq`／`grep -oF \\| wc -l` 改 `in`／逐行 `str.count` |
+| 10 | node keeps link mode | MutationSkillsTests.test_010 | 同一類別依序執行；`assert_profile` 表格列；`grep -Fq`／`grep -oF \\| wc -l` 改 `in`／逐行 `str.count` |
+| 11 | node runs skills CLI in target | MutationSkillsTests.test_011 | 同一類別依序執行；`assert_profile` 表格列；`grep -Fq`／`grep -oF \\| wc -l` 改 `in`／逐行 `str.count`；cwd 與 `pwd -P` 的 target 比較 |
+| 12 | python profile installs | MutationSkillsTests.test_012 | 同一類別依序執行；`assert_profile` 的安裝在本方法，本列與其後 10 列以表格逐列建立（D2）；假 `npx` 記錄 argv、cwd，`PATH=$FAKE_BIN:/usr/bin:/bin` |
+| 13 | python uses testland/qa | MutationSkillsTests.test_013 | 同一類別依序執行；`assert_profile` 表格列；`grep -Fq`／`grep -oF \\| wc -l` 改 `in`／逐行 `str.count` |
+| 14 | python installs one runner | MutationSkillsTests.test_014 | 同一類別依序執行；`assert_profile` 表格列；`grep -Fq`／`grep -oF \\| wc -l` 改 `in`／逐行 `str.count` |
+| 15 | python installs triage once | MutationSkillsTests.test_015 | 同一類別依序執行；`assert_profile` 表格列；`grep -Fq`／`grep -oF \\| wc -l` 改 `in`／逐行 `str.count` |
+| 16 | python selects Claude Code | MutationSkillsTests.test_016 | 同一類別依序執行；`assert_profile` 表格列；`grep -Fq`／`grep -oF \\| wc -l` 改 `in`／逐行 `str.count` |
+| 17 | python selects Codex | MutationSkillsTests.test_017 | 同一類別依序執行；`assert_profile` 表格列；`grep -Fq`／`grep -oF \\| wc -l` 改 `in`／逐行 `str.count` |
+| 18 | python selects Antigravity | MutationSkillsTests.test_018 | 同一類別依序執行；`assert_profile` 表格列；`grep -Fq`／`grep -oF \\| wc -l` 改 `in`／逐行 `str.count` |
+| 19 | python installs non-interactively | MutationSkillsTests.test_019 | 同一類別依序執行；`assert_profile` 表格列；`grep -Fq`／`grep -oF \\| wc -l` 改 `in`／逐行 `str.count` |
+| 20 | python stays project-local | MutationSkillsTests.test_020 | 同一類別依序執行；`assert_profile` 表格列；`grep -Fq`／`grep -oF \\| wc -l` 改 `in`／逐行 `str.count` |
+| 21 | python keeps link mode | MutationSkillsTests.test_021 | 同一類別依序執行；`assert_profile` 表格列；`grep -Fq`／`grep -oF \\| wc -l` 改 `in`／逐行 `str.count` |
+| 22 | python runs skills CLI in target | MutationSkillsTests.test_022 | 同一類別依序執行；`assert_profile` 表格列；`grep -Fq`／`grep -oF \\| wc -l` 改 `in`／逐行 `str.count`；cwd 與 `pwd -P` 的 target 比較 |
+| 23 | multiple profiles install | MutationSkillsTests.test_023 | 同一類別依序執行 |
+| 24 | multi-profile installs stryker-mutation once | MutationSkillsTests.test_024 | 同一類別依序執行 |
+| 25 | multi-profile installs mutmut-mutation once | MutationSkillsTests.test_025 | 同一類別依序執行 |
+| 26 | multi-profile installs triage once | MutationSkillsTests.test_026 | 同一類別依序執行 |
+| 27 | common-only install succeeds | MutationSkillsTests.test_027 | 同一類別依序執行 |
+| 28 | common-only skips npx | MutationSkillsTests.test_028 | 同一類別依序執行 |
+| 29 | playbook propagates as managed doc | MutationSkillsTests.test_029 | 同一類別依序執行 |
+| 30 | protocol propagates as managed doc | MutationSkillsTests.test_030 | 同一類別依序執行 |
+| 31 | ruby is rejected | MutationSkillsTests.test_031 | 同一類別依序執行 |
+| 32 | ruby reports an unknown profile | MutationSkillsTests.test_032 | 同一類別依序執行 |
+| 33 | ruby lists supported profiles | MutationSkillsTests.test_033 | 同一類別依序執行 |
+| 34 | ruby stops before install | MutationSkillsTests.test_034 | 同一類別依序執行 |
+| 35 | jvm is rejected | MutationSkillsTests.test_035 | 同一類別依序執行 |
+| 36 | jvm reports an unknown profile | MutationSkillsTests.test_036 | 同一類別依序執行 |
+| 37 | jvm lists supported profiles | MutationSkillsTests.test_037 | 同一類別依序執行 |
+| 38 | jvm stops before install | MutationSkillsTests.test_038 | 同一類別依序執行 |
+| 39 | dotnet is rejected | MutationSkillsTests.test_039 | 同一類別依序執行 |
+| 40 | dotnet reports an unknown profile | MutationSkillsTests.test_040 | 同一類別依序執行 |
+| 41 | dotnet lists supported profiles | MutationSkillsTests.test_041 | 同一類別依序執行 |
+| 42 | dotnet stops before install | MutationSkillsTests.test_042 | 同一類別依序執行 |
+| 43 | missing npx fails | MutationSkillsTests.test_043 | 同一類別依序執行；受限 PATH（`restricted_bin`：git dirname basename mkdir rsync cp mktemp grep mv find chmod rm）以 `/bin/bash` 執行，找得到 bash 與 rsync |
+| 44 | missing npx prints replay command | MutationSkillsTests.test_044 | 同一類別依序執行 |
+| 45 | skills CLI failure propagates | MutationSkillsTests.test_045 | 同一類別依序執行；`NPX_EXIT_CODE=42` |
+| 46 | skills CLI failure prints replay command | MutationSkillsTests.test_046 | 同一類別依序執行 |
+| 47 | .claude removes mutation-setup | MutationSkillsTests.test_047 | 同一類別依序執行；原 l.160 只在失敗時印出的 cleanup 安裝檢查（緊接其後就是本案例）在本方法 |
+| 48 | .claude removes mutation-check | MutationSkillsTests.test_048 | 同一類別依序執行 |
+| 49 | .claude preserves user skill | MutationSkillsTests.test_049 | 同一類別依序執行 |
+| 50 | .agents removes mutation-setup | MutationSkillsTests.test_050 | 同一類別依序執行 |
+| 51 | .agents removes mutation-check | MutationSkillsTests.test_051 | 同一類別依序執行 |
+| 52 | .agents preserves user skill | MutationSkillsTests.test_052 | 同一類別依序執行 |
+| 53 | mutation install with linked legacy paths succeeds | MutationSkillsTests.test_053 | 同一類別依序執行 |
+| 54 | reports ancestor of mutation-setup | MutationSkillsTests.test_054 | 同一類別依序執行 |
+| 55 | reports ancestor of mutation-check | MutationSkillsTests.test_055 | 同一類別依序執行 |
+| 56 | reports linked mutation-setup | MutationSkillsTests.test_056 | 同一類別依序執行 |
+| 57 | mutation links and their contents are retained | MutationSkillsTests.test_057 | 同一類別依序執行；`readlink` 改 `os.readlink` |
+| 58 | ordinary mutation-check still retires | MutationSkillsTests.test_058 | 同一類別依序執行 |
+| 59 | manual mutation decisions remain readable | MutationSkillsTests.test_059 | 同一類別依序執行 |
 
 ### `test_change_impl_review.sh` → `tests/installer/test_change_impl_review.py`（21）
 

@@ -25,7 +25,7 @@
 
 ## 3. mutation_skills（59）
 
-- [ ] 3.1 假 `npx`、受限 PATH 與 `assert_profile` 表格。測試要求：同 2.1；缺 `npx` 的案例在受限 PATH 下仍找得到 bash 與 rsync。
+- [x] 3.1 假 `npx`、受限 PATH 與 `assert_profile` 表格。測試要求：同 2.1；缺 `npx` 的案例在受限 PATH 下仍找得到 bash 與 rsync。
 
 ## 4. agents_dir（73）
 
