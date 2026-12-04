@@ -65,8 +65,70 @@
 
 ## 10. 整體驗證
 
-- [ ] 10.1 依 design D7 執行完整性檢查：`baseline.txt`、`coverage.md`、`T-DISC` 輸出逐筆對應。測試要求：691 列都對應到恰好一個方法、docstring 相符、結果 ok；原 unit 方法數不少於搬移前；`T-DISC` exit 0。
+- [x] 10.1 依 design D7 執行完整性檢查：`baseline.txt`、`coverage.md`、`T-DISC` 輸出逐筆對應。測試要求：691 列都對應到恰好一個方法、docstring 相符、結果 ok；原 unit 方法數不少於搬移前；`T-DISC` exit 0。
 - [ ] 10.2 執行完整必要檢查。測試要求：`bash tests/run_all.sh` exit 0；`openspec validate port-handoff-tests-to-python --strict` 通過。
+
+**驗證紀錄**（測試程式版本 `600e709`）
+
+- macOS discovery 執行 783 個方法，全部通過。對照程式逐筆驗證 691 個 Bash 基準，另計出 92 個原 unit 方法。
+- 將暫存日誌的 `test_cleanup_01` 改成 FAIL 後，對照程式以 exit 1 拒絕。
+- Debian 容器以非 root 使用者執行新入口，108 個執行單元通過，0 個失敗。
+
+### 重跑基準對照
+
+從 repo 根目錄執行。先將 `CHANGE_DIR` 設為此 Change 的目錄，封存後可指向對應的封存目錄。
+
+```bash
+log=$(mktemp)
+python3 -I -B -m unittest discover -s tests/handoff -v > "$log" 2>&1 &&
+python3 -I -B - "${CHANGE_DIR:?Set CHANGE_DIR to the change directory}" "$log" <<'PYTHON'
+from collections import Counter
+from pathlib import Path
+import re
+import sys
+
+change, log = map(Path, sys.argv[1:])
+baseline = (change / "baseline.txt").read_text(encoding="utf-8")
+coverage = (change / "coverage.md").read_text(encoding="utf-8")
+baseline_blocks = re.split(r"^=== (\w+)$", baseline, flags=re.M)[1:]
+coverage_blocks = re.split(r"^## (\w+)$", coverage, flags=re.M)[1:]
+tables = dict(zip(coverage_blocks[::2], coverage_blocks[1::2]))
+
+expected = {}
+for section, output in zip(baseline_blocks[::2], baseline_blocks[1::2]):
+    descriptions = re.findall(r"^  ok   (.*)$", output, flags=re.M)
+    rows = re.findall(r"^\| (\d+) \| (.*?) \| ([\w.]+) \|", tables[section], flags=re.M)
+    assert len(rows) == len(descriptions), (section, len(rows), len(descriptions))
+    for index, (description, (number, row_description, method)) in enumerate(zip(descriptions, rows), 1):
+        assert int(number) == index and row_description.replace(r"\|", "|") == description, (section, index)
+        assert method not in expected, method
+        expected[method] = description
+assert len(expected) == 691, len(expected)
+
+output = log.read_text(encoding="utf-8")
+headers = list(re.finditer(r"^test_\w+ \((test_[\w.]+)\)(?: |$)", output, flags=re.M))
+counts = Counter(match[1] for match in headers)
+ported = {method for method in counts if method.split(".")[0].endswith("_cases")}
+assert ported == expected.keys(), (ported - expected.keys(), expected.keys() - ported)
+for index, match in enumerate(headers):
+    method = match[1]
+    if method not in expected:
+        continue
+    stop = headers[index + 1].start() if index + 1 < len(headers) else len(output)
+    body = output[match.end():stop].removeprefix("\n")
+    description = expected[method]
+    assert counts[method] == 1 and body.startswith(description + " ... "), method
+    result = body[len(description) + len(" ... "):]
+    statuses = re.findall(r"^(?:ok|FAIL|ERROR|skipped .*|expected failure|unexpected success)$", result, flags=re.M)
+    assert statuses == ["ok"], (method, statuses)
+unit_methods = counts.keys() - ported
+unit = len(unit_methods)
+assert unit >= 92 and all(counts[method] == 1 for method in unit_methods), unit
+assert re.search(r"^Ran (\d+) tests", output, flags=re.M)[1] == str(len(expected) + unit)
+assert output.rstrip().endswith("OK"), output[-200:]
+print(f"{len(expected)} Bash cases matched and passed; {unit} original unit methods ran.")
+PYTHON
+```
 
 ## Workflow follow-up
 
