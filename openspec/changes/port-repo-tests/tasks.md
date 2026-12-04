@@ -34,8 +34,8 @@
 
 ## 4. repo_resolver（236）
 
-- [ ] 4.1 前半（原輸出第 1–118 個），含假 PATH、`res`／`expect`／`hc`、SSH 設定檔案例。測試要求：同 2.1；每次執行後的「狀態未變、沒有啟動假程式」檢查依 D2 歸屬。
-- [ ] 4.2 後半（第 119–236 個），含 BASH_ENV／shopt／GLOBIGNORE、`probe_glob`、權限與換行檔名、安裝案例。測試要求：同 2.1；perl `alarm` 逾時與 root 下的 skip 條件照原樣。
+- [x] 4.1 前半（原輸出第 1–118 個），含假 PATH、`res`／`expect`／`hc`、SSH 設定檔案例。測試要求：同 2.1；每次執行後的「狀態未變、沒有啟動假程式」檢查依 D2 歸屬。
+- [x] 4.2 後半（第 119–236 個），含 BASH_ENV／shopt／GLOBIGNORE、`probe_glob`、權限與換行檔名、安裝案例。測試要求：同 2.1；perl `alarm` 逾時與 root 下的 skip 條件照原樣。
 
 ## 5. repo_handoff（298）
 

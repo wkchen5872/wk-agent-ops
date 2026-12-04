@@ -15,6 +15,16 @@
 | `test_repo_handoff.sh` l.766–772 | 「installed skill, agent and protocol agree on fix reports」（NRS-6.3） | 同上 |
 | `test_template_copies.sh` l.35 | review-identity 區塊內的標記註解文字 `keep identical in repo-pr, change-design-review and change-impl-review` | 只檢查註解措辭；同案例的三份位元相同比對保留 |
 
+## 各檔共通的改寫
+
+- `run()`、`res()` 的輸出去掉結尾換行，對應 `$(...)`；需要逐位元比較的地方（`trailer` 的 `diff`、`-s`）直接比較原始輸出。
+- `grep -F` 改 `in`；BRE／ERE 改 `re`，逐列寫在備註。
+- 只在失敗時印出的檢查，若在 helper（`expect`、`hc`、`ic`、`pcase`、`f01`、`mixed`、`run_qn` 等）裡，檢查的是該 helper
+  這一次執行的結果，所以放在執行它的那個方法裡；helper 以外、獨立寫在案例之間的，依 design D2 放進緊接其後的案例。
+- `repo_resolver`：`res`、`expect`、`hc`、`ic`、`pcase` 的每次執行都在同一個方法裡做原本的「repo 與設定未變（`state`）、
+  設定檔未變（`snap`）、沒有啟動假程式、30 秒內結束」檢查。perl `alarm` 照搬；被訊號結束時 Python 的負值 returncode
+  換成 shell 的 128+n，`RC != 142` 的判斷不變。`state`／`snap` 的 `find | sort`、`cksum` 改為 Python（只做前後比較）。
+
 ## 因果檢查
 
 每個新測試檔各做一次：暫時改壞受測條件，確認對應測試失敗，再還原（`git diff` 為空）。
@@ -25,6 +35,7 @@
 | `test_template_copies.py` | `change-impl-review/SKILL.md` review-identity 區塊第 2 行末尾加 ' X' | `test_002` |
 | `test_queue_next.py` | `repo-issue/scripts/queue-next`：'takeable.sort(key=lambda x: x["number"])' -> 'key=lambda x: str(x["number"])' | `test_002` |
 | `test_repo_pr_publication.py` | `repo-pr/references/create.md`：'git commit --cleanup=verbatim -m' -> 'git commit -m'（文件中的指令被實際執行，`core.commentChar A` 吃掉 `AI-Assisted-By`） | `test_002` |
+| `test_repo_resolver.py` | `shared-scripts/resolve-repo` l.271：去掉 `\|\| "$h" == *.ghe.com` | `test_115` |
 
 <!-- rows -->
 
@@ -335,242 +346,242 @@
 
 | # | 完整描述 | 方法 ID | 備註 |
 |---|---|---|---|
-| 1 | a run that starts ssh is caught |  |  |
-| 2 | a run that starts gh is caught |  |  |
-| 3 | a run that starts ls is caught |  |  |
-| 4 | a run that starts find is caught |  |  |
-| 5 | a run that starts sort is caught |  |  |
-| 6 | a run that starts cat is caught |  |  |
-| 7 | a run that starts sed is caught |  |  |
-| 8 | a run that starts awk is caught |  |  |
-| 9 | a run that starts tr is caught |  |  |
-| 10 | a run that starts dirname is caught |  |  |
-| 11 | a run that starts basename is caught |  |  |
-| 12 | a run that starts readlink is caught |  |  |
-| 13 | a run that starts stat is caught |  |  |
-| 14 | a run that starts realpath is caught |  |  |
-| 15 | resolve-repo exists and is executable |  |  |
-| 16 | https://github.com/acme/widgets.git resolves to github.com/acme/widgets |  |  |
-| 17 | git@github.com:acme/widgets.git resolves to github.com/acme/widgets |  |  |
-| 18 | ssh://git@github.com:22/acme/widgets resolves to github.com/acme/widgets |  |  |
-| 19 | ssh://git@github.com:2222/acme/widgets.git resolves to github.com/acme/widgets |  |  |
-| 20 | https://github.com/acme/widgets resolves to github.com/acme/widgets |  |  |
-| 21 | a URL rewritten by url.insteadOf resolves as rewritten |  |  |
-| 22 | a GitLab subgroup keeps every segment before the last as the owner |  |  |
-| 23 | a URL carrying a user and a token |  |  |
-| 24 | output contains neither the user nor the secret |  |  |
-| 25 | not a git repository |  |  |
-| 26 | no remote |  |  |
-| 27 | the only remote cannot be parsed |  |  |
-| 28 | two remotes that cannot be parsed are none/unparsed, not ambiguous |  |  |
-| 29 | a changed remote URL is read again on the next run |  |  |
-| 30 | HTTPS and SSH remotes for the same repository count as one |  |  |
-| 31 | fork with default 'base' on upstream |  |  |
-| 32 | fork with default 'github.com/acme/widgets' on upstream |  |  |
-| 33 | fork with default 'acme/widgets' on upstream |  |  |
-| 34 | fork with default 'acme/widgets' written on the first remote, as gh does |  |  |
-| 35 | fork without a default chooses neither origin nor upstream |  |  |
-| 36 | two defaults pointing at different repositories conflict |  |  |
-| 37 | an owner/repo default matching candidates on two hosts is not unique |  |  |
-| 38 | a default matching no candidate is ignored |  |  |
-| 39 | a default of unrecognised form is ignored |  |  |
-| 40 | one repository with an unusable default is still resolved |  |  |
-| 41 | one parsed and one unparsed remote are ambiguous |  |  |
-| 42 | --remote upstream is used as named |  |  |
-| 43 | --remote naming a missing remote does not fall back |  |  |
-| 44 | --remote naming an unparsable remote does not fall back |  |  |
-| 45 | HTTPS remote ignores an SSH configuration with Match |  |  |
-| 46 | literal alias mapped statically |  |  |
-| 47 | dotted alias mapped statically |  |  |
-| 48 | user configuration with Match |  |  |
-| 49 | user configuration with Include of a missing file |  |  |
-| 50 | user configuration with CanonicalizeHostname |  |  |
-| 51 | dotted host under a static wildcard HostName takes that HostName, not the written host |  |  |
-| 52 | wildcard entry before the literal alias, both with HostName |  |  |
-| 53 | Host * with options other than HostName |  |  |
-| 54 | only HostName entry negates this host |  |  |
-| 55 | only HostName entry negates another host |  |  |
-| 56 | core.sshCommand is set |  |  |
-| 57 | the replacement command is not printed |  |  |
-| 58 | GIT_SSH_COMMAND is set |  |  |
-| 59 | GIT_SSH_COMMAND is not printed |  |  |
-| 60 | GIT_SSH is set |  |  |
-| 61 | GIT_SSH is not printed |  |  |
-| 62 | global HostName before any Host |  |  |
-| 63 | HostName with a %h token |  |  |
-| 64 | dotless host with no mapping |  |  |
-| 65 | no SSH configuration files |  |  |
-| 66 | an existing but unreadable configuration file |  |  |
-| 67 | an unreadable file leaves a dotted SSH host unconfirmed |  |  |
-| 68 | quoted Host patterns: target unconfirmed |  |  |
-| 69 | quoted Host patterns: candidate, push and pushread unconfirmed |  |  |
-| 70 | quoted Host patterns: no comment text in any host |  |  |
-| 71 | a literal bracket in a Host pattern: target unconfirmed |  |  |
-| 72 | a literal bracket in a Host pattern: candidate, push and pushread unconfirmed |  |  |
-| 73 | a literal bracket in a Host pattern: no comment text in any host |  |  |
-| 74 | a HostName with a trailing comment: target unconfirmed |  |  |
-| 75 | a HostName with a trailing comment: candidate, push and pushread unconfirmed |  |  |
-| 76 | a HostName with a trailing comment: no comment text in any host |  |  |
-| 77 | a quoted HostName: target unconfirmed |  |  |
-| 78 | a quoted HostName: candidate, push and pushread unconfirmed |  |  |
-| 79 | a quoted HostName: no comment text in any host |  |  |
-| 80 | a Host line with a trailing comment: target unconfirmed |  |  |
-| 81 | a Host line with a trailing comment: candidate, push and pushread unconfirmed |  |  |
-| 82 | a Host line with a trailing comment: no comment text in any host |  |  |
-| 83 | a quoted directive name: target unconfirmed |  |  |
-| 84 | a quoted directive name: candidate, push and pushread unconfirmed |  |  |
-| 85 | a quoted directive name: no comment text in any host |  |  |
-| 86 | an upper-case Host pattern does not match the lower-case host, as in OpenSSH |  |  |
-| 87 | upper-case pattern: candidate, push and pushread keep github.com |  |  |
-| 88 | mixed-case scp URL: host mixed.example, as OpenSSH selects |  |  |
-| 89 | mixed-case scp URL: candidate, push and pushread name mixed.example |  |  |
-| 90 | mixed-case ssh:// URL: host mixed.example, as OpenSSH selects |  |  |
-| 91 | mixed-case ssh:// URL: candidate, push and pushread name mixed.example |  |  |
-| 92 | mixed-case URL while the lower-case alias maps to github.com: host mixed.example, as OpenSSH selects |  |  |
-| 93 | mixed-case URL while the lower-case alias maps to github.com: candidate, push and pushread name mixed.example |  |  |
-| 94 | lower-case scp URL (control): host lower.example, as OpenSSH selects |  |  |
-| 95 | lower-case scp URL (control): candidate, push and pushread name lower.example |  |  |
-| 96 | lower-case ssh:// URL (control): host lower.example, as OpenSSH selects |  |  |
-| 97 | lower-case ssh:// URL (control): candidate, push and pushread name lower.example |  |  |
-| 98 | a mixed-case host with no SSH entry is reported in lower case |  |  |
-| 99 | ssh:// URL with an encoded host: unparsed, nothing resolved |  |  |
-| 100 | ssh:// URL with an encoded host: candidate, push and pushread unparsed |  |  |
-| 101 | ssh:// URL with an encoded host: no encoded text in the output |  |  |
-| 102 | ssh:// URL with an encoded owner: unparsed, nothing resolved |  |  |
-| 103 | ssh:// URL with an encoded owner: candidate, push and pushread unparsed |  |  |
-| 104 | ssh:// URL with an encoded owner: no encoded text in the output |  |  |
-| 105 | ssh:// URL with an encoded repository: unparsed, nothing resolved |  |  |
-| 106 | ssh:// URL with an encoded repository: candidate, push and pushread unparsed |  |  |
-| 107 | ssh:// URL with an encoded repository: no encoded text in the output |  |  |
-| 108 | https URL with an encoded owner: unparsed, nothing resolved |  |  |
-| 109 | https URL with an encoded owner: candidate, push and pushread unparsed |  |  |
-| 110 | https URL with an encoded owner: no encoded text in the output |  |  |
-| 111 | plain ssh:// URL (control) still resolves |  |  |
-| 112 | encoded credentials are dropped, not judged |  |  |
-| 113 | scp form keeps its literal path, as Git passes it |  |  |
-| 114 | github.com is GitHub |  |  |
-| 115 | *.ghe.com is GitHub |  |  |
-| 116 | gitlab.com is GitLab |  |  |
-| 117 | gitlab.<domain> is GitLab |  |  |
-| 118 | another host is unknown |  |  |
-| 119 | cli is none when gh is not on PATH |  |  |
-| 120 | one url, no pushurl, no push-only rewrite: push lines |  |  |
-| 121 | one url, no pushurl, no push-only rewrite: the candidate is the fetch side |  |  |
-| 122 | status and repository are unchanged by push settings |  |  |
-| 123 | one url, no pushurl, pushInsteadOf sends pushes elsewhere: push lines |  |  |
-| 124 | one url, no pushurl, pushInsteadOf sends pushes elsewhere: the candidate is the fetch side |  |  |
-| 125 | pushInsteadOf does not change the target |  |  |
-| 126 | two urls and no pushurl push to both: push lines |  |  |
-| 127 | two urls and no pushurl push to both: the candidate is the fetch side |  |  |
-| 128 | a pushurl for another repository: push lines |  |  |
-| 129 | a pushurl for another repository: the candidate is the fetch side |  |  |
-| 130 | a pushurl is never reported as the target |  |  |
-| 131 | two pushurls: push lines |  |  |
-| 132 | two pushurls: the candidate is the fetch side |  |  |
-| 133 | pushInsteadOf does not rewrite an explicit pushurl: push lines |  |  |
-| 134 | pushInsteadOf does not rewrite an explicit pushurl: the candidate is the fetch side |  |  |
-| 135 | a push URL that cannot be parsed: push lines |  |  |
-| 136 | a push URL that cannot be parsed: the candidate is the fetch side |  |  |
-| 137 | a push destination through an unconfirmed SSH host: push lines |  |  |
-| 138 | a push destination through an unconfirmed SSH host: the candidate is the fetch side |  |  |
-| 139 | HTTPS push whose read side is rewritten to SSH with a replaced SSH command: push lines |  |  |
-| 140 | HTTPS push whose read side is rewritten to SSH with a replaced SSH command: the candidate is the fetch side |  |  |
-| 141 | reading the push destination is rewritten to another repository: push lines |  |  |
-| 142 | reading the push destination is rewritten to another repository: the candidate is the fetch side |  |  |
-| 143 | an included file maps the alias |  |  |
-| 144 | control: the same Include after a Host line |  |  |
-| 145 | a missing file under an enterable directory includes nothing |  |  |
-| 146 | a missing file under a directory that can be entered but not listed includes nothing |  |  |
-| 147 | control: a directory on the way cannot be entered |  |  |
-| 148 | two paths on one line are both read |  |  |
-| 149 | control: only the first path |  |  |
-| 150 | a relative path is read from the user configuration's directory |  |  |
-| 151 | control: a file of that name elsewhere is not read |  |  |
-| 152 | a ~/ path in the user configuration |  |  |
-| 153 | control: a ~/ path in the system configuration |  |  |
-| 154 | a global HostName after an included Host entry stays global |  |  |
-| 155 | control: the same HostName before the Include gives the same result |  |  |
-| 156 | a second Include after an included Host entry is still global |  |  |
-| 157 | control: a Host line of its own before the second Include |  |  |
-| 158 | a missing path and an existing one on one line |  |  |
-| 159 | text after a comment mark is never read as a path |  |  |
-| 160 | an Include after a Host line |  |  |
-| 161 | an Include with a trailing comment |  |  |
-| 162 | a backslash-escaped space |  |  |
-| 163 | a quoted path |  |  |
-| 164 | a %h token |  |  |
-| 165 | an environment variable |  |  |
-| 166 | a bracket pattern |  |  |
-| 167 | a brace pattern |  |  |
-| 168 | a ~user path |  |  |
-| 169 | a ~/ path in the system configuration |  |  |
-| 170 | a path naming a directory |  |  |
-| 171 | an included file that cannot be read |  |  |
-| 172 | an included file holding Match host * |  |  |
-| 173 | an included file holding CanonicalizeHostname yes |  |  |
-| 174 | an included file holding "HostName" proxy.example.com |  |  |
-| 175 | an Include after a Host line inside an included file |  |  |
-| 176 | HTTPS ignores an Include after a Host line |  |  |
-| 177 | HTTPS ignores an Include with a comment |  |  |
-| 178 | system default shape with an empty include directory |  |  |
-| 179 | system default shape with no include directory |  |  |
-| 180 | a wildcard matching a file that maps the alias |  |  |
-| 181 | control: the same wildcard after a Host line |  |  |
-| 182 | a ? wildcard |  |  |
-| 183 | two matches, one with an applicable HostName |  |  |
-| 184 | the same two matches with their names swapped |  |  |
-| 185 | two matches that both map the alias |  |  |
-| 186 | a match whose name holds a space is one file |  |  |
-| 187 | control: the same name written out is two paths |  |  |
-| 188 | a match whose name holds a line break is one file |  |  |
-| 189 | a hidden file is not matched by * |  |  |
-| 190 | control: the same file without the leading dot |  |  |
-| 191 | a wildcard in a directory component |  |  |
-| 192 | a wildcard matching a directory |  |  |
-| 193 | a match holding Match |  |  |
-| 194 | a wildcard in a directory that can be entered but not listed |  |  |
-| 195 | a wildcard in a directory that cannot be entered |  |  |
-| 196 | one of the matches cannot be read |  |  |
-| 197 | an empty wildcard match with a later mapping (default options) |  |  |
-| 198 | the same with failglob set at startup |  |  |
-| 199 | a hidden file and *.conf (default options) |  |  |
-| 200 | the same with dotglob set at startup |  |  |
-| 201 | an upper-case suffix and *.conf (default options) |  |  |
-| 202 | the same with nocaseglob set at startup |  |  |
-| 203 | an extended-glob-looking name (default options) |  |  |
-| 204 | the same with extglob set at startup |  |  |
-| 205 | a GLOBIGNORE set at startup filters no match |  |  |
-| 206 | a writable GLOBIGNORE set at startup |  |  |
-| 207 | a read-only non-empty GLOBIGNORE leaves the host unconfirmed |  |  |
-| 208 | a read-only GLOBIGNORE causes no shell error |  |  |
-| 209 | a read-only empty GLOBIGNORE filters nothing |  |  |
-| 210 | a read-only empty GLOBIGNORE causes no shell error |  |  |
-| 211 | system default shape with an empty directory under a read-only GLOBIGNORE |  |  |
-| 212 | a match that a read-only GLOBIGNORE would hide leaves the host unconfirmed |  |  |
-| 213 | a base directory with brackets and a match (default options) |  |  |
-| 214 | a base directory with brackets and a match under a read-only GLOBIGNORE |  |  |
-| 215 | a base directory with brackets and no match under a read-only GLOBIGNORE |  |  |
-| 216 | two paths on one line are split on blanks whatever IFS a startup file set |  |  |
-| 217 | expand_glob leaves the caller's state as it was (set -f; shopt -s dotglob failglob extglob nocaseglob; GLOBIGNORE="x*") |  |  |
-| 218 | expand_glob leaves the caller's state as it was (set +f; unset GLOBIGNORE) |  |  |
-| 219 | expand_glob leaves the caller's state as it was (set -f; readonly GLOBIGNORE="*.bak") |  |  |
-| 220 | Host * after a wildcard Include is matched, not expanded |  |  |
-| 221 | control: the same entry without the Include |  |  |
-| 222 | two levels, the second maps the alias |  |  |
-| 223 | control: the nested Include after its own Host line |  |  |
-| 224 | sixteen included files are all read |  |  |
-| 225 | a seventeenth level is not followed |  |  |
-| 226 | one file included once by each of two chains is not a cycle |  |  |
-| 227 | control: a file that includes its includer is a cycle |  |  |
-| 228 | a relative path in a nested file resolves against the starting directory |  |  |
-| 229 | a file that includes itself |  |  |
-| 230 | two files that include each other |  |  |
-| 231 | a nested file holding Match |  |  |
-| 232 | push, read and candidate locations are judged separately with a followed Include |  |  |
-| 233 | delivered .claude/skills/repo-issue/scripts/resolve-repo is executable and matches maintained source |  |  |
-| 234 | delivered .claude/skills/repo-pr/scripts/resolve-repo is executable and matches maintained source |  |  |
-| 235 | delivered .agents/skills/repo-issue/scripts/resolve-repo is executable and matches maintained source |  |  |
-| 236 | delivered .agents/skills/repo-pr/scripts/resolve-repo is executable and matches maintained source |  |  |
+| 1 | a run that starts ssh is caught | ResolverTests.test_001 | `RES` 換成 probe 腳本，以 `res(script=)` 執行 |
+| 2 | a run that starts gh is caught | ResolverTests.test_002 | `RES` 換成 probe 腳本，以 `res(script=)` 執行 |
+| 3 | a run that starts ls is caught | ResolverTests.test_003 | `RES` 換成 probe 腳本，以 `res(script=)` 執行 |
+| 4 | a run that starts find is caught | ResolverTests.test_004 | `RES` 換成 probe 腳本，以 `res(script=)` 執行 |
+| 5 | a run that starts sort is caught | ResolverTests.test_005 | `RES` 換成 probe 腳本，以 `res(script=)` 執行 |
+| 6 | a run that starts cat is caught | ResolverTests.test_006 | `RES` 換成 probe 腳本，以 `res(script=)` 執行 |
+| 7 | a run that starts sed is caught | ResolverTests.test_007 | `RES` 換成 probe 腳本，以 `res(script=)` 執行 |
+| 8 | a run that starts awk is caught | ResolverTests.test_008 | `RES` 換成 probe 腳本，以 `res(script=)` 執行 |
+| 9 | a run that starts tr is caught | ResolverTests.test_009 | `RES` 換成 probe 腳本，以 `res(script=)` 執行 |
+| 10 | a run that starts dirname is caught | ResolverTests.test_010 | `RES` 換成 probe 腳本，以 `res(script=)` 執行 |
+| 11 | a run that starts basename is caught | ResolverTests.test_011 | `RES` 換成 probe 腳本，以 `res(script=)` 執行 |
+| 12 | a run that starts readlink is caught | ResolverTests.test_012 | `RES` 換成 probe 腳本，以 `res(script=)` 執行 |
+| 13 | a run that starts stat is caught | ResolverTests.test_013 | `RES` 換成 probe 腳本，以 `res(script=)` 執行 |
+| 14 | a run that starts realpath is caught | ResolverTests.test_014 | `RES` 換成 probe 腳本，以 `res(script=)` 執行 |
+| 15 | resolve-repo exists and is executable | ResolverTests.test_015 |  |
+| 16 | https://github.com/acme/widgets.git resolves to github.com/acme/widgets | ResolverTests.test_016 |  |
+| 17 | git@github.com:acme/widgets.git resolves to github.com/acme/widgets | ResolverTests.test_017 |  |
+| 18 | ssh://git@github.com:22/acme/widgets resolves to github.com/acme/widgets | ResolverTests.test_018 |  |
+| 19 | ssh://git@github.com:2222/acme/widgets.git resolves to github.com/acme/widgets | ResolverTests.test_019 |  |
+| 20 | https://github.com/acme/widgets resolves to github.com/acme/widgets | ResolverTests.test_020 |  |
+| 21 | a URL rewritten by url.insteadOf resolves as rewritten | ResolverTests.test_021 |  |
+| 22 | a GitLab subgroup keeps every segment before the last as the owner | ResolverTests.test_022 |  |
+| 23 | a URL carrying a user and a token | ResolverTests.test_023 |  |
+| 24 | output contains neither the user nor the secret | ResolverTests.test_024 | `grep -qE` 改 `re.search` |
+| 25 | not a git repository | ResolverTests.test_025 |  |
+| 26 | no remote | ResolverTests.test_026 |  |
+| 27 | the only remote cannot be parsed | ResolverTests.test_027 |  |
+| 28 | two remotes that cannot be parsed are none/unparsed, not ambiguous | ResolverTests.test_028 |  |
+| 29 | a changed remote URL is read again on the next run | ResolverTests.test_029 |  |
+| 30 | HTTPS and SSH remotes for the same repository count as one | ResolverTests.test_030 |  |
+| 31 | fork with default 'base' on upstream | ResolverTests.test_031 |  |
+| 32 | fork with default 'github.com/acme/widgets' on upstream | ResolverTests.test_032 |  |
+| 33 | fork with default 'acme/widgets' on upstream | ResolverTests.test_033 |  |
+| 34 | fork with default 'acme/widgets' written on the first remote, as gh does | ResolverTests.test_034 |  |
+| 35 | fork without a default chooses neither origin nor upstream | ResolverTests.test_035 |  |
+| 36 | two defaults pointing at different repositories conflict | ResolverTests.test_036 |  |
+| 37 | an owner/repo default matching candidates on two hosts is not unique | ResolverTests.test_037 |  |
+| 38 | a default matching no candidate is ignored | ResolverTests.test_038 |  |
+| 39 | a default of unrecognised form is ignored | ResolverTests.test_039 |  |
+| 40 | one repository with an unusable default is still resolved | ResolverTests.test_040 |  |
+| 41 | one parsed and one unparsed remote are ambiguous | ResolverTests.test_041 |  |
+| 42 | --remote upstream is used as named | ResolverTests.test_042 |  |
+| 43 | --remote naming a missing remote does not fall back | ResolverTests.test_043 |  |
+| 44 | --remote naming an unparsable remote does not fall back | ResolverTests.test_044 |  |
+| 45 | HTTPS remote ignores an SSH configuration with Match | ResolverTests.test_045 |  |
+| 46 | literal alias mapped statically | ResolverTests.test_046 |  |
+| 47 | dotted alias mapped statically | ResolverTests.test_047 |  |
+| 48 | user configuration with Match | ResolverTests.test_048 |  |
+| 49 | user configuration with Include of a missing file | ResolverTests.test_049 |  |
+| 50 | user configuration with CanonicalizeHostname | ResolverTests.test_050 |  |
+| 51 | dotted host under a static wildcard HostName takes that HostName, not the written host | ResolverTests.test_051 |  |
+| 52 | wildcard entry before the literal alias, both with HostName | ResolverTests.test_052 |  |
+| 53 | Host * with options other than HostName | ResolverTests.test_053 |  |
+| 54 | only HostName entry negates this host | ResolverTests.test_054 |  |
+| 55 | only HostName entry negates another host | ResolverTests.test_055 |  |
+| 56 | core.sshCommand is set | ResolverTests.test_056 |  |
+| 57 | the replacement command is not printed | ResolverTests.test_057 |  |
+| 58 | GIT_SSH_COMMAND is set | ResolverTests.test_058 |  |
+| 59 | GIT_SSH_COMMAND is not printed | ResolverTests.test_059 |  |
+| 60 | GIT_SSH is set | ResolverTests.test_060 |  |
+| 61 | GIT_SSH is not printed | ResolverTests.test_061 |  |
+| 62 | global HostName before any Host | ResolverTests.test_062 |  |
+| 63 | HostName with a %h token | ResolverTests.test_063 |  |
+| 64 | dotless host with no mapping | ResolverTests.test_064 |  |
+| 65 | no SSH configuration files | ResolverTests.test_065 |  |
+| 66 | an existing but unreadable configuration file | ResolverTests.test_066 | 可讀時 `skipTest`（理由同原 skip 訊息） |
+| 67 | an unreadable file leaves a dotted SSH host unconfirmed | ResolverTests.test_067 | 可讀時 `skipTest`（理由同原 skip 訊息） |
+| 68 | quoted Host patterns: target unconfirmed | ResolverTests.test_068 | f01 的執行與「沒有啟動假程式」檢查（原 l.202）在本方法 |
+| 69 | quoted Host patterns: candidate, push and pushread unconfirmed | ResolverTests.test_069 | `grep -c .` 改計非空行；`grep -v ' unconfirmed$'` 改 `endswith` |
+| 70 | quoted Host patterns: no comment text in any host | ResolverTests.test_070 | `grep -qE` 改 `re.search` |
+| 71 | a literal bracket in a Host pattern: target unconfirmed | ResolverTests.test_071 | f01 的執行與「沒有啟動假程式」檢查（原 l.202）在本方法 |
+| 72 | a literal bracket in a Host pattern: candidate, push and pushread unconfirmed | ResolverTests.test_072 | `grep -c .` 改計非空行；`grep -v ' unconfirmed$'` 改 `endswith` |
+| 73 | a literal bracket in a Host pattern: no comment text in any host | ResolverTests.test_073 | `grep -qE` 改 `re.search` |
+| 74 | a HostName with a trailing comment: target unconfirmed | ResolverTests.test_074 | f01 的執行與「沒有啟動假程式」檢查（原 l.202）在本方法 |
+| 75 | a HostName with a trailing comment: candidate, push and pushread unconfirmed | ResolverTests.test_075 | `grep -c .` 改計非空行；`grep -v ' unconfirmed$'` 改 `endswith` |
+| 76 | a HostName with a trailing comment: no comment text in any host | ResolverTests.test_076 | `grep -qE` 改 `re.search` |
+| 77 | a quoted HostName: target unconfirmed | ResolverTests.test_077 | f01 的執行與「沒有啟動假程式」檢查（原 l.202）在本方法 |
+| 78 | a quoted HostName: candidate, push and pushread unconfirmed | ResolverTests.test_078 | `grep -c .` 改計非空行；`grep -v ' unconfirmed$'` 改 `endswith` |
+| 79 | a quoted HostName: no comment text in any host | ResolverTests.test_079 | `grep -qE` 改 `re.search` |
+| 80 | a Host line with a trailing comment: target unconfirmed | ResolverTests.test_080 | f01 的執行與「沒有啟動假程式」檢查（原 l.202）在本方法 |
+| 81 | a Host line with a trailing comment: candidate, push and pushread unconfirmed | ResolverTests.test_081 | `grep -c .` 改計非空行；`grep -v ' unconfirmed$'` 改 `endswith` |
+| 82 | a Host line with a trailing comment: no comment text in any host | ResolverTests.test_082 | `grep -qE` 改 `re.search` |
+| 83 | a quoted directive name: target unconfirmed | ResolverTests.test_083 | f01 的執行與「沒有啟動假程式」檢查（原 l.202）在本方法 |
+| 84 | a quoted directive name: candidate, push and pushread unconfirmed | ResolverTests.test_084 | `grep -c .` 改計非空行；`grep -v ' unconfirmed$'` 改 `endswith` |
+| 85 | a quoted directive name: no comment text in any host | ResolverTests.test_085 | `grep -qE` 改 `re.search` |
+| 86 | an upper-case Host pattern does not match the lower-case host, as in OpenSSH | ResolverTests.test_086 |  |
+| 87 | upper-case pattern: candidate, push and pushread keep github.com | ResolverTests.test_087 | BRE `grep -c 'github.com/acme/widgets'`、`grep 'gh.internal'` 改 `re.search`（`.` 仍為任意字元） |
+| 88 | mixed-case scp URL: host mixed.example, as OpenSSH selects | ResolverTests.test_088 | mixed 的執行與「沒有啟動假程式」檢查（原 l.227）在本方法 |
+| 89 | mixed-case scp URL: candidate, push and pushread name mixed.example | ResolverTests.test_089 | BRE `grep -c "$3/acme/widgets"` 改 `re.search`（`.` 仍為任意字元） |
+| 90 | mixed-case ssh:// URL: host mixed.example, as OpenSSH selects | ResolverTests.test_090 | mixed 的執行與「沒有啟動假程式」檢查（原 l.227）在本方法 |
+| 91 | mixed-case ssh:// URL: candidate, push and pushread name mixed.example | ResolverTests.test_091 | BRE `grep -c "$3/acme/widgets"` 改 `re.search`（`.` 仍為任意字元） |
+| 92 | mixed-case URL while the lower-case alias maps to github.com: host mixed.example, as OpenSSH selects | ResolverTests.test_092 | mixed 的執行與「沒有啟動假程式」檢查（原 l.227）在本方法 |
+| 93 | mixed-case URL while the lower-case alias maps to github.com: candidate, push and pushread name mixed.example | ResolverTests.test_093 | BRE `grep -c "$3/acme/widgets"` 改 `re.search`（`.` 仍為任意字元） |
+| 94 | lower-case scp URL (control): host lower.example, as OpenSSH selects | ResolverTests.test_094 | mixed 的執行與「沒有啟動假程式」檢查（原 l.227）在本方法 |
+| 95 | lower-case scp URL (control): candidate, push and pushread name lower.example | ResolverTests.test_095 | BRE `grep -c "$3/acme/widgets"` 改 `re.search`（`.` 仍為任意字元） |
+| 96 | lower-case ssh:// URL (control): host lower.example, as OpenSSH selects | ResolverTests.test_096 | mixed 的執行與「沒有啟動假程式」檢查（原 l.227）在本方法 |
+| 97 | lower-case ssh:// URL (control): candidate, push and pushread name lower.example | ResolverTests.test_097 | BRE `grep -c "$3/acme/widgets"` 改 `re.search`（`.` 仍為任意字元） |
+| 98 | a mixed-case host with no SSH entry is reported in lower case | ResolverTests.test_098 |  |
+| 99 | ssh:// URL with an encoded host: unparsed, nothing resolved | ResolverTests.test_099 |  |
+| 100 | ssh:// URL with an encoded host: candidate, push and pushread unparsed | ResolverTests.test_100 | `$(echo $lines)` 改 `" ".join(split())` |
+| 101 | ssh:// URL with an encoded host: no encoded text in the output | ResolverTests.test_101 |  |
+| 102 | ssh:// URL with an encoded owner: unparsed, nothing resolved | ResolverTests.test_102 |  |
+| 103 | ssh:// URL with an encoded owner: candidate, push and pushread unparsed | ResolverTests.test_103 | `$(echo $lines)` 改 `" ".join(split())` |
+| 104 | ssh:// URL with an encoded owner: no encoded text in the output | ResolverTests.test_104 |  |
+| 105 | ssh:// URL with an encoded repository: unparsed, nothing resolved | ResolverTests.test_105 |  |
+| 106 | ssh:// URL with an encoded repository: candidate, push and pushread unparsed | ResolverTests.test_106 | `$(echo $lines)` 改 `" ".join(split())` |
+| 107 | ssh:// URL with an encoded repository: no encoded text in the output | ResolverTests.test_107 |  |
+| 108 | https URL with an encoded owner: unparsed, nothing resolved | ResolverTests.test_108 |  |
+| 109 | https URL with an encoded owner: candidate, push and pushread unparsed | ResolverTests.test_109 | `$(echo $lines)` 改 `" ".join(split())` |
+| 110 | https URL with an encoded owner: no encoded text in the output | ResolverTests.test_110 |  |
+| 111 | plain ssh:// URL (control) still resolves | ResolverTests.test_111 |  |
+| 112 | encoded credentials are dropped, not judged | ResolverTests.test_112 | `grep -qE` 改 `re.search` |
+| 113 | scp form keeps its literal path, as Git passes it | ResolverTests.test_113 |  |
+| 114 | github.com is GitHub | ResolverTests.test_114 |  |
+| 115 | *.ghe.com is GitHub | ResolverTests.test_115 |  |
+| 116 | gitlab.com is GitLab | ResolverTests.test_116 |  |
+| 117 | gitlab.<domain> is GitLab | ResolverTests.test_117 |  |
+| 118 | another host is unknown | ResolverTests.test_118 |  |
+| 119 | cli is none when gh is not on PATH | ResolverTests.test_119 |  |
+| 120 | one url, no pushurl, no push-only rewrite: push lines | ResolverTests.test_120 | pcase 的執行與「沒有啟動假程式」檢查（原 l.276）在本方法 |
+| 121 | one url, no pushurl, no push-only rewrite: the candidate is the fetch side | ResolverTests.test_121 | `grep -qxF` 改為整行 `in` |
+| 122 | status and repository are unchanged by push settings | ResolverTests.test_122 |  |
+| 123 | one url, no pushurl, pushInsteadOf sends pushes elsewhere: push lines | ResolverTests.test_123 | pcase 的執行與「沒有啟動假程式」檢查（原 l.276）在本方法 |
+| 124 | one url, no pushurl, pushInsteadOf sends pushes elsewhere: the candidate is the fetch side | ResolverTests.test_124 | `grep -qxF` 改為整行 `in` |
+| 125 | pushInsteadOf does not change the target | ResolverTests.test_125 |  |
+| 126 | two urls and no pushurl push to both: push lines | ResolverTests.test_126 | pcase 的執行與「沒有啟動假程式」檢查（原 l.276）在本方法 |
+| 127 | two urls and no pushurl push to both: the candidate is the fetch side | ResolverTests.test_127 | `grep -qxF` 改為整行 `in` |
+| 128 | a pushurl for another repository: push lines | ResolverTests.test_128 | pcase 的執行與「沒有啟動假程式」檢查（原 l.276）在本方法 |
+| 129 | a pushurl for another repository: the candidate is the fetch side | ResolverTests.test_129 | `grep -qxF` 改為整行 `in` |
+| 130 | a pushurl is never reported as the target | ResolverTests.test_130 |  |
+| 131 | two pushurls: push lines | ResolverTests.test_131 | pcase 的執行與「沒有啟動假程式」檢查（原 l.276）在本方法 |
+| 132 | two pushurls: the candidate is the fetch side | ResolverTests.test_132 | `grep -qxF` 改為整行 `in` |
+| 133 | pushInsteadOf does not rewrite an explicit pushurl: push lines | ResolverTests.test_133 | pcase 的執行與「沒有啟動假程式」檢查（原 l.276）在本方法 |
+| 134 | pushInsteadOf does not rewrite an explicit pushurl: the candidate is the fetch side | ResolverTests.test_134 | `grep -qxF` 改為整行 `in` |
+| 135 | a push URL that cannot be parsed: push lines | ResolverTests.test_135 | pcase 的執行與「沒有啟動假程式」檢查（原 l.276）在本方法 |
+| 136 | a push URL that cannot be parsed: the candidate is the fetch side | ResolverTests.test_136 | `grep -qxF` 改為整行 `in` |
+| 137 | a push destination through an unconfirmed SSH host: push lines | ResolverTests.test_137 | pcase 的執行與「沒有啟動假程式」檢查（原 l.276）在本方法 |
+| 138 | a push destination through an unconfirmed SSH host: the candidate is the fetch side | ResolverTests.test_138 | `grep -qxF` 改為整行 `in` |
+| 139 | HTTPS push whose read side is rewritten to SSH with a replaced SSH command: push lines | ResolverTests.test_139 | pcase 的執行與「沒有啟動假程式」檢查（原 l.276）在本方法 |
+| 140 | HTTPS push whose read side is rewritten to SSH with a replaced SSH command: the candidate is the fetch side | ResolverTests.test_140 | `grep -qxF` 改為整行 `in` |
+| 141 | reading the push destination is rewritten to another repository: push lines | ResolverTests.test_141 | pcase 的執行與「沒有啟動假程式」檢查（原 l.276）在本方法 |
+| 142 | reading the push destination is rewritten to another repository: the candidate is the fetch side | ResolverTests.test_142 | `grep -qxF` 改為整行 `in` |
+| 143 | an included file maps the alias | ResolverTests.test_143 |  |
+| 144 | control: the same Include after a Host line | ResolverTests.test_144 |  |
+| 145 | a missing file under an enterable directory includes nothing | ResolverTests.test_145 |  |
+| 146 | a missing file under a directory that can be entered but not listed includes nothing | ResolverTests.test_146 | root 下 `skipTest`（理由同原 skip 訊息） |
+| 147 | control: a directory on the way cannot be entered | ResolverTests.test_147 | root 下 `skipTest`（理由同原 skip 訊息） |
+| 148 | two paths on one line are both read | ResolverTests.test_148 |  |
+| 149 | control: only the first path | ResolverTests.test_149 |  |
+| 150 | a relative path is read from the user configuration's directory | ResolverTests.test_150 |  |
+| 151 | control: a file of that name elsewhere is not read | ResolverTests.test_151 |  |
+| 152 | a ~/ path in the user configuration | ResolverTests.test_152 |  |
+| 153 | control: a ~/ path in the system configuration | ResolverTests.test_153 |  |
+| 154 | a global HostName after an included Host entry stays global | ResolverTests.test_154 |  |
+| 155 | control: the same HostName before the Include gives the same result | ResolverTests.test_155 |  |
+| 156 | a second Include after an included Host entry is still global | ResolverTests.test_156 |  |
+| 157 | control: a Host line of its own before the second Include | ResolverTests.test_157 |  |
+| 158 | a missing path and an existing one on one line | ResolverTests.test_158 |  |
+| 159 | text after a comment mark is never read as a path | ResolverTests.test_159 |  |
+| 160 | an Include after a Host line | ResolverTests.test_160 |  |
+| 161 | an Include with a trailing comment | ResolverTests.test_161 |  |
+| 162 | a backslash-escaped space | ResolverTests.test_162 |  |
+| 163 | a quoted path | ResolverTests.test_163 |  |
+| 164 | a %h token | ResolverTests.test_164 |  |
+| 165 | an environment variable | ResolverTests.test_165 |  |
+| 166 | a bracket pattern | ResolverTests.test_166 |  |
+| 167 | a brace pattern | ResolverTests.test_167 |  |
+| 168 | a ~user path | ResolverTests.test_168 |  |
+| 169 | a ~/ path in the system configuration | ResolverTests.test_169 |  |
+| 170 | a path naming a directory | ResolverTests.test_170 |  |
+| 171 | an included file that cannot be read | ResolverTests.test_171 | 可讀時 `skipTest`（理由同原 skip 訊息） |
+| 172 | an included file holding Match host * | ResolverTests.test_172 |  |
+| 173 | an included file holding CanonicalizeHostname yes | ResolverTests.test_173 |  |
+| 174 | an included file holding "HostName" proxy.example.com | ResolverTests.test_174 |  |
+| 175 | an Include after a Host line inside an included file | ResolverTests.test_175 |  |
+| 176 | HTTPS ignores an Include after a Host line | ResolverTests.test_176 |  |
+| 177 | HTTPS ignores an Include with a comment | ResolverTests.test_177 |  |
+| 178 | system default shape with an empty include directory | ResolverTests.test_178 |  |
+| 179 | system default shape with no include directory | ResolverTests.test_179 |  |
+| 180 | a wildcard matching a file that maps the alias | ResolverTests.test_180 |  |
+| 181 | control: the same wildcard after a Host line | ResolverTests.test_181 |  |
+| 182 | a ? wildcard | ResolverTests.test_182 |  |
+| 183 | two matches, one with an applicable HostName | ResolverTests.test_183 |  |
+| 184 | the same two matches with their names swapped | ResolverTests.test_184 |  |
+| 185 | two matches that both map the alias | ResolverTests.test_185 |  |
+| 186 | a match whose name holds a space is one file | ResolverTests.test_186 |  |
+| 187 | control: the same name written out is two paths | ResolverTests.test_187 |  |
+| 188 | a match whose name holds a line break is one file | ResolverTests.test_188 |  |
+| 189 | a hidden file is not matched by * | ResolverTests.test_189 |  |
+| 190 | control: the same file without the leading dot | ResolverTests.test_190 |  |
+| 191 | a wildcard in a directory component | ResolverTests.test_191 |  |
+| 192 | a wildcard matching a directory | ResolverTests.test_192 |  |
+| 193 | a match holding Match | ResolverTests.test_193 |  |
+| 194 | a wildcard in a directory that can be entered but not listed | ResolverTests.test_194 | root 下 `skipTest`（理由同原 skip 訊息） |
+| 195 | a wildcard in a directory that cannot be entered | ResolverTests.test_195 | root 下 `skipTest`（理由同原 skip 訊息） |
+| 196 | one of the matches cannot be read | ResolverTests.test_196 | root 下 `skipTest`（理由同原 skip 訊息） |
+| 197 | an empty wildcard match with a later mapping (default options) | ResolverTests.test_197 |  |
+| 198 | the same with failglob set at startup | ResolverTests.test_198 |  |
+| 199 | a hidden file and *.conf (default options) | ResolverTests.test_199 |  |
+| 200 | the same with dotglob set at startup | ResolverTests.test_200 |  |
+| 201 | an upper-case suffix and *.conf (default options) | ResolverTests.test_201 |  |
+| 202 | the same with nocaseglob set at startup | ResolverTests.test_202 |  |
+| 203 | an extended-glob-looking name (default options) | ResolverTests.test_203 |  |
+| 204 | the same with extglob set at startup | ResolverTests.test_204 |  |
+| 205 | a GLOBIGNORE set at startup filters no match | ResolverTests.test_205 |  |
+| 206 | a writable GLOBIGNORE set at startup | ResolverTests.test_206 |  |
+| 207 | a read-only non-empty GLOBIGNORE leaves the host unconfirmed | ResolverTests.test_207 |  |
+| 208 | a read-only GLOBIGNORE causes no shell error | ResolverTests.test_208 |  |
+| 209 | a read-only empty GLOBIGNORE filters nothing | ResolverTests.test_209 |  |
+| 210 | a read-only empty GLOBIGNORE causes no shell error | ResolverTests.test_210 |  |
+| 211 | system default shape with an empty directory under a read-only GLOBIGNORE | ResolverTests.test_211 |  |
+| 212 | a match that a read-only GLOBIGNORE would hide leaves the host unconfirmed | ResolverTests.test_212 |  |
+| 213 | a base directory with brackets and a match (default options) | ResolverTests.test_213 |  |
+| 214 | a base directory with brackets and a match under a read-only GLOBIGNORE | ResolverTests.test_214 |  |
+| 215 | a base directory with brackets and no match under a read-only GLOBIGNORE | ResolverTests.test_215 |  |
+| 216 | two paths on one line are split on blanks whatever IFS a startup file set | ResolverTests.test_216 |  |
+| 217 | expand_glob leaves the caller's state as it was (set -f; shopt -s dotglob failglob extglob nocaseglob; GLOBIGNORE="x*") | ResolverTests.test_217 | `sed -n '/^expand_glob() {/,/^}/p'` 改 Python 逐行擷取，仍以 bash 執行 |
+| 218 | expand_glob leaves the caller's state as it was (set +f; unset GLOBIGNORE) | ResolverTests.test_218 | `sed -n '/^expand_glob() {/,/^}/p'` 改 Python 逐行擷取，仍以 bash 執行 |
+| 219 | expand_glob leaves the caller's state as it was (set -f; readonly GLOBIGNORE="*.bak") | ResolverTests.test_219 | `sed -n '/^expand_glob() {/,/^}/p'` 改 Python 逐行擷取，仍以 bash 執行 |
+| 220 | Host * after a wildcard Include is matched, not expanded | ResolverTests.test_220 |  |
+| 221 | control: the same entry without the Include | ResolverTests.test_221 |  |
+| 222 | two levels, the second maps the alias | ResolverTests.test_222 |  |
+| 223 | control: the nested Include after its own Host line | ResolverTests.test_223 |  |
+| 224 | sixteen included files are all read | ResolverTests.test_224 |  |
+| 225 | a seventeenth level is not followed | ResolverTests.test_225 |  |
+| 226 | one file included once by each of two chains is not a cycle | ResolverTests.test_226 |  |
+| 227 | control: a file that includes its includer is a cycle | ResolverTests.test_227 |  |
+| 228 | a relative path in a nested file resolves against the starting directory | ResolverTests.test_228 |  |
+| 229 | a file that includes itself | ResolverTests.test_229 |  |
+| 230 | two files that include each other | ResolverTests.test_230 |  |
+| 231 | a nested file holding Match | ResolverTests.test_231 |  |
+| 232 | push, read and candidate locations are judged separately with a followed Include | ResolverTests.test_232 | 「沒有啟動假程式」檢查（原 l.569）在本方法 |
+| 233 | delivered .claude/skills/repo-issue/scripts/resolve-repo is executable and matches maintained source | ResolverTests.test_233 | `cmp -s` 改位元組比較；安裝在第一次使用時執行一次 |
+| 234 | delivered .claude/skills/repo-pr/scripts/resolve-repo is executable and matches maintained source | ResolverTests.test_234 | `cmp -s` 改位元組比較；安裝在第一次使用時執行一次 |
+| 235 | delivered .agents/skills/repo-issue/scripts/resolve-repo is executable and matches maintained source | ResolverTests.test_235 | `cmp -s` 改位元組比較；安裝在第一次使用時執行一次 |
+| 236 | delivered .agents/skills/repo-pr/scripts/resolve-repo is executable and matches maintained source | ResolverTests.test_236 | `cmp -s` 改位元組比較；安裝在第一次使用時執行一次 |
 
 ### `test_repo_pr_publication.sh` → `tests/repo/test_repo_pr_publication.py`（29）
 
