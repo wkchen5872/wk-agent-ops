@@ -111,7 +111,7 @@ The `review` and `finish` stages SHALL accept `worktree` as `shared` (the implem
 - **THEN** `handoff-start add-export` opens the implementer as before
 
 ### Requirement: A loop is complete when it reaches end
-A loop SHALL count as complete when its newest record is the outcome of a stage whose target for that outcome is `end`: a passing review when `review.next` is `end` and `loop.yaml` records no finish session, open or being opened, or a `finish`/`done` record. A design loop keeps its own rule (`agent-handoff-design-loop`).
+A loop SHALL count as complete when its newest record is the outcome of a stage whose target for that outcome is `end`: a passing review when `review.next` is `end` and `loop.yaml` records no finish session, or a `finish`/`done` record. A design loop keeps its own rule (`agent-handoff-design-loop`).
 
 #### Scenario: Review flow ends at the passing review
 - **WHEN** a `coding-review-flow` loop's newest record is `review`/`done`/`pass` and no finish session was opened

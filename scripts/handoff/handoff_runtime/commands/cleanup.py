@@ -127,10 +127,10 @@ def main(args: List[str]) -> int:
             raise HandoffError("the design review has not passed: the newest record is %s (status %s, verdict %s); "
                                "use --abandon to drop the loop" % (os.path.basename(rec), r.value("status"), r.value("verdict")))
         loop, record = Loop.from_kv(kvfile.load(d + "/loop.yaml")), Record.from_kv(r)
-        if not design and not route.complete(record, loop) and route.finish_running(loop) and record.role != "finish":
-            raise HandoffError("the finish session %s has not written a record yet (the newest record is %s); wait for "
-                               "its record, or use --abandon to stop it"
-                               % (loop.roles[Role.FINISH].session or "(opened, not recorded)", os.path.basename(rec)))
+        finish = loop.roles[Role.FINISH].session
+        if not design and not route.complete(record, loop) and finish and record.role != "finish":
+            raise HandoffError("the finish session %s is open and has not written a record yet (the newest record is "
+                               "%s); wait for its record, or use --abandon to stop it" % (finish, os.path.basename(rec)))
         if not design and not route.complete(record, loop):
             raise HandoffError("the loop is not finished: the newest record is %s (status %s); run handoff-finish first, "
                                "or use --abandon to drop it" % (os.path.basename(rec), r.value("status")))

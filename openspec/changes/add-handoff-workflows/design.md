@@ -87,7 +87,7 @@ stage_finish:
 
 `route.py` 新增 `complete(record, loop)`：最新交件單是審查通過、review 的 `next` 是 `end`，且 `loop.yaml` 沒有記錄收尾 Session；或是 `finish`/`done`。`commands/cleanup.py` 用它取代現在對 `finish`/`done` 的判斷。設計審查迴圈維持原本的判斷。
 
-審查通過後若已用 `handoff-finish` 開啟收尾（開啟前先寫 `finish.opening: true`，記錄 Session 後清除；開啟後無法記錄時保留標記並以非零結束），收尾還沒寫交件單，迴圈不算完成：一般清理拒絕並說明收尾 Session 仍在進行，直到收尾寫出交件單或使用 `--abandon`（codex-add-handoff-workflows-r01/F-01）。改動前 cleanup 在這個狀態本來就會拒絕，這是維持既有保護。
+審查通過後若已用 `handoff-finish` 開啟收尾、收尾還沒寫交件單（`loop.yaml` 已記錄 `finish.session`），迴圈不算完成：一般清理拒絕並說明收尾 Session 仍在進行，直到收尾寫出交件單或使用 `--abandon`（codex-add-handoff-workflows-r01/F-01）。改動前 cleanup 在這個狀態本來就會拒絕，這是維持既有保護。
 
 ### D8 `roles.yaml` 的舊設定一律拒絕
 
@@ -109,6 +109,7 @@ stage_finish:
 - [使用者升級後 `handoff-start` 因 `roles.yaml` 舊設定被拒絕] → 訊息直接寫出要刪的 key 與新位置；README 有升級步驟。這是一次性的手動修改。
 - [開發這個 Change 的迴圈本身跑在已安裝的舊 runtime 上] → 實作期間不執行 `scripts/handoff/install.sh`，測試只用 repo 內的程式與假 CLI。合併後由使用者重新安裝。
 - [設計審查迴圈的輪數上限從 `roles.yaml` 的值變成固定 3] → 寫在規格與 README。要更多輪時手動改該迴圈的 `loop.yaml`，與現在調整上限的方式相同。
+- [收尾 Session 已由宿主開啟，但沒有記錄進 `loop.yaml`] → 少見的雙重失敗，依使用者原則不加鎖或標記，遇到就停下人工處理（codex-add-handoff-workflows-r01/F-01 殘留，r04）。兩條已知路徑：開啟後寫 `finish.session` 失敗（`handoff-finish` 仍回報開啟）；宿主建立了 Session 但隨後查不到（`handoff-finish` 回報失敗）。這時 `loop.yaml` 不知道有收尾在跑，重跑 `handoff-finish`、Stop hook 重試會再開一個收尾 Session，`handoff-cleanup` 也可能移除收尾仍在用的 worktree。人工復原：發現 `handoff-finish` 或 hook 回報錯誤時，先用宿主指令查看並關閉殘留的收尾 Session（Xirp：`xirp session list`、`xirp session delete <id> --yes`；herdr 與 Herdr app 在對應的 workspace／tab 關閉），再重跑 `handoff-finish` 或執行 `handoff-cleanup`。
 - [`coding-review-flow` 的 finish 階段沒有任何 `next` 指向它] → 這是刻意的：它只由 `handoff-finish` 開啟。第一版三個階段都必須存在；「沒有 finish 的 workflow」等有實際需要再放寬。
 
 ## Migration Plan

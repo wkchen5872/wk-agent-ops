@@ -167,9 +167,6 @@ class CompleteTest(unittest.TestCase):
         self.assertFalse(complete(opened, **passed))
         self.assertTrue(complete(opened, role="finish", status="done"))
         self.assertTrue(complete(LOOP + "finish:\n  session:\n", **passed))
-        # A finish being opened, or opened but not recorded, keeps it running too (r03/F-01).
-        self.assertFalse(complete(LOOP + "finish:\n  opening: true\n", **passed))
-        self.assertTrue(complete(LOOP + "finish:\n  opening:\n", **passed))
         self.assertTrue(complete(OLD, **passed))
         self.assertFalse(complete(OLD.replace("trigger: ask", "trigger: auto"), **passed))
 

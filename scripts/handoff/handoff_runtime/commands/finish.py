@@ -204,21 +204,13 @@ def open_finish(d: str) -> int:
         wt = finish_worktree(d, p.path, impl, change, p.commit)
         if wt is None:
             return 1
-    # Mark the finish as being opened first: until its session is recorded, cleanup keeps the loop (route.finish_running).
-    if not loop_set(d, "finish.opening", "true"):
-        _err("cannot write loop.yaml in %s; the finish session was not opened" % d)
-        return 1
     newest = worktree.newest_in_loop(d)
     dv = launch.open_role(d, "finish_template", wt, head, kvfile.load(newest).value("round") if newest else "", "")
     if dv.status is not Status.CONFIRMED:
-        loop_set(d, "finish.opening", "")
         return 1
-    if not loop_set(d, "finish.session", dv.session) or (mode != "new" and not loop_set(d, "finish.worktree", wt)):
-        _err("the finish session %s was opened, but loop.yaml in %s could not record it; handoff-cleanup keeps the loop "
-             "until the finish writes its record. Let it finish, or close it yourself and run handoff-cleanup %s --abandon"
-             % (dv.session, d, kv.value("change")))
-        return 1
-    loop_set(d, "finish.opening", "")
+    loop_set(d, "finish.session", dv.session)
+    if mode != "new":
+        loop_set(d, "finish.worktree", wt)
     print(dv.session)
     return 0
 

@@ -126,21 +126,6 @@ class FinishCases(unittest.TestCase):
         plan = self.box.hclean(path, "add-export", stderr=subprocess.STDOUT)
         self.assertEqual(plan.returncode, 0, plan.stdout)
 
-    def test_finish_unrecordable_opens_nothing(self):
-        """a finish that cannot be recorded in loop.yaml is not opened, and cleanup still sees no running finish
-        (codex-add-handoff-workflows-r03/F-01)"""
-        path = self.setup_loop("readonly", "f1ro")
-        loop_dir = (path / LOOP).parent
-        loop_dir.chmod(0o555)
-        try:
-            out = self.finish(path)
-        finally:
-            loop_dir.chmod(0o755)
-        self.assertNotEqual(out.returncode, 0, out.stdout)
-        self.assertEqual(self.box.created(), "0", out.stdout)
-        self.assertIn("loop.yaml", out.stdout)
-        self.assertEqual(self.config(path, "finish.session"), "")
-
     def test_finish_02(self):
         """a template without profile sends no Codex profile"""
         agent = self.created().get("agent")

@@ -59,10 +59,6 @@ Each role template a workflow stage names SHALL define the harness (`claude`, `c
 - **WHEN** the newest record of a `coding-review-flow` loop is `review`/`done`/`pass`, no finish session was opened, and `handoff-cleanup <change-id> --yes` runs on clean worktrees
 - **THEN** cleanup archives the records, deletes the sessions and loop worktrees, and keeps the branch
 
-#### Scenario: Finish opened but not recorded
-- **WHEN** `handoff-finish` cannot write the finish session to `loop.yaml`
-- **THEN** it opens no session when the write fails before opening, or exits non-zero naming the opened session when it fails after, and `handoff-cleanup` without `--abandon` keeps the loop
-
 #### Scenario: Manual finish still running
 - **WHEN** the newest record of a `coding-review-flow` loop is `review`/`done`/`pass`, `loop.yaml` records a finish session, and `handoff-cleanup <change-id> --yes` runs without `--abandon`
 - **THEN** cleanup refuses, says the finish session has not written a record yet and names `--abandon`, and changes nothing
