@@ -275,9 +275,12 @@ class ComposeTest(Files):
         """a stage prompt in a project workflow is used as written, followed by the role's instructions"""
         roles = KV("implement:\n  harness: claude\nreview:\n  harness: claude\n  instructions: Be brief.\n"
                    "finish:\n  harness: codex\n")
-        got = self.staged(roles, FLOW.replace("    role: review\n",
-                                              '    role: review\n    prompt: "/change-impl-review {change} round {round}"\n'))
+        flow = FLOW.replace("    role: review\n", '    role: review\n    prompt: "/change-impl-review {change} round {round}"\n')
+        got = self.staged(roles, flow)
         self.assertEqual(got.value("review.prompt"), "/change-impl-review {change} round {round} Be brief.")
+        got = self.staged(KV(ROLES_TEXT.replace("review:\n  harness: codex\n", "review:\n  harness: codex\n  instructions: Be brief.\n", 1)),
+                          flow)
+        self.assertEqual(got.value("review.prompt"), "$change-impl-review {change} round {round} Be brief.")
 
     def test_design_review_instructions(self):
         """a design_review with instructions gets the built-in task followed by them"""

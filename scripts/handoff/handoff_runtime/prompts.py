@@ -89,9 +89,9 @@ def retool(old: str, new: str, kind: str, text: str) -> str:
 
 
 def compose(stage: str, stage_prompt: str, harness: str, instructions: str) -> str:
-    """A stage's first prompt (design D2, D3): the stage's own prompt as written, else its built-in one switched to the
-    role's tool; then the role's instructions, joined with one space."""
-    text = stage_prompt or retool("", harness, "prompt", STAGE_PROMPTS[stage])
+    """A stage's first prompt (design D2, D3): the stage's own prompt, else its built-in one, with its skill calls
+    switched to the role's tool; then the role's instructions, joined with one space."""
+    text = retool("", harness, "prompt", stage_prompt or STAGE_PROMPTS[stage])
     return text + " " + instructions if instructions else text
 
 

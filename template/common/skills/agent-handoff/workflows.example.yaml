@@ -16,7 +16,7 @@
 #           role's tool. Placeholders: {change} {head} {round} {report} {handoff_write} {author}
 #           {report}: for implement, the round's review; for review, the previous round's report (empty in round 1).
 #           {author}: one sentence stating the tool and template model the role was launched with.
-#           A prompt set here is used as written; write its skill call in the role's tool.
+#           A leading skill call (and /git-commit-writer inside) is switched to the role's tool, as for built-ins.
 # worktree  shared (default: the implementer's worktree) or new (a worktree of its own)
 # max_round the last round the stage may run (1 to 40); past it the hook notifies you instead of handing over
 # blocked   starter or user (default user): when this stage's record makes the loop wait for you, starter also

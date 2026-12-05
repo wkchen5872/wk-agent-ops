@@ -312,6 +312,8 @@ def main(args: List[str]) -> int:
             i += 1
             continue
         if a in ("--role", "--prompt"):
+            if i + 1 >= len(args) or not v or v.startswith("--"):
+                raise HandoffError("%s needs a value" % a + (" (a role name)" if a == "--role" else " (the task text)"))
             if a == "--role":
                 role = v
             else:
@@ -346,8 +348,6 @@ def main(args: List[str]) -> int:
     if role is not None:
         if given:
             raise HandoffError("--role cannot be combined with %s: --role opens one role without a loop" % given[0])
-        if not role:
-            raise HandoffError("--role needs a role name")
         return start_role(change, role, prompt or "")
     if not change:
         sys.stderr.write(HELP)

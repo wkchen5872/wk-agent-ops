@@ -88,7 +88,13 @@ class ComposeTest(unittest.TestCase):
             ("a Claude Code closer keeps the / call", ("finish", "", "claude", ""), "/openspec-commit {change}。", "{author}"),
             ("instructions follow the prompt after one space", ("implement", "", "claude", "Be brief."),
              "/openspec-apply-change {change}", "{author} Be brief."),
-            ("a stage prompt is used as written, whatever the tool", ("review", "/r {change}", "codex", "x"), "/r {change} x", ""),
+            ("a stage prompt's leading skill call follows the role's tool", ("review", "/r {change}", "codex", "x"),
+             "$r {change} x", ""),
+            ("a stage prompt already in the tool's syntax is kept", ("review", "$r {change}", "codex", ""), "$r {change}", ""),
+            ("a stage prompt switches to Pi", ("implement", "$a {change} 用 $git-commit-writer", "pi", ""),
+             "/skill:a {change} 用 /skill:git-commit-writer", ""),
+            ("a stage prompt without a skill call is kept", ("review", "please review {change}", "codex", "x"),
+             "please review {change} x", ""),
         ):
             with self.subTest(name):
                 got = prompts.compose(*args)

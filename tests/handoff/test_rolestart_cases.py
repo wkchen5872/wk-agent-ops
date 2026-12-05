@@ -129,6 +129,13 @@ class RoleStartCases(unittest.TestCase):
             with self.subTest(opt[0]):
                 self.refused(self.start("fix-typo", "--role", "reviewer", *opt), "--role", opt[0])
 
+    def test_prompt_without_value(self):
+        """--prompt with no value, an empty one, or a loop option after it is refused before any worktree or session"""
+        for args in (("--prompt",), ("--prompt", ""), ("--prompt", "--design")):
+            with self.subTest(args):
+                self.refused(self.start("fix/new-one", "--role", "reviewer", *args), "--prompt needs")
+                self.assertEqual(self.box.git(self.repo, "branch", "--list", "fix/new-one"), "")
+
     def test_prompt_without_role(self):
         """--prompt without --role is refused and starts no loop"""
         self.refused(self.start("add-export", "--prompt", "be quick"), "--prompt needs --role")
