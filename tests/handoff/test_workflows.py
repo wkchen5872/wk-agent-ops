@@ -8,8 +8,9 @@ import handoffcases as handoffcases
 from handoff_runtime import HandoffError, workflows
 from handoff_runtime.kvfile import KV
 
-ROLES = KV("implement:\n  harness: claude\nreview:\n  harness: codex\nfinish:\n  harness: codex\n"
-           "engineer:\n  harness: claude\n")
+ROLES_TEXT = ("implement:\n  harness: claude\nreview:\n  harness: codex\nfinish:\n  harness: codex\n"
+           "engineer:\n  harness: claude\nreviewer:\n  harness: codex\ncloser:\n  harness: codex\n")
+ROLES = KV(ROLES_TEXT)
 
 FLOW = """default: my-flow
 
@@ -58,9 +59,9 @@ class ReadTest(Files):
         review = wf.flows["coding-review-flow"]
         self.assertEqual(review.start, "implement")
         self.assertEqual([(n, s.role, s.next, s.failure, s.max_round, s.worktree) for n, s in review.stages.items()], [
-            ("implement", "implement", "review", "", "3", ""),
-            ("review", "review", "end", "implement", "", ""),
-            ("finish", "finish", "end", "", "", "")])
+            ("implement", "engineer", "review", "", "3", ""),
+            ("review", "reviewer", "end", "implement", "", ""),
+            ("finish", "closer", "end", "", "", "")])
         self.assertEqual(wf.flows["coding-auto-flow"].stages["review"].next, "finish")
         for flow in wf.flows.values():
             self.assertEqual(([s.blocked for s in flow.stages.values()], flow.end), (["starter"] * 3, "starter"))
@@ -123,7 +124,7 @@ class ValidateTest(Files):
             ("review.max_round 0", FLOW.replace("    failure: implement\n", "    failure: implement\n    max_round: 0\n"),
              ("my-flow", "review", "max_round", "0")),
             ("missing role", FLOW.replace("    role: review\n", ""), ("my-flow", "review", "role")),
-            ("role not in roles.yaml", FLOW.replace("role: implement", "role: closer"), ("my-flow", "implement", "closer")),
+            ("role not in roles.yaml", FLOW.replace("role: implement", "role: builder"), ("my-flow", "implement", "builder")),
         ]
         for name, text, phrases in cases:
             with self.subTest(name):
@@ -183,7 +184,8 @@ class ValidateTest(Files):
         wf = workflows.select(self.main, "", roles)
         path = self.main + "/scratch.yaml"
         workflows.stage_roles(roles, wf, path)
-        self.assertEqual(KV(open(path, encoding="utf-8").read()).section("implement"), {"harness": "codex", "model": "m"})
+        got = KV(open(path, encoding="utf-8").read()).section("implement")
+        self.assertEqual({k: v for k, v in got.items() if k != "prompt"}, {"harness": "codex", "model": "m"})
 
     def test_stage_name_keeps_delivery_check(self):
         """a stage name override does not hide a {delivery} left in the finish role's own name
@@ -215,10 +217,98 @@ class ValidateTest(Files):
         self.write(FLOW.replace("role: implement", "role: engineer"))
         self.assertEqual(workflows.select(self.main, "", ROLES).stages["implement"].role, "engineer")
 
+    def test_old_role_names_without_project_workflow(self):
+        """a roles file with only implement, review and finish is refused by the built-in workflows, naming engineer"""
+        old = KV("implement:\n  harness: claude\nreview:\n  harness: codex\nfinish:\n  harness: codex\n")
+        with self.assertRaises(HandoffError) as e:
+            workflows.select(self.main, "", old)
+        self.assertIn("role 'engineer' is not defined", str(e.exception))
+        self.assertIn("stage 'implement'", str(e.exception))
+
+    def test_stage_prompt_key(self):
+        """every stage accepts prompt"""
+        text = FLOW
+        for anchor in ("    max_round: 5\n", "    failure: implement\n", "    role: finish\n"):
+            text = text.replace(anchor, anchor + '    prompt: "/x {change}"\n')
+        self.write(text)
+        self.assertEqual([s.prompt for s in workflows.select(self.main, "", ROLES).stages.values()], ["/x {change}"] * 3)
+
     def test_shape_checked_without_roles(self):
         """without roles.yaml the shape is still checked, the roles are not"""
         self.write(FLOW.replace("role: implement", "role: closer"))
         self.assertEqual(workflows.select(self.main, "", None).stages["implement"].role, "closer")
+
+
+class ComposeTest(Files):
+    """stage_roles writes each stage's composed prompt: the stage prompt (or the built-in one in the role's tool), then
+    the role's instructions (add-handoff-role-start D1-D3)."""
+
+    def staged(self, roles, flow=None):
+        if flow is not None:
+            self.write(flow)
+        path = self.main + "/scratch.yaml"
+        workflows.stage_roles(roles, workflows.select(self.main, "", roles), path)
+        return KV(open(path, encoding="utf-8").read())
+
+    def test_example_files(self):
+        """the example roles file with the built-in workflow: the implementer starts with the openspec-apply-change call
+        and ends with engineer's instructions; the Codex reviewer and design reviewer start with their $ calls"""
+        example = KV((handoffcases.SKILL / "roles.example.yaml").read_text(encoding="utf-8"))
+        got = self.staged(example)
+        prompt, instructions = got.value("implement.prompt"), example.value("engineer.instructions")
+        self.assertTrue(instructions)
+        self.assertTrue(prompt.startswith("/openspec-apply-change {change}。"), prompt)
+        self.assertTrue(prompt.endswith("{author} " + instructions), prompt)
+        self.assertTrue(got.value("review.prompt").startswith("$change-impl-review {change}："), got.value("review.prompt"))
+        self.assertIn(" --role review ", got.value("review.prompt"))
+        self.assertTrue(got.value("finish.prompt").startswith("$openspec-commit {change}。"))
+        self.assertTrue(got.value("design_review.prompt").startswith("$change-design-review {change}："))
+        self.assertTrue(got.value("design_review.prompt").endswith("{author}"))
+
+    def test_without_instructions(self):
+        """a role without instructions gets the stage prompt alone"""
+        got = self.staged(ROLES)
+        self.assertTrue(got.value("implement.prompt").startswith("/openspec-apply-change {change}"))
+        self.assertTrue(got.value("implement.prompt").endswith("{author}"))
+
+    def test_stage_prompt_replaces_builtin(self):
+        """a stage prompt in a project workflow is used as written, followed by the role's instructions"""
+        roles = KV("implement:\n  harness: claude\nreview:\n  harness: claude\n  instructions: Be brief.\n"
+                   "finish:\n  harness: codex\n")
+        got = self.staged(roles, FLOW.replace("    role: review\n",
+                                              '    role: review\n    prompt: "/change-impl-review {change} round {round}"\n'))
+        self.assertEqual(got.value("review.prompt"), "/change-impl-review {change} round {round} Be brief.")
+
+    def test_design_review_instructions(self):
+        """a design_review with instructions gets the built-in task followed by them"""
+        roles = KV(ROLES_TEXT + "design_review:\n  harness: claude\n  instructions: Check the risks.\n")
+        got = self.staged(roles)
+        self.assertTrue(got.value("design_review.prompt").startswith("/change-design-review {change}："))
+        self.assertTrue(got.value("design_review.prompt").endswith("{author} Check the risks."))
+
+    def test_role_prompt_refused(self):
+        """a role that sets prompt is refused naming <role>.prompt, instructions and workflows.yaml"""
+        roles = KV(ROLES_TEXT.replace("reviewer:\n", 'reviewer:\n  prompt: "$change-impl-review {change}"\n'))
+        with self.assertRaises(HandoffError) as e:
+            self.staged(roles)
+        for part in ("reviewer.prompt", "instructions", "workflows.yaml"):
+            self.assertIn(part, str(e.exception))
+
+    def test_design_review_prompt_refused(self):
+        """a design_review that sets prompt is refused naming design_review.prompt and instructions only"""
+        roles = KV(ROLES_TEXT + 'design_review:\n  harness: codex\n  prompt: "$change-design-review {change}"\n')
+        with self.assertRaises(HandoffError) as e:
+            self.staged(roles)
+        for part in ("design_review.prompt", "instructions", "built in"):
+            self.assertIn(part, str(e.exception))
+        self.assertNotIn("workflows.yaml", str(e.exception))
+
+    def test_delivery_check_first(self):
+        """the {delivery} check runs before the prompt check, so its message is unchanged"""
+        roles = KV(ROLES_TEXT.replace("closer:\n", 'closer:\n  prompt: "$openspec-commit {delivery}"\n'))
+        with self.assertRaises(HandoffError) as e:
+            self.staged(roles)
+        self.assertIn("finish.delivery was removed", str(e.exception))
 
 
 class ExampleTest(unittest.TestCase):

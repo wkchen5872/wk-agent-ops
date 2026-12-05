@@ -21,9 +21,14 @@ PI_SETTINGS = {"defaultModel": MODEL, "defaultProvider": PROVIDER, "defaultThink
 PI_TEMPLATE = {"harness": "pi", "provider": PROVIDER, "model": MODEL, "effort": "high", "billing": "subscription"}
 
 
+# The built-in workflows' role for each stage.
+ROLE_OF = {"implement": "engineer", "review": "reviewer", "finish": "closer"}
+
+
 def role_block(section, harness, model, effort, **options):
-    lines = [f"{section}:", f"  harness: {harness}", f"  model: {model}", f"  effort: {effort}",
-             f'  name: "{harness} - {section} - {{change}}"', '  prompt: "do {change} {author}"']
+    """The roles.yaml block of the role the built-in workflows give stage section."""
+    lines = [f"{ROLE_OF[section]}:", f"  harness: {harness}", f"  model: {model}", f"  effort: {effort}",
+             f'  name: "{harness} - {section} - {{change}}"', '  instructions: "do {change} {author}"']
     return "\n".join([*lines, *(f"  {key}: {value}" for key, value in options.items())])
 
 
@@ -103,7 +108,8 @@ class PiCases(unittest.TestCase):
             m = re.search(r"^  worktree: (.*)\n?", block, flags=re.M)
             if m:
                 block = block[:m.start()] + block[m.end():]
-                self.box.stage_set(s.project, block.split(":", 1)[0], "worktree", m.group(1))
+                stage = {role: stage for stage, role in ROLE_OF.items()}[block.split(":", 1)[0]]
+                self.box.stage_set(s.project, stage, "worktree", m.group(1))
             blocks.append(block.rstrip("\n"))
         roles.write_text("\n\n".join(blocks) + "\n\n", encoding="utf-8")
         s.home = self.box.pi_home(f"p{n}", s.project)
@@ -302,7 +308,6 @@ class PiCases(unittest.TestCase):
   effort: high
   billing: subscription
   name: "pi - design-review - {{change}}"
-  prompt: "/skill:change-design-review {{change}} {{head}} {{round}} {{report}} {{handoff_write}} {{author}}"
 """
         (self.state.design_project / ".agent-handoff/roles.yaml").write_text(roles, encoding="utf-8")
 
@@ -543,10 +548,12 @@ class PiCases(unittest.TestCase):
         self.assertEqual(read(roles), before)
 
     def test_pi_033(self):
-        """a Pi override renames the session and keeps a prompt that starts with no skill call"""
+        """a Pi override renames the session and switches the built-in review prompt's skill call to Pi"""
         loop = self.loop_file(self.state.work)
-        self.assertEqual(self.values(loop, "review_template.name", "review_template.prompt"),
-                         ("pi - review - {change}", "do {change} {author}"))
+        name, prompt = self.values(loop, "review_template.name", "review_template.prompt")
+        self.assertEqual(name, "pi - review - {change}")
+        self.assertTrue(prompt.startswith("/skill:change-impl-review {change}") and prompt.endswith(" do {change} {author}"),
+                        prompt)
 
     def test_pi_034(self):
         """a Codex override replaces a Pi template without its provider and billing"""

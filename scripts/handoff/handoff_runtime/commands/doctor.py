@@ -10,7 +10,7 @@ from typing import List
 from agent_runtime import git
 
 from .. import HandoffError, change_from_arg, checks, kvfile, workflows, worktree
-from ..model import check_line, moved_settings_check
+from ..model import check_line, legacy_delivery_check, moved_settings_check
 
 HELP = """Check that this machine can run an agent handoff loop, before any session opens.
 Usage: handoff-doctor [branch]
@@ -46,10 +46,16 @@ def _check_repo(main_wt: str) -> int:
     fd, scratch = tempfile.mkstemp()
     os.close(fd)
     try:
+        kv = kvfile.load(roles)
         try:
-            workflows.stage_roles(kvfile.load(roles), wf, scratch)
+            legacy_delivery_check(kv, wf.stages["finish"].role, in_roles=True)
         except HandoffError as e:
             print("\n".join(checks.check_base(roles) + [check_line("fail", "role", "finish: %s" % e)]))
+            return 1
+        try:
+            workflows.stage_roles(kv, wf, scratch)
+        except HandoffError as e:
+            print("\n".join(checks.check_base(roles) + [check_line("fail", "role", str(e))]))
             return 1
         return checks.preflight(scratch, secs, roles)
     finally:

@@ -7,7 +7,6 @@ import sys
 import unittest
 
 from handoffcases import FAKES, Sandbox, entry, grep, read
-from handoff_runtime import kvfile
 
 CHANGE = "add-export"
 HANDOFF = Path(".agent-handoff")
@@ -179,8 +178,9 @@ class DoctorCases(unittest.TestCase):
 
     def test_doctor_12(self):
         """an unknown host fails the role check"""
-        roles = self.box.tmp / "doc-tmux.yaml"
-        roles.write_text(read(self.roles).replace("review:\n", "review:\n  host: tmux\n"), encoding="utf-8")
+        roles = self.box.tmp / "doc-tmux" / ".agent-handoff" / "roles.yaml"
+        roles.parent.mkdir(parents=True)
+        roles.write_text(read(self.roles).replace("\nreviewer:\n", "\nreviewer:\n  host: tmux\n"), encoding="utf-8")
         result = self.preflight(path=roles)
         self.assert_output(result, False, ("^fail role review.*xirp, herdr, herdr-app",))
 
@@ -192,12 +192,12 @@ class DoctorCases(unittest.TestCase):
     def test_doctor_14(self):
         """doctor fails the finish role with a legacy delivery"""
         shutil.copy(self.roles, self.box.tmp / "doctor-example.yaml")
-        self.legacy_field("finish.delivery", "pr", "finish.delivery")
+        self.legacy_field("closer.delivery", "pr", "finish.delivery")
 
     def test_doctor_15(self):
         """doctor fails the finish role with a legacy prompt"""
-        prompt = kvfile.load(str(self.roles)).value("finish.prompt")
-        self.legacy_field("finish.prompt", f"{prompt} {{delivery}}", "{delivery}")
+        shutil.copy(self.roles, self.box.tmp / "doctor-example.yaml")
+        self.legacy_field("closer.prompt", "$openspec-commit {change} {delivery}", "{delivery}")
 
     def test_doctor_16(self):
         """handoff-doctor exits non-zero on a failed check"""
@@ -385,8 +385,8 @@ class DoctorCases(unittest.TestCase):
         self.box.use_project(self.agy_project)
         self.box.fresh_state("doc-agy")
         roles = self.agy_project / ROLES
-        self.box.lset(roles, "implement.harness", "agy")
-        self.box.lset(roles, "implement.model", "gemini-4-neon-high")
+        self.box.lset(roles, "engineer.harness", "agy")
+        self.box.lset(roles, "engineer.model", "gemini-4-neon-high")
         result = self.doctor(self.agy_project)
         self.assert_output(result, False, ("^fail role implement:.*xirp.*herdr.*herdr-app",))
 
@@ -399,7 +399,7 @@ class DoctorCases(unittest.TestCase):
 
     def test_doctor_63(self):
         """doctor reports how to install the missing Antigravity Stop hook"""
-        self.box.lset(self.agy_project / ROLES, "implement.host", "herdr")
+        self.box.lset(self.agy_project / ROLES, "engineer.host", "herdr")
         result = self.doctor(self.agy_project)
         self.assert_output(result, False, ("^fail harness implement:.*hooks.json.*scripts/handoff/install.sh",))
 
@@ -451,14 +451,14 @@ class DoctorWorkflowCases(unittest.TestCase):
         path = self.project("custom")
         roles = path / ROLES
         text = read(roles)
-        for old, new in (("implement", "engineer"), ("review", "reviewer"), ("finish", "closer")):
+        for old, new in (("engineer", "implement"), ("reviewer", "review"), ("closer", "finish")):
             text = text.replace(f"\n{old}:\n", f"\n{new}:\n")
         roles.write_text(text, encoding="utf-8")
         result = self.doctor(path)
         self.assertNotEqual(result.returncode, 0, result.stdout)
-        self.assertIn("role 'implement' is not defined in roles.yaml", result.stdout)
+        self.assertIn("role 'engineer' is not defined in roles.yaml", result.stdout)
         text = self.example
-        for old, new in (("implement", "engineer"), ("review", "reviewer"), ("finish", "closer")):
+        for old, new in (("engineer", "implement"), ("reviewer", "review"), ("closer", "finish")):
             text = text.replace(f"    role: {old}\n", f"    role: {new}\n")
         (path / HANDOFF / "workflows.yaml").write_text(text, encoding="utf-8")
         result = self.doctor(path)

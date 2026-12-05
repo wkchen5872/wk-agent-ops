@@ -13,7 +13,8 @@ from typing import Dict, List, Optional, Tuple
 
 from . import HandoffError
 from .kvfile import KV
-from .model import Stage, legacy_delivery_check
+from .model import RoleTemplate, Stage, legacy_delivery_check, role_prompt_check
+from .prompts import compose
 
 # The same workflows as the agent-handoff skill's workflows.example.yaml (tests compare them).
 BUILTIN = """default: coding-review-flow
@@ -22,17 +23,17 @@ coding-review-flow:
   start: implement
   end: starter
   implement:
-    role: implement
+    role: engineer
     next: review
     max_round: 3
     blocked: starter
   review:
-    role: review
+    role: reviewer
     failure: implement
     blocked: starter
     next: end
   finish:
-    role: finish
+    role: closer
     blocked: starter
     next: end
 
@@ -40,17 +41,17 @@ coding-auto-flow:
   start: implement
   end: starter
   implement:
-    role: implement
+    role: engineer
     next: review
     max_round: 3
     blocked: starter
   review:
-    role: review
+    role: reviewer
     failure: implement
     blocked: starter
     next: finish
   finish:
-    role: finish
+    role: closer
     blocked: starter
     next: end
 """
@@ -62,10 +63,12 @@ MAX_ROUND = 40
 _TARGETS = ("starter", "user")  # who besides the user is told: a stage's blocked, a workflow's end
 # Per stage: each key it accepts and the values allowed (None: any; _ROUND: an integer from 1 to MAX_ROUND).
 _KEYS: Dict[str, Dict[str, object]] = {
-    "implement": {"role": None, "name": None, "next": ("review",), "max_round": _ROUND, "blocked": _TARGETS},
+    "implement": {"role": None, "name": None, "next": ("review",), "max_round": _ROUND, "blocked": _TARGETS,
+                  "prompt": None},
     "review": {"role": None, "name": None, "worktree": ("shared", "new"), "failure": ("implement",),
-               "next": ("finish", "end"), "max_round": _ROUND, "blocked": _TARGETS},
-    "finish": {"role": None, "name": None, "worktree": ("shared", "new"), "next": ("end",), "blocked": _TARGETS},
+               "next": ("finish", "end"), "max_round": _ROUND, "blocked": _TARGETS, "prompt": None},
+    "finish": {"role": None, "name": None, "worktree": ("shared", "new"), "next": ("end",), "blocked": _TARGETS,
+               "prompt": None},
 }
 _REQUIRED = {"implement": ("role", "next", "max_round"), "review": ("role", "failure", "next"), "finish": ("role", "next")}
 _SPACE = " \t\n\v\f\r"
@@ -169,7 +172,8 @@ def _stage(source: str, flow: str, name: str, keys: Dict[str, str]) -> Stage:
     missing = [k for k in _REQUIRED[name] if not keys.get(k)]
     if missing:
         raise HandoffError("%s: missing %s" % (where, ", ".join(missing)))
-    return Stage(**{k: keys.get(k, "") for k in ("role", "name", "next", "failure", "max_round", "worktree", "blocked")})
+    return Stage(**{k: keys.get(k, "") for k in ("role", "name", "next", "failure", "max_round", "worktree", "blocked",
+                                                  "prompt")})
 
 
 def _workflow(source: str, name: str, scalars: Dict[str, str], raw: Dict[str, Dict[str, str]]) -> Workflow:
@@ -234,20 +238,37 @@ def select(main: str, name: str, roles: Optional[KV]) -> Workflow:
     return wf
 
 
-def stage_roles(roles: KV, wf: Workflow, path: str) -> None:
+def _composed(roles: KV, sec: str, stage: str, stage_prompt: str = "") -> Dict[str, str]:
+    """The role's template with prompt set to the stage's composed prompt and instructions dropped."""
+    t = {k: v for k, v in roles.section(sec).items() if k != "instructions"}
+    r = RoleTemplate.from_kv(roles, sec)
+    t["prompt"] = compose(stage, stage_prompt, r.harness, r.instructions)
+    return t
+
+
+def stage_roles(roles: KV, wf: Optional[Workflow], path: str) -> None:
     """Write path with roles.yaml's top-level settings and one section per stage: the template of the role the stage
-    names, with the stage's worktree and name in it. design_review is kept as it is. The finish role's own template
-    is checked for the removed delivery setting first, before a stage name replaces its name."""
-    legacy_delivery_check(roles, wf.stages["finish"].role, in_roles=True)
+    names, with the stage's worktree and name and its composed prompt in it; then design_review, its prompt the
+    built-in design review task. Without a workflow (a design loop) only design_review is written. The finish role's
+    own template is checked for the removed delivery setting first, before a stage name replaces its name, then every
+    role written for a prompt of its own."""
+    stages = wf.stages if wf is not None else {}
+    if wf is not None:
+        legacy_delivery_check(roles, wf.stages["finish"].role, in_roles=True)
+    for st in stages.values():
+        role_prompt_check(roles, st.role)
+    design = bool(roles.section("design_review"))
+    if design:
+        role_prompt_check(roles, "design_review")
     lines = ['%s: "%s"' % (k, roles.value(k)) for k in roles.keys() if roles.value(k)]
-    for name, st in wf.stages.items():
-        t = dict(roles.section(st.role))
+    for name, st in stages.items():
+        t = _composed(roles, st.role, name, st.prompt)
         if st.worktree:
             t["worktree"] = st.worktree
         if st.name:
             t["name"] = st.name
         lines += [name + ":"] + ['  %s: "%s"' % kv for kv in t.items()]
-    if roles.section("design_review"):
-        lines += ["design_review:"] + ['  %s: "%s"' % kv for kv in roles.section("design_review").items()]
+    if design:
+        lines += ["design_review:"] + ['  %s: "%s"' % kv for kv in _composed(roles, "design_review", "design_review").items()]
     with open(path, "w", encoding="utf-8", errors="surrogateescape") as f:
         f.write("\n".join(lines) + "\n")

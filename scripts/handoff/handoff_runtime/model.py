@@ -63,12 +63,13 @@ class RoleTemplate:
     profile: str = ""
     provider: str = ""
     billing: str = ""
+    instructions: str = ""  # roles.yaml: the role's standing duties (a loop's recorded prompt already holds them)
 
     @classmethod
     def from_kv(cls, kv: KV, sec: str) -> RoleTemplate:
         """The section's fields; host is the section's, else the file's top-level host, else xirp."""
-        v = {k: kv.value(sec + "." + k) for k in
-             ("harness", "model", "effort", "name", "prompt", "worktree", "trigger", "profile", "provider", "billing")}
+        v = {k: kv.value(sec + "." + k) for k in ("harness", "model", "effort", "name", "prompt", "worktree", "trigger",
+                                                  "profile", "provider", "billing", "instructions")}
         return cls(host=kv.value(sec + ".host") or kv.value("host") or "xirp", **v)
 
 
@@ -103,6 +104,7 @@ class Stage:
     max_round: str = ""
     worktree: str = ""
     blocked: str = ""  # starter or user; "" is user
+    prompt: str = ""  # the task for one round; "" is the stage's built-in prompt
 
 
 @dataclass(frozen=True)
@@ -187,6 +189,19 @@ def legacy_delivery_check(kv: KV, sec: str = "finish_template", in_roles: bool =
             "finish.delivery was removed. In %s, delete the delivery key under %s, remove {delivery} from %s.name and "
             "%s.prompt, and delete any 交付方式 sentence that used it. See roles.example.yaml."
             % (source or kv.path, sections, sec, sec))
+
+
+def role_prompt_check(kv: KV, sec: str) -> None:
+    """Reject a roles.yaml role that sets prompt (add-handoff-role-start D6): its task moved to the workflow stage."""
+    if kv.get(sec + ".prompt") is None:
+        return
+    if sec == "design_review":
+        raise HandoffError("roles.yaml sets design_review.prompt, which is no longer read: the design review task is built "
+                           "in and cannot be replaced. Delete design_review.prompt; keep any standing text (scope, what "
+                           "to pay attention to) as design_review.instructions. See roles.example.yaml.")
+    raise HandoffError("roles.yaml sets %s.prompt, which is no longer read. Delete it: move the role's standing duties to "
+                       "%s.instructions, and the task for one round to the stage's prompt in .agent-handoff/workflows.yaml "
+                       "(see roles.example.yaml and workflows.example.yaml)." % (sec, sec))
 
 
 def moved_settings_check(kv: KV) -> None:

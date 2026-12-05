@@ -8,17 +8,16 @@ import sys
 import tempfile
 import unittest
 
-from handoffcases import SKILL
+import handoffcases  # noqa: F401  (puts the runtime on sys.path)
 from handoff_runtime import kvfile, prompts
 
-EXAMPLE = SKILL / "roles.example.yaml"
 AUTHOR = "（啟動資訊，以寫入當下所知的 model 為準）。GitHub 回覆與報告的結尾，依所用 skill 的 trailer 規則寫署名。"
 W = ".agents/skills/agent-handoff/scripts/handoff-write"
 
 
 class RenderTest(unittest.TestCase):
     def test_render(self):
-        review = kvfile.load(EXAMPLE).value("review.prompt")
+        review = prompts.compose("review", "", "codex", "")
         for name, args, want in (
             ("render fills every placeholder and the launch line",
              ("p {author} {change} {head} {round} {handoff_write} {report}", "add-export", "abc1234", "2", "rv/r01.md",
@@ -32,7 +31,7 @@ class RenderTest(unittest.TestCase):
              "see {change}.md"),
             ("render fills placeholders in order, so a change naming {head} gets the head", ("{change}/{head}", "x{head}", "abc", "1", "r"),
              "xabc/abc"),
-            ("render fills the example review prompt",
+            ("render fills the built-in review prompt",
              (review, "add-export", "abc1234", "3", ".agent-handoff/add-export/reviews/r02.md", "pi", "claude-opus-4-7"),
              "$change-impl-review add-export：這是交接迴圈第 3 輪的實作審查，受審版本為 commit abc1234。報告存到 "
              ".agent-handoff/add-export/reviews/；若有上一輪報告，先讀 .agent-handoff/add-export/reviews/r02.md。結束時依 "
@@ -79,6 +78,24 @@ class RetoolTest(unittest.TestCase):
                 self.assertEqual(prompts.retool(*args), want)
 
 
+class ComposeTest(unittest.TestCase):
+    def test_compose(self):
+        for name, args, start, end in (
+            ("a Codex reviewer's built-in prompt starts with $change-impl-review", ("review", "", "codex", ""),
+             "$change-impl-review {change}：", "{author}"),
+            ("a Pi implementer's built-in prompt switches both skill calls", ("implement", "", "pi", ""),
+             "/skill:openspec-apply-change {change}。", "{author}"),
+            ("a Claude Code closer keeps the / call", ("finish", "", "claude", ""), "/openspec-commit {change}。", "{author}"),
+            ("instructions follow the prompt after one space", ("implement", "", "claude", "Be brief."),
+             "/openspec-apply-change {change}", "{author} Be brief."),
+            ("a stage prompt is used as written, whatever the tool", ("review", "/r {change}", "codex", "x"), "/r {change} x", ""),
+        ):
+            with self.subTest(name):
+                got = prompts.compose(*args)
+                self.assertTrue(got.startswith(start) and got.endswith(end), got)
+        self.assertIn(" $git-commit-writer ", prompts.compose("implement", "", "codex", ""))
+
+
 class OverrideTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
@@ -93,7 +110,8 @@ class OverrideTest(unittest.TestCase):
             with self.subTest("an implement override to %s rewrites both skill calls to %s<skill> and keeps the subjects"
                               % (ov.split(":")[0], sp)):
                 f = os.path.join(self.dir, "roles.yaml")
-                shutil.copy(EXAMPLE, f)
+                with open(f, "w") as fh:
+                    fh.write('implement:\n  harness: "claude"\n  prompt: "%s"\n' % prompts.compose("implement", "", "claude", ""))
                 prompts.apply_override(f, "implement", ov)
                 op = kvfile.load(f).value("implement.prompt")
                 self.assertTrue(op.startswith(sp + "openspec-apply-change "), op)

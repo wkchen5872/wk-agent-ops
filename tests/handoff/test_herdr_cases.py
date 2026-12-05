@@ -531,7 +531,7 @@ class HerdrCases(unittest.TestCase):
         self.box.use_project(project)
         self.box.fresh_state("h17")
         roles = project / ROLES
-        roles.write_text(read(roles).replace("implement:\n", 'implement:\n  host: "xirp herdr"\n', 1), encoding="utf-8")
+        roles.write_text(read(roles).replace("engineer:\n", 'engineer:\n  host: "xirp herdr"\n', 1), encoding="utf-8")
         doctor = self.box.doctor_in(project, stderr=subprocess.STDOUT)
         result = self.start(project)
         self.assertNotEqual(doctor.returncode, 0, doctor.stdout)
@@ -790,7 +790,7 @@ class HerdrCases(unittest.TestCase):
         project = self.project("herdr-argv-empty", "h-argv-empty")
         roles = project / ROLES
         text = read(roles)
-        start = text.index("review:\n")
+        start = text.index("\nreviewer:\n")
         stop = text.index("\n\n", start)
         review = text[start:stop].replace("harness: codex", "harness: claude").replace("model: gpt-6.1-sol", "model: opus")
         review = re.sub(r'name: .*', 'name: "{report}"', review)

@@ -6,7 +6,7 @@ import re
 import unittest
 
 from handoffcases import ROOT as REPO_ROOT, SKILL
-from handoff_runtime import HandoffError, harness, kvfile
+from handoff_runtime import HandoffError, harness, kvfile, prompts
 from handoff_runtime.harness import HARNESSES, Override, parse_override
 from handoff_runtime.model import RoleTemplate
 
@@ -173,29 +173,37 @@ def between(lines, start, end):
     return out
 
 
+def staged(body):
+    """The reviewer section of the lines as a loop's review template: its built-in review prompt composed in."""
+    kv = kvfile.KV("\n".join(body) + "\n")
+    t = RoleTemplate.from_kv(kv, "reviewer")
+    prompt = prompts.compose("review", "", t.harness, t.instructions)
+    return kvfile.KV("\n".join(body).replace("reviewer:", "review:", 1) + '\n  prompt: "%s"\n' % prompt)
+
+
 class ExampleTemplateTest(unittest.TestCase):
     def test_antigravity_example_block(self):
-        """the commented Antigravity reviewer passes the template check"""
+        """the commented Antigravity reviewer, with the built-in review prompt, passes the template check"""
         block = between(example_lines(), r"^# --- Antigravity role example ---$", r"^# --- end of Antigravity role example ---$")
-        body = [line[2:] for line in block if line.startswith(("# review:", "#   "))]
-        template = harness.parse_template(kvfile.KV("\n".join(body) + "\n"), "review")
+        body = [line[2:] for line in block if line.startswith(("# reviewer:", "#   "))]
+        template = harness.parse_template(staged(body), "review")
         self.assertEqual((template.harness, template.host), ("agy", "herdr-app"))
         self.assertTrue(template.prompt.startswith("/change-impl-review {change}"))
         self.assertIn("{handoff_write}", template.prompt)
 
     def test_pi_review_example_uncommented(self):
-        """the Pi review example, uncommented with its two-space indent kept, passes the template check"""
-        body = [l[2:] for l in between(example_lines(), r"^# review:", r"^# --- end") if l.startswith("#   ")]
-        kv = kvfile.KV("review:\n" + "\n".join(body) + "\n")
+        """the Pi reviewer example, uncommented with its two-space indent kept, passes the template check"""
+        body = [l[2:] for l in between(example_lines(), r"^# reviewer:", r"^# --- end") if l.startswith("#   ")]
+        kv = staged(["reviewer:"] + body)
         harness.parse_template(kv, "review")
         self.assertTrue(kv.value("review.prompt").startswith("/skill:change-impl-review {change}"))
 
     def test_pi_example_block(self):
         """the commented Pi example in roles.example.yaml passes the template check"""
         block = between(example_lines(), r"^# --- Pi role example ---$", r"^# --- end of Pi role example ---$")
-        body = [re.sub(r"^# ?", "", l, count=1) for l in block if re.match(r"^# ?(review:|  )", l)]
+        body = [re.sub(r"^# ?", "", l, count=1) for l in block if re.match(r"^# ?(reviewer:|  )", l)]
         self.assertTrue(body)
-        harness.parse_template(kvfile.KV("\n".join(body) + "\n"), "review")
+        harness.parse_template(staged(body), "review")
 
 
 class TemplateCheckTest(unittest.TestCase):

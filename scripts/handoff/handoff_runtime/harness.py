@@ -73,6 +73,11 @@ class Harness:
     def ready(self, t: RoleTemplate, role: str, main: str) -> None:
         """Everything the agent needs before the role opens; raises HandoffError with what is missing."""
 
+    def alone_model(self, t: RoleTemplate, role: str) -> str:
+        """The --model agent-start opens the role alone with (handoff-start --role), once the checks agent-start cannot
+        make passed; raises HandoffError with the reason."""
+        return t.model
+
     def worktree_error(self, t: RoleTemplate, worktree: str, main: str) -> Optional[str]:
         """Why the agent would wait at a prompt in that worktree instead of starting; None when it starts."""
         return None
@@ -152,6 +157,11 @@ class Pi(Harness):
     def ready(self, t: RoleTemplate, role: str, main: str) -> None:
         from . import pi
         pi.ready(t, role, main)
+
+    def alone_model(self, t: RoleTemplate, role: str) -> str:
+        from . import pi
+        pi.verify(role, t.provider, t.model, t.effort, t.billing)
+        return t.provider + "/" + t.model
 
     def worktree_error(self, t: RoleTemplate, worktree: str, main: str) -> Optional[str]:
         from . import pi

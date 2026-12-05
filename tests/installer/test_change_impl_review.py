@@ -170,7 +170,7 @@ class RolePromptTests(unittest.TestCase):
         r = self.newproj("roles-renamed-%d" % line, text)
         _, out = self.inst(r)
         w = window(out, "review prompt", 2)
-        for part in [".agent-handoff/{change}/reviews/", "{report}", "roles.example.yaml"]:
+        for part in [".agent-handoff/{change}/reviews/", "{report}"]:
             self.assertIn(part, w)
         self.assertEqual(text.encode(), self.roles(r))
         self.assertNotIn("calls change-review", out)
@@ -203,14 +203,6 @@ class RolePromptTests(unittest.TestCase):
                          '之後由 $change-impl-review 審查"\nreview:\n  harness: codex\n%s\n' % self.example_prompt())
         _, out = self.inst(r)
         self.assertNotIn("review prompt", out)
-
-    def test_016(self):
-        """the missing-part warning says how to convert the example for each tool"""
-        r = self.newproj("roles-review-missing", 'review:\n  harness: claude\n  prompt: "/change-impl-review {change} commit {head}"\n')
-        _, out = self.inst(r)
-        w = window(out, "review prompt", 4)
-        for part in ["Claude Code", "/skill:", "scripts/handoff/README.md"]:
-            self.assertIn(part, w)
 
     def test_017(self):
         """an unreadable roles.yaml is reported as not checked, the install completes and the file is untouched"""
@@ -257,23 +249,3 @@ class RolePromptTests(unittest.TestCase):
         rc, out = self.inst(r)
         self.assertEqual(0, rc)
         self.assertIn("calls change-review", out)
-
-    def test_020(self):
-        """a review prompt copied from the example gives no warning"""
-        with open(ROLES_EXAMPLE, encoding="utf-8") as f:
-            prompt = next(re.sub(r"^#   ", "  ", line, count=1) for line in f.read().split("\n")
-                          if re.match(r'(#   |  )prompt: "(\$|/skill:)change-impl-review', line))
-        r = self.newproj("roles-new", "review:\n  harness: codex\n%s\n" % prompt)
-        _, out = self.inst(r)
-        self.assertNotIn("review prompt", out)
-        self.assertFalse([line for line in lines_with(out, "roles.yaml") if "change-impl-review" in line])
-
-    def test_021(self):
-        """without roles.yaml there is no warning and the example uses change-impl-review"""
-        r = self.newproj("roles-none")
-        _, out = self.inst(r)
-        self.assertFalse([line for line in lines_with(out, "roles.yaml") if "change-impl-review" in line])
-        self.assertNotIn("review prompt", out)
-        roles = (self.roles(r) or b"").decode()
-        self.assertIn("$change-impl-review", roles)
-        self.assertFalse(re.search(r"(\$|/)change-review", roles))
