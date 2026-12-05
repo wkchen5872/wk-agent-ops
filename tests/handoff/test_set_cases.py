@@ -217,7 +217,8 @@ class ReplaceImplementerCases(unittest.TestCase):
 
     # Cases that start their own loop (a custom prompt, a reviewer worktree or the herdr host) call begin themselves.
     CUSTOM = ("test_custom_prompt_gets_report", "test_report_in_review_worktree", "test_herdr_dialog_first_round",
-              "test_herdr_dialog_repair", "test_herdr_dialog_other_model")
+              "test_herdr_dialog_repair", "test_herdr_dialog_other_model",
+              "test_herdr_dialog_rerun_other_settings", "test_herdr_dialog_close_fails")
 
     def setUp(self):
         self.box = Sandbox()
@@ -436,6 +437,36 @@ class ReplaceImplementerCases(unittest.TestCase):
         self.assertNotEqual(new, pane, result.stdout)
         self.assertEqual(self.value("implement_template.model"), "gpt-6.1-sol")
         self.assertIn("gpt-6.1-sol", read(self.box.hs() / f"argv-{new}"))
+
+    def test_herdr_dialog_rerun_other_settings(self):
+        """a pane waiting at a dialog, rerun without --replace with another model or effort: refused before anything
+        changes, naming --replace (codex-handoff-set-impl-r03/F-06)"""
+        self.begin(herdr=True)
+        (self.box.hs() / "not-ready").touch()
+        self.herdr_set("implement", self.OVERRIDE, "--replace")
+        (self.box.hs() / "not-ready").unlink()
+        before, prompts = read(self.loop), self.box.herdr_prompts()
+        for override in ("codex:gpt-6.1-sol:medium", "codex:gpt-6.2-sol:medium"):
+            with self.subTest(override=override):
+                result = self.herdr_set("implement", override)
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertIn("--replace", result.stdout)
+                self.assertEqual((read(self.loop), self.box.herdr_prompts()), (before, prompts))
+
+    def test_herdr_dialog_close_fails(self):
+        """--replace on a pane waiting at a dialog that herdr will not close: loop.yaml and the pending prompt stay"""
+        self.begin(herdr=True)
+        (self.box.hs() / "not-ready").touch()
+        self.herdr_set("implement", self.OVERRIDE, "--replace")
+        (self.box.hs() / "not-ready").unlink()
+        pane = self.value("implementer.session")
+        self.box.lset(self.loop, "implementer.native_session", "native-mine")
+        (self.box.hs() / f"native-{pane}").write_text("native-other")
+        before = read(self.loop)
+        result = self.herdr_set("implement", "codex:gpt-6.1-sol:medium", "--replace")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("was not closed", result.stdout)
+        self.assertEqual((read(self.loop), self.value("implementer.pending_prompt")), (before, "true"))
 
     def test_worktree_new_refused(self):
         """--worktree new is refused for the implement stage and nothing changes"""

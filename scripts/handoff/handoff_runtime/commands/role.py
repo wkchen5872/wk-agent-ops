@@ -363,6 +363,12 @@ def _change(d: str, change: str, role: Role, override: str, new_worktree: bool, 
     # the first prompt in that same pane (codex-handoff-set-impl-r01/F-03). With --replace the pane is closed like any
     # open session, so a new model never reuses the program started for the old one (codex-handoff-set-impl-r03/F-06).
     if role is Role.IMPLEMENT and kv.value(key + ".pending_prompt") == "true" and not replace:
+        # The pane already runs the program it was started with, so a rerun must ask for those same settings.
+        o, sec = harness.parse_override(override), role.template_section
+        if o is None or any(getattr(o, k) != kv.value(sec + "." + k) for k in SNAPSHOT_KEYS):
+            raise HandoffError("the implement pane %s waits at a dialog and runs %s / %s / %s; rerun with those settings "
+                               "to send it the first prompt, or add --replace to close it and open the new role"
+                               % (old, kv.value(sec + ".harness"), kv.value(sec + ".model"), kv.value(sec + ".effort")))
         old = ""
     if old and not replace:
         raise HandoffError("the %s session is already open (%s); add --replace to delete it and use the new role in its place"
