@@ -49,7 +49,9 @@ coding-auto-flow:
 BUILTIN_SOURCE = "built-in workflows"
 STAGES = ("implement", "review", "finish")
 _ROUND = "max_round"
-# Per stage: each key it accepts and the values allowed (None: any; _ROUND: an integer from 1 to 9999).
+# A loop holds records 01 to 99 (two digits, agent-handoff-records); 40 rounds of implement and review fill 80 of them.
+MAX_ROUND = 40
+# Per stage: each key it accepts and the values allowed (None: any; _ROUND: an integer from 1 to MAX_ROUND).
 _KEYS: Dict[str, Dict[str, object]] = {
     "implement": {"role": None, "name": None, "next": ("review",), "max_round": _ROUND},
     "review": {"role": None, "name": None, "worktree": ("shared", "new"), "failure": ("implement",),
@@ -150,8 +152,8 @@ def _stage(source: str, flow: str, name: str, keys: Dict[str, str]) -> Stage:
             raise HandoffError("%s: key '%s' is not supported (allowed: %s)" % (where, k, ", ".join(allowed)))
         rule = allowed[k]
         if rule == _ROUND:
-            if not re.fullmatch(r"[1-9][0-9]{0,3}", v):
-                raise HandoffError("%s: max_round must be an integer from 1 to 9999, got '%s'" % (where, v))
+            if not re.fullmatch(r"[1-9]|[1-3][0-9]|40", v):
+                raise HandoffError("%s: max_round must be an integer from 1 to %d, got '%s'" % (where, MAX_ROUND, v))
         elif rule is not None and v not in rule:
             raise HandoffError("%s: %s must be %s, got '%s'" % (where, k, " or ".join(rule), v))
     missing = [k for k in _REQUIRED[name] if not keys.get(k)]
@@ -223,7 +225,7 @@ def stage_roles(roles: KV, wf: Workflow, path: str) -> None:
     """Write path with roles.yaml's top-level settings and one section per stage: the template of the role the stage
     names, with the stage's worktree and name in it. design_review is kept as it is. The finish role's own template
     is checked for the removed delivery setting first, before a stage name replaces its name."""
-    legacy_delivery_check(roles, wf.stages["finish"].role)
+    legacy_delivery_check(roles, wf.stages["finish"].role, in_roles=True)
     lines = ['%s: "%s"' % (k, roles.value(k)) for k in roles.keys() if roles.value(k)]
     for name, st in wf.stages.items():
         t = dict(roles.section(st.role))

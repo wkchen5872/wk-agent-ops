@@ -151,13 +151,14 @@ class Record:
                    round=kv.value("round"), report=kv.value("report"), note=kv.value("note"), agent=kv.section("agent"))
 
 
-def legacy_delivery_check(kv: KV, sec: str = "finish_template") -> None:
+def legacy_delivery_check(kv: KV, sec: str = "finish_template", in_roles: bool = False) -> None:
     """ho_legacy_delivery_check: reject the removed finish.delivery setting and {delivery} placeholder.
 
-    sec is a roles.yaml section (finish, or the role a workflow's finish stage names), or finish_template (the
-    default) for loop.yaml.
+    in_roles: kv is roles.yaml and sec the finish role (finish, or the role a workflow's finish stage names), and only
+    that section is read. Otherwise kv is loop.yaml (sec finish_template by default), or a file whose finish section is
+    the finish template.
     """
-    in_loop = sec.endswith("_template")
+    in_loop = not in_roles and sec != "finish"
     source, sections = (None, "finish or finish_template") if in_loop else ("roles.yaml", sec)
     if (kv.get(sec + ".delivery") is not None
             or (in_loop and kv.get("finish.delivery") is not None)

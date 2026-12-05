@@ -30,9 +30,11 @@
 
 ## Decisions
 
-### D1 設定檔是 `workflows.yaml`，三層，沿用 `KV` 解析
+### D1 設定檔是 `workflows.yaml`，三層，由 `workflows.py` 自己解析
 
-檔案結構是 workflow、階段、key 三層。新增 `handoff_runtime/workflows.py`：把檔案依頂層 key 切成區塊，`default: <名稱>` 是頂層值，其餘每個頂層 key 是一個 workflow；把該區塊去掉一層縮排後交給現有的 `KV`，得到 `start` 與「階段.key」。不改 `kvfile.py`。
+檔案結構是 workflow、階段、key 三層。新增 `handoff_runtime/workflows.py`：`_tree` 逐行讀檔，`default: <名稱>` 是頂層值，其餘每個頂層 key 是一個 workflow，其下是 `start` 與各階段的 key。缺冒號、同一個 key 寫兩次、縮排不在該層的行都拒絕，所以檢查看到的就是檔案的全部內容（codex-add-handoff-workflows-r01/F-02）。`roles.yaml`、`loop.yaml`、交件單仍由 `kvfile.KV` 讀；`KV` 只改一處：以最後一個點號拆出 key，讓含點號的角色區段名稱（例如 `codex.impl`）讀得到（r01/F-03）。
+
+`max_round` 限定 1 到 40：一個迴圈最多 99 份兩位數編號的交件單，40 輪實作與審查占 80 份，其餘留給 blocked 與收尾（r03/F-07）。writer 拒絕第 100 份交件單。
 
 不採用的做法：每個 workflow 一個檔（使用者要的是一個檔放多個 workflow）；擴充 `kvfile` 成三層（`roles.yaml`、`loop.yaml`、交件單都用它，改動面太大）。
 
@@ -85,7 +87,7 @@ stage_finish:
 
 `route.py` 新增 `complete(record, loop)`：最新交件單是審查通過、review 的 `next` 是 `end`，且 `loop.yaml` 沒有記錄收尾 Session；或是 `finish`/`done`。`commands/cleanup.py` 用它取代現在對 `finish`/`done` 的判斷。設計審查迴圈維持原本的判斷。
 
-審查通過後若已用 `handoff-finish` 開啟收尾、收尾還沒寫交件單，迴圈不算完成：一般清理拒絕並說明收尾 Session 仍在進行，直到收尾寫出交件單或使用 `--abandon`（codex-add-handoff-workflows-r01/F-01）。改動前 cleanup 在這個狀態本來就會拒絕，這是維持既有保護。
+審查通過後若已用 `handoff-finish` 開啟收尾（開啟前先寫 `finish.opening: true`，記錄 Session 後清除；開啟後無法記錄時保留標記並以非零結束），收尾還沒寫交件單，迴圈不算完成：一般清理拒絕並說明收尾 Session 仍在進行，直到收尾寫出交件單或使用 `--abandon`（codex-add-handoff-workflows-r01/F-01）。改動前 cleanup 在這個狀態本來就會拒絕，這是維持既有保護。
 
 ### D8 `roles.yaml` 的舊設定一律拒絕
 

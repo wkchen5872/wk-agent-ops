@@ -139,17 +139,17 @@ class ValidateTest(Files):
              ("my-flow", "review", "next")),
             ("duplicate stage", FLOW + "  review:\n    role: review\n", ("my-flow", "review")),
             ("duplicate workflow", FLOW + "\nmy-flow:\n  start: implement\n", ("my-flow",)),
-            ("max_round past 9999", FLOW.replace("max_round: 5", "max_round: 1" + "0" * 4300),
-             ("my-flow", "implement", "max_round", "9999")),
+            ("max_round past 40", FLOW.replace("max_round: 5", "max_round: 41"), ("my-flow", "implement", "max_round", "40")),
+            ("max_round 9999", FLOW.replace("max_round: 5", "max_round: 9999"), ("my-flow", "implement", "40")),
         ]
         for name, text, phrases in cases:
             with self.subTest(name):
                 self.refused(text, *phrases)
 
     def test_max_round_upper_bound(self):
-        """9999 is the largest max_round accepted"""
-        self.write(FLOW.replace("max_round: 5", "max_round: 9999"))
-        self.assertEqual(workflows.select(self.main, "", ROLES).stages["implement"].max_round, "9999")
+        """40 is the largest max_round accepted: 40 rounds fill 80 of a loop's 99 records"""
+        self.write(FLOW.replace("max_round: 5", "max_round: 40"))
+        self.assertEqual(workflows.select(self.main, "", ROLES).stages["implement"].max_round, "40")
 
     def test_dotted_role_name(self):
         """a role section whose name holds a dot is found and copied whole (codex-add-handoff-workflows-r01/F-03)"""
@@ -170,6 +170,20 @@ class ValidateTest(Files):
         with self.assertRaises(HandoffError) as e:
             workflows.stage_roles(roles, wf, self.main + "/scratch.yaml")
         self.assertIn("{delivery} from closer.name", str(e.exception))
+
+    def test_delivery_check_follows_the_selected_role(self):
+        """the delivery check reads only the role the finish stage names, whatever its name ends with
+        (codex-add-handoff-workflows-r03/F-04)"""
+        flow = FLOW.replace("    role: finish\n", "    role: closer_template\n")
+        self.write(flow)
+        clean = KV('implement:\n  harness: claude\nreview:\n  harness: codex\nfinish:\n  delivery: local\n'
+                   'closer_template:\n  name: "c - {change}"\n')
+        workflows.stage_roles(clean, workflows.select(self.main, "", clean), self.main + "/scratch.yaml")
+        dirty = KV('implement:\n  harness: claude\nreview:\n  harness: codex\n'
+                   'closer_template:\n  delivery: local\n')
+        with self.assertRaises(HandoffError) as e:
+            workflows.stage_roles(dirty, workflows.select(self.main, "", dirty), self.main + "/scratch.yaml")
+        self.assertIn("In roles.yaml, delete the delivery key under closer_template", str(e.exception))
 
     def test_custom_role(self):
         """a stage may name any section of roles.yaml"""

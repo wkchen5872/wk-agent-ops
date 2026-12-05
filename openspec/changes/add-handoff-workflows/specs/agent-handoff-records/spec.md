@@ -36,3 +36,12 @@
 #### Scenario: Design loop configuration
 - **WHEN** `handoff-start add-export --design` succeeds from a Herdr app terminal running Claude Code
 - **THEN** `loop.yaml` records `phase: design`, the terminal as the adopted implementer with host `herdr-app` and harness `claude`, the design review template, the author's checkout as the reviewer worktree, and no finish section or finish template
+
+## ADDED Requirements
+
+### Requirement: A loop holds at most 99 records
+The writer SHALL refuse a record whose two-digit sequence number would pass 99: it SHALL exit non-zero, write nothing, and name `handoff-cleanup <change-id> --abandon`, so no record is written that routing cannot read.
+
+#### Scenario: Hundredth record
+- **WHEN** the loop already holds `99-implement.yaml` and the reviewer records a handoff
+- **THEN** the writer exits non-zero, no `100-review.yaml` exists, and the message names `handoff-cleanup <change-id> --abandon`

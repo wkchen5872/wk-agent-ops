@@ -45,10 +45,9 @@ def _number(text: str) -> Optional[int]:
     if m is None:
         return None
     sign, hexa, octal, decimal = m.groups()
-    try:
-        n = int(hexa, 16) if hexa else int(octal, 8) if octal else int(decimal) if decimal else 0
-    except ValueError:  # longer than int() converts (Python 3.11+)
+    if len(hexa or octal or decimal or "") > 18:  # past any round count; int() would refuse it on Python 3.11+ only
         return None
+    n = int(hexa, 16) if hexa else int(octal, 8) if octal else int(decimal) if decimal else 0
     return -n if sign == "-" else n
 
 
@@ -119,8 +118,15 @@ def decide(base: str, record: Record, loop: Loop, facts: Facts) -> Decision:
 
 def complete(record: Record, loop: Loop) -> bool:
     """An implementation loop is complete when its newest record reaches end (agent-handoff-workflows): a passing review
-    whose review stage goes to end while no finish session is open, or a finish/done record."""
+    whose review stage goes to end while no finish session is open or being opened, or a finish/done record."""
     if (record.role, record.status) == ("finish", "done"):
         return True
     return ((record.role, record.status, record.verdict) == ("review", "done", "pass")
-            and loop.stages["review"].next == "end" and not loop.roles[Role.FINISH].session)
+            and loop.stages["review"].next == "end" and not finish_running(loop))
+
+
+def finish_running(loop: Loop) -> bool:
+    """handoff-finish recorded a finish session, or marked one as being opened (finish.opening) and could not record
+    it yet."""
+    f = loop.roles[Role.FINISH]
+    return bool(f.session) or f.keys.get("opening") == "true"

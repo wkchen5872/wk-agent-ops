@@ -167,6 +167,9 @@ class CompleteTest(unittest.TestCase):
         self.assertFalse(complete(opened, **passed))
         self.assertTrue(complete(opened, role="finish", status="done"))
         self.assertTrue(complete(LOOP + "finish:\n  session:\n", **passed))
+        # A finish being opened, or opened but not recorded, keeps it running too (r03/F-01).
+        self.assertFalse(complete(LOOP + "finish:\n  opening: true\n", **passed))
+        self.assertTrue(complete(LOOP + "finish:\n  opening:\n", **passed))
         self.assertTrue(complete(OLD, **passed))
         self.assertFalse(complete(OLD.replace("trigger: ask", "trigger: auto"), **passed))
 
@@ -185,9 +188,9 @@ class LimitTest(unittest.TestCase):
             self.assertEqual(route._number(text), want, repr(text))
 
     def test_number_too_long_for_int(self):
-        """a hand-edited max_round too long for int() stops for the user instead of raising
-        (codex-add-handoff-workflows-r01/F-02)"""
-        huge = "1" + "0" * 4400
+        """a hand-edited max_round longer than any round limit stops for the user, the same on every Python version
+        (codex-add-handoff-workflows-r01/F-02, r03/F-06)"""
+        huge = "1" + "0" * 30  # past what a round limit can be, on every Python version
         self.assertIsNone(route._number(huge))
         got = decide(rec(**CHANGES), loop=LOOP.replace("max_round: 3", "max_round: " + huge))
         self.assertEqual(got.action, "user:invalid-max-rounds")

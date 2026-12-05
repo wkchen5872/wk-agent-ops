@@ -48,7 +48,7 @@ A workflow SHALL be accepted only when `start` is `implement` and its stages are
 - **THEN** `handoff-start` exits non-zero naming the missing `finish` stage and opens nothing
 
 ### Requirement: Each stage accepts a fixed set of keys
-The `implement` stage SHALL accept `role`, `name`, `next: review`, and a required `max_round`. The `review` stage SHALL accept `role`, `name`, `worktree`, `failure: implement`, `next` as `finish` or `end`, and an optional `max_round`. The `finish` stage SHALL accept `role`, `name`, `worktree`, and `next: end`. `max_round` SHALL be an integer from 1 to 9999. Any other key or value SHALL be refused before any session opens, naming the workflow, the stage, and the key.
+The `implement` stage SHALL accept `role`, `name`, `next: review`, and a required `max_round`. The `review` stage SHALL accept `role`, `name`, `worktree`, `failure: implement`, `next` as `finish` or `end`, and an optional `max_round`. The `finish` stage SHALL accept `role`, `name`, `worktree`, and `next: end`. `max_round` SHALL be an integer from 1 to 40. Any other key or value SHALL be refused before any session opens, naming the workflow, the stage, and the key.
 
 #### Scenario: Unknown key
 - **WHEN** a stage sets `blocked: starter`
@@ -58,8 +58,8 @@ The `implement` stage SHALL accept `role`, `name`, `next: review`, and a require
 - **WHEN** the finish stage sets `max_round: 1`, or the implement stage sets `failure: review`
 - **THEN** `handoff-start` exits non-zero naming the stage and the key and opens nothing
 
-#### Scenario: Round limit is not an integer from 1 to 9999
-- **WHEN** `implement.max_round` is `ten` or `10000`, or `review.max_round` is `0`
+#### Scenario: Round limit is not an integer from 1 to 40
+- **WHEN** `implement.max_round` is `ten` or `41`, or `review.max_round` is `0`
 - **THEN** `handoff-start` exits non-zero naming the stage and the value and opens nothing
 
 #### Scenario: Doctor gives the same verdict
@@ -111,10 +111,10 @@ The `review` and `finish` stages SHALL accept `worktree` as `shared` (the implem
 - **THEN** `handoff-start add-export` opens the implementer as before
 
 ### Requirement: A loop is complete when it reaches end
-A loop SHALL count as complete when its newest record is the outcome of a stage whose target for that outcome is `end`: a passing review when `review.next` is `end` and `loop.yaml` records no finish session, or a `finish`/`done` record. A design loop keeps its own rule (`agent-handoff-design-loop`).
+A loop SHALL count as complete when its newest record is the outcome of a stage whose target for that outcome is `end`: a passing review when `review.next` is `end` and `loop.yaml` records no finish session, open or being opened, or a `finish`/`done` record. A design loop keeps its own rule (`agent-handoff-design-loop`).
 
 #### Scenario: Review flow ends at the passing review
-- **WHEN** a `coding-review-flow` loop's newest record is `review`/`done`/`pass`
+- **WHEN** a `coding-review-flow` loop's newest record is `review`/`done`/`pass` and no finish session was opened
 - **THEN** the loop is complete
 
 #### Scenario: Manual finish in progress
