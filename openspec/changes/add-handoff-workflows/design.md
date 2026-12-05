@@ -1,0 +1,117 @@
+# Design
+
+## Context
+
+動機與範圍見 `proposal.md`。這裡只記影響做法的現況：
+
+- 流程寫死在 `handoff_runtime/route.py` 的 `decide()`。它是純函式，輸入交件單、`Loop` 與事實，輸出 `Step`。
+- `Loop` 從 `loop.yaml` 讀 `max_rounds` 與 `finish.trigger`；`commands/start.py` 啟動時把 `roles.yaml` 的角色區段複製成 `loop.yaml` 的 `<階段>_template`，之後的指令只讀 `loop.yaml`。
+- 審查與收尾的 worktree 模式存在 `review_template.worktree`、`finish_template.worktree`，`commands/route.py`、`commands/finish.py`、`commands/role.py`、`harness.py` 都從這裡讀。
+- `kvfile` 只支援兩層、一個 key 一行。`loop.yaml`、`roles.yaml`、交件單都用它。
+- 開啟審查者、搬移審查 worktree、收尾接手分支、交接前檢查（`HEAD`、工作區乾淨）、Pi 檢查都以 `implement`、`review`、`finish` 三個階段為前提。
+
+使用者確認的原則：現有流程已驗證可行，行為不能變；出狀況時停下通知，不自動繼續；不為少見情況加規則。
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- 流程設定有自己的檔案與名稱，可以選、可以設專案預設。
+- 內建兩個 workflow 的行為分別等於現在的 `finish.trigger: ask` 與 `auto`。
+- `decide()` 不再讀 `finish_trigger` 與單一的 `max_rounds`，改讀迴圈記錄的階段設定。
+- 寫了引擎跑不了的 workflow，在啟動前被拒絕。
+
+**Non-Goals:**
+
+- 不做通用的階段引擎。階段仍是 `implement`、`review`、`finish`，各階段的開啟方式、worktree 規則與交接前檢查不變。
+- 不改交件單格式、`handoff-write`、通知種類、hosts。
+- 不改 `handoff-role` 的介面與設計審查迴圈的啟動方式。
+- `blocked` 的去向、starter、`--role`、`instructions` 改名都不在這次。
+
+## Decisions
+
+### D1 設定檔是 `workflows.yaml`，三層，沿用 `KV` 解析
+
+檔案結構是 workflow、階段、key 三層。新增 `handoff_runtime/workflows.py`：把檔案依頂層 key 切成區塊，`default: <名稱>` 是頂層值，其餘每個頂層 key 是一個 workflow；把該區塊去掉一層縮排後交給現有的 `KV`，得到 `start` 與「階段.key」。不改 `kvfile.py`。
+
+不採用的做法：每個 workflow 一個檔（使用者要的是一個檔放多個 workflow）；擴充 `kvfile` 成三層（`roles.yaml`、`loop.yaml`、交件單都用它，改動面太大）。
+
+### D2 沒有檔案時用隨 runtime 安裝的內建檔
+
+內建 workflow 放在 `handoff_runtime/workflows.default.yaml`，與 Skill 的 `workflows.example.yaml` 內容相同（測試比對兩份逐位元相同）。專案 installer 不建立 `.agent-handoff/workflows.yaml`。專案有檔案時整份取代內建，不合併。
+
+內建的角色名稱沿用 `implement`、`review`、`finish`，現有的 `roles.yaml` 只要刪掉搬走的設定就能用。
+
+### D3 驗證只接受引擎跑得了的形狀
+
+`workflows.py` 的驗證規則就是 `specs/agent-handoff-workflows` 的「Only the implement, review, and finish shapes are supported」。不符合就丟 `HandoffError`，訊息寫明 workflow、階段、key 與允許的值。`handoff-start` 與 `handoff-doctor` 用同一個函式。
+
+格式本身是通用的（階段、`next`、`failure`），之後放寬驗證就能支援更多形狀，不必改檔案格式。
+
+### D4 `loop.yaml` 記錄 workflow 名稱與階段設定
+
+啟動時寫入：
+
+```yaml
+workflow: coding-review-flow
+stage_implement:
+  next: review
+  max_round: 10
+stage_review:
+  next: end
+  failure: implement
+stage_finish:
+  next: end
+```
+
+階段的 `role` 用來決定複製 `roles.yaml` 的哪個區段到 `<階段>_template`；階段的 `worktree` 與 `name` 在複製時寫進該 template（覆蓋角色的 `name`）。這樣 `commands/route.py`、`finish.py`、`role.py`、`harness.py` 讀 `<階段>_template.worktree` 的程式不用改。
+
+`Loop` 新增 `stages`（階段名稱對應 `next`、`failure`、`max_round`），移除 `finish_trigger` 與 `max_rounds` 欄位。
+
+### D5 舊的 `loop.yaml` 讀成等價的階段設定
+
+`loop.yaml` 沒有 `workflow` 時，`Loop.from_kv` 依舊 key 產生階段設定：`max_rounds`（缺少時 3）是 implement 的 `max_round`；`finish.trigger: auto` 是 review 的 `next: finish`，否則 `end`；並視為有 finish 階段。這是固定的對應，不是猜測，讓升級前啟動的迴圈可以走完。
+
+設計審查迴圈（`phase: design`）的輪數上限固定為 3，寫在 `commands/design.py`，仍以 `max_rounds: 3` 存進它的 `loop.yaml`，所以走同一條讀取路徑。
+
+### D6 `decide()` 的改動限於兩處
+
+- 審查通過：`review` 的 `next` 是 `finish` 時回 `OPEN_FINISH`；是 `end` 時回 `STOP`，action 用新的 `user:pass-end`，訊息說明迴圈完成並給 `handoff-finish`（有 finish 階段時）與 `handoff-cleanup` 指令。設計審查迴圈的分支不變。
+- 輪數上限：交給 implement 前比較「交件單 round + 1」與 implement 的 `max_round`；交給 review 前比較「交件單 round」與 review 的 `max_round`。超過就 `STOP`，action 沿用 `user:round-limit`。現有的非整數處理（`user:invalid-max-rounds`、`user:invalid-round`）保留。
+
+這個比較與現在的 `round >= max_rounds` 對 implement 是同一件事，所以內建 workflow 的行為不變。
+
+### D7 「迴圈完成」是一個純函式
+
+`route.py` 新增 `complete(record, loop)`：最新交件單是審查通過且 review 的 `next` 是 `end`，或是 `finish`/`done`。`commands/cleanup.py` 用它取代現在對 `finish`/`done` 的判斷。設計審查迴圈維持原本的判斷。
+
+### D8 `roles.yaml` 的舊設定一律拒絕
+
+`model.py` 現有 `legacy_delivery_check`。在同一處新增搬走設定的檢查：頂層 `max_rounds`、任一角色區段（`design_review` 除外）的 `trigger` 或 `worktree`。訊息寫明 key 與新的位置。`handoff-start`、`handoff-doctor`、`handoff-role` 讀 `roles.yaml` 時都經過它。只檢查 `roles.yaml`，不檢查 `loop.yaml`。
+
+不採用「靜默忽略」：`trigger: auto` 被忽略會讓使用者以為會自動收尾。
+
+### D9 TDD 策略與測試邊界
+
+- 單元測試（`tests/handoff/test_*.py`，不開行程）：`workflows.py` 的解析與驗證；`Loop.from_kv` 的新舊格式；`decide()` 與 `complete()` 的每個分支。
+- 案例測試（`tests/handoff/test_*_cases.py`，以 `tests/handoff/fakes/` 的假 CLI 黑箱執行）：`handoff-start` 的 `--workflow`、預設、拒絕情況與 `loop.yaml` 內容；路由的審查通過兩種去向與輪數上限；`handoff-finish` 沒有 finish 階段；`handoff-cleanup` 在審查通過後清理；`handoff-doctor` 的 workflow 檢查。
+- 現有測試中用 `finish.trigger`、`--finish`、`roles.yaml` 的 `max_rounds` 或角色 `worktree` 建立情境的，改成用 workflow 建立同一個情境，斷言不放寬。
+- 每個 task 先寫會失敗的測試再實作。task 邊界跑 `python3 -I -B tests/handoff/test_all.py`，提交前跑 `tests/run_all.sh`。
+- 不測文件與 Skill 的文字內容。
+
+## Risks / Trade-offs
+
+- [現有測試大量以舊設定建立情境，改動面大] → 先改共用測試工具 `tests/handoff/handoffcases.py`、`loopfixture.py` 產生設定的地方，再逐區段修正。
+- [使用者升級後 `handoff-start` 因 `roles.yaml` 舊設定被拒絕] → 訊息直接寫出要刪的 key 與新位置；README 有升級步驟。這是一次性的手動修改。
+- [開發這個 Change 的迴圈本身跑在已安裝的舊 runtime 上] → 實作期間不執行 `scripts/handoff/install.sh`，測試只用 repo 內的程式與假 CLI。合併後由使用者重新安裝。
+- [設計審查迴圈的輪數上限從 `roles.yaml` 的值變成固定 3] → 寫在規格與 README。要更多輪時手動改該迴圈的 `loop.yaml`，與現在調整上限的方式相同。
+- [`coding-review-flow` 的 finish 階段沒有任何 `next` 指向它] → 這是刻意的：它只由 `handoff-finish` 開啟。專案不需要手動收尾時可以從自己的 `workflows.yaml` 刪掉。
+
+## Migration Plan
+
+1. 合併後執行 `scripts/handoff/install.sh` 與 `scripts/skills/install.sh`。
+2. 每個 repo 的 `.agent-handoff/roles.yaml` 刪除頂層 `max_rounds`、`finish` 的 `trigger`、`review` 與 `finish` 的 `worktree`。
+3. 原本用 `trigger: auto` 或 `--finish auto` 的，改用 `--workflow coding-auto-flow`，或複製 `workflows.example.yaml` 後把 `default` 改成它。
+4. 原本用 `worktree: new` 或不同輪數上限的，複製 `workflows.example.yaml` 到 `.agent-handoff/workflows.yaml` 後修改。
+
+升級前啟動的迴圈不需處理。要退回時重新安裝前一版 runtime，並還原 `roles.yaml` 的三個設定。
