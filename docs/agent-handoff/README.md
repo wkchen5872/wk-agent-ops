@@ -20,6 +20,7 @@ sources:
 - **單機範圍**：交件單與 hook 只存在於本機，預設不 `push`、不開 PR、不寫 GitHub。跨人協作請透過 GitHub PR（`repo-pr`、`change-impl-review`），詳見 [本機開發四階段流程](../workflow/local-development.md)。
 - **系統需求**：`git`、`jq`、`python3` 版本 3.9 以上（macOS Command Line Tools 的 Python 3.9.6 即可），以及所用的宿主 CLI。支援 Claude Code、Codex、Pi（`pi`）與 Antigravity CLI（`agy`）。Antigravity 角色只能用 `herdr` 或 `herdr-app` + `hc`。其他角色也可用預設的 `xirp`。
 - **流程圖稿**：[啟動流程圖（SVG）](diagrams/agent-handoff-start.svg) · [交接迴圈圖（SVG）](diagrams/agent-handoff-loop.svg) · [收尾清理圖（SVG）](diagrams/agent-handoff-cleanup.svg) · [Runtime 分層圖（SVG）](diagrams/agent-handoff-runtime.svg)
+- **規劃圖稿**（分階段實作，圖中標示已實作與後續）：[原流程與規劃的流程（SVG）](diagrams/agent-handoff-current-vs-planned.svg) · [規劃的架構（SVG）](diagrams/agent-handoff-planned-architecture.svg) · [blocked 通知對象的四種情境（SVG，尚未實作）](diagrams/agent-handoff-blocked-routing.svg)
 
 ---
 
