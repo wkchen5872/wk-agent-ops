@@ -127,8 +127,9 @@ def start_design(change: str, main: str, scratch: str, tfile: str, reviewer: str
         d = _write_loop(change, wt, roles, a, reviewer, reviewer_native)
         try:
             write.write(wt, change, "implement", "done", "HEAD")
-        except HandoffError as e:
-            print("handoff-write: %s" % e, file=sys.stderr)
+        except (HandoffError, OSError) as e:
+            # An OSError the writer did not turn into a reason of its own (reading the change directory, say).
+            print("handoff-write: %s" % (e if isinstance(e, HandoffError) else e.strerror or e), file=sys.stderr)
             raise HandoffError("handoff-write failed; nothing was started")
     except (OSError, HandoffError) as e:
         # Back to no loop at all: only what this run wrote is removed.

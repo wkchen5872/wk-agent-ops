@@ -105,6 +105,8 @@ def write(cwd: str, change: str, role: str, status: str, head: str, verdict: str
         os.link(tmp, target)  # never replaces a record that appeared meanwhile
     except FileExistsError:
         raise HandoffError("record %s appeared while writing" % target)
+    except OSError as e:
+        raise HandoffError("cannot write the record %s: %s" % (target, e.strerror or e))
     finally:
         os.remove(tmp)
     return target

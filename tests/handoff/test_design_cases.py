@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import unittest
 
-from handoffcases import FAKES, WRITE_ARG, Sandbox, grep, read
+from handoffcases import FAKES, LINK_FAULT, WRITE_ARG, Sandbox, grep, read
 from handoff_runtime import kvfile
 
 CHANGE = "add-export"
@@ -256,6 +256,16 @@ class DesignCases(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual(kvfile.load(str(self.partial / HANDOFF / "01-implement.yaml")).value("round"), "1", result.stdout)
         self.assertFalse((self.partial / HANDOFF / "02-implement.yaml").exists(), result.stdout)
+
+    def test_design_14a(self):
+        """a refused record publication names the writer's reason, starts nothing and leaves no loop file"""
+        project = self.project("design-publish", "d3p")
+        result = self.start(project, env={"PYTHONPATH": LINK_FAULT, "HANDOFF_TEST_LINK": "eacces"})
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertRegex(result.stdout, r"handoff-write: .*Permission denied")
+        self.assertIn("handoff-write failed; nothing was started", result.stdout)
+        self.assertNotIn("loop.yaml", result.stdout)
+        self.nothing_written(project, result.stdout)
 
     def test_design_15(self):
         """a reviewer that cannot open keeps the loop and 01-implement.yaml unprocessed with one attention notice"""

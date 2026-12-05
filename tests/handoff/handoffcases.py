@@ -19,6 +19,8 @@ WRITE = RUNTIME / "handoff-write"
 # How prompts and messages name the writer: the runtime entry, shell-quoted.
 WRITE_ARG = shlex.quote(str(WRITE))
 FAKES = Path(__file__).resolve().with_name("fakes")
+# PYTHONPATH entry whose sitecustomize fails the next os.link once, as HANDOFF_TEST_LINK says.
+LINK_FAULT = Path(__file__).resolve().with_name("linkfault")
 sys.path[:0] = [str(RUNTIME), str(AGENT)]
 
 from handoff_runtime import kvfile
