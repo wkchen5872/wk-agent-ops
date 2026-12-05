@@ -25,7 +25,7 @@ Workflows (`workflows.py`) accept exactly the stages `implement`, `review`, `fin
 
 The workflow shape decides the kind of loop; there is no separate `kind` key. `handoff-start` selects the workflow first, then: implement role `starter` → the design start path; otherwise the implementation start path. `starter` is checked before the roles lookup, so it never needs a `roles.yaml` section, and a section with that name is not consulted for the implement stage.
 
-A starter workflow is restricted to what the design loop does today: no `finish` stage, no `review.worktree: new`, and no `name`, `prompt`, or `blocked` on the implement stage (nobody opens the author, and a report to the author about its own record says nothing new).
+A starter workflow is restricted to what the design loop does today: no `finish` stage, no `review.worktree: new`, no `prompt` or `max_round` on the review stage (D4), and no `name`, `prompt`, or `blocked` on the implement stage (nobody opens the author, and a report to the author about its own record says nothing new).
 
 Alternative: a workflow-level `kind: design`. Rejected: two keys could then disagree, and the reserved role already says who holds the stage.
 
@@ -41,7 +41,7 @@ Alternative: derive the phase from the recorded stages. Rejected: more readers t
 
 ### D4: The review stage's built-in prompt in a starter workflow is the design review task
 
-`compose` already has a `design_review` built-in prompt. The review stage of a starter workflow uses it when the stage sets no `prompt`; a stage `prompt` replaces it as in any workflow. The messages for later rounds stay the design texts chosen by `phase`. The reviewer's template comes from the review stage's role (`design_review` in the built-in workflow); `--review` overrides it and `--reviewer-session` reuses a session, as today. The rule that the design reviewer shares the author's checkout is kept.
+`compose` already has a `design_review` built-in prompt. The review stage of a starter workflow always uses it: the stage accepts no `prompt`, so the existing rule that the design review task is built in and cannot be replaced stays true, and the later-round messages (design texts chosen by `phase`) always match the first one. The stage accepts no `max_round` either, so an author's `implement`/`done` record is always sent for review, as today (codex-workflow-r01/F-02, F-04). The reviewer's template comes from the review stage's role (`design_review` in the built-in workflow); `--review` overrides it and `--reviewer-session` reuses a session, as today. The rule that the design reviewer shares the author's checkout is kept. The environment checks at start run for that selected role with the override applied, not for a fixed `design_review` (codex-workflow-r01/F-03).
 
 ### D5: `--design` is refused with the new command, not kept as an alias
 
@@ -49,11 +49,11 @@ As `--finish` was: `handoff-start` exits non-zero saying `--design` was removed 
 
 ### D6: The author is the loop's starter
 
-Design start records the author under `starter` and `starter_template` as the implementation start records the session that ran it. The existing starter reports then apply without new rules: `end: starter` sends one message on completion, and a stage's `blocked: starter` sends one when that stage's record makes the loop wait. For this, a passing design review counts as the loop's completion for the starter report; the user's pass notice and its text stay as they are. The built-in `design-review-flow` sets `end: starter` and `blocked: starter` on review.
+Design start records the author under `starter` and `starter_template` as the implementation start records the session that ran it. The existing starter reports then apply without new rules: `end: starter` sends one message on completion, and a stage's `blocked: starter` sends one when that stage's record makes the loop wait. For this, a passing design review counts as the loop's completion for the starter report; the user's pass notice and its text stay as they are. The built-in `design-review-flow` sets `end: starter` and `blocked: starter` on review. Two existing rules are changed to allow this: the pass requirement (no session is opened and the reviewer is not messaged, but the author may be) and the routing rule that a design loop has no starter (codex-workflow-r01/F-01). A design loop started before this change records no starter and behaves as before.
 
 ### D7: `handoff-set --max-round` works on a design loop
 
-`handoff-set` keeps refusing role changes on a design loop but lets `--max-round` through to the existing code, including the resume of a loop stopped at the limit (the stopped review is routed again and the author gets the repair request).
+`handoff-set` keeps refusing role changes on a design loop but lets `implement --max-round` through to the existing code (`review --max-round` is refused: the stage has no limit), including the resume of a loop stopped at the limit (the stopped review is routed again and the author gets the repair request).
 
 ### D8: A project `workflows.yaml` must define `design-review-flow` itself
 
@@ -64,7 +64,7 @@ A project file replaces the built-in workflows entirely; this is not changed. Wh
 - A design loop started before the upgrade has no `workflow` in `loop.yaml` → it keeps the old reading (`max_rounds`, no `handoff-set --max-round`); nothing migrates it. Finish or abandon such loops, or leave them: they still route.
 - A user with a project `workflows.yaml` runs the new command and gets "unknown workflow" → the message lists the defined workflows; the documentation and the example say what to copy.
 - The author is working when the pass message arrives → hosts already queue a message to a working agent; a session at a dialog does not get it, and the user's notice is unaffected.
-- A starter workflow written for something other than design review still gets the design texts in later-round messages → documented; a stage `prompt` changes only the first message, as in implementation loops.
+- A starter workflow is always a design review: its review task cannot be changed. Another task with the starter as author needs a later change.
 
 ## Migration Plan
 

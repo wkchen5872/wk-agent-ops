@@ -69,11 +69,15 @@ A workflow SHALL be accepted only when `start` is `implement` and its stages are
 - **THEN** `handoff-start` exits non-zero naming the workflow and the missing `finish` stage, and opens nothing
 
 ### Requirement: The starter can hold the implement stage
-The implement stage SHALL accept the reserved value `role: starter`: the session that runs `handoff-start` holds the stage, and the loop is a design loop (`agent-handoff-design-loop`). Such a workflow SHALL define no `finish` stage, SHALL NOT set `review.worktree: new`, and SHALL NOT set `name`, `prompt`, or `blocked` on the implement stage. Its review stage's built-in prompt SHALL be the design review task. `role: starter` on another stage SHALL be refused.
+The implement stage SHALL accept the reserved value `role: starter`: the session that runs `handoff-start` holds the stage, and the loop is a design loop (`agent-handoff-design-loop`). Such a workflow SHALL define no `finish` stage, SHALL NOT set `review.worktree: new`, SHALL NOT set `name`, `prompt`, or `blocked` on the implement stage, and SHALL NOT set `prompt` or `max_round` on the review stage, whose task is the built-in design review. `role: starter` on another stage SHALL be refused.
 
 #### Scenario: Starter workflow with a finish stage
 - **WHEN** a workflow sets `implement.role: starter` and defines a `finish` stage
 - **THEN** `handoff-start` exits non-zero naming the workflow and the stage, and opens nothing
+
+#### Scenario: Starter workflow sets a review prompt or review limit
+- **WHEN** a workflow sets `implement.role: starter` and `review.prompt`, or `review.max_round`
+- **THEN** `handoff-start` exits non-zero naming the stage and the key, and opens nothing
 
 #### Scenario: Starter on the review stage
 - **WHEN** a workflow sets `review.role: starter`

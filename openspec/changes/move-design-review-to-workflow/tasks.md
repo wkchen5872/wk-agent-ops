@@ -1,18 +1,18 @@
 ## 1. Workflow shapes (tests/handoff: workflows section, runtime unit tests)
 
-- [ ] 1.1 Tests first: a workflow without `finish` is accepted when `review.next` is `end` and refused when it is `finish`; `implement.role: starter` is accepted without a `starter` role in `roles.yaml`; a starter workflow is refused with a `finish` stage, `review.worktree: new`, or `name`/`prompt`/`blocked` on implement; `role: starter` on review is refused; `handoff-doctor` prints the same message. Record the Red run.
+- [ ] 1.1 Tests first: a workflow without `finish` is accepted when `review.next` is `end` and refused when it is `finish`; `implement.role: starter` is accepted without a `starter` role in `roles.yaml`; a starter workflow is refused with a `finish` stage, `review.worktree: new`, `name`/`prompt`/`blocked` on implement, or `prompt`/`max_round` on review; `role: starter` on review is refused; `handoff-doctor` prints the same message. Record the Red run.
 - [ ] 1.2 `workflows.py`: optional finish, the starter rules, and the built-in `design-review-flow`; `workflows.example.yaml` in `template/common/skills/agent-handoff/` kept equal to the built-in text.
 - [ ] 1.3 `handoff-finish` and `handoff-set <branch> finish` refuse a loop whose workflow has no finish stage (test first).
 
 ## 2. Starting a design loop from a workflow (tests/handoff: design and start sections)
 
-- [ ] 2.1 Tests first: move the existing `--design` cases to `--workflow design-review-flow`; add `--design` refused with the new command named; a project workflow with `role: starter`, `max_round: 5`, and another review role starts a design loop from that role; a project file without `design-review-flow` gives the unknown-workflow message; `--impl` and `--worktree` are refused with a starter workflow. Record the Red run.
+- [ ] 2.1 Tests first: move the existing `--design` cases to `--workflow design-review-flow`; add `--design` refused with the new command named; a project workflow with `role: starter`, `max_round: 5`, and another review role starts a design loop from that role, also when `roles.yaml` has no `design_review`, and the start checks run for that role (a failing one refuses before anything is written); a project file without `design-review-flow` gives the unknown-workflow message; `--impl` and `--worktree` are refused with a starter workflow. Record the Red run.
 - [ ] 2.2 `commands/start.py`: remove `--design`, select the workflow first, and dispatch on the implement role. `commands/design.py`: write `workflow`, the stage keys, `workflow_end`, and the starter into `loop.yaml` with `phase: design`; no `max_rounds`; reviewer template from the review stage's role with the built-in design review prompt.
 - [ ] 2.3 `--role` no longer lists `--design` among the options it refuses (role-start cases).
 
 ## 3. Round limit and messages to the author (tests/handoff: design and set sections)
 
-- [ ] 3.1 Tests first: the limit of a design loop comes from the workflow, and the limit notice names `handoff-set`; `handoff-set <change> implement --max-round 5` on a design loop stopped at 3 writes the limit and sends the author the repair request once; a role change on a design loop is still refused; a pass sends the author one message with `end: starter` and none without; a review stopped at the limit sends the author one message with `blocked: starter`. Record the Red run.
+- [ ] 3.1 Tests first: the limit of a design loop comes from the workflow, and the limit notice names `handoff-set`; `handoff-set <change> implement --max-round 5` on a design loop stopped at 3 writes the limit and sends the author the repair request once; a role change and `review --max-round` on a design loop are refused; a pass sends the author one message with `end: starter` and none without `end`; a review stopped at the limit sends the author one message with `blocked: starter` and none with `blocked: user`; routing the same record again sends no second message; a design loop without a recorded starter notifies only the user. Record the Red run.
 - [ ] 3.2 `commands/role.py`: let `--max-round` through for a design loop. Routing: starter reports for a design loop (a pass counts as completion for the report); remove `DESIGN_MAX_ROUNDS`.
 - [ ] 3.3 `python3 -I -B tests/handoff/test_all.py` and `bash tests/test_python_lint.sh`.
 

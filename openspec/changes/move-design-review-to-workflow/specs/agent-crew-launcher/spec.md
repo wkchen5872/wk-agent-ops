@@ -148,7 +148,7 @@ In an implementation loop, `handoff-set <change-id> <review|finish> <override>` 
 ## ADDED Requirements
 
 ### Requirement: A design loop's round limit can be changed
-On a design loop, `handoff-set <branch> <implement|review> --max-round <n>` SHALL behave as on an implementation loop: it writes the stage's limit in `loop.yaml` and, when the loop was stopped at that limit and the new limit allows another round, routes the stopped review again so the author is asked to continue.
+On a design loop, `handoff-set <branch> implement --max-round <n>` SHALL behave as on an implementation loop, and `review --max-round` SHALL be refused because a design loop's review stage has no limit: it writes the implement stage's limit in `loop.yaml` and, when the loop was stopped at that limit and the new limit allows another round, routes the stopped review again so the author is asked to continue.
 
 #### Scenario: Design loop stopped at its limit
 - **WHEN** the third review of a design loop with implement limit 3 returned `changes-required`, the limit notice was sent, and `handoff-set add-export implement --max-round 5` runs

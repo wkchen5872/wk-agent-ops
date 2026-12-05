@@ -70,6 +70,32 @@ In a loop with `phase: design`, the hook SHALL apply the same record checks, blo
 - **WHEN** with `max_round: 3` the records are implement r1, review r1 `changes-required`, implement r2, review r2 `changes-required`, implement r3 `blocked`, and after the user decides the author writes implement r4 `done`
 - **THEN** the reviewer is asked for a third review naming round 4, and a `changes-required` result of it stops for the user
 
+### Requirement: A design pass stops for the user
+On a `review`/`done`/`pass` record in a design loop, the hook SHALL notify the user that the design review passed for the reviewed commit and that implementation needs the user's instruction, and MUST NOT open any session or message the reviewer. The notice SHALL give the commands that fit the loop: `handoff-cleanup <change-id> --yes`, then `handoff-start <change-id> --worktree here` from the author's checkout, which still holds `feature/<change-id>`.
+
+#### Scenario: Pass
+- **WHEN** a design review passes
+- **THEN** the user receives one notice naming the commit, saying implementation needs their instruction, and giving the cleanup and `--worktree here` start commands, and no session is opened
+
+### Requirement: Design start verifies the planning version
+Before writing anything, design start SHALL check that the current checkout is on `feature/<change-id>`, is clean, has the Change committed at `HEAD`, and that no loop for the Change exists in any worktree, and SHALL run the environment checks for the reviewer it will open: the review stage's role with any `--review` override applied. On failure it SHALL report the cause and change nothing.
+
+#### Scenario: Planning artifacts not committed
+- **WHEN** the Change directory has uncommitted edits
+- **THEN** start refuses and asks the author to commit the artifacts first
+
+#### Scenario: Wrong branch
+- **WHEN** the current checkout is on `main`
+- **THEN** start refuses and names the expected branch `feature/<change-id>`
+
+#### Scenario: Review role other than design_review
+- **WHEN** a project workflow's review stage names `architect`, `roles.yaml` has `architect` and no `design_review`, and design start runs
+- **THEN** the checks run for `architect` and the loop starts
+
+#### Scenario: Selected reviewer fails its checks
+- **WHEN** the review stage's role names a tool that is not installed
+- **THEN** design start refuses naming that role, writes no file, and opens no session
+
 ## REMOVED Requirements
 
 ### Requirement: A design loop has a fixed round limit
