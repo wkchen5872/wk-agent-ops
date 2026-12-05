@@ -101,7 +101,7 @@ bash /path/to/wk-agent-ops/scripts/skills/install.sh python node
 | Tool | 簡易描述 | 說明文件 |
 |---|---|---|
 | `opsx-branch` | 建立或切換 `feature/<change-id>` 分支，並在分支已被其他 Worktree 占用時安全停止 | [Workflow 腳本手冊](scripts/workflow/README.md) |
-| `handoff-*` | `handoff-start`、`handoff-role`、`handoff-doctor`、`handoff-finish`、`handoff-cleanup` 交接迴圈指令集 | [交接迴圈指南](docs/agent-handoff/README.md) |
+| `handoff-*` | `handoff-start`、`handoff-role`、`handoff-doctor`、`handoff-finish`、`handoff-cleanup` 交接迴圈指令集；`handoff-start --workflow <名稱>` 選擇流程（預設審查通過即完成，`coding-auto-flow` 自動收尾） | [交接迴圈指南](docs/agent-handoff/README.md) |
 | Telegram 通知精靈 | 透過 `setup.py` 的 `install`、`update`、`uninstall` 管理各 AI 工具的完成與等待授權提醒 | [Telegram 設定](docs/notify/telegram.md) · [通知架構](docs/notify/architecture.md) · [Hooks 總覽](docs/hooks/index.md) |
 
 ### 專案規範與流程文件
