@@ -6,11 +6,17 @@
 # A loop keeps the stage settings it started with; edits apply to loops started afterwards.
 #
 # Each workflow sets start (implement), end (optional) and exactly the stages implement, review and finish:
-#   implement  role, name, next: review, max_round (required), blocked
-#   review     role, name, worktree, failure: implement, next: finish|end, max_round (optional), blocked
-#   finish     role, name, worktree, next: end, blocked
-# role      the roles.yaml section that opens the stage (any section name)
+#   implement  role, name, next: review, max_round (required), blocked, prompt
+#   review     role, name, worktree, failure: implement, next: finish|end, max_round (optional), blocked, prompt
+#   finish     role, name, worktree, next: end, blocked, prompt
+# role      the roles.yaml section that opens the stage (any section name; built in: engineer, reviewer, closer)
 # name      overrides the role's session name for this stage
+# prompt    the task the role is given for one round, followed by the role's instructions. Without it the stage's
+#           built-in task is used, calling openspec-apply-change, change-impl-review or openspec-commit in the
+#           role's tool. Placeholders: {change} {head} {round} {report} {handoff_write} {author}
+#           {report}: for implement, the round's review; for review, the previous round's report (empty in round 1).
+#           {author}: one sentence stating the tool and template model the role was launched with.
+#           A leading skill call (and /git-commit-writer inside) is switched to the role's tool, as for built-ins.
 # worktree  shared (default: the implementer's worktree) or new (a worktree of its own)
 # max_round the last round the stage may run (1 to 40); past it the hook notifies you instead of handing over
 # blocked   starter or user (default user): when this stage's record makes the loop wait for you, starter also
@@ -24,17 +30,17 @@ coding-review-flow:
   start: implement
   end: starter
   implement:
-    role: implement
+    role: engineer
     next: review
     max_round: 3
     blocked: starter
   review:
-    role: review
+    role: reviewer
     failure: implement
     blocked: starter
     next: end
   finish:
-    role: finish
+    role: closer
     blocked: starter
     next: end
 
@@ -42,16 +48,16 @@ coding-auto-flow:
   start: implement
   end: starter
   implement:
-    role: implement
+    role: engineer
     next: review
     max_round: 3
     blocked: starter
   review:
-    role: review
+    role: reviewer
     failure: implement
     blocked: starter
     next: finish
   finish:
-    role: finish
+    role: closer
     blocked: starter
     next: end

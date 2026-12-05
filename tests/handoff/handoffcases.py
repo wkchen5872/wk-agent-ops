@@ -322,8 +322,14 @@ class Sandbox:
         return read(self.state / "deleted").rstrip("\n")
 
     def pf(self, directory, path, *sections, env=None, **options):
-        code = ("import sys; sys.path[:0] = [sys.argv[1], sys.argv[2]]; from handoff_runtime import checks; "
-                "sys.exit(checks.preflight(sys.argv[3], sys.argv[4:]))")
+        # roles.yaml is checked as handoff-doctor checks it: staged by the default workflow, prompts composed.
+        code = ("import os, sys, tempfile; sys.path[:0] = [sys.argv[1], sys.argv[2]]; "
+                "from handoff_runtime import checks, kvfile, workflows; path = sys.argv[3]\n"
+                "if os.path.basename(path) == 'roles.yaml' and os.path.isfile(path):\n"
+                "    kv = kvfile.load(path); scratch = tempfile.mkstemp()[1]\n"
+                "    workflows.stage_roles(kv, workflows.select(os.path.dirname(os.path.dirname(path)), '', kv), scratch)\n"
+                "    sys.exit(checks.preflight(scratch, sys.argv[4:], path))\n"
+                "sys.exit(checks.preflight(path, sys.argv[4:]))")
         return self.run(["python3", "-I", "-B", "-c", code, RUNTIME, AGENT, path, *sections], cwd=directory,
                         env={**self._pf_env(env), **(env or {})}, **options)
 

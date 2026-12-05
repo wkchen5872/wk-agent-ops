@@ -603,7 +603,7 @@ class HappCases(unittest.TestCase):
         hooks.parent.mkdir(parents=True)
         hooks.write_text('{"my-handoff":{"Stop":[{"command":"bash handoff-route"}]}}\n', encoding="utf-8")
         for key, value in (("harness", "agy"), ("model", "gemini-4-neon-high"), ("effort", "high")):
-            self.box.lset(roles, f"implement.{key}", value)
+            self.box.lset(roles, f"engineer.{key}", value)
         result = self.start(project, "--review", "agy:gemini-4-neon-high:high")
         type(self).agy_worktree = self.worktree(project)
         type(self).agy_argv = jq_c(["agy", "--model", "gemini-4-neon-high", "--effort", "high", "--settings",

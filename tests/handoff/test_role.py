@@ -16,26 +16,26 @@ from handoff_runtime import kvfile
 from handoff_runtime.commands import role
 from loopfixture import IMPLEMENT_DONE, Fixture, run_main
 
-ROLES = """implement:
+ROLES = """engineer:
   harness: codex
   model: gpt-6.1-sol
   effort: high
   name: "codex - implement - {{change}}"
-  prompt: "do {{change}} {{author}}"
+  instructions: "do {{change}} {{author}}"
 
-review:
+reviewer:
   harness: codex
   model: gpt-6.1-sol
   effort: high
   name: "codex - review - {{change}}"
-  prompt: "do {{change}} {{author}}"
+  instructions: "do {{change}} {{author}}"
 
-finish:
+closer:
   harness: codex
   model: gpt-5.6-terra
   effort: medium
   name: "codex - finish - {{change}}"
-  prompt: "do {{change}} {{author}}"
+  instructions: "do {{change}} {{author}}"
 
 """
 

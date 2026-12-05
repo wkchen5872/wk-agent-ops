@@ -14,21 +14,23 @@ import tempfile
 from typing import List
 
 from agent_runtime import AgentError, git, proc
+from agent_runtime import start as agent_start
 
-from .. import HandoffError, change_from_arg, checks, cp, kvfile, launch, workflows, worktree
+from .. import HandoffError, change_from_arg, checks, kvfile, launch, workflows, worktree
 from ..harness import HARNESSES, OVERRIDE_FORMAT, Harness, parse_override, shared_worktree_error
 from ..hosts import HOSTS, current, herdr
 from ..hosts.delivery import Status
 from ..kvfile import KV
-from ..model import Role, RoleTemplate, moved_settings_check
+from ..model import Role, RoleTemplate, moved_settings_check, role_prompt_check
 from ..notify import notify
 from ..prompts import apply_override, render
 from . import design
 
-HELP = """Start an implement–review–finish loop for one OpenSpec change.
+HELP = """Start an implement–review–finish loop for one OpenSpec change, or open one role alone.
 Usage: handoff-start <branch> [--worktree new|here] [--impl <override>]
                      [--review <override>] [--workflow <name>] [--reviewer-session <id>]
        handoff-start <branch> --design [--review <override>] [--reviewer-session <id>]
+       handoff-start [<branch>] --role <role> [--prompt <text>]
   <branch>                    feature/<change-id>, or the change id alone; no other branch prefix
   --worktree new|here         new (default): open the implementer in ../<repo>-<change-id>;
                               here: use the current checkout, which must be on feature/<change-id>
@@ -40,12 +42,20 @@ Usage: handoff-start <branch> [--worktree new|here] [--impl <override>]
   --design                    start a design review loop instead: the session running this command, in a clean
                               checkout on feature/<change-id> with the change committed, is the author; the
                               reviewer opens from design_review in that checkout (--review overrides it)
+  --role <role>               open the roles.yaml section <role> alone, with no loop: its tool, model and effort on its
+                              host, through agent-start. With <branch> (any branch agent-start resolves; a missing one
+                              is created) it works in that branch's worktree, else in the current directory. The first
+                              message is the role's instructions followed by --prompt. A role with profile is refused.
+  --prompt <text>             with --role: the task for this one use
 Role templates: <main worktree>/.agent-handoff/roles.yaml (not tracked by Git).
 Workflows: <main worktree>/.agent-handoff/workflows.yaml (not tracked by Git), else the built-in coding-review-flow
 (default: a passing review ends the loop) and coding-auto-flow (a passing review opens the finish session).
 The handoff-doctor checks run first for all three roles; any failure opens nothing.
 """ % OVERRIDE_FORMAT
 FIRST_REPORT = "（無）"
+# handoff-start's own options: a --role or --prompt value that is exactly one of them is read as a missing value.
+OPTIONS = ("--design", "--workflow", "--impl", "--review", "--worktree", "--reviewer-session", "--role", "--prompt",
+           "-h", "--help")
 # Template keys copied into loop.yaml, in order; provider and billing only when set.
 TEMPLATE_KEYS = ("worktree", "harness", "model", "effort", "name", "prompt", "profile", "provider", "billing")
 
@@ -254,9 +264,45 @@ def _start(change: str, mode: str, main: str, scratch: str, tfile: str, wf: work
     return 0
 
 
+def start_role(branch: str, role: str, prompt: str) -> int:
+    """handoff-start [<branch>] --role <role> [--prompt <text>]: one agent from the role's template through agent-start,
+    with no loop (agent-handoff-role-start). Every refusal comes before agent-start creates a worktree or session."""
+    main_wt = git.main_worktree()
+    if main_wt is None:
+        raise HandoffError("not inside a Git repository")
+    path = main_wt + "/.agent-handoff/roles.yaml"
+    if not os.path.isfile(path):
+        raise HandoffError("role templates not found: %s (run the wk-agent-ops installer, or copy roles.example.yaml "
+                           "there)" % path)
+    kv = kvfile.load(path)
+    if not kv.section(role):
+        raise HandoffError("role '%s' is not defined in %s; defined roles: %s"
+                           % (role, path, ", ".join(k for k in kv.keys() if kv.section(k)) or "(none)"))
+    role_prompt_check(kv, role)
+    t = RoleTemplate.from_kv(kv, role)
+    missing = [k for k in ("harness", "model", "effort") if not getattr(t, k)]
+    if missing:
+        raise HandoffError("%s template is missing: %s" % (role, " ".join(missing)))
+    h = HARNESSES.get(t.harness)
+    if h is None:
+        raise HandoffError("%s template harness must be one of %s, got '%s'" % (role, ", ".join(HARNESSES), t.harness))
+    if t.profile:
+        raise HandoffError("%s sets profile, which is not supported when a role is started alone (--role); remove it "
+                           "or open the role in a loop" % role)
+    h.check_template(t, role)
+    model = h.alone_model(t, role)
+    text = " ".join(x for x in (t.instructions, prompt.strip()) if x)
+    if not text:
+        raise HandoffError("nothing to send to %s: add --prompt <text>, or instructions to the role in roles.yaml" % role)
+    args = ([branch, "--worktree"] if branch else []) + ["--agent", t.harness, "--model", model, "--effort", t.effort,
+                                                         "--host", t.host, "--prompt=" + text]
+    return agent_start.main(args)
+
+
 def main(args: List[str]) -> int:
     change, mode, impl_ov, review_ov, workflow, reviewer = "", "new", "", "", "", ""
     design_loop, given = False, []
+    role = prompt = None
     i = 0
     while i < len(args):
         a, v = args[i], args[i + 1] if i + 1 < len(args) else ""
@@ -265,7 +311,18 @@ def main(args: List[str]) -> int:
             return 0
         if a == "--design":
             design_loop = True
+            given.append(a)
             i += 1
+            continue
+        if a in ("--role", "--prompt"):
+            # The next argument is the value as written, unless it is blank or exactly one of OPTIONS.
+            if i + 1 >= len(args) or not v.strip() or v in OPTIONS:
+                raise HandoffError("%s needs a value" % a + (" (a role name)" if a == "--role" else " (the task text)"))
+            if a == "--role":
+                role = v
+            else:
+                prompt = v
+            i += 2
             continue
         if a == "--finish":
             raise HandoffError("--finish was removed; choose the workflow instead: --workflow coding-auto-flow finishes "
@@ -290,6 +347,12 @@ def main(args: List[str]) -> int:
             raise HandoffError("only one change id is allowed")
         change = a
         i += 1
+    if prompt is not None and role is None:
+        raise HandoffError("--prompt needs --role (a loop's prompts come from its workflow)")
+    if role is not None:
+        if given:
+            raise HandoffError("--role cannot be combined with %s: --role opens one role without a loop" % given[0])
+        return start_role(change, role, prompt or "")
     if not change:
         sys.stderr.write(HELP)
         return 1
@@ -321,10 +384,7 @@ def main(args: List[str]) -> int:
         if not design_loop:
             wf = workflows.select(main_wt, workflow, kvfile.load(roles) if has_roles else None)
         if has_roles:
-            if wf is None:
-                cp(roles, scratch)
-            else:
-                workflows.stage_roles(kvfile.load(roles), wf, scratch)
+            workflows.stage_roles(kvfile.load(roles), wf, scratch)
             tfile = scratch
             if impl_ov:
                 apply_override(scratch, "implement", impl_ov)

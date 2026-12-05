@@ -94,7 +94,7 @@ handoff-doctor add-export # 檢查執行中迴圈的實際設定（設計迴圈�
 
 若 `handoff-doctor` 回報 `warn notify`，迴圈仍可派送給下一個 Agent。需要 Telegram 提醒時，請依[通知安裝與升級說明](architecture.md#3-telegram-通知整合)確認 Python hook，再重跑 `handoff-doctor`。
 
-### 2. `handoff-start <branch>` — 啟動交接迴圈
+### 2. `handoff-start <branch>` — 啟動交接迴圈或單獨開啟角色
 
 確認 `feature/<change-id>` 存在後，準備實作者 worktree、寫入 `loop.yaml`，並只開啟實作者 Session（審查者會在實作者首次寫入交件單時由 hook 自動開啟）：
 
@@ -110,6 +110,16 @@ handoff-start <branch> [選項]
 | `--review <override>` | 覆寫本次迴圈的審查者設定 |
 | `--workflow <名稱>` | 本次迴圈使用的 workflow（省略時用 `default`）：內建 `coding-review-flow` 審查通過即完成，`coding-auto-flow` 審查通過後自動收尾；見 [workflows.yaml](configure.md#3-流程設定agent-handoffworkflowsyaml)。已移除的 `--finish` 會被拒絕 |
 | `--reviewer-session <id>` | 重用審查宿主上既有的 Session（Xirp ID、herdr pane ID 或 Herdr App 終端機位址） |
+
+實作者收到的第一則訊息是 implement 階段的任務（內建或 `workflows.yaml` 設定的 `prompt`），接著 `engineer` 的 `instructions`。內建 workflow 依序以 `engineer`、`reviewer`、`closer` 開啟三個階段；舊的 `roles.yaml` 仍用 `implement`、`review`、`finish` 或設有 `prompt` 時會被拒絕，升級步驟見 [拆分 prompt 與角色改名](configure.md#拆分-prompt-與角色改名engineerreviewercloser)。
+
+#### 單獨開啟一個角色（`--role`）
+
+```bash
+handoff-start [<branch>] --role <role> [--prompt <text>]
+```
+
+不建立迴圈，用 `roles.yaml` 中 `<role>` 的工具、模型與 effort 開啟一個 Agent，第一則訊息是該角色的 `instructions` 接著 `--prompt`。有 `<branch>` 時在該分支的 worktree 工作（任何 `agent-start` 能解析的分支，不限 `feature/`），沒有時在目前目錄。設定 `profile` 的角色會被拒絕；不能與迴圈選項合用。細節見 [單獨開啟一個角色](configure.md#單獨開啟一個角色handoff-start---role)。
 
 #### starter 報告
 

@@ -32,6 +32,7 @@ sources:
 └───────────────────┘     └───────────────────┘     └───────────────────┘
 ```
 
+- **角色與階段**：`roles.yaml` 的角色決定工具、模型、effort 與固定職責（`instructions`）；workflow 的階段決定每一輪的任務（`prompt`，未設時用內建任務）與交給誰。`handoff-start` 把兩者組成一份 prompt 記進 `loop.yaml`，之後各輪都讀這份紀錄。`handoff-start --role` 只用角色本身，經 `agent-start` 的啟動器開一個 Agent，不經過迴圈。
 - **單機範圍**：交件單（`.agent-handoff/`）與 Stop hook 僅存在於本機。預設不執行 `git push`、不開 PR、不寫 GitHub。跨人協作一律透過 GitHub PR（`repo-pr`、`change-impl-review`）。
 - **零模型開銷的派送**：Stop hook（`handoff-route`）由 Python 入口讀完 hook 輸入，再將輸入交給背景子行程派送，不呼叫任何 LLM、不輪詢，只在 Agent 回合結束停下時觸發。
 - **Antigravity 派送**：首次派送等到交件者完全閒置。宿主辨識條件見 [Session Hosts](hosts.md#antigravity-的-stop-hook)。

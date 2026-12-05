@@ -183,6 +183,16 @@ class DesignCases(unittest.TestCase):
         self.refuses(self.refusal, "commit")
         artifact.unlink()
 
+    def test_design_06a(self):
+        """design start refuses a design_review that sets prompt: its task is built in, standing text is instructions"""
+        roles = self.refusal / ROLES
+        before = read(roles)
+        self.box.lset(roles, "design_review.prompt", "$change-design-review {change}")
+        try:
+            self.refuses(self.refusal, "design_review.prompt.*built in.*design_review.instructions")
+        finally:
+            roles.write_text(before, encoding="utf-8")
+
     def test_design_07(self):
         """--design --worktree here is refused by name"""
         self.refuses(self.refusal, "--worktree", "--worktree", "here")

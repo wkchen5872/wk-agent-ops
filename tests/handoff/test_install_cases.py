@@ -231,7 +231,7 @@ fi"""
         roles = self.roles_repo / ROLE_FILE
         roles.parent.mkdir()
         shutil.copy(EXAMPLE, roles)
-        self.box.lset(roles, "finish.prompt", '"$openspec-commit {change}。github-pr update"')
+        self.box.lset(roles, "closer.instructions", '"github-pr update"')
         self.assertTrue(grep(read(roles), "github-pr update"))
 
     def test_install_25(self):
@@ -302,8 +302,11 @@ fi"""
         self.assertEqual([self.shell_get(key).stdout for key in keys], ["", "", "", ""])
 
     def test_install_34(self):
-        """every role template sets harness, model, effort, name and prompt"""
-        missing = [f"{role}.{key}" for role in ("implement", "review", "finish")
-                   for key in ("harness", "model", "effort", "name", "prompt")
+        """every role template sets harness, model, effort and name, and none sets prompt"""
+        missing = [f"{role}.{key}" for role in ("engineer", "reviewer", "closer")
+                   for key in ("harness", "model", "effort", "name")
                    if self.shell_get(f"{role}.{key}").returncode]
         self.assertFalse(missing, missing)
+        present = [f"{role}.prompt" for role in ("engineer", "reviewer", "closer", "design_review")
+                   if not self.shell_get(f"{role}.prompt").returncode]
+        self.assertFalse(present, present)

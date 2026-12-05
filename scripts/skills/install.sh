@@ -820,9 +820,8 @@ if [[ -n "$ho_rp" ]]; then
     echo ""
     echo "⚠️  .agent-handoff/roles.yaml has a change-impl-review review prompt that lacks the report directory"
     echo "   .agent-handoff/{change}/reviews/, the previous report {report} or the writer {handoff_write}."
-    echo "   Copy the review prompt line from .agents/skills/agent-handoff/roles.example.yaml over it: Codex as is; Claude Code"
-    echo "   with its leading \$ changed to /; Pi from the commented /skill: line, without '# ' and keeping the two-space indent."
-    echo "   Keep your other settings. Steps: scripts/handoff/README.md (Upgrading the review prompt). This file is not edited."
+    echo "   Roles no longer set prompt: delete it, and move any custom task text to the review stage's prompt in"
+    echo "   .agent-handoff/workflows.yaml. Steps: docs/agent-handoff/configure.md. This file is not edited."
   fi
 fi
 

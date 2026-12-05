@@ -64,7 +64,7 @@ class StartCases(unittest.TestCase):
     def legacy(self, field):
         path = self.project(f"legacy-{field}", f"s-legacy-{field}")
         roles = path / ROLES
-        key = f"finish.{field}"
+        key = f"closer.{field}"
         expected = "finish.delivery" if field == "delivery" else "{delivery}"
         value = "local" if field == "delivery" else kvfile.load(str(roles)).value(key) + " {delivery}"
         self.box.lset(roles, key, value)
@@ -85,7 +85,7 @@ class StartCases(unittest.TestCase):
 
     def host_roles(self, path, host, session=None):
         roles = path / ROLES
-        text = read(roles).replace("\nreview:\n", f"\nreview:\n  host: {host}\n")
+        text = read(roles).replace("\nreviewer:\n", f"\nreviewer:\n  host: {host}\n")
         if session is not None:
             text += f"herdr_session: {session}\n"
         roles.write_text(text)
@@ -150,9 +150,10 @@ class StartCases(unittest.TestCase):
                          ("1", str(self.worktree), "claude - impl - add-export", "claude", "opus", "high"))
 
     def test_start_08(self):
-        """implementer prompt is rendered from the template"""
+        """implementer prompt is the built-in implement prompt followed by the engineer's instructions"""
         goal = self.created()["goal"]
-        self.assertTrue(grep(goal, "openspec-apply-change add-export"))
+        self.assertTrue(goal.startswith("/openspec-apply-change add-export。"), goal)
+        self.assertTrue(goal.endswith(" " + kvfile.load(str(SKILL / "roles.example.yaml")).value("engineer.instructions")), goal)
         self.assertTrue(grep(goal, ".agents/skills/agent-handoff/scripts/handoff-write"))
 
     def test_start_09(self):
@@ -207,7 +208,7 @@ class StartCases(unittest.TestCase):
         """unknown worktree mode on the review stage is refused and allowed values named"""
         path = self.project("badmode", "s5")
         self.workflows(path, read(SKILL / "workflows.example.yaml").replace(
-            "    role: review\n", "    role: review\n    worktree: separate\n", 1))
+            "    role: reviewer\n", "    role: reviewer\n    worktree: separate\n", 1))
         self.reject(self.start(path), "0", "shared", "new")
         self.assertFalse(self.wt(path).is_dir())
 
@@ -227,14 +228,14 @@ class StartCases(unittest.TestCase):
         """a profile on a Claude template is refused"""
         path = self.project("claude-profile", "s5p")
         roles = path / ROLES
-        roles.write_text(read(roles).replace("\nimplement:\n", "\nimplement:\n  profile: handoff-net\n"))
+        roles.write_text(read(roles).replace("\nengineer:\n", "\nengineer:\n  profile: handoff-net\n"))
         self.reject(self.start(path), "0", "profile")
 
     def test_start_21(self):
         """a finish profile is copied into loop.yaml"""
         path = self.project("finish-profile", "s5q")
         roles = path / ROLES
-        roles.write_text(read(roles).replace("\nfinish:\n", "\nfinish:\n  profile: handoff-net\n"))
+        roles.write_text(read(roles).replace("\ncloser:\n", "\ncloser:\n  profile: handoff-net\n"))
         out = self.start(path)
         self.assertEqual((out.returncode, self.config(self.wt(path), "finish_template.profile")), (0, "handoff-net"), out.stdout)
 
@@ -297,15 +298,14 @@ class StartCases(unittest.TestCase):
         self.assertNotIn("PR", message)
 
     def test_start_28(self):
-        """a Claude Code reviewer with the example prompt's $ changed to / opens with /change-impl-review, the report directory and --report"""
+        """a Claude Code reviewer with the built-in review prompt opens with /change-impl-review, the report directory and --report"""
         path = self.project("claude-review", "s7c")
         roles = path / ROLES
         text = read(roles)
-        start = text.index("\nreview:\n")
+        start = text.index("\nreviewer:\n")
         stop = text.index("\n\n", start + 1)
         section = text[start:stop].replace("harness: codex", "harness: claude").replace("model: gpt-6.1-sol", "model: opus")
         section = section.replace('name: "codex - review', 'name: "claude - review')
-        section = section.replace('prompt: "$change-impl-review', 'prompt: "/change-impl-review')
         roles.write_text(text[:start] + section + text[stop:])
         self.start(path)
         self.route_record(self.wt(path))
@@ -472,8 +472,8 @@ class WorkflowStartCases(unittest.TestCase):
     def test_moved_settings_refused(self):
         """roles.yaml still setting max_rounds, a trigger or a role worktree is refused with the new place"""
         cases = [("max_rounds", "max_rounds: 10\n", ("max_rounds", "max_round", "implement stage")),
-                 ("trigger", None, ("finish.trigger", "--workflow coding-auto-flow")),
-                 ("worktree", None, ("review.worktree", "review stage", "workflows.yaml"))]
+                 ("trigger", None, ("closer.trigger", "--workflow coding-auto-flow")),
+                 ("worktree", None, ("reviewer.worktree", "review or finish stage", "workflows.yaml"))]
         for name, top, phrases in cases:
             with self.subTest(name):
                 path = self.project(f"wf-moved-{name}", f"w8{name}")
@@ -482,9 +482,9 @@ class WorkflowStartCases(unittest.TestCase):
                 if top:
                     text = top + text
                 elif name == "trigger":
-                    text = text.replace("\nfinish:\n", "\nfinish:\n  trigger: auto\n")
+                    text = text.replace("\ncloser:\n", "\ncloser:\n  trigger: auto\n")
                 else:
-                    text = text.replace("\nreview:\n", "\nreview:\n  worktree: new\n")
+                    text = text.replace("\nreviewer:\n", "\nreviewer:\n  worktree: new\n")
                 roles.write_text(text)
                 self.reject(self.start(path), "0", *phrases)
                 self.assertFalse(self.wt(path).is_dir())
@@ -493,10 +493,10 @@ class WorkflowStartCases(unittest.TestCase):
         """a stage names a custom role, and a stage name overrides the role's session name"""
         path = self.project("wf-custom", "w9")
         roles = path / ROLES
-        roles.write_text(read(roles).replace("\nimplement:\n", "\nengineer:\n").replace('"claude - impl - {change}"',
+        roles.write_text(read(roles).replace("\nengineer:\n", "\nbuilder:\n").replace('"claude - impl - {change}"',
                                                                                            '"claude - eng - {change}"'))
-        self.workflows(path, self.example.replace("    role: implement\n", "    role: engineer\n", 1).replace(
-            "    role: review\n", '    role: review\n    name: "codex - check - {change}"\n    worktree: new\n', 1))
+        self.workflows(path, self.example.replace("    role: engineer\n", "    role: builder\n", 1).replace(
+            "    role: reviewer\n", '    role: reviewer\n    name: "codex - check - {change}"\n    worktree: new\n', 1))
         out = self.start(path)
         self.assertEqual((out.returncode, self.created().get("customName")), (0, "claude - eng - add-export"), out.stdout)
         keys = ("implement_template.name", "review_template.name", "review_template.worktree")
@@ -507,8 +507,8 @@ class WorkflowStartCases(unittest.TestCase):
         """a role section named with a dot opens with its whole template (codex-add-handoff-workflows-r01/F-03)"""
         path = self.project("wf-dotted", "w11")
         roles = path / ROLES
-        roles.write_text(read(roles).replace("\nimplement:\n", "\nclaude.impl:\n"))
-        self.workflows(path, self.example.replace("    role: implement\n", "    role: claude.impl\n", 1))
+        roles.write_text(read(roles).replace("\nengineer:\n", "\nclaude.impl:\n"))
+        self.workflows(path, self.example.replace("    role: engineer\n", "    role: claude.impl\n", 1))
         out = self.start(path)
         self.assertEqual((out.returncode, self.config(self.wt(path), "implement_template.model")), (0, "opus"), out.stdout)
 
@@ -517,15 +517,27 @@ class WorkflowStartCases(unittest.TestCase):
         path = self.project("wf-delivery", "w12")
         roles = path / ROLES
         roles.write_text(read(roles).replace('"codex - finish - {change}"', '"codex - finish - {change} {delivery}"'))
-        self.workflows(path, self.example.replace("    role: finish\n", '    role: finish\n    name: "c - f - {change}"\n'))
-        self.reject(self.start(path), "0", "{delivery} from finish.name")
+        self.workflows(path, self.example.replace("    role: closer\n", '    role: closer\n    name: "c - f - {change}"\n'))
+        self.reject(self.start(path), "0", "{delivery} from closer.name")
         self.assertFalse(self.wt(path).is_dir())
         doctor = self.box.doctor_in(path, stderr=subprocess.STDOUT)
         self.assertNotEqual(doctor.returncode, 0, doctor.stdout)
         self.assertTrue(grep(doctor.stdout, "^fail role finish: finish.delivery was removed"), doctor.stdout)
 
+    def test_role_prompt_refused(self):
+        """a role that still sets prompt is refused before anything opens, and doctor fails with the same message"""
+        path = self.project("wf-prompt", "w13")
+        self.box.lset(path / ROLES, "reviewer.prompt", '"$change-impl-review {change}"')
+        out = self.start(path)
+        self.reject(out, "0", "reviewer.prompt", "reviewer.instructions", "workflows.yaml")
+        self.assertFalse(self.wt(path).is_dir())
+        message = out.stdout.strip().split("handoff-start: ", 1)[1]
+        doctor = self.box.doctor_in(path, stderr=subprocess.STDOUT)
+        self.assertNotEqual(doctor.returncode, 0, doctor.stdout)
+        self.assertIn("fail role " + message, doctor.stdout)
+
     def test_missing_role(self):
         """a stage naming a role roles.yaml does not define is refused, naming the stage and the role"""
         path = self.project("wf-norole", "w10")
-        self.workflows(path, self.example.replace("    role: finish\n", "    role: closer\n", 1))
-        self.reject(self.start(path), "0", "finish", "closer")
+        self.workflows(path, self.example.replace("    role: closer\n", "    role: builder\n", 1))
+        self.reject(self.start(path), "0", "finish", "builder")

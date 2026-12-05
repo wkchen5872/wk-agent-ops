@@ -3,15 +3,17 @@
 # it is ignored by Git, so edit it freely for this repository.
 #
 # Format: "key: value" lines, at most two levels (role -> field). Values are one line.
-# Every role must set harness, model, effort, name and prompt.
-# Placeholders: {change} {head} {round} {report} {handoff_write} {author}
-# {report} is the review report to read: for implement, the round's review; for review, the previous round's report (empty in round 1).
-# {author} becomes one sentence stating the tool and template model the role was launched with
-# (launch information; the model known at write time wins) and telling it to end GitHub replies
-# and reports with the trailer its skill defines.
-# Claude Code and Antigravity use /<skill>, Codex uses $<skill>, and Pi uses /skill:<name>.
+# Every role must set harness, model, effort and name; instructions is optional.
+# instructions: the role's standing duties, sent every time the role is opened. In a loop the role is given its
+# stage's prompt (the task for one round, built in or set in workflows.yaml) followed by these instructions; with
+# handoff-start [<branch>] --role <role> --prompt <text>, the instructions followed by --prompt.
+# A role does not set prompt (refused): a round's task goes to the stage's prompt in workflows.yaml.
+# Placeholders ({change} {round} ...) are filled only in a loop; --role sends instructions as written.
+# The built-in stage prompts call their skill in the role's tool: Claude Code and Antigravity use /<skill>,
+# Codex uses $<skill>, and Pi uses /skill:<name>.
 # Which role runs each step, the round limit and the review and finish worktrees are set by the workflow
 # (workflows.example.yaml); a stage names its role by section, so a role section may have any name.
+# The built-in workflows name engineer, reviewer and closer.
 
 # Session host: where the roles' sessions run. xirp (default), herdr or herdr-app; a role can set its own
 # host: line to override this one. herdr is the herdr terminal UI; herdr-app is the Herdr desktop app,
@@ -20,22 +22,23 @@
 # host: herdr
 # herdr_session: work
 
-implement:
+engineer:
   harness: claude
   model: opus
   effort: high
   name: "claude - impl - {change}"
-  prompt: "/openspec-apply-change {change}。這是第 {round} 輪；若有審查報告，先讀 {report}。測試通過後用 /git-commit-writer 提交，傳入 subject（第一輪 subject=feat({change}): <摘要>，修正輪 subject=fix({change}): address <review-id>），不要 push。最後執行 {handoff_write} --change {change} --role implement --status done --head HEAD；無法完成時改用 --status blocked 並以 --note 說明。若必須改動 design.md 已核准的決策才能完成，不要自行修改設計，改用 --status blocked 並以 --note 說明需要使用者決定的事項。{author}"
+  instructions: "設計以常見路徑為準；罕見的競態與雙重失敗記為設計的 Risks，不以鎖或標記處理。"
 
-review:
+reviewer:
   harness: codex
   model: gpt-6.1-sol
   effort: high
   name: "codex - review - {change}"
-  prompt: "$change-impl-review {change}：這是交接迴圈第 {round} 輪的實作審查，受審版本為 commit {head}。報告存到 .agent-handoff/{change}/reviews/；若有上一輪報告，先讀 {report}。結束時依 agent-handoff Skill 以 {handoff_write} --change {change} --role review 記錄結果（--report 指向該報告）。實作者由 handoff hook 通知，你不要自己傳訊。{author}"
+  instructions: "審查以常見路徑為準；罕見的競態與雙重失敗只要求記為設計的 Risks，不要求以鎖或標記處理。"
 
 # Design review loop (handoff-start <change-id> --design): the session running the command is the author, and this
-# reviewer works in the author's checkout, so worktree must be shared. An existing roles.yaml is never overwritten:
+# reviewer works in the author's checkout, so worktree must be shared. Its task (the change-design-review call) is
+# built in and cannot be replaced; instructions, when set, follow it. An existing roles.yaml is never overwritten:
 # copy this section into it by hand.
 design_review:
   worktree: shared
@@ -43,17 +46,15 @@ design_review:
   model: gpt-6.1-sol
   effort: high
   name: "codex - design-review - {change}"
-  prompt: "$change-design-review {change}：這是交接迴圈第 {round} 輪的設計審查，受審版本為 commit {head}。報告存到 .agent-handoff/{change}/reviews/；若有上一輪報告，先讀 {report}。結束時依 agent-handoff Skill 以 {handoff_write} --change {change} --role review 記錄結果（--report 指向該報告）。作者由 handoff hook 通知，你不要自己傳訊。{author}"
 
 # A Codex role that needs network access can use the profile created by scripts/handoff/install.sh:
 #   profile: handoff-net
 # (~/.codex/handoff-net.config.toml: workspace-write sandbox with network access).
-finish:
+closer:
   harness: codex
   model: gpt-6.1-terra
   effort: medium
   name: "codex - finish - {change}"
-  prompt: "$openspec-commit {change}。封存時若有待同步的 delta spec，直接同步主規格後封存，不需詢問。未完成的 task 若都列在最新一份通過的審查報告的「尚待最後驗收」，照常封存並讓它們保持未勾選，在交件單的 note 註明，不需詢問；有其他未完成的 task 時停下來回報。完成或中斷時依 agent-handoff Skill 以 {handoff_write} --change {change} --role finish 記錄結果。{author}"
 
 # --- Pi role example ---
 # A role can run in Pi (harness: pi). A Pi role also sets provider and billing:
@@ -69,26 +70,24 @@ finish:
 # so a worktree holds at most one Pi role: give a second Pi role worktree: new on its stage in
 # .agent-handoff/workflows.yaml (copy workflows.example.yaml there).
 # Pi roles need scripts/handoff/install.sh (the Pi trigger) and /trust run in Pi in the main worktree.
-# To use it, replace the review section above with:
+# To use it, replace the reviewer section above with:
 #
-# review:
+# reviewer:
 #   harness: pi
 #   provider: openai-codex
 #   model: gpt-6.2-sol
 #   effort: high
 #   billing: subscription
 #   name: "pi - review - {change}"
-#   prompt: "/skill:change-impl-review {change}：這是交接迴圈第 {round} 輪的實作審查，受審版本為 commit {head}。報告存到 .agent-handoff/{change}/reviews/；若有上一輪報告，先讀 {report}。結束時依 agent-handoff Skill 以 {handoff_write} --change {change} --role review 記錄結果（--report 指向該報告）。實作者由 handoff hook 通知，你不要自己傳訊。{author}"
 # --- end of Pi role example ---
 
 # --- Antigravity role example ---
-# Replace the review block to use Antigravity CLI in the Herdr app.
+# Replace the reviewer block to use Antigravity CLI in the Herdr app.
 # Run scripts/handoff/install.sh and open a new agy session so it loads the Stop hook.
-# review:
+# reviewer:
 #   harness: agy
 #   host: herdr-app
 #   model: gemini-4-neon-high
 #   effort: high
 #   name: "agy - review - {change}"
-#   prompt: "/change-impl-review {change}：這是交接迴圈第 {round} 輪的實作審查，受審版本為 commit {head}。報告存到 .agent-handoff/{change}/reviews/；若有上一輪報告，先讀 {report}。結束時依 agent-handoff Skill 以 {handoff_write} --change {change} --role review 記錄結果（--report 指向該報告）。實作者由 handoff hook 通知，你不要自己傳訊。{author}"
 # --- end of Antigravity role example ---

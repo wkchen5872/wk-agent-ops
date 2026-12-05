@@ -130,13 +130,11 @@ class VerifyTest(unittest.TestCase):
     def test_pi_example_verifies(self):
         """the commented Pi example in roles.example.yaml passes verification"""
         block = between(example_lines(), r"^# --- Pi role example ---$", r"^# --- end of Pi role example ---$")
-        body = [re.sub(r"^# ?", "", l, count=1) for l in block if re.match(r"^# ?(review:|  )", l)]
+        body = [re.sub(r"^# ?", "", l, count=1) for l in block if re.match(r"^# ?(reviewer:|  )", l)]
         self.assertTrue(body)
-        text = "\n".join(body) + "\n"
-        kv = kvfile.KV(text)
-        pi.verify("review", kv.value("review.provider"), kv.value("review.model"), kv.value("review.effort"),
-                  kv.value("review.billing"))
-        self.assertIn("/skill:", text)
+        kv = kvfile.KV("\n".join(body) + "\n")
+        pi.verify("reviewer", kv.value("reviewer.provider"), kv.value("reviewer.model"), kv.value("reviewer.effort"),
+                  kv.value("reviewer.billing"))
 
 
 def git(*args):
