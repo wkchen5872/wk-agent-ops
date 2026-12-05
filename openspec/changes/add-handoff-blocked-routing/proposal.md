@@ -1,0 +1,30 @@
+## Why
+
+A handoff loop that stops (a blocked record, the round limit, an undelivered handoff) or completes tells only the user, through the notifier. A session that started the loop on the user's behalf, such as an orchestrator agent sequencing several changes, never learns the outcome, so it cannot report, wait, or move to its next item without polling the loop's files.
+
+## What Changes
+
+- `handoff-start` records the **starter** in `loop.yaml`: the session that ran the command, when its host reports a supported agent running in it. Run from a plain terminal, a loop has no starter.
+- A workflow stage accepts `blocked: starter` or `blocked: user` (default `user`, today's behavior).
+- When a record of a stage with `blocked: starter` makes the loop wait for the user or completes the loop, routing also sends one message to the starter session. The user's notice is sent as before, in every case.
+- The built-in workflows and `workflows.example.yaml` set `blocked: starter` on all three stages. A loop with no starter behaves exactly as today.
+- A message the starter cannot receive (busy, closed, another program in front) is logged and not retried; nothing else changes for that record.
+
+Out of scope (later changes): opening an orchestrator session, any target other than `starter` and `user` (a stage name, `end`), `--role`/`--prompt`, renaming roles or `handoff-role`, the design loop (its author already receives review results), starters for loops started before this change.
+
+## Capabilities
+
+### New Capabilities
+
+(none)
+
+### Modified Capabilities
+
+- `agent-handoff-workflows`: stages accept `blocked`; built-in workflows set it; `handoff-start` records the starter.
+- `agent-handoff-routing`: routing messages the starter when a stage says so.
+
+## Impact
+
+- `scripts/handoff/handoff_runtime/`: `workflows.py` (key, built-ins), `model.py` (`Stage.blocked`, starter in `Loop`), `commands/start.py` (record starter, write `stage_<s>.blocked`), `commands/route.py` (send the starter message).
+- `template/common/skills/agent-handoff/workflows.example.yaml`, `docs/agent-handoff/`, `scripts/handoff/README.md`.
+- A project `workflows.yaml` without `blocked` keeps today's behavior. No migration.
