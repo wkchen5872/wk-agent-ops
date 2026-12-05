@@ -77,6 +77,20 @@ class ReportTest(unittest.TestCase):
             self.assertIs(herdr_app.message(str(loop), "reviewer", "t2", "x").status, Status.FAILED)
         self.assertEqual(self.read("hc/sends"), "t2\tround 2\n")
 
+    def test_herdr_app_failed_query(self):
+        """Herdr app: when hc get exits non-zero, neither a role message nor a starter report is sent, even with a
+        readable live, working answer (codex-handoff-blocked-routing-impl-r01/F-01)"""
+        loop = self.fx.tmp / "loop"
+        loop.mkdir()
+        (loop / "loop.yaml").write_text("review_template:\n  harness: codex\nreviewer:\n  happ_tab: tab1\n")
+        self.term("t2", "codex")
+        self.touch("hc/working-t2")
+        self.touch("hc/get-exit")
+        with self.env():
+            self.assertIs(herdr_app.message(str(loop), "reviewer", "t2", "x").status, Status.FAILED)
+            self.assertIs(herdr_app.report("t2", "codex", "x").status, Status.FAILED)
+        self.assertEqual(self.read("hc/sends"), "")
+
     def test_herdr(self):
         """herdr: an idle or working agent gets the one attempt; a blocked agent is refused by herdr; a closed pane or
         another program gets nothing"""

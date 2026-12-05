@@ -110,7 +110,7 @@ The hook SHALL route an `implement`/`done` record to the reviewer, a `review`/`d
 
 #### Scenario: Finish records only inform the user
 - **WHEN** the newest record is `role: finish` with `status: done` or `status: blocked`
-- **THEN** the user is notified of the outcome and no role's session is started or messaged
+- **THEN** the user is notified of the outcome, no role's session is started or messaged, and the starter receives a report only as the workflow's `end` (done) or the finish stage's `blocked` (blocked) says
 
 #### Scenario: Design pass goes to the user
 - **WHEN** the newest record of a design loop is `role: review`, `status: done`, `verdict: pass`

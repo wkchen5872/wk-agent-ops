@@ -352,6 +352,12 @@ def exists(loop_dir: str, role: str, term: str) -> bool:
         Role.of_key(role).template_section + ".harness"))
 
 
+def _answer(term: str) -> str:
+    """hc get's answer about the terminal, or "" when hc get failed (its output is then no evidence)."""
+    r = _hc("get", "--json", term)
+    return r.stdout if r.returncode == 0 else ""
+
+
 # The statuses a message is sent at: Claude Code and Codex take input while working and queue it to the turn's end.
 _SENDABLE = ("idle", "done", "working")
 
@@ -362,7 +368,7 @@ def message(loop_dir: str, role: str, term: str, text: str) -> Delivery:
     if refused:
         return Delivery(Status.FAILED, reason=refused)
     kv = kvfile.load(loop_dir + "/loop.yaml")
-    answer = _hc("get", "--json", term).stdout
+    answer = _answer(term)
     if not _runs(answer, kv.value(Role.of_key(role).template_section + ".harness")):
         return Delivery(Status.FAILED, reason="terminal %s no longer runs the %s's agent (Herdr app tab %s); nothing was sent"
                         % (term, role, kv.value(role + ".happ_tab")))
@@ -391,7 +397,7 @@ def message(loop_dir: str, role: str, term: str, text: str) -> Delivery:
 def report(term: str, harness: str, text: str, hs: str = "") -> Delivery:
     """One message to a loop's starter (not a role), on message's rules: its own agent, idle, done or working, never
     at a dialog. Nothing is kept for a retry."""
-    answer = _hc("get", "--json", term).stdout
+    answer = _answer(term)
     if not _runs(answer, harness):
         return Delivery(Status.FAILED, reason="runs " + (agent_of(term) or "nothing"))
     st = raw_field(answer, "status", "state")
