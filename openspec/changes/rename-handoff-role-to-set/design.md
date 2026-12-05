@@ -1,0 +1,54 @@
+## Context
+
+`handoff-role <branch> <review|finish> [<override>] [--worktree new] [--replace]` changes the review or finish role of a running loop (`commands/role.py`). A loop's round limits are stored per stage in `loop.yaml` (`stage_implement.max_round`, `stage_review.max_round`). When a review reaches the limit, `route.decide` returns a stop, the record is marked processed in `.routed`, and the notice tells the user to raise the value by hand and have the implementer write a new record.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- One command for changing a running loop: `handoff-set`.
+- Raising the round limit, and continuing a loop stopped at it, is one command.
+
+**Non-Goals:**
+
+- Changing any other loop setting (`blocked`, `end`, `next`, the implement role).
+- Changing `workflows.yaml`.
+- Keeping `handoff-role` as an alias.
+
+## Decisions
+
+### D1. Rename only; the module keeps its job
+
+The entry script, usage text, messages, docs, and specs change to `handoff-set`. The role-change code path is untouched. The Python module may keep its file name; that is the implementer's choice.
+
+### D2. `--max-round` is a separate mode of the same command
+
+`handoff-set <branch> <stage> --max-round <n>`: the stage is the existing positional argument, which now also accepts `implement` (only with `--max-round`). It cannot be combined with an override, `--worktree`, or `--replace`: two small commands are easier to reason about than one command with two effects and a partial-failure case. The value is checked with the same 1–40 rule `workflows.py` uses.
+
+Alternative considered: `handoff-set <branch> max_round=<n>`. Rejected: the limit belongs to a stage, and the command already takes the stage.
+
+### D3. Resuming a loop stopped at the limit
+
+After writing the new limit, if the newest record is the last line of `.routed`, and `route.decide` gives `user:round-limit` for it with the old limit but not with the new one (this covers both the implement limit, reached by a review, and the review limit, reached by an implement record), the command removes that record from `.routed` (and `.notified`) and runs the normal foreground routing once. Everything that follows (message the implementer, log, notices, starter report) is the existing route code.
+
+If routing then fails to deliver, the outcome is the existing retry outcome: the user is told, and `handoff-route --foreground` tries again.
+
+### D4. No alias
+
+`scripts/handoff/install.sh` installs `handoff-set` and deletes `handoff-role` from the directories it installs into. A single user and a single machine: an alias would only keep the confusing name alive.
+
+## Risks / Trade-offs
+
+- Scripts or habits that call `handoff-role` fail with "command not found" after reinstalling → documented in the upgrade notes; no alias by decision.
+- `--max-round` run while an agent of the loop is stopping at the same moment could race with the hook's routing → not handled; the user reruns `handoff-route --foreground` if a step is missed.
+- Lowering the limit below the current round does not stop a round that is already running → the next review at or past the limit stops as usual.
+
+## Migration Plan
+
+1. Reinstall the runtime (`scripts/handoff/install.sh`) and the skills (`scripts/skills/install.sh`), with no loop running.
+2. Use `handoff-set` wherever `handoff-role` was used.
+3. Rollback: reinstall the previous runtime.
+
+## Open Questions
+
+None.
