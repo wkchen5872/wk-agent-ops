@@ -124,7 +124,7 @@ class RoleStartCases(unittest.TestCase):
 
     def test_loop_options_refused(self):
         """--role with a loop option is refused naming both"""
-        for opt in (("--workflow", "coding-auto-flow"), ("--design",), ("--impl", "claude:opus:high"),
+        for opt in (("--workflow", "coding-auto-flow"), ("--impl", "claude:opus:high"),
                     ("--review", "claude:opus:high"), ("--worktree", "new"), ("--reviewer-session", "s1")):
             with self.subTest(opt[0]):
                 self.refused(self.start("fix-typo", "--role", "reviewer", *opt), "--role", opt[0])
@@ -133,7 +133,7 @@ class RoleStartCases(unittest.TestCase):
         """--prompt with no value, a blank one, or exactly one of handoff-start's option names is refused before any
         branch, worktree or session, for a role with and without instructions"""
         for role in ("reviewer", "helper"):
-            for args in (("--prompt",), ("--prompt", ""), ("--prompt", "   "), ("--prompt", "--design"),
+            for args in (("--prompt",), ("--prompt", ""), ("--prompt", "   "), ("--prompt", "--review"),
                          ("--prompt", "-h"), ("--prompt", "--worktree")):
                 with self.subTest(role=role, args=args):
                     self.box.reset()

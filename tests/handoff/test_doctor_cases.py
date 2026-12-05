@@ -446,6 +446,18 @@ class DoctorWorkflowCases(unittest.TestCase):
         self.assertIn("deploy", message)
         self.assertIn("fail base " + message, result.stdout)
 
+    def test_refused_starter_workflow(self):
+        """a starter workflow that handoff-start refuses is a fail line with the same message"""
+        path = self.project("starter")
+        text = self.example.replace("    role: design_review\n", "    role: design_review\n    max_round: 2\n")
+        (path / HANDOFF / "workflows.yaml").write_text(text, encoding="utf-8")
+        result = self.doctor(path)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        start = self.box.start_in(path, CHANGE, stderr=subprocess.STDOUT)
+        message = start.stdout.strip().split("handoff-start: ", 1)[1]
+        self.assertIn("max_round", message)
+        self.assertIn("fail base " + message, result.stdout)
+
     def test_custom_role_names(self):
         """the roles named by the default workflow's stages are the ones checked"""
         path = self.project("custom")

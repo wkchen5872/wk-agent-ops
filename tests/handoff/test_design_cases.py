@@ -76,14 +76,13 @@ class DesignCases(unittest.TestCase):
 
     def actions(self, directory):
         text = read(directory / HANDOFF / "routing.log")
-        return " ".join(re.sub(r".* action=([^ ]*).*", r"\1", line) for line in text.splitlines())
+        return " ".join(re.sub(r".* action=([^ ]*).*", r"\1", line) for line in text.splitlines() if " action=" in line)
 
     def loop_at(self, name, state, maximum=None):
         directory = self.project(name, state)
         self.start(directory)
         if maximum is not None:
-            # The limit is fixed at 3; more rounds are a manual edit of the loop's loop.yaml.
-            self.box.lset(directory / HANDOFF / "loop.yaml", "max_rounds", str(maximum))
+            self.box.lset(directory / HANDOFF / "loop.yaml", "stage_implement.max_round", str(maximum))
         return directory
 
     def linked(self, name, state):
@@ -140,6 +139,21 @@ class DesignCases(unittest.TestCase):
         }
         self.assertEqual(self.first.returncode, 0, self.first.stdout)
         self.assertEqual({key: loop.value(key) for key in expected}, expected, self.first.stdout)
+        recorded = {
+            "workflow": "design-review-flow",
+            "stage_implement.next": "review",
+            "stage_implement.max_round": "3",
+            "stage_review.next": "end",
+            "stage_review.failure": "implement",
+            "stage_review.blocked": "starter",
+            "workflow_end": "starter",
+            "starter.session": AUTHOR,
+            "starter_template.host": "herdr-app",
+            "starter_template.harness": "claude",
+        }
+        self.assertEqual({key: loop.value(key) for key in recorded}, recorded, self.first.stdout)
+        self.assertIsNone(loop.get("max_rounds"), self.first.stdout)
+        self.assertIsNone(loop.get("stage_finish.next"), self.first.stdout)
         self.assert_patterns(loop.value("review_template.prompt"), "change-design-review")
         self.assertFalse(grep(read(self.design / LOOP), "^finish"), self.first.stdout)
         self.assertFalse((self.box.tmp / "design-add-export").exists(), self.first.stdout)
@@ -199,16 +213,24 @@ class DesignCases(unittest.TestCase):
         finally:
             roles.write_text(before, encoding="utf-8")
 
+    def test_design_06b(self):
+        """--design is refused, naming --workflow design-review-flow, and writes nothing"""
+        result = self.box.run_entry("start", self.refusal, (CHANGE, "--design"),
+                                    {"HC_TERMINAL_ID": AUTHOR}, stderr=subprocess.STDOUT)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.nothing_written(self.refusal, result.stdout)
+        self.assert_patterns(result.stdout, "--design.*removed", "--workflow design-review-flow")
+
     def test_design_07(self):
-        """--design --worktree here is refused by name"""
+        """a starter workflow with --worktree here is refused by name"""
         self.refuses(self.refusal, "--worktree", "--worktree", "here")
 
     def test_design_08(self):
-        """--design --impl is refused by name"""
+        """a starter workflow with --impl is refused by name"""
         self.refuses(self.refusal, "--impl", "--impl", "claude:opus:high")
 
     def test_design_09(self):
-        """--design --finish is refused by name"""
+        """--finish is refused by name"""
         self.refuses(self.refusal, "--finish", "--finish", "auto")
 
     def test_design_10(self):
@@ -383,7 +405,7 @@ class DesignCases(unittest.TestCase):
         self.assert_patterns(sends, str(self.messages / "r.md"), fixed=True)
 
     def test_design_28(self):
-        """a design pass only notifies the user with the cleanup and --worktree here commands"""
+        """a design pass notifies the user with the cleanup and --worktree here commands and the author once"""
         self.review(self.messages, "pass")
         actions = self.actions(self.messages)
         notice = self.box.last_notice_line()
@@ -393,7 +415,18 @@ class DesignCases(unittest.TestCase):
         kind = json.loads(notice).get("kind") if notice.strip() else ""
         self.assertEqual(kind, "attention", detail)
         self.assert_patterns(notice, "handoff-cleanup add-export --yes", "--worktree here")
-        self.assertEqual(len(self.box.hc_sends().splitlines()), 2, detail)
+        self.assertEqual(len(self.box.hc_sends().splitlines()), 3, detail)
+        head = self.box.git(self.messages, "rev-parse", "HEAD")[:7]
+        self.assert_patterns(self.sends(AUTHOR)[-1], head, "設計審查通過")
+
+    def test_design_28a(self):
+        """routing the passing record again sends the author no second message"""
+        before = self.box.hc_sends()
+        routed = self.messages / HANDOFF / ".routed"
+        routed.write_text(read(routed).replace("04-review.yaml\n", ""), encoding="utf-8")
+        self.box.run_entry("route", self.messages, ("--foreground",), {"HANDOFF_NOTIFY": FAKES / "notify.py"},
+                           stderr=subprocess.STDOUT)
+        self.assertEqual(self.box.hc_sends(), before)
 
     def test_design_29(self):
         """rounds without blocked: reviews of rounds 1, 2, 3, then the limit stops for the user"""
@@ -407,9 +440,33 @@ class DesignCases(unittest.TestCase):
         actions = self.actions(directory)
         detail = f"{actions}\n{self.box.hc_sends()}"
         self.assertEqual(len(reviewer), 2, detail)
-        self.assertEqual(len(self.sends(AUTHOR)), 2, detail)
+        self.assertEqual(len(self.sends(AUTHOR)), 3, detail)
         self.assert_patterns(reviewer[1], "第 3 輪")
         self.assert_patterns(actions, "user:round-limit$")
+        self.assert_patterns(self.box.last_notice_line(), "handoff-set add-export implement --max-round")
+        self.assert_patterns(self.sends(AUTHOR)[-1], "上限")
+        type(self).limited = directory
+
+    def test_design_29a(self):
+        """handoff-set implement --max-round 5 on a design loop stopped at 3 writes the limit and sends the author the
+        repair request once"""
+        directory = self.limited
+        result = self.box.role_in(directory, CHANGE, "implement", "--max-round", "5", stderr=subprocess.STDOUT)
+        detail = f"{result.stdout}\n{self.box.hc_sends()}"
+        self.assertEqual(result.returncode, 0, detail)
+        self.assertEqual(kvfile.load(str(directory / LOOP)).value("stage_implement.max_round"), "5", detail)
+        self.assertEqual(len(self.sends(AUTHOR)), 4, detail)
+        self.assert_patterns(self.sends(AUTHOR)[-1], "changes-required", "r.md")
+        again = self.box.role_in(directory, CHANGE, "implement", "--max-round", "5", stderr=subprocess.STDOUT)
+        self.assertEqual((again.returncode, len(self.sends(AUTHOR))), (0, 4), again.stdout)
+
+    def test_design_29b(self):
+        """handoff-set review --max-round on a design loop is refused and changes nothing"""
+        before = read(self.limited / LOOP)
+        result = self.box.role_in(self.limited, CHANGE, "review", "--max-round", "5", stderr=subprocess.STDOUT)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("no round limit", result.stdout)
+        self.assertEqual(read(self.limited / LOOP), before)
 
     def test_design_30(self):
         """a blocked author notifies the user with the note and messages no reviewer"""
@@ -430,7 +487,7 @@ class DesignCases(unittest.TestCase):
         self.review(self.blocked, "changes-required")
         actions = self.actions(self.blocked)
         self.assertEqual(len(self.sends(REVIEWER)), 1, actions)
-        self.assertEqual(len(self.sends(AUTHOR)), 1, actions)
+        self.assertEqual(len(self.sends(AUTHOR)), 2, actions)
         self.assert_patterns(actions, "user:round-limit$")
 
     def test_design_33(self):
@@ -459,10 +516,10 @@ class DesignCases(unittest.TestCase):
         self.assert_patterns(self.sends(REVIEWER)[-1], "第 4 輪")
 
     def test_design_36(self):
-        """a changes-required review of round 4 stops for the user and the author gets no message"""
+        """a changes-required review of round 4 stops for the user and the author gets only the limit report"""
         self.review(self.fourth, "changes-required")
         actions = self.actions(self.fourth)
-        self.assertEqual(len(self.sends(AUTHOR)), 2, actions)
+        self.assertEqual(len(self.sends(AUTHOR)), 3, actions)
         self.assert_patterns(actions, "user:round-limit$")
 
     def test_design_37(self):
@@ -680,3 +737,109 @@ class DesignCases(unittest.TestCase):
         result = self.box.dstart(directory, change=BRANCH, stderr=subprocess.STDOUT)
         loop = kvfile.load(str(directory / LOOP))
         self.assertEqual((result.returncode, loop.value("phase"), loop.value("change")), (0, "design", CHANGE), result.stdout)
+
+
+FLOW = """default: arch-flow
+
+arch-flow:
+  start: implement
+  implement:
+    role: starter
+    next: review
+    max_round: 5
+  review:
+    role: architect
+    failure: implement
+    blocked: {blocked}
+    next: end
+"""
+
+
+class DesignWorkflowCases(unittest.TestCase):
+    """design loops from project workflows (move-design-review-to-workflow D1, D4, D6, D8)"""
+
+    project, nothing_written, review, author, sends, actions, route, assert_patterns = (
+        DesignCases.project, DesignCases.nothing_written, DesignCases.review, DesignCases.author, DesignCases.sends,
+        DesignCases.actions, DesignCases.route, DesignCases.assert_patterns)
+
+    @classmethod
+    def setUpClass(cls):
+        cls.box = Sandbox()
+        cls.addClassCleanup(cls.box.close)
+
+    def flow_project(self, name, state, blocked="user"):
+        directory = self.project(name, state)
+        roles = directory / ROLES
+        text = re.sub(r"^design_review:\n(?:[^\n]+\n)*", "", read(roles), count=1, flags=re.M)
+        roles.write_text(text + "\narchitect:\n  harness: claude\n  model: opus\n  effort: high\n  name: \"arch - {change}\"\n"
+                         "  instructions: Check the risks.\n", encoding="utf-8")
+        (directory / ".agent-handoff/workflows.yaml").write_text(FLOW.format(blocked=blocked), encoding="utf-8")
+        return directory
+
+    def start(self, directory, *args, env=None):
+        return self.box.run_entry("start", directory, (CHANGE, "--workflow", "arch-flow", *args),
+                                  {"HANDOFF_NOTIFY": FAKES / "notify.py", "HANDOFF_CREATE_WAIT": "2",
+                                   "HC_TERMINAL_ID": AUTHOR, **(env or {})}, stderr=subprocess.STDOUT)
+
+    def test_project_flow(self):
+        """a starter workflow with another review role starts a design loop from that role, without design_review"""
+        directory = self.flow_project("wf-arch", "w1")
+        result = self.start(directory)
+        loop = kvfile.load(str(directory / LOOP))
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual((loop.value("phase"), loop.value("workflow"), loop.value("stage_implement.max_round")),
+                         ("design", "arch-flow", "5"), result.stdout)
+        self.assertEqual(loop.value("review_template.harness"), "claude", result.stdout)
+        self.assert_patterns(loop.value("review_template.prompt"), "^/change-design-review", "Check the risks.$")
+        type(self).arch = directory
+
+    def test_project_flow_limit(self):
+        """with max_round 5 the second changes-required review goes back to the author; blocked user and no end tell
+        the author nothing on a pass"""
+        directory = self.arch
+        self.review(directory, "changes-required")
+        self.author(directory, "done")
+        self.review(directory, "changes-required")
+        self.assertEqual(len(self.sends(AUTHOR)), 2, self.actions(directory))
+        self.author(directory, "done")
+        self.review(directory, "pass")
+        self.assertEqual(len(self.sends(AUTHOR)), 2, self.actions(directory))
+        self.assert_patterns(self.actions(directory), "user:design-pass$")
+
+    def test_project_flow_blocked_user(self):
+        """a review stopped at the limit with review blocked user sends the author nothing"""
+        directory = self.flow_project("wf-user", "w2")
+        flow = directory / ".agent-handoff/workflows.yaml"
+        flow.write_text(read(flow).replace("max_round: 5", "max_round: 1"), encoding="utf-8")
+        self.start(directory)
+        self.review(directory, "changes-required")
+        self.assert_patterns(self.actions(directory), "user:round-limit$")
+        self.assertEqual(self.sends(AUTHOR), [], self.actions(directory))
+
+    def test_project_flow_blocked_starter_without_starter(self):
+        """a design loop with no recorded starter notifies only the user at the limit"""
+        directory = self.flow_project("wf-nostarter", "w3", blocked="starter")
+        flow = directory / ".agent-handoff/workflows.yaml"
+        flow.write_text(read(flow).replace("max_round: 5", "max_round: 1"), encoding="utf-8")
+        self.start(directory)
+        loop = directory / LOOP
+        loop.write_text(re.sub(r"^starter(_template)?:\n(?:  [^\n]+\n)*", "", read(loop), flags=re.M), encoding="utf-8")
+        self.review(directory, "changes-required")
+        self.assert_patterns(self.actions(directory), "user:round-limit$")
+        self.assertEqual(self.sends(AUTHOR), [], self.actions(directory))
+
+    def test_project_flow_failing_check(self):
+        """the start checks run for the review stage's role: a missing tool refuses naming it and writes nothing"""
+        directory = self.flow_project("wf-fail", "w4")
+        result = self.start(directory, env={"PATH": self.box.path_without("claude")})
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.nothing_written(directory, result.stdout)
+        self.assert_patterns(result.stdout, "architect")
+
+    def test_project_file_without_design_flow(self):
+        """a project workflows.yaml without design-review-flow gives the unknown-workflow message"""
+        directory = self.flow_project("wf-unknown", "w5")
+        result = self.box.dstart(directory, stderr=subprocess.STDOUT)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.nothing_written(directory, result.stdout)
+        self.assert_patterns(result.stdout, "unknown workflow 'design-review-flow'.*arch-flow")

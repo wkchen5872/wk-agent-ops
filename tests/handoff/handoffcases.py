@@ -205,11 +205,13 @@ class Sandbox:
     @staticmethod
     def stage_set(project, stage, key, value):
         """Set key on the stage of every workflow in the project's workflows.yaml (copied from the example when
-        missing), right after the stage's role line."""
+        missing), right after the stage's role line; workflows whose implement role is starter are left as they are."""
         path = Path(project) / ".agent-handoff" / "workflows.yaml"
         text = read(path) if path.is_file() else read(SKILL / "workflows.example.yaml")
-        text = re.sub(r"^(  %s:\n    role: [^\n]*\n)(    %s: [^\n]*\n)?" % (stage, key), r"\g<1>    %s: %s\n" % (key, value),
-                      text, flags=re.M)
+        blocks = re.split(r"(?m)^(?=\S[^\n]*:\n)", text)
+        text = "".join(block if "    role: starter\n" in block else
+                       re.sub(r"^(  %s:\n    role: [^\n]*\n)(    %s: [^\n]*\n)?" % (stage, key),
+                              r"\g<1>    %s: %s\n" % (key, value), block, flags=re.M) for block in blocks)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
 
@@ -442,7 +444,7 @@ class Sandbox:
         flags = {**self.env, **(env or {})}
         defaults = {"HANDOFF_NOTIFY": FAKES / "notify.py", "HANDOFF_CREATE_WAIT": "2",
                     "HC_TERMINAL_ID": flags.get("AUTHOR", "tA"), "CHIRP_SESSION_ID": flags.get("T_CHIRP", "")}
-        return self.run_entry("start", directory, (change, "--design", *args),
+        return self.run_entry("start", directory, (change, "--workflow", "design-review-flow", *args),
                               {**defaults, **(env or {})}, **options)
 
 

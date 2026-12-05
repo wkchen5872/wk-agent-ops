@@ -1,5 +1,6 @@
-"""handoff-start <change-id> --design: a design review loop between the session running the command (the author)
-and a design reviewer opened from roles.yaml's design_review (agent-handoff-design-loop)."""
+"""handoff-start <change-id> --workflow <name>, when the workflow's implement role is starter: a design review loop
+between the session running the command (the author) and a design reviewer opened from the role of the workflow's
+review stage, design_review in the built-in design-review-flow (agent-handoff-design-loop)."""
 from __future__ import annotations
 
 import os
@@ -13,10 +14,9 @@ from ..harness import HARNESSES
 from ..hosts import HOSTS, current, herdr
 from ..kvfile import KV
 from ..model import Loop, RoleTemplate
+from ..workflows import Workflow
 from . import write
 
-# A design loop's round limit (agent-handoff-design-loop); not read from roles.yaml or workflows.yaml.
-DESIGN_MAX_ROUNDS = 3
 # The tools an author may run (a Pi author is refused, design non-goal).
 AUTHOR_HARNESSES = tuple(n for n, h in HARNESSES.items() if h.can_author)
 
@@ -35,7 +35,7 @@ def _host_session() -> tuple:
     here = current()
     if here is not None:
         return here
-    raise HandoffError("--design must run in the author's own session: a Herdr app terminal, a herdr pane or a Xirp "
+    raise HandoffError("a design loop must be started in the author's own session: a Herdr app terminal, a herdr pane or a Xirp "
                        "session (none of HC_TERMINAL_ID, HERDR_PANE_ID, CHIRP_SESSION_ID is set)")
 
 
@@ -62,33 +62,40 @@ def _refuse_existing(change: str, wt: str) -> None:
     raise HandoffError("a loop for %s already exists: %s (clean it up with handoff-cleanup %s first)" % (change, d, change))
 
 
-def _checks(change: str, wt: str, roles: KV, has_design_review: bool) -> None:
-    """Everything about the checkout and design_review that can be checked before the hosts (design D5)."""
+def _checks(change: str, wt: str, roles: KV, has_roles: bool, rsec: str) -> None:
+    """Everything about the checkout and the review role that can be checked before the hosts (design D5)."""
     branch = "feature/" + change
     current = proc.run(["git", "-C", wt, "branch", "--show-current"]).stdout.rstrip("\n")
     if current != branch:
-        raise HandoffError("--design needs the author's checkout on %s; %s is on %s" % (branch, wt, current or "no branch"))
+        raise HandoffError("a design loop needs the author's checkout on %s; %s is on %s"
+                           % (branch, wt, current or "no branch"))
     if not git.clean(wt):
         raise HandoffError("%s has uncommitted changes; commit the planning artifacts first (no push needed)" % wt)
     if proc.run(["git", "-C", wt, "cat-file", "-e", "HEAD:openspec/changes/" + change]).returncode != 0:
         raise HandoffError("HEAD has no openspec/changes/%s; commit the change's artifacts first" % change)
     _refuse_existing(change, wt)
-    if not has_design_review:
-        raise HandoffError("roles.yaml has no design_review section; copy it from roles.example.yaml "
-                           "(.agents/skills/agent-handoff/roles.example.yaml) into .agent-handoff/roles.yaml")
-    if roles.value("design_review.worktree") not in ("", "shared"):
-        raise HandoffError("design_review.worktree must be shared: the design reviewer works in the author's checkout")
+    # With roles.yaml the workflow's roles were checked when it was selected; without it there is no section at all.
+    if not has_roles:
+        raise HandoffError("roles.yaml has no %s section; copy design_review from roles.example.yaml "
+                           "(.agents/skills/agent-handoff/roles.example.yaml) into .agent-handoff/roles.yaml" % rsec)
+    if roles.value(rsec + ".worktree") not in ("", "shared"):
+        raise HandoffError("%s.worktree must be shared: the design reviewer works in the author's checkout" % rsec)
 
 
-def _write_loop(change: str, wt: str, roles: KV, a: Author, reviewer: str, reviewer_native: str) -> str:
-    """loop.yaml in design D2's shape; its path."""
-    from .start import _copy_template  # start imports this module
+def _write_loop(change: str, wt: str, roles: KV, a: Author, reviewer: str, reviewer_native: str, wf: Workflow) -> str:
+    """loop.yaml: phase design with the workflow's stages, and the author as the implementer and the starter
+    (move-design-review-to-workflow D3, D6); its path."""
+    from .start import _copy_template, stage_lines  # start imports this module
+    rsec = wf.stages["review"].role
     d = "%s/.agent-handoff/%s" % (wt, change)
     loop = d + "/loop.yaml"
     os.makedirs(d, exist_ok=True)
-    host = RoleTemplate.from_kv(roles, "design_review").host
+    host = RoleTemplate.from_kv(roles, rsec).host
     with open(loop, "w", encoding="utf-8") as f:
-        f.write("change: %s\nphase: design\nmax_rounds: %s\n" % (change, DESIGN_MAX_ROUNDS)
+        f.write("change: %s\nphase: design\nworkflow: %s\n" % (change, wf.name) + stage_lines(wf)
+                + "starter:\n  session: %s\n" % a.session
+                + ("  herdr_session: %s\n" % a.herdr_session if a.herdr_session else "")
+                + "starter_template:\n  host: %s\n  harness: %s\n" % (a.host, a.harness)
                 + "implementer:\n  session: %s\n  worktree: %s\n  adopted: true\n" % (a.session, wt)
                 + "reviewer:\n  session: %s\n  worktree: %s\n" % (reviewer, wt)
                 + "implement_template:\n  host: %s\n  harness: %s\n" % (a.host, a.harness))
@@ -102,29 +109,30 @@ def _write_loop(change: str, wt: str, roles: KV, a: Author, reviewer: str, revie
         kvfile.write_key(loop, "reviewer.native_session", reviewer_native)
     if host == "herdr":
         kvfile.write_key(loop, "reviewer.herdr_session", herdr.session_choice(roles))
-    _copy_template(roles, "design_review", loop, "review_template")
+    _copy_template(roles, rsec, loop, "review_template")
     kvfile.write_key(loop, "review_template.host", host)
     return d
 
 
-def start_design(change: str, main: str, scratch: str, tfile: str, reviewer: str, has_design_review: bool) -> int:
-    """handoff-start <change> --design: check, write loop.yaml and the author's round 1 record, then route it at once
-    as the Stop hook would (design D5)."""
+def start_design(change: str, main: str, scratch: str, tfile: str, reviewer: str, has_roles: bool, wf: Workflow) -> int:
+    """handoff-start <change> --workflow <a starter workflow>: check, write loop.yaml and the author's round 1 record,
+    then route it at once as the Stop hook would (design D5)."""
     from .route import Stop, route_dir
     wt = git.toplevel()
     if wt is None:
         raise HandoffError("not inside a Git worktree")
+    rsec = wf.stages["review"].role
     roles = kvfile.load(scratch) if os.path.isfile(tfile) and tfile == scratch else KV("")
-    _checks(change, wt, roles, has_design_review)
-    if not checks.preflight_or_refuse("handoff-start", tfile, ["design_review"]):
+    _checks(change, wt, roles, has_roles, rsec)
+    if not checks.preflight_or_refuse("handoff-start", tfile, [rsec]):
         return 1
     a = author()
-    reviewer_native = _check_reviewer(roles, a, reviewer, wt) if reviewer else ""
+    reviewer_native = _check_reviewer(roles, a, reviewer, wt, rsec) if reviewer else ""
 
     d = "%s/.agent-handoff/%s" % (wt, change)
     before = set(os.listdir(d)) if os.path.isdir(d) else None
     try:
-        d = _write_loop(change, wt, roles, a, reviewer, reviewer_native)
+        d = _write_loop(change, wt, roles, a, reviewer, reviewer_native, wf)
         try:
             write.write(wt, change, "implement", "done", "HEAD")
         except (HandoffError, OSError) as e:
@@ -146,10 +154,10 @@ def start_design(change: str, main: str, scratch: str, tfile: str, reviewer: str
     return 0
 
 
-def _check_reviewer(roles: KV, a: Author, reviewer: str, wt: str) -> str:
+def _check_reviewer(roles: KV, a: Author, reviewer: str, wt: str, rsec: str) -> str:
     """A reused design reviewer (design D4): not the author, running the design review tool in the author's checkout, as
     its host reports for the session itself. The native session a herdr reviewer runs, when herdr reports one."""
-    t = RoleTemplate.from_kv(roles, "design_review")
+    t = RoleTemplate.from_kv(roles, rsec)
     if t.host == a.host and reviewer == a.session:
         raise HandoffError("--reviewer-session %s is the author's own session" % reviewer)
     host, hs = HOSTS[t.host], herdr.session_choice(roles) if t.host == "herdr" else ""

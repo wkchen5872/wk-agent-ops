@@ -5,11 +5,16 @@
 # handoff-start <branch> --workflow <name> picks a workflow; without --workflow, default is used.
 # A loop keeps the stage settings it started with; edits apply to loops started afterwards.
 #
-# Each workflow sets start (implement), end (optional) and exactly the stages implement, review and finish:
+# Each workflow sets start (implement), end (optional), the stages implement and review, and optionally finish
+# (without finish, review.next must be end, and handoff-finish refuses the loop):
 #   implement  role, name, next: review, max_round (required), blocked, prompt
 #   review     role, name, worktree, failure: implement, next: finish|end, max_round (optional), blocked, prompt
 #   finish     role, name, worktree, next: end, blocked, prompt
 # role      the roles.yaml section that opens the stage (any section name; built in: engineer, reviewer, closer)
+#           role: starter on the implement stage makes a design review loop: the agent session that runs
+#           handoff-start is the author, the review stage's role reviews the design with the built-in
+#           change-design-review task in the author's checkout. Such a workflow has no finish stage, no
+#           review worktree: new, no name, prompt or blocked on implement, and no prompt or max_round on review.
 # name      overrides the role's session name for this stage
 # prompt    the task the role is given for one round, followed by the role's instructions. Without it the stage's
 #           built-in task is used, calling openspec-apply-change, change-impl-review or openspec-commit in the
@@ -22,7 +27,8 @@
 # blocked   starter or user (default user): when this stage's record makes the loop wait for you, starter also
 #           sends one report to the agent session that ran handoff-start (none from a plain terminal)
 # end       starter or user (default user): the same report when the loop completes
-# A review with next: end completes the loop; run handoff-finish to finish it by hand.
+# A review with next: end completes the loop; run handoff-finish to finish it by hand (when there is a finish stage).
+# A project workflows.yaml that should start design loops must define design-review-flow itself (copy it from here).
 
 default: coding-review-flow
 
@@ -59,5 +65,18 @@ coding-auto-flow:
     next: finish
   finish:
     role: closer
+    blocked: starter
+    next: end
+
+design-review-flow:
+  start: implement
+  end: starter
+  implement:
+    role: starter
+    next: review
+    max_round: 3
+  review:
+    role: design_review
+    failure: implement
     blocked: starter
     next: end

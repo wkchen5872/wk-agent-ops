@@ -55,7 +55,7 @@ class ReadTest(Files):
         """no workflows.yaml: the built-in coding-review-flow is the default and coding-auto-flow is defined"""
         wf = workflows.load(self.main)
         self.assertEqual(wf.default, "coding-review-flow")
-        self.assertEqual(sorted(wf.flows), ["coding-auto-flow", "coding-review-flow"])
+        self.assertEqual(sorted(wf.flows), ["coding-auto-flow", "coding-review-flow", "design-review-flow"])
         review = wf.flows["coding-review-flow"]
         self.assertEqual(review.start, "implement")
         self.assertEqual([(n, s.role, s.next, s.failure, s.max_round, s.worktree) for n, s in review.stages.items()], [
@@ -63,8 +63,14 @@ class ReadTest(Files):
             ("review", "reviewer", "end", "implement", "", ""),
             ("finish", "closer", "end", "", "", "")])
         self.assertEqual(wf.flows["coding-auto-flow"].stages["review"].next, "finish")
-        for flow in wf.flows.values():
+        for name in ("coding-review-flow", "coding-auto-flow"):
+            flow = wf.flows[name]
             self.assertEqual(([s.blocked for s in flow.stages.values()], flow.end), (["starter"] * 3, "starter"))
+        design = wf.flows["design-review-flow"]
+        self.assertEqual([(n, s.role, s.next, s.failure, s.max_round, s.blocked) for n, s in design.stages.items()], [
+            ("implement", "starter", "review", "", "3", ""),
+            ("review", "design_review", "end", "implement", "", "starter")])
+        self.assertEqual(design.end, "starter")
 
     def test_file_replaces_builtin(self):
         """a project file replaces the built-in workflows entirely"""
@@ -86,7 +92,7 @@ class ReadTest(Files):
         with self.assertRaises(HandoffError) as e:
             workflows.select(self.main, "nightly", ROLES)
         self.assertIn("nightly", str(e.exception))
-        self.assertIn("coding-review-flow, coding-auto-flow", str(e.exception))
+        self.assertIn("coding-review-flow, coding-auto-flow, design-review-flow", str(e.exception))
 
     def test_default_names_unknown_workflow(self):
         """a default that names no defined workflow is refused, naming the value"""
@@ -95,16 +101,18 @@ class ReadTest(Files):
 
 class ValidateTest(Files):
     def test_builtin_workflows_pass(self):
-        """both built-in workflows pass validation with the example roles"""
-        for name in ("coding-review-flow", "coding-auto-flow"):
-            self.assertEqual(workflows.select(self.main, name, ROLES).name, name)
+        """the built-in workflows pass validation with the example roles"""
+        roles = KV(ROLES_TEXT + "design_review:\n  harness: codex\n")
+        for name in ("coding-review-flow", "coding-auto-flow", "design-review-flow"):
+            self.assertEqual(workflows.select(self.main, name, roles).name, name)
 
     def test_refusals(self):
         """each unsupported shape is refused, naming the workflow, the stage and the key or value"""
         cases = [
             ("unknown stage", FLOW.replace("  finish:\n", "  deploy:\n    role: finish\n    next: end\n  finish:\n"),
              ("my-flow", "deploy", "implement, review, and finish")),
-            ("missing stage", FLOW.split("  finish:\n")[0], ("my-flow", "finish")),
+            ("missing stage", FLOW.split("  review:\n")[0] + "  finish:\n    role: finish\n    next: end\n",
+             ("my-flow", "review")),
             ("start is not implement", FLOW.replace("start: implement", "start: review"), ("my-flow", "start", "review")),
             ("unknown key", FLOW.replace("    next: end\n  finish:", "    next: end\n    success: review\n  finish:"),
              ("my-flow", "review", "success")),
@@ -237,6 +245,74 @@ class ValidateTest(Files):
         """without roles.yaml the shape is still checked, the roles are not"""
         self.write(FLOW.replace("role: implement", "role: closer"))
         self.assertEqual(workflows.select(self.main, "", None).stages["implement"].role, "closer")
+
+
+NO_FINISH = FLOW.split("  finish:\n")[0]
+STARTER = """default: design
+
+design:
+  start: implement
+  end: starter
+  implement:
+    role: starter
+    next: review
+    max_round: 5
+  review:
+    role: review
+    failure: implement
+    blocked: starter
+    next: end
+"""
+
+
+class ShapeTest(Files):
+    """move-design-review-to-workflow D1, D2: an optional finish stage and the starter on the implement stage."""
+
+    def test_without_finish(self):
+        """a workflow without finish is accepted when review.next is end, and has no finish stage"""
+        self.write(NO_FINISH)
+        self.assertEqual(list(workflows.select(self.main, "", ROLES).stages), ["implement", "review"])
+
+    def test_without_finish_review_next_finish(self):
+        """review.next finish without a finish stage is refused, naming the workflow and the missing stage"""
+        self.refused(NO_FINISH.replace("    next: end\n", "    next: finish\n"), "my-flow", "finish")
+
+    def test_starter_without_role_section(self):
+        """implement.role starter is accepted with no starter section in roles.yaml"""
+        self.write(STARTER)
+        wf = workflows.select(self.main, "", ROLES)
+        self.assertEqual((wf.stages["implement"].role, wf.stages["implement"].max_round), ("starter", "5"))
+
+    def test_starter_refusals(self):
+        """a starter workflow refuses a finish stage, review.worktree new, name/prompt/blocked on implement and
+        prompt/max_round on review, naming the stage and the key"""
+        cases = [
+            ("finish stage", STARTER + "  finish:\n    role: finish\n    next: end\n", ("design", "finish")),
+            ("review.worktree new", STARTER.replace("    role: review\n", "    role: review\n    worktree: new\n"),
+             ("design", "review", "worktree")),
+            ("implement.name", STARTER.replace("    role: starter\n", '    role: starter\n    name: "a"\n'),
+             ("design", "implement", "name")),
+            ("implement.prompt", STARTER.replace("    role: starter\n", '    role: starter\n    prompt: "a"\n'),
+             ("design", "implement", "prompt")),
+            ("implement.blocked", STARTER.replace("    role: starter\n", "    role: starter\n    blocked: user\n"),
+             ("design", "implement", "blocked")),
+            ("review.prompt", STARTER.replace("    role: review\n", '    role: review\n    prompt: "a"\n'),
+             ("design", "review", "prompt")),
+            ("review.max_round", STARTER.replace("    role: review\n", "    role: review\n    max_round: 2\n"),
+             ("design", "review", "max_round")),
+            ("starter on review", FLOW.replace("    role: review\n", "    role: starter\n"),
+             ("my-flow", "review", "starter")),
+            ("starter on finish", FLOW.replace("    role: finish\n", "    role: starter\n"),
+             ("my-flow", "finish", "starter")),
+        ]
+        for name, text, phrases in cases:
+            with self.subTest(name):
+                self.refused(text, *phrases)
+
+    def test_starter_review_worktree_shared(self):
+        """review.worktree shared is accepted in a starter workflow"""
+        self.write(STARTER.replace("    role: review\n", "    role: review\n    worktree: shared\n"))
+        self.assertEqual(workflows.select(self.main, "", ROLES).stages["review"].worktree, "shared")
 
 
 class ComposeTest(Files):

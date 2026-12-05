@@ -36,7 +36,8 @@ reviewer:
   name: "codex - review - {change}"
   instructions: "審查以常見路徑為準；罕見的競態與雙重失敗只要求記為設計的 Risks，不要求以鎖或標記處理。"
 
-# Design review loop (handoff-start <change-id> --design): the session running the command is the author, and this
+# Design review loop (handoff-start <change-id> --workflow design-review-flow): the session running the command is
+# the author, and this
 # reviewer works in the author's checkout, so worktree must be shared. Its task (the change-design-review call) is
 # built in and cannot be replaced; instructions, when set, follow it. An existing roles.yaml is never overwritten:
 # copy this section into it by hand.

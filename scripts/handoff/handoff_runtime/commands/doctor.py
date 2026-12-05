@@ -38,17 +38,19 @@ def _check_repo(main_wt: str) -> int:
     except HandoffError as e:
         print("\n".join(checks.check_base(roles) + [check_line("fail", "base", str(e))]))
         return 1
-    secs = ["implement", "review", "finish"]
+    # The sections stage_roles writes: one per stage, or a design loop's reviewer alone (move-design-review-to-workflow).
+    secs = [wf.stages["review"].role] if wf.design else list(wf.stages)
     if not has:
         return checks.preflight(roles, secs)
-    if kvfile.load(roles).section("design_review"):
+    if kvfile.load(roles).section("design_review") and not wf.design:
         secs.append("design_review")
     fd, scratch = tempfile.mkstemp()
     os.close(fd)
     try:
         kv = kvfile.load(roles)
         try:
-            legacy_delivery_check(kv, wf.stages["finish"].role, in_roles=True)
+            if "finish" in wf.stages:
+                legacy_delivery_check(kv, wf.stages["finish"].role, in_roles=True)
         except HandoffError as e:
             print("\n".join(checks.check_base(roles) + [check_line("fail", "role", "finish: %s" % e)]))
             return 1

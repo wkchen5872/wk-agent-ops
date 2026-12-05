@@ -360,9 +360,10 @@ def agent_label(sess_json: str) -> str:
 
 
 def _starter_target(dec: route.Decision, o: Outcome, r: Record, loop: Loop) -> str:
-    """Who besides the user hears of this outcome (add-handoff-blocked-routing D3): the workflow's end for completion,
-    the stage's blocked for any other stop or retry, nobody for a handoff delivered to the next role."""
-    if dec.step is Step.FINISH_DONE or (dec.step is Step.STOP and dec.action == "user:pass-end"):
+    """Who besides the user hears of this outcome (add-handoff-blocked-routing D3): the workflow's end for completion
+    (a design pass counts, move-design-review-to-workflow D6), the stage's blocked for any other stop or retry, nobody
+    for a handoff delivered to the next role."""
+    if dec.step is Step.FINISH_DONE or (dec.step is Step.STOP and dec.action in ("user:pass-end", "user:design-pass")):
         return loop.end
     if o.outcome == "delivered":
         return ""

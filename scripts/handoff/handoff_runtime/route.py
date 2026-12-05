@@ -101,7 +101,8 @@ def decide(base: str, record: Record, loop: Loop, facts: Facts) -> Decision:
                             "請 Agent 寫新的交件單。")
         if not limit:
             return Decision(Step.TO_IMPLEMENTER)
-        # A loop started before workflows, or a design loop, has no handoff-set --max-round: the key is edited by hand.
+        # A loop started before workflows (or a design loop started before design-review-flow) has no
+        # handoff-set --max-round: the key is edited by hand.
         resume = ("執行 handoff-set %s implement --max-round <n> 提高上限，迴圈會接著退回實作者；" % change if loop.workflow
                   else "提高 %s 後請實作者修正，" % key)
         return Decision(Step.STOP, "user:round-limit",

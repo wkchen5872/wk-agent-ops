@@ -113,6 +113,20 @@ class SetCases(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("no round limit", result.stdout)
 
+    def test_no_finish_stage(self):
+        """handoff-set finish and handoff-finish refuse a loop whose workflow has no finish stage, changing nothing
+        (move-design-review-to-workflow D2)"""
+        path = self.loop()
+        loop = path / HANDOFF / "loop.yaml"
+        loop.write_text(read(loop).replace("stage_finish:\n  next: end\n", ""), encoding="utf-8")
+        before = read(loop)
+        for result in (self.set(path, "finish", "codex:gpt-6.2-sol:high"),
+                       self.box.finish_in(path, "add-export", stderr=subprocess.STDOUT)):
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            self.assertIn("no finish stage", result.stdout)
+            self.assertEqual(read(loop), before)
+        self.assertEqual((self.box.created(), self.box.msgs()), ("0", ""))
+
     # 2.2 raising the limit resumes a loop stopped at it.
 
     def test_resume_implement_limit(self):

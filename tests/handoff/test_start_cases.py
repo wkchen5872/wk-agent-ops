@@ -464,10 +464,11 @@ class WorkflowStartCases(unittest.TestCase):
         self.reject(self.start(path, "--finish", "auto"), "0", "--finish", "--workflow coding-auto-flow")
         self.assertFalse(self.wt(path).is_dir())
 
-    def test_design_refuses_workflow(self):
-        """--design --workflow is refused naming --workflow"""
+    def test_design_option_removed(self):
+        """--design is refused, naming --workflow design-review-flow"""
         path = self.project("wf-design", "w7")
-        self.reject(self.start(path, "--design", "--workflow", "coding-auto-flow"), "0", "--workflow")
+        self.reject(self.start(path, "--design"), "0", "--design", "--workflow design-review-flow")
+        self.assertFalse(self.wt(path).is_dir())
 
     def test_moved_settings_refused(self):
         """roles.yaml still setting max_rounds, a trigger or a role worktree is refused with the new place"""
