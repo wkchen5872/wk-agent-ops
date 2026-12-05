@@ -1,7 +1,8 @@
 import subprocess
 import unittest
+from types import SimpleNamespace
 
-from handoffcases import SKILL, Sandbox, read
+from handoffcases import Sandbox, kvfile, read
 
 IMPLEMENT = ("--role", "implement", "--status", "done", "--head", "HEAD")
 REVIEW = ("--role", "review", "--status", "done", "--head", "HEAD")
@@ -22,8 +23,8 @@ class WriteCases(unittest.TestCase):
         return self.box.run_write(directory, ("--change", change, *args), stderr=subprocess.STDOUT)
 
     def get(self, path, key):
-        return self.box.run(["bash", "-c", 'source "$1" && kv_get "$2" "$3"', "_",
-                            SKILL / "scripts/kv.sh", path, key], stderr=subprocess.DEVNULL)
+        value = kvfile.load(str(path)).get(key)
+        return SimpleNamespace(stdout=value or "", returncode=0 if value is not None else 1)
 
     def reject(self, *args):
         result = self.write(self.repo, *args)

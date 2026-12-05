@@ -286,7 +286,7 @@ Issue 寫 `- Refs #N`——PR 說明在資格成立時（完成全部範圍的�
 
 **位置：** `template/common/skills/agent-handoff/`
 
-**用途：** 交接迴圈中每個 Agent 結束一輪時，以 `handoff-write` 寫入 `.agent-handoff/<change-id>/NN-<role>.yaml` 交件單。迴圈中角色收到的 prompt 由 workflow 階段的任務（`prompt`，未設時用內建任務）接角色在 `roles.yaml` 的 `instructions` 組成，其中 `{author}` 提供啟動時的工具與範本 model。角色只有在沒有較新模型資訊時才使用該啟動模型，並依所用 Skill 的規則署名。
+**用途：** 交接迴圈中每個 Agent 結束一輪時，以 handoff Runtime 的 `~/.config/wk-workflow/handoff/handoff-write` 寫入 `.agent-handoff/<change-id>/NN-<role>.yaml` 交件單；Skill 本身不附腳本，舊版安裝的 `scripts/handoff-write`、`kv.sh` 由專案安裝程式移除，Runtime 沒有 `handoff-write` 時專案安裝程式會警告。prompt 的 `{handoff_write}` 帶入該指令的絕對路徑。迴圈中角色收到的 prompt 由 workflow 階段的任務（`prompt`，未設時用內建任務）接角色在 `roles.yaml` 的 `instructions` 組成，其中 `{author}` 提供啟動時的工具與範本 model。角色只有在沒有較新模型資訊時才使用該啟動模型，並依所用 Skill 的規則署名。
 內建 workflow 的角色為 `engineer`、`reviewer`、`closer`；角色不能設定 `prompt`，既有 `roles.yaml` 依 `docs/agent-handoff/configure.md` 的三個步驟修改。`handoff-start [<branch>] --role <role> [--prompt <text>]` 不建迴圈，經 `agent-start` 的啟動器單獨開啟一個角色（任何分支，不支援 `profile`）。
 在 Agent Session 內執行 `handoff-start` 時，該 Session 是迴圈的 starter：階段設 `blocked: starter` 而迴圈停下，或 workflow 設 `end: starter` 而迴圈完成時（內建 workflow 皆如此），除了照舊通知使用者，也傳一則報告給它；每張交件單只試一次。宿主回報 Agent 正在工作時訊息照常送出，停在對話框或前景不是該 Agent 時不送。
 `handoff-author` 已不再提供（已安裝的舊副本保留但不再被呼叫）。runtime（`scripts/handoff/install.sh`）與專案

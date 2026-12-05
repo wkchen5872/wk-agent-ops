@@ -93,7 +93,7 @@ bash /path/to/wk-agent-ops/scripts/skills/install.sh python node
 
 | Skill / Agent | 簡易描述 | 說明文件 |
 |---|---|---|
-| `agent-handoff` | 透過交件單（`handoff-write`）串接實作、審查與收尾迴圈（支援 Xirp、Herdr TUI 與 Herdr App） | [操作手冊](docs/skills/agent-handoff.md) |
+| `agent-handoff` | 透過交件單（handoff Runtime 的 `handoff-write`）串接實作、審查與收尾迴圈（支援 Xirp、Herdr TUI 與 Herdr App） | [操作手冊](docs/skills/agent-handoff.md) |
 | `bulk-read-routing` | 程式碼位置未知時，委派一次唯讀代理進行廣泛檔案探索（使用者層級選裝） | [使用手冊](docs/skills/bulk-read-routing.md) |
 
 ### CLI Tools 與系統工具

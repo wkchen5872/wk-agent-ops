@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import glob
 import os
-import shlex
 import shutil
 import sys
 from dataclasses import dataclass
@@ -28,7 +27,7 @@ from ..hosts.delivery import Status
 from ..jsonvalues import field, json_values, raw_field, raw_text
 from ..model import Loop, Record, Role, RoleTemplate, legacy_delivery_check, loop_key_of
 from ..notify import log, notify
-from ..prompts import HANDOFF_WRITE_REL
+from ..prompts import handoff_write
 from ..route import Facts, Step
 from .finish import captured, finish_check, open_finish
 
@@ -141,7 +140,7 @@ def _review_text(phase: str, change: str, round: str, head: str, wt: str, prev: 
         text = ("[agent-handoff] {c} 第 {r} 輪：這是交接迴圈第 {r} 輪的實作審查，請以 change-impl-review 審查 commit {h}（worktree {w}）。"
                 "報告存到 {w}/.agent-handoff/{c}/reviews/，完成後依 agent-handoff Skill 以 {hw} --change {c} --role review 記錄結果"
                 "（--report 指向該報告）；實作者由 handoff hook 通知，你不要自己傳訊。")
-    text = text.format(c=change, r=round, h=head, w=wt, hw=HANDOFF_WRITE_REL)
+    text = text.format(c=change, r=round, h=head, w=wt, hw=handoff_write())
     return text + ("上一輪報告：%s。" % prev if prev else "")
 
 
@@ -151,7 +150,7 @@ def _repair_text(phase: str, change: str, round: str, head: str, root: str, repo
     if phase != "design":
         return ("[agent-handoff] %s 第 %s 輪審查結果為 changes-required。受審 commit：%s。報告：%s/%s。請依報告修正，測試通過後本機 "
                 "commit，再寫 implement 交件單。" % (change, round, head, root, report))
-    hw = "%s --change %s --role implement" % (shlex.quote(root + "/" + HANDOFF_WRITE_REL), change)
+    hw = "%s --change %s --role implement" % (handoff_write(), change)
     return ("[agent-handoff] %s 第 %s 輪設計審查結果為 changes-required。受審 commit：%s。報告：%s/%s。請依報告修正 planning artifacts，"
             "本機 commit（不要 push），再執行：%s --status done --head HEAD。需要使用者決定時改執行：%s --status blocked --head HEAD "
             '--note "<需要使用者決定的事>"。' % (change, round, head, root, report, hw, hw))

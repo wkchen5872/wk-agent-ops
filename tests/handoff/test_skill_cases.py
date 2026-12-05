@@ -1,11 +1,11 @@
-import os
 import unittest
 
-from handoffcases import WRITE
+from handoffcases import SKILL
 
 
 class SkillCases(unittest.TestCase):
 
     def test_skill_01(self):
-        """handoff-write is executable"""
-        self.assertTrue(os.access(WRITE, os.X_OK))
+        """the agent-handoff skill ships no script: handoff-write is the runtime's"""
+        self.assertTrue((SKILL / "SKILL.md").is_file())
+        self.assertFalse((SKILL / "scripts").exists())

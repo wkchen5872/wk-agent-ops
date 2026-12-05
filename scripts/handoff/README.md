@@ -1,15 +1,15 @@
 # Agent Handoff Runtime — 腳本與維護者指南
 
-本目錄存放多 Agent 交接迴圈的本機 Runtime：入口 shim（`handoff-start`、`handoff-role`、`handoff-finish`、`handoff-cleanup`、`handoff-doctor`、`handoff-route`、`handoff-pi-trust`）與 Python package `handoff_runtime/`。
+本目錄存放多 Agent 交接迴圈的本機 Runtime：入口 shim（`handoff-start`、`handoff-role`、`handoff-finish`、`handoff-cleanup`、`handoff-doctor`、`handoff-route`、`handoff-write`、`handoff-pi-trust`）與 Python package `handoff_runtime/`。
 
 - **使用者安裝、設定與指令教學**：請參閱 **[docs/agent-handoff/README.md](../../docs/agent-handoff/README.md)**。
-- **Skill 端交件單規格（`handoff-write`）**：請參閱 **[docs/skills/agent-handoff.md](../../docs/skills/agent-handoff.md)**。
+- **交件單規格（`handoff-write` 的欄位與各角色何時寫）**：請參閱 **[docs/skills/agent-handoff.md](../../docs/skills/agent-handoff.md)**。
 
 ---
 
 ## 維護者擴充指南（For maintainers）
 
-七個入口都以 symlink 指向 Python 程式 `handoff-shim`。安裝器會複製成保留各自名稱的可執行檔。
+八個入口都以 symlink 指向 Python 程式 `handoff-shim`。安裝器會複製成保留各自名稱的可執行檔：`handoff-route`、`handoff-write`、`handoff-pi-trust` 裝在 `~/.config/wk-workflow/handoff/`（給 Agent 與 hook 用，不在 `PATH` 上），其餘裝在 `~/.local/bin`。
 程式以入口名稱選擇子指令，確認 Python 版本後載入 `handoff_runtime.cli`。安裝前，`python3` 必須為 3.9 以上。
 安裝後若 Python 被降版，`handoff-route` 以 0 結束、`handoff-pi-trust` 以 1 結束，其餘入口會說明版本需求並以 1 結束。
 若 `python3` 已被移除，由作業系統或宿主回報無法啟動。Python 程式慣例見 [docs/conventions.md](../../docs/conventions.md#8-python)。
@@ -23,9 +23,11 @@
 
 - **Workflow**（`workflows.py`）：讀取主 worktree 的 `.agent-handoff/workflows.yaml`（沒有時用模組內的 `BUILTIN`，與 Skill 的 `workflows.example.yaml` 相同，測試比對），只接受 `implement`、`review`、`finish` 三個階段的形狀。`handoff-start` 與 `handoff-doctor` 以 `stage_roles` 把各階段指定的 `roles.yaml` 區段寫成以階段命名的暫存檔，之後的檢查與複製沿用 `implement`、`review`、`finish` 區段；`--design` 也用它，只寫 `design_review`。寫入時每個區段的 `prompt` 由 `prompts.compose` 組成：階段的 `prompt`，未設時用 `prompts.STAGE_PROMPTS` 的內建任務（以 Claude Code 語法撰寫），兩者都經 `retool` 把 skill 呼叫換成角色工具的語法，再接角色的 `instructions`；之後的覆寫、各輪與 `handoff-finish` 只讀 `loop.yaml` 記錄的 prompt。角色設了 `prompt` 時由 `model.role_prompt_check` 拒絕，排在 `{delivery}` 檢查之後。內建 workflow 的角色是 `engineer`、`reviewer`、`closer`。迴圈啟動時把階段設定寫進 `loop.yaml` 的 `stage_<階段>`；`model.Loop.stages` 讀它，沒有 `workflow` 的舊 `loop.yaml` 讀成等價設定。`route.decide` 依階段的 `next` 與 `max_round` 決定去向，`route.complete` 判斷迴圈是否完成（`handoff-cleanup` 使用）。階段的 `blocked` 與 workflow 的 `end` 寫成 `stage_<階段>.blocked` 與 `workflow_end`；`handoff-start` 以 `hosts.current` 找出執行它的 Session，宿主回報其中是支援的 Agent 時記為 `starter`／`starter_template`（`model.Starter`）。`commands/route.py` 的 `route_dir` 在通知使用者之後依兩者呼叫該宿主的 `report`，每份交件單一次（`.starter`）。`model.moved_settings_check` 拒絕 `roles.yaml` 中已移到 workflow 的設定。
 
+- **交件單寫入**（`commands/write.py`）：`handoff-write` 檢查參數、依迴圈各 worktree 的紀錄（`worktree.loop_dirs`、`worktree.RECORD`）編號，再以暫存檔加硬連結寫出，不覆寫既有交件單；拒絕時拋出 `HandoffError`，由 `cli.main` 印成 `handoff-write: <原因>` 並以 1 結束。Pi Session 的 `agent` 區塊經 `harness.agent_block` 由 `pi.agent_block` 產生，不需要 `jq`。`prompts.handoff_write()` 回傳與執行中 `handoff_runtime` 同層的入口路徑（已 shell 引號處理），供 `{handoff_write}`、派送與收尾訊息使用；設計審查迴圈直接呼叫 `write.write`。
+
 - **單獨開啟角色**（`commands/start.py` 的 `start_role`）：`handoff-start [<branch>] --role <role>` 讀 `roles.yaml` 的區段，先拒絕 `prompt`、`profile`，再由 harness 的 `alone_model` 給出 `agent-start` 的 `--model`（Pi 先以 `pi.verify` 檢查憑證與 `billing`，回傳 `<provider>/<model>`），之後呼叫 `agent_runtime.start.main`，傳入工具、effort、角色的 host 與 `instructions` 加 `--prompt`；有分支時加 `--worktree`。不讀寫任何 handoff 狀態。
 
-- **設計審查迴圈**（`commands/design.py`）：`handoff-start --design` 交給 `start_design`，辨識作者（`author`）、檢查 `--reviewer-session`、寫 `phase: design` 的 `loop.yaml`、執行 checkout 內的 `handoff-write`，再以 `commands/route.py` 的 `route_dir` 就地派送。派送決策（`route.decide`）只在 `pass` 分支看 phase；訊息由 `_review_text`／`_repair_text` 依 phase 產生；`commands/cleanup.py` 依 `adopted` 決定保留哪些 Session。作者可用的工具由 harness 的 `can_author` 決定（Pi 為否）。
+- **設計審查迴圈**（`commands/design.py`）：`handoff-start --design` 交給 `start_design`，辨識作者（`author`）、檢查 `--reviewer-session`、寫 `phase: design` 的 `loop.yaml`、以 `commands/write.py` 寫作者的第 1 輪交件單（失敗時印出原因、移除本次寫入的檔案），再以 `commands/route.py` 的 `route_dir` 就地派送。派送決策（`route.decide`）只在 `pass` 分支看 phase；訊息由 `_review_text`／`_repair_text` 依 phase 產生；`commands/cleanup.py` 依 `adopted` 決定保留哪些 Session。作者可用的工具由 harness 的 `can_author` 決定（Pi 為否）。
 
 ### 新增一個 Harness 的步驟
 
@@ -53,6 +55,10 @@ handoff 入口從同層的 `agent/` 載入它。只更新 repo 而沒重跑安�
 
 回退時從舊版 checkout 重跑安裝器前，先將三個宿主的 handoff Stop hook 直譯器改回 Bash，以保留原有欄位。
 設定檔位置與操作順序見[升級及回退步驟](../../docs/agent-handoff/README.md#升級到-python-入口)。
+
+## 升級：`handoff-write` 移入 Runtime
+
+先升級 Runtime（`bash scripts/handoff/install.sh`），再升級各專案 Skill（`bash scripts/skills/install.sh`）；後者會移除 Skill 內舊的 `scripts/handoff-write` 與 `scripts/kv.sh`。順序相反時，專案安裝程式會警告 Runtime 沒有 `handoff-write`。進行中的迴圈拿到的是舊路徑，請先完成，或以 `handoff-cleanup <change-id> --abandon` 結束後重開。回退步驟見[交接迴圈指南](../../docs/agent-handoff/README.md#升級交件單寫入改由-runtime-提供)。
 
 ## Upgrading from the earlier entry names
 

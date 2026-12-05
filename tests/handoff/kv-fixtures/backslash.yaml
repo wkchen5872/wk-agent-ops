@@ -1,8 +1,0 @@
-change: add-export
-finish:
-  trigger: ask
-  path: C:	emp
-ew
-note: line1
-line2
-tab: x	y

@@ -13,7 +13,7 @@ from ..harness import HARNESSES
 from ..hosts import HOSTS, current, herdr
 from ..kvfile import KV
 from ..model import Loop, RoleTemplate
-from ..prompts import HANDOFF_WRITE_REL
+from . import write
 
 # A design loop's round limit (agent-handoff-design-loop); not read from roles.yaml or workflows.yaml.
 DESIGN_MAX_ROUNDS = 3
@@ -125,11 +125,11 @@ def start_design(change: str, main: str, scratch: str, tfile: str, reviewer: str
     before = set(os.listdir(d)) if os.path.isdir(d) else None
     try:
         d = _write_loop(change, wt, roles, a, reviewer, reviewer_native)
-        r = proc.run([wt + "/" + HANDOFF_WRITE_REL, "--change", change, "--role", "implement", "--status", "done",
-                      "--head", "HEAD"], cwd=wt)
-        sys.stderr.write(r.stderr)
-        if r.returncode != 0:
-            raise HandoffError("%s failed (exit %d); nothing was started" % (HANDOFF_WRITE_REL, r.returncode))
+        try:
+            write.write(wt, change, "implement", "done", "HEAD")
+        except HandoffError as e:
+            print("handoff-write: %s" % e, file=sys.stderr)
+            raise HandoffError("handoff-write failed; nothing was started")
     except (OSError, HandoffError) as e:
         # Back to no loop at all: only what this run wrote is removed.
         if os.path.isdir(d):
