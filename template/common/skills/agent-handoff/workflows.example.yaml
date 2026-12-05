@@ -1,0 +1,46 @@
+# Workflows for handoff-start (agent-handoff loop). These are the built-in workflows, used while
+# <main worktree>/.agent-handoff/workflows.yaml does not exist. To change them, copy this file there
+# (it is ignored by Git): the copy replaces the built-in workflows entirely. The installer never creates it.
+#
+# handoff-start <branch> --workflow <name> picks a workflow; without --workflow, default is used.
+# A loop keeps the stage settings it started with; edits apply to loops started afterwards.
+#
+# Each workflow sets start (implement) and exactly the stages implement, review and finish:
+#   implement  role, name, next: review, max_round (required)
+#   review     role, name, worktree, failure: implement, next: finish|end, max_round (optional)
+#   finish     role, name, worktree, next: end
+# role      the roles.yaml section that opens the stage (any section name)
+# name      overrides the role's session name for this stage
+# worktree  shared (default: the implementer's worktree) or new (a worktree of its own)
+# max_round the last round the stage may run (1 to 40); past it the hook notifies you instead of handing over
+# A review with next: end completes the loop; run handoff-finish to finish it by hand.
+
+default: coding-review-flow
+
+coding-review-flow:
+  start: implement
+  implement:
+    role: implement
+    next: review
+    max_round: 3
+  review:
+    role: review
+    failure: implement
+    next: end
+  finish:
+    role: finish
+    next: end
+
+coding-auto-flow:
+  start: implement
+  implement:
+    role: implement
+    next: review
+    max_round: 3
+  review:
+    role: review
+    failure: implement
+    next: finish
+  finish:
+    role: finish
+    next: end

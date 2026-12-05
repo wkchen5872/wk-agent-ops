@@ -1,14 +1,14 @@
 ---
 type: Playbook
-title: .agent-handoff 目錄結構與 roles.yaml 設定指南
-description: 交接迴圈的專案目錄、roles.yaml 設定、佔位符、舊版升級及 Pi 與 Antigravity 角色。
-tags: [handoff, configure, roles, pi, antigravity]
+title: .agent-handoff 目錄結構、roles.yaml 與 workflows.yaml 設定指南
+description: 交接迴圈的專案目錄、roles.yaml 與 workflows.yaml 設定、佔位符、舊版升級及 Pi 與 Antigravity 角色。
+tags: [handoff, configure, roles, workflows, pi, antigravity]
 generated: { by: Codex/GPT-6, at: 2026-12-03T22:53:32+08:00 }
 ---
 
-# `.agent-handoff` 目錄結構與 `roles.yaml` 設定指南
+# `.agent-handoff` 目錄結構、`roles.yaml` 與 `workflows.yaml` 設定指南
 
-本文件說明交接迴圈的目錄結構、角色範本 `.agent-handoff/roles.yaml` 的設定方式，以及 Pi 與 Antigravity 角色的規則。
+本文件說明交接迴圈的目錄結構、角色範本 `.agent-handoff/roles.yaml` 與流程設定 `.agent-handoff/workflows.yaml` 的寫法，以及 Pi 與 Antigravity 角色的規則。角色決定誰來做，workflow 決定做完交給誰。
 
 ---
 
@@ -19,11 +19,12 @@ generated: { by: Codex/GPT-6, at: 2026-12-03T22:53:32+08:00 }
 ```text
 <main-worktree>/.agent-handoff/
 ├── roles.yaml                  ← 專案的角色範本（安裝時缺少才建立，不覆寫）
+├── workflows.yaml              ← 選用：專案的 workflow（安裝程式不建立；沒有時用內建 workflow）
 └── archive/<change-id>/        ← handoff-cleanup 歸檔的歷史交件單、報告與 Work Items
     └── design-NN/              ← 每次設計迴圈各自的歸檔（01 起取第一個未用的編號）
 
 <loop-worktree>/.agent-handoff/<change-id>/
-├── loop.yaml                   ← 本次迴圈執行中的設定快照（含各角色 host、session ID；設計迴圈另記 phase 與 adopted）
+├── loop.yaml                   ← 本次迴圈執行中的設定快照（workflow 名稱與各階段設定、各角色 host、session ID；設計迴圈另記 phase 與 adopted）
 ├── 01-implement.yaml           ← 各輪交件單（由 agent-handoff 寫入）
 ├── 02-review.yaml
 ├── reviews/                    ← 審查報告存放目錄（change-impl-review 產出）
@@ -38,7 +39,8 @@ generated: { by: Codex/GPT-6, at: 2026-12-03T22:53:32+08:00 }
 ## 2. 角色範本：`.agent-handoff/roles.yaml`
 
 每個專案只需在**主 worktree** 維護一份 `roles.yaml`（最多兩層的 `key: value` 格式）。
-每個角色（`implement`、`review`、`finish`）皆須設定 `harness`（`claude`、`codex`、`pi` 或 `agy`）、`model`、`effort`、`name` 與 `prompt`。
+workflow 的每個階段以 `role` 指定 `roles.yaml` 的一個區段；區段名稱不限，內建 workflow 使用 `implement`、`review`、`finish`。每個角色皆須設定 `harness`（`claude`、`codex`、`pi` 或 `agy`）、`model`、`effort`、`name` 與 `prompt`。
+輪數上限、審查與收尾的 worktree、審查通過後是否自動收尾，都在 workflow 設定（見第 3 節）。
 
 > [!TIP]
 > 務必明確填寫 `model` 與 `effort`，否則工具啟動時會退回本機最後一次 `/model` 儲存的預設值。
@@ -47,9 +49,6 @@ generated: { by: Codex/GPT-6, at: 2026-12-03T22:53:32+08:00 }
 
 | 欄位 | 說明 |
 |---|---|
-| `max_rounds` | 輪數上限（預設 `3`）。審查結果為 `changes-required` 且當前輪數已達上限時，Stop hook 停下並通知你。`pass` 仍照常處理。 |
-| `review.worktree`<br>`finish.worktree` | `shared`（預設）：與實作者共用 worktree。<br>`new`：另開獨立 worktree（`<worktree>-review` 或 `<worktree>-finish`）。 |
-| `finish.trigger` | `ask`（預設）：審查通過後通知你手動執行 `handoff-finish`。<br>`auto`：審查通過後由 hook 自動開啟收尾 Session。 |
 | `host` / `<role>.host` | 指定 Session 宿主：`xirp`（預設）、`herdr` 或 `herdr-app`。角色層級的設定會覆蓋頂層設定。 |
 | `herdr_session` | 在 herdr 外部啟動迴圈時，指定要使用的 herdr session 名稱（預設使用 herdr 預設 session）。 |
 | `<role>.profile` | **僅 Codex**：指定 Codex 設定檔 profile（例如需要連網的收尾角色可設 `handoff-net`）。 |
@@ -71,7 +70,66 @@ Prompt 支援以下佔位符：
 
 ---
 
-## 3. 舊版 `roles.yaml` 升級說明
+## 3. 流程設定：`.agent-handoff/workflows.yaml`
+
+沒有這個檔案時使用兩個內建 workflow：
+
+| Workflow | 流程 |
+|---|---|
+| `coding-review-flow`（預設） | 實作 → 審查；`changes-required` 退回實作；`pass` 時迴圈完成，通知你，附上 `handoff-finish` 與 `handoff-cleanup` 指令。 |
+| `coding-auto-flow` | 同上，但 `pass` 時由 hook 自動開啟收尾 Session，收尾 `finish/done` 時迴圈完成。 |
+
+`handoff-start <branch> --workflow <名稱>` 選擇 workflow，省略時用檔案的 `default`。要修改時，把 `.agents/skills/agent-handoff/workflows.example.yaml`（內容就是內建 workflow）複製成主 worktree 的 `.agent-handoff/workflows.yaml` 再修改；它不進 Git，**有檔案時整份取代內建 workflow**，不合併。
+
+```yaml
+default: coding-review-flow
+
+coding-review-flow:
+  start: implement
+  implement:
+    role: implement
+    next: review
+    max_round: 3
+  review:
+    role: review
+    failure: implement
+    next: end
+  finish:
+    role: finish
+    next: end
+```
+
+每個 workflow 的 `start` 必須是 `implement`，階段必須剛好是 `implement`、`review`、`finish`，各階段只接受下列 key：
+
+| 階段 | 接受的 key |
+|---|---|
+| `implement` | `role`、`name`、`next: review`、`max_round`（必填） |
+| `review` | `role`、`name`、`worktree`、`failure: implement`、`next: finish` 或 `end`、`max_round`（選填） |
+| `finish` | `role`、`name`、`worktree`、`next: end` |
+
+- **`role`**：開啟這個階段的 `roles.yaml` 區段。
+- **`name`**：覆寫該角色的 Session 名稱。
+- **`worktree`**：`shared`（預設，與實作者共用）或 `new`（另開 `<worktree>-review` 或 `<worktree>-finish`）。
+- **`max_round`**：1 到 40 的整數（一個迴圈最多 99 份交件單）。審查回 `changes-required` 時，下一輪超過 `implement.max_round` 就停下通知你；實作交件的輪次超過 `review.max_round` 時不交給審查者並通知你。收尾沒有輪數上限。
+- 不支援的寫法（未知階段或 key、不允許的值、缺少冒號、同一個 key 寫兩次、縮排不在該層、`role` 不在 `roles.yaml`）會在開啟任何 Session 前被拒絕，訊息寫明 workflow、階段與 key；`handoff-doctor` 給出相同訊息。
+- 迴圈啟動時把 workflow 名稱與各階段設定寫進 `loop.yaml`，之後修改 `workflows.yaml` 只影響新啟動的迴圈。
+- 設計審查迴圈（`--design`）不使用 workflow，輪數上限固定為 3。
+
+---
+
+## 4. 舊版 `roles.yaml` 升級說明
+
+### 移到 workflow 的設定（`max_rounds`、`trigger`、`worktree`）
+
+`roles.yaml` 不再接受頂層 `max_rounds`、角色的 `trigger` 與 `worktree`（`design_review` 的 `worktree: shared` 除外）；`handoff-start` 與 `handoff-doctor` 遇到時會停下，並指出新的位置。
+
+1. 重新執行 `bash scripts/handoff/install.sh` 與專案內的 `bash <wk-agent-ops>/scripts/skills/install.sh`。升級前啟動的迴圈照原設定走完，不需處理。
+2. 在主 worktree 的 `.agent-handoff/roles.yaml` 刪除頂層 `max_rounds`、`finish` 的 `trigger`、`review` 與 `finish` 的 `worktree`。
+3. 原本用 `trigger: auto` 或 `handoff-start --finish auto` 的，改用 `--workflow coding-auto-flow`，或複製 `workflows.example.yaml` 後把 `default` 改成 `coding-auto-flow`。
+4. 原本用 `worktree: new`，或 `max_rounds` 不是 3 的，複製 `workflows.example.yaml` 到 `.agent-handoff/workflows.yaml` 後修改對應階段。
+5. 執行 `handoff-doctor` 確認檢查全數通過。
+
+要退回時，重新安裝前一版 runtime，並還原 `roles.yaml` 的這三個設定。
 
 `scripts/skills/install.sh` 只會在缺少 `roles.yaml` 時建立範本，絕不覆寫你的既有設定，因此舊專案升級時須手動對照更新：
 
@@ -84,7 +142,7 @@ Prompt 支援以下佔位符：
    - **Codex**：原樣複製（`$change-impl-review ...`）。
    - **Claude Code 與 Antigravity**：將開頭的 `$` 改為 `/`。
    - **Pi**：使用註解中的 `/skill:` 那一行，去掉 `# ` 並保留兩格縮排。
-3. 保留你原本的 `harness`、`model`、`effort`、`host`、`worktree` 等設定。
+3. 保留你原本的 `harness`、`model`、`effort`、`host` 等設定。
 
 ### 升級 `finish` 設定（移除 `finish.delivery`）
 
@@ -94,13 +152,12 @@ Prompt 支援以下佔位符：
 
 ---
 
-## 4. Pi 角色設定與檢查（Pi roles）
+## 5. Pi 角色設定與檢查（Pi roles）
 
 當角色設定 `harness: pi` 時，必須同時指定 `provider` 與 `billing`。`model` 須填寫該 provider 下的**完整模型 ID**（不可加 `provider/` 前綴，也不可用 `opus` 等別名），`effort` 則對應 Pi 的 thinking 等級：`off`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max`。
 
 ```yaml
 review:
-  worktree: new
   harness: pi
   provider: openai-codex
   model: gpt-6.2-sol
@@ -118,11 +175,11 @@ review:
 
 ### Worktree 設定、信任與計費提醒
 
-- **`.pi/settings.json`**：開啟前會將 `defaultProvider`、`defaultModel`、`defaultThinkingLevel` 寫入該 worktree 的 `.pi/settings.json`（透過 `.git/info/exclude` 忽略，不進 Git）。因此**同一個 worktree 最多只能承載一個 Pi 角色**（可與 Claude Code／Codex 共用，但若需第二個 Pi 角色須設 `worktree: new`）。若 worktree 內已存在追蹤中或內容不同的 `.pi/settings.json`，將會拒絕啟動。
+- **`.pi/settings.json`**：開啟前會將 `defaultProvider`、`defaultModel`、`defaultThinkingLevel` 寫入該 worktree 的 `.pi/settings.json`（透過 `.git/info/exclude` 忽略，不進 Git）。因此**同一個 worktree 最多只能承載一個 Pi 角色**（可與 Claude Code／Codex 共用，但若需第二個 Pi 角色，須在 `workflows.yaml` 該角色的階段設 `worktree: new`）。若 worktree 內已存在追蹤中或內容不同的 `.pi/settings.json`，將會拒絕啟動。
 - **資料夾信任（Trust）**：只要主 worktree 已在 Pi 執行過 `/trust`，且該 linked worktree 含有記錄該角色 worktree 的未追蹤 `loop.yaml`，Pi trigger 會在啟動該 Session 時自動通過資料夾信任提示（不寫入 `~/.pi/agent/trust.json`）。
 - **Anthropic 訂閱與 Context**：`provider: anthropic` 搭配 `billing: subscription` 時若使用 OAuth，`handoff-start` 會提醒可能消耗付費額外用量。審查者全程共用同一個 Session，Context 滿時 Pi 會自動壓縮；不同 provider 的 context window 大小可能不同（可用 `pi --list-models <model>` 確認），長迴圈建議優先選用 `subscription` 與較大 window 的 provider。
 
-## 5. 設定 Antigravity 角色
+## 6. 設定 Antigravity 角色
 
 在 `.agent-handoff/roles.yaml` 選一個角色，設定 `harness: agy`，並在角色或頂層設定 `host: herdr` 或 `host: herdr-app`。未指定宿主時會用 `xirp`，角色檢查會拒絕啟動。從安裝的 `roles.example.yaml` 複製 Antigravity 範例時，移除行首的 `# ` 並保留縮排。
 

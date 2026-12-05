@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import shutil
 import subprocess
 import unittest
@@ -96,7 +97,15 @@ class PiCases(unittest.TestCase):
         self.box.use_project(s.project)
         self.box.fresh_state(f"pip{n}")
         roles = s.project / ".agent-handoff/roles.yaml"
-        roles.write_text(f"max_rounds: 3\n\n{implement}\n\n{review}\n\n{finish}\n\n", encoding="utf-8")
+        # A role block's worktree is a setting of its workflow stage.
+        blocks = []
+        for block in (implement, review, finish):
+            m = re.search(r"^  worktree: (.*)\n?", block, flags=re.M)
+            if m:
+                block = block[:m.start()] + block[m.end():]
+                self.box.stage_set(s.project, block.split(":", 1)[0], "worktree", m.group(1))
+            blocks.append(block.rstrip("\n"))
+        roles.write_text("\n\n".join(blocks) + "\n\n", encoding="utf-8")
         s.home = self.box.pi_home(f"p{n}", s.project)
 
     def launch(self, *args, stderr=subprocess.STDOUT):
@@ -284,8 +293,7 @@ class PiCases(unittest.TestCase):
                             "HANDOFF_CREATE_WAIT": "2", "CLAUDE_PROJECT_DIR": work}, stderr=subprocess.DEVNULL)
 
     def design_roles(self, model):
-        roles = f"""max_rounds: 3
-design_review:
+        roles = f"""design_review:
   host: xirp
   worktree: shared
   harness: pi

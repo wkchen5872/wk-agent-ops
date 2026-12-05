@@ -15,6 +15,8 @@ from ..kvfile import KV
 from ..model import Loop, RoleTemplate
 from ..prompts import HANDOFF_WRITE_REL
 
+# A design loop's round limit (agent-handoff-design-loop); not read from roles.yaml or workflows.yaml.
+DESIGN_MAX_ROUNDS = 3
 # The tools an author may run (a Pi author is refused, design non-goal).
 AUTHOR_HARNESSES = tuple(n for n, h in HARNESSES.items() if h.can_author)
 
@@ -91,7 +93,7 @@ def _write_loop(change: str, wt: str, roles: KV, a: Author, reviewer: str, revie
     os.makedirs(d, exist_ok=True)
     host = RoleTemplate.from_kv(roles, "design_review").host
     with open(loop, "w", encoding="utf-8") as f:
-        f.write("change: %s\nphase: design\nmax_rounds: %s\n" % (change, roles.value("max_rounds") or "3")
+        f.write("change: %s\nphase: design\nmax_rounds: %s\n" % (change, DESIGN_MAX_ROUNDS)
                 + "implementer:\n  session: %s\n  worktree: %s\n  adopted: true\n" % (a.session, wt)
                 + "reviewer:\n  session: %s\n  worktree: %s\n" % (reviewer, wt)
                 + "implement_template:\n  host: %s\n  harness: %s\n" % (a.host, a.harness))

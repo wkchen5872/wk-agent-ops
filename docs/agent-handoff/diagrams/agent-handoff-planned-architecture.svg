@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 1078" width="1240" height="1078" font-family='"PingFang TC","Noto Sans TC",system-ui,sans-serif'>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#57606A"/></marker></defs>
+<title>Agent Handoff 重構後的架構（規劃，分階段實作）</title><desc>四層：agent-start 決定請誰與去哪、role 決定扮演什麼、workflow 以轉移表決定每種結果交給誰、orchestrator 角色啟動 workflow，也是 block 與輪數上限的去向，處理不了才記錄並通知使用者。</desc>
+<rect width="1240" height="1078" fill="#FFFFFF"/>
+<text x="24" y="36" font-size="20" fill="#1F2328" font-weight="600" text-anchor="start">Agent Handoff 重構後的架構（規劃，分階段實作）</text>
+<rect x="20" y="60" width="340" height="76" rx="8" fill="#F3F4F6" stroke="#8A8F98" stroke-width="1.3"/>
+<text x="190.0" y="96.0" font-size="14" fill="#1F2328" font-weight="600" text-anchor="middle">你</text>
+<text x="190.0" y="113.0" font-size="11.5" fill="#57606A" text-anchor="middle">下 handoff 指令；收通知；回來看紀錄</text>
+<rect x="540" y="60" width="360" height="76" rx="8" fill="#E6F6EE" stroke="#2E8B57" stroke-width="1.3"/>
+<text x="720.0" y="88.0" font-size="14" fill="#1F2328" font-weight="600" text-anchor="middle">starter：執行 handoff-start 的 Session〔新〕</text>
+<text x="720.0" y="105.0" font-size="11.5" fill="#57606A" text-anchor="middle">可以是 orchestrator 角色的 agent，或任何 Session</text>
+<text x="720.0" y="121.0" font-size="11.5" fill="#57606A" text-anchor="middle">orchestrator：拿 change 清單、合併、cleanup、下一個</text>
+<path d="M540,98 L360,98" fill="none" stroke="#57606A" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="450" y="88" font-size="11.5" fill="#57606A" text-anchor="middle">遇到問題：停下並通知</text>
+<text x="450" y="116" font-size="11.5" fill="#57606A" text-anchor="middle">等你回來處理</text>
+<path d="M110,136 L110,200" fill="none" stroke="#57606A" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="160" y="172" font-size="11.5" fill="#57606A" text-anchor="middle">啟動 workflow</text>
+<path d="M300,200 L300,136" fill="none" stroke="#57606A" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="366" y="172" font-size="11.5" fill="#57606A" text-anchor="middle">blocked、end：通知</text>
+<path d="M600,136 L600,200" fill="none" stroke="#57606A" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="650" y="172" font-size="11.5" fill="#57606A" text-anchor="middle">啟動 workflow</text>
+<path d="M760,200 L760,136" fill="none" stroke="#57606A" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="826" y="172" font-size="11.5" fill="#57606A" text-anchor="middle">blocked、end〔新〕</text>
+<rect x="20" y="200" width="880" height="400" rx="10" fill="#EAF2FF" fill-opacity="0.45" stroke="#3B6FD4" stroke-dasharray="5 4"/>
+<text x="34" y="222" font-size="13" fill="#57606A" font-weight="600" text-anchor="start">Workflow 層：每種結果交給誰（handoff）</text>
+<rect x="36" y="236" width="848" height="118" rx="8" fill="#E6F6EE" stroke="#2E8B57" stroke-width="1.3"/>
+<text x="52" y="260" font-size="14" fill="#1F2328" font-weight="600" text-anchor="start">入口：handoff-start〔改〕　--workflow 與 --role 擇一；&lt;branch&gt; 選填</text>
+<text x="52" y="284" font-size="12" font-family="Menlo,monospace" fill="#1F2328">handoff-start feature/x --workflow coding-review-flow</text>
+<text x="580" y="284" font-size="12" fill="#57606A" text-anchor="start">啟動一個 workflow（一組角色）</text>
+<text x="52" y="304" font-size="12" font-family="Menlo,monospace" fill="#1F2328">handoff-start feature/x --role reviewer</text>
+<text x="580" y="304" font-size="12" fill="#57606A" text-anchor="start">只叫一個角色</text>
+<text x="52" y="324" font-size="12" font-family="Menlo,monospace" fill="#1F2328">handoff-start --role meeting-helper --prompt "整理 notes/1205.md"</text>
+<text x="580" y="324" font-size="12" fill="#57606A" text-anchor="start">不帶 branch：在目前目錄開</text>
+<text x="52" y="344" font-size="11.5" fill="#57606A" text-anchor="start">--prompt 是這次的任務，接在角色的 instructions 後面，不覆蓋；--workflow 取代 --design 與 --finish ask|auto</text>
+<g transform="translate(0,130)">
+<rect x="36" y="236" width="400" height="220" rx="8" fill="#E6F6EE" stroke="#2E8B57" stroke-width="1.3"/>
+<text x="52" y="260" font-size="14" fill="#1F2328" font-weight="600" text-anchor="start">workflows.yaml〔新〕：階段 → 角色與去向</text>
+<text x="52" y="284" font-size="12" fill="#1F2328" font-weight="600" text-anchor="start">coding-review-flow（預設）　start: implement</text>
+<text x="66" y="306" font-size="12" fill="#57606A" text-anchor="start">階段</text>
+<text x="160" y="306" font-size="12" fill="#57606A" text-anchor="start">role</text>
+<text x="252" y="306" font-size="12" fill="#57606A" text-anchor="start">next</text>
+<text x="338" y="306" font-size="12" fill="#57606A" text-anchor="start">failure</text>
+<text x="66" y="326" font-size="12" fill="#1F2328" text-anchor="start">implement</text>
+<text x="160" y="326" font-size="12" fill="#1F2328" text-anchor="start">engineer</text>
+<text x="252" y="326" font-size="12" fill="#1F2328" text-anchor="start">review</text>
+<text x="338" y="326" font-size="12" fill="#1F2328" text-anchor="start">—</text>
+<text x="66" y="346" font-size="12" fill="#1F2328" text-anchor="start">review</text>
+<text x="160" y="346" font-size="12" fill="#1F2328" text-anchor="start">reviewer</text>
+<text x="252" y="346" font-size="12" fill="#1F2328" text-anchor="start">end</text>
+<text x="338" y="346" font-size="12" fill="#1F2328" text-anchor="start">implement</text>
+<text x="66" y="366" font-size="12" fill="#1F2328" text-anchor="start">finish</text>
+<text x="160" y="366" font-size="12" fill="#1F2328" text-anchor="start">closer</text>
+<text x="252" y="366" font-size="12" fill="#1F2328" text-anchor="start">end</text>
+<text x="338" y="366" font-size="12" fill="#1F2328" text-anchor="start">—</text>
+<text x="52" y="392" font-size="12" fill="#1F2328" text-anchor="start">finish 沒有 next 指向它：只由 handoff-finish 開啟</text>
+<text x="52" y="412" font-size="12" fill="#1F2328" text-anchor="start">coding-auto-flow：review 的 next 改為 finish</text>
+<text x="52" y="432" font-size="12" fill="#1F2328" text-anchor="start">implement 的 max_round: 3；blocked → starter〔後續〕</text>
+<text x="52" y="448" font-size="11.5" fill="#57606A" text-anchor="start">去向：階段名稱 · end · starter · user；worktree 只寫在階段</text>
+<rect x="456" y="236" width="428" height="46" rx="8" fill="#FFFFFF" stroke="#8A8F98" stroke-width="1.3"/>
+<text x="670.0" y="257.0" font-size="14" fill="#1F2328" font-weight="600" text-anchor="middle">Stop hook → handoff-route</text>
+<text x="670.0" y="274.0" font-size="11.5" fill="#57606A" text-anchor="middle">找最新交件單、交接前檢查（不變）</text>
+<rect x="456" y="294" width="428" height="46" rx="8" fill="#E6F6EE" stroke="#2E8B57" stroke-width="1.3"/>
+<text x="670.0" y="315.0" font-size="14" fill="#1F2328" font-weight="600" text-anchor="middle">decide()〔改〕</text>
+<text x="670.0" y="332.0" font-size="11.5" fill="#57606A" text-anchor="middle">查 workflow 的轉移表；runtime 判定的停下走 block 的去向</text>
+<rect x="456" y="352" width="428" height="46" rx="8" fill="#E6F6EE" stroke="#2E8B57" stroke-width="1.3"/>
+<text x="670.0" y="373.0" font-size="14" fill="#1F2328" font-weight="600" text-anchor="middle">派送</text>
+<text x="670.0" y="390.0" font-size="11.5" fill="#57606A" text-anchor="middle">開啟或傳訊下一個角色；starter 收到 blocked 與 end〔新〕</text>
+<rect x="456" y="410" width="428" height="46" rx="8" fill="#E6F6EE" stroke="#2E8B57" stroke-width="1.3"/>
+<text x="670.0" y="431.0" font-size="14" fill="#1F2328" font-weight="600" text-anchor="middle">handoff-set〔改名自 handoff-role〕</text>
+<text x="670.0" y="448.0" font-size="11.5" fill="#57606A" text-anchor="middle">改進行中迴圈的設定：換階段的角色、改 max_round</text>
+<path d="M436,317 L456,317" fill="none" stroke="#57606A" stroke-width="1.4" marker-end="url(#a)"/>
+<path d="M670,282 L670,294" fill="none" stroke="#57606A" stroke-width="1.4" marker-end="url(#a)"/>
+<path d="M670,340 L670,352" fill="none" stroke="#57606A" stroke-width="1.4" marker-end="url(#a)"/>
+<rect x="20" y="498" width="880" height="150" rx="10" fill="#EAF2FF" fill-opacity="0.45" stroke="#3B6FD4" stroke-dasharray="5 4"/>
+<text x="34" y="520" font-size="13" fill="#57606A" font-weight="600" text-anchor="start">Role 層：扮演什麼（.agent-handoff/roles.yaml）　orchestrator 是角色，不是階段</text>
+<rect x="36" y="530" width="110" height="52" rx="8" fill="#E6F6EE" stroke="#2E8B57" stroke-width="1.3"/>
+<text x="91.0" y="553.5" font-size="13" fill="#1F2328" font-weight="600" text-anchor="middle">engineer</text>
+<text x="91.0" y="570.5" font-size="11.5" fill="#57606A" text-anchor="middle">內建〔改名〕</text>
+<rect x="153" y="530" width="110" height="52" rx="8" fill="#E6F6EE" stroke="#2E8B57" stroke-width="1.3"/>
+<text x="208.0" y="553.5" font-size="13" fill="#1F2328" font-weight="600" text-anchor="middle">reviewer</text>
+<text x="208.0" y="570.5" font-size="11.5" fill="#57606A" text-anchor="middle">內建〔改名〕</text>
+<rect x="270" y="530" width="110" height="52" rx="8" fill="#E6F6EE" stroke="#2E8B57" stroke-width="1.3"/>
+<text x="325.0" y="553.5" font-size="13" fill="#1F2328" font-weight="600" text-anchor="middle">closer</text>
+<text x="325.0" y="570.5" font-size="11.5" fill="#57606A" text-anchor="middle">內建〔改名〕</text>
+<rect x="387" y="530" width="160" height="52" rx="8" fill="#E6F6EE" stroke="#2E8B57" stroke-width="1.3"/>
+<text x="467.0" y="553.5" font-size="13" fill="#1F2328" font-weight="600" text-anchor="middle">orchestrator_handoff</text>
+<text x="467.0" y="570.5" font-size="11.5" fill="#57606A" text-anchor="middle">自訂〔新〕</text>
+<rect x="554" y="530" width="160" height="52" rx="8" fill="#E6F6EE" stroke="#2E8B57" stroke-width="1.3"/>
+<text x="634.0" y="553.5" font-size="13" fill="#1F2328" font-weight="600" text-anchor="middle">orchestrator_night</text>
+<text x="634.0" y="570.5" font-size="11.5" fill="#57606A" text-anchor="middle">自訂〔新〕</text>
+<rect x="721" y="530" width="160" height="52" rx="8" fill="#E6F6EE" stroke="#2E8B57" stroke-width="1.3"/>
+<text x="801.0" y="553.5" font-size="13" fill="#1F2328" font-weight="600" text-anchor="middle">meeting-helper…</text>
+<text x="801.0" y="570.5" font-size="11.5" fill="#57606A" text-anchor="middle">自訂〔新〕</text>
+<rect x="36" y="592" width="848" height="42" rx="8" fill="#FFFFFF" stroke="#8A8F98" stroke-width="1.3"/>
+<text x="460.0" y="618.5" font-size="13" fill="#1F2328" font-weight="600" text-anchor="middle">每個角色 ＝ 員工等級（agent · model · effort）＋ instructions（定位與指令，可指向專案的 skill）</text>
+<path d="M460,470 L460,498" fill="none" stroke="#57606A" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="496" y="488" font-size="11.5" fill="#57606A" text-anchor="middle">取用角色</text>
+<rect x="20" y="678" width="880" height="140" rx="10" fill="#E6F6EE" fill-opacity="0.45" stroke="#2E8B57" stroke-dasharray="5 4"/>
+<text x="34" y="700" font-size="13" fill="#57606A" font-weight="600" text-anchor="start">agent-start 層：請誰、去哪報到（agent_runtime）</text>
+<rect x="36" y="712" width="200" height="92" rx="8" fill="#FFFFFF" stroke="#8A8F98" stroke-width="1.3"/>
+<text x="136.0" y="748.0" font-size="14" fill="#1F2328" font-weight="600" text-anchor="middle">請誰</text>
+<text x="136.0" y="765.0" font-size="11.5" fill="#57606A" text-anchor="middle">agents.py · settings.py</text>
+<text x="136.0" y="781.0" font-size="11.5" fill="#57606A" text-anchor="middle">（不變）</text>
+<rect x="248" y="712" width="200" height="92" rx="8" fill="#E6F6EE" stroke="#2E8B57" stroke-width="1.3"/>
+<text x="348.0" y="747.5" font-size="13" fill="#1F2328" font-weight="600" text-anchor="middle">去哪報到〔改〕</text>
+<text x="348.0" y="764.5" font-size="11.5" fill="#57606A" text-anchor="middle">branch.py · git.py</text>
+<text x="348.0" y="780.5" font-size="11.5" fill="#57606A" text-anchor="middle">handoff 的 worktree 也由此建立</text>
+<rect x="460" y="712" width="424" height="92" rx="8" fill="#E6F6EE" stroke="#2E8B57" stroke-width="1.3"/>
+<text x="672.0" y="747.5" font-size="13" fill="#1F2328" font-weight="600" text-anchor="middle">hosts/：只留一套〔改：兩套合併〕</text>
+<text x="672.0" y="764.5" font-size="11.5" fill="#57606A" text-anchor="middle">open · message · exists · close ＋ 送達確認</text>
+<text x="672.0" y="780.5" font-size="11.5" fill="#57606A" text-anchor="middle">xirp · herdr · herdr-app</text>
+<path d="M460,648 L460,678" fill="none" stroke="#57606A" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="502" y="668" font-size="11.5" fill="#57606A" text-anchor="middle">開啟、傳訊</text>
+<rect x="20" y="846" width="880" height="82" rx="10" fill="#F3F4F6" fill-opacity="0.45" stroke="#8A8F98" stroke-dasharray="5 4"/>
+<text x="34" y="868" font-size="13" fill="#57606A" font-weight="600" text-anchor="start">外部程式（不變）</text>
+<rect x="36" y="878" width="280" height="38" rx="8" fill="#FFFFFF" stroke="#8A8F98" stroke-width="1.3"/>
+<text x="176.0" y="902.5" font-size="13" fill="#1F2328" font-weight="600" text-anchor="middle">Session host：xirp · herdr · herdr-app／hc</text>
+<rect x="328" y="878" width="250" height="38" rx="8" fill="#FFFFFF" stroke="#8A8F98" stroke-width="1.3"/>
+<text x="453.0" y="902.5" font-size="13" fill="#1F2328" font-weight="600" text-anchor="middle">Agent CLI：claude · codex · pi · agy</text>
+<rect x="590" y="878" width="80" height="38" rx="8" fill="#FFFFFF" stroke="#8A8F98" stroke-width="1.3"/>
+<text x="630.0" y="902.5" font-size="13" fill="#1F2328" font-weight="600" text-anchor="middle">git</text>
+<rect x="682" y="878" width="202" height="38" rx="8" fill="#FFFFFF" stroke="#8A8F98" stroke-width="1.3"/>
+<text x="783.0" y="902.5" font-size="13" fill="#1F2328" font-weight="600" text-anchor="middle">通知器 telegram-notify.py</text>
+<path d="M460,818 L460,846" fill="none" stroke="#57606A" stroke-width="1.4" marker-end="url(#a)"/>
+</g>
+<rect x="930" y="60" width="290" height="998" rx="10" fill="#F3F4F6" fill-opacity="0.45" stroke="#8A8F98" stroke-dasharray="5 4"/>
+<text x="944" y="82" font-size="13" fill="#57606A" font-weight="600" text-anchor="start">設定與狀態</text>
+<rect x="945" y="96" width="260" height="74" rx="8" fill="#E6F6EE" stroke="#2E8B57" stroke-width="1.3"/>
+<text x="1075.0" y="115.0" font-size="14" fill="#1F2328" font-weight="600" text-anchor="middle">roles.yaml〔改〕</text>
+<text x="1075.0" y="132.0" font-size="11.5" fill="#57606A" text-anchor="middle">沿用現在的位置，可隨時加自訂角色</text>
+<text x="1075.0" y="148.0" font-size="11.5" fill="#57606A" text-anchor="middle">prompt 改名為 instructions</text>
+<text x="1075.0" y="164.0" font-size="11.5" fill="#57606A" text-anchor="middle">trigger、worktree 移到 workflow</text>
+<rect x="945" y="182" width="260" height="74" rx="8" fill="#E6F6EE" stroke="#2E8B57" stroke-width="1.3"/>
+<text x="1075.0" y="209.0" font-size="14" fill="#1F2328" font-weight="600" text-anchor="middle">workflows.yaml〔新〕</text>
+<text x="1075.0" y="226.0" font-size="11.5" fill="#57606A" text-anchor="middle">start · 階段的 role 與去向 · max_round</text>
+<text x="1075.0" y="242.0" font-size="11.5" fill="#57606A" text-anchor="middle">default：coding-review-flow，專案可改</text>
+<rect x="945" y="268" width="260" height="74" rx="8" fill="#FFFFFF" stroke="#8A8F98" stroke-width="1.3"/>
+<text x="1075.0" y="295.0" font-size="14" fill="#1F2328" font-weight="600" text-anchor="middle">迴圈狀態（不變）</text>
+<text x="1075.0" y="312.0" font-size="11.5" fill="#57606A" text-anchor="middle">loop.yaml · 交件單 · .routed</text>
+<text x="1075.0" y="328.0" font-size="11.5" fill="#57606A" text-anchor="middle">routing.log · unconfirmed.txt</text>
+<rect x="945" y="356" width="260" height="262" rx="8" fill="#FFF4DB" stroke="#C98A00" stroke-width="1.3"/>
+<text x="961" y="380" font-size="14" fill="#1F2328" font-weight="600" text-anchor="start">分階段實作</text>
+<text x="961" y="406" font-size="12" fill="#1F2328" text-anchor="start">1. workflows.yaml、--workflow、</text>
+<text x="961" y="430" font-size="12" fill="#1F2328" text-anchor="start">    兩個內建 workflow〔已實作〕</text>
+<text x="961" y="454" font-size="12" fill="#1F2328" text-anchor="start">2. blocked 的去向與 starter 通知</text>
+<text x="961" y="478" font-size="12" fill="#1F2328" text-anchor="start">3. --role、--prompt、選填 branch、</text>
+<text x="961" y="502" font-size="12" fill="#1F2328" text-anchor="start">    instructions 與角色改名</text>
+<text x="961" y="526" font-size="12" fill="#1F2328" text-anchor="start">4. handoff-role 改名 handoff-set</text>
+<text x="961" y="550" font-size="12" fill="#1F2328" text-anchor="start">5. 設計審查改成 workflow、</text>
+<text x="961" y="574" font-size="12" fill="#1F2328" text-anchor="start">    自訂階段、沒有 branch 的 workflow</text>
+<text x="961" y="598" font-size="12" fill="#1F2328" text-anchor="start">第 2 到 5 項尚未實作</text>
+<rect x="945" y="632" width="260" height="106" rx="8" fill="#F3F4F6" stroke="#8A8F98" stroke-width="1.3"/>
+<text x="1075.0" y="667.0" font-size="14" fill="#1F2328" font-weight="600" text-anchor="middle">第一版維持寫死</text>
+<text x="1075.0" y="684.0" font-size="11.5" fill="#57606A" text-anchor="middle">交接前檢查（HEAD、乾淨）</text>
+<text x="1075.0" y="700.0" font-size="11.5" fill="#57606A" text-anchor="middle">handoff-finish、handoff-cleanup</text>
+<text x="1075.0" y="716.0" font-size="11.5" fill="#57606A" text-anchor="middle">合併出問題：整份清單停下</text>
+<text x="950" y="774" font-size="12" fill="#1F2328" text-anchor="start">〔新〕新增　〔改〕改動</text>
+<text x="950" y="798" font-size="12" fill="#1F2328" text-anchor="start">無標記或（不變）：維持現狀</text>
+<text x="950" y="822" font-size="12" fill="#1F2328" text-anchor="start">綠底：新增或改動　黃底：實作階段</text>
+</svg>

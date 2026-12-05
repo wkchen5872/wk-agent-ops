@@ -11,17 +11,18 @@ from typing import List
 
 from agent_runtime import git
 
-from .. import HandoffError, change_from_arg, harness, kvfile, os_error_text, worktree
+from .. import HandoffError, change_from_arg, harness, kvfile, os_error_text, route, worktree
 from ..hosts import HOSTS, herdr, herdr_app
-from ..model import Role, RoleTemplate
+from ..model import Loop, Record, Role, RoleTemplate
 
 HELP = """Clean up a finished handoff loop: archive its records, delete its sessions (Xirp) or close what it
 opened (herdr, the Herdr app), then remove its worktrees.
 Usage: handoff-cleanup <branch> [--abandon] [--yes]
   <branch>    feature/<change-id>, or the change id alone; no other branch prefix
   --yes       act; without it the command only lists what it would remove
-  --abandon   clean up a loop that will not finish (no finish/done record needed)
-Requirements: the newest record is finish/done (unless --abandon) and every loop worktree is clean.
+  --abandon   clean up a loop that will not finish (no completing record needed)
+Requirements: the loop is complete (unless --abandon): its newest record is finish/done, or a passing review
+whose workflow ends there while no finish session was opened (handoff-finish); and every loop worktree is clean.
 A design loop (handoff-start --design) is finished at review/done/pass; it keeps the author's session and checkout
 and a reviewer given with --reviewer-session, and is archived to a new archive/<change-id>/design-NN/.
 Records and review reports move to <main worktree>/.agent-handoff/archive/<change-id>/, and so do
@@ -125,7 +126,12 @@ def main(args: List[str]) -> int:
         if design and (r.value("role"), r.value("status"), r.value("verdict")) != ("review", "done", "pass"):
             raise HandoffError("the design review has not passed: the newest record is %s (status %s, verdict %s); "
                                "use --abandon to drop the loop" % (os.path.basename(rec), r.value("status"), r.value("verdict")))
-        if not design and (r.value("role") != "finish" or r.value("status") != "done"):
+        loop, record = Loop.from_kv(kvfile.load(d + "/loop.yaml")), Record.from_kv(r)
+        finish = loop.roles[Role.FINISH].session
+        if not design and not route.complete(record, loop) and finish and record.role != "finish":
+            raise HandoffError("the finish session %s is open and has not written a record yet (the newest record is "
+                               "%s); wait for its record, or use --abandon to stop it" % (finish, os.path.basename(rec)))
+        if not design and not route.complete(record, loop):
             raise HandoffError("the loop is not finished: the newest record is %s (status %s); run handoff-finish first, "
                                "or use --abandon to drop it" % (os.path.basename(rec), r.value("status")))
 

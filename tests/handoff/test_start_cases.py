@@ -1,5 +1,4 @@
 import json
-import re
 import shutil
 import subprocess
 import unittest
@@ -9,6 +8,7 @@ from handoffcases import SKILL, Sandbox, grep, read
 from handoff_runtime import kvfile
 
 ROLES = ".agent-handoff/roles.yaml"
+WORKFLOWS = ".agent-handoff/workflows.yaml"
 LOOP = ".agent-handoff/add-export/loop.yaml"
 IMPLEMENT = ("--role", "implement", "--status", "done", "--head", "HEAD")
 
@@ -72,6 +72,9 @@ class StartCases(unittest.TestCase):
         self.reject(result)
         self.assertIn(expected, result.stdout)
         self.assertFalse(self.wt(path).is_dir())
+
+    def workflows(self, path, text):
+        (path / WORKFLOWS).write_text(text, encoding="utf-8")
 
     def route_record(self, path):
         self.box.commit_in(path, "one")
@@ -160,13 +163,17 @@ class StartCases(unittest.TestCase):
         self.assertFalse(grep(goal, "handoff-author|SESSION-ID|## Author|author_file", extended=True), goal)
 
     def test_start_10(self):
-        """loop.yaml records the implementer, limits, finish settings and templates"""
+        """loop.yaml records the implementer, the default workflow's stages and the templates"""
         self.assertTrue((self.worktree / LOOP).is_file())
-        expected = {"change": "add-export", "max_rounds": "3", "implementer.session": "sess-1",
-                    "implementer.worktree": str(self.worktree), "reviewer.session": "", "finish.trigger": "ask",
+        expected = {"change": "add-export", "workflow": "coding-review-flow", "stage_implement.next": "review",
+                    "stage_implement.max_round": "3", "stage_review.next": "end", "stage_review.failure": "implement",
+                    "stage_finish.next": "end", "implementer.session": "sess-1",
+                    "implementer.worktree": str(self.worktree), "reviewer.session": "",
                     "review_template.model": "gpt-6.1-sol", "finish_template.harness": "codex",
-                    "review_template.worktree": "shared"}
+                    "review_template.worktree": "shared", "finish_template.worktree": "shared"}
         self.assertEqual({key: self.config(self.worktree, key) for key in expected}, expected)
+        kv = kvfile.load(str(self.worktree / LOOP))
+        self.assertEqual([kv.get(k) for k in ("max_rounds", "finish.trigger", "stage_review.max_round")], [None] * 3)
 
     def test_start_11(self):
         """a new loop has no finish.delivery key"""
@@ -197,11 +204,12 @@ class StartCases(unittest.TestCase):
         self.reject(self.start(path), "0", "model")
 
     def test_start_16(self):
-        """unknown worktree mode is refused and allowed values named"""
+        """unknown worktree mode on the review stage is refused and allowed values named"""
         path = self.project("badmode", "s5")
-        roles = path / ROLES
-        roles.write_text(re.sub(r"^  worktree: shared$", "  worktree: separate", read(roles), count=1, flags=re.M))
+        self.workflows(path, read(SKILL / "workflows.example.yaml").replace(
+            "    role: review\n", "    role: review\n    worktree: separate\n", 1))
         self.reject(self.start(path), "0", "shared", "new")
+        self.assertFalse(self.wt(path).is_dir())
 
     def test_start_17(self):
         """start refuses a legacy finish delivery before opening a session or worktree"""
@@ -235,13 +243,14 @@ class StartCases(unittest.TestCase):
         path = self.project("override", "s6")
         type(self).override_worktree = self.wt(path)
         before = read(path / ROLES)
-        out = self.start(path, "--impl", "codex:gpt-x:low", "--review", "claude:sonnet:max", "--finish", "auto")
+        out = self.start(path, "--impl", "codex:gpt-x:low", "--review", "claude:sonnet:max", "--workflow", "coding-auto-flow")
         agent = self.created()["agent"]
         opts = agent["options"]
         self.assertEqual((out.returncode, agent.get("agentName"), opts.get("model"), opts.get("reasoning_effort")),
                          (0, "codex", "gpt-x", "low"), out.stdout)
-        keys = ("review_template.harness", "review_template.model", "review_template.effort", "finish.trigger")
-        self.assertEqual([self.config(self.override_worktree, key) for key in keys], ["claude", "sonnet", "max", "auto"])
+        keys = ("review_template.harness", "review_template.model", "review_template.effort", "workflow", "stage_review.next")
+        self.assertEqual([self.config(self.override_worktree, key) for key in keys],
+                         ["claude", "sonnet", "max", "coding-auto-flow", "finish"])
         self.assertEqual(read(path / ROLES), before, out.stdout)
 
     def test_start_23(self):
@@ -396,3 +405,127 @@ class StartCases(unittest.TestCase):
                 refused = run(self.main, "fix/no-loop", *rest, stderr=subprocess.STDOUT)
                 self.assertNotEqual(refused.returncode, 0, refused.stdout)
                 self.assertIn("feature/<change-id>", refused.stdout)
+
+
+class WorkflowStartCases(unittest.TestCase):
+    """handoff-start --workflow (agent-handoff-workflows)"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.box = Sandbox()
+        cls.addClassCleanup(cls.box.close)
+        cls.example = read(SKILL / "workflows.example.yaml")
+
+    project, start, reject, config, workflows = (StartCases.project, StartCases.start, StartCases.reject,
+                                                 StartCases.config, StartCases.workflows)
+    wt = staticmethod(StartCases.wt)
+
+    def created(self, number=1):
+        return json.loads(read(self.box.state / f"create-{number}.json"))
+
+    def test_default_from_file(self):
+        """the file's default workflow is recorded when --workflow is not given"""
+        path = self.project("wf-default", "w1")
+        self.workflows(path, self.example.replace("default: coding-review-flow", "default: coding-auto-flow"))
+        out = self.start(path)
+        self.assertEqual((out.returncode, self.config(self.wt(path), "workflow"),
+                          self.config(self.wt(path), "stage_review.next")), (0, "coding-auto-flow", "finish"), out.stdout)
+
+    def test_named_workflow(self):
+        """--workflow selects a built-in workflow"""
+        path = self.project("wf-named", "w2")
+        out = self.start(path, "--workflow", "coding-auto-flow")
+        self.assertEqual((out.returncode, self.config(self.wt(path), "workflow")), (0, "coding-auto-flow"), out.stdout)
+
+    def test_unknown_workflow(self):
+        """an unknown workflow lists the defined ones and opens nothing"""
+        path = self.project("wf-unknown", "w3")
+        out = self.start(path, "--workflow", "nightly")
+        self.reject(out, "0", "nightly", "coding-review-flow, coding-auto-flow")
+        self.assertFalse(self.wt(path).is_dir())
+
+    def test_file_replaces_builtin(self):
+        """with a project file, a built-in workflow it does not define is unknown"""
+        path = self.project("wf-replace", "w4")
+        self.workflows(path, self.example.split("\ncoding-auto-flow:")[0])
+        self.reject(self.start(path, "--workflow", "coding-auto-flow"), "0", "coding-auto-flow")
+        self.assertFalse(self.wt(path).is_dir())
+
+    def test_unsupported_workflow(self):
+        """a stage the engine does not support is refused before anything opens"""
+        path = self.project("wf-deploy", "w5")
+        self.workflows(path, self.example.replace("  finish:\n", "  deploy:\n    role: finish\n  finish:\n", 1))
+        self.reject(self.start(path), "0", "deploy", "implement, review, and finish")
+        self.assertFalse(self.wt(path).is_dir())
+
+    def test_finish_option_removed(self):
+        """--finish is refused, naming --workflow coding-auto-flow"""
+        path = self.project("wf-finish", "w6")
+        self.reject(self.start(path, "--finish", "auto"), "0", "--finish", "--workflow coding-auto-flow")
+        self.assertFalse(self.wt(path).is_dir())
+
+    def test_design_refuses_workflow(self):
+        """--design --workflow is refused naming --workflow"""
+        path = self.project("wf-design", "w7")
+        self.reject(self.start(path, "--design", "--workflow", "coding-auto-flow"), "0", "--workflow")
+
+    def test_moved_settings_refused(self):
+        """roles.yaml still setting max_rounds, a trigger or a role worktree is refused with the new place"""
+        cases = [("max_rounds", "max_rounds: 10\n", ("max_rounds", "max_round", "implement stage")),
+                 ("trigger", None, ("finish.trigger", "--workflow coding-auto-flow")),
+                 ("worktree", None, ("review.worktree", "review stage", "workflows.yaml"))]
+        for name, top, phrases in cases:
+            with self.subTest(name):
+                path = self.project(f"wf-moved-{name}", f"w8{name}")
+                roles = path / ROLES
+                text = read(roles)
+                if top:
+                    text = top + text
+                elif name == "trigger":
+                    text = text.replace("\nfinish:\n", "\nfinish:\n  trigger: auto\n")
+                else:
+                    text = text.replace("\nreview:\n", "\nreview:\n  worktree: new\n")
+                roles.write_text(text)
+                self.reject(self.start(path), "0", *phrases)
+                self.assertFalse(self.wt(path).is_dir())
+
+    def test_custom_role_and_stage_name(self):
+        """a stage names a custom role, and a stage name overrides the role's session name"""
+        path = self.project("wf-custom", "w9")
+        roles = path / ROLES
+        roles.write_text(read(roles).replace("\nimplement:\n", "\nengineer:\n").replace('"claude - impl - {change}"',
+                                                                                           '"claude - eng - {change}"'))
+        self.workflows(path, self.example.replace("    role: implement\n", "    role: engineer\n", 1).replace(
+            "    role: review\n", '    role: review\n    name: "codex - check - {change}"\n    worktree: new\n', 1))
+        out = self.start(path)
+        self.assertEqual((out.returncode, self.created().get("customName")), (0, "claude - eng - add-export"), out.stdout)
+        keys = ("implement_template.name", "review_template.name", "review_template.worktree")
+        self.assertEqual([self.config(self.wt(path), k) for k in keys],
+                         ["claude - eng - {change}", "codex - check - {change}", "new"])
+
+    def test_dotted_role_name(self):
+        """a role section named with a dot opens with its whole template (codex-add-handoff-workflows-r01/F-03)"""
+        path = self.project("wf-dotted", "w11")
+        roles = path / ROLES
+        roles.write_text(read(roles).replace("\nimplement:\n", "\nclaude.impl:\n"))
+        self.workflows(path, self.example.replace("    role: implement\n", "    role: claude.impl\n", 1))
+        out = self.start(path)
+        self.assertEqual((out.returncode, self.config(self.wt(path), "implement_template.model")), (0, "opus"), out.stdout)
+
+    def test_stage_name_keeps_delivery_check(self):
+        """a stage name override does not hide {delivery} in the finish role's name (codex-add-handoff-workflows-r01/F-04)"""
+        path = self.project("wf-delivery", "w12")
+        roles = path / ROLES
+        roles.write_text(read(roles).replace('"codex - finish - {change}"', '"codex - finish - {change} {delivery}"'))
+        self.workflows(path, self.example.replace("    role: finish\n", '    role: finish\n    name: "c - f - {change}"\n'))
+        self.reject(self.start(path), "0", "{delivery} from finish.name")
+        self.assertFalse(self.wt(path).is_dir())
+        doctor = self.box.doctor_in(path, stderr=subprocess.STDOUT)
+        self.assertNotEqual(doctor.returncode, 0, doctor.stdout)
+        self.assertTrue(grep(doctor.stdout, "^fail role finish: finish.delivery was removed"), doctor.stdout)
+
+    def test_missing_role(self):
+        """a stage naming a role roles.yaml does not define is refused, naming the stage and the role"""
+        path = self.project("wf-norole", "w10")
+        self.workflows(path, self.example.replace("    role: finish\n", "    role: closer\n", 1))
+        self.reject(self.start(path), "0", "finish", "closer")

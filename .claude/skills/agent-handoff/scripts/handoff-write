@@ -74,6 +74,8 @@ for d in "${dirs[@]}"; do
 done
 [[ "$role" == "implement" ]] && implements=$((implements + 1))
 (( implements < 1 )) && implements=1
+# Record numbers have two digits: a 100th record would be one the router never reads.
+(( max >= 99 )) && die "the loop already holds 99 records, the most it can hold; nothing was written. End it with handoff-cleanup $change --abandon, then start a new loop"
 seq="$(printf '%02d' $((max + 1)))"
 target="$dir/$seq-$role.yaml"
 [[ -e "$target" ]] && die "record $target already exists"

@@ -19,7 +19,9 @@ from .hosts import HOSTS, herdr
 from .model import RoleTemplate, check_line, role_of
 
 
-def check_base(path: str) -> List[str]:
+def check_base(path: str, shown: str = "") -> List[str]:
+    """shown: the path the lines name (default path), when path is a scratch copy of it."""
+    shown = shown or path
     out = [check_line("ok", "base", t + " found") if shutil.which(t) else check_line("fail", "base", t + " command not found")
            for t in ("git", "jq")]
     out.append(check_line("ok", "base", "python3 " + platform.python_version()))
@@ -27,10 +29,10 @@ def check_base(path: str) -> List[str]:
     out.append(check_line("ok", "base", "main worktree " + main) if main is not None
                else check_line("fail", "base", "not inside a Git repository"))
     if os.path.isfile(path) and os.access(path, os.R_OK):
-        out.append(check_line("ok", "base", "templates " + path))
+        out.append(check_line("ok", "base", "templates " + shown))
     else:
         out.append(check_line("fail", "base", "role templates not found: %s (run the wk-agent-ops installer, or copy "
-                                              "roles.example.yaml there)" % path))
+                                              "roles.example.yaml there)" % shown))
     return out
 
 
@@ -74,9 +76,9 @@ def check_notify() -> List[str]:
     return [check_line("warn", "notify", "no notifier at %s; loop notices will not be delivered (see /notify-setup)" % n)]
 
 
-def _checks(path: str, secs: List[str]) -> Tuple[List[str], Optional[List[str]]]:
+def _checks(path: str, secs: List[str], shown: str = "") -> Tuple[List[str], Optional[List[str]]]:
     """The base lines, then the other lines (None when a base check failed, which stops the rest)."""
-    base = check_base(path)
+    base = check_base(path, shown)
     if any(l.startswith("fail ") for l in base):
         return base, None
     kv = kvfile.load(path)
@@ -94,11 +96,11 @@ def _checks(path: str, secs: List[str]) -> Tuple[List[str], Optional[List[str]]]
     return base, out + check_notify()
 
 
-def preflight(path: str, secs: List[str]) -> int:
+def preflight(path: str, secs: List[str], shown: str = "") -> int:
     """Print every check for the roles in these sections; 1 when any line is fail, else 0.
 
     A failed base check stops the rest; a role whose template fails is not checked further."""
-    base, rest = _checks(path, secs)
+    base, rest = _checks(path, secs, shown)
     print("\n".join(base))
     if rest is None:
         return 1

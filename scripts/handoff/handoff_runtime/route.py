@@ -45,13 +45,15 @@ def _number(text: str) -> Optional[int]:
     if m is None:
         return None
     sign, hexa, octal, decimal = m.groups()
+    if len(hexa or octal or decimal or "") > 18:  # past any round count; int() would refuse it on Python 3.11+ only
+        return None
     n = int(hexa, 16) if hexa else int(octal, 8) if octal else int(decimal) if decimal else 0
     return -n if sign == "-" else n
 
 
-def _at_limit(round: str, max_rounds: str) -> Optional[bool]:
+def _at_limit(round: str, max_round: str) -> Optional[bool]:
     """(( round >= max )); None when either is not an integer constant."""
-    r, m = _number(round), _number(max_rounds)
+    r, m = _number(round), _number(max_round)
     return None if r is None or m is None else r >= m
 
 
@@ -77,30 +79,47 @@ def decide(base: str, record: Record, loop: Loop, facts: Facts) -> Decision:
     if r.status == "blocked" or r.verdict == "blocked":
         return Decision(Step.STOP, "user:blocked", "%s 為 blocked：%s" % (base, r.note), "處理後請 Agent 寫新的交件單。")
     if r.role == "implement":
+        limit = loop.stages["review"].max_round
+        if limit and _number(r.round) is not None and _number(limit) is not None and _number(r.round) > _number(limit):
+            return Decision(Step.STOP, "user:round-limit",
+                            "已達審查 %s 輪上限，第 %s 輪實作未交給審查者。" % (limit, r.round),
+                            "決定是否繼續：提高 stage_review.max_round 後請實作者寫新的交件單，或結束迴圈。")
         return Decision(Step.TO_REVIEWER)
     if r.verdict == "changes-required":
-        limit = _at_limit(r.round, loop.max_rounds)
-        if limit is None and _number(loop.max_rounds) is None:
+        # The implement stage runs round + 1: past max_round when round >= max_round.
+        max_round = loop.stages["implement"].max_round
+        key = "stage_implement.max_round" if loop.workflow else "max_rounds"
+        limit = _at_limit(r.round, max_round)
+        if limit is None and _number(max_round) is None:
             return Decision(Step.STOP, "user:invalid-max-rounds",
-                            "loop.yaml 的 max_rounds「%s」不是整數，無法判斷第 %s 輪是否已達上限；不再自動退回。" % (loop.max_rounds, r.round),
-                            "把 max_rounds 改成整數後，請實作者修正，或結束迴圈。")
+                            "loop.yaml 的 %s「%s」不是整數，無法判斷第 %s 輪是否已達上限；不再自動退回。" % (key, max_round, r.round),
+                            "把 %s 改成整數後，請實作者修正，或結束迴圈。" % key)
         if limit is None:
             return Decision(Step.STOP, "user:invalid-round",
-                            "%s 的 round「%s」不是整數，無法判斷是否已達 %s 輪上限；不再自動退回。" % (base, r.round, loop.max_rounds),
+                            "%s 的 round「%s」不是整數，無法判斷是否已達 %s 輪上限；不再自動退回。" % (base, r.round, max_round),
                             "請 Agent 寫新的交件單。")
         if not limit:
             return Decision(Step.TO_IMPLEMENTER)
         return Decision(Step.STOP, "user:round-limit",
-                        "已達 %s 輪上限，第 %s 輪審查仍為 changes-required；不再自動退回。" % (loop.max_rounds, r.round),
-                        "決定是否繼續：提高 max_rounds 後請實作者修正，或結束迴圈。")
+                        "已達 %s 輪上限，第 %s 輪審查仍為 changes-required；不再自動退回。" % (max_round, r.round),
+                        "決定是否繼續：提高 %s 後請實作者修正，或結束迴圈。" % key)
     if r.verdict == "pass":
         if loop.phase == "design":
             return Decision(Step.STOP, "user:design-pass",
                             "第 %s 輪設計審查通過（commit %s）。實作需要你的指示。" % (r.round, r.head[:7]),
                             "handoff-cleanup %s --yes，再在 %s 執行 handoff-start %s --worktree here"
                             % (change, loop.roles[Role.IMPLEMENT].worktree, change))
-        if loop.finish_trigger == "auto":
+        if loop.stages["review"].next == "finish":
             return Decision(Step.OPEN_FINISH)
-        return Decision(Step.STOP, "user:pass-ask", "第 %s 輪審查通過（commit %s）。" % (r.round, r.head[:7]),
-                        "請執行：handoff-finish " + change)
+        return Decision(Step.STOP, "user:pass-end", "第 %s 輪審查通過（commit %s），迴圈完成。" % (r.round, r.head[:7]),
+                        "要收尾請執行：handoff-finish %s；不收尾時執行：handoff-cleanup %s --yes" % (change, change))
     return Decision(Step.STOP, "user:unknown-record", "無法判讀交件單 %s。" % base, "請 Agent 依 agent-handoff Skill 寫新的交件單。")
+
+
+def complete(record: Record, loop: Loop) -> bool:
+    """An implementation loop is complete when its newest record reaches end (agent-handoff-workflows): a passing review
+    whose review stage goes to end while no finish session is open, or a finish/done record."""
+    if (record.role, record.status) == ("finish", "done"):
+        return True
+    return ((record.role, record.status, record.verdict) == ("review", "done", "pass")
+            and loop.stages["review"].next == "end" and not loop.roles[Role.FINISH].session)

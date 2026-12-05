@@ -413,3 +413,65 @@ class DoctorCases(unittest.TestCase):
         self.assert_output(result, True, ("^ok harness implement: agy 1.5.22",
                                          "^ok harness implement: Antigravity Stop hook registered",
                                          "^ok harness implement: herdr antigravity-cli integration installed"))
+
+
+class DoctorWorkflowCases(unittest.TestCase):
+    """handoff-doctor checks workflows.yaml and the roles of the default workflow (agent-handoff-workflows)"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.box = Sandbox()
+        cls.addClassCleanup(cls.box.close)
+        cls.example = read(Path(__file__).resolve().parents[2] / "template/common/skills/agent-handoff/workflows.example.yaml")
+
+    def project(self, name):
+        path = self.box.tmp / f"doc-wf-{name}"
+        self.box.new_project(path)
+        self.box.use_project(path)
+        self.box.fresh_state(f"dwf-{name}")
+        return path
+
+    def doctor(self, path):
+        return self.box.doctor_in(path, stderr=subprocess.STDOUT)
+
+    def test_unsupported_workflow(self):
+        """an unsupported default workflow is a fail line with handoff-start's message"""
+        path = self.project("deploy")
+        (path / HANDOFF / "workflows.yaml").write_text(
+            self.example.replace("  finish:\n", "  deploy:\n    role: finish\n  finish:\n", 1), encoding="utf-8")
+        result = self.doctor(path)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        start = self.box.start_in(path, CHANGE, stderr=subprocess.STDOUT)
+        message = start.stdout.strip().split("handoff-start: ", 1)[1]
+        self.assertIn("deploy", message)
+        self.assertIn("fail base " + message, result.stdout)
+
+    def test_custom_role_names(self):
+        """the roles named by the default workflow's stages are the ones checked"""
+        path = self.project("custom")
+        roles = path / ROLES
+        text = read(roles)
+        for old, new in (("implement", "engineer"), ("review", "reviewer"), ("finish", "closer")):
+            text = text.replace(f"\n{old}:\n", f"\n{new}:\n")
+        roles.write_text(text, encoding="utf-8")
+        result = self.doctor(path)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("role 'implement' is not defined in roles.yaml", result.stdout)
+        text = self.example
+        for old, new in (("implement", "engineer"), ("review", "reviewer"), ("finish", "closer")):
+            text = text.replace(f"    role: {old}\n", f"    role: {new}\n")
+        (path / HANDOFF / "workflows.yaml").write_text(text, encoding="utf-8")
+        result = self.doctor(path)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        for stage in ("implement", "review", "finish"):
+            self.assertTrue(grep(result.stdout, f"^ok role {stage}: "), result.stdout)
+
+    def test_moved_setting(self):
+        """roles.yaml still setting max_rounds is a fail line naming its new place"""
+        path = self.project("max")
+        roles = path / ROLES
+        roles.write_text("max_rounds: 10\n" + read(roles), encoding="utf-8")
+        result = self.doctor(path)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertTrue(grep(result.stdout, "^fail role roles.yaml sets max_rounds.*max_round of the implement stage"),
+                        result.stdout)

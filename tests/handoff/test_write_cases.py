@@ -149,3 +149,27 @@ class WriteCases(unittest.TestCase):
         self.write(project, *IMPLEMENT)
         self.write(project, *REVIEW, "--verdict", "pass", "--report", "r/x.md")
         self.assertEqual(self.get(loop.with_name("02-review.yaml"), "round").stdout, "1")
+
+
+class FullLoopCases(unittest.TestCase):
+    """a loop holds records 01 to 99; the writer refuses a 100th (codex-add-handoff-workflows-r03/F-07)"""
+
+    def test_record_past_99_refused(self):
+        box = Sandbox()
+        self.addCleanup(box.close)
+        repo = box.tmp / "full"
+        box.new_repo(repo)
+        directory = repo / ".agent-handoff/add-export"
+        directory.mkdir(parents=True)
+        (repo / "r.md").write_text("r\n")
+        for n in range(1, 99):
+            (directory / ("%02d-%s.yaml" % (n, "implement" if n % 2 else "review"))).write_text("role: x\n")
+        last = box.run_write(repo, ("--change", "add-export", *IMPLEMENT), stderr=subprocess.STDOUT)
+        self.assertEqual(last.returncode, 0, last.stdout)
+        self.assertTrue((directory / "99-implement.yaml").is_file(), last.stdout)
+        out = box.run_write(repo, ("--change", "add-export", *REVIEW, "--verdict", "pass", "--report", "r.md"),
+                            stderr=subprocess.STDOUT)
+        self.assertNotEqual(out.returncode, 0, out.stdout)
+        self.assertIn("99", out.stdout)
+        self.assertIn("handoff-cleanup add-export --abandon", out.stdout)
+        self.assertEqual(sorted(p.name for p in directory.iterdir() if p.name[:1].isdigit())[-1], "99-implement.yaml")

@@ -30,7 +30,7 @@ A Stop hook SHALL run when a Claude Code, Codex, or Antigravity agent stops, and
 - **THEN** the record is routed exactly once, as for Claude Code and Codex
 
 ### Requirement: Records are routed by role, status, and verdict
-The hook SHALL route an `implement`/`done` record to the reviewer, a `review`/`done`/`changes-required` record within the round limit to the implementer, a `review`/`done`/`pass` record according to the finish trigger, and every `finish` record to the user. Any `blocked` status or verdict SHALL be sent to the user only, whatever the technical verdict. In a design loop (`phase: design`), a `review`/`done`/`pass` record SHALL be sent to the user only, whatever the finish trigger.
+The hook SHALL route an `implement`/`done` record to the reviewer, a `review`/`done`/`changes-required` record within the round limit to the implementer, a `review`/`done`/`pass` record according to the review stage's `next` recorded in the loop, and every `finish` record to the user. Any `blocked` status or verdict SHALL be sent to the user only, whatever the technical verdict. In a design loop (`phase: design`), a `review`/`done`/`pass` record SHALL be sent to the user only.
 
 #### Scenario: Implementation is handed to review
 - **WHEN** the newest record is `role: implement`, `status: done`
@@ -81,11 +81,19 @@ Messages sent to an agent SHALL identify the change, the round, the commit to ac
 - **THEN** the prompt says that the previous report is unavailable, so the reviewer reviews the round as a first round and says so in its report
 
 ### Requirement: The round limit stops automatic repair
-When a `changes-required` review would start a round beyond `max_rounds` in `loop.yaml` (default 3), the hook SHALL notify the user instead of asking the implementer to continue.
+Before handing a record to the `implement` or `review` stage, the hook SHALL compare that stage's `max_round` recorded in the loop with the round the stage would run: the record's round plus one for `implement`, the record's round for `review`. When that round exceeds `max_round`, the hook SHALL notify the user instead of handing over. A review stage without `max_round` has no limit of its own. The finish stage has no round limit.
 
 #### Scenario: Fourth repair round is not started automatically
-- **WHEN** the third review in a loop with `max_rounds: 3` returns `changes-required`
+- **WHEN** the third review in a loop whose implement stage has `max_round: 3` returns `changes-required`
 - **THEN** the user is notified that the round limit was reached and the implementer receives no message
+
+#### Scenario: Repair within the limit
+- **WHEN** the second review in that loop returns `changes-required`
+- **THEN** the implementer is asked to fix
+
+#### Scenario: Review stage limit
+- **WHEN** the review stage has `max_round: 5` and the implementer writes its round 6 record
+- **THEN** the user is notified that the review round limit was reached and the reviewer receives no message
 
 ### Requirement: Handoffs require a clean worktree at the recorded head
 Before routing, the hook SHALL check that the `HEAD` of the worktree holding the record equals the record's `head` and that this worktree has no uncommitted changes to tracked or untracked non-ignored files. If either check fails, it SHALL notify the user and MUST NOT route the record.
@@ -126,14 +134,14 @@ In a loop with a separate review worktree, before asking the reviewer to review 
 - **THEN** the user is notified and the review worktree is not moved
 
 ### Requirement: Finish follows the configured trigger
-On a `review`/`pass` record, the hook SHALL start the finish session from the finish template when `finish.trigger` is `auto`, and SHALL only notify the user that the review passed when it is `ask`. The default SHALL be `ask`. This applies to an implementation loop; a design loop (`phase: design`) has no finish trigger.
+On a `review`/`pass` record, the hook SHALL start the finish session from the finish template when the loop's review stage has `next: finish`, and SHALL only notify the user that the review passed and the loop is complete when it has `next: end`. The notice for `next: end` SHALL give the `handoff-finish` and `handoff-cleanup` commands. This applies to an implementation loop; a design loop (`phase: design`) has no finish stage.
 
 #### Scenario: Default waits for the user
-- **WHEN** a review passes in a loop with the default finish trigger
-- **THEN** the user is notified and no finish session is started
+- **WHEN** a review passes in a `coding-review-flow` loop
+- **THEN** the user is notified that the loop is complete, with the `handoff-finish` and `handoff-cleanup` commands, and no finish session is started
 
 #### Scenario: Automatic finish
-- **WHEN** a review passes in a loop with `finish.trigger: auto`
+- **WHEN** a review passes in a `coding-auto-flow` loop
 - **THEN** a finish session is started from the finish template
 
 ### Requirement: Routing never writes to GitHub
@@ -315,3 +323,14 @@ When Claude Code, Codex, or Antigravity has the handoff Stop hook registered as 
 #### Scenario: Custom Codex name survives the upgrade
 - **WHEN** the old Codex handoff handler has a non-blank custom `statusMessage`
 - **THEN** the new handler keeps that name
+
+### Requirement: A loop started before workflows keeps its settings
+A `loop.yaml` that records no workflow SHALL be routed as before: its `max_rounds` (default 3) is the implement stage's round limit, and its `finish.trigger` `auto` means the review stage's `next` is `finish`, otherwise `end`.
+
+#### Scenario: Old loop with automatic finish
+- **WHEN** a review passes in a loop whose `loop.yaml` has `finish.trigger: auto` and no workflow
+- **THEN** a finish session is started from the finish template
+
+#### Scenario: Old loop round limit
+- **WHEN** the third review returns `changes-required` in a loop whose `loop.yaml` has `max_rounds: 3` and no workflow
+- **THEN** the user is notified that the round limit was reached

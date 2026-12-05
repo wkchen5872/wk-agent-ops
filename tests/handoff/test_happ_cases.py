@@ -86,9 +86,7 @@ class HappCases(unittest.TestCase):
         self.assertEqual(self.loop(worktree).value("reviewer.pending_prompt"), pending, self.log(worktree))
 
     def new_review_worktree(self, project):
-        roles = project / ROLES
-        text = read(roles).replace("review:\n", "review:\n  worktree: new\n", 1)
-        roles.write_text(text.replace("  worktree: shared\n", "", 1), encoding="utf-8")
+        self.box.stage_set(project, "review", "worktree", "new")
 
     def stale_loop(self, name, state, new=False):
         project = self.box.tmp / name

@@ -171,7 +171,7 @@ class RouteCases(unittest.TestCase):
         self.assertEqual(self.box.msgs(), "", self.log(path))
         self.assertEqual(len(grep(self.log(path), "action=user:invalid-max-rounds", fixed=True)), 1, self.log(path))
         self.assertTrue(self.box.routed(path, "02-review.yaml"))
-        self.assertIn(f"max_rounds「{maximum}」", self.box.notes())
+        self.assertIn(f"stage_implement.max_round「{maximum}」", self.box.notes())
 
     def test_route_01(self):
         """no record: nothing is sent"""
@@ -290,15 +290,17 @@ class RouteCases(unittest.TestCase):
         self.assertIn("2 輪上限", self.box.notes())
 
     def test_route_18(self):
-        """pass with trigger ask only notifies the user"""
+        """pass in a coding-review-flow loop completes it: the user gets the finish and cleanup commands"""
         path = self.loop("route-pass", "r3")
         self.pending_pass(path)
         self.box.route_in(path)
         self.assertEqual(self.box.created(), "0")
         self.assertIn("handoff-finish add-export", self.box.notes())
+        self.assertIn("handoff-cleanup add-export", self.box.notes())
+        self.assertIn("action=user:pass-end", self.log(path))
 
     def test_route_19(self):
-        """pass with trigger auto opens the finish session"""
+        """pass in a coding-auto-flow loop opens the finish session"""
         type(self).auto = self.loop("route-auto", "r4", trigger="auto")
         self.pending_pass(self.auto)
         self.box.route_in(self.auto)
@@ -306,6 +308,19 @@ class RouteCases(unittest.TestCase):
         self.assertEqual((self.box.created(), data.get("customName"), data["agent"]["options"].get("model"),
                           self.config(self.auto, "finish.session")),
                          ("1", "codex - finish - add-export", "gpt-5.6-terra", "sess-1"))
+
+    def test_route_old_loop_auto(self):
+        """a loop.yaml started before workflows with finish.trigger auto still opens the finish session"""
+        path = self.loop("route-old-auto", "r4o")
+        loop = self.yaml(path)
+        text = re.sub(r"^workflow: .*\n|^stage_\w+:\n(  .*\n)*", "", read(loop), flags=re.M)
+        loop.write_text(text.replace("change: add-export\n", "change: add-export\nmax_rounds: 3\n")
+                        , encoding="utf-8")
+        self.box.lset(loop, "finish.trigger", "auto")
+        self.assertIsNone(kvfile.load(str(loop)).get("workflow"))
+        self.pending_pass(path)
+        self.box.route_in(path)
+        self.assertEqual((self.box.created(), self.config(path, "finish.session")), ("1", "sess-1"), self.log(path))
 
     def test_route_20(self):
         """a finish record only notifies the user"""

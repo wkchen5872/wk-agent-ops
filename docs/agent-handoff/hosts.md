@@ -20,7 +20,7 @@ generated: { by: Codex/GPT-6, at: 2026-12-03T22:53:32+08:00 }
 
 - **Session 選擇**：若在 herdr pane 內執行指令，沿用該 pane 的 `HERDR_SESSION`；否則依序採用 `roles.yaml` 的 `herdr_session` 或 herdr 預設 session。
 - **版面配置（Layout）**：迴圈會在專案所屬的 Workspace 下建立群組（不搶奪焦點）：
-  - 使用 `--worktree new` 或角色設為 `worktree: new` 時，會以 `<change-id>` 建立連結的 Workspace，並為每個角色開啟獨立 Tab（命名為範本的 `name`）。
+  - 使用 `--worktree new` 或 workflow 階段設為 `worktree: new` 時，會以 `<change-id>` 建立連結的 Workspace，並為每個角色開啟獨立 Tab（命名為範本的 `name`）。
   - 在主 worktree 啟動（`--worktree here`）時，直接於專案 Workspace 開啟各角色 Tab。
 - **啟動與送出**：透過 `herdr agent start` 帶入模型與 effort 啟動後，以 `herdr agent prompt --wait --until working --until blocked --timeout <ms>` 送出首則提示（`HANDOFF_SUBMIT_TIMEOUT_MS` 預設 `15000`）。若代理尚在啟動而漏接 Enter（`agent_prompt_stalled`），會自動補按一次 Enter（絕不重送全文）。
 - **未確認送出（Unconfirmed submissions）**：若遇到逾時等無法確認代理是否已收到訊息的狀況，為避免重複執行同一輪工作，hook 會將提示暫存於 `.agent-handoff/<change-id>/<role>-unconfirmed.txt` 並發通知給你。在該檔案被刪除前，該角色不會再收到新提示；請檢查 pane 內容、手動貼上（若未收到）並刪除該檔案後繼續。

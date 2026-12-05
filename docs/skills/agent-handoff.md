@@ -62,7 +62,7 @@ author:
 
 - [Agent Handoff 交接迴圈指南](../agent-handoff/README.md)（安裝、指令、Host 總覽）
 - [架構與運作原理](../agent-handoff/architecture.md)
-- [目錄結構與 `roles.yaml` 設定](../agent-handoff/configure.md)
+- [目錄結構、`roles.yaml` 與 `workflows.yaml` 設定](../agent-handoff/configure.md)
 - [Session Hosts 與疑難排解](../agent-handoff/hosts.md)
 
 [^handoff-skill]: [Agent Handoff Skill 來源](../../template/common/skills/agent-handoff/SKILL.md)。

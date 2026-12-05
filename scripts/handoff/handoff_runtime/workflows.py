@@ -1,0 +1,240 @@
+"""The named workflows of a loop (agent-handoff-workflows): <main worktree>/.agent-handoff/workflows.yaml, or the
+built-in ones when that file is missing (design D1-D3).
+
+The file has three levels (workflow, stage, key), read by _tree, which refuses any line it cannot place.
+Only the implement, review and finish shapes the routing supports are accepted.
+"""
+from __future__ import annotations
+
+import os
+import re
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Tuple
+
+from . import HandoffError
+from .kvfile import KV
+from .model import Stage, legacy_delivery_check
+
+# The same workflows as the agent-handoff skill's workflows.example.yaml (tests compare them).
+BUILTIN = """default: coding-review-flow
+
+coding-review-flow:
+  start: implement
+  implement:
+    role: implement
+    next: review
+    max_round: 3
+  review:
+    role: review
+    failure: implement
+    next: end
+  finish:
+    role: finish
+    next: end
+
+coding-auto-flow:
+  start: implement
+  implement:
+    role: implement
+    next: review
+    max_round: 3
+  review:
+    role: review
+    failure: implement
+    next: finish
+  finish:
+    role: finish
+    next: end
+"""
+BUILTIN_SOURCE = "built-in workflows"
+STAGES = ("implement", "review", "finish")
+_ROUND = "max_round"
+# A loop holds records 01 to 99 (two digits, agent-handoff-records); 40 rounds of implement and review fill 80 of them.
+MAX_ROUND = 40
+# Per stage: each key it accepts and the values allowed (None: any; _ROUND: an integer from 1 to MAX_ROUND).
+_KEYS: Dict[str, Dict[str, object]] = {
+    "implement": {"role": None, "name": None, "next": ("review",), "max_round": _ROUND},
+    "review": {"role": None, "name": None, "worktree": ("shared", "new"), "failure": ("implement",),
+               "next": ("finish", "end"), "max_round": _ROUND},
+    "finish": {"role": None, "name": None, "worktree": ("shared", "new"), "next": ("end",)},
+}
+_REQUIRED = {"implement": ("role", "next", "max_round"), "review": ("role", "failure", "next"), "finish": ("role", "next")}
+_SPACE = " \t\n\v\f\r"
+
+
+@dataclass(frozen=True)
+class Workflow:
+    name: str
+    start: str
+    stages: Dict[str, Stage]
+
+
+@dataclass(frozen=True)
+class Workflows:
+    source: str
+    default: str
+    flows: Dict[str, Workflow] = field(default_factory=dict)
+
+
+def path_of(main: str) -> str:
+    return main + "/.agent-handoff/workflows.yaml"
+
+
+def _unquote(v: str) -> str:
+    return v[1:-1] if len(v) >= 2 and v[0] == v[-1] == '"' else v
+
+
+def _tree(text: str, source: str) -> Tuple[str, Dict[str, Tuple[Dict[str, str], Dict[str, Dict[str, str]]]]]:
+    """(the default, {workflow: ({key: value}, {stage: {key: value}})}) from three levels of "key: value" lines.
+
+    A line that is not "key: value", a key given twice, and an indentation that is not its level's are refused, so
+    nothing in the file is dropped or merged before the checks."""
+    default: Optional[str] = None
+    flows: Dict[str, Tuple[Dict[str, str], Dict[str, Dict[str, str]]]] = {}
+    flow: Optional[str] = None
+    stage: Optional[str] = None
+    levels: List[int] = []  # the indentation of the workflow's keys, then of the current stage's keys
+
+    def where() -> str:
+        return source + ("" if flow is None else ": workflow '%s'" % flow) + ("" if stage is None else " stage '%s'" % stage)
+
+    for raw in text.split("\n"):
+        line = raw.strip(_SPACE)
+        if line == "" or line.startswith("#"):
+            continue
+        width = len(raw) - len(raw.lstrip(_SPACE))
+        k, sep, v = line.partition(":")
+        k, v = k.strip(_SPACE), _unquote(v.strip(_SPACE))
+        if not sep or not k:
+            raise HandoffError("%s: not a 'key: value' line: %s" % (where(), line))
+        if width == 0:
+            flow, stage, levels = None, None, []
+            if k == "default":
+                if default is not None:
+                    raise HandoffError("%s: default is set twice" % source)
+                default = v
+            elif v:
+                raise HandoffError("%s: top-level key '%s' is not supported; only default and workflows" % (source, k))
+            elif k in flows:
+                raise HandoffError("%s: workflow '%s' is defined twice" % (source, k))
+            else:
+                flow, flows[k] = k, ({}, {})
+            continue
+        if flow is None:
+            raise HandoffError("%s: indented line outside a workflow: %s" % (source, line))
+        scalars, stages = flows[flow]
+        if not levels or width == levels[0]:
+            levels[:] = [width]
+            stage = None
+            if k in scalars or k in stages:
+                raise HandoffError("%s: '%s' is set twice" % (where(), k))
+            if v:
+                scalars[k] = v
+            else:
+                stage, stages[k] = k, {}
+        elif stage is not None and width > levels[0] and (len(levels) == 1 or width == levels[1]):
+            levels[1:] = [width]
+            if k in stages[stage]:
+                raise HandoffError("%s: key '%s' is set twice" % (where(), k))
+            stages[stage][k] = v
+        else:
+            raise HandoffError("%s: key '%s' is not indented as its level" % (where(), k))
+    if not default:
+        raise HandoffError("%s: default is not set" % source)
+    return default, flows
+
+
+def _stage(source: str, flow: str, name: str, keys: Dict[str, str]) -> Stage:
+    where = "%s: workflow '%s' stage '%s'" % (source, flow, name)
+    allowed = _KEYS[name]
+    for k, v in keys.items():
+        if k not in allowed:
+            raise HandoffError("%s: key '%s' is not supported (allowed: %s)" % (where, k, ", ".join(allowed)))
+        rule = allowed[k]
+        if rule == _ROUND:
+            if not re.fullmatch(r"[1-9]|[1-3][0-9]|40", v):
+                raise HandoffError("%s: max_round must be an integer from 1 to %d, got '%s'" % (where, MAX_ROUND, v))
+        elif rule is not None and v not in rule:
+            raise HandoffError("%s: %s must be %s, got '%s'" % (where, k, " or ".join(rule), v))
+    missing = [k for k in _REQUIRED[name] if not keys.get(k)]
+    if missing:
+        raise HandoffError("%s: missing %s" % (where, ", ".join(missing)))
+    return Stage(**{k: keys.get(k, "") for k in ("role", "name", "next", "failure", "max_round", "worktree")})
+
+
+def _workflow(source: str, name: str, scalars: Dict[str, str], raw: Dict[str, Dict[str, str]]) -> Workflow:
+    where = "%s: workflow '%s'" % (source, name)
+    for k in scalars:
+        if k != "start":
+            raise HandoffError("%s: key '%s' is not supported (a workflow sets start and its stages)" % (where, k))
+    for k in raw:
+        if k not in STAGES:
+            raise HandoffError("%s: stage '%s' is not supported; only implement, review, and finish are supported"
+                               % (where, k))
+    start = scalars.get("start", "")
+    if start != "implement":
+        raise HandoffError("%s: start must be implement, got '%s'" % (where, start))
+    for s in STAGES:
+        if s not in raw:
+            raise HandoffError("%s: missing stage '%s' (implement, review, and finish are required)" % (where, s))
+    return Workflow(name, start, {s: _stage(source, name, s, raw[s]) for s in STAGES})
+
+
+def parse(text: str, source: str) -> Workflows:
+    """The workflows in text, each checked to be a shape the routing supports; HandoffError names what is not."""
+    default, tree = _tree(text, source)
+    flows = {n: _workflow(source, n, scalars, stages) for n, (scalars, stages) in tree.items()}
+    if default not in flows:
+        raise HandoffError("%s: default '%s' is not a defined workflow (defined: %s)" % (source, default, ", ".join(flows)))
+    return Workflows(source, default, flows)
+
+
+def load(main: str) -> Workflows:
+    """The project's workflows.yaml when it exists (it replaces the built-in ones), else the built-in workflows."""
+    path = path_of(main)
+    if not os.path.isfile(path):
+        return parse(BUILTIN, BUILTIN_SOURCE)
+    try:
+        with open(path, encoding="utf-8", errors="surrogateescape") as f:
+            return parse(f.read(), path)
+    except OSError as e:
+        raise HandoffError("cannot read %s: %s" % (path, e.strerror))
+
+
+def check_roles(wf: Workflow, source: str, roles: KV) -> None:
+    """Every stage's role is a section of roles.yaml."""
+    for s, st in wf.stages.items():
+        if not roles.section(st.role):
+            raise HandoffError("%s: workflow '%s' stage '%s': role '%s' is not defined in roles.yaml"
+                               % (source, wf.name, s, st.role))
+
+
+def select(main: str, name: str, roles: Optional[KV]) -> Workflow:
+    """The named workflow, or the default one; its roles are checked against roles.yaml when given."""
+    wfs = load(main)
+    n = name or wfs.default
+    wf = wfs.flows.get(n)
+    if wf is None:
+        raise HandoffError("unknown workflow '%s'; %s defines: %s" % (n, wfs.source, ", ".join(wfs.flows)))
+    if roles is not None:
+        check_roles(wf, wfs.source, roles)
+    return wf
+
+
+def stage_roles(roles: KV, wf: Workflow, path: str) -> None:
+    """Write path with roles.yaml's top-level settings and one section per stage: the template of the role the stage
+    names, with the stage's worktree and name in it. design_review is kept as it is. The finish role's own template
+    is checked for the removed delivery setting first, before a stage name replaces its name."""
+    legacy_delivery_check(roles, wf.stages["finish"].role, in_roles=True)
+    lines = ['%s: "%s"' % (k, roles.value(k)) for k in roles.keys() if roles.value(k)]
+    for name, st in wf.stages.items():
+        t = dict(roles.section(st.role))
+        if st.worktree:
+            t["worktree"] = st.worktree
+        if st.name:
+            t["name"] = st.name
+        lines += [name + ":"] + ['  %s: "%s"' % kv for kv in t.items()]
+    if roles.section("design_review"):
+        lines += ["design_review:"] + ['  %s: "%s"' % kv for kv in roles.section("design_review").items()]
+    with open(path, "w", encoding="utf-8", errors="surrogateescape") as f:
+        f.write("\n".join(lines) + "\n")

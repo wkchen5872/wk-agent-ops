@@ -194,12 +194,12 @@ exec {git} "$@"
         self.assertEqual(self.listing(archive / "dd"), before)
 
     def test_cleanup_01(self):
-        """an unfinished loop is refused and the newest record named"""
+        """a coding-auto-flow loop whose finish is not done is refused and the newest record named"""
         cls = type(self)
         cls.main = self.project("p", "c1")
-        roles = self.main / ".agent-handoff/roles.yaml"
-        roles.write_text(read(roles).replace("  worktree: shared\n", "  worktree: new\n"))
-        self.box.start_in(self.main, "add-export", stderr=subprocess.STDOUT)
+        self.box.stage_set(self.main, "review", "worktree", "new")
+        self.box.stage_set(self.main, "finish", "worktree", "new")
+        self.box.start_in(self.main, "add-export", "--workflow", "coding-auto-flow", stderr=subprocess.STDOUT)
         cls.impl = self.worktree(self.main)
         cls.review = Path(f"{self.impl}-review")
         cls.finish = Path(f"{self.impl}-finish")
@@ -299,6 +299,54 @@ exec {git} "$@"
         self.assertTrue((path / ".git").is_dir(), out.stdout)
         self.assertEqual(self.sessions(), ["rev-2", "sess-1"], out.stdout)
         self.assertTrue((path / ARCHIVE / path.name / "03-finish.yaml").is_file(), out.stdout)
+
+    def test_cleanup_review_flow_pass(self):
+        """a coding-review-flow loop is cleaned up at its passing review, keeping the branch"""
+        path = self.project("review-flow", "c2r")
+        self.box.start_in(path, "add-export", stderr=subprocess.STDOUT)
+        wt = self.worktree(path)
+        self.box.commit_in(wt, "impl")
+        self.box.hw(wt, *IMPLEMENT)
+        (wt / ".agent-handoff/r.md").write_text("r\n")
+        self.box.hw(wt, *REVIEW, "--report", ".agent-handoff/r.md")
+        out = self.clean(path, "--yes")
+        self.assertEqual(out.returncode, 0, out.stdout)
+        self.assertFalse(wt.is_dir(), out.stdout)
+        self.assertTrue((path / ARCHIVE / wt.name / "02-review.yaml").is_file(), out.stdout)
+        self.branch(path)
+
+    def test_cleanup_open_manual_finish_refused(self):
+        """a coding-review-flow loop whose manual finish is open without a record is not cleaned up
+        (codex-add-handoff-workflows-r01/F-01)"""
+        path = self.project("open-finish", "c2f")
+        self.box.start_in(path, "add-export", stderr=subprocess.STDOUT)
+        wt = self.worktree(path)
+        self.box.commit_in(wt, "impl")
+        self.box.hw(wt, *IMPLEMENT)
+        (wt / ".agent-handoff/r.md").write_text("r\n")
+        self.box.hw(wt, *REVIEW, "--report", ".agent-handoff/r.md")
+        finish = self.box.finish_in(wt, "add-export", stderr=subprocess.STDOUT)
+        self.assertEqual(finish.returncode, 0, finish.stdout)
+        out = self.clean(path, "--yes")
+        self.assertNotEqual(out.returncode, 0, out.stdout)
+        self.assertIn("finish session", out.stdout)
+        self.assertIn("--abandon", out.stdout)
+        self.assertTrue(wt.is_dir(), out.stdout)
+        self.assertEqual(self.box.deleted(), "", out.stdout)
+
+    def test_cleanup_auto_flow_pass_refused(self):
+        """a coding-auto-flow loop at its passing review is not finished"""
+        path = self.project("auto-flow", "c2a")
+        self.box.start_in(path, "add-export", "--workflow", "coding-auto-flow", stderr=subprocess.STDOUT)
+        wt = self.worktree(path)
+        self.box.commit_in(wt, "impl")
+        self.box.hw(wt, *IMPLEMENT)
+        (wt / ".agent-handoff/r.md").write_text("r\n")
+        self.box.hw(wt, *REVIEW, "--report", ".agent-handoff/r.md")
+        out = self.clean(path, "--yes")
+        self.assertNotEqual(out.returncode, 0, out.stdout)
+        self.assertIn("02-review.yaml", out.stdout)
+        self.assertTrue(wt.is_dir(), out.stdout)
 
     def test_cleanup_11(self):
         """a Work Item in the kept main worktree stays in place"""

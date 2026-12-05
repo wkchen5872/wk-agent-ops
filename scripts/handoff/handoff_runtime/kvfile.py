@@ -47,7 +47,8 @@ class KV:
 
     def get(self, path: str) -> Optional[str]:
         if "." in path:
-            sec, key = path.split(".", 1)
+            # A key holds no dot; a section name may (a custom role such as codex.impl).
+            sec, key = path.rsplit(".", 1)
             v = self._nested.get((sec, key)) if sec else self._top.get(key)
         else:
             v = self._top.get(path)
@@ -58,6 +59,10 @@ class KV:
     def value(self, path: str) -> str:
         """The value, with an absent key read as "" (like "$(kv_get ...)")."""
         return self.get(path) or ""
+
+    def keys(self) -> List[str]:
+        """The top-level keys in file order, section names included."""
+        return list(self._top)
 
     def section(self, name: str) -> Dict[str, str]:
         """Every key under the section, each read as get("<name>.<key>") reads it."""
@@ -79,7 +84,7 @@ def write_key(path: str, key_path: str, value: str) -> None:
     """
     sec, key = ("", key_path)
     if "." in key_path:
-        sec, key = key_path.split(".", 1)
+        sec, key = key_path.rsplit(".", 1)
     emit = (key + ": " + value) if sec == "" else ("  " + key + ": " + value)
     try:
         with open(path, encoding="utf-8", errors="surrogateescape") as f:

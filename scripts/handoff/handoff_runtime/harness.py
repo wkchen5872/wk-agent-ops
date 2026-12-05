@@ -318,7 +318,8 @@ def shared_worktree_error(kv: KV, suffix: str) -> Optional[str]:
     if len(shared) < 2:
         return None
     return ("Pi roles %s would share the implementer worktree; a worktree holds one Pi role, so set worktree: new for "
-            "the Pi review or finish role" % " and ".join(shared))
+            "the Pi review or finish stage (in .agent-handoff/workflows.yaml, or with handoff-role --worktree new)"
+            % " and ".join(shared))
 
 
 def record_section(loop_path: str, rec_path: str) -> str:

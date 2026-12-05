@@ -4,21 +4,56 @@ from __future__ import annotations
 import os
 import re
 import sys
+import tempfile
 from typing import List
 
 from agent_runtime import git
 
-from .. import HandoffError, change_from_arg, checks, kvfile, worktree
+from .. import HandoffError, change_from_arg, checks, kvfile, workflows, worktree
+from ..model import check_line, moved_settings_check
 
 HELP = """Check that this machine can run an agent handoff loop, before any session opens.
 Usage: handoff-doctor [branch]
   branch:       feature/<change-id>, or the change id alone; no other branch prefix
-  no change id: check the three roles of <main worktree>/.agent-handoff/roles.yaml, and design_review when it is there
+  no change id: check <main worktree>/.agent-handoff/workflows.yaml (or the built-in workflows), the roles.yaml
+                sections the default workflow's stages name, and design_review when it is there
   change id:    check the roles recorded in that loop's loop.yaml (a design loop: its review role only)
 Prints one line per check: <ok|warn|fail> <base|host|harness|role|notify> <message>.
 Exits non-zero when any check fails. Changes no file and touches no session.
 handoff-start, handoff-role and handoff-finish run the same checks and refuse on a failure.
 """
+
+
+def _check_repo(main_wt: str) -> int:
+    roles = main_wt + "/.agent-handoff/roles.yaml"
+    has = os.path.isfile(roles)
+    try:
+        if has:
+            moved_settings_check(kvfile.load(roles))
+    except HandoffError as e:
+        print("\n".join(checks.check_base(roles) + [check_line("fail", "role", str(e))]))
+        return 1
+    try:
+        wf = workflows.select(main_wt, "", kvfile.load(roles) if has else None)
+    except HandoffError as e:
+        print("\n".join(checks.check_base(roles) + [check_line("fail", "base", str(e))]))
+        return 1
+    secs = ["implement", "review", "finish"]
+    if not has:
+        return checks.preflight(roles, secs)
+    if kvfile.load(roles).section("design_review"):
+        secs.append("design_review")
+    fd, scratch = tempfile.mkstemp()
+    os.close(fd)
+    try:
+        try:
+            workflows.stage_roles(kvfile.load(roles), wf, scratch)
+        except HandoffError as e:
+            print("\n".join(checks.check_base(roles) + [check_line("fail", "role", "finish: %s" % e)]))
+            return 1
+        return checks.preflight(scratch, secs, roles)
+    finally:
+        os.remove(scratch)
 
 
 def main(args: List[str]) -> int:
@@ -31,9 +66,7 @@ def main(args: List[str]) -> int:
         main_wt = git.main_worktree()
         if main_wt is None:
             raise HandoffError("not inside a Git repository")
-        roles = main_wt + "/.agent-handoff/roles.yaml"
-        design = os.path.isfile(roles) and bool(kvfile.load(roles).section("design_review"))
-        return checks.preflight(roles, ["implement", "review", "finish"] + (["design_review"] if design else []))
+        return _check_repo(main_wt)
     change = change_from_arg(args[0])
     if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", change):
         raise HandoffError("change must be a kebab-case id")

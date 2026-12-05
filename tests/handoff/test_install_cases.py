@@ -296,10 +296,10 @@ fi"""
                 self.assertTrue(installed.is_file() and not grep(read(installed), "author_file"), out.stdout)
 
     def test_install_33(self):
-        """example templates default to shared worktrees, ask and 3 rounds"""
+        """example templates set none of the settings that moved to workflows.yaml"""
         self.assertTrue(EXAMPLE.is_file())
         keys = ("review.worktree", "finish.worktree", "finish.trigger", "max_rounds")
-        self.assertEqual([self.shell_get(key).stdout for key in keys], ["shared", "shared", "ask", "3"])
+        self.assertEqual([self.shell_get(key).stdout for key in keys], ["", "", "", ""])
 
     def test_install_34(self):
         """every role template sets harness, model, effort, name and prompt"""
