@@ -10,7 +10,8 @@
 
 ## 3. Message the starter
 
-- [ ] 3.1 Section tests first: blocked record, round limit, and undelivered handoff message the starter once when the stage has `blocked: starter`; completion (review pass to end, finish/done) messages it once when the workflow has `end: starter`, whatever the stages say; the user is notified in every case; a delivered handoff, `blocked: user`, and `end: user` send nothing; a busy or closed starter is logged, the user is notified, the record is routed once; a `loop.yaml` without the new keys behaves as before
+- [ ] 3.0 Host tests first, through each adapter's fake CLI: `report` delivers to an idle agent session and sends nothing to a busy (Herdr app, herdr), closed, or other-program session; then add `report` to `hosts/xirp.py`, `hosts/herdr.py`, `hosts/herdr_app.py` (design D1), leaving `message` and `Role` unchanged
+- [ ] 3.1 Section tests first: blocked record, round limit, and undelivered handoff message the starter once when the stage has `blocked: starter`; completion (review pass to end, finish/done) messages it once when the workflow has `end: starter`, whatever the stages say; the user is notified in every case; a delivered handoff, `blocked: user`, and `end: user` send nothing; a busy or closed starter is logged, the user is notified, the record is routed once; with `blocked` and `end` set to opposite values, a pass or finish/done stopped by a dirty worktree, a HEAD mismatch, or a Pi mismatch follows `blocked`; one record going retry→retry, retry→stop, or retry→delivered messages the starter at most once (`.starter`); the message carries round, commit, and the report path when present; a `loop.yaml` without the new keys behaves as before
 - [ ] 3.2 Send the message in `route_dir()` at the user's notice (design D3), with the routing log line; failures never change the outcome
 
 ## 4. Docs

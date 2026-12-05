@@ -22,10 +22,10 @@ Out of scope (later changes): opening an orchestrator session, any target other 
 ### Modified Capabilities
 
 - `agent-handoff-workflows`: stages accept `blocked`; a workflow accepts `end`; built-in workflows set it; `handoff-start` records the starter.
-- `agent-handoff-routing`: routing messages the starter when a stage says so.
+- `agent-handoff-routing`: routing messages the starter when a stage or the workflow says so; four existing requirements are reworded so "no role is messaged" no longer forbids the starter report.
 
 ## Impact
 
-- `scripts/handoff/handoff_runtime/`: `workflows.py` (key, built-ins), `model.py` (`Stage.blocked`, starter in `Loop`), `commands/start.py` (record starter, write `stage_<s>.blocked` and the workflow's `end`), `commands/route.py` (send the starter message).
+- `scripts/handoff/handoff_runtime/`: `workflows.py` (key, built-ins), `model.py` (`Stage.blocked`, starter in `Loop`), `commands/start.py` (record starter, write `stage_<s>.blocked` and the workflow's `end`), `commands/route.py` (send the starter message), `hosts/*.py` (a `report` function for a session that is not a role).
 - `template/common/skills/agent-handoff/workflows.example.yaml`, `docs/agent-handoff/`, `scripts/handoff/README.md`.
 - A project `workflows.yaml` without `blocked` and `end` keeps today's behavior. No migration.
