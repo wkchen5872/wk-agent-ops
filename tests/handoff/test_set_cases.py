@@ -576,6 +576,14 @@ class HappReplaceCases(unittest.TestCase):
                 self.refused("review", "could not say what terminal t2 runs")
                 (self.box.hc() / switch).unlink()
 
+    def test_terminal_state_unreadable(self):
+        """hc get exits 0 but its answer gives no terminal state: nothing is closed (codex-herdr-app-role-replace-r03)"""
+        for answer in ('{"state":"live","foreground":', '{"turn":3}'):
+            with self.subTest(answer=answer):
+                (self.box.hc() / "get-answer").write_text(answer, encoding="utf-8")
+                self.refused("review", "could not say what terminal t2 runs")
+                (self.box.hc() / "get-answer").unlink()
+
     def test_app_not_open(self):
         """with the Herdr app closed nothing is closed and the message says the app is not open"""
         (self.box.ha() / "app-closed").touch()

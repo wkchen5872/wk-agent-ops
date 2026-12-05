@@ -427,6 +427,8 @@ def close_role(loop_dir: str, role: str, session: str, harness: str) -> Optional
         kind = raw_field(r.stdout, "error", "kind")
         if kind != "not_found":
             return "herdr-core could not say what terminal %s runs (%s)" % (session, kind or "no answer")
+    elif _field(_last(r.stdout), "state") not in ("live", "finished"):
+        return "herdr-core could not say what terminal %s runs (no terminal state in its answer)" % session
     else:
         have = next((h for h in HARNESSES if _runs(r.stdout, h)), None)
         if have and have != harness:
