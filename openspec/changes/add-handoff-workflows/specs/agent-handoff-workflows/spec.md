@@ -37,11 +37,7 @@ A workflows file SHALL hold a top-level `default` naming one of its workflows, a
 - **THEN** the reviewer session of a loop started from that workflow is opened with that name instead of the role's own
 
 ### Requirement: Only the implement, review, and finish shapes are supported
-A workflow SHALL be accepted only when `start` is `implement` and its stages are exactly `implement`, `review`, and `finish`, each with only these keys. Anything else SHALL be refused before any session opens, naming the workflow, the stage, and the key. `max_round` SHALL be an integer of 1 or more.
-
-- `implement`: `role`, `name`, `next: review`, required `max_round`.
-- `review`: `role`, `name`, `worktree`, `failure: implement`, `next: finish` or `end`, optional `max_round`.
-- `finish`: `role`, `name`, `worktree`, `next: end`.
+A workflow SHALL be accepted only when `start` is `implement` and its stages are exactly `implement`, `review`, and `finish`. Anything else SHALL be refused before any session opens, naming the workflow and the stage.
 
 #### Scenario: Unknown stage
 - **WHEN** a workflow defines a stage named `deploy`
@@ -50,6 +46,9 @@ A workflow SHALL be accepted only when `start` is `implement` and its stages are
 #### Scenario: Missing finish stage
 - **WHEN** a workflow defines only `implement` and `review`
 - **THEN** `handoff-start` exits non-zero naming the missing `finish` stage and opens nothing
+
+### Requirement: Each stage accepts a fixed set of keys
+The `implement` stage SHALL accept `role`, `name`, `next: review`, and a required `max_round`. The `review` stage SHALL accept `role`, `name`, `worktree`, `failure: implement`, `next` as `finish` or `end`, and an optional `max_round`. The `finish` stage SHALL accept `role`, `name`, `worktree`, and `next: end`. `max_round` SHALL be an integer of 1 or more. Any other key or value SHALL be refused before any session opens, naming the workflow, the stage, and the key.
 
 #### Scenario: Unknown key
 - **WHEN** a stage sets `blocked: starter`
