@@ -70,6 +70,8 @@ class RetoolTest(unittest.TestCase):
             ("a tool switch keeps /tmp and /workspace and switches only the embedded commit skill",
              ("claude", "codex", "prompt", "/openspec-apply-change {change}。請先讀 /tmp 的報告與 /workspace，再用 /git-commit-writer 提交。"),
              "$openspec-apply-change {change}。請先讀 /tmp 的報告與 /workspace，再用 $git-commit-writer 提交。"),
+            ("a tool switch keeps a leading absolute path", ("codex", "pi", "prompt", "/tmp/r.md then $git-commit-writer"),
+             "/tmp/r.md then /skill:git-commit-writer"),
             ("a tool switch keeps $branch and switches only the embedded commit skill",
              ("codex", "claude", "prompt", "$change-impl-review {change}：比對 $branch 與 $HOME 後，用 $git-commit-writer 提交。"),
              "/change-impl-review {change}：比對 $branch 與 $HOME 後，用 /git-commit-writer 提交。"),
@@ -93,6 +95,9 @@ class ComposeTest(unittest.TestCase):
             ("a stage prompt already in the tool's syntax is kept", ("review", "$r {change}", "codex", ""), "$r {change}", ""),
             ("a stage prompt switches to Pi", ("implement", "$a {change} 用 $git-commit-writer", "pi", ""),
              "/skill:a {change} 用 /skill:git-commit-writer", ""),
+            ("a stage prompt starting with an absolute path is kept", ("review", "/tmp/review.md is the report for {change}",
+                                                                      "codex", "x"),
+             "/tmp/review.md is the report for {change} x", ""),
             ("a stage prompt without a skill call is kept", ("review", "please review {change}", "codex", "x"),
              "please review {change} x", ""),
         ):

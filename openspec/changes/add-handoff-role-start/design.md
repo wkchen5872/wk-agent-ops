@@ -81,6 +81,8 @@ The example `engineer` and `reviewer` get one short `instructions` line: design 
 - Placeholders written in `instructions` are filled in a loop but sent as written with `--role` → the example uses none; documented, not checked.
 - A custom `design_review.prompt` that changed the task itself (report location, record to write) can no longer be expressed → stated in the docs and the refusal; those parts must match the runtime anyway.
 - A role started alone on a host that cannot take the prompt (dialog open, wrong foreground) fails the way `agent-start` fails → the user reruns; nothing is recorded.
+- A prompt's leading word is switched to the role's tool only when, after the prefix, it is a plain skill name (lowercase letters, digits, hyphens; no `/` or `.`) → `/tmp/r.md …` stays as written, but a one-segment word such as `/tmp` is still read as a skill call; rare, not checked further.
+- `--prompt` takes the next argument as the task text as written; only a missing or blank value is refused, before any Git or session action → `--prompt -h` or `--prompt --design` sends that string as the task. Accepted by design for common paths (orchestrator decision, review round 3); no option guessing.
 - `--role closer` has no review-passed, `HEAD`, or clean-worktree checks → `handoff-finish` remains the checked way to finish a loop; documented.
 
 ## Migration Plan

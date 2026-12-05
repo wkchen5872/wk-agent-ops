@@ -130,11 +130,17 @@ class RoleStartCases(unittest.TestCase):
                 self.refused(self.start("fix-typo", "--role", "reviewer", *opt), "--role", opt[0])
 
     def test_prompt_without_value(self):
-        """--prompt with no value, an empty one, or a loop option after it is refused before any worktree or session"""
-        for args in (("--prompt",), ("--prompt", ""), ("--prompt", "--design")):
+        """--prompt with no value, or one that is empty or blank, is refused before any worktree or session"""
+        for args in (("--prompt",), ("--prompt", ""), ("--prompt", "   ")):
             with self.subTest(args):
                 self.refused(self.start("fix/new-one", "--role", "reviewer", *args), "--prompt needs")
                 self.assertEqual(self.box.git(self.repo, "branch", "--list", "fix/new-one"), "")
+
+    def test_prompt_starting_with_an_option_name(self):
+        """the value after --prompt is always the task text, even when it starts with an option name"""
+        code, out = self.start("--role", "reviewer", "--prompt", "--worktree 的行為請檢查")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.opened()[2], "Review only; do not edit. --worktree 的行為請檢查")
 
     def test_prompt_without_role(self):
         """--prompt without --role is refused and starts no loop"""

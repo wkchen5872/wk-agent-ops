@@ -71,12 +71,13 @@ def _skill(harness: str, skill: str) -> Optional[str]:
 
 def retool(old: str, new: str, kind: str, text: str) -> str:
     """A session name that starts with "<old> - ", and the skill calls in a prompt, follow the new harness: the call
-    the prompt starts with, and every later space-separated word that is exactly a call to one of EMBEDDED_SKILLS."""
+    the prompt starts with (its first word after the prefix is only lowercase letters, digits and hyphens), and every later space-separated word that is exactly a call to one of EMBEDDED_SKILLS."""
     if kind == "name":
         return new + " - " + text[len(old) + 3:] if text.startswith(old + " - ") else text
     best = skill_prefix(text)
     skill = text[len(best):] if best else ""
-    if re.match(r"[a-z0-9]", skill):
+    # Only a plain skill name counts as a call: a leading word such as /tmp/r.md stays as written.
+    if re.fullmatch(r"[a-z0-9-]+", skill.split(" ", 1)[0]):
         text = _skill(new, skill) or text
     first, *rest = text.split(" ")
     words = [first]

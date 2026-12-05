@@ -312,7 +312,8 @@ def main(args: List[str]) -> int:
             i += 1
             continue
         if a in ("--role", "--prompt"):
-            if i + 1 >= len(args) or not v or v.startswith("--"):
+            # The next argument is the value as written, whatever it starts with (add-handoff-role-start Risks).
+            if i + 1 >= len(args) or not v.strip():
                 raise HandoffError("%s needs a value" % a + (" (a role name)" if a == "--role" else " (the task text)"))
             if a == "--role":
                 role = v

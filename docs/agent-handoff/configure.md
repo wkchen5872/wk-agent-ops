@@ -63,7 +63,7 @@ handoff-start [<branch>] --role <role> [--prompt <text>]
 
 - 有 `<branch>` 時在該分支的 worktree 工作。分支名稱照 `agent-start` 解析，可以是任何分支（例如 `fix/typo` 或可唯一對應到 `fix/typo` 的 `typo`），不存在且名稱含 `/` 時會建立。沒有 `<branch>` 時在目前目錄工作。
 - 不需要 OpenSpec change，不寫 `loop.yaml` 或交件單，不登記 starter，Agent 停下時也不派送，因此沒有要清理的東西。
-- `instructions` 與 `--prompt` 都沒有時拒絕；`--prompt` 缺值、為空或後面接著另一個選項時也拒絕；`instructions` 中的佔位符不會被填入，照原樣送出。
+- `instructions` 與 `--prompt` 都沒有時拒絕；`--prompt` 一律把下一個參數原樣當成任務文字，只有缺值或去掉空白後為空時拒絕（`--prompt -h` 會把 `-h` 當任務送出，這是刻意的取捨）；`instructions` 中的佔位符不會被填入，照原樣送出。
 - 設定 `profile` 的角色會被拒絕（單獨開啟不支援 profile）。Pi 角色會先檢查 provider、model 與 `billing` 是否符合實際憑證，不符或無法檢查時拒絕。所有拒絕都發生在建立 worktree 或 Session 之前。
 - 不能與 `--workflow`、`--design`、`--impl`、`--review`、`--worktree`、`--reviewer-session` 合用；`--prompt` 只能搭配 `--role`。
 - `--role closer` 不做審查通過、`HEAD` 或乾淨工作區的檢查；要依檢查收尾迴圈，仍用 `handoff-finish`。
@@ -91,7 +91,7 @@ handoff-start [<branch>] --role <role> [--prompt <text>]
 `{change}`、`{head}`、`{round}`、`{report}`、`{handoff_write}`、`{author}`
 
 - **`{author}`**：告知角色啟動時的工具與範本模型，並提醒其報告與回覆須依對應 skill 的規範附上署名 trailer（Agents 無法在沙盒內反查 Xirp，因此由範本提供啟動資訊；若角色中途切換過模型，以當下已知模型為準）。
-- **各工具呼叫 skill 的語法**：Claude Code 與 Antigravity 為 `/<skill>`、Codex 為 `$<skill>`、Pi 為 `/skill:<name>`。內建任務與階段自訂的 `prompt` 都會把開頭的 skill 呼叫（與其中的 `git-commit-writer` 呼叫）換成角色工具的語法，其餘文字與佔位符照原樣保留。
+- **各工具呼叫 skill 的語法**：Claude Code 與 Antigravity 為 `/<skill>`、Codex 為 `$<skill>`、Pi 為 `/skill:<name>`。內建任務與階段自訂的 `prompt` 都會把開頭的 skill 呼叫（與其中的 `git-commit-writer` 呼叫）換成角色工具的語法，其餘文字與佔位符照原樣保留。只有開頭第一個詞去掉前綴後是純 skill 名稱（只含小寫字母、數字、連字號）才算 skill 呼叫，例如 `/tmp/r.md` 開頭的文字不會被改寫。
 - **預設 Session 名稱**：`<tool> - <impl|review|finish> - <change-id>`。
 - **實作任務與 `git-commit-writer`**：內建的實作任務會透過 `git-commit-writer` 提交每輪成果並傳入 `subject`（首輪 `feat({change}): <摘要>`，修正輪 `fix({change}): address <review-id>`）。當 `handoff-start --impl` 切換實作工具時，開頭的 skill 呼叫與後續的 `git-commit-writer` 呼叫都會自動轉換語法（如 `/git-commit-writer` 轉為 `$git-commit-writer`），其餘路徑如 `/tmp` 或 `$branch` 保持不變。
 
