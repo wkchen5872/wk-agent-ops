@@ -64,7 +64,7 @@ Checks that cannot be confirmed from outside a tool SHALL NOT fail. Doctor SHALL
 - **THEN** the role line is `ok` and says the model is not verified
 
 ### Requirement: Loop commands refuse on a failed check
-`handoff-start`, `handoff-role`, and `handoff-finish` SHALL run the same checks as `handoff-doctor` for the roles they act on before opening a session or writing `loop.yaml`. When any check fails they SHALL print the failing lines, exit non-zero, and change nothing. Warnings SHALL be printed without stopping.
+`handoff-start`, `handoff-set`, and `handoff-finish` SHALL run the same checks as `handoff-doctor` for the roles they act on before opening a session or writing `loop.yaml`. When any check fails they SHALL print the failing lines, exit non-zero, and change nothing. Warnings SHALL be printed without stopping.
 
 #### Scenario: Start with a failed check
 - **WHEN** `handoff-start add-export` runs and the reviewer's harness is not installed

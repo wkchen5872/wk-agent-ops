@@ -29,7 +29,7 @@ When launching an Antigravity role, the harness SHALL provide the role worktree'
 - **THEN** the role starts without a workspace trust prompt for that worktree, and the persistent trust list keeps its original values
 
 ### Requirement: An Antigravity role runs only on a herdr host
-An Antigravity role SHALL open only on the `herdr` or `herdr-app` host. When the role's effective host is `xirp`, including the default when no host is set, the template check SHALL fail with a message naming the role and the hosts it can use, and `handoff-start`, `handoff-role`, and `handoff-finish` SHALL open no session.
+An Antigravity role SHALL open only on the `herdr` or `herdr-app` host. When the role's effective host is `xirp`, including the default when no host is set, the template check SHALL fail with a message naming the role and the hosts it can use, and `handoff-start`, `handoff-set`, and `handoff-finish` SHALL open no session.
 
 #### Scenario: No host set
 - **WHEN** `roles.yaml` sets no `host` and the implement template sets `harness: agy`

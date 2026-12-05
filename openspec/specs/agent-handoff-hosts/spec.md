@@ -26,7 +26,7 @@ Define where the sessions of an agent handoff loop live — the session host —
 - **THEN** every role in `loop.yaml` records `host: herdr-app`, and no herdr terminal UI command is used
 
 ### Requirement: A configured host that is unavailable stops the loop
-When a role's host cannot be used — its command is missing, for herdr the selected session's server is not running, or for herdr-app herdr-core or the Herdr app window is not running — the loop SHALL NOT fall back to another host. `handoff-start`, `handoff-role`, and `handoff-finish` SHALL refuse and name what is missing.
+When a role's host cannot be used — its command is missing, for herdr the selected session's server is not running, or for herdr-app herdr-core or the Herdr app window is not running — the loop SHALL NOT fall back to another host. `handoff-start`, `handoff-set`, and `handoff-finish` SHALL refuse and name what is missing.
 
 #### Scenario: herdr server is not running
 - **WHEN** the implement role uses `host: herdr` and the selected herdr session has no running server
