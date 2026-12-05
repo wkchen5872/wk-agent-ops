@@ -30,7 +30,7 @@ The hook SHALL route an `implement`/`done` record to the reviewer, a `review`/`d
 - **THEN** the user is notified and no session is started or messaged
 
 ### Requirement: The round limit stops automatic repair
-Before handing a record to a stage whose `max_round` is recorded in the loop, the hook SHALL compare it with the round that stage would run: the record's round plus one for `implement`, the record's round for `review`. When that round exceeds `max_round`, the hook SHALL notify the user instead of handing over. A stage without `max_round` has no limit of its own.
+Before handing a record to the `implement` or `review` stage, the hook SHALL compare that stage's `max_round` recorded in the loop with the round the stage would run: the record's round plus one for `implement`, the record's round for `review`. When that round exceeds `max_round`, the hook SHALL notify the user instead of handing over. A review stage without `max_round` has no limit of its own. The finish stage has no round limit.
 
 #### Scenario: Fourth repair round is not started automatically
 - **WHEN** the third review in a loop whose implement stage has `max_round: 3` returns `changes-required`
@@ -45,7 +45,7 @@ Before handing a record to a stage whose `max_round` is recorded in the loop, th
 - **THEN** the user is notified that the review round limit was reached and the reviewer receives no message
 
 ### Requirement: Finish follows the configured trigger
-On a `review`/`pass` record, the hook SHALL start the finish session from the finish template when the loop's review stage has `next: finish`, and SHALL only notify the user that the review passed and the loop is complete when it has `next: end`. The notice for `next: end` SHALL give the `handoff-finish` command when the loop has a finish stage, and the `handoff-cleanup` command. This applies to an implementation loop; a design loop (`phase: design`) has no finish stage.
+On a `review`/`pass` record, the hook SHALL start the finish session from the finish template when the loop's review stage has `next: finish`, and SHALL only notify the user that the review passed and the loop is complete when it has `next: end`. The notice for `next: end` SHALL give the `handoff-finish` and `handoff-cleanup` commands. This applies to an implementation loop; a design loop (`phase: design`) has no finish stage.
 
 #### Scenario: Default waits for the user
 - **WHEN** a review passes in a `coding-review-flow` loop

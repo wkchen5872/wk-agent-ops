@@ -22,7 +22,7 @@ Workflows SHALL be read from `.agent-handoff/workflows.yaml` in the repository's
 - **THEN** it reads `workflows.yaml` from the main worktree
 
 ### Requirement: A workflow names its start and its stages
-A workflows file SHALL hold a top-level `default` naming one of its workflows, and one section per workflow. Each workflow SHALL set `start` and one section per stage. A stage SHALL set `role` (a section of `roles.yaml`) and MAY set `next`, `failure`, `max_round`, `worktree`, and `name`. `next` and `failure` SHALL name a stage of the same workflow, and `next` MAY be `end`.
+A workflows file SHALL hold a top-level `default` naming one of its workflows, and one section per workflow. Each workflow SHALL set `start` and one section per stage. A stage SHALL set `role` (a section of `roles.yaml`) and MAY set `name`; the other keys a stage accepts are listed per stage in "Only the implement, review, and finish shapes are supported".
 
 #### Scenario: Stage names a role that does not exist
 - **WHEN** a stage sets `role: engineer` and `roles.yaml` has no `engineer` section
@@ -37,23 +37,35 @@ A workflows file SHALL hold a top-level `default` naming one of its workflows, a
 - **THEN** the reviewer session of a loop started from that workflow is opened with that name instead of the role's own
 
 ### Requirement: Only the implement, review, and finish shapes are supported
-A workflow SHALL be accepted only when `start` is `implement`; its stages are `implement` and `review`, optionally with `finish`; `implement.next` is `review`; `review.failure` is `implement`; `review.next` is `finish` or `end`; `finish.next`, when set, is `end`; and `implement.max_round` is a positive integer. Any other stage, key, or value SHALL be refused before any session opens, naming the workflow, the stage, and the key.
+A workflow SHALL be accepted only when `start` is `implement` and its stages are exactly `implement`, `review`, and `finish`, each with only these keys. Anything else SHALL be refused before any session opens, naming the workflow, the stage, and the key. `max_round` SHALL be an integer of 1 or more.
+
+- `implement`: `role`, `name`, `next: review`, required `max_round`.
+- `review`: `role`, `name`, `worktree`, `failure: implement`, `next: finish` or `end`, optional `max_round`.
+- `finish`: `role`, `name`, `worktree`, `next: end`.
 
 #### Scenario: Unknown stage
 - **WHEN** a workflow defines a stage named `deploy`
 - **THEN** `handoff-start --workflow` for it exits non-zero, says only `implement`, `review`, and `finish` are supported, and opens nothing
 
-#### Scenario: Review passes to a missing finish stage
-- **WHEN** `review.next` is `finish` and the workflow has no `finish` stage
-- **THEN** `handoff-start` exits non-zero naming the missing stage and opens nothing
+#### Scenario: Missing finish stage
+- **WHEN** a workflow defines only `implement` and `review`
+- **THEN** `handoff-start` exits non-zero naming the missing `finish` stage and opens nothing
 
 #### Scenario: Unknown key
 - **WHEN** a stage sets `blocked: starter`
 - **THEN** `handoff-start` exits non-zero, names the stage and the key `blocked`, and opens nothing
 
-#### Scenario: Round limit is not a positive integer
-- **WHEN** `implement.max_round` is `ten`
+#### Scenario: Key not accepted on that stage
+- **WHEN** the finish stage sets `max_round: 1`, or the implement stage sets `failure: review`
+- **THEN** `handoff-start` exits non-zero naming the stage and the key and opens nothing
+
+#### Scenario: Round limit is not an integer of 1 or more
+- **WHEN** `implement.max_round` is `ten`, or `review.max_round` is `0`
 - **THEN** `handoff-start` exits non-zero naming the stage and the value and opens nothing
+
+#### Scenario: Doctor gives the same verdict
+- **WHEN** `handoff-doctor` checks a workflows file that `handoff-start` would refuse
+- **THEN** it prints a `fail` line with the same message
 
 ### Requirement: Review and finish stages choose their worktree
 The `review` and `finish` stages SHALL accept `worktree` as `shared` (the implementer's worktree) or `new` (a separate worktree), defaulting to `shared`. Any other value, and `worktree` on the `implement` stage, SHALL be refused before any session opens.
@@ -82,7 +94,11 @@ The `review` and `finish` stages SHALL accept `worktree` as `shared` (the implem
 - **THEN** it exits non-zero, lists the defined workflows, and opens nothing
 
 ### Requirement: The built-in workflows keep the existing loop behavior
-`coding-review-flow` SHALL hand `implement` to `review`, a failed review back to `implement`, and a passing review to `end`, with a `finish` stage that nothing leads to. `coding-auto-flow` SHALL be the same except that a passing review goes to `finish` and `finish` goes to `end`. Both SHALL use the roles `implement`, `review`, and `finish`, the shared worktree for review and finish, and an implement round limit of 10.
+`coding-review-flow` SHALL hand `implement` to `review`, a failed review back to `implement`, and a passing review to `end`, with a `finish` stage that nothing leads to. `coding-auto-flow` SHALL be the same except that a passing review goes to `finish` and `finish` goes to `end`. Both SHALL use the roles `implement`, `review`, and `finish`, the shared worktree for review and finish, and an implement round limit of 3, the limit a loop had before when `roles.yaml` set none.
+
+#### Scenario: Default round limit is unchanged
+- **WHEN** a loop started from a built-in workflow reaches its third review and that review returns `changes-required`
+- **THEN** the user is notified that the round limit was reached, and the second such review still hands back to the implementer
 
 #### Scenario: Existing roles file works after removing the moved settings
 - **WHEN** a `roles.yaml` with `implement`, `review`, and `finish` sections and no moved settings is used without a `workflows.yaml`
@@ -99,16 +115,12 @@ A loop SHALL count as complete when its newest record is the outcome of a stage 
 - **WHEN** a `coding-auto-flow` loop's newest record is `review`/`done`/`pass`
 - **THEN** the loop is not complete
 
-### Requirement: handoff-finish needs a finish stage
-`handoff-finish` SHALL refuse a loop whose workflow has no `finish` stage, saying so and opening nothing. A `finish` stage that no `next` leads to SHALL be opened only by `handoff-finish`.
+### Requirement: A finish stage nothing leads to is opened by handoff-finish
+When `review.next` is `end`, the `finish` stage SHALL be opened only by `handoff-finish`, under the conditions `agent-crew-launcher` sets for it, and its `finish`/`done` record SHALL also leave the loop complete.
 
 #### Scenario: Manual finish in the review flow
 - **WHEN** a `coding-review-flow` loop has a current passing review and `handoff-finish add-export` runs
 - **THEN** the finish session opens from the role of the `finish` stage
-
-#### Scenario: Workflow without a finish stage
-- **WHEN** the loop's workflow defines only `implement` and `review` and `handoff-finish add-export` runs
-- **THEN** it exits non-zero, says the workflow has no finish stage, and opens nothing
 
 ### Requirement: Doctor checks the workflows file
 Without a change ID, `handoff-doctor` SHALL report a `fail` line when `workflows.yaml` exists and is not accepted, naming the same problem `handoff-start` would, and SHALL check the roles the default workflow's stages name. With a change ID it SHALL check the roles recorded in that loop.

@@ -36,15 +36,15 @@
 
 不採用的做法：每個 workflow 一個檔（使用者要的是一個檔放多個 workflow）；擴充 `kvfile` 成三層（`roles.yaml`、`loop.yaml`、交件單都用它，改動面太大）。
 
-### D2 沒有檔案時用隨 runtime 安裝的內建檔
+### D2 內建 workflow 寫在程式裡
 
-內建 workflow 放在 `handoff_runtime/workflows.default.yaml`，與 Skill 的 `workflows.example.yaml` 內容相同（測試比對兩份逐位元相同）。專案 installer 不建立 `.agent-handoff/workflows.yaml`。專案有檔案時整份取代內建，不合併。
+內建的兩個 workflow 是 `workflows.py` 裡的一個字串常數，內容與 Skill 的 `workflows.example.yaml` 相同（測試比對）。不新增資料檔：`scripts/handoff/install.sh` 只複製 `handoff_runtime` 底下的 `.py`，放成 YAML 檔就要另外改 installer 與安裝測試。專案 installer 不建立 `.agent-handoff/workflows.yaml`。專案有檔案時整份取代內建，不合併。
 
-內建的角色名稱沿用 `implement`、`review`、`finish`，現有的 `roles.yaml` 只要刪掉搬走的設定就能用。
+內建的角色名稱沿用 `implement`、`review`、`finish`，implement 的 `max_round` 是 3（現在 `roles.yaml` 沒寫 `max_rounds` 時的值，也是 `roles.example.yaml` 的值）。現有的 `roles.yaml` 只要刪掉搬走的設定就能用；原本把 `max_rounds` 改成別的值的專案，要在自己的 `workflows.yaml` 設定。
 
 ### D3 驗證只接受引擎跑得了的形狀
 
-`workflows.py` 的驗證規則就是 `specs/agent-handoff-workflows` 的「Only the implement, review, and finish shapes are supported」。不符合就丟 `HandoffError`，訊息寫明 workflow、階段、key 與允許的值。`handoff-start` 與 `handoff-doctor` 用同一個函式。
+`workflows.py` 的驗證規則就是 `specs/agent-handoff-workflows` 的「Only the implement, review, and finish shapes are supported」：三個階段都要有，每個階段只接受列出的 key 與值。finish 階段必須存在，所以 `loop.yaml` 一律有 finish 的 template，現有「啟動時記錄 finish 設定」的規格不用改。不符合就丟 `HandoffError`，訊息寫明 workflow、階段、key 與允許的值。`handoff-start` 與 `handoff-doctor` 用同一個函式。
 
 格式本身是通用的（階段、`next`、`failure`），之後放寬驗證就能支援更多形狀，不必改檔案格式。
 
@@ -56,7 +56,7 @@
 workflow: coding-review-flow
 stage_implement:
   next: review
-  max_round: 10
+  max_round: 3
 stage_review:
   next: end
   failure: implement
@@ -70,14 +70,14 @@ stage_finish:
 
 ### D5 舊的 `loop.yaml` 讀成等價的階段設定
 
-`loop.yaml` 沒有 `workflow` 時，`Loop.from_kv` 依舊 key 產生階段設定：`max_rounds`（缺少時 3）是 implement 的 `max_round`；`finish.trigger: auto` 是 review 的 `next: finish`，否則 `end`；並視為有 finish 階段。這是固定的對應，不是猜測，讓升級前啟動的迴圈可以走完。
+`loop.yaml` 沒有 `workflow` 時，`Loop.from_kv` 依舊 key 產生階段設定：`max_rounds`（缺少時 3）是 implement 的 `max_round`；`finish.trigger: auto` 是 review 的 `next: finish`，否則 `end`；這是固定的對應，不是猜測，讓升級前啟動的迴圈可以走完。
 
 設計審查迴圈（`phase: design`）的輪數上限固定為 3，寫在 `commands/design.py`，仍以 `max_rounds: 3` 存進它的 `loop.yaml`，所以走同一條讀取路徑。
 
 ### D6 `decide()` 的改動限於兩處
 
-- 審查通過：`review` 的 `next` 是 `finish` 時回 `OPEN_FINISH`；是 `end` 時回 `STOP`，action 用新的 `user:pass-end`，訊息說明迴圈完成並給 `handoff-finish`（有 finish 階段時）與 `handoff-cleanup` 指令。設計審查迴圈的分支不變。
-- 輪數上限：交給 implement 前比較「交件單 round + 1」與 implement 的 `max_round`；交給 review 前比較「交件單 round」與 review 的 `max_round`。超過就 `STOP`，action 沿用 `user:round-limit`。現有的非整數處理（`user:invalid-max-rounds`、`user:invalid-round`）保留。
+- 審查通過：`review` 的 `next` 是 `finish` 時回 `OPEN_FINISH`；是 `end` 時回 `STOP`，action 用新的 `user:pass-end`，訊息說明迴圈完成並給 `handoff-finish` 與 `handoff-cleanup` 指令。設計審查迴圈的分支不變。
+- 輪數上限：交給 implement 前比較「交件單 round + 1」與 implement 的 `max_round`；交給 review 前比較「交件單 round」與 review 的 `max_round`（沒寫就不比較）。finish 沒有輪數上限。超過就 `STOP`，action 沿用 `user:round-limit`。現有的非整數處理（`user:invalid-max-rounds`、`user:invalid-round`）保留。
 
 這個比較與現在的 `round >= max_rounds` 對 implement 是同一件事，所以內建 workflow 的行為不變。
 
@@ -105,13 +105,13 @@ stage_finish:
 - [使用者升級後 `handoff-start` 因 `roles.yaml` 舊設定被拒絕] → 訊息直接寫出要刪的 key 與新位置；README 有升級步驟。這是一次性的手動修改。
 - [開發這個 Change 的迴圈本身跑在已安裝的舊 runtime 上] → 實作期間不執行 `scripts/handoff/install.sh`，測試只用 repo 內的程式與假 CLI。合併後由使用者重新安裝。
 - [設計審查迴圈的輪數上限從 `roles.yaml` 的值變成固定 3] → 寫在規格與 README。要更多輪時手動改該迴圈的 `loop.yaml`，與現在調整上限的方式相同。
-- [`coding-review-flow` 的 finish 階段沒有任何 `next` 指向它] → 這是刻意的：它只由 `handoff-finish` 開啟。專案不需要手動收尾時可以從自己的 `workflows.yaml` 刪掉。
+- [`coding-review-flow` 的 finish 階段沒有任何 `next` 指向它] → 這是刻意的：它只由 `handoff-finish` 開啟。第一版三個階段都必須存在；「沒有 finish 的 workflow」等有實際需要再放寬。
 
 ## Migration Plan
 
 1. 合併後執行 `scripts/handoff/install.sh` 與 `scripts/skills/install.sh`。
 2. 每個 repo 的 `.agent-handoff/roles.yaml` 刪除頂層 `max_rounds`、`finish` 的 `trigger`、`review` 與 `finish` 的 `worktree`。
 3. 原本用 `trigger: auto` 或 `--finish auto` 的，改用 `--workflow coding-auto-flow`，或複製 `workflows.example.yaml` 後把 `default` 改成它。
-4. 原本用 `worktree: new` 或不同輪數上限的，複製 `workflows.example.yaml` 到 `.agent-handoff/workflows.yaml` 後修改。
+4. 原本用 `worktree: new`，或 `max_rounds` 不是 3 的，複製 `workflows.example.yaml` 到 `.agent-handoff/workflows.yaml` 後修改。
 
 升級前啟動的迴圈不需處理。要退回時重新安裝前一版 runtime，並還原 `roles.yaml` 的三個設定。

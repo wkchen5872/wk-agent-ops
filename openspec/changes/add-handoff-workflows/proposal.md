@@ -17,7 +17,7 @@
 - 路由依迴圈記錄的階段設定決定去向：審查通過時，`next: finish` 開啟收尾，`next: end` 通知使用者迴圈完成。
 - 輪數上限改為每個階段的 `max_round`：要交給某階段的輪次超過它的上限時，不交接並通知使用者。
 - `handoff-cleanup` 以「迴圈走到 `end`」判斷完成，不再限定 `finish`/`done`。
-- `handoff-finish` 在迴圈的 workflow 沒有 `finish` 階段時拒絕。
+- 內建 workflow 的 implement 輪數上限是 3，與現在 `roles.yaml` 沒有設定 `max_rounds` 時相同。
 - `handoff-doctor` 檢查 `workflows.yaml` 與預設 workflow 用到的角色。
 - 升級前已啟動的迴圈（舊格式 `loop.yaml`）照原設定走完。
 
@@ -31,7 +31,7 @@
 
 驗收條件：
 
-1. 不建立 `workflows.yaml`、只從 `roles.yaml` 刪除搬走的三個設定後，`handoff-start <branch>` 的迴圈行為與現在 `finish.trigger: ask` 相同。
+1. 不建立 `workflows.yaml`、只從 `roles.yaml` 刪除搬走的三個設定後，`handoff-start <branch>` 的迴圈行為與現在 `finish.trigger: ask`、`max_rounds` 未設定（3）時相同。原本把 `max_rounds` 設成其他值的專案，要在 `workflows.yaml` 設定才會相同。
 2. `--workflow coding-auto-flow` 的行為與現在 `finish.trigger: auto` 相同。
 3. 專案的 `workflows.yaml` 可以改 `default`、各階段的角色、`max_round` 與 worktree，並在新啟動的迴圈生效；進行中的迴圈不受影響。
 4. 不支援的 workflow 寫法在啟動前被拒絕，不開啟任何 Session。
