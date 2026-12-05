@@ -791,7 +791,19 @@ class DesignWorkflowCases(unittest.TestCase):
                          ("design", "arch-flow", "5"), result.stdout)
         self.assertEqual(loop.value("review_template.harness"), "claude", result.stdout)
         self.assert_patterns(loop.value("review_template.prompt"), "^/change-design-review", "Check the risks.$")
+        self.assertEqual(loop.value("review_template.name"), "arch - {change}", result.stdout)
         type(self).arch = directory
+
+    def test_project_flow_stage_name(self):
+        """review.name in a design workflow replaces the role's name in loop.yaml and in the opened session"""
+        directory = self.flow_project("wf-name", "w6")
+        flow = directory / ".agent-handoff/workflows.yaml"
+        flow.write_text(read(flow).replace("    role: architect\n", '    role: architect\n    name: "design - {change}"\n'),
+                        encoding="utf-8")
+        result = self.start(directory)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(kvfile.load(str(directory / LOOP)).value("review_template.name"), "design - {change}")
+        self.assertEqual(self.box.happ_opt(self.box.happ_do("space.new"), "tab"), "design - add-export", result.stdout)
 
     def test_project_flow_limit(self):
         """with max_round 5 the second changes-required review goes back to the author; blocked user and no end tell

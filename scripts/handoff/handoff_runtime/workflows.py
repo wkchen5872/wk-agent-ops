@@ -309,6 +309,8 @@ def stage_roles(roles: KV, wf: Workflow, path: str) -> None:
         t = _composed(roles, st.role, "design_review")
         if st.worktree:
             t["worktree"] = st.worktree
+        if st.name:
+            t["name"] = st.name
         lines += [st.role + ":"] + ['  %s: "%s"' % kv for kv in t.items()]
         with open(path, "w", encoding="utf-8", errors="surrogateescape") as f:
             f.write("\n".join(lines) + "\n")

@@ -10,7 +10,7 @@ from typing import List
 from agent_runtime import git
 
 from .. import HandoffError, change_from_arg, checks, kvfile, workflows, worktree
-from ..model import check_line, legacy_delivery_check, moved_settings_check
+from ..model import Loop, check_line, legacy_delivery_check, moved_settings_check
 
 HELP = """Check that this machine can run an agent handoff loop, before any session opens.
 Usage: handoff-doctor [branch]
@@ -81,6 +81,9 @@ def main(args: List[str]) -> int:
     d = worktree.find_loop_dir(change)
     if d is None:
         raise HandoffError("no loop for '%s' in this repository's worktrees" % change)
-    if kvfile.load(d + "/loop.yaml").value("phase") == "design":
+    kv = kvfile.load(d + "/loop.yaml")
+    if kv.value("phase") == "design":
         return checks.preflight(d + "/loop.yaml", ["review_template"])
-    return checks.preflight(d + "/loop.yaml", ["implement_template", "review_template", "finish_template"])
+    # A workflow without a finish stage records no finish template.
+    finish = ["finish_template"] if "finish" in Loop.from_kv(kv).stages else []
+    return checks.preflight(d + "/loop.yaml", ["implement_template", "review_template"] + finish)
