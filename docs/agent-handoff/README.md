@@ -80,9 +80,9 @@ bash scripts/handoff/install.sh
 
 升級後請開一個新的 Codex Session，從 `/hooks` 重新信任並啟用「Agent 交接派送」。既有 Pi Session 請執行 `/reload`，Antigravity 請開新 Session。
 
-### `handoff-set` 改名為 `handoff-set`
+### `handoff-role` 改名為 `handoff-set`
 
-`handoff-set` 已改名為 `handoff-set`，參數相同，沒有保留別名。在沒有進行中迴圈時重跑 `scripts/handoff/install.sh` 與 `scripts/skills/install.sh`，安裝器會安裝 `handoff-set` 並刪除 `~/.local/bin/handoff-set`。腳本或習慣中的 `handoff-set` 請改成 `handoff-set`。要回退時，重裝前一版的 runtime。
+`handoff-role` 已改名為 `handoff-set`，參數相同，沒有保留別名。在沒有進行中迴圈時重跑 `scripts/handoff/install.sh` 與 `scripts/skills/install.sh`，安裝器會安裝 `handoff-set` 並刪除 `~/.local/bin/handoff-role`。腳本或習慣中的 `handoff-role` 請改成 `handoff-set`。要回退時，重裝前一版的 runtime。
 
 **回退到 Bash 入口**
 
