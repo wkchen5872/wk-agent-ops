@@ -32,13 +32,20 @@ Alternative considered: `handoff-set <branch> max_round=<n>`. Rejected: the limi
 
 The new limit is written to every copy of `loop.yaml` with the helper the role change already uses (a reviewer or finish role in its own worktree has a copy). The newest record of the whole loop is found the way the role change finds a waiting record, across those worktrees.
 
-The command then looks at that newest record only. It is resumed when all three hold:
+The command then looks at that newest record only. It is resumed when both hold:
 
-- it is marked processed in `.routed` of its own directory;
 - its last line in `routing.log` is `user:round-limit`;
 - `route.decide` with the limit now in `loop.yaml` no longer gives `user:round-limit`.
 
-Resuming removes the record from `.routed` and `.notified` in that directory and runs the normal foreground routing there once. The rule reads only what is on disk now, not the old limit, so running the same command again after any failure (a copy not written, a mark not removed) finishes the job. A record that was delivered or left unconfirmed is not at `user:round-limit` in the log, so it is never sent again by this path.
+Resuming removes the record from `.routed` and `.notified` in that directory, if present, and runs the normal foreground routing there once. Neither condition depends on the old limit or on the marks, so the same command can be run again after a failure at any point before routing starts:
+
+| Stopped after | Running the same command again |
+|---|---|
+| some `loop.yaml` copies written | writes the rest, then resumes |
+| all copies written | resumes |
+| one or both marks removed | removes what is left, then resumes |
+
+Once routing has started, the record's last log line is no longer `user:round-limit`, and the existing route outcomes apply: delivered or unconfirmed is never sent again; a failed send leaves the record unprocessed and `handoff-route --foreground` retries it, as the notice says.
 
 If a copy of `loop.yaml` cannot be written, the command reports which one and exits non-zero without routing; the fix is to rerun it.
 

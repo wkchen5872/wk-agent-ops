@@ -24,7 +24,7 @@
 - **THEN** it exits non-zero saying the finish stage has no round limit
 
 ### Requirement: Raising the limit resumes a loop stopped at it
-When the routing log shows that the loop's newest record, in whichever worktree holds it, was stopped at a round limit and the limit now in `loop.yaml` allows another round, `handoff-set --max-round` SHALL route that record again from its own directory, once. When the limit still does not allow another round, it SHALL say so and route nothing. Running the same command again after a failure SHALL complete the same steps.
+When the routing log shows that the loop's newest record, in whichever worktree holds it, was stopped at a round limit and the limit now in `loop.yaml` allows another round, `handoff-set --max-round` SHALL route that record again from its own directory, once. When the limit still does not allow another round, it SHALL say so and route nothing. Running the same command again after a failure before routing started SHALL complete the remaining steps.
 
 #### Scenario: Loop stopped at the implement limit
 - **WHEN** round 5 of a loop with implement limit 5 ended in `changes-required`, the user was told the limit was reached, and `handoff-set add-export implement --max-round 7` runs
@@ -39,8 +39,12 @@ When the routing log shows that the loop's newest record, in whichever worktree 
 - **THEN** that review is routed from the reviewer's worktree and the implementer is messaged once for round 6
 
 #### Scenario: Command repeated after a failure
-- **WHEN** the new limit was written but the command failed before the stopped record was routed, and the same command runs again
-- **THEN** the stopped record is routed under the limit already in `loop.yaml`
+- **WHEN** the new limit was written and the record's processed mark was already removed, but the command stopped before routing, and the same command runs again
+- **THEN** the stopped record is routed once under the limit already in `loop.yaml`
+
+#### Scenario: Sending failed during the resume
+- **WHEN** the resumed routing could not send to the implementer
+- **THEN** the record stays unprocessed with one attention notice, and `handoff-route --foreground` retries it; running `handoff-set --max-round` again routes nothing
 
 #### Scenario: Loop not stopped at the limit
 - **WHEN** the newest record is an implement record waiting for review
