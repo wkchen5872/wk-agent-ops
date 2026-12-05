@@ -20,7 +20,7 @@ from handoff_runtime import kvfile
 from handoff_runtime.commands import finish, role
 from loopfixture import IMPLEMENT_DONE, REVIEW_PASS, Fixture, run_main
 
-# kvfile.write_key's temporary file (tempfile.mkstemp: eight characters), not handoff-role's loop.yaml.new.<pid>.
+# kvfile.write_key's temporary file (tempfile.mkstemp: eight characters), not handoff-set's loop.yaml.new.<pid>.
 KV_TEMP = "*/loop.yaml." + "[a-z0-9_]" * 8
 
 
@@ -53,13 +53,13 @@ class FinishWriteFailureTest(unittest.TestCase):
             return run_main("finish", finish.main, ["add-export"])
 
     def role(self, d, v, patches=()):
-        """handoff-role moving the blocked finish to a worktree of its own; it runs handoff-finish itself."""
+        """handoff-set moving the blocked finish to a worktree of its own; it runs handoff-finish itself."""
         env = {"HOME": v["HOME"], "HANDOFF_CREATE_WAIT": "2", "HANDOFF_NOTIFY": str(FAKES / "notify.py"),
                "FAKE_XIRP_DIR": v["STATE"], "FAKE_PROJECT_PATH": v["PROJECT"]}
         with self.fx.entry_point(d, env), contextlib.ExitStack() as stack:
             for p in patches:
                 stack.enter_context(p)
-            return run_main("role", role.main, ["add-export", "finish", "claude:sonnet:high", "--worktree", "new", "--replace"])
+            return run_main("set", role.main, ["add-export", "finish", "claude:sonnet:high", "--worktree", "new", "--replace"])
 
     def created(self, v):
         return self.fx.read(v["STATE"] + "/count").strip() or "0"
@@ -110,8 +110,8 @@ class FinishWriteFailureTest(unittest.TestCase):
         self.assertIn("cannot reuse", out)
 
     def move_cut_short(self, name, reuse_current=False, mv_glob="*-finish/.agent-handoff/add-export/loop.yaml", src_glob="*"):
-        """The loop R and handoff-role moving its blocked finish to a worktree of its own, whose handoff-finish write
-        fails; returns (fixture values, handoff-role's exit code and output, the failed writes)."""
+        """The loop R and handoff-set moving its blocked finish to a worktree of its own, whose handoff-finish write
+        fails; returns (fixture values, handoff-set's exit code and output, the failed writes)."""
         fx = self.fx
         directory = fx.tmp / name
         fx.new_loop(directory)

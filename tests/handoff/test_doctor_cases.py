@@ -248,11 +248,11 @@ class DoctorCases(unittest.TestCase):
         self.assertEqual(self.box.created(), "1", result.stdout)
 
     def test_doctor_21(self):
-        """handoff-role refuses a role whose tool is missing and keeps loop.yaml"""
+        """handoff-set refuses a role whose tool is missing and keeps loop.yaml"""
         before = read(self.started_loop)
-        result = self.box.run_entry("role", self.start_repo, (CHANGE, "review", "claude:sonnet:high"),
+        result = self.box.run_entry("set", self.start_repo, (CHANGE, "review", "claude:sonnet:high"),
                                     {"PATH": self.box.path_without("claude")}, stderr=subprocess.STDOUT)
-        self.assert_output(result, False, ("handoff-role: fail harness .*review.*claude",))
+        self.assert_output(result, False, ("handoff-set: fail harness .*review.*claude",))
         self.assertEqual(read(self.started_loop), before, result.stdout)
 
     def test_doctor_22(self):
@@ -338,10 +338,10 @@ class DoctorCases(unittest.TestCase):
         self.assertEqual(list(self.python_start.rglob("loop.yaml")), [])
 
     def test_doctor_49(self):
-        """handoff-role prints the fail base line naming Python 3.9 or later and with Python 3.8 exits 1 without starting the runtime"""
+        """handoff-set prints the fail base line naming Python 3.9 or later and with Python 3.8 exits 1 without starting the runtime"""
         type(self).start_loop_before = read(self.started_loop)
-        self.old_python("role", self.start_repo, (CHANGE, "review", "claude:sonnet:high"),
-                           pattern=r"^handoff-role: fail base .*Python 3\.9 or later",
+        self.old_python("set", self.start_repo, (CHANGE, "review", "claude:sonnet:high"),
+                           pattern=r"^handoff-set: fail base .*Python 3\.9 or later",
                            env={"HANDOFF_NOTIFY": FAKES / "notify.py", "HANDOFF_CREATE_WAIT": "2"})
         self.assertEqual(read(self.started_loop), self.start_loop_before)
 

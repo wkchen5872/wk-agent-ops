@@ -1,7 +1,8 @@
-"""handoff-role: change the review or finish role of a running loop.
+"""handoff-set: change the role or the round limit of a stage of a running loop.
 
-Runs the handoff-doctor checks for that role and the one-Pi-role-per-worktree check, and changes nothing unless all
-pass. The implementer and roles.yaml are never changed.
+A role change runs the handoff-doctor checks for that role and the one-Pi-role-per-worktree check, and changes nothing
+unless all pass; roles.yaml is never changed. A round limit change (--max-round) continues a loop stopped at the limit
+when the new one allows another round.
 """
 from __future__ import annotations
 
@@ -16,27 +17,34 @@ from typing import List, Optional, Tuple
 
 from agent_runtime import git
 
-from .. import HandoffError, change_from_arg, checks, cp, harness, kvfile, os_error_text, worktree
+from .. import HandoffError, change_from_arg, checks, cp, harness, kvfile, launch, os_error_text, route, worktree
 from ..hosts import HOSTS
-from ..model import Loop, Role, RoleTemplate, legacy_delivery_check
+from ..hosts.delivery import Status
+from ..model import Loop, Record, Role, RoleTemplate, legacy_delivery_check
+from ..workflows import MAX_ROUND, max_round_ok
 from ..notify import log, notify
 from ..prompts import apply_override
 from . import finish
 from . import route as route_cmd
+from .start import FIRST_REPORT
 
-HELP = """Change the review or finish role of a running loop.
-Usage: handoff-role <branch> <review|finish> [<override>] [--worktree new] [--replace]
-  <branch>        feature/<change-id>, or the change id alone; no other branch prefix
+HELP = """Change the role or the round limit of a stage of a running loop.
+Usage: handoff-set <branch> <implement|review|finish> [<override>] [--worktree new] [--replace]
+       handoff-set <branch> <implement|review> --max-round <n>
+  <branch>         feature/<change-id>, or the change id alone; no other branch prefix
   <override>: %s
-  --worktree new  run the role in a worktree of its own instead of the implementer's
-  --replace       replace a role whose session is open: delete that session first, then hand the
-                  new role the record waiting for it, if any (make sure the old role has stopped)
-Runs the handoff-doctor checks for that role and the one-Pi-role-per-worktree check, and changes
-nothing unless all pass. The implementer and roles.yaml are never changed.
-""" % harness.OVERRIDE_FORMAT
-USAGE = "usage: handoff-role <branch> <review|finish> [<override>] [--worktree new] [--replace]"
+  --worktree new   run a review or finish role in a worktree of its own instead of the implementer's
+  --replace        replace a role whose session is open: delete that session first, then hand the
+                   new role the record waiting for it, if any (make sure the old role has stopped)
+  --max-round <n>  set the stage's round limit (1 to %d); a loop stopped at the limit continues
+                   when the new limit allows another round
+A role change runs the handoff-doctor checks for that role and the one-Pi-role-per-worktree check,
+and changes nothing unless all pass. roles.yaml is never changed.
+""" % (harness.OVERRIDE_FORMAT, MAX_ROUND)
+USAGE = ("usage: handoff-set <branch> <implement|review|finish> [<override>] [--worktree new] [--replace]\n"
+         "       handoff-set <branch> <implement|review> --max-round <n>")
 SNAPSHOT_KEYS = ("harness", "provider", "model", "effort", "billing")
-RERUN = "fix that, then run the same handoff-role command again (with --replace)"
+RERUN = "fix that, then run the same handoff-set command again (with --replace)"
 
 
 class Change:
@@ -258,10 +266,10 @@ def _hand_finish(loop_dir: str, change: str, rec: str, base: str) -> int:
             os.rmdir(d)
     rc, out = _run_finish(change)
     if rc == 0:
-        log(loop_dir, "%s action=finish:opened:%s trigger=handoff-role" % (base, out.rsplit(" ", 1)[-1]))
+        log(loop_dir, "%s action=finish:opened:%s trigger=handoff-set" % (base, out.rsplit(" ", 1)[-1]))
         print(out)
         return 0
-    log(loop_dir, "%s action=finish:open-failed trigger=handoff-role" % base)
+    log(loop_dir, "%s action=finish:open-failed trigger=handoff-set" % base)
     r, last = kvfile.load(rec), out.rsplit("\n", 1)[-1]
     notify({"change": change, "round": r.value("round"), "commit": r.value("head")[:7], "agent": "", "session_id": "",
             "cwd": loop_dir}, "attention", "", "原因排除後執行：handoff-finish %s" % change, "已更換收尾角色，但無法開啟新的收尾 Session：%s" % last)
@@ -270,7 +278,7 @@ def _hand_finish(loop_dir: str, change: str, rec: str, base: str) -> int:
 
 
 def main(args: List[str]) -> int:
-    positional, replace, new_worktree = [], False, False
+    positional, replace, new_worktree, max_round = [], False, False, None
     i = 0
     while i < len(args):
         a = args[i]
@@ -286,6 +294,9 @@ def main(args: List[str]) -> int:
                                    "worktree), got '%s'" % v)
             new_worktree = True
             i += 1
+        elif a == "--max-round":
+            max_round = args[i + 1] if i + 1 < len(args) else ""
+            i += 1
         elif a.startswith("-"):
             raise HandoffError("unknown option: " + a)
         else:
@@ -296,12 +307,19 @@ def main(args: List[str]) -> int:
     change, name, override = change_from_arg(positional[0]), positional[1], positional[2] if len(positional) == 3 else ""
     if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", change):
         raise HandoffError("change must be a kebab-case id")
-    if name == "implement":
-        raise HandoffError("only review and finish roles can be changed; the implementer cannot")
-    if name not in ("review", "finish"):
-        raise HandoffError("role must be review or finish, got '%s'" % name)
+    if name not in ("implement", "review", "finish"):
+        raise HandoffError("stage must be implement, review or finish, got '%s'" % name)
     role = Role(name)
-    if not override and not new_worktree:
+    if max_round is not None:
+        if override or new_worktree or replace:
+            raise HandoffError("change the role and the round limit separately: run handoff-set once for each")
+        if role is Role.FINISH:
+            raise HandoffError("the finish stage has no round limit")
+        if not max_round_ok(max_round):
+            raise HandoffError("--max-round must be an integer from 1 to %d, got '%s'" % (MAX_ROUND, max_round))
+    elif role is Role.IMPLEMENT and new_worktree:
+        raise HandoffError("the implement stage keeps the loop's worktree; --worktree new is for review and finish")
+    elif not override and not new_worktree:
         raise HandoffError(USAGE)
     if override and harness.parse_override(override) is None:
         raise HandoffError("override must be %s, got '%s'" % (harness.OVERRIDE_FORMAT, override))
@@ -311,6 +329,8 @@ def main(args: List[str]) -> int:
     if kvfile.load(d + "/loop.yaml").value("phase") == "design":
         raise HandoffError("'%s' has a design loop, whose roles cannot be changed; to change the reviewer, run "
                            "handoff-cleanup %s --abandon --yes and start the design loop again" % (change, change))
+    if max_round is not None:
+        return _set_max_round(d, change, name, max_round)
     try:
         fd, scratch = tempfile.mkstemp()
     except OSError:
@@ -348,7 +368,7 @@ def _change(d: str, change: str, role: Role, override: str, new_worktree: bool, 
         ch.apply(scratch)
     except OSError:
         raise HandoffError("cannot prepare the new settings from %s; nothing was changed" % loop_path)
-    if not checks.preflight_or_refuse("handoff-role", scratch, [ch.tsec]):
+    if not checks.preflight_or_refuse("handoff-set", scratch, [ch.tsec]):
         return 1
     # What the harnesses require of the worktrees: one Pi role per worktree, and the files the new role finds in its own.
     why = harness.shared_worktree_error(kvfile.load(scratch), "_template")
@@ -396,14 +416,13 @@ def _change(d: str, change: str, role: Role, override: str, new_worktree: bool, 
     print("%s role for %s: %s / %s / %s (worktree %s)" % (role.value, change, kv.value(ch.tsec + ".harness"),
                                                        kv.value(ch.tsec + ".model"), kv.value(ch.tsec + ".effort"),
                                                        "shared" if wmode is None else wmode))
+    if role is Role.IMPLEMENT:
+        if old:
+            _forget_old(d, dirs, key, role, old)
+        return _hand_implement(d, change, rec)
     if not old:
         return 0
-    # A prompt to the old session that herdr did not confirm no longer holds back the new one.
-    for x in dirs:
-        with contextlib.suppress(OSError):
-            os.remove("%s/%s-unconfirmed.txt" % (x, key))
-    log(d, "handoff-role replaced the %s session %s" % (role.value, old))
-    print("Deleted the old %s session %s" % (role.value, old))
+    _forget_old(d, dirs, key, role, old)
 
     # Hand the new role the record that waited for the old one (design D3), through the usual paths. A review round
     # waits for the old reviewer when the log shows that very session received it: opened with it (recorded or not)
@@ -417,3 +436,101 @@ def _change(d: str, change: str, role: Role, override: str, new_worktree: bool, 
     if role is Role.FINISH and (rstate.startswith("finish/blocked/") or rstate == "review/done/pass"):
         return _hand_finish(d, change, rec, base)
     return 0
+
+
+def _forget_old(d: str, dirs: List[str], key: str, role: Role, old: str) -> None:
+    # A prompt to the old session that herdr did not confirm no longer holds back the new one.
+    for x in dirs:
+        with contextlib.suppress(OSError):
+            os.remove("%s/%s-unconfirmed.txt" % (x, key))
+    log(d, "handoff-set replaced the %s session %s" % (role.value, old))
+    print("Deleted the old %s session %s" % (role.value, old))
+
+
+def _last_action(rec: str) -> str:
+    """The routing log's last action for the record, "" when it has none."""
+    base, rdir = os.path.basename(rec), os.path.dirname(rec)
+    found = [l for l in _lines(rdir + "/routing.log") or [] if " %s action=" % base in l]
+    m = re.match(r".* action=([^ ]*)", found[-1]) if found else None
+    return m.group(1) if m else ""
+
+
+def _reroute(rec: str, what: str) -> int:
+    """Route the record again from its own directory, as handoff-route --foreground would there, once its marks are
+    removed; the route's own outcome rules then apply (design D3)."""
+    base, rdir = os.path.basename(rec), os.path.dirname(rec)
+    wt = os.path.normpath(os.path.join(rdir, "..", ".."))
+    route = _route(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+    for mark in (".routed", ".notified"):
+        if not _unmark(rdir + "/" + mark, base):
+            raise HandoffError("%s, but %s/%s could not be updated; fix that, then run the same command again"
+                               % (what, rdir, mark))
+    n0 = len(_lines(rdir + "/routing.log") or [])
+    if os.path.isdir(wt):
+        with _in_worktree(wt):
+            finish.captured(route_cmd.run, wt, True, route_cmd.Stop())
+    found = [l for l in (_lines(rdir + "/routing.log") or [])[n0:] if " %s action=" % base in l]
+    m = re.match(r".* action=([^ ]*)", found[-1]) if found else None
+    action = m.group(1) if m else ""
+    if action.split(":")[1:2] in (["messaged"], ["opened"]):
+        print("Handed %s on (%s)" % (base, action))
+        return 0
+    retry = "" if _has_line(rdir + "/.routed", base) else ", then retry in %s with: python3 %s --foreground" % (wt, route)
+    raise HandoffError("%s, but %s was not handed on (%s); see %s/routing.log%s"
+                       % (what, base, action or "no route result", rdir, retry))
+
+
+def _hand_implement(d: str, change: str, rec: Optional[str]) -> int:
+    """The new implementer's first round (design D4): round 1 now when the loop has no record; the next round now when
+    a changes-required review was handed to the old one; otherwise when a review hands the work back."""
+    if rec is None:
+        wt = kvfile.load(d + "/loop.yaml").value("implementer.worktree")
+        dv, out = finish.captured(launch.open_role, d, "implement_template", wt, git.head(wt), "1", FIRST_REPORT)
+        if dv.status is Status.CONFIRMED and worktree.loop_set(d, "implementer.session", dv.session):
+            log(d, "handoff-set opened the implementer %s for round 1" % dv.session)
+            print("Opened the new implementer %s for round 1" % dv.session)
+            return 0
+        if dv.status is Status.FAILED:
+            raise HandoffError("the implementer was replaced, but no new implementer opened (%s); fix that, then run "
+                               "the same handoff-set command again without --replace" % out.rsplit("\n", 1)[-1])
+        raise HandoffError("the new implementer may have received the round 1 prompt, but it is not confirmed or not "
+                           "recorded (%s); check its session and record it as implementer.session in %s/loop.yaml"
+                           % (dv.session or out.rsplit("\n", 1)[-1], d))
+    r = kvfile.load(rec)
+    if (r.value("role"), r.value("status"), r.value("verdict")) != ("review", "done", "changes-required"):
+        return 0
+    action = _last_action(rec)
+    if action == "user:round-limit":
+        print("The round %s review was stopped at the round limit, so no implementer opened; to continue, raise the "
+              "limit with: handoff-set %s implement --max-round <n>" % (r.value("round"), change))
+        return 0
+    if action.startswith("implementer:"):
+        return _reroute(rec, "the implementer was replaced")
+    return 0
+
+
+def _set_max_round(d: str, change: str, stage: str, n: str) -> int:
+    """Write the stage's round limit to every loop.yaml copy; then resume the loop's newest record when the routing log
+    shows it stopped at a round limit and the limit now in loop.yaml allows another round (design D3)."""
+    kv = kvfile.load(d + "/loop.yaml")
+    if not kv.value("workflow"):
+        raise HandoffError("the loop of '%s' started before workflows; edit max_rounds in %s/loop.yaml instead"
+                           % (change, d))
+    key = "stage_%s.max_round" % stage
+    old = kv.value(key)
+    for x in worktree.loop_dirs(d):
+        try:
+            kvfile.write_key(x + "/loop.yaml", key, n)
+        except OSError:
+            raise HandoffError("%s/loop.yaml could not be written; fix that, then run the same command again" % x)
+    print("%s round limit for %s: %s -> %s" % (stage, change, old or "none", n))
+    rec = worktree.newest_in_loop(d)
+    if rec is None or _last_action(rec) != "user:round-limit":
+        return 0
+    base, rdir = os.path.basename(rec), os.path.dirname(rec)
+    r = Record.from_kv(kvfile.load(rec))
+    dec = route.decide(base, r, Loop.from_kv(kvfile.load(rdir + "/loop.yaml")), route.Facts(rdir, r.head, True, None))
+    if dec.action == "user:round-limit":
+        print("Round %s has already reached the limit, so nothing was handed on: %s" % (r.round, dec.detail))
+        return 0
+    return _reroute(rec, "the round limit was raised")

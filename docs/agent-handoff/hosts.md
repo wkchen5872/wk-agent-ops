@@ -35,7 +35,7 @@ generated: { by: Codex/GPT-6, at: 2026-12-03T22:53:32+08:00 }
 - **版面配置與啟動**：每個 worktree 的第一個 `herdr-app` 角色會以 `herdr-app do space.new` 建立 Space（命名為 `<change-id>`、`<change-id> review` 或 `<change-id> finish`），後續同 worktree 角色以 `tab.new --space` 加入。登入 Shell 執行 `--argv`，宿主以 `--task` 帶入首則提示，Antigravity 用 `-i` 接收。接著以 `hc get` 確認啟動，最多等候 `HANDOFF_CREATE_WAIT` 秒。未確認的提示會存為 `<role>-unconfirmed.txt`。
 - **傳訊與對話框**：傳訊前 `hc get` 須確認終端機存活、前景程式為該角色工具，且狀態為 `idle`、`done` 或 `working`（Claude Code 與 Codex 工作中收到的輸入會排到該輪結束後處理）；`hc send` 須回傳 `started: true` 才算送達。若狀態為 `blocked`（等待授權／提問），會通知你至對應 Space／Tab 處理，之後在該 worktree 執行 `python3 ~/.config/wk-workflow/handoff/handoff-route --foreground` 重試。
 - **清理（Cleanup）**：若 Space 內所有 Tab 與終端機皆屬於本迴圈，清理時會關閉整個 Space（`space.close --confirmed true`）；否則僅關閉迴圈建立的 Tab（`tab.close`）並以 `hc rm` 移除終端機。透過 `--reviewer-session` 重用的終端機絕不會被關閉。
-- **目前限制**：`handoff-role --replace` 尚不支援替換 `herdr-app` 角色；此外，不支援的訊息暫存提示字樣仍會顯示 `herdr did not confirm the prompt to pane …`（將於後續版本調整）。
+- **目前限制**：`handoff-set --replace` 尚不支援替換 `herdr-app` 角色；此外，不支援的訊息暫存提示字樣仍會顯示 `herdr did not confirm the prompt to pane …`（將於後續版本調整）。
 
 ---
 
@@ -87,9 +87,9 @@ Herdr app 迴圈以 terminal ID 辨識交件者。迴圈進行中，請維持角
 - **`handoff-finish` 拒絕執行**：
   - 錯誤訊息會明確指出未滿足的條件（例如已有比通過審查更新的 commit，或尚有未完成的輪次）。
 - **審查者配額耗盡（Quota exceeded）**：
-  - 停止（或等待）審查者後，使用 `handoff-role --replace` 更換模型或工具。若主／實作 worktree 已有 Pi 收尾角色，Pi 審查者須加上 `--worktree new`：
+  - 停止（或等待）審查者後，使用 `handoff-set --replace` 更換模型或工具。若主／實作 worktree 已有 Pi 收尾角色，Pi 審查者須加上 `--worktree new`：
     ```bash
-    handoff-role add-export review pi:openai/gpt-6.2-sol:medium:api --worktree new --replace
+    handoff-set add-export review pi:openai/gpt-6.2-sol:medium:api --worktree new --replace
     ```
 - **Pi 角色被拒絕啟動**：
   - 依錯誤訊息比對 `pi --list-models <model>` 與 `pi auth check --provider <provider> --json`；若缺少 trigger 請重跑 `scripts/handoff/install.sh`；若未信任專案請至主 worktree 的 Pi 執行 `/trust`。

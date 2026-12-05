@@ -58,8 +58,8 @@ Stop hook 觸發 handoff-route
 
 | 最新交件單狀態 | Hook 自動執行的動作 |
 |---|---|
-| `implement` / `done` | **第 1 輪**：開啟審查者 Session（review 階段設 `worktree: new` 時先開獨立 worktree）。<br>輪次超過 review 階段的 `max_round`（有設定時）則停止並通知你。<br>**第 2 輪起**：更新審查 worktree 至新 commit，並傳訊給審查者。<br>**設計迴圈**：審查者一律在作者 checkout，訊息要求以 `change-design-review` 做設計審查。 |
-| `review` / `done` / `changes-required` | 將輪次、受審 commit 與報告絕對路徑傳給實作者；下一輪超過 implement 階段的 `max_round`（內建 workflow 為 3）則停止並通知你。<br>**設計迴圈**：傳給作者，另附 `implement`/`done` 與 `blocked --note` 兩行完整的 `handoff-write` 指令。 |
+| `implement` / `done` | **第 1 輪**：開啟審查者 Session（review 階段設 `worktree: new` 時先開獨立 worktree）。<br>輪次超過 review 階段的 `max_round`（有設定時）則停止並通知你，通知列出提高上限的 `handoff-set … review --max-round` 指令。<br>**第 2 輪起**：更新審查 worktree 至新 commit，並傳訊給審查者。<br>**設計迴圈**：審查者一律在作者 checkout，訊息要求以 `change-design-review` 做設計審查。 |
+| `review` / `done` / `changes-required` | 將輪次、受審 commit 與報告絕對路徑傳給實作者；下一輪超過 implement 階段的 `max_round`（內建 workflow 為 3）則停止並通知你，通知列出提高上限的 `handoff-set … implement --max-round` 指令。實作者已由 `handoff-set --replace` 換掉、沒有 Session 時，從實作範本開啟新的實作者並交給它下一輪。<br>**設計迴圈**：傳給作者，另附 `implement`/`done` 與 `blocked --note` 兩行完整的 `handoff-write` 指令。 |
 | `review` / `done` / `pass` | review 階段 `next: end`（`coding-review-flow`，預設）：迴圈完成，通知你並附上 `handoff-finish` 與 `handoff-cleanup` 指令。<br>`next: finish`（`coding-auto-flow`）：直接開啟收尾 Session。<br>**設計迴圈（`phase: design`）**：只通知你，附上 `handoff-cleanup` 與 `--worktree here` 指令。 |
 | 任一角色 `blocked` | 停止迴圈，發通知請你介入處理。 |
 | `finish`（`done` 或 `blocked`） | 停止迴圈並通知你結果（可執行 `handoff-cleanup` 或依停點恢復）。 |
@@ -67,7 +67,7 @@ Stop hook 觸發 handoff-route
 ### 審查者的交接細節
 
 - 每輪審查報告存放在該 worktree 的 `.agent-handoff/<change-id>/reviews/`（已設為 Git 忽略，清理時會一併歸檔），不讀取也不發布到 PR。
-- 第 2 輪起（或透過 `handoff-role --replace` 更換審查者時），hook 會將上一輪報告的絕對路徑 `{report}` 傳給審查者，使其能逐項重驗 Finding ID。若上一輪報告已不存在，會告知審查者視同首輪重新審查。
+- 第 2 輪起（或透過 `handoff-set --replace` 更換審查者時），hook 會將上一輪報告的絕對路徑 `{report}` 傳給審查者，使其能逐項重驗 Finding ID。若上一輪報告已不存在，會告知審查者視同首輪重新審查。
 
 ### 三種派送結果
 

@@ -320,7 +320,7 @@ class Sandbox:
     def role_in(self, directory, *args, env=None, **options):
         defaults = {"PATH": self._pf_env(env)["PATH"], "HANDOFF_NOTIFY": FAKES / "notify.py",
                     "HANDOFF_CREATE_WAIT": "2"}
-        return self.run_entry("role", directory, args, {**defaults, **(env or {})}, **options)
+        return self.run_entry("set", directory, args, {**defaults, **(env or {})}, **options)
 
     def deleted(self):
         return read(self.state / "deleted").rstrip("\n")

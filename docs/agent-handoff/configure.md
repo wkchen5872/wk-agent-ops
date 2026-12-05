@@ -142,7 +142,7 @@ coding-review-flow:
 - **`name`**：覆寫該角色的 Session 名稱。
 - **`prompt`**：這個階段每一輪交給角色的任務，後面接角色的 `instructions`。未設時用內建任務：實作呼叫 `openspec-apply-change`、審查呼叫 `change-impl-review`、收尾呼叫 `openspec-commit`，並告知輪次、要讀的報告與結束時用 `{handoff_write}` 寫交件單。
 - **`worktree`**：`shared`（預設，與實作者共用）或 `new`（另開 `<worktree>-review` 或 `<worktree>-finish`）。
-- **`max_round`**：1 到 40 的整數（一個迴圈最多 99 份交件單）。審查回 `changes-required` 時，下一輪超過 `implement.max_round` 就停下通知你；實作交件的輪次超過 `review.max_round` 時不交給審查者並通知你。收尾沒有輪數上限。
+- **`max_round`**：1 到 40 的整數（一個迴圈最多 99 份交件單）。審查回 `changes-required` 時，下一輪超過 `implement.max_round` 就停下通知你；實作交件的輪次超過 `review.max_round` 時不交給審查者並通知你。收尾沒有輪數上限。進行中的迴圈以 `handoff-set <branch> <implement|review> --max-round <n>` 修改，停在上限的迴圈會接著走（見 [handoff-set](README.md#3-handoff-set--改進行中迴圈的角色或輪數上限)）。
 - **`blocked`**（階段）與 **`end`**（workflow）：`starter` 或 `user`，未設時為 `user`。這個階段的交件單讓迴圈停下等你（blocked、輪數上限、交接未送達、HEAD 或工作區不符、Pi 不符）時看 `blocked`；迴圈完成（審查通過到 `end`、收尾 `finish/done`）時看 `end`。值為 `starter` 時，除了照舊通知你，也傳一則報告給執行 `handoff-start` 的 Session（starter），見 [starter 報告](README.md#starter-報告)。內建 workflow 全部設為 `starter`；不想收到時，在專案 `workflows.yaml` 改成 `user`。
 - 不支援的寫法（未知階段或 key、不允許的值、缺少冒號、同一個 key 寫兩次、縮排不在該層、`role` 不在 `roles.yaml`）會在開啟任何 Session 前被拒絕，訊息寫明 workflow、階段與 key；`handoff-doctor` 給出相同訊息。
 - 迴圈啟動時把 workflow 名稱與各階段設定寫進 `loop.yaml`，之後修改 `workflows.yaml` 只影響新啟動的迴圈。

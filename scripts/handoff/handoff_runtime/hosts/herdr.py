@@ -106,7 +106,7 @@ def close(loop_dir: str, role: str, session: str) -> bool:
 
 
 def close_role(loop_dir: str, role: str, pane: str, harness: str) -> Optional[str]:
-    """End one role's session for handoff-role: close only the role's own tab, the one the loop opened, and only while
+    """End one role's session for handoff-set: close only the role's own tab, the one the loop opened, and only while
     its pane still runs the role's agent (same harness and, when recorded, native session) or no agent. Another
     workspace's roles are left alone. None once closed, or when herdr reports the pane gone; else why not."""
     kv = kvfile.load(loop_dir + "/loop.yaml")

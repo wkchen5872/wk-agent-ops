@@ -83,7 +83,8 @@ def decide(base: str, record: Record, loop: Loop, facts: Facts) -> Decision:
         if limit and _number(r.round) is not None and _number(limit) is not None and _number(r.round) > _number(limit):
             return Decision(Step.STOP, "user:round-limit",
                             "已達審查 %s 輪上限，第 %s 輪實作未交給審查者。" % (limit, r.round),
-                            "決定是否繼續：提高 stage_review.max_round 後請實作者寫新的交件單，或結束迴圈。")
+                            "決定是否繼續：執行 handoff-set %s review --max-round <n> 提高上限，迴圈會接著交給審查者；或結束迴圈。"
+                            % change)
         return Decision(Step.TO_REVIEWER)
     if r.verdict == "changes-required":
         # The implement stage runs round + 1: past max_round when round >= max_round.
@@ -100,9 +101,12 @@ def decide(base: str, record: Record, loop: Loop, facts: Facts) -> Decision:
                             "請 Agent 寫新的交件單。")
         if not limit:
             return Decision(Step.TO_IMPLEMENTER)
+        # A loop started before workflows, or a design loop, has no handoff-set --max-round: the key is edited by hand.
+        resume = ("執行 handoff-set %s implement --max-round <n> 提高上限，迴圈會接著退回實作者；" % change if loop.workflow
+                  else "提高 %s 後請實作者修正，" % key)
         return Decision(Step.STOP, "user:round-limit",
                         "已達 %s 輪上限，第 %s 輪審查仍為 changes-required；不再自動退回。" % (max_round, r.round),
-                        "決定是否繼續：提高 %s 後請實作者修正，或結束迴圈。" % key)
+                        "決定是否繼續：%s或結束迴圈。" % resume)
     if r.verdict == "pass":
         if loop.phase == "design":
             return Decision(Step.STOP, "user:design-pass",

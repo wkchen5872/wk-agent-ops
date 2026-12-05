@@ -15,7 +15,7 @@ def old_python(cmd):
     message = "Python 3.9 or later is required as python3 (found python3 %d.%d.%d)" % sys.version_info[:3]
     if cmd in ("cleanup", "write"):
         print("handoff-%s: %s" % (cmd, message), file=sys.stderr)
-    elif cmd in ("start", "role", "finish"):
+    elif cmd in ("start", "set", "finish"):
         print("handoff-%s: fail base %s" % (cmd, message), file=sys.stderr)
     else:
         print("fail base " + message)

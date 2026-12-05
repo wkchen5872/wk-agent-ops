@@ -145,7 +145,7 @@
 <text x="961" y="454" font-size="12" fill="#1F2328" text-anchor="start">2. blocked 的去向與 starter 通知</text>
 <text x="961" y="478" font-size="12" fill="#1F2328" text-anchor="start">3. --role、--prompt、選填 branch、</text>
 <text x="961" y="502" font-size="12" fill="#1F2328" text-anchor="start">    instructions 與角色改名</text>
-<text x="961" y="526" font-size="12" fill="#1F2328" text-anchor="start">4. handoff-role 改名 handoff-set</text>
+<text x="961" y="526" font-size="12" fill="#1F2328" text-anchor="start">4. handoff-role 改名 handoff-set〔已實作〕</text>
 <text x="961" y="550" font-size="12" fill="#1F2328" text-anchor="start">5. 設計審查改成 workflow、</text>
 <text x="961" y="574" font-size="12" fill="#1F2328" text-anchor="start">    自訂階段、沒有 branch 的 workflow</text>
 <text x="961" y="598" font-size="12" fill="#1F2328" text-anchor="start">第 3 到 5 項尚未實作</text>

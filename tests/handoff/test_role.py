@@ -1,4 +1,4 @@
-"""handoff-role when a write fails (component tests against the fake CLIs, design D11). Each case was a bash case in
+"""handoff-set when a write fails (component tests against the fake CLIs, design D11). Each case was a bash case in
 tests/handoff/pi.sh that made the write fail with a fake mv on PATH; here unittest.mock fails the same write in-process,
 each case checks which writes the injection matched, and the recovery assertions are the original ones. The names are
 unchanged.
@@ -77,7 +77,7 @@ class RoleWriteFailureTest(unittest.TestCase):
         with self.fx.entry_point(v["PW"], self.env(v)), contextlib.ExitStack() as stack:
             for p in patches:
                 stack.enter_context(p)
-            return run_main("role", role.main, ["add-export"] + args)
+            return run_main("set", role.main, ["add-export"] + args)
 
     def route_fg(self, v):
         """ROUTE_FG of pi.sh: the route run in the foreground in the implementer worktree."""

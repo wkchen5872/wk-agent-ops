@@ -573,18 +573,18 @@ class DesignCases(unittest.TestCase):
         self.loop_unchanged(result)
 
     def test_design_46(self):
-        """handoff-role review codex:gpt-6.2-sol:high refuses a design loop"""
+        """handoff-set review codex:gpt-6.2-sol:high refuses a design loop"""
         result = self.box.role_in(self.other, CHANGE, "review", "codex:gpt-6.2-sol:high", stderr=subprocess.STDOUT)
         self.loop_unchanged(result)
 
     def test_design_47(self):
-        """handoff-role review codex:gpt-6.2-sol:high --replace refuses a design loop"""
+        """handoff-set review codex:gpt-6.2-sol:high --replace refuses a design loop"""
         result = self.box.role_in(self.other, CHANGE, "review", "codex:gpt-6.2-sol:high", "--replace",
                                   stderr=subprocess.STDOUT)
         self.loop_unchanged(result)
 
     def test_design_48(self):
-        """handoff-role finish codex:gpt-6.2-sol:high refuses a design loop"""
+        """handoff-set finish codex:gpt-6.2-sol:high refuses a design loop"""
         result = self.box.role_in(self.other, CHANGE, "finish", "codex:gpt-6.2-sol:high", stderr=subprocess.STDOUT)
         self.loop_unchanged(result)
 

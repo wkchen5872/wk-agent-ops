@@ -93,7 +93,7 @@ class Harness:
 
     def role_worktree_error(self, t: RoleTemplate, path: str, commit: Optional[str], impl: str,
                             replaced: Optional[str]) -> Optional[str]:
-        """Why handoff-role cannot give this role the worktree path, used as it is (commit None), first checked out at
+        """Why handoff-set cannot give this role the worktree path, used as it is (commit None), first checked out at
         commit, or at a commit not known yet (""); impl is the implementer's worktree and replaced the old role's file
         that goes with its session. None when it can."""
         return None
@@ -336,12 +336,12 @@ def shared_worktree_error(kv: KV, suffix: str) -> Optional[str]:
     if len(shared) < 2:
         return None
     return ("Pi roles %s would share the implementer worktree; a worktree holds one Pi role, so set worktree: new for "
-            "the Pi review or finish stage (in .agent-handoff/workflows.yaml, or with handoff-role --worktree new)"
+            "the Pi review or finish stage (in .agent-handoff/workflows.yaml, or with handoff-set --worktree new)"
             % " and ".join(shared))
 
 
 def record_section(loop_path: str, rec_path: str) -> str:
-    """The template section a record answers to. handoff-role keeps the template it replaces as
+    """The template section a record answers to. handoff-set keeps the template it replaces as
     <role>_template_until_<NN> for the records numbered below NN; later records use the current one."""
     sec, n = kvfile.load(rec_path).value("role") + "_template", int(os.path.basename(rec_path)[:2])
     try:

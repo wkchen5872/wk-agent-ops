@@ -946,7 +946,7 @@ class PiCases(unittest.TestCase):
             self.assertEqual(sum(bool(grep(command, "handoff-route")) for command in commands), 1, path)
 
     def test_pi_076(self):
-        """handoff-role changes a review role that has not opened, and roles.yaml is unchanged"""
+        """handoff-set changes a review role that has not opened, and roles.yaml is unchanged"""
         self.project()
         self.launch()
         s = self.state
@@ -968,7 +968,7 @@ class PiCases(unittest.TestCase):
         self.assertEqual((created["agent"]["agentName"], created["customName"]), ("pi", "pi - review - add-export"), created)
 
     def test_pi_078(self):
-        """handoff-role refuses a role whose session is open and names it"""
+        """handoff-set refuses a role whose session is open and names it"""
         loop = self.loop_file(self.state.work)
         before = read(loop)
         result = self.role("review", "codex:gpt-6.2-sol:high")
@@ -976,7 +976,7 @@ class PiCases(unittest.TestCase):
         self.assertIn("--replace", result.stdout)
 
     def test_pi_079(self):
-        """handoff-role refuses a Pi role that fails verification and keeps loop.yaml"""
+        """handoff-set refuses a Pi role that fails verification and keeps loop.yaml"""
         self.project()
         self.launch()
         self.state.unopened = before = read(self.loop_file(self.state.work))
@@ -984,19 +984,19 @@ class PiCases(unittest.TestCase):
         self.refused_role(result, before, "not-a-model")
 
     def test_pi_080(self):
-        """handoff-role refuses a malformed override and shows the form"""
+        """handoff-set refuses a malformed override and shows the form"""
         result = self.role("review", "pi:openai/gpt-6.2-sol:high")
         self.refused_role(result, self.state.unopened, "pi:<provider>/<model>:<effort>:<billing>", fixed=True)
 
     def test_pi_081(self):
-        """handoff-role changes a finish role that has not opened"""
+        """handoff-set changes a finish role that has not opened"""
         result = self.role("finish", "claude:sonnet:high")
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual(self.values(self.loop_file(self.state.work), "finish_template.harness", "finish_template.name"),
                          ("claude", "claude - finish - {change}"), result.stdout)
 
     def test_pi_082(self):
-        """handoff-role refuses a second Pi role in the implementer worktree"""
+        """handoff-set refuses a second Pi role in the implementer worktree"""
         self.project(PI_IMPL)
         self.launch()
         before = read(self.loop_file(self.state.work))
@@ -1004,15 +1004,15 @@ class PiCases(unittest.TestCase):
         self.refused_role(result, before, "one Pi role")
 
     def test_pi_083(self):
-        """handoff-role refuses to change the implementer"""
+        """handoff-set refuses to change an open implementer without --replace"""
         work = self.open_reviewer()
         self.state.open_before = before = read(self.loop_file(work))
-        result = self.role("implement", "claude:opus:high", "--replace")
-        self.refused_role(result, before, "only review and finish")
+        result = self.role("implement", "claude:opus:high")
+        self.refused_role(result, before, "--replace", fixed=True)
         self.assertEqual(self.box.deleted(), "", result.stdout)
 
     def test_pi_084(self):
-        """handoff-role refuses --worktree shared"""
+        """handoff-set refuses --worktree shared"""
         result = self.role("review", "codex:gpt-6.2-sol:high", "--worktree", "shared", "--replace")
         self.refused_role(result, self.state.open_before, "only --worktree new", fixed=True)
         self.assertEqual(self.box.deleted(), "", result.stdout)
@@ -1037,7 +1037,7 @@ class PiCases(unittest.TestCase):
         """the README example replaces an open reviewer and hands the waiting round to the new Pi reviewer"""
         s = self.state
         readme = read(ROOT / "docs/agent-handoff/README.md")
-        example = grep(readme, "^ *handoff-role add-export review .*--replace", extended=True)
+        example = grep(readme, "^ *handoff-set add-export review .*--replace", extended=True)
         self.assertTrue(example, readme)
         args = example[0].strip().split()[2:]
         roles = s.project / ".agent-handoff/roles.yaml"
