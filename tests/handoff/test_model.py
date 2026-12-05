@@ -2,7 +2,7 @@ import unittest
 
 import handoffcases as handoffcases
 from handoff_runtime import HandoffError, kvfile
-from handoff_runtime.model import Loop, Record, Role, legacy_delivery_check
+from handoff_runtime.model import Loop, Record, Role, Stage, legacy_delivery_check
 
 LOOP = """change: add-export
 max_rounds: 3
@@ -52,12 +52,35 @@ class ModelTest(unittest.TestCase):
         """model: a loop.yaml parses into role states and templates, a template's host falling back to the file's"""
         loop = Loop.from_kv(kvfile.KV(LOOP))
         impl, rev = loop.roles[Role.IMPLEMENT], loop.roles[Role.REVIEW]
-        self.assertEqual((loop.change, loop.max_rounds, loop.finish_trigger), ("add-export", "3", "ask"))
+        self.assertEqual((loop.change, loop.workflow), ("add-export", ""))
         self.assertEqual((impl.session, impl.worktree, impl.pending_prompt, impl.keys["herdr_tab"]), ("impl-1", "/w/impl", True, "t-1"))
         self.assertEqual((rev.session, rev.pending_prompt), ("", False))
         review = loop.templates[Role.REVIEW]
         self.assertEqual((review.harness, review.worktree, review.name, review.host), ("codex", "new", "codex - review - {change}", "herdr"))
         self.assertEqual(loop.templates[Role.FINISH].host, "xirp")
+
+    def test_workflow_stages(self):
+        """model: a loop.yaml with a workflow records its name and each stage's next, failure and max_round"""
+        loop = Loop.from_kv(kvfile.KV("change: add-export\nworkflow: coding-review-flow\n"
+                                      "stage_implement:\n  next: review\n  max_round: 5\n"
+                                      "stage_review:\n  next: end\n  failure: implement\n  max_round: 7\n"
+                                      "stage_finish:\n  next: end\n"))
+        self.assertEqual(loop.workflow, "coding-review-flow")
+        self.assertEqual(loop.stages, {"implement": Stage(next="review", max_round="5"),
+                                       "review": Stage(next="end", failure="implement", max_round="7"),
+                                       "finish": Stage(next="end")})
+
+    def test_old_loop_stages(self):
+        """model: a loop.yaml without a workflow reads as the equivalent stages (design D5)"""
+        def stages(text):
+            return Loop.from_kv(kvfile.KV("change: add-export\n" + text)).stages
+        self.assertEqual(stages(""), {"implement": Stage(next="review", max_round="3"),
+                                      "review": Stage(next="end", failure="implement"),
+                                      "finish": Stage(next="end")})
+        auto = stages("max_rounds: 10\nfinish:\n  trigger: auto\n")
+        self.assertEqual((auto["implement"].max_round, auto["review"].next), ("10", "finish"))
+        self.assertEqual(stages("finish:\n  trigger: ask\n")["review"].next, "end")
+        self.assertEqual(stages("max_rounds:\n")["implement"].max_round, "")
 
     def test_phase_and_adopted(self):
         """model: an older loop.yaml is an implementation loop with no adopted role; a design loop records both"""

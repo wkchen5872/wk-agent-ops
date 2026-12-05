@@ -93,23 +93,43 @@ class RoleState:
 
 
 @dataclass(frozen=True)
+class Stage:
+    """One stage of a workflow (agent-handoff-workflows). A key not set is ""."""
+
+    role: str = ""
+    name: str = ""
+    next: str = ""
+    failure: str = ""
+    max_round: str = ""
+    worktree: str = ""
+
+
+@dataclass(frozen=True)
 class Loop:
     change: str
-    max_rounds: str
-    finish_trigger: str
     roles: Dict[Role, RoleState]
     templates: Dict[Role, RoleTemplate]
+    stages: Dict[str, Stage] = field(default_factory=dict)  # implement, review, finish: next, failure, max_round
+    workflow: str = ""  # "" for a loop started before workflows (design D5)
     phase: str = "implement"  # design: a design review loop (agent-handoff-design-loop)
 
     @classmethod
     def from_kv(cls, kv: KV) -> Loop:
-        # A missing max_rounds is 3 and a missing finish trigger is ask; a key written empty stays empty.
-        max_rounds, trigger = kv.get("max_rounds"), kv.get("finish.trigger")
-        return cls(change=kv.value("change"), max_rounds="3" if max_rounds is None else max_rounds,
-                   finish_trigger="ask" if trigger is None else trigger,
+        workflow = kv.value("workflow")
+        if workflow:
+            stages = {s: Stage(**{k: kv.value("stage_%s.%s" % (s, k)) for k in ("next", "failure", "max_round")})
+                      for s in ("implement", "review", "finish")}
+        else:
+            # Before workflows: a missing max_rounds is 3 and finish.trigger auto finishes; a key written empty stays empty.
+            max_rounds = kv.get("max_rounds")
+            stages = {"implement": Stage(next="review", max_round="3" if max_rounds is None else max_rounds),
+                      "review": Stage(next="finish" if kv.value("finish.trigger") == "auto" else "end",
+                                      failure="implement"),
+                      "finish": Stage(next="end")}
+        return cls(change=kv.value("change"),
                    roles={r: RoleState.from_kv(kv, r.loop_key) for r in Role},
                    templates={r: RoleTemplate.from_kv(kv, r.template_section) for r in Role},
-                   phase=kv.value("phase") or "implement")
+                   stages=stages, workflow=workflow, phase=kv.value("phase") or "implement")
 
 
 @dataclass(frozen=True)
@@ -144,3 +164,24 @@ def legacy_delivery_check(kv: KV, sec: str = "finish_template") -> None:
             "finish.delivery was removed. In %s, delete the delivery key under %s, remove {delivery} from %s.name and "
             "%s.prompt, and delete any 交付方式 sentence that used it. See roles.example.yaml."
             % (source or kv.path, sections, sec, sec))
+
+
+def moved_settings_check(kv: KV) -> None:
+    """Reject the roles.yaml settings that moved to workflows.yaml (design D8): a top-level max_rounds, and a role's
+    trigger or worktree (design_review keeps its worktree rule)."""
+    if kv.get("max_rounds") is not None:
+        raise HandoffError("roles.yaml sets max_rounds, which moved to max_round of the implement stage in workflows.yaml; "
+                           "delete it from roles.yaml (to change the limit, copy workflows.example.yaml to "
+                           ".agent-handoff/workflows.yaml and set max_round there)")
+    for sec in kv.keys():
+        if kv.value(sec) or sec == "design_review":
+            continue
+        if kv.get(sec + ".trigger") is not None:
+            raise HandoffError("roles.yaml sets %s.trigger, which moved to the workflow; delete it from roles.yaml (for an "
+                               "automatic finish use --workflow coding-auto-flow, or set default: coding-auto-flow in "
+                               ".agent-handoff/workflows.yaml)" % sec)
+        if kv.get(sec + ".worktree") is not None:
+            stage = "the %s stage" % sec if sec in ("review", "finish") else "the review or finish stage"
+            raise HandoffError("roles.yaml sets %s.worktree, which moved to %s of workflows.yaml; delete it from roles.yaml "
+                               "(for a separate worktree, copy workflows.example.yaml to .agent-handoff/workflows.yaml and "
+                               "set worktree: new on that stage)" % (sec, stage))

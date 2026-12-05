@@ -115,6 +115,17 @@ class FinishCases(unittest.TestCase):
                           self.config(path, "finish.session")), (0, "1", str(path), "codex - finish - add-export", "sess-1"),
                          out.stdout)
 
+    def test_finish_review_flow_complete(self):
+        """in a coding-review-flow loop handoff-finish opens the finish stage's role, and its finish/done record leaves
+        the loop complete for cleanup"""
+        path = self.setup_loop("review-flow", "f1w")
+        self.assertEqual(self.config(path, "workflow"), "coding-review-flow")
+        out = self.finish(path)
+        self.assertEqual((out.returncode, self.box.created()), (0, "1"), out.stdout)
+        self.box.hw(path, *FINISH)
+        plan = self.box.hclean(path, "add-export", stderr=subprocess.STDOUT)
+        self.assertEqual(plan.returncode, 0, plan.stdout)
+
     def test_finish_02(self):
         """a template without profile sends no Codex profile"""
         agent = self.created().get("agent")

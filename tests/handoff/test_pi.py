@@ -136,7 +136,6 @@ class VerifyTest(unittest.TestCase):
         kv = kvfile.KV(text)
         pi.verify("review", kv.value("review.provider"), kv.value("review.model"), kv.value("review.effort"),
                   kv.value("review.billing"))
-        self.assertEqual(kv.value("review.worktree"), "new")
         self.assertIn("/skill:", text)
 
 

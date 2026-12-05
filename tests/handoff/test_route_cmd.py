@@ -199,7 +199,7 @@ class RouteWriteFailureTest(unittest.TestCase):
         fx = self.fx
         if finish:
             directory, home = fx.pi_finish_loop()
-            fx.lset(directory / ".agent-handoff/add-export/loop.yaml", "finish.trigger", "auto")
+            fx.lset(directory / ".agent-handoff/add-export/loop.yaml", "stage_review.next", "finish")
             fx.pi_review_pass(directory)
         else:
             directory = fx.tmp / "pi-rn"

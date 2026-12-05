@@ -16,9 +16,7 @@ from handoff_runtime import kvfile
 from handoff_runtime.commands import role
 from loopfixture import IMPLEMENT_DONE, Fixture, run_main
 
-ROLES = """max_rounds: 3
-
-implement:
+ROLES = """implement:
   harness: codex
   model: gpt-6.1-sol
   effort: high
@@ -31,7 +29,6 @@ review:
   effort: high
   name: "codex - review - {{change}}"
   prompt: "do {{change}} {{author}}"
-  worktree: {worktree}
 
 finish:
   harness: codex
@@ -39,7 +36,6 @@ finish:
   effort: medium
   name: "codex - finish - {{change}}"
   prompt: "do {{change}} {{author}}"
-  worktree: shared
 
 """
 
@@ -96,7 +92,8 @@ class RoleWriteFailureTest(unittest.TestCase):
         fx.new_project(project)
         fx.use_project(project)
         fx.fresh_state("pip")
-        (project / ".agent-handoff/roles.yaml").write_text(ROLES.format(worktree=mode), encoding="utf-8")
+        (project / ".agent-handoff/roles.yaml").write_text(ROLES.format(), encoding="utf-8")
+        fx.stage_set(project, "review", "worktree", mode)
         home = fx.pi_home("p", project)
         fx.start_in(project, "add-export", env={"HOME": home}, stderr=subprocess.STDOUT, check=True)
         fx.commit_in(worktree, "impl")

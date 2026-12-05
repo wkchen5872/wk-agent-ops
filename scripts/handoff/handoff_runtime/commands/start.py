@@ -1,7 +1,8 @@
 """handoff-start: start an implement–review–finish loop for one OpenSpec change.
 
-The roles come from <main worktree>/.agent-handoff/roles.yaml, read from a scratch copy so overrides never touch it.
-The handoff-doctor checks run first for all three roles; any failure opens nothing.
+The workflow comes from <main worktree>/.agent-handoff/workflows.yaml (or the built-in ones), and the roles its stages
+name from roles.yaml. Both are read into a scratch file with one section per stage, so overrides never touch them.
+The handoff-doctor checks run first for all three stages; any failure opens nothing.
 """
 from __future__ import annotations
 
@@ -14,19 +15,19 @@ from typing import List
 
 from agent_runtime import AgentError, git, proc
 
-from .. import HandoffError, change_from_arg, checks, cp, kvfile, launch, worktree
+from .. import HandoffError, change_from_arg, checks, cp, kvfile, launch, workflows, worktree
 from ..harness import HARNESSES, OVERRIDE_FORMAT, Harness, parse_override, shared_worktree_error
 from ..hosts import HOSTS, herdr
 from ..hosts.delivery import Status
 from ..kvfile import KV
-from ..model import Role, RoleTemplate
+from ..model import Role, RoleTemplate, moved_settings_check
 from ..notify import notify
 from ..prompts import apply_override, render
 from . import design
 
 HELP = """Start an implement–review–finish loop for one OpenSpec change.
 Usage: handoff-start <branch> [--worktree new|here] [--impl <override>]
-                     [--review <override>] [--finish ask|auto] [--reviewer-session <id>]
+                     [--review <override>] [--workflow <name>] [--reviewer-session <id>]
        handoff-start <branch> --design [--review <override>] [--reviewer-session <id>]
   <branch>                    feature/<change-id>, or the change id alone; no other branch prefix
   --worktree new|here         new (default): open the implementer in ../<repo>-<change-id>;
@@ -34,12 +35,14 @@ Usage: handoff-start <branch> [--worktree new|here] [--impl <override>]
   --impl <override>           override the implement template for this loop
   --review <override>         override the review template for this loop
                               <override>: %s
-  --finish ask|auto           override finish.trigger for this loop
+  --workflow <name>           the workflow of this loop (default: the default of workflows.yaml)
   --reviewer-session <id>     reuse an existing session (Xirp ID, herdr pane or Herdr app terminal) as the reviewer
   --design                    start a design review loop instead: the session running this command, in a clean
                               checkout on feature/<change-id> with the change committed, is the author; the
                               reviewer opens from design_review in that checkout (--review overrides it)
 Role templates: <main worktree>/.agent-handoff/roles.yaml (not tracked by Git).
+Workflows: <main worktree>/.agent-handoff/workflows.yaml (not tracked by Git), else the built-in coding-review-flow
+(default: a passing review ends the loop) and coding-auto-flow (a passing review opens the finish session).
 The handoff-doctor checks run first for all three roles; any failure opens nothing.
 """ % OVERRIDE_FORMAT
 FIRST_REPORT = "（無）"
@@ -142,7 +145,16 @@ def _create_worktree(main: str, change: str, mode: str) -> str:
     return wt
 
 
-def _start(change: str, mode: str, main: str, scratch: str, tfile: str, finish_ov: str, reviewer: str) -> int:
+def _stage_lines(wf: workflows.Workflow) -> str:
+    """The loop.yaml sections of the workflow's stages (design D4): next, failure and max_round, when set."""
+    out = ""
+    for name, st in wf.stages.items():
+        out += "stage_%s:\n" % name + "".join("  %s: %s\n" % (k, getattr(st, k))
+                                               for k in ("next", "failure", "max_round") if getattr(st, k))
+    return out
+
+
+def _start(change: str, mode: str, main: str, scratch: str, tfile: str, wf: workflows.Workflow, reviewer: str) -> int:
     d = worktree.find_any_loop(change, main)
     if d is not None and kvfile.load(d + "/loop.yaml").value("phase") == "design":
         raise HandoffError("the design loop of %s is not cleaned up (%s); run handoff-cleanup %s first" % (change, d, change))
@@ -155,10 +167,6 @@ def _start(change: str, mode: str, main: str, scratch: str, tfile: str, finish_o
     if proc.run(["git", "-C", main, "cat-file", "-e", "%s:openspec/changes/%s" % (branch, change)]).returncode != 0:
         raise HandoffError("no active OpenSpec change '%s' on %s (commit its artifacts on that branch first)" % (change, branch))
     roles = kvfile.load(scratch)
-    trigger = finish_ov or roles.value("finish.trigger") or "ask"
-    if trigger not in ("ask", "auto"):
-        raise HandoffError("finish.trigger must be ask or auto")
-    max_rounds = roles.value("max_rounds") or "3"
     reviewer_native = _reviewer_native(roles, reviewer) if reviewer else ""
 
     # What the harnesses require of the worktrees, before any worktree or session (design decisions 1, 2 and 8).
@@ -188,10 +196,10 @@ def _start(change: str, mode: str, main: str, scratch: str, tfile: str, finish_o
     try:
         os.makedirs(d, exist_ok=True)
         with open(loop, "w", encoding="utf-8") as f:
-            f.write("change: %s\nmax_rounds: %s\n" % (change, max_rounds)
+            f.write("change: %s\nworkflow: %s\n" % (change, wf.name) + _stage_lines(wf)
                     + "implementer:\n  session:\n  worktree: %s\n" % wt
                     + "reviewer:\n  session: %s\n  worktree:\n" % reviewer
-                    + "finish:\n  session:\n  worktree:\n  trigger: %s\n" % trigger)
+                    + "finish:\n  session:\n  worktree:\n")
     except OSError:
         raise HandoffError("cannot write " + loop)
     if owned:
@@ -225,13 +233,13 @@ def _start(change: str, mode: str, main: str, scratch: str, tfile: str, finish_o
         raise HandoffError("could not open the implementer session")
     kvfile.write_key(loop, "implementer.session", sid)
     print("Loop started for %s\n  implementer: %s (%s)\n  worktree:    %s\n  loop:        %s\n  reviewer:    %s\n"
-          "  finish:      trigger %s" % (change, name, sid, wt, loop, reviewer or "opened by the hook on the first handoff",
-                                         trigger))
+          "  workflow:    %s" % (change, name, sid, wt, loop, reviewer or "opened by the hook on the first handoff",
+                                 wf.name))
     return 0
 
 
 def main(args: List[str]) -> int:
-    change, mode, impl_ov, review_ov, finish_ov, reviewer = "", "new", "", "", "", ""
+    change, mode, impl_ov, review_ov, workflow, reviewer = "", "new", "", "", "", ""
     design_loop, given = False, []
     i = 0
     while i < len(args):
@@ -243,15 +251,18 @@ def main(args: List[str]) -> int:
             design_loop = True
             i += 1
             continue
-        if a in ("--worktree", "--impl", "--review", "--finish", "--reviewer-session"):
+        if a == "--finish":
+            raise HandoffError("--finish was removed; choose the workflow instead: --workflow coding-auto-flow finishes "
+                               "after a passing review, --workflow coding-review-flow (the built-in default) does not")
+        if a in ("--worktree", "--impl", "--review", "--workflow", "--reviewer-session"):
             if a == "--worktree":
                 mode = v
             elif a == "--impl":
                 impl_ov = v
             elif a == "--review":
                 review_ov = v
-            elif a == "--finish":
-                finish_ov = v
+            elif a == "--workflow":
+                workflow = v
             else:
                 reviewer = v
             given.append(a)
@@ -269,13 +280,13 @@ def main(args: List[str]) -> int:
     change = change_from_arg(change)
     if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", change):
         raise HandoffError("change must be a kebab-case id")
-    refused = [a for a in given if a in ("--worktree", "--impl", "--finish")]
+    refused = [a for a in given if a in ("--worktree", "--impl", "--workflow")]
     if design_loop and refused:
         raise HandoffError("--design does not take %s (only --review and --reviewer-session)" % ", ".join(refused))
     if mode not in ("new", "here"):
         raise HandoffError("--worktree must be new or here")
-    if finish_ov not in ("", "ask", "auto"):
-        raise HandoffError("--finish must be ask or auto")
+    if "--workflow" in given and not workflow:
+        raise HandoffError("--workflow needs a workflow name")
     for ov in (impl_ov, review_ov):
         if ov and parse_override(ov) is None:
             raise HandoffError("override must be %s, got '%s'" % (OVERRIDE_FORMAT, ov))
@@ -287,8 +298,17 @@ def main(args: List[str]) -> int:
     os.close(fd)
     try:
         tfile = roles
-        if os.path.isfile(roles):
-            cp(roles, scratch)
+        has_roles = os.path.isfile(roles)
+        if has_roles:
+            moved_settings_check(kvfile.load(roles))
+        wf = None
+        if not design_loop:
+            wf = workflows.select(main_wt, workflow, kvfile.load(roles) if has_roles else None)
+        if has_roles:
+            if wf is None:
+                cp(roles, scratch)
+            else:
+                workflows.stage_roles(kvfile.load(roles), wf, scratch)
             tfile = scratch
             if impl_ov:
                 apply_override(scratch, "implement", impl_ov)
@@ -298,6 +318,6 @@ def main(args: List[str]) -> int:
             # Whether roles.yaml itself has design_review: --review above writes the section into the scratch copy.
             has = os.path.isfile(roles) and bool(kvfile.load(roles).section("design_review"))
             return design.start_design(change, main_wt, scratch, tfile, reviewer, has)
-        return _start(change, mode, main_wt, scratch, tfile, finish_ov, reviewer)
+        return _start(change, mode, main_wt, scratch, tfile, wf, reviewer)
     finally:
         os.remove(scratch)

@@ -72,7 +72,7 @@ handoff hook 通知實作者。報告直接寫到指定目錄。若無法建立�
 不另存報告或寫交件單。第 2 輪以後指令帶上一輪報告的路徑，審查者沿用原本的
 Finding ID 逐項重驗。詳見 [交接迴圈 README](/scripts/handoff/README.md)。
 
-結論為 `pass` 時，收尾何時開始照迴圈的 `finish.trigger`：預設 `ask` 通知使用者，`auto` 直接開始收尾。
+結論為 `pass` 時，收尾何時開始照迴圈 workflow 的 review 階段：`next: end`（預設 `coding-review-flow`）通知使用者迴圈完成，`next: finish`（`coding-auto-flow`）直接開始收尾。
 
 ## 審查已封存的 Change
 

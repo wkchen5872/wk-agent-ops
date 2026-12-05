@@ -253,10 +253,10 @@ class NotifyCases(unittest.TestCase):
         self.stopped(path, "push rejected", "handoff-finish add-export")
 
     def test_notify_25(self):
-        """a pass waiting for handoff-finish is notified once"""
+        """a pass that completes the loop is notified once with the finish and cleanup commands"""
         path = self.one_record("n-ask", "s7", *PASS)
         self.box.route_in(path)
-        self.stopped(path, ".", "^請執行：handoff-finish add-export$")
+        self.stopped(path, "迴圈完成", "^要收尾請執行：handoff-finish add-export；不收尾時執行：handoff-cleanup add-export --yes$")
 
     def test_notify_26(self):
         """a refused automatic finish is one attention notice"""

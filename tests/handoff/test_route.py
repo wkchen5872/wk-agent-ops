@@ -12,7 +12,11 @@ from handoff_runtime.route import Decision, Facts, Step
 
 HEAD = "0123456789abcdef0123456789abcdef01234567"
 ROOT = "/w/repo"
-LOOP = "change: add-export\nmax_rounds: 3\nfinish:\n  trigger: ask\n"
+LOOP = ("change: add-export\nworkflow: coding-review-flow\nstage_implement:\n  next: review\n  max_round: 3\n"
+        "stage_review:\n  next: end\n  failure: implement\nstage_finish:\n  next: end\n")
+AUTO = LOOP.replace("coding-review-flow", "coding-auto-flow").replace("  next: end\n  failure", "  next: finish\n  failure")
+# A loop.yaml written before workflows (design D5).
+OLD = "change: add-export\nmax_rounds: 3\nfinish:\n  trigger: ask\n"
 DESIGN = "change: add-export\nphase: design\nmax_rounds: 3\nimplementer:\n  worktree: /w/author\n"
 
 
@@ -65,24 +69,52 @@ CASES = [
     ("changes-required at the round limit stops automatic repair",
      decide(rec(**dict(CHANGES, round="3"))),
      stop("user:round-limit", "已達 3 輪上限，第 3 輪審查仍為 changes-required；不再自動退回。",
-          "決定是否繼續：提高 max_rounds 後請實作者修正，或結束迴圈。")),
-    ("a max_rounds that is not an integer stops automatic repair (codex-handoff-python-impl-r02/F-02)",
-     decide(rec(**CHANGES), loop=LOOP.replace("max_rounds: 3", "max_rounds: 1+1")),
-     stop("user:invalid-max-rounds", "loop.yaml 的 max_rounds「1+1」不是整數，無法判斷第 2 輪是否已達上限；不再自動退回。",
-          "把 max_rounds 改成整數後，請實作者修正，或結束迴圈。")),
+          "決定是否繼續：提高 stage_implement.max_round 後請實作者修正，或結束迴圈。")),
+    ("a max_round that is not an integer stops automatic repair (codex-handoff-python-impl-r02/F-02)",
+     decide(rec(**CHANGES), loop=LOOP.replace("max_round: 3", "max_round: 1+1")),
+     stop("user:invalid-max-rounds", "loop.yaml 的 stage_implement.max_round「1+1」不是整數，無法判斷第 2 輪是否已達上限；不再自動退回。",
+          "把 stage_implement.max_round 改成整數後，請實作者修正，或結束迴圈。")),
     ("a round that is not an integer stops automatic repair",
      decide(rec(**dict(CHANGES, round="x"))),
      stop("user:invalid-round", "02-review.yaml 的 round「x」不是整數，無法判斷是否已達 3 輪上限；不再自動退回。",
           "請 Agent 寫新的交件單。")),
-    ("a loop.yaml without max_rounds has a limit of 3",
-     decide(rec(**dict(CHANGES, round="3")), loop="change: add-export\n").action, "user:round-limit"),
-    ("pass with trigger ask only notifies the user",
+    ("an implement max_round of 5 hands round 4 back", decide(rec(**dict(CHANGES, round="4")),
+                                                          loop=LOOP.replace("max_round: 3", "max_round: 5")),
+     Decision(Step.TO_IMPLEMENTER)),
+    ("a review stage without max_round has no limit of its own",
+     decide(rec(role="implement", status="done", round="40")), Decision(Step.TO_REVIEWER)),
+    ("a review round within the review stage's max_round is handed to review",
+     decide(rec(role="implement", status="done", round="5"), loop=LOOP.replace("  failure: implement\n", "  failure: implement\n  max_round: 5\n")),
+     Decision(Step.TO_REVIEWER)),
+    ("a review round past the review stage's max_round stops for the user",
+     decide(rec(role="implement", status="done", round="6"), loop=LOOP.replace("  failure: implement\n",
+                                                                                "  failure: implement\n  max_round: 5\n")),
+     stop("user:round-limit", "已達審查 5 輪上限，第 6 輪實作未交給審查者。",
+          "決定是否繼續：提高 stage_review.max_round 後請實作者寫新的交件單，或結束迴圈。")),
+    ("pass in a review flow completes the loop with the finish and cleanup commands",
      decide(rec(role="review", status="done", verdict="pass", round="2")),
-     stop("user:pass-ask", "第 2 輪審查通過（commit 0123456）。", "請執行：handoff-finish add-export")),
-    ("pass without a finish trigger asks the user", decide(rec(role="review", status="done", verdict="pass"),
-                                                           loop="change: add-export\n").action, "user:pass-ask"),
-    ("pass with trigger auto opens the finish session",
-     decide(rec(role="review", status="done", verdict="pass"), loop=LOOP.replace("trigger: ask", "trigger: auto")),
+     stop("user:pass-end", "第 2 輪審查通過（commit 0123456），迴圈完成。",
+          "要收尾請執行：handoff-finish add-export；不收尾時執行：handoff-cleanup add-export --yes")),
+    ("pass in an auto flow opens the finish session",
+     decide(rec(role="review", status="done", verdict="pass"), loop=AUTO), Decision(Step.OPEN_FINISH)),
+    # Loops started before workflows keep their settings (design D5).
+    ("an old loop at max_rounds stops with the old key named",
+     decide(rec(**dict(CHANGES, round="3")), loop=OLD),
+     stop("user:round-limit", "已達 3 輪上限，第 3 輪審查仍為 changes-required；不再自動退回。",
+          "決定是否繼續：提高 max_rounds 後請實作者修正，或結束迴圈。")),
+    ("an old max_rounds that is not an integer names max_rounds",
+     decide(rec(**CHANGES), loop=OLD.replace("max_rounds: 3", "max_rounds: 1+1")),
+     stop("user:invalid-max-rounds", "loop.yaml 的 max_rounds「1+1」不是整數，無法判斷第 2 輪是否已達上限；不再自動退回。",
+          "把 max_rounds 改成整數後，請實作者修正，或結束迴圈。")),
+    ("an old loop.yaml without max_rounds has a limit of 3",
+     decide(rec(**dict(CHANGES, round="3")), loop="change: add-export\n").action, "user:round-limit"),
+    ("an old loop with max_rounds 3 hands round 2 back", decide(rec(**CHANGES), loop=OLD), Decision(Step.TO_IMPLEMENTER)),
+    ("an old loop with trigger ask completes at the pass",
+     decide(rec(role="review", status="done", verdict="pass"), loop=OLD).action, "user:pass-end"),
+    ("an old loop without a finish trigger completes at the pass",
+     decide(rec(role="review", status="done", verdict="pass"), loop="change: add-export\n").action, "user:pass-end"),
+    ("an old loop with trigger auto opens the finish session",
+     decide(rec(role="review", status="done", verdict="pass"), loop=OLD.replace("trigger: ask", "trigger: auto")),
      Decision(Step.OPEN_FINISH)),
     ("an unreadable record asks for a new one",
      decide(rec(role="review", status="done", verdict="maybe")),
@@ -109,10 +141,28 @@ class DecideTest(unittest.TestCase):
                 self.assertEqual(got, want)
 
     def test_design_shares_other_branches(self):
-        """a design loop decides every branch but pass as an implementation loop does"""
+        """a design loop (its loop.yaml has max_rounds) decides every branch but pass as an implementation loop does"""
         for r in SAME:
             for kw in ({}, {"head": "feed"}, {"clean": False}):
-                self.assertEqual(decide(r, loop=DESIGN, **kw), decide(r, **kw), (r, kw))
+                self.assertEqual(decide(r, loop=DESIGN, **kw), decide(r, loop=OLD, **kw), (r, kw))
+
+
+class CompleteTest(unittest.TestCase):
+    def test_complete(self):
+        """a loop is complete when its newest record reaches end: a pass whose review next is end, or finish/done"""
+        def complete(loop, **fields):
+            return route.complete(rec(**fields), Loop.from_kv(KV(loop)))
+        passed = dict(role="review", status="done", verdict="pass")
+        self.assertTrue(complete(LOOP, **passed))
+        self.assertFalse(complete(AUTO, **passed))
+        self.assertTrue(complete(AUTO, role="finish", status="done"))
+        self.assertTrue(complete(LOOP, role="finish", status="done"))
+        self.assertFalse(complete(LOOP, role="finish", status="blocked"))
+        self.assertFalse(complete(LOOP, role="review", status="blocked", verdict="pass"))
+        self.assertFalse(complete(LOOP, **CHANGES))
+        self.assertFalse(complete(LOOP, role="implement", status="done"))
+        self.assertTrue(complete(OLD, **passed))
+        self.assertFalse(complete(OLD.replace("trigger: ask", "trigger: auto"), **passed))
 
 
 # How the bash route read max_rounds and round through (( round >= max )), recorded from bash 3.2 and 5.x

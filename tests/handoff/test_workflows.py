@@ -1,0 +1,151 @@
+"""workflows: the named workflows of a loop, read from <main>/.agent-handoff/workflows.yaml or built in
+(agent-handoff-workflows; design D1-D3)."""
+import os
+import tempfile
+import unittest
+
+import handoffcases as handoffcases
+from handoff_runtime import HandoffError, workflows
+from handoff_runtime.kvfile import KV
+
+ROLES = KV("implement:\n  harness: claude\nreview:\n  harness: codex\nfinish:\n  harness: codex\n"
+           "engineer:\n  harness: claude\n")
+
+FLOW = """default: my-flow
+
+my-flow:
+  start: implement
+  implement:
+    role: implement
+    next: review
+    max_round: 5
+  review:
+    role: review
+    worktree: new
+    failure: implement
+    next: end
+  finish:
+    role: finish
+    next: end
+"""
+
+
+class Files(unittest.TestCase):
+    def setUp(self):
+        self.main = tempfile.mkdtemp()
+        self.addCleanup(lambda: __import__("shutil").rmtree(self.main, ignore_errors=True))
+
+    def write(self, text):
+        os.makedirs(self.main + "/.agent-handoff", exist_ok=True)
+        with open(self.main + "/.agent-handoff/workflows.yaml", "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def refused(self, text, *phrases, name=""):
+        self.write(text)
+        with self.assertRaises(HandoffError) as e:
+            workflows.select(self.main, name, ROLES)
+        for p in phrases:
+            self.assertIn(p, str(e.exception))
+        return str(e.exception)
+
+
+class ReadTest(Files):
+    def test_builtin_without_file(self):
+        """no workflows.yaml: the built-in coding-review-flow is the default and coding-auto-flow is defined"""
+        wf = workflows.load(self.main)
+        self.assertEqual(wf.default, "coding-review-flow")
+        self.assertEqual(sorted(wf.flows), ["coding-auto-flow", "coding-review-flow"])
+        review = wf.flows["coding-review-flow"]
+        self.assertEqual(review.start, "implement")
+        self.assertEqual([(n, s.role, s.next, s.failure, s.max_round, s.worktree) for n, s in review.stages.items()], [
+            ("implement", "implement", "review", "", "3", ""),
+            ("review", "review", "end", "implement", "", ""),
+            ("finish", "finish", "end", "", "", "")])
+        self.assertEqual(wf.flows["coding-auto-flow"].stages["review"].next, "finish")
+
+    def test_file_replaces_builtin(self):
+        """a project file replaces the built-in workflows entirely"""
+        self.write(FLOW)
+        wf = workflows.load(self.main)
+        self.assertEqual((wf.default, list(wf.flows)), ("my-flow", ["my-flow"]))
+        s = wf.flows["my-flow"].stages
+        self.assertEqual((s["implement"].max_round, s["review"].worktree), ("5", "new"))
+        msg = self.refused(FLOW, "coding-auto-flow", "my-flow", name="coding-auto-flow")
+        self.assertNotIn("coding-review-flow", msg)
+
+    def test_select_default_and_named(self):
+        """select gives the default without a name and the named workflow otherwise"""
+        self.assertEqual(workflows.select(self.main, "", ROLES).name, "coding-review-flow")
+        self.assertEqual(workflows.select(self.main, "coding-auto-flow", ROLES).name, "coding-auto-flow")
+
+    def test_unknown_workflow(self):
+        """an unknown name lists the defined workflows"""
+        with self.assertRaises(HandoffError) as e:
+            workflows.select(self.main, "nightly", ROLES)
+        self.assertIn("nightly", str(e.exception))
+        self.assertIn("coding-review-flow, coding-auto-flow", str(e.exception))
+
+    def test_default_names_unknown_workflow(self):
+        """a default that names no defined workflow is refused, naming the value"""
+        self.refused(FLOW.replace("default: my-flow", "default: other"), "default", "other")
+
+
+class ValidateTest(Files):
+    def test_builtin_workflows_pass(self):
+        """both built-in workflows pass validation with the example roles"""
+        for name in ("coding-review-flow", "coding-auto-flow"):
+            self.assertEqual(workflows.select(self.main, name, ROLES).name, name)
+
+    def test_refusals(self):
+        """each unsupported shape is refused, naming the workflow, the stage and the key or value"""
+        cases = [
+            ("unknown stage", FLOW.replace("  finish:\n", "  deploy:\n    role: finish\n    next: end\n  finish:\n"),
+             ("my-flow", "deploy", "implement, review, and finish")),
+            ("missing stage", FLOW.split("  finish:\n")[0], ("my-flow", "finish")),
+            ("start is not implement", FLOW.replace("start: implement", "start: review"), ("my-flow", "start", "review")),
+            ("unknown key", FLOW.replace("    next: end\n  finish:", "    next: end\n    blocked: starter\n  finish:"),
+             ("my-flow", "review", "blocked")),
+            ("finish.max_round", FLOW + "    max_round: 1\n", ("my-flow", "finish", "max_round")),
+            ("implement.failure", FLOW.replace("    max_round: 5\n", "    max_round: 5\n    failure: review\n"),
+             ("my-flow", "implement", "failure")),
+            ("implement.worktree", FLOW.replace("    max_round: 5\n", "    max_round: 5\n    worktree: new\n"),
+             ("my-flow", "implement", "worktree")),
+            ("review.next", FLOW.replace("    next: end\n  finish:", "    next: deploy\n  finish:"),
+             ("my-flow", "review", "next", "deploy")),
+            ("review.failure", FLOW.replace("failure: implement", "failure: finish"), ("my-flow", "review", "failure")),
+            ("implement.next", FLOW.replace("next: review", "next: finish"), ("my-flow", "implement", "next")),
+            ("finish.next", FLOW.rstrip("\n").rsplit("\n", 1)[0] + "\n    next: review\n", ("my-flow", "finish", "next")),
+            ("worktree", FLOW.replace("worktree: new", "worktree: separate"), ("my-flow", "review", "shared", "new")),
+            ("missing implement.max_round", FLOW.replace("    max_round: 5\n", ""), ("my-flow", "implement", "max_round")),
+            ("max_round not an integer", FLOW.replace("max_round: 5", "max_round: ten"), ("my-flow", "implement", "ten")),
+            ("review.max_round 0", FLOW.replace("    failure: implement\n", "    failure: implement\n    max_round: 0\n"),
+             ("my-flow", "review", "max_round", "0")),
+            ("missing role", FLOW.replace("    role: review\n", ""), ("my-flow", "review", "role")),
+            ("role not in roles.yaml", FLOW.replace("role: implement", "role: closer"), ("my-flow", "implement", "closer")),
+        ]
+        for name, text, phrases in cases:
+            with self.subTest(name):
+                self.refused(text, *phrases)
+
+    def test_custom_role(self):
+        """a stage may name any section of roles.yaml"""
+        self.write(FLOW.replace("role: implement", "role: engineer"))
+        self.assertEqual(workflows.select(self.main, "", ROLES).stages["implement"].role, "engineer")
+
+    def test_shape_checked_without_roles(self):
+        """without roles.yaml the shape is still checked, the roles are not"""
+        self.write(FLOW.replace("role: implement", "role: closer"))
+        self.assertEqual(workflows.select(self.main, "", None).stages["implement"].role, "closer")
+
+
+class ExampleTest(unittest.TestCase):
+    def test_example_is_builtin(self):
+        """the skill's workflows.example.yaml holds the built-in workflows"""
+        example = handoffcases.SKILL / "workflows.example.yaml"
+        got = workflows.parse(example.read_text(encoding="utf-8"), str(example))
+        want = workflows.parse(workflows.BUILTIN, workflows.BUILTIN_SOURCE)
+        self.assertEqual((got.default, got.flows), (want.default, want.flows))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -81,10 +81,10 @@ class DesignCases(unittest.TestCase):
 
     def loop_at(self, name, state, maximum=None):
         directory = self.project(name, state)
-        if maximum is not None:
-            roles = directory / ROLES
-            roles.write_text(read(roles).replace("max_rounds: 3\n", f"max_rounds: {maximum}\n"), encoding="utf-8")
         self.start(directory)
+        if maximum is not None:
+            # The limit is fixed at 3; more rounds are a manual edit of the loop's loop.yaml.
+            self.box.lset(directory / HANDOFF / "loop.yaml", "max_rounds", str(maximum))
         return directory
 
     def linked(self, name, state):
@@ -407,7 +407,7 @@ class DesignCases(unittest.TestCase):
         self.assert_patterns(actions, "user:round-limit$")
 
     def test_design_33(self):
-        """with max_rounds 4 the same sequence returns round 3 to the author"""
+        """with max_rounds raised to 4 in loop.yaml the same sequence returns round 3 to the author"""
         directory = self.loop_at("design-r3", "d11", 4)
         self.review(directory, "changes-required")
         self.author(directory, "blocked", "x")

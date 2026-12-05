@@ -10,8 +10,8 @@
 # (launch information; the model known at write time wins) and telling it to end GitHub replies
 # and reports with the trailer its skill defines.
 # Claude Code and Antigravity use /<skill>, Codex uses $<skill>, and Pi uses /skill:<name>.
-
-max_rounds: 3
+# Which role runs each step, the round limit and the review and finish worktrees are set by the workflow
+# (workflows.example.yaml); a stage names its role by section, so a role section may have any name.
 
 # Session host: where the roles' sessions run. xirp (default), herdr or herdr-app; a role can set its own
 # host: line to override this one. herdr is the herdr terminal UI; herdr-app is the Herdr desktop app,
@@ -28,7 +28,6 @@ implement:
   prompt: "/openspec-apply-change {change}。這是第 {round} 輪；若有審查報告，先讀 {report}。測試通過後用 /git-commit-writer 提交，傳入 subject（第一輪 subject=feat({change}): <摘要>，修正輪 subject=fix({change}): address <review-id>），不要 push。最後執行 {handoff_write} --change {change} --role implement --status done --head HEAD；無法完成時改用 --status blocked 並以 --note 說明。若必須改動 design.md 已核准的決策才能完成，不要自行修改設計，改用 --status blocked 並以 --note 說明需要使用者決定的事項。{author}"
 
 review:
-  worktree: shared
   harness: codex
   model: gpt-6.1-sol
   effort: high
@@ -50,8 +49,6 @@ design_review:
 #   profile: handoff-net
 # (~/.codex/handoff-net.config.toml: workspace-write sandbox with network access).
 finish:
-  worktree: shared
-  trigger: ask
   harness: codex
   model: gpt-6.1-terra
   effort: medium
@@ -69,12 +66,12 @@ finish:
 # credential is not ready, or whose credential type does not match billing. Anthropic with
 # billing: subscription is allowed, but may consume paid extra usage; handoff-start warns.
 # The role starts from .pi/settings.json written into its worktree (ignored through info/exclude),
-# so a worktree holds at most one Pi role: give a second Pi role worktree: new.
+# so a worktree holds at most one Pi role: give a second Pi role worktree: new on its stage in
+# .agent-handoff/workflows.yaml (copy workflows.example.yaml there).
 # Pi roles need scripts/handoff/install.sh (the Pi trigger) and /trust run in Pi in the main worktree.
 # To use it, replace the review section above with:
 #
 # review:
-#   worktree: new
 #   harness: pi
 #   provider: openai-codex
 #   model: gpt-6.2-sol
@@ -92,7 +89,6 @@ finish:
 #   host: herdr-app
 #   model: gemini-4-neon-high
 #   effort: high
-#   worktree: shared
 #   name: "agy - review - {change}"
 #   prompt: "/change-impl-review {change}：這是交接迴圈第 {round} 輪的實作審查，受審版本為 commit {head}。報告存到 .agent-handoff/{change}/reviews/；若有上一輪報告，先讀 {report}。結束時依 agent-handoff Skill 以 {handoff_write} --change {change} --role review 記錄結果（--report 指向該報告）。實作者由 handoff hook 通知，你不要自己傳訊。{author}"
 # --- end of Antigravity role example ---

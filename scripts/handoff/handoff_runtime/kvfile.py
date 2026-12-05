@@ -59,6 +59,10 @@ class KV:
         """The value, with an absent key read as "" (like "$(kv_get ...)")."""
         return self.get(path) or ""
 
+    def keys(self) -> List[str]:
+        """The top-level keys in file order, section names included."""
+        return list(self._top)
+
     def section(self, name: str) -> Dict[str, str]:
         """Every key under the section, each read as get("<name>.<key>") reads it."""
         return {k: self.value(name + "." + k) for (s, k) in self._nested if s == name}

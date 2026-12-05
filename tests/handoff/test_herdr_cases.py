@@ -545,7 +545,7 @@ class HerdrCases(unittest.TestCase):
         """an unconfirmed automatic finish prompt is shown, kept and not taken as opened on the next hook (codex-herdr-r03, r01/F-03)"""
         _, worktree = self.launched("herdr-r3a", "h21")
         type(self).finish_unconfirmed = worktree
-        self.box.lset(self.loop_path(worktree), "finish.trigger", "auto")
+        self.box.lset(self.loop_path(worktree), "stage_review.next", "finish")
         self.review(worktree, "pass")
         (self.box.hs() / "prompt-timeout").touch()
         self.route(worktree)

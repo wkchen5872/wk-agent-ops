@@ -184,8 +184,11 @@ class Sandbox:
         self.git(directory, "switch", "-q", "-c", "feature/add-export")
         loop = Path(directory) / ".agent-handoff" / "add-export" / "loop.yaml"
         loop.parent.mkdir(parents=True)
-        loop.write_text(LOOP.format(directory=directory, mode=mode, trig=trig, max_rounds=max_rounds),
-                        encoding="utf-8")
+        # trig: auto is the coding-auto-flow workflow, ask the coding-review-flow one.
+        auto = trig == "auto"
+        loop.write_text(LOOP.format(directory=directory, mode=mode, max_rounds=max_rounds,
+                                    workflow="coding-auto-flow" if auto else "coding-review-flow",
+                                    review_next="finish" if auto else "end"), encoding="utf-8")
 
     def new_project(self, directory):
         self.new_repo(directory)
@@ -194,6 +197,17 @@ class Sandbox:
         handoff = Path(directory) / ".agent-handoff"
         handoff.mkdir()
         shutil.copy(SKILL / "roles.example.yaml", handoff / "roles.yaml")
+
+    @staticmethod
+    def stage_set(project, stage, key, value):
+        """Set key on the stage of every workflow in the project's workflows.yaml (copied from the example when
+        missing), right after the stage's role line."""
+        path = Path(project) / ".agent-handoff" / "workflows.yaml"
+        text = read(path) if path.is_file() else read(SKILL / "workflows.example.yaml")
+        text = re.sub(r"^(  %s:\n    role: [^\n]*\n)(    %s: [^\n]*\n)?" % (stage, key), r"\g<1>    %s: %s\n" % (key, value),
+                      text, flags=re.M)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
 
     def fresh_state(self, name):
         state = self.tmp / f"state-{name}"
@@ -426,7 +440,15 @@ class Sandbox:
 
 
 LOOP = r"""change: add-export
-max_rounds: {max_rounds}
+workflow: {workflow}
+stage_implement:
+  next: review
+  max_round: {max_rounds}
+stage_review:
+  next: {review_next}
+  failure: implement
+stage_finish:
+  next: end
 implementer:
   session: impl-1
   worktree: {directory}
@@ -436,7 +458,6 @@ reviewer:
 finish:
   session:
   worktree:
-  trigger: {trig}
 review_template:
   worktree: {mode}
   harness: codex
