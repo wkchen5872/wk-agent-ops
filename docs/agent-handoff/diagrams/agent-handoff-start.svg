@@ -10,7 +10,7 @@
 <rect width="1400" height="1760" fill="#f5f7fb"/>
 <g font-family="PingFang TC, Noto Sans CJK TC, sans-serif">
 <text x="40" y="70" font-size="34" fill="#19344c" font-weight="700" text-anchor="start">啟動一個交接迴圈：誰開什麼</text>
-<text x="40" y="108" font-size="19" fill="#42556d" font-weight="400" text-anchor="start">你下啟動指令；審查由 hook 依範本自動開，收尾預設等你執行 handoff-finish</text>
+<text x="40" y="108" font-size="19" fill="#42556d" font-weight="400" text-anchor="start">你下啟動指令；審查由 hook 依範本自動開；預設 coding-review-flow 審查通過即完成，coding-auto-flow 自動收尾</text>
 <rect x="1202" y="40" width="158" height="42" rx="21" fill="#fde8d7"/>
 <text x="1281" y="68" font-size="19" fill="#9a3412" font-weight="600" text-anchor="middle">已實作 · 已演練</text>
 <rect x="40" y="140" width="426" height="196" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
@@ -27,7 +27,7 @@
 <text x="505" y="230" font-size="15" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">codex · gpt-6.1-sol · high</text>
 <text x="505" y="258" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">名稱：codex - review - {change}</text>
 <rect x="501" y="272" width="398" height="30" rx="6" fill="#f3f6fa"/>
-<text x="511" y="293" font-size="14" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">$change-impl-review {change}（{round} 輪 {head}）</text>
+<text x="511" y="293" font-size="14" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">$change-impl-review {change} {round} {head}</text>
 <text x="505" y="324" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">最後：handoff-write --role review</text>
 <rect x="934" y="140" width="426" height="196" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
 <text x="952" y="174" font-size="20" fill="#19344c" font-weight="700" text-anchor="start">finish 範本</text>
@@ -39,14 +39,16 @@
 <text x="952" y="324" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">本地收尾後寫 finish 交件單（done／blocked）</text>
 <rect x="40" y="352" width="1320" height="112" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
 <text x="58" y="386" font-size="19" fill="#19344c" font-weight="650" text-anchor="start">啟動指令</text>
-<text x="58" y="418" font-size="14" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">handoff-start add-export</text>
-<text x="330" y="418" font-size="14" fill="#5f7186" font-weight="400" text-anchor="start">全用預設</text>
-<text x="58" y="444" font-size="14" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">  --worktree new</text>
-<text x="330" y="444" font-size="14" fill="#5f7186" font-weight="400" text-anchor="start">預設：實作者另開 worktree</text>
-<text x="700" y="418" font-size="14" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">  --impl claude:fable:xhigh</text>
-<text x="1010" y="418" font-size="14" fill="#5f7186" font-weight="400" text-anchor="start">覆寫 implement 範本的模型與 effort</text>
-<text x="700" y="444" font-size="14" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">  --reviewer-session &lt;id&gt;</text>
-<text x="1010" y="444" font-size="14" fill="#5f7186" font-weight="400" text-anchor="start">沿用該 host 的既有 Session</text>
+<text x="58" y="410" font-size="14" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">handoff-start add-export</text>
+<text x="330" y="410" font-size="14" fill="#5f7186" font-weight="400" text-anchor="start">全用預設</text>
+<text x="58" y="432" font-size="14" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">  --worktree new</text>
+<text x="330" y="432" font-size="14" fill="#5f7186" font-weight="400" text-anchor="start">預設：實作者另開 worktree</text>
+<text x="700" y="410" font-size="14" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">  --impl claude:fable:xhigh</text>
+<text x="1010" y="410" font-size="14" fill="#5f7186" font-weight="400" text-anchor="start">覆寫 implement 範本的模型與 effort</text>
+<text x="700" y="432" font-size="14" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">  --reviewer-session &lt;id&gt;</text>
+<text x="1010" y="432" font-size="14" fill="#5f7186" font-weight="400" text-anchor="start">沿用該 host 的既有 Session</text>
+<text x="58" y="454" font-size="14" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">  --workflow coding-auto-flow</text>
+<text x="330" y="454" font-size="14" fill="#5f7186" font-weight="400" text-anchor="start">審查通過後自動收尾；省略時用 default（內建 coding-review-flow：通過即完成，收尾由你執行 handoff-finish）</text>
 <rect x="40" y="490" width="250" height="1030" rx="18" fill="#eef1f6"/>
 <rect x="40" y="490" width="250" height="50" rx="18" fill="#19344c"/>
 <text x="58" y="522" font-size="18" fill="#ffffff" font-weight="700" text-anchor="start">你</text>
@@ -67,7 +69,7 @@
 <text x="72" y="728" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">分支不存在或被佔用</text>
 <rect x="54" y="1302" width="222" height="82" rx="14" fill="#fff1ee" stroke="#b42318" stroke-width="2" stroke-dasharray="8 5"/>
 <text x="72" y="1336" font-size="19" fill="#19344c" font-weight="650" text-anchor="start">例外才找你</text>
-<text x="72" y="1364" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">卡住、超過 max_round、格式錯</text>
+<text x="72" y="1364" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">卡住、超過輪數上限、格式錯</text>
 <rect x="54" y="1408" width="222" height="82" rx="14" fill="#fffaf0" stroke="#d2a14a" stroke-width="2" stroke-dasharray="8 5"/>
 <text x="72" y="1442" font-size="19" fill="#19344c" font-weight="650" text-anchor="start">執行 handoff-finish</text>
 <text x="72" y="1470" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">預設的 coding-review-flow</text>
