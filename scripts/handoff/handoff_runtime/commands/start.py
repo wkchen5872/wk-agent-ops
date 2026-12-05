@@ -53,6 +53,9 @@ Workflows: <main worktree>/.agent-handoff/workflows.yaml (not tracked by Git), e
 The handoff-doctor checks run first for all three roles; any failure opens nothing.
 """ % OVERRIDE_FORMAT
 FIRST_REPORT = "（無）"
+# handoff-start's own options: a --role or --prompt value that is exactly one of them is read as a missing value.
+OPTIONS = ("--design", "--workflow", "--impl", "--review", "--worktree", "--reviewer-session", "--role", "--prompt",
+           "-h", "--help")
 # Template keys copied into loop.yaml, in order; provider and billing only when set.
 TEMPLATE_KEYS = ("worktree", "harness", "model", "effort", "name", "prompt", "profile", "provider", "billing")
 
@@ -292,7 +295,7 @@ def start_role(branch: str, role: str, prompt: str) -> int:
     if not text:
         raise HandoffError("nothing to send to %s: add --prompt <text>, or instructions to the role in roles.yaml" % role)
     args = ([branch, "--worktree"] if branch else []) + ["--agent", t.harness, "--model", model, "--effort", t.effort,
-                                                         "--host", t.host, "--prompt", text]
+                                                         "--host", t.host, "--prompt=" + text]
     return agent_start.main(args)
 
 
@@ -312,8 +315,8 @@ def main(args: List[str]) -> int:
             i += 1
             continue
         if a in ("--role", "--prompt"):
-            # The next argument is the value as written, whatever it starts with (add-handoff-role-start Risks).
-            if i + 1 >= len(args) or not v.strip():
+            # The next argument is the value as written, unless it is blank or exactly one of OPTIONS.
+            if i + 1 >= len(args) or not v.strip() or v in OPTIONS:
                 raise HandoffError("%s needs a value" % a + (" (a role name)" if a == "--role" else " (the task text)"))
             if a == "--role":
                 role = v

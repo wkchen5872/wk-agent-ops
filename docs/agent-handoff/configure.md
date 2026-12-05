@@ -63,7 +63,7 @@ handoff-start [<branch>] --role <role> [--prompt <text>]
 
 - 有 `<branch>` 時在該分支的 worktree 工作。分支名稱照 `agent-start` 解析，可以是任何分支（例如 `fix/typo` 或可唯一對應到 `fix/typo` 的 `typo`），不存在且名稱含 `/` 時會建立。沒有 `<branch>` 時在目前目錄工作。
 - 不需要 OpenSpec change，不寫 `loop.yaml` 或交件單，不登記 starter，Agent 停下時也不派送，因此沒有要清理的東西。
-- `instructions` 與 `--prompt` 都沒有時拒絕；`--prompt` 一律把下一個參數原樣當成任務文字，只有缺值或去掉空白後為空時拒絕（`--prompt -h` 會把 `-h` 當任務送出，這是刻意的取捨）；`instructions` 中的佔位符不會被填入，照原樣送出。
+- `instructions` 與 `--prompt` 都沒有時拒絕；`--prompt` 把下一個參數原樣當成任務文字；缺值、去掉空白後為空，或整個值恰好是 `handoff-start` 自己的選項（如 `--design`、`-h`）時視為缺值並拒絕。以選項開頭的句子（如「--worktree 的行為請檢查」）照常當成任務送出；`instructions` 中的佔位符不會被填入，照原樣送出。
 - 設定 `profile` 的角色會被拒絕（單獨開啟不支援 profile）。Pi 角色會先檢查 provider、model 與 `billing` 是否符合實際憑證，不符或無法檢查時拒絕。所有拒絕都發生在建立 worktree 或 Session 之前。
 - 不能與 `--workflow`、`--design`、`--impl`、`--review`、`--worktree`、`--reviewer-session` 合用；`--prompt` 只能搭配 `--role`。
 - `--role closer` 不做審查通過、`HEAD` 或乾淨工作區的檢查；要依檢查收尾迴圈，仍用 `handoff-finish`。

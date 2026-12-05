@@ -130,17 +130,25 @@ class RoleStartCases(unittest.TestCase):
                 self.refused(self.start("fix-typo", "--role", "reviewer", *opt), "--role", opt[0])
 
     def test_prompt_without_value(self):
-        """--prompt with no value, or one that is empty or blank, is refused before any worktree or session"""
-        for args in (("--prompt",), ("--prompt", ""), ("--prompt", "   ")):
-            with self.subTest(args):
-                self.refused(self.start("fix/new-one", "--role", "reviewer", *args), "--prompt needs")
-                self.assertEqual(self.box.git(self.repo, "branch", "--list", "fix/new-one"), "")
+        """--prompt with no value, a blank one, or exactly one of handoff-start's option names is refused before any
+        branch, worktree or session, for a role with and without instructions"""
+        for role in ("reviewer", "helper"):
+            for args in (("--prompt",), ("--prompt", ""), ("--prompt", "   "), ("--prompt", "--design"),
+                         ("--prompt", "-h"), ("--prompt", "--worktree")):
+                with self.subTest(role=role, args=args):
+                    self.box.reset()
+                    self.refused(self.start("fix/new-one", "--role", role, *args), "--prompt needs")
+                    self.assertEqual(self.box.git(self.repo, "branch", "--list", "fix/new-one"), "")
 
     def test_prompt_starting_with_an_option_name(self):
         """the value after --prompt is always the task text, even when it starts with an option name"""
-        code, out = self.start("--role", "reviewer", "--prompt", "--worktree 的行為請檢查")
-        self.assertEqual(code, 0, out)
-        self.assertEqual(self.opened()[2], "Review only; do not edit. --worktree 的行為請檢查")
+        for role, want in (("reviewer", "Review only; do not edit. --worktree 的行為請檢查"),
+                           ("helper", "--worktree 的行為請檢查")):
+            with self.subTest(role):
+                self.box.reset()
+                code, out = self.start("--role", role, "--prompt", "--worktree 的行為請檢查")
+                self.assertEqual(code, 0, out)
+                self.assertEqual(self.opened()[2], want)
 
     def test_prompt_without_role(self):
         """--prompt without --role is refused and starts no loop"""
