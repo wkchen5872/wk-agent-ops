@@ -127,6 +127,50 @@ class ValidateTest(Files):
             with self.subTest(name):
                 self.refused(text, *phrases)
 
+    def test_malformed_structure(self):
+        """lines the parser would otherwise drop or merge are refused, naming the workflow, the stage and the key
+        (codex-add-handoff-workflows-r01/F-02)"""
+        cases = [
+            ("missing colon", FLOW.replace("    failure: implement\n", "    failure: implement\n    max_round 1\n"),
+             ("my-flow", "review", "max_round 1")),
+            ("duplicate key", FLOW.replace("    next: end\n  finish:", "    next: end\n    next: finish\n  finish:"),
+             ("my-flow", "review", "next")),
+            ("extra indentation", FLOW.replace("    next: end\n  finish:", "      next: end\n  finish:"),
+             ("my-flow", "review", "next")),
+            ("duplicate stage", FLOW + "  review:\n    role: review\n", ("my-flow", "review")),
+            ("duplicate workflow", FLOW + "\nmy-flow:\n  start: implement\n", ("my-flow",)),
+            ("max_round past 9999", FLOW.replace("max_round: 5", "max_round: 1" + "0" * 4300),
+             ("my-flow", "implement", "max_round", "9999")),
+        ]
+        for name, text, phrases in cases:
+            with self.subTest(name):
+                self.refused(text, *phrases)
+
+    def test_max_round_upper_bound(self):
+        """9999 is the largest max_round accepted"""
+        self.write(FLOW.replace("max_round: 5", "max_round: 9999"))
+        self.assertEqual(workflows.select(self.main, "", ROLES).stages["implement"].max_round, "9999")
+
+    def test_dotted_role_name(self):
+        """a role section whose name holds a dot is found and copied whole (codex-add-handoff-workflows-r01/F-03)"""
+        roles = KV("codex.impl:\n  harness: codex\n  model: m\nreview:\n  harness: codex\nfinish:\n  harness: codex\n")
+        self.write(FLOW.replace("role: implement", "role: codex.impl"))
+        wf = workflows.select(self.main, "", roles)
+        path = self.main + "/scratch.yaml"
+        workflows.stage_roles(roles, wf, path)
+        self.assertEqual(KV(open(path, encoding="utf-8").read()).section("implement"), {"harness": "codex", "model": "m"})
+
+    def test_stage_name_keeps_delivery_check(self):
+        """a stage name override does not hide a {delivery} left in the finish role's own name
+        (codex-add-handoff-workflows-r01/F-04)"""
+        roles = KV('implement:\n  harness: claude\nreview:\n  harness: codex\n'
+                   'closer:\n  name: "codex - finish {delivery}"\n')
+        self.write(FLOW.replace("    role: finish\n", '    role: closer\n    name: "codex - close - {change}"\n'))
+        wf = workflows.select(self.main, "", roles)
+        with self.assertRaises(HandoffError) as e:
+            workflows.stage_roles(roles, wf, self.main + "/scratch.yaml")
+        self.assertIn("{delivery} from closer.name", str(e.exception))
+
     def test_custom_role(self):
         """a stage may name any section of roles.yaml"""
         self.write(FLOW.replace("role: implement", "role: engineer"))

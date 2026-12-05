@@ -4,8 +4,8 @@
 
 ## 1. Workflow 設定的讀取與驗證
 
-- [x] 1.1 新增 `handoff_runtime/workflows.py`：讀取 `<main>/.agent-handoff/workflows.yaml`，沒有時用寫在模組裡的內建設定（design D2）；回傳 `default` 與各 workflow 的 `start`、階段設定。測試要求：`tests/handoff/test_workflows.py` 先寫失敗的單元測試，涵蓋沒有檔案用內建、專案檔整份取代內建、`default` 指向不存在的 workflow；`python3 -I -B tests/handoff/test_all.py workflows` 通過。
-- [x] 1.2 在 `workflows.py` 加入驗證（design D3）：缺少或多出階段、該階段不接受的 key（例如 `finish.max_round`、`implement.failure`、`blocked`）、不允許的值、缺少 `implement.max_round`、`max_round` 不是 1 以上的整數（含 `review.max_round: 0`）、階段的 `role` 不在 `roles.yaml`，各丟出寫明 workflow、階段、key 的 `HandoffError`。測試要求：同一檔先為每種拒絕情況寫失敗的測試，並有一個測試確認兩個內建 workflow 通過驗證；`python3 -I -B tests/handoff/test_all.py workflows` 通過。
+- [x] 1.1 新增 `handoff_runtime/workflows.py`：讀取 `<main>/.agent-handoff/workflows.yaml`，沒有時用寫在模組裡的內建設定（design D2）；回傳 `default` 與各 workflow 的 `start`、階段設定。測試要求：`tests/handoff/test_workflows.py` 先寫失敗的單元測試，涵蓋沒有檔案用內建、專案檔整份取代內建、`default` 指向不存在的 workflow；`python3 -I -B tests/handoff/test_all.py unit` 通過（`test_workflows.py` 屬於 `unit` 區段）。
+- [x] 1.2 在 `workflows.py` 加入驗證（design D3）：缺少或多出階段、該階段不接受的 key（例如 `finish.max_round`、`implement.failure`、`blocked`）、不允許的值、缺少 `implement.max_round`、`max_round` 不是 1 到 9999 的整數（含 `review.max_round: 0`）、階段的 `role` 不在 `roles.yaml`，各丟出寫明 workflow、階段、key 的 `HandoffError`。測試要求：同一檔先為每種拒絕情況寫失敗的測試，並有一個測試確認兩個內建 workflow 通過驗證；`python3 -I -B tests/handoff/test_all.py unit` 通過（`test_workflows.py` 屬於 `unit` 區段）。
 
 ## 2. 啟動時選擇 workflow
 

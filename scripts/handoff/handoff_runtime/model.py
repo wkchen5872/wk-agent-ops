@@ -154,11 +154,13 @@ class Record:
 def legacy_delivery_check(kv: KV, sec: str = "finish_template") -> None:
     """ho_legacy_delivery_check: reject the removed finish.delivery setting and {delivery} placeholder.
 
-    sec is "finish" for a roles.yaml template, finish_template (the default) for loop.yaml.
+    sec is a roles.yaml section (finish, or the role a workflow's finish stage names), or finish_template (the
+    default) for loop.yaml.
     """
-    source, sections = ("roles.yaml", "finish") if sec == "finish" else (None, "finish or finish_template")
-    if (kv.get("finish.delivery") is not None
-            or (sec != "finish" and kv.get(sec + ".delivery") is not None)
+    in_loop = sec.endswith("_template")
+    source, sections = (None, "finish or finish_template") if in_loop else ("roles.yaml", sec)
+    if (kv.get(sec + ".delivery") is not None
+            or (in_loop and kv.get("finish.delivery") is not None)
             or "{delivery}" in kv.value(sec + ".name") or "{delivery}" in kv.value(sec + ".prompt")):
         raise HandoffError(
             "finish.delivery was removed. In %s, delete the delivery key under %s, remove {delivery} from %s.name and "

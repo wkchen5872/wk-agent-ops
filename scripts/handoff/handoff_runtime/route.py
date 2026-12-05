@@ -45,7 +45,10 @@ def _number(text: str) -> Optional[int]:
     if m is None:
         return None
     sign, hexa, octal, decimal = m.groups()
-    n = int(hexa, 16) if hexa else int(octal, 8) if octal else int(decimal) if decimal else 0
+    try:
+        n = int(hexa, 16) if hexa else int(octal, 8) if octal else int(decimal) if decimal else 0
+    except ValueError:  # longer than int() converts (Python 3.11+)
+        return None
     return -n if sign == "-" else n
 
 

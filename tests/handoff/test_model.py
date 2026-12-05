@@ -2,7 +2,7 @@ import unittest
 
 import handoffcases as handoffcases
 from handoff_runtime import HandoffError, kvfile
-from handoff_runtime.model import Loop, Record, Role, Stage, legacy_delivery_check
+from handoff_runtime.model import Loop, Record, Role, Stage, legacy_delivery_check, moved_settings_check
 
 LOOP = """change: add-export
 max_rounds: 3
@@ -81,6 +81,12 @@ class ModelTest(unittest.TestCase):
         self.assertEqual((auto["implement"].max_round, auto["review"].next), ("10", "finish"))
         self.assertEqual(stages("finish:\n  trigger: ask\n")["review"].next, "end")
         self.assertEqual(stages("max_rounds:\n")["implement"].max_round, "")
+
+    def test_moved_settings_in_dotted_role(self):
+        """a moved setting inside a role whose name holds a dot is still refused (codex-add-handoff-workflows-r01/F-03)"""
+        with self.assertRaises(HandoffError) as e:
+            moved_settings_check(kvfile.KV("codex.rev:\n  harness: codex\n  worktree: new\n"))
+        self.assertIn("codex.rev.worktree", str(e.exception))
 
     def test_phase_and_adopted(self):
         """model: an older loop.yaml is an implementation loop with no adopted role; a design loop records both"""

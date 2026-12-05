@@ -48,7 +48,7 @@ A workflow SHALL be accepted only when `start` is `implement` and its stages are
 - **THEN** `handoff-start` exits non-zero naming the missing `finish` stage and opens nothing
 
 ### Requirement: Each stage accepts a fixed set of keys
-The `implement` stage SHALL accept `role`, `name`, `next: review`, and a required `max_round`. The `review` stage SHALL accept `role`, `name`, `worktree`, `failure: implement`, `next` as `finish` or `end`, and an optional `max_round`. The `finish` stage SHALL accept `role`, `name`, `worktree`, and `next: end`. `max_round` SHALL be an integer of 1 or more. Any other key or value SHALL be refused before any session opens, naming the workflow, the stage, and the key.
+The `implement` stage SHALL accept `role`, `name`, `next: review`, and a required `max_round`. The `review` stage SHALL accept `role`, `name`, `worktree`, `failure: implement`, `next` as `finish` or `end`, and an optional `max_round`. The `finish` stage SHALL accept `role`, `name`, `worktree`, and `next: end`. `max_round` SHALL be an integer from 1 to 9999. Any other key or value SHALL be refused before any session opens, naming the workflow, the stage, and the key.
 
 #### Scenario: Unknown key
 - **WHEN** a stage sets `blocked: starter`
@@ -58,13 +58,20 @@ The `implement` stage SHALL accept `role`, `name`, `next: review`, and a require
 - **WHEN** the finish stage sets `max_round: 1`, or the implement stage sets `failure: review`
 - **THEN** `handoff-start` exits non-zero naming the stage and the key and opens nothing
 
-#### Scenario: Round limit is not an integer of 1 or more
-- **WHEN** `implement.max_round` is `ten`, or `review.max_round` is `0`
+#### Scenario: Round limit is not an integer from 1 to 9999
+- **WHEN** `implement.max_round` is `ten` or `10000`, or `review.max_round` is `0`
 - **THEN** `handoff-start` exits non-zero naming the stage and the value and opens nothing
 
 #### Scenario: Doctor gives the same verdict
 - **WHEN** `handoff-doctor` checks a workflows file that `handoff-start` would refuse
 - **THEN** it prints a `fail` line with the same message
+
+### Requirement: Every line of a workflows file is placed
+Each workflow, stage, and key SHALL be set once, as a `key: value` line indented at its level. Any other line SHALL be refused before any session opens, naming the workflow, the stage, and the key or line.
+
+#### Scenario: Line that cannot be placed
+- **WHEN** a stage holds `max_round 1` without a colon, sets `next` twice, or indents a key deeper than the stage's other keys
+- **THEN** `handoff-start` exits non-zero naming the workflow, the stage, and the key or line, and opens nothing
 
 ### Requirement: Review and finish stages choose their worktree
 The `review` and `finish` stages SHALL accept `worktree` as `shared` (the implementer's worktree) or `new` (a separate worktree), defaulting to `shared`. Any other value, and `worktree` on the `implement` stage, SHALL be refused before any session opens.

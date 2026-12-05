@@ -12,7 +12,7 @@
 # role      the roles.yaml section that opens the stage (any section name)
 # name      overrides the role's session name for this stage
 # worktree  shared (default: the implementer's worktree) or new (a worktree of its own)
-# max_round the last round the stage may run; past it the hook notifies you instead of handing over
+# max_round the last round the stage may run (1 to 9999); past it the hook notifies you instead of handing over
 # A review with next: end completes the loop; run handoff-finish to finish it by hand.
 
 default: coding-review-flow

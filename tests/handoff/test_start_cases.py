@@ -503,6 +503,27 @@ class WorkflowStartCases(unittest.TestCase):
         self.assertEqual([self.config(self.wt(path), k) for k in keys],
                          ["claude - eng - {change}", "codex - check - {change}", "new"])
 
+    def test_dotted_role_name(self):
+        """a role section named with a dot opens with its whole template (codex-add-handoff-workflows-r01/F-03)"""
+        path = self.project("wf-dotted", "w11")
+        roles = path / ROLES
+        roles.write_text(read(roles).replace("\nimplement:\n", "\nclaude.impl:\n"))
+        self.workflows(path, self.example.replace("    role: implement\n", "    role: claude.impl\n", 1))
+        out = self.start(path)
+        self.assertEqual((out.returncode, self.config(self.wt(path), "implement_template.model")), (0, "opus"), out.stdout)
+
+    def test_stage_name_keeps_delivery_check(self):
+        """a stage name override does not hide {delivery} in the finish role's name (codex-add-handoff-workflows-r01/F-04)"""
+        path = self.project("wf-delivery", "w12")
+        roles = path / ROLES
+        roles.write_text(read(roles).replace('"codex - finish - {change}"', '"codex - finish - {change} {delivery}"'))
+        self.workflows(path, self.example.replace("    role: finish\n", '    role: finish\n    name: "c - f - {change}"\n'))
+        self.reject(self.start(path), "0", "{delivery} from finish.name")
+        self.assertFalse(self.wt(path).is_dir())
+        doctor = self.box.doctor_in(path, stderr=subprocess.STDOUT)
+        self.assertNotEqual(doctor.returncode, 0, doctor.stdout)
+        self.assertTrue(grep(doctor.stdout, "^fail role finish: finish.delivery was removed"), doctor.stdout)
+
     def test_missing_role(self):
         """a stage naming a role roles.yaml does not define is refused, naming the stage and the role"""
         path = self.project("wf-norole", "w10")

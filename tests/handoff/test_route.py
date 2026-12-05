@@ -178,6 +178,14 @@ class LimitTest(unittest.TestCase):
         for text, want in NUMBERS.items():
             self.assertEqual(route._number(text), want, repr(text))
 
+    def test_number_too_long_for_int(self):
+        """a hand-edited max_round too long for int() stops for the user instead of raising
+        (codex-add-handoff-workflows-r01/F-02)"""
+        huge = "1" + "0" * 4400
+        self.assertIsNone(route._number(huge))
+        got = decide(rec(**CHANGES), loop=LOOP.replace("max_round: 3", "max_round: " + huge))
+        self.assertEqual(got.action, "user:invalid-max-rounds")
+
     def test_limit(self):
         """the round limit is round >= max_rounds, and unknown when either is not an integer"""
         self.assertTrue(route._at_limit("3", "3"))

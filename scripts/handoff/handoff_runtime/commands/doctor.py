@@ -46,7 +46,11 @@ def _check_repo(main_wt: str) -> int:
     fd, scratch = tempfile.mkstemp()
     os.close(fd)
     try:
-        workflows.stage_roles(kvfile.load(roles), wf, scratch)
+        try:
+            workflows.stage_roles(kvfile.load(roles), wf, scratch)
+        except HandoffError as e:
+            print("\n".join(checks.check_base(roles) + [check_line("fail", "role", "finish: %s" % e)]))
+            return 1
         return checks.preflight(scratch, secs, roles)
     finally:
         os.remove(scratch)

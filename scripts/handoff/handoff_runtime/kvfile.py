@@ -47,7 +47,8 @@ class KV:
 
     def get(self, path: str) -> Optional[str]:
         if "." in path:
-            sec, key = path.split(".", 1)
+            # A key holds no dot; a section name may (a custom role such as codex.impl).
+            sec, key = path.rsplit(".", 1)
             v = self._nested.get((sec, key)) if sec else self._top.get(key)
         else:
             v = self._top.get(path)
@@ -83,7 +84,7 @@ def write_key(path: str, key_path: str, value: str) -> None:
     """
     sec, key = ("", key_path)
     if "." in key_path:
-        sec, key = key_path.split(".", 1)
+        sec, key = key_path.rsplit(".", 1)
     emit = (key + ": " + value) if sec == "" else ("  " + key + ": " + value)
     try:
         with open(path, encoding="utf-8", errors="surrogateescape") as f:
