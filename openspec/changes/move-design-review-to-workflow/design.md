@@ -65,6 +65,7 @@ A project file replaces the built-in workflows entirely; this is not changed. Wh
 - A user with a project `workflows.yaml` runs the new command and gets "unknown workflow" → the message lists the defined workflows; the documentation and the example say what to copy.
 - The author is working when the pass message arrives → hosts already queue a message to a working agent; a session at a dialog does not get it, and the user's notice is unaffected.
 - A starter workflow is always a design review: its review task cannot be changed. Another task with the starter as author needs a later change.
+- A project `workflows.yaml` whose `default` is a starter workflow → the pass notice's `handoff-start <change-id> --worktree here` selects that design workflow again and is refused, so the user adds `--workflow <an implementation workflow>` by hand. This rare setup gets no rule of its own, and the notice text is unchanged (codex-move-design-review-to-workflow-r01/F-03).
 
 ## Migration Plan
 
