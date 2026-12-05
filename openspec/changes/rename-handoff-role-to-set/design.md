@@ -30,9 +30,17 @@ Alternative considered: `handoff-set <branch> max_round=<n>`. Rejected: the limi
 
 ### D3. Resuming a loop stopped at the limit
 
-After writing the new limit, if the newest record is the last line of `.routed`, and `route.decide` gives `user:round-limit` for it with the old limit but not with the new one (this covers both the implement limit, reached by a review, and the review limit, reached by an implement record), the command removes that record from `.routed` (and `.notified`) and runs the normal foreground routing once. Everything that follows (message the implementer, log, notices, starter report) is the existing route code.
+The new limit is written to every copy of `loop.yaml` with the helper the role change already uses (a reviewer or finish role in its own worktree has a copy). The newest record of the whole loop is found the way the role change finds a waiting record, across those worktrees.
 
-If routing then fails to deliver, the outcome is the existing retry outcome: the user is told, and `handoff-route --foreground` tries again.
+The command then looks at that newest record only. It is resumed when all three hold:
+
+- it is marked processed in `.routed` of its own directory;
+- its last line in `routing.log` is `user:round-limit`;
+- `route.decide` with the limit now in `loop.yaml` no longer gives `user:round-limit`.
+
+Resuming removes the record from `.routed` and `.notified` in that directory and runs the normal foreground routing there once. The rule reads only what is on disk now, not the old limit, so running the same command again after any failure (a copy not written, a mark not removed) finishes the job. A record that was delivered or left unconfirmed is not at `user:round-limit` in the log, so it is never sent again by this path.
+
+If a copy of `loop.yaml` cannot be written, the command reports which one and exits non-zero without routing; the fix is to rerun it.
 
 ### D4. Every stage is treated the same
 
@@ -43,6 +51,7 @@ What that means for `implement`:
 - Its session is always open, so in practice it is always `--replace`.
 - The route can already open a reviewer or finish role that has no session. It gains the same for the implementer: no session recorded → open one from the template in the implementer's worktree, with the repair task (after a `changes-required` review) or the stage's prompt (round 1).
 - No check of the old session's state: uncommitted work stays in the worktree for the new implementer, and a session that was still working is closed.
+- Replacing a role does not raise a limit. A `changes-required` review that was stopped at the round limit stays stopped: the settings change, nothing opens, and the command points to `--max-round`, whose resume (D3) then opens the new implementer.
 - The one remaining stage-specific rule is `--worktree new`, refused for `implement`: the loop's directory lives in that worktree. `--max-round` is refused for `finish`, as in `workflows.yaml`.
 
 ### D5. No alias

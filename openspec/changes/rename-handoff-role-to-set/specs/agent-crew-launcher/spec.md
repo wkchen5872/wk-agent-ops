@@ -1,11 +1,15 @@
 ## ADDED Requirements
 
 ### Requirement: handoff-set changes the round limit of a running loop
-`handoff-set <branch> <implement|review> --max-round <n>` SHALL write `<n>` as that stage's round limit in the loop's `loop.yaml` and change nothing else. `<n>` SHALL be an integer from 1 to 40, as in `workflows.yaml`; any other value SHALL be refused, leaving `loop.yaml` unchanged. `--max-round` SHALL NOT be combined with an override, `--worktree`, or `--replace`, and SHALL be refused for the `finish` stage. `workflows.yaml` is never changed.
+`handoff-set <branch> <implement|review> --max-round <n>` SHALL write `<n>` as that stage's round limit in every copy of the loop's `loop.yaml`, as a role change does, and change nothing else. `<n>` SHALL be an integer from 1 to 40, as in `workflows.yaml`; any other value SHALL be refused, leaving `loop.yaml` unchanged. It SHALL NOT be combined with an override, `--worktree`, or `--replace`, and SHALL be refused for `finish`.
 
 #### Scenario: Limit raised while the loop runs
 - **WHEN** `handoff-set add-export implement --max-round 8` runs for a loop in round 2 with limit 5
 - **THEN** `loop.yaml` holds limit 8 for the implement stage, no session is opened or messaged, and the command prints the old and new limit
+
+#### Scenario: Reviewer in its own worktree
+- **WHEN** the reviewer works in a worktree of its own and `handoff-set add-export implement --max-round 8` runs from either worktree
+- **THEN** the loop's `loop.yaml` in both worktrees holds limit 8
 
 #### Scenario: Value out of range
 - **WHEN** `handoff-set add-export implement --max-round 0`, `41`, or `ten` runs
@@ -20,7 +24,7 @@
 - **THEN** it exits non-zero saying the finish stage has no round limit
 
 ### Requirement: Raising the limit resumes a loop stopped at it
-When the loop's newest record was stopped at that stage's round limit and the new limit allows another round, `handoff-set --max-round` SHALL route that record again under the new limit, so the next step is taken as if the limit had been that value from the start. When the new limit still does not allow another round, the command SHALL say so and route nothing.
+When the routing log shows that the loop's newest record, in whichever worktree holds it, was stopped at a round limit and the limit now in `loop.yaml` allows another round, `handoff-set --max-round` SHALL route that record again from its own directory, once. When the limit still does not allow another round, it SHALL say so and route nothing. Running the same command again after a failure SHALL complete the same steps.
 
 #### Scenario: Loop stopped at the implement limit
 - **WHEN** round 5 of a loop with implement limit 5 ended in `changes-required`, the user was told the limit was reached, and `handoff-set add-export implement --max-round 7` runs
@@ -29,6 +33,14 @@ When the loop's newest record was stopped at that stage's round limit and the ne
 #### Scenario: New limit is still reached
 - **WHEN** the same loop is stopped at round 5 and `handoff-set add-export implement --max-round 5` runs
 - **THEN** the command says round 5 has already reached the limit and messages no one
+
+#### Scenario: Review record is in the reviewer's worktree
+- **WHEN** the reviewer has its own worktree, its round 5 review was stopped at limit 5 there, and `handoff-set add-export implement --max-round 7` runs from the implementer's worktree
+- **THEN** that review is routed from the reviewer's worktree and the implementer is messaged once for round 6
+
+#### Scenario: Command repeated after a failure
+- **WHEN** the new limit was written but the command failed before the stopped record was routed, and the same command runs again
+- **THEN** the stopped record is routed under the limit already in `loop.yaml`
 
 #### Scenario: Loop not stopped at the limit
 - **WHEN** the newest record is an implement record waiting for review
@@ -61,11 +73,15 @@ In an implementation loop, with `--replace`, `handoff-set` SHALL replace the ope
 - **THEN** it exits non-zero saying the role is open and `--replace` is needed, as for an open reviewer
 
 ### Requirement: A replaced implementer's round goes to the new implementer
-After the implementer is replaced, the new implementer SHALL open in the implementer's worktree as follows: when the newest record is a `changes-required` review, at once with the repair task for the next round; when the loop has no record yet, at once with the implement stage's prompt for round 1; when the newest record is an `implement` record, when the review hands the work back. `--worktree new` SHALL be refused for the implement stage.
+After the implementer is replaced, the new implementer SHALL open in the implementer's worktree as follows: when the newest record is a `changes-required` review that was not stopped at the round limit, at once with the repair task for the next round; when the loop has no record yet, at once with the implement stage's prompt for round 1; when the newest record is an `implement` record, when the review hands the work back. `--worktree new` SHALL be refused for the implement stage.
 
 #### Scenario: Review is waiting for a repair
 - **WHEN** the newest record is the round 2 review with `changes-required` and the implementer is replaced
 - **THEN** the new implementer opens and is given the round 3 repair task with that review report, and the routing log records the hand-off
+
+#### Scenario: Review was stopped at the round limit
+- **WHEN** the round 3 review with `changes-required` was stopped at implement limit 3 and the implementer is replaced
+- **THEN** the new settings are written, no implementer opens, and the command says to raise the limit with `handoff-set add-export implement --max-round <n>`, which then opens the new implementer for round 4
 
 #### Scenario: First round in progress
 - **WHEN** the loop has no record yet and the implementer is replaced
