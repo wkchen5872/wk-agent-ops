@@ -69,11 +69,15 @@ The user's notice SHALL be sent for every record exactly as without a starter. A
 - **THEN** only the user is notified
 
 ### Requirement: The starter gets one attempt per record
-Routing SHALL make one attempt per record and record its result in the routing log. It SHALL send nothing when the starter session is closed or runs another program, or when the Herdr app reports it as not idle. On herdr and Xirp a working starter SHALL get the one attempt, with the host's result recorded.
+Routing SHALL make one attempt per record and record its result in the routing log. It SHALL send nothing when the starter session is closed, runs another program, or waits at a dialog (blocked). A working starter SHALL get the one attempt on every host, with the host's result recorded.
 
 #### Scenario: Starter is busy on Herdr app
 - **WHEN** the Herdr app reports the starter terminal as working when a record is blocked
-- **THEN** the user is notified, nothing is sent to the starter, the routing log records that it was not messaged, and the record is processed once as before
+- **THEN** the user is notified, one message is sent to the starter, the routing log records the result, and the record is processed once as before
+
+#### Scenario: Starter waits at a dialog
+- **WHEN** the starter's host reports it as blocked when a record is blocked
+- **THEN** the user is notified, nothing is sent to the starter, the routing log records that it was not messaged, and no second attempt follows
 
 #### Scenario: Starter is busy on herdr or Xirp
 - **WHEN** a herdr or Xirp starter is working when a record is blocked

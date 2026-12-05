@@ -23,7 +23,7 @@ from typing import List, Optional
 from agent_runtime import git, proc
 
 from .. import HandoffError, cp, harness, kvfile, launch, os_error_text, route, worktree
-from ..hosts import xirp
+from ..hosts import HOSTS, xirp
 from ..hosts.delivery import Status
 from ..jsonvalues import field, json_values, raw_field, raw_text
 from ..model import Loop, Record, Role, RoleTemplate, legacy_delivery_check, loop_key_of
@@ -337,6 +337,36 @@ def agent_label(sess_json: str) -> str:
     return "\n".join(out).rstrip("\n")
 
 
+def _starter_target(dec: route.Decision, o: Outcome, r: Record, loop: Loop) -> str:
+    """Who besides the user hears of this outcome (add-handoff-blocked-routing D3): the workflow's end for completion,
+    the stage's blocked for any other stop or retry, nobody for a handoff delivered to the next role."""
+    if dec.step is Step.FINISH_DONE or (dec.step is Step.STOP and dec.action == "user:pass-end"):
+        return loop.end
+    if o.outcome == "delivered":
+        return ""
+    st = loop.stages.get(r.role)
+    return st.blocked if st else ""
+
+
+def _to_starter(d: str, base: str, loop: Loop, r: Record, root: str, o: Outcome) -> None:
+    """One report to the loop's starter, at most once per record (.starter is written first); the result is logged and
+    nothing else depends on it."""
+    s = loop.starter
+    if s is None or base in _lines(d + "/.starter"):
+        return
+    _append(d + "/.starter", base)
+    report = "報告：%s。" % os.path.join(root, r.report) if r.report else ""
+    text = ("[handoff] %s 第 %s 輪（commit %s）：%s%s%s迴圈目錄：%s。這是你啟動的交接迴圈送來的報告。"
+            % (loop.change, r.round, r.head[:7], o.detail + " " if o.detail else "",
+               "下一步：%s " % o.next if o.next else "", report, d))
+    try:
+        dv = HOSTS[s.host].report(s.session, s.harness, text, s.herdr_session)
+        result = "messaged:%s" % s.session if dv.status is Status.CONFIRMED else "not-messaged:%s:%s" % (s.session, dv.reason)
+    except Exception as e:  # a report never changes the routing outcome
+        result = "not-messaged:%s:%s" % (s.session, type(e).__name__)
+    log(d, "%s starter:%s" % (base, result))
+
+
 def route_dir(d: str, root: str, manual: bool, stop: Stop) -> None:
     loop_path = d + "/loop.yaml"
     rec = worktree.newest_in(d)
@@ -419,6 +449,8 @@ def route_dir(d: str, root: str, manual: bool, stop: Stop) -> None:
             return
         _append(d + "/.notified", base)
     notify(ctx, o.kind, o.verdict, o.next, o.detail)
+    if _starter_target(dec, o, r, loop) == "starter":
+        _to_starter(d, base, loop, r, root, o)
     if o.outcome != "retry":
         _append(d + "/.routed", base)
 

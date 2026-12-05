@@ -62,6 +62,8 @@ class ReadTest(Files):
             ("review", "review", "end", "implement", "", ""),
             ("finish", "finish", "end", "", "", "")])
         self.assertEqual(wf.flows["coding-auto-flow"].stages["review"].next, "finish")
+        for flow in wf.flows.values():
+            self.assertEqual(([s.blocked for s in flow.stages.values()], flow.end), (["starter"] * 3, "starter"))
 
     def test_file_replaces_builtin(self):
         """a project file replaces the built-in workflows entirely"""
@@ -103,8 +105,8 @@ class ValidateTest(Files):
              ("my-flow", "deploy", "implement, review, and finish")),
             ("missing stage", FLOW.split("  finish:\n")[0], ("my-flow", "finish")),
             ("start is not implement", FLOW.replace("start: implement", "start: review"), ("my-flow", "start", "review")),
-            ("unknown key", FLOW.replace("    next: end\n  finish:", "    next: end\n    blocked: starter\n  finish:"),
-             ("my-flow", "review", "blocked")),
+            ("unknown key", FLOW.replace("    next: end\n  finish:", "    next: end\n    success: review\n  finish:"),
+             ("my-flow", "review", "success")),
             ("finish.max_round", FLOW + "    max_round: 1\n", ("my-flow", "finish", "max_round")),
             ("implement.failure", FLOW.replace("    max_round: 5\n", "    max_round: 5\n    failure: review\n"),
              ("my-flow", "implement", "failure")),
@@ -145,6 +147,29 @@ class ValidateTest(Files):
         for name, text, phrases in cases:
             with self.subTest(name):
                 self.refused(text, *phrases)
+
+    def test_blocked_and_end(self):
+        """every stage accepts blocked and a workflow accepts end, each starter or user; unset is "" (user)"""
+        self.write(FLOW)
+        wf = workflows.select(self.main, "", ROLES)
+        self.assertEqual(([s.blocked for s in wf.stages.values()], wf.end), (["", "", ""], ""))
+        for v in ("starter", "user"):
+            text = FLOW.replace("  start: implement\n", "  start: implement\n  end: %s\n" % v)
+            for st in ("    max_round: 5\n", "    failure: implement\n", "    role: finish\n"):
+                text = text.replace(st, st + "    blocked: %s\n" % v)
+            self.write(text)
+            wf = workflows.select(self.main, "", ROLES)
+            self.assertEqual(([s.blocked for s in wf.stages.values()], wf.end), ([v, v, v], v))
+
+    def test_blocked_and_end_refused(self):
+        """blocked and end other than starter or user are refused, naming where and the value"""
+        for stage, anchor in (("implement", "    max_round: 5\n"), ("review", "    failure: implement\n"),
+                              ("finish", "    role: finish\n")):
+            for v in ("implement", "end"):
+                with self.subTest(stage=stage, value=v):
+                    self.refused(FLOW.replace(anchor, anchor + "    blocked: %s\n" % v), "my-flow", stage, "blocked", v)
+        self.refused(FLOW.replace("  start: implement\n", "  start: implement\n  end: finish\n"),
+                     "my-flow", "end", "finish")
 
     def test_max_round_upper_bound(self):
         """40 is the largest max_round accepted: 40 rounds fill 80 of a loop's 99 records"""
