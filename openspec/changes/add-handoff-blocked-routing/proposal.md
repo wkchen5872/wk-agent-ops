@@ -5,9 +5,10 @@ A handoff loop that stops (a blocked record, the round limit, an undelivered han
 ## What Changes
 
 - `handoff-start` records the **starter** in `loop.yaml`: the session that ran the command, when its host reports a supported agent running in it. Run from a plain terminal, a loop has no starter.
-- A workflow stage accepts `blocked: starter` or `blocked: user` (default `user`, today's behavior).
-- When a record of a stage with `blocked: starter` makes the loop wait for the user or completes the loop, routing also sends one message to the starter session. The user's notice is sent as before, in every case.
-- The built-in workflows and `workflows.example.yaml` set `blocked: starter` on all three stages. A loop with no starter behaves exactly as today.
+- A workflow stage accepts `blocked: starter` or `blocked: user` (default `user`, today's behavior). It covers only the cases where the loop waits for the user.
+- A workflow accepts `end: starter` or `end: user` beside `start` (default `user`). It covers loop completion.
+- When a record of a stage with `blocked: starter` makes the loop wait for the user, or a loop whose workflow has `end: starter` completes, routing also sends one message to the starter session. The user's notice is sent as before, in every case.
+- The built-in workflows and `workflows.example.yaml` set `blocked: starter` on all three stages and `end: starter`. A loop with no starter behaves exactly as today.
 - A message the starter cannot receive (busy, closed, another program in front) is logged and not retried; nothing else changes for that record.
 
 Out of scope (later changes): opening an orchestrator session, any target other than `starter` and `user` (a stage name, `end`), `--role`/`--prompt`, renaming roles or `handoff-role`, the design loop (its author already receives review results), starters for loops started before this change.
@@ -20,11 +21,11 @@ Out of scope (later changes): opening an orchestrator session, any target other 
 
 ### Modified Capabilities
 
-- `agent-handoff-workflows`: stages accept `blocked`; built-in workflows set it; `handoff-start` records the starter.
+- `agent-handoff-workflows`: stages accept `blocked`; a workflow accepts `end`; built-in workflows set it; `handoff-start` records the starter.
 - `agent-handoff-routing`: routing messages the starter when a stage says so.
 
 ## Impact
 
-- `scripts/handoff/handoff_runtime/`: `workflows.py` (key, built-ins), `model.py` (`Stage.blocked`, starter in `Loop`), `commands/start.py` (record starter, write `stage_<s>.blocked`), `commands/route.py` (send the starter message).
+- `scripts/handoff/handoff_runtime/`: `workflows.py` (key, built-ins), `model.py` (`Stage.blocked`, starter in `Loop`), `commands/start.py` (record starter, write `stage_<s>.blocked` and the workflow's `end`), `commands/route.py` (send the starter message).
 - `template/common/skills/agent-handoff/workflows.example.yaml`, `docs/agent-handoff/`, `scripts/handoff/README.md`.
-- A project `workflows.yaml` without `blocked` keeps today's behavior. No migration.
+- A project `workflows.yaml` without `blocked` and `end` keeps today's behavior. No migration.

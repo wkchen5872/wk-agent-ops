@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Routing tells the starter when a stage says so
-When routing a record makes the loop wait for the user (a stop, or a handoff that could not be delivered) or completes the loop, and the stage the record belongs to has `blocked: starter`, and the loop has a starter, routing SHALL send one message to the starter session through its host. Routing SHALL send it where it sends the user's notice, at most once per record. A handoff delivered to the next role SHALL NOT message the starter.
+When a record makes the loop wait for the user (a stop, or a handoff that could not be delivered), the stage of the record's role has `blocked: starter`, and the loop has a starter, routing SHALL send one message to the starter session through its host. Routing SHALL send it where it sends the user's notice, at most once per record. A handoff delivered to the next role SHALL NOT message the starter.
 
 #### Scenario: Blocked implementer
 - **WHEN** the implementer writes a `blocked` record, the implement stage has `blocked: starter`, and the loop's starter is terminal `t2f`
@@ -11,9 +11,9 @@ When routing a record makes the loop wait for the user (a stop, or a handoff tha
 - **WHEN** a review returns `changes-required` at the implement stage's round limit and the review stage has `blocked: starter`
 - **THEN** the starter receives one message that the round limit was reached
 
-#### Scenario: Loop completes
-- **WHEN** a passing review ends a `coding-review-flow` loop, or a finish record ends a `coding-auto-flow` loop, and that stage has `blocked: starter`
-- **THEN** the starter receives one message that the loop is complete
+#### Scenario: Undelivered handoff
+- **WHEN** an implement record cannot be delivered to the reviewer and the implement stage has `blocked: starter`
+- **THEN** the starter receives one message with the first notice the user gets for that record
 
 #### Scenario: Handoff delivered
 - **WHEN** an implement record is handed to the reviewer
@@ -21,6 +21,17 @@ When routing a record makes the loop wait for the user (a stop, or a handoff tha
 
 #### Scenario: Stage says user
 - **WHEN** the record's stage has `blocked: user`
+- **THEN** the starter receives nothing
+
+### Requirement: Routing tells the starter when the loop completes
+When a record completes the loop (a passing review that goes to `end`, or `finish`/`done`), the workflow has `end: starter`, and the loop has a starter, routing SHALL send one message to the starter session, where it sends the user's notice and at most once per record. Stage `blocked` values SHALL NOT affect it.
+
+#### Scenario: Loop completes
+- **WHEN** a passing review ends a `coding-review-flow` loop, or a `finish`/`done` record ends a `coding-auto-flow` loop, and the workflow has `end: starter`
+- **THEN** the starter receives one message that the loop is complete
+
+#### Scenario: Completion with end set to user
+- **WHEN** a loop completes, its workflow has `end: user`, and its stages have `blocked: starter`
 - **THEN** the starter receives nothing
 
 ### Requirement: The starter message says what the user's notice says
@@ -42,5 +53,5 @@ The user's notice SHALL be sent for every record exactly as without a starter. A
 - **THEN** the user is notified, no session is opened, and routing ends normally
 
 #### Scenario: Loop started before this change
-- **WHEN** a loop whose `loop.yaml` has no starter and no stage `blocked` routes a blocked record
+- **WHEN** a loop whose `loop.yaml` has no starter, no stage `blocked`, and no `end` routes a blocked record or completes
 - **THEN** only the user is notified

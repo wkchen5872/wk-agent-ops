@@ -47,8 +47,23 @@ A stage's `blocked` SHALL be `starter` or `user`, and `user` when not set; any o
 - **WHEN** the command runs in a terminal whose foreground program is a shell, or outside any host session
 - **THEN** `loop.yaml` records no starter and the loop starts as before
 
+### Requirement: A workflow's end names who is told when the loop completes
+A workflow SHALL accept `end` beside `start`, as `starter` or `user`, and `user` when not set; any other value SHALL be refused before any session opens, naming the workflow and the value. The value SHALL be stored in the loop's `loop.yaml`. `end` SHALL apply only to loop completion and a stage's `blocked` only to the loop waiting for the user.
+
+#### Scenario: End omitted
+- **WHEN** a project workflow sets no `end` and its loop completes
+- **THEN** only the user is notified, even when the loop has a starter and every stage has `blocked: starter`
+
+#### Scenario: End is not starter or user
+- **WHEN** a workflow sets `end: finish`
+- **THEN** `handoff-start` exits non-zero naming the workflow and the value and opens nothing, and `handoff-doctor` prints a `fail` line with the same message
+
+#### Scenario: Blocked and end set differently
+- **WHEN** a workflow sets `end: starter` and its review stage sets `blocked: user`
+- **THEN** a blocked review record notifies only the user, and the loop's completion also messages the starter
+
 ### Requirement: The built-in workflows tell the starter
-The built-in workflows and the installed `workflows.example.yaml` SHALL set `blocked: starter` on the implement, review, and finish stages. A built-in workflow's loop that has no starter SHALL behave as it did before stages had `blocked`.
+The built-in workflows and the installed `workflows.example.yaml` SHALL set `blocked: starter` on the implement, review, and finish stages and `end: starter` on the workflow. A built-in workflow's loop that has no starter SHALL behave as it did before stages had `blocked`.
 
 #### Scenario: Started from a plain terminal
 - **WHEN** a built-in workflow's loop is started from a terminal that is not an agent session and a record is blocked

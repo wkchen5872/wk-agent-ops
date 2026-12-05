@@ -1,16 +1,16 @@
 ## 1. Workflow key
 
-- [ ] 1.1 Tests first in `tests/handoff/test_workflows.py`: each stage accepts `blocked: starter|user`, refuses other values naming stage and value, default is unset; built-in constant still equals `workflows.example.yaml`
-- [ ] 1.2 Add `blocked` to `Stage`, to the accepted keys in `workflows.py`, and `blocked: starter` to the built-in constant and `template/common/skills/agent-handoff/workflows.example.yaml`
+- [ ] 1.1 Tests first in `tests/handoff/test_workflows.py`: each stage accepts `blocked: starter|user` and a workflow accepts `end: starter|user`, other values are refused naming where and the value, default is unset; built-in constant still equals `workflows.example.yaml`
+- [ ] 1.2 Add `blocked` to `Stage` and its accepted keys, `end` to `Workflow` and `_workflow()`, and `blocked: starter` with `end: starter` to the built-in constant and `template/common/skills/agent-handoff/workflows.example.yaml`
 
 ## 2. Record the starter
 
-- [ ] 2.1 Section tests first: `handoff-start` from a fake agent session writes `starter` and `starter_template` to `loop.yaml`; from a plain shell or outside a host writes neither; `stage_<s>.blocked` is written when the workflow sets it
+- [ ] 2.1 Section tests first: `handoff-start` from a fake agent session writes `starter` and `starter_template` to `loop.yaml`; from a plain shell or outside a host writes neither; `stage_<s>.blocked` and `workflow_end` are written when the workflow sets them
 - [ ] 2.2 Reuse the session detection from `commands/design.py` (move it to a shared place if needed) in `commands/start.py`; write the sections; read them in `Loop.from_kv`
 
 ## 3. Message the starter
 
-- [ ] 3.1 Section tests first: blocked record, round limit, undelivered handoff, and loop completion each message the starter once and still notify the user; a delivered handoff and `blocked: user` send nothing; a busy or closed starter is logged, the user is notified, the record is routed once; a `loop.yaml` without the new keys behaves as before
+- [ ] 3.1 Section tests first: blocked record, round limit, and undelivered handoff message the starter once when the stage has `blocked: starter`; completion (review pass to end, finish/done) messages it once when the workflow has `end: starter`, whatever the stages say; the user is notified in every case; a delivered handoff, `blocked: user`, and `end: user` send nothing; a busy or closed starter is logged, the user is notified, the record is routed once; a `loop.yaml` without the new keys behaves as before
 - [ ] 3.2 Send the message in `route_dir()` at the user's notice (design D3), with the routing log line; failures never change the outcome
 
 ## 4. Docs
