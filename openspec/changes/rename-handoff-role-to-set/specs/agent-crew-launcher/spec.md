@@ -41,6 +41,44 @@ The runtime installer SHALL install `handoff-set` and remove an installed `hando
 - **WHEN** `scripts/handoff/install.sh` runs on a machine that has `handoff-role` installed
 - **THEN** `handoff-set` is installed and `handoff-role` is gone from the install directories
 
+### Requirement: An open role can be replaced
+In an implementation loop, with `--replace`, `handoff-set` SHALL replace the open role of any stage: `implement`, `review`, or `finish`. It SHALL check the new settings first and change nothing when any check fails; otherwise it SHALL close the old session through its host, clear the role's session in `loop.yaml`, and write the new settings. No stage is exempt, and the state of the old session's work is not checked.
+
+#### Scenario: Reviewer replaced
+- **WHEN** a Codex reviewer is open and `handoff-set add-export review pi:openai/gpt-6.2-sol:medium:api --worktree new --replace` passes its checks
+- **THEN** the Codex session is deleted, `loop.yaml` holds the Pi review template with no reviewer session, and `roles.yaml` is unchanged
+
+#### Scenario: Replacement fails its checks
+- **WHEN** `--replace` is given and the new Pi model is not listed under its provider
+- **THEN** it exits non-zero, the old reviewer session still exists, and `loop.yaml` is unchanged
+
+#### Scenario: Implementer replaced
+- **WHEN** a Claude implementer is open and `handoff-set add-export implement codex:gpt-6.2-sol:high --replace` passes its checks
+- **THEN** the Claude session is deleted and `loop.yaml` holds the Codex implement template
+
+#### Scenario: Implementer without replace
+- **WHEN** `handoff-set add-export implement codex:gpt-6.2-sol:high` runs while the implementer session is open
+- **THEN** it exits non-zero saying the role is open and `--replace` is needed, as for an open reviewer
+
+### Requirement: A replaced implementer's round goes to the new implementer
+After the implementer is replaced, the new implementer SHALL open in the implementer's worktree as follows: when the newest record is a `changes-required` review, at once with the repair task for the next round; when the loop has no record yet, at once with the implement stage's prompt for round 1; when the newest record is an `implement` record, when the review hands the work back. `--worktree new` SHALL be refused for the implement stage.
+
+#### Scenario: Review is waiting for a repair
+- **WHEN** the newest record is the round 2 review with `changes-required` and the implementer is replaced
+- **THEN** the new implementer opens and is given the round 3 repair task with that review report, and the routing log records the hand-off
+
+#### Scenario: First round in progress
+- **WHEN** the loop has no record yet and the implementer is replaced
+- **THEN** the new implementer opens with the implement prompt for round 1
+
+#### Scenario: Reviewer is working
+- **WHEN** the newest record is `implement`/`done` and the implementer is replaced
+- **THEN** no implementer opens now, and the new implementer opens when a review returns `changes-required`
+
+#### Scenario: Implement stage in its own worktree
+- **WHEN** `handoff-set add-export implement codex:gpt-6.2-sol:high --worktree new --replace` runs
+- **THEN** it exits non-zero saying the implement stage keeps the loop's worktree, and nothing changes
+
 ## MODIFIED Requirements
 
 ### Requirement: A role that has not opened can be changed during the loop
@@ -65,21 +103,6 @@ In an implementation loop, `handoff-set <change-id> <review|finish> <override>` 
 #### Scenario: Role change on a design loop
 - **WHEN** `handoff-set add-export review codex:gpt-6.2-sol:high` runs while the loop of `add-export` is a design loop
 - **THEN** it exits non-zero, `loop.yaml` is unchanged, and no session is opened or closed
-
-### Requirement: An open review or finish role can be replaced
-In an implementation loop, with `--replace`, `handoff-set` SHALL replace an open review or finish role. It SHALL check the new settings first and change nothing when any check fails; otherwise it SHALL close the old session through its host, clear the role's session in `loop.yaml`, and write the new settings. The implementer SHALL NOT be replaceable.
-
-#### Scenario: Reviewer replaced
-- **WHEN** a Codex reviewer is open and `handoff-set add-export review pi:openai/gpt-6.2-sol:medium:api --worktree new --replace` passes its checks
-- **THEN** the Codex session is deleted, `loop.yaml` holds the Pi review template with no reviewer session, and `roles.yaml` is unchanged
-
-#### Scenario: Replacement fails its checks
-- **WHEN** `--replace` is given and the new Pi model is not listed under its provider
-- **THEN** it exits non-zero, the old reviewer session still exists, and `loop.yaml` is unchanged
-
-#### Scenario: Implementer cannot be replaced
-- **WHEN** `handoff-set add-export implement claude:opus:high --replace` runs
-- **THEN** it exits non-zero saying only review and finish roles can be changed
 
 ### Requirement: A record waiting for a replaced role goes to the new role
 `handoff-set` SHALL hand waiting records to the new role at once and log the hand-off. With no waiting record, the new role SHALL open when its turn comes. A passing review with a prior finish session SHALL reopen finish. If the newest record is `finish/blocked` and the Change is absent from `openspec/changes/` in the recorded finish worktree, `handoff-set` SHALL refuse any finish role change before mutation and direct manual completion with `handoff-cleanup <change-id> --abandon`.
@@ -242,3 +265,9 @@ A loop whose `loop.yaml` holds a `finish.delivery` key, or a finish template who
 #### Scenario: Bare name with a role
 - **WHEN** `handoff-start typo --role reviewer --prompt "review"` runs and `fix/typo` is the only local branch `agent-start` resolves `typo` to
 - **THEN** the role opens in a worktree on `fix/typo`, and the same command without `--role` treats `typo` as a change id
+
+## REMOVED Requirements
+
+### Requirement: An open review or finish role can be replaced
+**Reason**: Replaced by "An open role can be replaced": the command treats every stage the same, so the implementer is no longer exempt.
+**Migration**: None; the review and finish behavior is unchanged under the new requirement.

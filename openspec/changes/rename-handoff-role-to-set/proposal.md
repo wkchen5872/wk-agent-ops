@@ -5,6 +5,7 @@
 ## What Changes
 
 - `handoff-role` is renamed `handoff-set`. Arguments and behavior for changing the review or finish role are unchanged. **BREAKING**: the old name is removed, with no alias; the installer deletes the installed `handoff-role`.
+- The `implement` stage is no longer exempt: its role can be replaced like the review and finish roles (`handoff-set <branch> implement <override> --replace`). No protection is added for an implementer swapped mid-round.
 - New: `handoff-set <branch> <implement|review> --max-round <n>` changes a stage's round limit in the running loop. When the loop is stopped at that limit and the new limit allows another round, the stopped review is routed again, so the loop continues without further steps.
 - The round-limit notice names the `handoff-set` command to run instead of telling the user to edit `loop.yaml`.
 

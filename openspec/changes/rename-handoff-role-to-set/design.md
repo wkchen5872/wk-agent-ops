@@ -11,7 +11,8 @@
 
 **Non-Goals:**
 
-- Changing any other loop setting (`blocked`, `end`, `next`, the implement role).
+- Changing any other loop setting (`blocked`, `end`, `next`).
+- Guarding against the problems of swapping an implementer mid-round. The user accepts that gap and will study it when it happens.
 - Changing `workflows.yaml`.
 - Keeping `handoff-role` as an alias.
 
@@ -23,7 +24,7 @@ The entry script, usage text, messages, docs, and specs change to `handoff-set`.
 
 ### D2. `--max-round` is a separate mode of the same command
 
-`handoff-set <branch> <stage> --max-round <n>`: the stage is the existing positional argument, which now also accepts `implement` (only with `--max-round`). It cannot be combined with an override, `--worktree`, or `--replace`: two small commands are easier to reason about than one command with two effects and a partial-failure case. The value is checked with the same 1–40 rule `workflows.py` uses.
+`handoff-set <branch> <stage> --max-round <n>`: the stage is the existing positional argument; `implement` and `review` have a round limit. It cannot be combined with an override, `--worktree`, or `--replace`: two small commands are easier to reason about than one command with two effects and a partial-failure case. The value is checked with the same 1–40 rule `workflows.py` uses.
 
 Alternative considered: `handoff-set <branch> max_round=<n>`. Rejected: the limit belongs to a stage, and the command already takes the stage.
 
@@ -33,11 +34,24 @@ After writing the new limit, if the newest record is the last line of `.routed`,
 
 If routing then fails to deliver, the outcome is the existing retry outcome: the user is told, and `handoff-route --foreground` tries again.
 
-### D4. No alias
+### D4. Every stage is treated the same
+
+The command no longer refuses the `implement` stage. The user's direction: a workflow should need as little stage-specific handling as possible, so the role of any stage can be changed with the same rules: not open → the template is rewritten; open → `--replace` closes the session and rewrites the template; a waiting record goes to the new role.
+
+What that means for `implement`:
+
+- Its session is always open, so in practice it is always `--replace`.
+- The route can already open a reviewer or finish role that has no session. It gains the same for the implementer: no session recorded → open one from the template in the implementer's worktree, with the repair task (after a `changes-required` review) or the stage's prompt (round 1).
+- No check of the old session's state: uncommitted work stays in the worktree for the new implementer, and a session that was still working is closed.
+- The one remaining stage-specific rule is `--worktree new`, refused for `implement`: the loop's directory lives in that worktree. `--max-round` is refused for `finish`, as in `workflows.yaml`.
+
+### D5. No alias
 
 `scripts/handoff/install.sh` installs `handoff-set` and deletes `handoff-role` from the directories it installs into. A single user and a single machine: an alias would only keep the confusing name alive.
 
 ## Risks / Trade-offs
+
+- Replacing an implementer that is mid-round closes it without checking: half-done, uncommitted changes are left for the new implementer, which is only told the round's task → accepted by the user; to be studied when it happens. The safe moment is when the loop waits for the implementer.
 
 - Scripts or habits that call `handoff-role` fail with "command not found" after reinstalling → documented in the upgrade notes; no alias by decision.
 - `--max-round` run while an agent of the loop is stopping at the same moment could race with the hook's routing → not handled; the user reruns `handoff-route --foreground` if a step is missed.
