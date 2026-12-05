@@ -14,7 +14,7 @@ Observed on the Herdr app (2026-12-06): closing a space's only tab closes the sp
 
 **Non-Goals:**
 
-- Changing `handoff-cleanup`, `open`, or how spaces are chosen.
+- Changing `handoff-cleanup` or `open`. How a space is chosen changes only as D5 says.
 - Replacing a session the loop did not open (a reviewer reused with `--reviewer-session`): refused, as on `herdr`.
 - Rewording the notice kept for an unconfirmed prompt, which names herdr on this host.
 
@@ -22,7 +22,7 @@ Observed on the Herdr app (2026-12-06): closing a space's only tab closes the sp
 
 ### D1: Close the role's tab, never its space
 
-`close_role` closes only `<role>.happ_tab` with `_close_tab`, then removes the terminal with `_rm`. Another role may share the space, so the space is never closed here. When the tab was the space's last one the app closes the space by itself; the new role then gets a new space from `open`, which records it in `herdr_app.spaces` as usual. A space id that no longer exists is already skipped by cleanup.
+`close_role` closes only `<role>.happ_tab` with `_close_tab`, then removes the terminal with `_rm`. Another role may share the space, so the space is never closed here. When the tab was the space's last one the app closes the space by itself; the new role then gets a new space from `open` (D5), which records it in `herdr_app.spaces` as usual. A space id that no longer exists is already skipped by cleanup.
 
 Alternative: reuse cleanup's `close` (space when the loop owns it). Rejected: it would close the other roles that share the space.
 
@@ -45,7 +45,15 @@ Every step accepts its own result: a tab the app no longer shows counts as close
 
 `handoff-set` already clears `<role>.session` and `pending_prompt` after the close. `<role>.happ_tab` and `happ_space` are left as they are: the next `open` for the role moves the old tab id to `happ_stale_tabs` and overwrites both, and cleanup skips a stale tab the app no longer shows. No new key.
 
+### D5: A role with no session does not lend its space
+
+`_space_for` picks, for a role being opened, the space of another role in the same worktree. It reads `<other>.happ_space` even when that role has no session, so a replaced role that was not reopened would still offer its old space; once the last tab of that space closed, `tab.new` into it fails on every retry (codex-herdr-role-r01/F-01). `_space_for` therefore skips a role whose `session` is empty. A role that is open keeps lending its space, so roles of one worktree still share one. The layout is not consulted.
+
+Alternative: clear `happ_space` and `happ_tab` in `handoff-set`. Rejected: the stale-tab bookkeeping in `open` reads `happ_tab`, and the read-side rule is one condition.
+
 ## Risks / Trade-offs
+
+- An open role's space was closed by hand in the app → `open` still tries that space and fails, as today. Not handled here.
 
 - The user closed the old tab by hand before running the command → the missing tab counts as closed; only the terminal is removed.
 - The app closes the tab but stops answering before the terminal is removed → the command stops with the reason; running it again finishes (D3).

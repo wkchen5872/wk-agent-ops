@@ -17,6 +17,10 @@ For `handoff-set --replace` on the `herdr-app` host, the old session SHALL be cl
 - **WHEN** the same loop has a `changes-required` review waiting and `handoff-set add-export implement codex:gpt-6.2-sol:high --replace` passes its checks
 - **THEN** the implementer's tab is closed and a new implementer opens in a new tab with the repair task
 
+#### Scenario: Both roles of one space replaced in turn
+- **WHEN** the implementer and the reviewer share one space the loop opened, a `changes-required` review is waiting, the reviewer is replaced (and not reopened), and then the implementer is replaced
+- **THEN** the new implementer opens in a new space with the repair task; no space is closed by the command
+
 #### Scenario: Tab holds a terminal the loop did not open
 - **WHEN** the reviewer's tab also holds a terminal the loop did not open and the reviewer is replaced
 - **THEN** the command exits non-zero naming that terminal; no tab is closed and `loop.yaml` is unchanged
