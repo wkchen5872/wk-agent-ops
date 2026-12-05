@@ -83,7 +83,7 @@ The warning chain in `scripts/skills/install.sh` gains a branch: `~/.config/wk-w
 - [`rename-handoff-role-to-set` edits the same entry list in `install.sh` and `cli.py`] → Small textual conflicts for whichever lands second.
 - [The writer cannot be used on a machine without the runtime] → Accepted: nothing reads a record there. The skill says to stop and report.
 - [Two roles write at the same moment and take the same next number] → Records with different role names, or in different worktrees, can both be written with one number. Unchanged from the bash writer; a loop runs one role at a time. No lock is added.
-- [In design start, the write fails and then the rollback fails too] → Part of the loop's files can remain. `handoff-cleanup <change-id> --abandon` removes them. No marker is added.
+- [In design start, the write fails and then the rollback fails too] → Part of the loop's files can remain. `handoff-cleanup <change-id> --abandon` removes them while `loop.yaml` is among them; when only other files remain, that command finds no loop and the files under `.agent-handoff/<change-id>/` are deleted by hand. No marker is added.
 
 ## Migration Plan
 
