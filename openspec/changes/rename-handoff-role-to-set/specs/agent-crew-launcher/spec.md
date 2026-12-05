@@ -76,6 +76,13 @@ In an implementation loop, with `--replace`, `handoff-set` SHALL replace the ope
 - **WHEN** `handoff-set add-export implement codex:gpt-6.2-sol:high` runs while the implementer session is open
 - **THEN** it exits non-zero saying the role is open and `--replace` is needed, as for an open reviewer
 
+### Requirement: A host that cannot close a session cannot replace a role
+When the role's host cannot close a session (the `herdr-app` host, for now), `handoff-set --replace` SHALL be refused for every stage after the checks and before anything changes, with a message saying the host does not support replacing a role yet. The old session and `loop.yaml` SHALL stay as they were.
+
+#### Scenario: Host that cannot replace a role
+- **WHEN** the loop's roles use the `herdr-app` host and `handoff-set add-export implement codex:gpt-6.2-sol:high --replace` or `handoff-set add-export review codex:gpt-6.2-sol:high --replace` passes its checks
+- **THEN** it exits non-zero saying the `herdr-app` host cannot replace a role yet, without naming an unknown host; the old session is not closed and `loop.yaml` is unchanged
+
 ### Requirement: A replaced implementer's round goes to the new implementer
 After the implementer is replaced, the new implementer SHALL open in the implementer's worktree as follows: when the newest record is a `changes-required` review that was not stopped at the round limit, at once with the repair task for the next round; when the loop has no record yet, at once with the implement stage's prompt for round 1; when the newest record is an `implement` record, when the review hands the work back. `--worktree new` SHALL be refused for the implement stage.
 

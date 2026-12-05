@@ -35,7 +35,7 @@ generated: { by: Codex/GPT-6, at: 2026-12-03T22:53:32+08:00 }
 - **版面配置與啟動**：每個 worktree 的第一個 `herdr-app` 角色會以 `herdr-app do space.new` 建立 Space（命名為 `<change-id>`、`<change-id> review` 或 `<change-id> finish`），後續同 worktree 角色以 `tab.new --space` 加入。登入 Shell 執行 `--argv`，宿主以 `--task` 帶入首則提示，Antigravity 用 `-i` 接收。接著以 `hc get` 確認啟動，最多等候 `HANDOFF_CREATE_WAIT` 秒。未確認的提示會存為 `<role>-unconfirmed.txt`。
 - **傳訊與對話框**：傳訊前 `hc get` 須確認終端機存活、前景程式為該角色工具，且狀態為 `idle`、`done` 或 `working`（Claude Code 與 Codex 工作中收到的輸入會排到該輪結束後處理）；`hc send` 須回傳 `started: true` 才算送達。若狀態為 `blocked`（等待授權／提問），會通知你至對應 Space／Tab 處理，之後在該 worktree 執行 `python3 ~/.config/wk-workflow/handoff/handoff-route --foreground` 重試。
 - **清理（Cleanup）**：若 Space 內所有 Tab 與終端機皆屬於本迴圈，清理時會關閉整個 Space（`space.close --confirmed true`）；否則僅關閉迴圈建立的 Tab（`tab.close`）並以 `hc rm` 移除終端機。透過 `--reviewer-session` 重用的終端機絕不會被關閉。
-- **目前限制**：`handoff-set --replace` 尚不支援替換 `herdr-app` 角色；此外，不支援的訊息暫存提示字樣仍會顯示 `herdr did not confirm the prompt to pane …`（將於後續版本調整）。
+- **目前限制**：`herdr-app` 還無法關閉角色的 Session，所以 `handoff-set --replace` 在 `herdr-app` 上不能替換任何階段的角色（實作者、審查者、收尾者都一樣）。指令在通過檢查後、變更任何東西之前拒絕，訊息說明 `herdr-app` 宿主尚不支援替換，舊 Session 與 `loop.yaml` 保持原樣；要換角色時請另開迴圈。此外，不支援的訊息暫存提示字樣仍會顯示 `herdr did not confirm the prompt to pane …`（將於後續版本調整）。
 
 ---
 

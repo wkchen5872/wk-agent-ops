@@ -427,15 +427,23 @@ class ReplaceImplementerCases(unittest.TestCase):
 
 class HappReplaceCases(unittest.TestCase):
     def test_replace_refused_on_herdr_app(self):
-        """the Herdr app host says it cannot replace a role yet, and the implementer stays (codex-handoff-set-impl-r01/F-04)"""
+        """on the Herdr app host, replacing the implementer or the reviewer is refused as unsupported, and both sessions
+        and loop.yaml stay (codex-handoff-set-impl-r01/F-04)"""
         box = Sandbox()
         self.addCleanup(box.close)
         work, loop = box.happ_loop(box.tmp / "p", "s")
+        kv = kvfile.load(str(loop))
+        self.assertTrue(kv.value("implementer.session") and kv.value("reviewer.session"), read(loop))
         before = read(loop)
-        result = box.role_in(work, "add-export", "implement", "codex:gpt-6.2-sol:high", "--replace", stderr=subprocess.STDOUT)
-        self.assertNotEqual(result.returncode, 0, result.stdout)
-        self.assertIn("herdr-app host cannot replace a role yet", result.stdout)
-        self.assertEqual(read(loop), before)
+        for stage in ("implement", "review"):
+            with self.subTest(stage=stage):
+                result = box.role_in(work, "add-export", stage, "codex:gpt-6.2-sol:high", "--replace",
+                                     stderr=subprocess.STDOUT)
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertIn("herdr-app host cannot replace a role yet", result.stdout)
+                self.assertNotIn("unknown host", result.stdout)
+                self.assertEqual(read(loop), before)
+        self.assertEqual(box.happ_do("tab.close") + box.happ_do("space.close"), "")
 
 
 if __name__ == "__main__":

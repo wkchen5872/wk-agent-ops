@@ -60,6 +60,7 @@ What that means for `implement`:
 - No check of the old session's state: uncommitted work stays in the worktree for the new implementer, and a session that was still working is closed.
 - Replacing a role does not raise a limit. A `changes-required` review that was stopped at the round limit stays stopped: the settings change, nothing opens, and the command points to `--max-round`, whose resume (D3) then opens the new implementer.
 - The one remaining stage-specific rule is `--worktree new`, refused for `implement`: the loop's directory lives in that worktree. `--max-round` is refused for `finish`, as in `workflows.yaml`.
+- Host exception, kept from before this change: a host that cannot close a session cannot replace a role. The `herdr-app` host has no way to close a role's session yet, so `--replace` on it is refused for every stage, after the checks and before anything changes; the message says the host does not support replacing yet, and the old session and `loop.yaml` stay as they were. Adding that support is not part of this change.
 
 ### D5. No alias
 
@@ -71,6 +72,7 @@ What that means for `implement`:
 
 - Replacing an implementer that is mid-round closes it without checking: half-done, uncommitted changes are left for the new implementer, which is only told the round's task → accepted by the user; to be studied when it happens. The safe moment is when the loop waits for the implementer.
 
+- A loop on the `herdr-app` host cannot replace any role, the implementer included → kept as the existing limitation (decided after implementation review round 1, `codex-handoff-set-impl-r01/F-04`); the user changes the role by hand or starts a new loop.
 - Scripts or habits that call `handoff-role` fail with "command not found" after reinstalling → documented in the upgrade notes; no alias by decision.
 - `--max-round` run while an agent of the loop is stopping at the same moment could race with the hook's routing → not handled; the user reruns `handoff-route --foreground` if a step is missed.
 - Lowering the limit below the current round does not stop a round that is already running → the next review at or past the limit stops as usual.
