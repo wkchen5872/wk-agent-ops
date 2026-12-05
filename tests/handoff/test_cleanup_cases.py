@@ -315,6 +315,25 @@ exec {git} "$@"
         self.assertTrue((path / ARCHIVE / wt.name / "02-review.yaml").is_file(), out.stdout)
         self.branch(path)
 
+    def test_cleanup_open_manual_finish_refused(self):
+        """a coding-review-flow loop whose manual finish is open without a record is not cleaned up
+        (codex-add-handoff-workflows-r01/F-01)"""
+        path = self.project("open-finish", "c2f")
+        self.box.start_in(path, "add-export", stderr=subprocess.STDOUT)
+        wt = self.worktree(path)
+        self.box.commit_in(wt, "impl")
+        self.box.hw(wt, *IMPLEMENT)
+        (wt / ".agent-handoff/r.md").write_text("r\n")
+        self.box.hw(wt, *REVIEW, "--report", ".agent-handoff/r.md")
+        finish = self.box.finish_in(wt, "add-export", stderr=subprocess.STDOUT)
+        self.assertEqual(finish.returncode, 0, finish.stdout)
+        out = self.clean(path, "--yes")
+        self.assertNotEqual(out.returncode, 0, out.stdout)
+        self.assertIn("finish session", out.stdout)
+        self.assertIn("--abandon", out.stdout)
+        self.assertTrue(wt.is_dir(), out.stdout)
+        self.assertEqual(self.box.deleted(), "", out.stdout)
+
     def test_cleanup_auto_flow_pass_refused(self):
         """a coding-auto-flow loop at its passing review is not finished"""
         path = self.project("auto-flow", "c2a")

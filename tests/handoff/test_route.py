@@ -161,6 +161,12 @@ class CompleteTest(unittest.TestCase):
         self.assertFalse(complete(LOOP, role="review", status="blocked", verdict="pass"))
         self.assertFalse(complete(LOOP, **CHANGES))
         self.assertFalse(complete(LOOP, role="implement", status="done"))
+        # A manual finish opened after the pass, with no record yet, keeps the loop running
+        # (codex-add-handoff-workflows-r01/F-01).
+        opened = LOOP + "finish:\n  session: fin-1\n"
+        self.assertFalse(complete(opened, **passed))
+        self.assertTrue(complete(opened, role="finish", status="done"))
+        self.assertTrue(complete(LOOP + "finish:\n  session:\n", **passed))
         self.assertTrue(complete(OLD, **passed))
         self.assertFalse(complete(OLD.replace("trigger: ask", "trigger: auto"), **passed))
 

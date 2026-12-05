@@ -130,7 +130,7 @@ handoff-role add-export review pi:openai/gpt-6.2-sol:medium:api --worktree new -
 
 ### 5. `handoff-cleanup <branch> [--abandon] [--yes]` — 歸檔與清理
 
-迴圈完成且所有 worktree 乾淨後執行（加上 `--abandon` 可清理未走完的迴圈）。完成是指最新交件單為 `finish/done`，或 review 階段 `next: end` 的迴圈（`coding-review-flow`）審查通過：
+迴圈完成且所有 worktree 乾淨後執行（加上 `--abandon` 可清理未走完的迴圈）。完成是指最新交件單為 `finish/done`，或 review 階段 `next: end` 的迴圈（`coding-review-flow`）審查通過且沒有開啟收尾。已用 `handoff-finish` 開啟收尾、收尾還沒寫交件單時，清理會拒絕，等收尾交件或改用 `--abandon`：
 
 ```bash
 handoff-cleanup <branch>        # 預覽將歸檔與刪除的項目

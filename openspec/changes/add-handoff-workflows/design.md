@@ -83,7 +83,9 @@ stage_finish:
 
 ### D7 「迴圈完成」是一個純函式
 
-`route.py` 新增 `complete(record, loop)`：最新交件單是審查通過且 review 的 `next` 是 `end`，或是 `finish`/`done`。`commands/cleanup.py` 用它取代現在對 `finish`/`done` 的判斷。設計審查迴圈維持原本的判斷。
+`route.py` 新增 `complete(record, loop)`：最新交件單是審查通過、review 的 `next` 是 `end`，且 `loop.yaml` 沒有記錄收尾 Session；或是 `finish`/`done`。`commands/cleanup.py` 用它取代現在對 `finish`/`done` 的判斷。設計審查迴圈維持原本的判斷。
+
+審查通過後若已用 `handoff-finish` 開啟收尾、收尾還沒寫交件單，迴圈不算完成：一般清理拒絕並說明收尾 Session 仍在進行，直到收尾寫出交件單或使用 `--abandon`（codex-add-handoff-workflows-r01/F-01）。改動前 cleanup 在這個狀態本來就會拒絕，這是維持既有保護。
 
 ### D8 `roles.yaml` 的舊設定一律拒絕
 
