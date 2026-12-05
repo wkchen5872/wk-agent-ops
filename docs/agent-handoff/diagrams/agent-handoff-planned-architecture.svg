@@ -54,7 +54,7 @@
 <text x="338" y="366" font-size="12" fill="#1F2328" text-anchor="start">—</text>
 <text x="52" y="392" font-size="12" fill="#1F2328" text-anchor="start">finish 沒有 next 指向它：只由 handoff-finish 開啟</text>
 <text x="52" y="412" font-size="12" fill="#1F2328" text-anchor="start">coding-auto-flow：review 的 next 改為 finish</text>
-<text x="52" y="432" font-size="12" fill="#1F2328" text-anchor="start">implement 的 max_round: 3；blocked → starter〔後續〕</text>
+<text x="52" y="432" font-size="12" fill="#1F2328" text-anchor="start">implement 的 max_round: 3；blocked → starter〔已實作〕</text>
 <text x="52" y="448" font-size="11.5" fill="#57606A" text-anchor="start">去向：階段名稱 · end · starter · user；worktree 只寫在階段</text>
 <rect x="456" y="236" width="428" height="46" rx="8" fill="#FFFFFF" stroke="#8A8F98" stroke-width="1.3"/>
 <text x="670.0" y="257.0" font-size="14" fill="#1F2328" font-weight="600" text-anchor="middle">Stop hook → handoff-route</text>
@@ -148,7 +148,7 @@
 <text x="961" y="526" font-size="12" fill="#1F2328" text-anchor="start">4. handoff-role 改名 handoff-set</text>
 <text x="961" y="550" font-size="12" fill="#1F2328" text-anchor="start">5. 設計審查改成 workflow、</text>
 <text x="961" y="574" font-size="12" fill="#1F2328" text-anchor="start">    自訂階段、沒有 branch 的 workflow</text>
-<text x="961" y="598" font-size="12" fill="#1F2328" text-anchor="start">第 2 到 5 項尚未實作</text>
+<text x="961" y="598" font-size="12" fill="#1F2328" text-anchor="start">第 3 到 5 項尚未實作</text>
 <rect x="945" y="632" width="260" height="106" rx="8" fill="#F3F4F6" stroke="#8A8F98" stroke-width="1.3"/>
 <text x="1075.0" y="667.0" font-size="14" fill="#1F2328" font-weight="600" text-anchor="middle">第一版維持寫死</text>
 <text x="1075.0" y="684.0" font-size="11.5" fill="#57606A" text-anchor="middle">交接前檢查（HEAD、乾淨）</text>

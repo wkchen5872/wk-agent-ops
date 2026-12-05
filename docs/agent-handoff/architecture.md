@@ -78,6 +78,8 @@ Stop hook 觸發 handoff-route
 | **Stops for you**（停下等你） | `blocked`、達輪數上限、設計審查通過、實作審查 `pass` 且 review 階段 `next: end`、worktree 不乾淨、記錄無法讀取、Pi 角色與範本不符，或審查者已開啟但 `loop.yaml` 寫入失敗（`opened-unrecorded`） | 一則「需要你處理」通知 | 是 |
 | **Retry**（待重試） | 宿主訊息未送達、無法開啟下一個 Session、審查 worktree 建立／移動失敗 | 一則「需要你處理」通知（記於 `.notified`） | **否** |
 
+Stops for you 與 Retry 依該交件單所屬階段的 `blocked`，迴圈完成（審查通過到 `end`、`finish/done`）依 workflow 的 `end`；值為 `starter` 且迴圈有 starter 時，通知你之後再傳一則報告給 starter，每份交件單一次（`.starter`），結果另記一行 `routing.log`，不影響上表。見 [starter 報告](README.md#starter-報告)。
+
 - **重試方式**：下次同一 worktree 觸發 hook 時會自動重試。也可以在該 worktree 執行 `python3 ~/.config/wk-workflow/handoff/handoff-route --foreground` 立即重試。同一筆待重試記錄最多嘗試發送一次注意通知，成功送達後才發進度通知。
 - **重試時重用 worktree**：只有當失敗嘗試所建立的 review／finish worktree 保持乾淨、位於 `feature/<change-id>` 且屬於本迴圈時才會重用；手動建立的同名目錄不會被接管。
 

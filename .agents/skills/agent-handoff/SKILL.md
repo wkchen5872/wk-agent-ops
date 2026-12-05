@@ -45,7 +45,7 @@ exit means nothing was written — read the message, fix the input, and run it a
 | `change` | The OpenSpec change ID (kebab-case). |
 | `round` | Set by the script: the number of implementation rounds so far. |
 | `role` | `implement`, `review`, or `finish`. |
-| `status` | `done` or `blocked`. A `blocked` record stops automatic routing; only the user is notified. |
+| `status` | `done` or `blocked`. A `blocked` record stops automatic routing and no role continues. The user is notified; when the stage has `blocked: starter` (the built-in workflows do) and the loop has a starter, the session that ran `handoff-start` also gets one report with the note. |
 | `head` | The commit handed over (`implement`), reviewed (`review`), or produced (`finish`). The script stores the full SHA. |
 | `verdict` | Review only: `pass`, `changes-required`, or `blocked`. Keep the technical verdict even when `status` is `blocked`. |
 | `report` | Review only: path of the saved report, relative to the root of this worktree. |

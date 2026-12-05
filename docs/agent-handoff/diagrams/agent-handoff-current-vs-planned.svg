@@ -30,7 +30,7 @@
 <text x="44" y="248" font-size="12.5" fill="#1F2328" text-anchor="start">• 輪數上限 max_rounds、trigger、審查與收尾的 worktree 都寫在 roles.yaml 的角色設定裡。</text>
 <text x="44" y="274" font-size="12.5" fill="#1F2328" text-anchor="start">• blocked、輪數上限、送達未確認：流程停下，只通知你。</text>
 <rect x="20" y="342" width="1200" height="338" rx="10" fill="#EAF2FF" fill-opacity="0.45" stroke="#3B6FD4" stroke-dasharray="5 4"/>
-<text x="34" y="364" font-size="13" fill="#57606A" font-weight="600" text-anchor="start">規劃的流程（〔已實作〕為 add-handoff-workflows，其餘尚未實作）</text>
+<text x="34" y="364" font-size="13" fill="#57606A" font-weight="600" text-anchor="start">規劃的流程（〔已實作〕為 add-handoff-workflows 與 add-handoff-blocked-routing，其餘尚未實作）</text>
 <rect x="40" y="382" width="250" height="84" rx="8" fill="#E6F6EE" stroke="#2E8B57" stroke-width="1.3"/>
 <text x="165.0" y="413.5" font-size="13" fill="#1F2328" font-weight="600" text-anchor="middle">handoff-start</text>
 <text x="165.0" y="430.5" font-size="11.5" fill="#57606A" text-anchor="middle">[&lt;branch&gt;] --workflow &lt;名稱&gt;〔已實作〕</text>
@@ -51,14 +51,14 @@
 <path d="M754,434 L788,434" fill="none" stroke="#57606A" stroke-width="1.4" marker-end="url(#a)"/>
 <rect x="950" y="382" width="250" height="84" rx="8" fill="#E6F6EE" stroke="#2E8B57" stroke-width="1.3"/>
 <text x="1075.0" y="413.5" font-size="13" fill="#1F2328" font-weight="600" text-anchor="middle">starter 與你</text>
-<text x="1075.0" y="430.5" font-size="11.5" fill="#57606A" text-anchor="middle">blocked、end → starter〔後續〕</text>
+<text x="1075.0" y="430.5" font-size="11.5" fill="#57606A" text-anchor="middle">blocked、end → starter〔已實作〕</text>
 <text x="1075.0" y="446.5" font-size="11.5" fill="#57606A" text-anchor="middle">每次停下都通知你</text>
 <path d="M290,424 L340,424" fill="none" stroke="#57606A" stroke-width="1.4" marker-end="url(#a)"/>
 <path d="M900,424 L950,424" fill="none" stroke="#57606A" stroke-width="1.4" marker-end="url(#a)"/>
 <text x="44" y="502" font-size="12.5" fill="#1F2328" text-anchor="start">•〔已實作〕每個階段寫 role、next、failure、max_round、worktree；專案可在 workflows.yaml 設 default。沒有檔案時用內建的兩個 workflow。</text>
 <text x="44" y="530" font-size="12.5" fill="#1F2328" text-anchor="start">•〔已實作〕coding-review-flow（預設）：審查通過即結束，可直接 handoff-cleanup；要收尾時下 handoff-finish。</text>
 <text x="44" y="558" font-size="12.5" fill="#1F2328" text-anchor="start">•〔已實作〕coding-auto-flow：審查通過後自動收尾。取代 --finish auto 與 finish.trigger。</text>
-<text x="44" y="586" font-size="12.5" fill="#1F2328" text-anchor="start">•〔後續〕blocked 的去向與 starter 通知：starter 是執行 handoff-start 的 Session，orchestrator 是角色，不是階段。</text>
+<text x="44" y="586" font-size="12.5" fill="#1F2328" text-anchor="start">•〔已實作〕blocked 與 end 的去向（starter、user）與 starter 通知：starter 是執行 handoff-start 的 Session，orchestrator 是角色，不是階段。</text>
 <text x="44" y="614" font-size="12.5" fill="#1F2328" text-anchor="start">•〔後續〕handoff-start --role 只叫一個角色，--prompt 接在角色的 instructions 後面；prompt 改名 instructions，內建角色改名。</text>
 <text x="44" y="642" font-size="12.5" fill="#1F2328" text-anchor="start">•〔後續〕handoff-role 改名 handoff-set，可調整 max_round；設計審查迴圈改成 workflow；自訂階段。</text>
 </svg>

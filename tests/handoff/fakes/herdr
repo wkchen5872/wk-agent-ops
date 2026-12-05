@@ -4,7 +4,8 @@
 # not-ready (agent start stops at a dialog), blocked (agent prompt refused), no-native, shell-<pane>
 # (the pane runs a shell), no-integration-<kind> (panes: pane->tab; tablabels: tab->label), prompt-timeout (a prompt is taken, then the answer
 # times out), prompt-delay (seconds before a prompt is taken), native-<pane> (the native session ID now in that pane), gone-<id> (a closed workspace/tab),
-# stall (agent prompt --wait writes the text but answers agent_prompt_stalled), enter-ignored (agent wait after an extra Enter times out).
+# stall (agent prompt --wait writes the text but answers agent_prompt_stalled), enter-ignored (agent wait after an extra Enter times out),
+# working-<pane> (agent get reports working; agent prompt still takes the text, as herdr 0.9.5 does).
 # Records: argv-<pane> holds the arguments after -- of the latest agent start in that pane, as a JSON array.
 # As herdr 0.9.5, agent prompt refuses --timeout without --wait (exit 2).
 S="$FAKE_XIRP_DIR/herdr"; mkdir -p "$S"
@@ -63,8 +64,9 @@ case "$1 ${2:-}" in
   "agent get")
     p="$3"; [[ -f "$S/pane-$p" && ! -e "$S/shell-$p" ]] || err agent_not_found
     v="native-$p"; [[ -f "$S/native-$p" ]] && v="$(cat "$S/native-$p")"
-    jq -nc --arg p "$p" --arg k "$(cat "$S/pane-$p")" --arg v "$v" --argjson nn "$([[ -e "$S/no-native" ]] && echo true || echo false)" \
-      '{type:"agent_info", agent:{pane_id:$p, agent:$k, agent_status:"idle", agent_session:(if $nn then null else {agent:$k, kind:"id", source:"herdr", value:$v} end)}}' | ok ;;
+    st="idle"; [[ -e "$S/working-$p" ]] && st="working"
+    jq -nc --arg p "$p" --arg k "$(cat "$S/pane-$p")" --arg v "$v" --arg st "$st" --argjson nn "$([[ -e "$S/no-native" ]] && echo true || echo false)" \
+      '{type:"agent_info", agent:{pane_id:$p, agent:$k, agent_status:$st, agent_session:(if $nn then null else {agent:$k, kind:"id", source:"herdr", value:$v} end)}}' | ok ;;
   "agent prompt")
     if [[ " $* " == *" --timeout "* && " $* " != *" --wait "* ]]; then echo "--timeout requires --wait" >&2; exit 2; fi
     p="$3"; [[ -f "$S/pane-$p" && ! -e "$S/shell-$p" ]] || err agent_not_found

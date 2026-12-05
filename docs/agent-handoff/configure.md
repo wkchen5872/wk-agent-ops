@@ -24,13 +24,14 @@ generated: { by: Codex/GPT-6, at: 2026-12-03T22:53:32+08:00 }
     └── design-NN/              ← 每次設計迴圈各自的歸檔（01 起取第一個未用的編號）
 
 <loop-worktree>/.agent-handoff/<change-id>/
-├── loop.yaml                   ← 本次迴圈執行中的設定快照（workflow 名稱與各階段設定、各角色 host、session ID；設計迴圈另記 phase 與 adopted）
+├── loop.yaml                   ← 本次迴圈執行中的設定快照（workflow 名稱與各階段設定、各角色 host、session ID、starter；設計迴圈另記 phase 與 adopted）
 ├── 01-implement.yaml           ← 各輪交件單（由 agent-handoff 寫入）
 ├── 02-review.yaml
 ├── reviews/                    ← 審查報告存放目錄（change-impl-review 產出）
 ├── routing.log                 ← Stop hook 派送與重試紀錄
 ├── .routed                     ← 已派送的交件單標記
 ├── .notified                   ← 已處理注意通知的 Retry 交件單，供後續重試去重
+├── .starter                    ← 已嘗試傳訊給 starter 的交件單，每份只試一次
 └── <role>-unconfirmed.txt      ← 訊息未獲宿主確認送達時暫存的提示內容
 ```
 
@@ -86,31 +87,36 @@ default: coding-review-flow
 
 coding-review-flow:
   start: implement
+  end: starter
   implement:
     role: implement
     next: review
     max_round: 3
+    blocked: starter
   review:
     role: review
     failure: implement
+    blocked: starter
     next: end
   finish:
     role: finish
+    blocked: starter
     next: end
 ```
 
-每個 workflow 的 `start` 必須是 `implement`，階段必須剛好是 `implement`、`review`、`finish`，各階段只接受下列 key：
+每個 workflow 的 `start` 必須是 `implement`，可另設 `end`；階段必須剛好是 `implement`、`review`、`finish`，各階段只接受下列 key：
 
 | 階段 | 接受的 key |
 |---|---|
-| `implement` | `role`、`name`、`next: review`、`max_round`（必填） |
-| `review` | `role`、`name`、`worktree`、`failure: implement`、`next: finish` 或 `end`、`max_round`（選填） |
-| `finish` | `role`、`name`、`worktree`、`next: end` |
+| `implement` | `role`、`name`、`next: review`、`max_round`（必填）、`blocked` |
+| `review` | `role`、`name`、`worktree`、`failure: implement`、`next: finish` 或 `end`、`max_round`（選填）、`blocked` |
+| `finish` | `role`、`name`、`worktree`、`next: end`、`blocked` |
 
 - **`role`**：開啟這個階段的 `roles.yaml` 區段。
 - **`name`**：覆寫該角色的 Session 名稱。
 - **`worktree`**：`shared`（預設，與實作者共用）或 `new`（另開 `<worktree>-review` 或 `<worktree>-finish`）。
 - **`max_round`**：1 到 40 的整數（一個迴圈最多 99 份交件單）。審查回 `changes-required` 時，下一輪超過 `implement.max_round` 就停下通知你；實作交件的輪次超過 `review.max_round` 時不交給審查者並通知你。收尾沒有輪數上限。
+- **`blocked`**（階段）與 **`end`**（workflow）：`starter` 或 `user`，未設時為 `user`。這個階段的交件單讓迴圈停下等你（blocked、輪數上限、交接未送達、HEAD 或工作區不符、Pi 不符）時看 `blocked`；迴圈完成（審查通過到 `end`、收尾 `finish/done`）時看 `end`。值為 `starter` 時，除了照舊通知你，也傳一則報告給執行 `handoff-start` 的 Session（starter），見 [starter 報告](README.md#starter-報告)。內建 workflow 全部設為 `starter`；不想收到時，在專案 `workflows.yaml` 改成 `user`。
 - 不支援的寫法（未知階段或 key、不允許的值、缺少冒號、同一個 key 寫兩次、縮排不在該層、`role` 不在 `roles.yaml`）會在開啟任何 Session 前被拒絕，訊息寫明 workflow、階段與 key；`handoff-doctor` 給出相同訊息。
 - 迴圈啟動時把 workflow 名稱與各階段設定寫進 `loop.yaml`，之後修改 `workflows.yaml` 只影響新啟動的迴圈。
 - 設計審查迴圈（`--design`）不使用 workflow，輪數上限固定為 3。

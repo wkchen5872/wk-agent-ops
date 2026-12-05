@@ -127,6 +127,16 @@ def message(loop_dir: str, role: str, session: str, text: str) -> Delivery:
     return Delivery(Status.CONFIRMED if ok else Status.FAILED)
 
 
+def report(session: str, harness: str, text: str, hs: str = "") -> Delivery:
+    """One message to a loop's starter (not a role): only while the session runs harness. Xirp reports no status this
+    can check, so a working session gets the attempt too and the exit status stands."""
+    agent = agent_of(session)
+    if agent != harness:
+        return Delivery(Status.FAILED, reason="runs " + (agent or "nothing"))
+    r = proc.run(["xirp", "session", "message", session, text])
+    return Delivery(Status.CONFIRMED) if r.returncode == 0 else Delivery(Status.FAILED, reason="message exit %d" % r.returncode)
+
+
 def exists(loop_dir: str, role: str, session: str) -> bool:
     return proc.run(["xirp", "session", "get", session, "--json"]).returncode == 0
 

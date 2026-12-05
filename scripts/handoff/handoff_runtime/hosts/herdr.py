@@ -339,6 +339,16 @@ def message(loop_dir: str, role: str, pane: str, text: str) -> Delivery:
     return Delivery(Status.UNCONFIRMED, reason=delivery.keep(loop_dir, role, pane, text, code))
 
 
+def report(pane: str, harness: str, text: str, hs: str = "") -> Delivery:
+    """One message to a loop's starter (not a role): only while the pane runs harness. herdr refuses a blocked agent
+    and takes the text for a working one, so a working starter gets the attempt; no wait, no second Enter."""
+    hs = hs or "default"
+    agent = agent_of(pane, hs)
+    if agent != harness:
+        return Delivery(Status.FAILED, reason="runs " + (agent or "nothing"))
+    r = _call(hs, "agent", "prompt", pane, text)
+    return Delivery(Status.CONFIRMED) if r.returncode == 0 else Delivery(Status.FAILED, reason=_code(r.stdout) or "no answer")
+
 
 def agent_of(pane: str, hs: str = "") -> Optional[str]:
     """The agent herdr reports for the pane (agent get), or None."""

@@ -17,7 +17,7 @@ from agent_runtime import AgentError, git, proc
 
 from .. import HandoffError, change_from_arg, checks, cp, kvfile, launch, workflows, worktree
 from ..harness import HARNESSES, OVERRIDE_FORMAT, Harness, parse_override, shared_worktree_error
-from ..hosts import HOSTS, herdr
+from ..hosts import HOSTS, current, herdr
 from ..hosts.delivery import Status
 from ..kvfile import KV
 from ..model import Role, RoleTemplate, moved_settings_check
@@ -146,12 +146,28 @@ def _create_worktree(main: str, change: str, mode: str) -> str:
 
 
 def _stage_lines(wf: workflows.Workflow) -> str:
-    """The loop.yaml sections of the workflow's stages (design D4): next, failure and max_round, when set."""
+    """The loop.yaml sections of the workflow's stages (design D4): next, failure, max_round and blocked, when set; then
+    the workflow's end."""
     out = ""
     for name, st in wf.stages.items():
         out += "stage_%s:\n" % name + "".join("  %s: %s\n" % (k, getattr(st, k))
-                                               for k in ("next", "failure", "max_round") if getattr(st, k))
-    return out
+                                               for k in ("next", "failure", "max_round", "blocked") if getattr(st, k))
+    return out + ("workflow_end: %s\n" % wf.end if wf.end else "")
+
+
+def _starter_lines() -> str:
+    """The starter sections: the host session running this command, when its host reports a supported agent in it
+    (add-handoff-blocked-routing D1). A plain shell, or no host session, is no starter."""
+    here = current()
+    if here is None:
+        return ""
+    host, session = here
+    hs = herdr.session_choice(KV("")) if host == "herdr" else ""
+    agent = HOSTS[host].agent_of(session, hs)
+    if agent not in HARNESSES:
+        return ""
+    return ("starter:\n  session: %s\n" % session + ("  herdr_session: %s\n" % hs if hs else "")
+            + "starter_template:\n  host: %s\n  harness: %s\n" % (host, agent))
 
 
 def _start(change: str, mode: str, main: str, scratch: str, tfile: str, wf: workflows.Workflow, reviewer: str) -> int:
@@ -196,7 +212,7 @@ def _start(change: str, mode: str, main: str, scratch: str, tfile: str, wf: work
     try:
         os.makedirs(d, exist_ok=True)
         with open(loop, "w", encoding="utf-8") as f:
-            f.write("change: %s\nworkflow: %s\n" % (change, wf.name) + _stage_lines(wf)
+            f.write("change: %s\nworkflow: %s\n" % (change, wf.name) + _stage_lines(wf) + _starter_lines()
                     + "implementer:\n  session:\n  worktree: %s\n" % wt
                     + "reviewer:\n  session: %s\n  worktree:\n" % reviewer
                     + "finish:\n  session:\n  worktree:\n")

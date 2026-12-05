@@ -20,30 +20,38 @@ BUILTIN = """default: coding-review-flow
 
 coding-review-flow:
   start: implement
+  end: starter
   implement:
     role: implement
     next: review
     max_round: 3
+    blocked: starter
   review:
     role: review
     failure: implement
+    blocked: starter
     next: end
   finish:
     role: finish
+    blocked: starter
     next: end
 
 coding-auto-flow:
   start: implement
+  end: starter
   implement:
     role: implement
     next: review
     max_round: 3
+    blocked: starter
   review:
     role: review
     failure: implement
+    blocked: starter
     next: finish
   finish:
     role: finish
+    blocked: starter
     next: end
 """
 BUILTIN_SOURCE = "built-in workflows"
@@ -51,12 +59,13 @@ STAGES = ("implement", "review", "finish")
 _ROUND = "max_round"
 # A loop holds records 01 to 99 (two digits, agent-handoff-records); 40 rounds of implement and review fill 80 of them.
 MAX_ROUND = 40
+_TARGETS = ("starter", "user")  # who besides the user is told: a stage's blocked, a workflow's end
 # Per stage: each key it accepts and the values allowed (None: any; _ROUND: an integer from 1 to MAX_ROUND).
 _KEYS: Dict[str, Dict[str, object]] = {
-    "implement": {"role": None, "name": None, "next": ("review",), "max_round": _ROUND},
+    "implement": {"role": None, "name": None, "next": ("review",), "max_round": _ROUND, "blocked": _TARGETS},
     "review": {"role": None, "name": None, "worktree": ("shared", "new"), "failure": ("implement",),
-               "next": ("finish", "end"), "max_round": _ROUND},
-    "finish": {"role": None, "name": None, "worktree": ("shared", "new"), "next": ("end",)},
+               "next": ("finish", "end"), "max_round": _ROUND, "blocked": _TARGETS},
+    "finish": {"role": None, "name": None, "worktree": ("shared", "new"), "next": ("end",), "blocked": _TARGETS},
 }
 _REQUIRED = {"implement": ("role", "next", "max_round"), "review": ("role", "failure", "next"), "finish": ("role", "next")}
 _SPACE = " \t\n\v\f\r"
@@ -67,6 +76,7 @@ class Workflow:
     name: str
     start: str
     stages: Dict[str, Stage]
+    end: str = ""  # starter or user; "" is user
 
 
 @dataclass(frozen=True)
@@ -159,14 +169,17 @@ def _stage(source: str, flow: str, name: str, keys: Dict[str, str]) -> Stage:
     missing = [k for k in _REQUIRED[name] if not keys.get(k)]
     if missing:
         raise HandoffError("%s: missing %s" % (where, ", ".join(missing)))
-    return Stage(**{k: keys.get(k, "") for k in ("role", "name", "next", "failure", "max_round", "worktree")})
+    return Stage(**{k: keys.get(k, "") for k in ("role", "name", "next", "failure", "max_round", "worktree", "blocked")})
 
 
 def _workflow(source: str, name: str, scalars: Dict[str, str], raw: Dict[str, Dict[str, str]]) -> Workflow:
     where = "%s: workflow '%s'" % (source, name)
     for k in scalars:
-        if k != "start":
-            raise HandoffError("%s: key '%s' is not supported (a workflow sets start and its stages)" % (where, k))
+        if k not in ("start", "end"):
+            raise HandoffError("%s: key '%s' is not supported (a workflow sets start, end and its stages)" % (where, k))
+    end = scalars.get("end", "")
+    if "end" in scalars and end not in _TARGETS:
+        raise HandoffError("%s: end must be %s, got '%s'" % (where, " or ".join(_TARGETS), end))
     for k in raw:
         if k not in STAGES:
             raise HandoffError("%s: stage '%s' is not supported; only implement, review, and finish are supported"
@@ -177,7 +190,7 @@ def _workflow(source: str, name: str, scalars: Dict[str, str], raw: Dict[str, Di
     for s in STAGES:
         if s not in raw:
             raise HandoffError("%s: missing stage '%s' (implement, review, and finish are required)" % (where, s))
-    return Workflow(name, start, {s: _stage(source, name, s, raw[s]) for s in STAGES})
+    return Workflow(name, start, {s: _stage(source, name, s, raw[s]) for s in STAGES}, end)
 
 
 def parse(text: str, source: str) -> Workflows:

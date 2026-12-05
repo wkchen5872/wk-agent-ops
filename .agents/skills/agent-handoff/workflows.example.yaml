@@ -5,42 +5,53 @@
 # handoff-start <branch> --workflow <name> picks a workflow; without --workflow, default is used.
 # A loop keeps the stage settings it started with; edits apply to loops started afterwards.
 #
-# Each workflow sets start (implement) and exactly the stages implement, review and finish:
-#   implement  role, name, next: review, max_round (required)
-#   review     role, name, worktree, failure: implement, next: finish|end, max_round (optional)
-#   finish     role, name, worktree, next: end
+# Each workflow sets start (implement), end (optional) and exactly the stages implement, review and finish:
+#   implement  role, name, next: review, max_round (required), blocked
+#   review     role, name, worktree, failure: implement, next: finish|end, max_round (optional), blocked
+#   finish     role, name, worktree, next: end, blocked
 # role      the roles.yaml section that opens the stage (any section name)
 # name      overrides the role's session name for this stage
 # worktree  shared (default: the implementer's worktree) or new (a worktree of its own)
 # max_round the last round the stage may run (1 to 40); past it the hook notifies you instead of handing over
+# blocked   starter or user (default user): when this stage's record makes the loop wait for you, starter also
+#           sends one report to the agent session that ran handoff-start (none from a plain terminal)
+# end       starter or user (default user): the same report when the loop completes
 # A review with next: end completes the loop; run handoff-finish to finish it by hand.
 
 default: coding-review-flow
 
 coding-review-flow:
   start: implement
+  end: starter
   implement:
     role: implement
     next: review
     max_round: 3
+    blocked: starter
   review:
     role: review
     failure: implement
+    blocked: starter
     next: end
   finish:
     role: finish
+    blocked: starter
     next: end
 
 coding-auto-flow:
   start: implement
+  end: starter
   implement:
     role: implement
     next: review
     max_round: 3
+    blocked: starter
   review:
     role: review
     failure: implement
+    blocked: starter
     next: finish
   finish:
     role: finish
+    blocked: starter
     next: end

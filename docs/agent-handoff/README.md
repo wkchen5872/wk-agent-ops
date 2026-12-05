@@ -20,7 +20,7 @@ sources:
 - **單機範圍**：交件單與 hook 只存在於本機，預設不 `push`、不開 PR、不寫 GitHub。跨人協作請透過 GitHub PR（`repo-pr`、`change-impl-review`），詳見 [本機開發四階段流程](../workflow/local-development.md)。
 - **系統需求**：`git`、`jq`、`python3` 版本 3.9 以上（macOS Command Line Tools 的 Python 3.9.6 即可），以及所用的宿主 CLI。支援 Claude Code、Codex、Pi（`pi`）與 Antigravity CLI（`agy`）。Antigravity 角色只能用 `herdr` 或 `herdr-app` + `hc`。其他角色也可用預設的 `xirp`。
 - **流程圖稿**：[啟動流程圖（SVG）](diagrams/agent-handoff-start.svg) · [交接迴圈圖（SVG）](diagrams/agent-handoff-loop.svg) · [收尾清理圖（SVG）](diagrams/agent-handoff-cleanup.svg) · [Runtime 分層圖（SVG）](diagrams/agent-handoff-runtime.svg)
-- **規劃圖稿**（分階段實作，圖中標示已實作與後續）：[原流程與規劃的流程（SVG）](diagrams/agent-handoff-current-vs-planned.svg) · [規劃的架構（SVG）](diagrams/agent-handoff-planned-architecture.svg) · [blocked 通知對象的四種情境（SVG，尚未實作）](diagrams/agent-handoff-blocked-routing.svg)
+- **規劃圖稿**（分階段實作，圖中標示已實作與後續）：[原流程與規劃的流程（SVG）](diagrams/agent-handoff-current-vs-planned.svg) · [規劃的架構（SVG）](diagrams/agent-handoff-planned-architecture.svg) · [blocked 通知對象的四種情境（SVG）](diagrams/agent-handoff-blocked-routing.svg)
 
 ---
 
@@ -110,6 +110,14 @@ handoff-start <branch> [選項]
 | `--review <override>` | 覆寫本次迴圈的審查者設定 |
 | `--workflow <名稱>` | 本次迴圈使用的 workflow（省略時用 `default`）：內建 `coding-review-flow` 審查通過即完成，`coding-auto-flow` 審查通過後自動收尾；見 [workflows.yaml](configure.md#3-流程設定agent-handoffworkflowsyaml)。已移除的 `--finish` 會被拒絕 |
 | `--reviewer-session <id>` | 重用審查宿主上既有的 Session（Xirp ID、herdr pane ID 或 Herdr App 終端機位址） |
+
+#### starter 報告
+
+在 Agent Session 內執行 `handoff-start`（宿主回報該 Session 正在跑支援的 Agent）時，`loop.yaml` 記下這個 Session 為 **starter**；在一般終端或 shell 執行則沒有 starter。starter 不是角色，迴圈不會開啟、替換或關閉它。
+
+迴圈停下等你，且該階段設 `blocked: starter`，或迴圈完成且 workflow 設 `end: starter` 時（內建 workflow 皆如此），除了照舊通知你，也傳一則報告給 starter：change、輪次、commit、報告的絕對路徑（有的話）、與你收到的通知相同的說明與下一步、迴圈目錄，並註明這是它啟動的迴圈送來的報告。交接成功送達下一個角色時不傳。
+
+每份交件單只試一次（記在 `.starter`），結果寫進 `routing.log`（`starter:messaged:<session>` 或 `starter:not-messaged:<session>:<原因>`），不重試，也不影響派送結果。Session 已關閉、前景不是原本的 Agent，或停在對話框（blocked）時不傳；starter 正在工作（working）時三種宿主都照常嘗試一次，Claude Code 與 Codex 會排到該輪結束後處理。
 
 ### 3. `handoff-role <branch> <review|finish> [<override>] [--worktree new] [--replace]` — 動態置換角色
 

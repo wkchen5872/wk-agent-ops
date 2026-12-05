@@ -10,7 +10,7 @@ from agent_runtime import git, proc
 
 from .. import HandoffError, checks, kvfile, worktree
 from ..harness import HARNESSES
-from ..hosts import HOSTS, herdr
+from ..hosts import HOSTS, current, herdr
 from ..kvfile import KV
 from ..model import Loop, RoleTemplate
 from ..prompts import HANDOFF_WRITE_REL
@@ -31,15 +31,10 @@ class Author:
 
 
 def _host_session() -> tuple:
-    """The host and session running this command, in route.run's order: a herdr pane does not own an inherited
-    CHIRP_SESSION_ID."""
-    env = os.environ.get
-    if env("HC_TERMINAL_ID"):
-        return "herdr-app", env("HC_TERMINAL_ID")
-    if env("HERDR_ENV") == "1" and env("HERDR_PANE_ID"):
-        return "herdr", env("HERDR_PANE_ID")
-    if env("CHIRP_SESSION_ID"):
-        return "xirp", env("CHIRP_SESSION_ID")
+    """The host and session running this command (hosts.current)."""
+    here = current()
+    if here is not None:
+        return here
     raise HandoffError("--design must run in the author's own session: a Herdr app terminal, a herdr pane or a Xirp "
                        "session (none of HC_TERMINAL_ID, HERDR_PANE_ID, CHIRP_SESSION_ID is set)")
 

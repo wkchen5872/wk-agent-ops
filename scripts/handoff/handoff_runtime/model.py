@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import enum
 from dataclasses import dataclass, field
-from typing import Dict
+from typing import Dict, Optional
 
 from . import HandoffError
 from .kvfile import KV
@@ -102,6 +102,23 @@ class Stage:
     failure: str = ""
     max_round: str = ""
     worktree: str = ""
+    blocked: str = ""  # starter or user; "" is user
+
+
+@dataclass(frozen=True)
+class Starter:
+    """The session that ran handoff-start (loop.yaml starter and starter_template): never a role, only reported to."""
+
+    host: str
+    session: str
+    harness: str
+    herdr_session: str = ""
+
+    @classmethod
+    def from_kv(cls, kv: KV) -> Optional[Starter]:
+        s = cls(kv.value("starter_template.host"), kv.value("starter.session"), kv.value("starter_template.harness"),
+                kv.value("starter.herdr_session"))
+        return s if s.host and s.session and s.harness else None
 
 
 @dataclass(frozen=True)
@@ -112,12 +129,14 @@ class Loop:
     stages: Dict[str, Stage] = field(default_factory=dict)  # implement, review, finish: next, failure, max_round
     workflow: str = ""  # "" for a loop started before workflows (design D5)
     phase: str = "implement"  # design: a design review loop (agent-handoff-design-loop)
+    end: str = ""  # workflow_end: starter or user; "" is user
+    starter: Optional[Starter] = None
 
     @classmethod
     def from_kv(cls, kv: KV) -> Loop:
         workflow = kv.value("workflow")
         if workflow:
-            stages = {s: Stage(**{k: kv.value("stage_%s.%s" % (s, k)) for k in ("next", "failure", "max_round")})
+            stages = {s: Stage(**{k: kv.value("stage_%s.%s" % (s, k)) for k in ("next", "failure", "max_round", "blocked")})
                       for s in ("implement", "review", "finish")}
         else:
             # Before workflows: a missing max_rounds is 3 and finish.trigger auto finishes; a key written empty stays empty.
@@ -129,7 +148,8 @@ class Loop:
         return cls(change=kv.value("change"),
                    roles={r: RoleState.from_kv(kv, r.loop_key) for r in Role},
                    templates={r: RoleTemplate.from_kv(kv, r.template_section) for r in Role},
-                   stages=stages, workflow=workflow, phase=kv.value("phase") or "implement")
+                   stages=stages, workflow=workflow, phase=kv.value("phase") or "implement",
+                   end=kv.value("workflow_end"), starter=Starter.from_kv(kv))
 
 
 @dataclass(frozen=True)

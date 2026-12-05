@@ -352,22 +352,32 @@ def exists(loop_dir: str, role: str, term: str) -> bool:
         Role.of_key(role).template_section + ".harness"))
 
 
+def _answer(term: str) -> str:
+    """hc get's answer about the terminal, or "" when hc get failed (its output is then no evidence)."""
+    r = _hc("get", "--json", term)
+    return r.stdout if r.returncode == 0 else ""
+
+
+# The statuses a message is sent at: Claude Code and Codex take input while working and queue it to the turn's end.
+_SENDABLE = ("idle", "done", "working")
+
+
 def message(loop_dir: str, role: str, term: str, text: str) -> Delivery:
-    """Send only to the role's own idle agent."""
+    """Send only to the role's own agent while it is idle, done or working; never at a dialog (blocked)."""
     refused = delivery.guard(loop_dir, role, term)
     if refused:
         return Delivery(Status.FAILED, reason=refused)
     kv = kvfile.load(loop_dir + "/loop.yaml")
-    answer = _hc("get", "--json", term).stdout
+    answer = _answer(term)
     if not _runs(answer, kv.value(Role.of_key(role).template_section + ".harness")):
         return Delivery(Status.FAILED, reason="terminal %s no longer runs the %s's agent (Herdr app tab %s); nothing was sent"
                         % (term, role, kv.value(role + ".happ_tab")))
     st = raw_field(answer, "status", "state")
-    # Only a reported idle or done is idle: an agent that reports no status cannot be checked.
+    # An agent that reports no status cannot be checked.
     if st == "blocked":
         return Delivery(Status.FAILED, reason=_dialog(role, term, answer))
-    if st not in ("idle", "done"):
-        return Delivery(Status.FAILED, reason="the %s's agent in terminal %s is %s, not idle or done; nothing was sent"
+    if st not in _SENDABLE:
+        return Delivery(Status.FAILED, reason="the %s's agent in terminal %s is %s, not idle, done or working; nothing was sent"
                         % (role, term, st or "not reporting its status"))
     r = _hc("send", "--json", "--", term, text)
     if r.returncode == 0:
@@ -382,6 +392,21 @@ def message(loop_dir: str, role: str, term: str, text: str) -> Delivery:
             return Delivery(Status.FAILED, reason="hc send to terminal %s failed: %s; nothing was sent" % (term, kind))
         code = kind or "no answer"
     return Delivery(Status.UNCONFIRMED, reason=delivery.keep(loop_dir, role, term, text, code))
+
+
+def report(term: str, harness: str, text: str, hs: str = "") -> Delivery:
+    """One message to a loop's starter (not a role), on message's rules: its own agent, idle, done or working, never
+    at a dialog. Nothing is kept for a retry."""
+    answer = _answer(term)
+    if not _runs(answer, harness):
+        return Delivery(Status.FAILED, reason="runs " + (agent_of(term) or "nothing"))
+    st = raw_field(answer, "status", "state")
+    if st not in _SENDABLE:
+        return Delivery(Status.FAILED, reason=st or "no status")
+    r = _hc("send", "--json", "--", term, text)
+    if r.returncode == 0 and raw(r.stdout, "started") == "true":
+        return Delivery(Status.CONFIRMED)
+    return Delivery(Status.FAILED, reason="send " + (raw_field(r.stdout, "error", "kind") or "started: " + raw(r.stdout, "started")))
 
 
 def close_role(loop_dir: str, role: str, session: str, harness: str) -> Optional[str]:
