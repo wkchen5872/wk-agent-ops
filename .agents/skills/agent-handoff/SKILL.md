@@ -5,9 +5,9 @@ description: >
   loop, so the next step can be decided by a script instead of by reading the conversation.
   Use at the end of an implementation round, a review round, or a completion run when the
   Change has a loop (`.agent-handoff/<change-id>/loop.yaml`), or whenever the user asks to
-  leave a handoff record. Records are written only through the bundled `handoff-write` script.
+  leave a handoff record. Records are written only through the handoff runtime's `handoff-write`.
 license: MIT
-compatibility: Requires git and bash.
+compatibility: Requires git and the handoff runtime (scripts/handoff/install.sh), which provides handoff-write.
 metadata:
   author: wkchen
   version: "1.0"
@@ -18,17 +18,20 @@ metadata:
 A handoff record tells the next agent — or the hook that routes work — what this round
 produced. Write exactly one record at the end of each round, after the work it describes
 is committed and, for a review, after the report is saved. Never write the YAML by hand:
-run the script, which checks every field and numbers the file.
+run the handoff runtime's writer, which checks every field and numbers the file.
 
 ```bash
-.agents/skills/agent-handoff/scripts/handoff-write \
+~/.config/wk-workflow/handoff/handoff-write \
   --change <change-id> --role <implement|review|finish> --status <done|blocked> \
   --head <commit> [--verdict <pass|changes-required|blocked>] [--report <path>] [--note "<one sentence>"]
 ```
 
-The same script is installed under `.claude/skills/agent-handoff/scripts/`. Run it from
-inside the worktree you worked in. It prints the path of the record it wrote; a non-zero
-exit means nothing was written — read the message, fix the input, and run it again.
+When your prompt names the writer by another path, use that path. Run it from inside the
+worktree you worked in. It prints the path of the record it wrote; a non-zero exit means
+nothing was written — read the message, fix the input, and run it again.
+
+When `~/.config/wk-workflow/handoff/handoff-write` does not exist, the handoff runtime is not
+installed: write no record and report that to the user. Do not write the file by hand.
 
 ## When each role writes
 
@@ -43,15 +46,15 @@ exit means nothing was written — read the message, fix the input, and run it a
 | Field | Meaning |
 | --- | --- |
 | `change` | The OpenSpec change ID (kebab-case). |
-| `round` | Set by the script: the number of implementation rounds so far. |
+| `round` | Set by the writer: the number of implementation rounds so far. |
 | `role` | `implement`, `review`, or `finish`. |
 | `status` | `done` or `blocked`. A `blocked` record stops automatic routing and no role continues. The user is notified; when the stage has `blocked: starter` (the built-in workflows do) and the loop has a starter, the session that ran `handoff-start` also gets one report with the note. |
-| `head` | The commit handed over (`implement`), reviewed (`review`), or produced (`finish`). The script stores the full SHA. |
+| `head` | The commit handed over (`implement`), reviewed (`review`), or produced (`finish`). The writer stores the full SHA. |
 | `verdict` | Review only: `pass`, `changes-required`, or `blocked`. Keep the technical verdict even when `status` is `blocked`. |
 | `report` | Review only: path of the saved report, relative to the root of this worktree. |
 | `note` | One sentence for a human, such as why the record is blocked. |
-| `at` | Set by the script: local time in ISO 8601 with offset. |
-| `agent` | Set by the script inside a Pi session only: `harness: pi`, `provider`, `model`, `effort`, `billing` (`subscription`, `api` or `unknown`) and `session`. |
+| `at` | Set by the writer: local time in ISO 8601 with offset. |
+| `agent` | Set by the writer inside a Pi session only: `harness: pi`, `provider`, `model`, `effort`, `billing` (`subscription`, `api` or `unknown`) and `session`. |
 
 ## Rules
 
@@ -74,7 +77,7 @@ differ — and does not switch model, provider or thinking level before writing 
 
 ```bash
 # Reviewer, after saving its report:
-.agents/skills/agent-handoff/scripts/handoff-write --change add-export --role review \
+~/.config/wk-workflow/handoff/handoff-write --change add-export --role review \
   --status done --verdict changes-required --head HEAD \
   --report .agent-handoff/add-export/reviews/codex-add-export-r01.md --note "Time zone boundary not handled"
 ```

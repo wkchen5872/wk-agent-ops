@@ -104,7 +104,8 @@ SRC0 = ([".claude/skills/" + s for s in ("github-issue", "github-pr", "change-re
         + ["docs/repo-handoff", "scripts/github/check-identity.sh"]
         + [".%s/skills/%s/references/acceptance-cases.md" % (a, s) for a in ("claude", "agents")
            for s in ("openspec-commit", "git-commit-writer")]
-        + [".%s/skills/git-commit-writer/scripts/commit-scoped" % a for a in ("claude", "agents")])
+        + [".%s/skills/git-commit-writer/scripts/commit-scoped" % a for a in ("claude", "agents")]
+        + [".%s/skills/agent-handoff/scripts" % a for a in ("claude", "agents")])
 
 
 @case("no retired entry exists")
@@ -399,6 +400,53 @@ case("a file behind a symlinked skills root is untouched")(lambda t: t.assertTru
 case("the symlinked skills root is kept")(lambda t: t.assertTrue(os.path.islink(p(S["t5"], ".agents/skills"))))
 case("a symlinked skills root is reported")(lambda t: t.assertIn(
     "left .agents/skills/git-commit-writer/references/acceptance-cases.md in place", log_of(S["t5"])))
+
+
+# ── SRC-6 the agent-handoff skill's earlier writer copies are removed ─────────
+WRITER_COPIES = ["%s/agent-handoff/scripts/%s" % (r, f) for r in (".claude/skills", ".agents/skills")
+                 for f in ("handoff-write", "kv.sh")]
+# The last revision whose agent-handoff skill shipped handoff-write and kv.sh.
+WRITER_REV = "15d6d7c"
+
+
+def src6_setup():
+    T = S["t6"] = new_target()
+    for path in WRITER_COPIES:
+        if path.startswith(".claude/"):
+            shipped = subprocess.run(["git", "-C", ROOT, "show", "%s:template/common/skills/agent-handoff/scripts/%s"
+                                      % (WRITER_REV, os.path.basename(path))], stdout=subprocess.PIPE, check=True).stdout
+            os.makedirs(os.path.dirname(p(T, path)), exist_ok=True)
+            with open(p(T, path), "wb") as f:
+                f.write(shipped)
+        else:
+            local_copy(p(T, path))
+    write(p(T, ".agents/skills/agent-handoff/scripts/handoff-author"), "#!/bin/sh\n")
+    run_install(T)
+
+
+for _i, _p in enumerate(WRITER_COPIES):
+    @case("earlier handoff writer copy: %s is removed" % _p)
+    def _(t, path=_p, first=_i == 0):
+        if first:
+            src6_setup()
+        t.assertTrue(gone(p(S["t6"], path)))
+
+    case("earlier handoff writer copy: removal of %s names the runtime's handoff-write" % _p)(
+        lambda t, path=_p: t.assertTrue([line for line in lines_with(S["t6"], "removed retired %s (" % path)
+                                         if "handoff runtime's handoff-write" in line]))
+case("an installed handoff-author and its scripts directory are kept")(lambda t: t.assertTrue(
+    os.path.isfile(p(S["t6"], ".agents/skills/agent-handoff/scripts/handoff-author"))))
+case("an emptied agent-handoff scripts directory is removed")(
+    lambda t: t.assertTrue(gone(p(S["t6"], ".claude/skills/agent-handoff/scripts"))))
+case("the agent-handoff skill files stay")(lambda t: t.assertTrue(all(
+    os.path.isfile(p(S["t6"], r, "agent-handoff", f)) for r in (".claude/skills", ".agents/skills")
+    for f in ("SKILL.md", "roles.example.yaml", "workflows.example.yaml"))))
+
+
+@case("a second run after the writer copies are removed reports no removal")
+def _(t):
+    run_install(S["t6"])
+    t.assertNotIn("removed retired", log_of(S["t6"]))
 
 
 class RetiredCleanupTests(unittest.TestCase):

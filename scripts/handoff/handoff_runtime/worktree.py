@@ -14,7 +14,7 @@ from . import kvfile
 from .model import Loop, Role
 
 ROLE_WORKTREES = ("implementer.worktree", "reviewer.worktree", "finish.worktree")
-_RECORD = re.compile(r"([0-9]{2})-(implement|review|finish)\.yaml")
+RECORD = re.compile(r"([0-9]{2})-(implement|review|finish)\.yaml")
 
 
 def loop_dirs(d: str) -> List[str]:
@@ -75,7 +75,7 @@ def newest_in(d: str) -> Optional[str]:
         return None
     best, bn = None, -1
     for name in names:
-        m = _RECORD.fullmatch(name)
+        m = RECORD.fullmatch(name)
         if m and int(m.group(1)) > bn and os.path.exists(d + "/" + name):
             best, bn = d + "/" + name, int(m.group(1))
     return best

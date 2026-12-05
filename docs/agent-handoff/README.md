@@ -18,7 +18,7 @@ sources:
 實作（Implement）、審查（Review）與收尾（Finish）三個 Agent 透過本機交件單自動接力，不需人工轉貼訊息。每個 Agent 完成一輪後以 `agent-handoff` 寫入交件單，Stop hook 隨即讀取並透過工作階段宿主（`xirp`、`herdr` 或 `herdr-app`）通知下一棒，或在需要人工介入時透過 Telegram 提醒你。[^handoff-scripts]
 
 - **單機範圍**：交件單與 hook 只存在於本機，預設不 `push`、不開 PR、不寫 GitHub。跨人協作請透過 GitHub PR（`repo-pr`、`change-impl-review`），詳見 [本機開發四階段流程](../workflow/local-development.md)。
-- **系統需求**：`git`、`jq`、`python3` 版本 3.9 以上（macOS Command Line Tools 的 Python 3.9.6 即可），以及所用的宿主 CLI。支援 Claude Code、Codex、Pi（`pi`）與 Antigravity CLI（`agy`）。Antigravity 角色只能用 `herdr` 或 `herdr-app` + `hc`。其他角色也可用預設的 `xirp`。
+- **系統需求**：`git`、`python3` 版本 3.9 以上、`jq`（只有 `scripts/handoff/install.sh` 需要；寫交件單的 `handoff-write` 不需要）（macOS Command Line Tools 的 Python 3.9.6 即可），以及所用的宿主 CLI。支援 Claude Code、Codex、Pi（`pi`）與 Antigravity CLI（`agy`）。Antigravity 角色只能用 `herdr` 或 `herdr-app` + `hc`。其他角色也可用預設的 `xirp`。
 - **流程圖稿**：[啟動流程圖（SVG）](diagrams/agent-handoff-start.svg) · [交接迴圈圖（SVG）](diagrams/agent-handoff-loop.svg) · [收尾清理圖（SVG）](diagrams/agent-handoff-cleanup.svg) · [Runtime 分層圖（SVG）](diagrams/agent-handoff-runtime.svg)
 - **流程與規劃圖稿**：[流程總覽（SVG）](diagrams/agent-handoff-workflow.svg) · [規劃的架構（SVG）](diagrams/agent-handoff-planned-architecture.svg) · [blocked 通知對象的四種情境（SVG）](diagrams/agent-handoff-blocked-routing.svg)
 
@@ -45,17 +45,27 @@ bash scripts/skills/install.sh --target /path/to/repo # 2. 每個專案執行一
 ```
 
 1. **本機 Runtime** (`scripts/handoff/install.sh`)：
-   - 安裝 `handoff-start`、`handoff-role`、`handoff-finish`、`handoff-cleanup`、`handoff-doctor` 至 `~/.local/bin`，並將 `handoff-route`、`handoff-pi-trust` 和 `handoff_runtime/` 安裝到 `~/.config/wk-workflow/handoff/`。
+   - 安裝 `handoff-start`、`handoff-role`、`handoff-finish`、`handoff-cleanup`、`handoff-doctor` 至 `~/.local/bin`，並將 `handoff-route`、`handoff-write`、`handoff-pi-trust` 和 `handoff_runtime/` 安裝到 `~/.config/wk-workflow/handoff/`。`handoff-write` 是角色寫交件單的指令，prompt 以絕對路徑帶入。
    - 以 `python3` 執行 `handoff-route` 的 Stop hook 註冊至 Claude Code（`~/.claude/settings.json`）與 Codex（`~/.codex/hooks.json`，名稱為 `Agent 交接派送`；請開啟新 Codex Session 至 `/hooks` 信任並啟用）。
    - 註冊 Antigravity Stop hook 至 `~/.gemini/config/hooks.json`。安裝後開啟新的 `agy` Session，讓它載入 hook。
      若 `hooks.json` 是 symlink，installer 會保留連結並更新目標檔。目標無法解析時會回報錯誤。
    - 安裝 Pi trigger（`~/.pi/agent/extensions/wk-handoff.ts`）；已開啟的 Pi 請執行 `/reload`，並於主 worktree 執行一次 `/trust`。
    - 若缺少 `~/.codex/handoff-net.config.toml`，會自動建立（供需要連網的 Codex 收尾角色使用）。
 2. **專案 Skill** (`scripts/skills/install.sh`)：
-   - 安裝 `agent-handoff` skill、將 `/.agent-handoff/` 加入 `.gitignore`，並在主 worktree 缺少 `.agent-handoff/roles.yaml` 時建立範本（不覆寫既有設定）。
+   - 安裝 `agent-handoff` skill（只含規則與範本，不含腳本）、將 `/.agent-handoff/` 加入 `.gitignore`，並在主 worktree 缺少 `.agent-handoff/roles.yaml` 時建立範本（不覆寫既有設定）。
 
 > [!NOTE]
 > 升級前請先完成或以 `handoff-cleanup` 結束進行中的迴圈，再依序重跑 `scripts/handoff/install.sh` 與 `scripts/skills/install.sh`。
+
+### 升級：交件單寫入改由 Runtime 提供
+
+`handoff-write` 從 `agent-handoff` Skill 移到本機 Runtime。先結束進行中的迴圈（它的角色拿到的是舊路徑），再依序執行：
+
+1. `bash scripts/handoff/install.sh`：安裝 `~/.config/wk-workflow/handoff/handoff-write` 與改用它的 prompt。
+2. 在各專案執行 `bash scripts/skills/install.sh`：移除 `.claude/`、`.agents/` 下 `skills/agent-handoff/scripts/` 裡舊的 `handoff-write` 與 `kv.sh`，並回報由 Runtime 的 `handoff-write` 取代；已安裝的 `handoff-author` 保留。
+
+只升級專案 Skill、Runtime 仍沒有 `handoff-write` 時，專案安裝程式會警告，在重跑 Runtime 安裝程式前不要啟動迴圈。
+回退時，從前一版重裝兩層後，刪除 `~/.config/wk-workflow/handoff/handoff-write`：舊版 Runtime 安裝程式不認得這個入口，留著會讓下一次先升級專案時的警告失效。
 
 ### 升級到 Python 入口
 
@@ -65,7 +75,7 @@ bash scripts/skills/install.sh --target /path/to/repo # 2. 每個專案執行一
 bash scripts/handoff/install.sh
 ```
 
-安裝器確認 PATH 上的 `python3` 至少為 3.9 才開始寫入。它會更新七個入口與 Pi trigger，把原本由安裝器建立的 Bash Stop hook
+安裝器確認 PATH 上的 `python3` 至少為 3.9 才開始寫入。它會更新各入口與 Pi trigger，把原本由安裝器建立的 Bash Stop hook
 改成以 `python3` 執行，保留原有的名稱和其他欄位。若安裝中斷，可再執行一次相同指令。單獨升級 Python 入口時，專案 Skill 無需重裝。
 
 升級後請開一個新的 Codex Session，從 `/hooks` 重新信任並啟用「Agent 交接派送」。既有 Pi Session 請執行 `/reload`，Antigravity 請開新 Session。
@@ -167,7 +177,7 @@ handoff-start add-export --design [--review <override>] [--reviewer-session <id>
 ```
 
 1. **檢查**：目前 checkout 在 `feature/<change-id>`、乾淨、`HEAD` 含 `openspec/changes/<change-id>`；任何 worktree 都沒有該 Change 的迴圈；`roles.yaml` 有 `design_review` 且 `worktree: shared`；環境預檢通過；辨識得出作者。任一不符即停下，不寫任何檔案。
-2. **第 1 輪**：寫入 `phase: design` 的 `loop.yaml`，以 checkout 內的 `handoff-write` 替作者寫 `01-implement.yaml`，再立即派送：審查者在作者的 checkout 開啟，以 `change-design-review` 審查該 commit。
+2. **第 1 輪**：寫入 `phase: design` 的 `loop.yaml`，以 Runtime 本身的 `handoff-write` 替作者寫 `01-implement.yaml`（不需要 checkout 內有 Skill 腳本），再立即派送：審查者在作者的 checkout 開啟，以 `change-design-review` 審查該 commit。
 3. **之後的輪次**：審查回 `changes-required` 時，作者收到報告絕對路徑與兩行完整指令（修正 artifacts、commit 後寫 `implement`/`done`；需要你決定時寫 `blocked` 並附 `--note`）。作者交件後審查者收到下一輪，含上一輪報告路徑。
 4. **通過**：`pass` 只發通知，不開任何 Session。通知附上後續指令：先 `handoff-cleanup <change-id> --yes`，再在作者 checkout 執行 `handoff-start <change-id> --worktree here`（作者 checkout 仍占用 `feature/<change-id>`，預設的 `--worktree new` 會被拒絕）。
 

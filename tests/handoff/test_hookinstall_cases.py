@@ -434,3 +434,12 @@ class HookinstallCases(unittest.TestCase):
         self.assertEqual(os.readlink(self.agy_file), missing, result.stdout)
         self.assertFalse((self.agy_home / "dotfiles/missing.json").exists(), result.stdout)
         self.assertIn("Cannot resolve Antigravity hook symlink", result.stdout)
+
+    def test_hookinstall_28(self):
+        """installs handoff-write beside handoff-route, names it, and it prints its usage"""
+        writer = self.home / INSTALL_HOME / "handoff-write"
+        self.assertTrue(os.access(writer, os.X_OK), self.fresh.stdout)
+        self.assertIn("handoff-write", self.fresh.stdout)
+        result = self.box.run([writer, "--help"], env={"HOME": self.home}, stderr=subprocess.STDOUT)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("Usage: handoff-write", result.stdout)

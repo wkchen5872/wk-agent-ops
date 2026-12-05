@@ -198,6 +198,10 @@ RETIRED_CASE_PATHS=(
 RETIRED_SCOPED_PATHS=(
   .claude/skills/git-commit-writer/scripts/commit-scoped .agents/skills/git-commit-writer/scripts/commit-scoped
 )
+RETIRED_WRITER_PATHS=(
+  .claude/skills/agent-handoff/scripts/handoff-write .claude/skills/agent-handoff/scripts/kv.sh
+  .agents/skills/agent-handoff/scripts/handoff-write .agents/skills/agent-handoff/scripts/kv.sh
+)
 
 legacy_referenced_paths=()
 legacy_referencing_links=()
@@ -302,7 +306,7 @@ refresh_legacy_link_paths() {
   for rel in "${LEGACY_AGENT_PATHS[@]}" "${LEGACY_RULE_PATHS[@]}" "$LEGACY_ID_SCRIPT" \
     "${LEGACY_ENTROPY_PATHS[@]}" "$LEGACY_ENTROPY_STATE" "${LEGACY_MUTATION_PATHS[@]}" \
     "${RETIRED_SKILL_PATHS[@]}" "${RETIRED_AGENT_PATHS[@]}" "${RETIRED_GUIDANCE_PATHS[@]}" \
-    "${RETIRED_CASE_PATHS[@]}" "${RETIRED_SCOPED_PATHS[@]}"; do
+    "${RETIRED_CASE_PATHS[@]}" "${RETIRED_SCOPED_PATHS[@]}" "${RETIRED_WRITER_PATHS[@]}"; do
     link="$(rr_link "$rel")"
     [[ -n "$link" && -e "$TARGET/$link" ]] || continue
     if [[ ! -e "$TARGET/$rel" ]]; then rel="$link"; fi
@@ -331,6 +335,10 @@ rr_status() {
       ;;
     */scripts/commit-scoped)
       printf 'native Git replaces it'
+      return
+      ;;
+    */agent-handoff/scripts/handoff-write|*/agent-handoff/scripts/kv.sh)
+      printf "the handoff runtime's handoff-write replaces it"
       return
       ;;
   esac
@@ -470,6 +478,16 @@ retire_paths "${RETIRED_SKILL_PATHS[@]}" "${RETIRED_AGENT_PATHS[@]}" "${RETIRED_
 
 # Retire the scoped Git helper whatever its content; native Git replaces it.
 retire_paths "${RETIRED_SCOPED_PATHS[@]}"
+
+# Retire the agent-handoff skill's writer and its reader whatever their content; the handoff runtime's
+# handoff-write replaces them. An emptied scripts directory goes with them; an installed handoff-author keeps it.
+for writer_rel in "${RETIRED_WRITER_PATHS[@]}"; do
+  [[ -e "$TARGET/$writer_rel" || -L "$TARGET/$writer_rel" ]] || continue
+  retire_paths "$writer_rel"
+  if [[ ! -e "$TARGET/$writer_rel" && ! -L "$TARGET/$writer_rel" ]]; then
+    rmdir "$TARGET/${writer_rel%/*}" 2>/dev/null || true
+  fi
+done
 
 # Remove the retired entropy audit from existing installations.
 refresh_legacy_link_paths
@@ -778,6 +796,10 @@ elif [[ -n "${HOME:-}" && -f "$HANDOFF_RUNTIME_LIB" ]] && grep -qE 'github-(pr|i
 elif [[ -n "${HOME:-}" && -f "$HANDOFF_RUNTIME_ROUTE" ]] && grep -qE '請以 change-review 審查' "$HANDOFF_RUNTIME_ROUTE" 2>/dev/null; then
   echo ""
   echo "⚠️  The installed handoff runtime predates the split review skills: its review message still names change-review, now change-impl-review."
+  echo "   Do not start a handoff loop until it is upgraded: bash $SOURCE_REPO/scripts/handoff/install.sh"
+elif [[ -n "${HOME:-}" && -f "$HANDOFF_RUNTIME_ROUTE" && ! -e "${HANDOFF_RUNTIME_ROUTE%/*}/handoff-write" ]]; then
+  echo ""
+  echo "⚠️  The installed handoff runtime has no handoff-write: its role prompts name a writer this project no longer ships."
   echo "   Do not start a handoff loop until it is upgraded: bash $SOURCE_REPO/scripts/handoff/install.sh"
 fi
 # The project's own role prompts are never edited here; earlier entry names are only reported.

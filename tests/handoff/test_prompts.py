@@ -8,11 +8,11 @@ import sys
 import tempfile
 import unittest
 
-import handoffcases  # noqa: F401  (puts the runtime on sys.path)
+from handoffcases import WRITE_ARG  # (also puts the runtime on sys.path)
 from handoff_runtime import kvfile, prompts
 
 AUTHOR = "（啟動資訊，以寫入當下所知的 model 為準）。GitHub 回覆與報告的結尾，依所用 skill 的 trailer 規則寫署名。"
-W = ".agents/skills/agent-handoff/scripts/handoff-write"
+W = WRITE_ARG
 
 
 class RenderTest(unittest.TestCase):
@@ -40,6 +40,15 @@ class RenderTest(unittest.TestCase):
         ):
             with self.subTest(name):
                 self.assertEqual(prompts.render(*args), want)
+
+    def test_writer_is_the_runtime_entry(self):
+        """{handoff_write} names the runtime's writer and no path under a skill directory"""
+        for stage in prompts.STAGE_PROMPTS:
+            text = prompts.render(prompts.compose(stage, "", "claude", ""), "add-export", "h", "1", "r")
+            with self.subTest(stage):
+                self.assertIn(W + " --change add-export", text)
+                self.assertNotIn(".agents/skills/", text)
+                self.assertNotIn(".claude/skills/", text)
 
     def test_skill_prefix(self):
         for text, want in (("/skill:x", "/skill:"), ("/x", "/"), ("$x", "$"), ("x", ""), ("", "")):

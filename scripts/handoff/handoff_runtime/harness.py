@@ -106,6 +106,10 @@ class Harness:
         """The agent label a record of this harness names itself; None when its records name none."""
         return None
 
+    def agent_block(self) -> str:
+        """The agent section handoff-write adds to a record written in this harness's session; "" for none."""
+        return ""
+
     def check_trigger(self, roles: str) -> List[str]:
         """handoff-doctor's lines for what hands off when the agent stops."""
         return []
@@ -183,6 +187,10 @@ class Pi(Harness):
     def record_check(self, loop: KV, sec: str, rec: KV) -> Optional[str]:
         from . import pi
         return pi.record_check(loop, sec, rec)
+
+    def agent_block(self) -> str:
+        from . import pi
+        return pi.agent_block()
 
     def record_label(self, rec: KV) -> Optional[str]:
         """"Pi / <provider>/<model> / <effort> / 訂閱|API|unknown", from the agent block handoff-write writes."""
@@ -360,6 +368,11 @@ def record_label(rec_path: str) -> Optional[str]:
     rec = kvfile.load(rec_path)
     h = HARNESSES.get(rec.value("agent.harness"))
     return h.record_label(rec) if h else None
+
+
+def agent_block() -> str:
+    """The agent section of a record written in the current session (Harness.agent_block), or ""."""
+    return "".join(h.agent_block() for h in HARNESSES.values())
 
 
 def owned_files(loop_path: str, worktree: str) -> Optional[str]:

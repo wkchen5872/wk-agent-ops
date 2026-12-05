@@ -4,7 +4,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from handoffcases import SKILL, Sandbox, grep, read
+from handoffcases import SKILL, WRITE_ARG, Sandbox, grep, read
 from handoff_runtime import kvfile
 
 ROLES = ".agent-handoff/roles.yaml"
@@ -154,7 +154,7 @@ class StartCases(unittest.TestCase):
         goal = self.created()["goal"]
         self.assertTrue(goal.startswith("/openspec-apply-change add-export。"), goal)
         self.assertTrue(goal.endswith(" " + kvfile.load(str(SKILL / "roles.example.yaml")).value("engineer.instructions")), goal)
-        self.assertTrue(grep(goal, ".agents/skills/agent-handoff/scripts/handoff-write"))
+        self.assertTrue(WRITE_ARG in goal)
 
     def test_start_09(self):
         """implementer prompt names its launch tool and template model and points to the skill's trailer rules"""
@@ -293,7 +293,7 @@ class StartCases(unittest.TestCase):
         self.route_record(self.reuse)
         message = "\n".join(grep(self.box.msgs(), "^rev-9\t"))
         for part in ("第 1 輪", f"{self.reuse}/.agent-handoff/add-export/reviews/",
-                     ".agents/skills/agent-handoff/scripts/handoff-write", "交接迴圈"):
+                     WRITE_ARG, "交接迴圈"):
             self.assertIn(part, message)
         self.assertNotIn("PR", message)
 
@@ -323,7 +323,7 @@ class StartCases(unittest.TestCase):
         head = self.route_record(self.wt(path))
         goal = self.created(2)["goal"]
         for part in (".agent-handoff/add-export/reviews/",
-                     ".agents/skills/agent-handoff/scripts/handoff-write --change add-export --role review",
+                     WRITE_ARG + " --change add-export --role review",
                      "--report", f"commit {head}", "$change-impl-review add-export"):
             self.assertIn(part, goal)
 

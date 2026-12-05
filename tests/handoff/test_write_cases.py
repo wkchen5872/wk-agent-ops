@@ -1,7 +1,8 @@
 import subprocess
 import unittest
+from types import SimpleNamespace
 
-from handoffcases import SKILL, Sandbox, read
+from handoffcases import LINK_FAULT, Sandbox, kvfile, read
 
 IMPLEMENT = ("--role", "implement", "--status", "done", "--head", "HEAD")
 REVIEW = ("--role", "review", "--status", "done", "--head", "HEAD")
@@ -22,8 +23,8 @@ class WriteCases(unittest.TestCase):
         return self.box.run_write(directory, ("--change", change, *args), stderr=subprocess.STDOUT)
 
     def get(self, path, key):
-        return self.box.run(["bash", "-c", 'source "$1" && kv_get "$2" "$3"', "_",
-                            SKILL / "scripts/kv.sh", path, key], stderr=subprocess.DEVNULL)
+        value = kvfile.load(str(path)).get(key)
+        return SimpleNamespace(stdout=value or "", returncode=0 if value is not None else 1)
 
     def reject(self, *args):
         result = self.write(self.repo, *args)
@@ -173,3 +174,41 @@ class FullLoopCases(unittest.TestCase):
         self.assertIn("99", out.stdout)
         self.assertIn("handoff-cleanup add-export --abandon", out.stdout)
         self.assertEqual(sorted(p.name for p in directory.iterdir() if p.name[:1].isdigit())[-1], "99-implement.yaml")
+
+
+class PublishFaultCases(unittest.TestCase):
+    """A record whose publication is refused once (codex-handoff-write-impl-r01/F-01)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.box = Sandbox()
+        cls.addClassCleanup(cls.box.close)
+        cls.repo = cls.box.tmp / "publish-repo"
+        cls.box.new_repo(cls.repo)
+        cls.directory = cls.repo / ".agent-handoff/add-export"
+        assert cls.box.run_write(cls.repo, ("--change", "add-export", *IMPLEMENT)).returncode == 0
+
+    def faulty_write(self, mode):
+        return self.box.run_write(self.repo, ("--change", "add-export", *IMPLEMENT),
+                                  env={"PYTHONPATH": LINK_FAULT, "PYTHONDONTWRITEBYTECODE": "1", "HANDOFF_TEST_LINK": mode}, stderr=subprocess.STDOUT)
+
+    def listing(self):
+        return sorted(path.name for path in self.directory.iterdir())
+
+    def test_refused_publication_is_a_handoff_write_error(self):
+        """a refused publication exits 1 with a handoff-write reason, keeps the records and leaves no new file"""
+        before = (self.listing(), (self.directory / "01-implement.yaml").read_bytes())
+        result = self.faulty_write("eacces")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertRegex(result.stdout, r"^handoff-write: .*Permission denied")
+        self.assertNotIn("Traceback", result.stdout)
+        self.assertEqual((self.listing(), (self.directory / "01-implement.yaml").read_bytes()), before, result.stdout)
+
+    def test_record_appearing_while_writing_is_not_overwritten(self):
+        """a record that appears while writing is kept as it is and the write fails"""
+        result = self.faulty_write("exists")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("handoff-write: record", result.stdout)
+        self.assertIn("appeared while writing", result.stdout)
+        self.assertEqual(read(self.directory / "02-implement.yaml"), "someone else\n")
+        self.assertEqual(self.listing(), ["01-implement.yaml", "02-implement.yaml"], result.stdout)
