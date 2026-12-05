@@ -44,7 +44,7 @@
 <text x="58" y="432" font-size="14" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">  --worktree new</text>
 <text x="330" y="432" font-size="14" fill="#5f7186" font-weight="400" text-anchor="start">預設：實作者另開 worktree</text>
 <text x="700" y="410" font-size="14" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">  --impl claude:fable:xhigh</text>
-<text x="1010" y="410" font-size="14" fill="#5f7186" font-weight="400" text-anchor="start">覆寫 implement 範本的模型與 effort</text>
+<text x="1010" y="410" font-size="14" fill="#5f7186" font-weight="400" text-anchor="start">覆寫實作者（engineer）的模型與 effort</text>
 <text x="700" y="432" font-size="14" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">  --reviewer-session &lt;id&gt;</text>
 <text x="1010" y="432" font-size="14" fill="#5f7186" font-weight="400" text-anchor="start">沿用該 host 的既有 Session</text>
 <text x="58" y="454" font-size="14" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">  --workflow coding-auto-flow</text>
@@ -81,7 +81,7 @@
 <text x="342" y="728" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">new（預設）另開；here 用目前目錄</text>
 <rect x="324" y="772" width="332" height="82" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
 <text x="342" y="806" font-size="19" fill="#19344c" font-weight="650" text-anchor="start">③ 開實作者 Session</text>
-<text x="342" y="834" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">核心＋implement 範本，送出 prompt</text>
+<text x="342" y="834" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">engineer 範本；階段 prompt＋instructions</text>
 <rect x="324" y="878" width="332" height="82" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
 <text x="342" y="912" font-size="19" fill="#19344c" font-weight="650" text-anchor="start">④ 寫 loop.yaml</text>
 <text x="342" y="940" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">記下 Session、worktree、階段設定、starter</text>
@@ -93,7 +93,7 @@
 <text x="722" y="1152" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">shared（預設）共用 A；new 另開 B</text>
 <rect x="704" y="1196" width="332" height="82" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
 <text x="722" y="1230" font-size="19" fill="#19344c" font-weight="650" text-anchor="start">⑦ 開審查 Session</text>
-<text x="722" y="1258" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">核心＋review 範本；或沿用指定 Session</text>
+<text x="722" y="1258" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">reviewer 範本；或沿用指定 Session</text>
 <rect x="704" y="1302" width="332" height="82" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
 <text x="722" y="1336" font-size="19" fill="#19344c" font-weight="650" text-anchor="start">⑧ 之後每一輪</text>
 <text x="722" y="1364" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">通知審新 head，或退回修正</text>
