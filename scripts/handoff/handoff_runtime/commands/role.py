@@ -359,9 +359,10 @@ def _change(d: str, change: str, role: Role, override: str, new_worktree: bool, 
         if why:
             raise HandoffError(why)
     old = kv.value(key + ".session")
-    # A new implementer whose pane stopped at a dialog is not open yet: rerunning the command sends it the first prompt
-    # in that same pane (codex-handoff-set-impl-r01/F-03).
-    if role is Role.IMPLEMENT and kv.value(key + ".pending_prompt") == "true":
+    # A new implementer whose pane stopped at a dialog is not open yet: rerunning the command without --replace sends it
+    # the first prompt in that same pane (codex-handoff-set-impl-r01/F-03). With --replace the pane is closed like any
+    # open session, so a new model never reuses the program started for the old one (codex-handoff-set-impl-r03/F-06).
+    if role is Role.IMPLEMENT and kv.value(key + ".pending_prompt") == "true" and not replace:
         old = ""
     if old and not replace:
         raise HandoffError("the %s session is already open (%s); add --replace to delete it and use the new role in its place"
@@ -526,6 +527,15 @@ def _repair_now(rec: str, change: str) -> int:
         raise HandoffError("the implementer was replaced, but its host is not installed, so %s was not handed to it"
                            % base)
     log(rdir, "%s action=%s trigger=handoff-set" % (base, o.action))
+    # As the route marks a record it routed: a record whose first send had failed is not sent again
+    # (codex-handoff-set-impl-r03/F-05). A failure leaves the marks as they were, for a rerun.
+    if o.outcome != "retry" and not _has_line(rdir + "/.routed", base):
+        try:
+            with open(rdir + "/.routed", "a", encoding="utf-8") as f:
+                f.write(base + "\n")
+        except OSError:
+            raise HandoffError("the new implementer may have received %s (%s), but %s/.routed could not be updated: add "
+                               "the line %s there so that it is not sent again" % (base, o.action, rdir, base))
     if o.outcome == "delivered":
         print("Handed %s to the new implementer (%s)" % (base, o.action))
         return 0

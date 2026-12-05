@@ -217,7 +217,7 @@ class ReplaceImplementerCases(unittest.TestCase):
 
     # Cases that start their own loop (a custom prompt, a reviewer worktree or the herdr host) call begin themselves.
     CUSTOM = ("test_custom_prompt_gets_report", "test_report_in_review_worktree", "test_herdr_dialog_first_round",
-              "test_herdr_dialog_repair")
+              "test_herdr_dialog_repair", "test_herdr_dialog_other_model")
 
     def setUp(self):
         self.box = Sandbox()
@@ -407,6 +407,35 @@ class ReplaceImplementerCases(unittest.TestCase):
         self.assertEqual((self.value("implementer.session"), self.value("implementer.pending_prompt")), (pane, ""))
         self.assertTrue([l for l in self.box.herdr_prompts().splitlines() if l.startswith(pane + "\t") and "第 2 輪" in l],
                         self.box.herdr_prompts())
+
+    def test_failed_send_not_resent(self):
+        """a repair round whose first send failed, given to the new implementer, is processed: routing does not send it
+        again (codex-handoff-set-impl-r03/F-05)"""
+        self.implement()
+        (self.box.state / "msg-fail").write_text("")
+        self.changes()
+        (self.box.state / "msg-fail").unlink()
+        self.assertFalse(self.box.routed(self.work, "02-review.yaml"))
+        result = self.set("implement", self.OVERRIDE, "--replace")
+        self.assertEqual((result.returncode, self.box.created()), (0, "3"), result.stdout)
+        self.assertTrue(self.box.routed(self.work, "02-review.yaml"))
+        self.box.route_in(self.work, "--foreground")
+        self.assertEqual([m for m in self.box.msgs().splitlines() if m.startswith("sess-3\t")], [], self.box.msgs())
+
+    def test_herdr_dialog_other_model(self):
+        """a pane waiting at a dialog, replaced with --replace and another model: a new pane runs the new model
+        (codex-handoff-set-impl-r03/F-06)"""
+        self.begin(herdr=True)
+        (self.box.hs() / "not-ready").touch()
+        self.herdr_set("implement", self.OVERRIDE, "--replace")
+        pane = self.value("implementer.session")
+        (self.box.hs() / "not-ready").unlink()
+        result = self.herdr_set("implement", "codex:gpt-6.1-sol:medium", "--replace")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        new = self.value("implementer.session")
+        self.assertNotEqual(new, pane, result.stdout)
+        self.assertEqual(self.value("implement_template.model"), "gpt-6.1-sol")
+        self.assertIn("gpt-6.1-sol", read(self.box.hs() / f"argv-{new}"))
 
     def test_worktree_new_refused(self):
         """--worktree new is refused for the implement stage and nothing changes"""
