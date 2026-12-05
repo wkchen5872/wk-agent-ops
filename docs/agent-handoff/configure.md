@@ -221,4 +221,6 @@ reviewer:
 在 repo 根目錄執行 `handoff-doctor`，確認角色有效、`agy` 可執行且 Stop hook 已登記。宿主辨識與派送條件見 [Session Hosts](hosts.md)。
 
 啟動時只在該 Antigravity Session 內信任角色的 worktree。全域信任清單與工具權限設定維持原樣。
+
+驗證 Antigravity 角色時，請用 `handoff-start --impl agy:<model>:<effort>`（或 `--review`）開一個真實的互動式角色。不要用 `agy -p` 測試：非互動模式的沙箱會擋下 linked worktree 內的 `git` 與 `~/.config/wk-workflow/` 下的 `handoff-write`，角色實際執行時沒有這個限制，測試結果不能代表角色的行為。
 - **注意內部 Subagent**：角色內若呼叫了預設以外的 subagent（如 `pstack-models.md` 指定了其他 provider），其用量可能會切換至該 provider；但交件單仍由外層角色寫入，不影響派送。

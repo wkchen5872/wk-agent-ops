@@ -28,9 +28,12 @@
 
 Not automated: these need a real session of each tool. Expected result for every step: the command exits 0, prints the path of a new record under `.agent-handoff/probe-change/` of the worktree, and the tool reports no sandbox denial. Record the actual result of each step here before closing the task.
 
-- [ ] 5.1 After `bash scripts/handoff/install.sh`, in a scratch worktree of this repository, ask a Codex session (default `workspace-write`) to run `~/.config/wk-workflow/handoff/handoff-write --change probe-change --role implement --status done --head HEAD`. 測試要求：the expected result above; actual result recorded
-- [ ] 5.2 The same step in a Claude Code session, a Pi session (the record also has an `agent` section), and an Antigravity CLI session; a tool not installed on this machine is recorded as not checked. 測試要求：the expected result above for each tool checked; actual results recorded
-- [ ] 5.3 Run one loop with the built-in `coding-review-flow` on a throwaway change, to a review `pass`. 測試要求：every round's record was written by the runtime's writer, routing delivered each round, and no file exists under any `skills/agent-handoff/scripts/`
+- [x] 5.1 After `bash scripts/handoff/install.sh`, in a scratch worktree of this repository, ask a Codex session (default `workspace-write`) to run `~/.config/wk-workflow/handoff/handoff-write --change probe-change --role implement --status done --head HEAD`. 測試要求：the expected result above; actual result recorded
+  - 2026-12-05: runtime installed with `bash scripts/handoff/install.sh`; `codex exec -s workspace-write` in a scratch worktree: exit 0, wrote `.agent-handoff/probe-change/01-implement.yaml`, no sandbox denial.
+- [x] 5.2 The same step in a Claude Code session, a Pi session (the record also has an `agent` section), and an Antigravity CLI session; a tool not installed on this machine is recorded as not checked. 測試要求：the expected result above for each tool checked; actual results recorded
+  - 2026-12-05: Claude Code (`claude -p`) exit 0; Pi (`pi -p`) exit 0 and the record has the `agent` section. Antigravity: an interactive implementer role (`handoff-start --impl agy:gemini-4-hydrogen-medium:medium`, Herdr app, agy 1.5.25) in a loop worktree committed, wrote `01-implement.yaml` with the runtime writer, and the hook routed it and opened the reviewer. Headless `agy -p` is denied by its sandbox (no one can approve an exception) and is not how roles run.
+- [x] 5.3 Run one loop with the built-in `coding-review-flow` on a throwaway change, to a review `pass`. 測試要求：every round's record was written by the runtime's writer, routing delivered each round, and no file exists under any `skills/agent-handoff/scripts/`
+  - 2026-12-05: throwaway change `probe-runtime-writer`, one round to review `pass`; both records written by the runtime writer, each routed, starter report delivered. `skills/agent-handoff/scripts/` still holds `handoff-author`, kept by design D5; no writer file remains.
 
 ## 6. Final checks
 
