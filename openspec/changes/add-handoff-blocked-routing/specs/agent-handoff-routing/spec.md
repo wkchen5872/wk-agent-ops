@@ -58,11 +58,19 @@ The starter message SHALL name the change, the record's round and commit, and th
 - **THEN** the message also gives the absolute path of that review's report and no summary of its findings
 
 ### Requirement: The starter message never replaces or delays the user's notice
-The user's notice SHALL be sent for every record exactly as without a starter. A starter message that cannot be delivered (the session is busy, closed, or runs another program) SHALL be recorded in the routing log and SHALL NOT be retried, SHALL NOT change whether the record counts as processed, and SHALL NOT reach the caller as an error. Routing SHALL NOT open a session for the starter.
+The user's notice SHALL be sent for every record exactly as without a starter. Routing SHALL make one attempt per record and record its result in the routing log. It SHALL send nothing when the starter session is closed or runs another program, or when the Herdr app reports it as not idle. On herdr and Xirp a working starter SHALL get the one attempt, with the host's result recorded. An attempt SHALL NOT be retried, SHALL NOT change whether the record counts as processed, and SHALL NOT reach the caller as an error. Routing SHALL NOT open a session for the starter.
 
-#### Scenario: Starter is busy
-- **WHEN** the starter session is working when a record is blocked
-- **THEN** the user is notified, the routing log records that the starter was not messaged, and the record is processed once as before
+#### Scenario: Starter is busy on Herdr app
+- **WHEN** the Herdr app reports the starter terminal as working when a record is blocked
+- **THEN** the user is notified, nothing is sent to the starter, the routing log records that it was not messaged, and the record is processed once as before
+
+#### Scenario: Starter is busy on herdr or Xirp
+- **WHEN** a herdr or Xirp starter is working when a record is blocked
+- **THEN** the user is notified, one attempt is made through the host, the routing log records the host's result, and no second attempt follows
+
+#### Scenario: Starter runs another program
+- **WHEN** the starter session's host reports a different agent, or a shell, in it
+- **THEN** nothing is sent and the routing log says so
 
 #### Scenario: Starter session was closed
 - **WHEN** the starter session no longer exists

@@ -9,7 +9,7 @@ A handoff loop that stops (a blocked record, the round limit, an undelivered han
 - A workflow accepts `end: starter` or `end: user` beside `start` (default `user`). It covers loop completion.
 - When a record of a stage with `blocked: starter` makes the loop wait for the user, or a loop whose workflow has `end: starter` completes, routing also sends one message to the starter session. The user's notice is sent as before, in every case.
 - The built-in workflows and `workflows.example.yaml` set `blocked: starter` on all three stages and `end: starter`. A loop with no starter behaves exactly as today.
-- A message the starter cannot receive (busy, closed, another program in front) is logged and not retried; nothing else changes for that record.
+- The starter gets one attempt per record. A session that is closed or runs another program is sent nothing. A working starter is sent nothing on Herdr app, which reports its status; on herdr and Xirp the one attempt is made and the host decides what happens to it. The result is logged and never retried; nothing else changes for that record.
 
 Out of scope (later changes): opening an orchestrator session, any target other than `starter` and `user` (a stage name, `end`), `--role`/`--prompt`, renaming roles or `handoff-role`, the design loop (its author already receives review results), starters for loops started before this change.
 

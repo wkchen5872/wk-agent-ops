@@ -5,7 +5,7 @@
 Existing pieces this change reuses:
 
 - `commands/design.py` `_host_session()` already finds the host and session of the running command (`HC_TERMINAL_ID`, `HERDR_PANE_ID` with `HERDR_ENV`, `CHIRP_SESSION_ID`), and `HOSTS[host].agent_of()` reports the agent in it. The design loop records its author this way.
-- `HOSTS[host].message(loop_dir, role, session, text)` sends to a working role. It is tied to roles: the two Herdr adapters resolve the role with `Role.of_key()` (implementer, reviewer, finish only) and keep an unconfirmed-delivery file for retries. The Herdr app adapter checks the foreground program and an idle or done status; the herdr adapter relies on `agent prompt` refusing; the Xirp adapter only runs `xirp session message` and checks its exit status.
+- `HOSTS[host].message(loop_dir, role, session, text)` sends to a working role. It is tied to roles: the two Herdr adapters resolve the role with `Role.of_key()` (implementer, reviewer, finish only) and keep an unconfirmed-delivery file for retries. The Herdr app adapter checks the foreground program and an idle or done status. The herdr adapter uses `agent prompt`, which (herdr 0.9.5 help) refuses a blocked agent before sending but does not refuse a working one. The Xirp adapter only runs `xirp session message` and checks its exit status; its help states no busy rule.
 - `route_dir()` has one place where the user's notice is sent, after the routing log line.
 
 Constraints from the user: the verified coding-review flow must not change for a user who starts it by hand; rare failures are listed as risks and stop for the user rather than gaining locks, marks, or retries.
@@ -44,8 +44,8 @@ The starter is not a role: it is never opened, replaced, or cleaned up, and `Rol
 
 - all hosts: `agent_of(session)` must equal the recorded harness, else nothing is sent (session gone, or another program in front);
 - `herdr-app`: the reported status must be `idle` or `done`, then `hc send`; `started: true` is delivered;
-- `herdr`: `agent prompt`; exit 0 is delivered;
-- `xirp`: `xirp session message`; exit 0 is delivered. Xirp reports no status this code can check, so a busy Xirp session is whatever Xirp does with the message (see Risks).
+- `herdr`: `agent prompt`; exit 0 is delivered. A blocked agent is refused by herdr; a working agent is not refused, so the attempt is made;
+- `xirp`: `xirp session message`; exit 0 is delivered. Xirp reports no status this code can check, so a working session gets the attempt and Xirp decides what happens to it.
 
 `report` keeps no unconfirmed-delivery file and never calls `delivery.guard` or `delivery.keep`: anything but a confirmed delivery is logged as not delivered. The role `message` functions are left as they are. Alternative considered: making the starter a fourth `Role`; rejected because every place that opens, replaces, or closes roles would have to exclude it.
 
@@ -73,7 +73,7 @@ Completion is included because the starter's next step usually depends on it. In
 
 ### D4. No retry, no session opened
 
-A starter that is busy, closed, or showing another program gets no message; the log says why and the user's notice has already been sent. This is the stop-and-wait rule: the user sees the notice and decides.
+One attempt per record, result logged, never retried. A starter that is closed or shows another program is sent nothing on any host. A working starter is sent nothing on Herdr app (the only host whose status this code reads); on herdr and Xirp the attempt goes through the host and whatever the host does with it stands. The user's notice has already been sent in every case, so the user sees it and decides.
 
 ### D5. Doctor and docs
 
@@ -83,13 +83,13 @@ A starter that is busy, closed, or showing another program gets no message; the 
 
 - `tests/handoff/test_workflows.py`: `blocked` and `end` accepted values, refusal, default; built-in equals example.
 - `tests/handoff/test_route.py` unchanged (`decide` is untouched).
-- Host unit tests for each adapter's `report` through its fake CLI: idle agent receives; busy, closed, and another program in front do not (Xirp: closed and another agent only).
+- Host unit tests for each adapter's `report` through its fake CLI: idle agent receives; closed and another program in front do not; working: Herdr app sends nothing, herdr and Xirp make the attempt and return the CLI's result. The herdr fake follows the 0.9.5 contract (blocked refused, working accepted).
 - Section tests with the fake hosts: started from a fake agent session → blocked record messages the starter and notifies the user; plain shell → no starter; `blocked: user` → no message; completion follows `end` and not `blocked`, in both built-in workflows; with `blocked` and `end` set to opposite values, a passing review or finish/done stopped by a dirty worktree, a HEAD mismatch, or a Pi mismatch follows `blocked`; the same record going retry then retry, retry then stop, and retry then delivered messages the starter at most once; starter busy → logged, user notified, record routed once; completion message; delivered handoff sends nothing; loop.yaml without the new keys.
 
 ## Risks / Trade-offs
 
-- [On Xirp a busy starter cannot be detected before sending] → The message is sent as role messages are today; what Xirp does with it is not verified. Herdr app and herdr refuse or report it.
-- [Starter is busy when the loop stops, so it misses the message] → Logged; the user is notified as always. An orchestrator that must not miss it should wait idle. No queue.
+- [On herdr and Xirp a working starter still gets the attempt] → Accepted: the message is a report, and what the host does with a message to a working agent (queue, deliver, drop) is not verified here. Only Herdr app holds it back.
+- [On Herdr app a working starter misses the message] → Logged; the user is notified as always. An orchestrator that must not miss it should wait idle. No queue.
 - [A session that merely typed `handoff-start` receives loop reports it did not expect] → Intended (confirmed scenario 1). The message states it is a report; set `blocked: user` in a project `workflows.yaml` to turn it off.
 - [The starter session is reused for other work, or equals a role's session given with `--reviewer-session`] → Rare; the message is still only a report. Not guarded.
 - [A custom `workflows.yaml` copied before this change has no `blocked` and no `end`] → It keeps today's behavior; the user adds the keys to opt in.
