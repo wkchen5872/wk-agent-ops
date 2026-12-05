@@ -252,13 +252,14 @@ def _dialog(role: str, term: str, answer: str) -> str:
 
 
 def _space_for(kv: KV, role: str, wt: str) -> Optional[str]:
-    """A space the loop opened for another role in the same worktree."""
+    """A space the loop opened for another open role in the same worktree."""
     if not os.path.isdir(wt):
         return None
     want = os.path.realpath(wt)
     for r in ("implementer", "reviewer", "finish"):
         w, sp = kv.value(r + ".worktree"), kv.value(r + ".happ_space")
-        if r == role or not (w and sp and os.path.isdir(w) and os.path.realpath(w) == want):
+        # A role with no session (replaced and not reopened) does not lend its space, which may be gone.
+        if r == role or not (kv.value(r + ".session") and w and sp and os.path.isdir(w) and os.path.realpath(w) == want):
             continue
         if (" %s " % sp) in (" %s " % kv.value("herdr_app.spaces")):
             return sp
@@ -410,9 +411,24 @@ def report(term: str, harness: str, text: str, hs: str = "") -> Delivery:
 
 
 def close_role(loop_dir: str, role: str, session: str, harness: str) -> Optional[str]:
-    """handoff-set --replace cannot replace a herdr-app role yet (docs/agent-handoff/hosts.md)."""
-    return "the herdr-app host cannot replace a role yet"
-
+    """End one role's session for handoff-set: close only the role's own tab (never its space, which another role may
+    share) and remove its terminal. A tab the app no longer shows and a terminal herdr-core no longer knows count as
+    closed, so running the command again finishes an interrupted close. None once closed, else why not."""
+    kv = kvfile.load(loop_dir + "/loop.yaml")
+    tab = kv.value(role + ".happ_tab")
+    if not tab:
+        return "the loop did not open terminal %s, so it is not closed" % session
+    ls = layout()
+    if ls is None:
+        return "the Herdr app is not open"
+    have = agent_of(session)
+    if have in HARNESSES and have != harness:
+        return "terminal %s now runs %s, not the %s's %s" % (session, have, role, harness)
+    if not _close_tab(kv, role, tab, ls):
+        return "tab %s was not closed" % tab
+    if not _rm(session):
+        return "terminal %s was not removed" % session
+    return None
 
 
 def _report(term: str) -> Optional[Dict[str, Any]]:

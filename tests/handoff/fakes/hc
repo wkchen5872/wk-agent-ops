@@ -4,7 +4,7 @@
 # no-start (the app's --task is never taken: turn stays 0), send-unstarted (send answers started:false),
 # finished-<t> (the terminal has finished), shell-<t> (it runs a shell; the agent's last status stays, as hc does
 # not see a nested shell clear it), no-status (the agent reports no status), get-unavailable (get cannot answer),
-# working-<t> (the agent in it reports working), get-exit (get prints its answer, then exits 17).
+# working-<t> (the agent in it reports working), get-exit (get prints its answer, then exits 17), rm-fail (rm cannot answer).
 H="$FAKE_XIRP_DIR/hc"; mkdir -p "$H"; printf '%s\n' "$*" >> "$H/calls"
 [[ "$1" == --version || "$1" == -V ]] && { echo "hc 0.1.21"; exit 0; }
 err() { jq -nc --arg k "$1" '{error:{kind:$k, message:$k}}'; exit 3; }
@@ -26,7 +26,7 @@ case "$1" in
     [[ -e "$H/finished-$t" || "$(jq -r .state "$f")" == finished ]] && err finished; [[ -e "$H/blocked" ]] && err blocked
     printf '%s\t%s\n' "$t" "$3" >> "$H/sends"; turn="$(jq .turn "$f")"; jq '.turn += 1' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
     jq -nc --argjson n "$turn" --argjson s "$([[ -e "$H/send-unstarted" ]] && echo false || echo true)" '{started:$s, status:"idle", turn:$n}' ;;
-  rm) [[ -f "$f" ]] || err not_found; [[ "$(jq -r .state "$f")" == finished || -e "$H/finished-$t" ]] || err live
+  rm) [[ -e "$H/rm-fail" ]] && err unavailable; [[ -f "$f" ]] || err not_found; [[ "$(jq -r .state "$f")" == finished || -e "$H/finished-$t" ]] || err live
     printf '%s\n' "$t" >> "$H/removed"; rm -f "$f"; jq -nc --arg t "$t" '{removed:$t}' ;;
   *) err invalid_params ;;
 esac
