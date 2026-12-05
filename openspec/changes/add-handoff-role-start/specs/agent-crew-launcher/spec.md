@@ -1,11 +1,15 @@
 ## ADDED Requirements
 
 ### Requirement: A role template must not set prompt
-A role template in `roles.yaml` that sets `prompt` SHALL be refused before any session opens, with a message that names the role and says to move standing duties to `instructions` and a round's task to the stage's `prompt` in `workflows.yaml`. The two spellings SHALL NOT both be accepted.
+A role template in `roles.yaml` that sets `prompt` SHALL be refused before any session opens, with a message that names the role and says to move standing duties to `instructions` and a round's task to the stage's `prompt` in `workflows.yaml`; for `design_review`, whose task is built in and cannot be replaced, it names only `instructions`. The two spellings SHALL NOT both be accepted.
 
 #### Scenario: Old roles file
 - **WHEN** the `reviewer` template sets `prompt: "$change-impl-review {change}…"`
 - **THEN** `handoff-start` exits non-zero naming `reviewer.prompt`, `instructions`, and `workflows.yaml`, and opens nothing
+
+#### Scenario: Design review template sets prompt
+- **WHEN** the `design_review` template sets `prompt`
+- **THEN** `handoff-start --design` exits non-zero naming `design_review.prompt`, says the design review task is built in and that standing text goes to `instructions`, and opens nothing
 
 #### Scenario: Doctor gives the same verdict
 - **WHEN** `handoff-doctor` checks that roles file
@@ -89,3 +93,42 @@ The installer SHALL keep creating `.agent-handoff/roles.yaml` from the example o
 - **WHEN** the project installer runs and `.agent-handoff/roles.yaml` already exists
 - **THEN** the file is left unchanged
 - **AND** the handoff documentation explains how to move its prompts to `instructions` and stage prompts
+
+### Requirement: Handoff commands take a feature branch or a change id
+`handoff-start` in loop mode, `handoff-cleanup`, `handoff-finish`, `handoff-role`, and `handoff-doctor` SHALL accept `feature/<change-id>` or the bare `<change-id>` and treat them identically: the change id is the argument with one leading `feature/` removed. Any other branch prefix MUST be refused before anything is created, changed, or opened, saying which forms are accepted. `handoff-start --role` SHALL resolve its optional branch as `agent-start` does instead.
+
+#### Scenario: Full branch name starts the loop
+- **WHEN** `handoff-start feature/add-export` runs and `feature/add-export` holds the active change `add-export`
+- **THEN** it starts the same loop as `handoff-start add-export`: the implementer worktree is checked out on `feature/add-export` and `loop.yaml` records `change: add-export`
+
+#### Scenario: Bare change id still works
+- **WHEN** `handoff-start add-export` runs
+- **THEN** it behaves as before this change
+
+#### Scenario: Full branch name starts a design loop
+- **WHEN** `handoff-start feature/add-export --design` runs from a clean checkout on `feature/add-export`
+- **THEN** it starts the design loop of `add-export`, as `handoff-start add-export --design` does
+
+#### Scenario: Other prefix is refused
+- **WHEN** `handoff-start fix/add-export`, `handoff-cleanup session/add-export`, `handoff-finish fix/add-export`, `handoff-role fix/add-export review`, or `handoff-doctor fix/add-export` runs
+- **THEN** it exits non-zero, says only `feature/<change-id>` or a change id is accepted, and creates no worktree, session, or loop file and removes nothing
+
+#### Scenario: Empty or nested name after the prefix is refused
+- **WHEN** `handoff-start feature/` or `handoff-start feature/a/b` runs
+- **THEN** it exits non-zero as for a change id that is not kebab-case, and creates nothing
+
+#### Scenario: Cleanup by branch name
+- **WHEN** the loop of `add-export` is finished and clean and `handoff-cleanup feature/add-export --yes` runs
+- **THEN** it cleans up that loop exactly as `handoff-cleanup add-export --yes` does, and `feature/add-export` still exists
+
+#### Scenario: Finish, role, and doctor by branch name
+- **WHEN** `handoff-finish feature/add-export`, `handoff-role feature/add-export review <override>`, or `handoff-doctor feature/add-export` runs
+- **THEN** each acts on the change `add-export` exactly as it does when given `add-export`
+
+#### Scenario: Other prefix with a role
+- **WHEN** `handoff-start fix/typo --role reviewer --prompt "review"` runs
+- **THEN** the role opens in a worktree on `fix/typo`, which is created when it does not exist, as `agent-start fix/typo --worktree` does
+
+#### Scenario: Bare name with a role
+- **WHEN** `handoff-start typo --role reviewer --prompt "review"` runs and `fix/typo` is the only local branch `agent-start` resolves `typo` to
+- **THEN** the role opens in a worktree on `fix/typo`, and the same command without `--role` treats `typo` as a change id

@@ -15,9 +15,6 @@
 - **WHEN** `--role helper` is given and `roles.yaml` has no `helper` section
 - **THEN** the command exits non-zero, lists the defined roles, and opens nothing
 
-#### Scenario: Pi role
-- **WHEN** the role sets `harness: pi`, `provider: openai-codex`, and `model: gpt-6.2-sol`
-- **THEN** the agent is opened on `openai-codex/gpt-6.2-sol`
 
 ### Requirement: A role started alone gets its instructions and the given prompt
 The first message SHALL be the role's `instructions` followed by the `--prompt` text. `--prompt` SHALL add to the instructions and never replace them. When both are empty the command SHALL refuse, since there is nothing to ask the agent.
@@ -44,3 +41,18 @@ The first message SHALL be the role's `instructions` followed by the `--prompt` 
 #### Scenario: Prompt without role
 - **WHEN** `handoff-start add-export --prompt "be quick"` runs
 - **THEN** it exits non-zero saying `--prompt` needs `--role` and starts no loop
+
+### Requirement: A role started alone keeps or refuses its launch settings
+Before a worktree or session is created, `handoff-start --role` SHALL refuse a role that sets `profile`, saying a profile is not supported when a role is started alone, and SHALL check a Pi role's provider, model, and declared `billing` against the actual credential as `agent-handoff-pi` specifies, refusing when they do not match or cannot be checked.
+
+#### Scenario: Codex role with a profile
+- **WHEN** the role sets `harness: codex` and `profile: handoff-net`
+- **THEN** the command exits non-zero naming `profile`, and no worktree or session is created
+
+#### Scenario: Pi role whose billing matches
+- **WHEN** the role sets `harness: pi`, `provider: openai-codex`, `model: gpt-6.2-sol`, `billing: subscription`, and Pi's credential for that provider is a subscription
+- **THEN** the agent is opened on `openai-codex/gpt-6.2-sol`
+
+#### Scenario: Pi role whose billing does not match
+- **WHEN** the role declares `billing: subscription` and Pi's credential for that provider is an API key, or Pi cannot be asked
+- **THEN** the command exits non-zero naming the role and the mismatch, and no worktree or session is created

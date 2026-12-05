@@ -55,6 +55,10 @@ Built-in constants are written in Claude Code syntax and switched to the role's 
 
 Alternative considered: open through the handoff launcher to get the role's session name pattern. Rejected: that launcher needs a loop directory, and the name pattern uses `{change}`.
 
+Before that call, two settings `agent-start` cannot carry are handled here: a role with `profile` is refused (not supported alone), and a Pi role goes through the existing `pi.verify` credential and billing check. Both run before any worktree or session exists.
+
+The branch rule differs by mode. Loop mode keeps `feature/<change-id>` or a change id. With `--role` the argument is any branch `agent-start` resolves, and a missing branch is created, as `agent-start <branch> --worktree` does.
+
 ### D5. Role names
 
 Built-in workflows and the example roles file use `engineer`, `reviewer`, `closer`. Stage names stay `implement`, `review`, `finish`, so records, routing, `--impl`/`--review`, and `handoff-role <branch> review` are untouched. `design_review` keeps its name: it is looked up by that name, not through a workflow.
@@ -63,6 +67,7 @@ Built-in workflows and the example roles file use `engineer`, `reviewer`, `close
 
 - A role that sets `prompt` is refused, naming `instructions` and the stage `prompt`. The existing `{delivery}` check keeps running first, so its message is unchanged.
 - A `roles.yaml` that still has `implement`/`review`/`finish` and no project workflow is refused by the existing "stage names a role that is not defined" check, which names `engineer`.
+- `design_review.prompt` is refused too. Its task is built in and cannot be replaced, because the design loop is not a workflow; standing text (scope, what to pay attention to) moves to `design_review.instructions`, which is sent after the built-in task.
 - The docs give the three manual steps. No migration script: one file per repository, edited once.
 
 ### D7. Bundled instructions
@@ -74,6 +79,7 @@ The example `engineer` and `reviewer` get one short `instructions` line: design 
 - Every existing `roles.yaml` stops working until edited → the refusal names the key and the fix, `handoff-doctor` shows the same line, and the docs list the steps.
 - A project that had customised a role's prompt loses that text unless it is moved to the stage `prompt` → the refusal says so; the old line stays in the user's file until they delete it.
 - Placeholders written in `instructions` are filled in a loop but sent as written with `--role` → the example uses none; documented, not checked.
+- A custom `design_review.prompt` that changed the task itself (report location, record to write) can no longer be expressed → stated in the docs and the refusal; those parts must match the runtime anyway.
 - A role started alone on a host that cannot take the prompt (dialog open, wrong foreground) fails the way `agent-start` fails → the user reruns; nothing is recorded.
 - `--role closer` has no review-passed, `HEAD`, or clean-worktree checks → `handoff-finish` remains the checked way to finish a loop; documented.
 
@@ -81,7 +87,7 @@ The example `engineer` and `reviewer` get one short `instructions` line: design 
 
 1. Install the new runtime and skills (`scripts/handoff/install.sh`, `scripts/skills/install.sh`), with no loop running.
 2. In each `.agent-handoff/roles.yaml`: rename `implement`/`review`/`finish` to `engineer`/`reviewer`/`closer` (or keep them and name them in a project `workflows.yaml`), delete every `prompt`, and optionally add `instructions`.
-3. Custom prompt text goes to the stage's `prompt` in `.agent-handoff/workflows.yaml`.
+3. Custom prompt text goes to the stage's `prompt` in `.agent-handoff/workflows.yaml`. For `design_review` there is no stage: keep only standing text, as `instructions`.
 4. Rollback: reinstall the previous runtime and restore the old file.
 
 ## Open Questions
