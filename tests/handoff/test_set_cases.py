@@ -568,6 +568,14 @@ class HappReplaceCases(unittest.TestCase):
         term.write_text(json.dumps(data), encoding="utf-8")
         self.refused("review", "claude", "was not closed")
 
+    def test_terminal_query_fails(self):
+        """herdr-core cannot say what the reviewer's terminal runs: nothing is closed (codex-herdr-app-role-replace-r02/F-01)"""
+        for switch in ("get-unavailable", "get-exit"):
+            with self.subTest(switch=switch):
+                (self.box.hc() / switch).touch()
+                self.refused("review", "could not say what terminal t2 runs")
+                (self.box.hc() / switch).unlink()
+
     def test_app_not_open(self):
         """with the Herdr app closed nothing is closed and the message says the app is not open"""
         (self.box.ha() / "app-closed").touch()
@@ -582,6 +590,9 @@ class HappReplaceCases(unittest.TestCase):
         result = self.set("review")
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertEqual((read(self.loop), self.tabs()), (before, ["tb1"]), result.stdout)
+        # The message says the tab is already closed (codex-herdr-app-role-replace-r02/F-02).
+        self.assertIn("tab tb2 was closed", result.stdout)
+        self.assertNotIn("nothing was changed", result.stdout)
         (self.box.hc() / "rm-fail").unlink()
         again = self.set("review")
         self.assertEqual(again.returncode, 0, again.stdout)

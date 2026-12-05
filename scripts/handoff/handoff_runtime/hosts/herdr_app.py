@@ -421,13 +421,21 @@ def close_role(loop_dir: str, role: str, session: str, harness: str) -> Optional
     ls = layout()
     if ls is None:
         return "the Herdr app is not open"
-    have = agent_of(session)
-    if have in HARNESSES and have != harness:
-        return "terminal %s now runs %s, not the %s's %s" % (session, have, role, harness)
+    # A terminal herdr-core no longer knows, a finished one or a plain shell passes; an unknown answer stops.
+    r = _hc("get", "--json", session)
+    if r.returncode != 0:
+        kind = raw_field(r.stdout, "error", "kind")
+        if kind != "not_found":
+            return "herdr-core could not say what terminal %s runs (%s)" % (session, kind or "no answer")
+    else:
+        have = next((h for h in HARNESSES if _runs(r.stdout, h)), None)
+        if have and have != harness:
+            return "terminal %s now runs %s, not the %s's %s" % (session, have, role, harness)
     if not _close_tab(kv, role, tab, ls):
         return "tab %s was not closed" % tab
     if not _rm(session):
-        return "terminal %s was not removed" % session
+        return ("tab %s was closed, but terminal %s is still in herdr-core; run the same command again to remove it"
+                % (tab, session))
     return None
 
 
