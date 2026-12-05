@@ -45,7 +45,7 @@ Resuming removes the record from `.routed` and `.notified` in that directory, if
 | all copies written | resumes |
 | one or both marks removed | removes what is left, then resumes |
 
-Once routing has started, the record's last log line is no longer `user:round-limit`, and the existing route outcomes apply: delivered or unconfirmed is never sent again; a failed send leaves the record unprocessed and `handoff-route --foreground` retries it, as the notice says.
+Once routing has written its result to `routing.log`, the record's last log line is no longer `user:round-limit`, and the existing route outcomes apply: delivered or unconfirmed is never sent again; a failed send leaves the record unprocessed and `handoff-route --foreground` retries it, as the notice says.
 
 If a copy of `loop.yaml` cannot be written, the command reports which one and exits non-zero without routing; the fix is to rerun it.
 
@@ -66,6 +66,8 @@ What that means for `implement`:
 `scripts/handoff/install.sh` installs `handoff-set` and deletes `handoff-role` from the directories it installs into. A single user and a single machine: an alias would only keep the confusing name alive.
 
 ## Risks / Trade-offs
+
+- The resume rule trusts `routing.log`. If a resume delivers the next round but that log line cannot be written (the log ignores write errors), or the command is interrupted between delivery and the log line, and the user then runs the same `handoff-set --max-round` again, the record is routed a second time and the implementer gets the same round's message twice → accepted by the user after design review round 3 (`codex-set-design-r03`): a rare double failure whose cost is one duplicate message; no mark or lock is added.
 
 - Replacing an implementer that is mid-round closes it without checking: half-done, uncommitted changes are left for the new implementer, which is only told the round's task → accepted by the user; to be studied when it happens. The safe moment is when the loop waits for the implementer.
 
