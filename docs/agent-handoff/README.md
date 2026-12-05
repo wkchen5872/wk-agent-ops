@@ -159,7 +159,9 @@ handoff-set add-export review pi:openai/gpt-6.2-sol:medium:api --worktree new --
 
 - `--worktree new`：將審查或收尾角色移至獨立 worktree（`<worktree>-review` 或 `<worktree>-finish`）。實作階段不接受，迴圈目錄就在實作者的 worktree。
 - `--replace`：若該角色已有紀錄中的 Session，先透過宿主關閉舊 Session，再以新設定接手待處理的交件單（`herdr-app` 暫不支援 `--replace`；若 Change 已封存且最新為 `finish/blocked`，會拒絕更動收尾角色）。
-- **換實作者**：實作者的 Session 一直開著，所以實作階段實際上都要加 `--replace`。新的實作者在實作者的 worktree 開啟：迴圈還沒有交件單時立刻以第 1 輪的任務開啟；最新是 `changes-required` 的審查時，立刻以下一輪的修正任務開啟；最新是 `implement` 交件單時，等審查退回才開啟。該審查已因輪數上限停下時不開啟，指令會提示用 `--max-round` 提高上限，提高後就開啟新的實作者。
+- **換實作者**：實作者的 Session 一直開著，所以實作階段實際上都要加 `--replace`。新的實作者在實作者的 worktree 開啟：迴圈還沒有交件單時立刻以第 1 輪的任務開啟；最新是 `changes-required` 的審查時，立刻以下一輪的修正任務開啟（實作階段的 prompt 後面接上審查結果與報告的絕對路徑，自訂 prompt 沒寫 `{report}` 也一樣；舊實作者留下的未提交變更或新 commit 不影響交接）；最新是 `implement` 交件單時，等審查退回才開啟。該審查已因輪數上限停下時不開啟，指令會提示用 `--max-round` 提高上限，提高後就開啟新的實作者。
+- 新的實作者開啟時停在對話框（herdr）：處理對話框後，不加 `--replace` 再執行同一個指令，會在同一個 pane 送出第一則訊息。開啟失敗時也一樣重跑同一個指令。
+- `herdr-app` 宿主還不能換角色，指令會說明並保留原 Session。
 - **已知缺口**：換實作者不檢查舊 Session 的狀態。正在工作的 Session 會被關閉，未提交的變更留在 worktree 給新的實作者，但新實作者只收到該輪的任務。最安全的時機是迴圈正在等實作者時。
 
 **改輪數上限**：`--max-round <n>` 把實作或審查階段的輪數上限改成 `<n>`（1 到 40），寫入迴圈每一份 `loop.yaml`，不開啟也不傳訊給任何 Session。不能與 override、`--worktree` 或 `--replace` 同時使用，收尾階段沒有上限。

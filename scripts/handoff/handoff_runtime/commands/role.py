@@ -359,6 +359,10 @@ def _change(d: str, change: str, role: Role, override: str, new_worktree: bool, 
         if why:
             raise HandoffError(why)
     old = kv.value(key + ".session")
+    # A new implementer whose pane stopped at a dialog is not open yet: rerunning the command sends it the first prompt
+    # in that same pane (codex-handoff-set-impl-r01/F-03).
+    if role is Role.IMPLEMENT and kv.value(key + ".pending_prompt") == "true":
+        old = ""
     if old and not replace:
         raise HandoffError("the %s session is already open (%s); add --replace to delete it and use the new role in its place"
                            % (role.value, old))
@@ -505,8 +509,30 @@ def _hand_implement(d: str, change: str, rec: Optional[str]) -> int:
               "limit with: handoff-set %s implement --max-round <n>" % (r.value("round"), change))
         return 0
     if action.startswith("implementer:"):
-        return _reroute(rec, "the implementer was replaced")
+        return _repair_now(rec, change)
     return 0
+
+
+def _repair_now(rec: str, change: str) -> int:
+    """Give the new implementer the repair round the old one had (design D4). The record passed the route's checks
+    when it was handed to the old implementer, so they are not run again: the old one's uncommitted work or new
+    commits stay for the new one (codex-handoff-set-impl-r01/F-01). The record stays processed; the result is logged
+    for it, and a failure is retried by running the same handoff-set command again, without --replace."""
+    base, rdir = os.path.basename(rec), os.path.dirname(rec)
+    wt = os.path.normpath(os.path.join(rdir, "..", ".."))
+    r = Record.from_kv(kvfile.load(rec))
+    o = route_cmd.to_implementer(rdir, wt, change, r.head, r.round, r.report)
+    if o is None:
+        raise HandoffError("the implementer was replaced, but its host is not installed, so %s was not handed to it"
+                           % base)
+    log(rdir, "%s action=%s trigger=handoff-set" % (base, o.action))
+    if o.outcome == "delivered":
+        print("Handed %s to the new implementer (%s)" % (base, o.action))
+        return 0
+    then = (o.next if o.outcome == "stop" else
+            "fix that, then run the same handoff-set command again without --replace")
+    raise HandoffError("the implementer was replaced, but %s was not handed to it (%s). %s %s"
+                       % (base, o.action, o.detail, then))
 
 
 def _set_max_round(d: str, change: str, stage: str, n: str) -> int:

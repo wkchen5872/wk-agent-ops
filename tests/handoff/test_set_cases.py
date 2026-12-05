@@ -215,12 +215,27 @@ class ReplaceImplementerCases(unittest.TestCase):
 
     OVERRIDE = "codex:gpt-6.2-sol:high"
 
+    # Cases that start their own loop (a custom prompt, a reviewer worktree or the herdr host) call begin themselves.
+    CUSTOM = ("test_custom_prompt_gets_report", "test_report_in_review_worktree", "test_herdr_dialog_first_round",
+              "test_herdr_dialog_repair")
+
     def setUp(self):
         self.box = Sandbox()
         self.addCleanup(self.box.close)
+        if self._testMethodName not in self.CUSTOM:
+            self.begin()
+
+    def begin(self, *, prompt=None, review=None, herdr=False):
         project = self.box.tmp / "p"
-        self.box.new_project(project)
-        self.box.use_project(project)
+        if herdr:
+            self.box.herdr_project(project)
+        else:
+            self.box.new_project(project)
+            self.box.use_project(project)
+        if prompt:
+            self.box.stage_set(project, "implement", "prompt", prompt)
+        if review:
+            self.box.stage_set(project, "review", "worktree", review)
         self.box.fresh_state("s")
         self.box.start_in(project, "add-export", stderr=subprocess.STDOUT, check=True)
         self.work = Path(f"{project}-add-export")
@@ -303,6 +318,96 @@ class ReplaceImplementerCases(unittest.TestCase):
         self.assertEqual((raised.returncode, self.box.created(), self.value("implementer.session")), (0, "3", "sess-3"),
                          raised.stdout)
 
+    def test_uncommitted_progress(self):
+        """an implementer replaced with uncommitted work in the shared worktree: the new one gets the repair round and
+        the work stays (codex-handoff-set-impl-r01/F-01)"""
+        self.implement()
+        self.changes()
+        (self.work / "work.txt").write_text("half done\n", encoding="utf-8")
+        result = self.set("implement", self.OVERRIDE, "--replace")
+        self.assertEqual((result.returncode, self.box.created(), self.value("implementer.session")), (0, "3", "sess-3"),
+                         result.stdout)
+        self.assertIn("第 2 輪", self.opened(3))
+        self.assertEqual(read(self.work / "work.txt"), "half done\n")
+
+    def test_committed_progress(self):
+        """an implementer replaced after committing part of the repair: the new one gets the repair round and HEAD
+        stays (codex-handoff-set-impl-r01/F-01)"""
+        self.implement()
+        self.changes()
+        self.box.commit_in(self.work, "partial fix")
+        head = self.box.git(self.work, "rev-parse", "HEAD")
+        result = self.set("implement", self.OVERRIDE, "--replace")
+        self.assertEqual((result.returncode, self.box.created()), (0, "3"), result.stdout)
+        self.assertEqual(self.box.git(self.work, "rev-parse", "HEAD"), head)
+
+    def test_custom_prompt_gets_report(self):
+        """a custom implement prompt without {report}: the new implementer still gets the verdict and the report
+        (codex-handoff-set-impl-r01/F-02)"""
+        self.begin(prompt='"$openspec-apply-change {change}。請完成第 {round} 輪的任務。"')
+        self.assertNotIn("r.md", self.opened(1))
+        self.implement()
+        self.changes()
+        result = self.set("implement", self.OVERRIDE, "--replace")
+        self.assertEqual((result.returncode, self.box.created()), (0, "3"), result.stdout)
+        goal = self.opened(3)
+        self.assertIn("請完成第 2 輪的任務", goal)
+        self.assertIn("changes-required", goal)
+        self.assertIn(str(self.work / "r.md"), goal)
+
+    def test_report_in_review_worktree(self):
+        """with the reviewer in its own worktree the new implementer gets the report's absolute path there"""
+        self.begin(review="new")
+        self.implement()
+        review = Path(f"{self.work}-review")
+        self.box.wrpt(review)
+        self.box.hw(review, *CHANGES).check_returncode()
+        self.box.route_in(review)
+        result = self.set("implement", self.OVERRIDE, "--replace")
+        self.assertEqual((result.returncode, self.box.created()), (0, "3"), result.stdout)
+        self.assertIn(str(review / "r.md"), self.opened(3))
+
+    def herdr_set(self, *args):
+        return self.box.role_in(self.work, "add-export", *args, stderr=subprocess.STDOUT)
+
+    def test_herdr_dialog_first_round(self):
+        """a new implementer stopped at a dialog in round 1: rerunning without --replace sends the prompt to the same
+        pane and clears the pending prompt (codex-handoff-set-impl-r01/F-03)"""
+        self.begin(herdr=True)
+        (self.box.hs() / "not-ready").touch()
+        result = self.herdr_set("implement", self.OVERRIDE, "--replace")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("without --replace", result.stdout)
+        pane = self.value("implementer.session")
+        self.assertEqual(self.value("implementer.pending_prompt"), "true", result.stdout)
+        (self.box.hs() / "not-ready").unlink()
+        again = self.herdr_set("implement", self.OVERRIDE)
+        self.assertEqual(again.returncode, 0, again.stdout)
+        self.assertEqual((self.value("implementer.session"), self.value("implementer.pending_prompt")), (pane, ""))
+        self.assertTrue([l for l in self.box.herdr_prompts().splitlines() if l.startswith(pane + "\t") and "第 1 輪" in l],
+                        self.box.herdr_prompts())
+
+    def test_herdr_dialog_repair(self):
+        """a new implementer stopped at a dialog in a repair round: rerunning sends the repair round to the same pane
+        and clears the pending prompt (codex-handoff-set-impl-r01/F-03)"""
+        self.begin(herdr=True)
+        self.box.commit_in(self.work, "impl")
+        self.box.hw(self.work, *IMPLEMENT).check_returncode()
+        self.box.route_in(self.work, "--foreground")
+        self.box.hw(self.work, *CHANGES).check_returncode()
+        self.box.route_in(self.work, "--foreground")
+        (self.box.hs() / "not-ready").touch()
+        result = self.herdr_set("implement", self.OVERRIDE, "--replace")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        pane = self.value("implementer.session")
+        self.assertEqual(self.value("implementer.pending_prompt"), "true", result.stdout)
+        (self.box.hs() / "not-ready").unlink()
+        again = self.herdr_set("implement", self.OVERRIDE)
+        self.assertEqual(again.returncode, 0, again.stdout)
+        self.assertEqual((self.value("implementer.session"), self.value("implementer.pending_prompt")), (pane, ""))
+        self.assertTrue([l for l in self.box.herdr_prompts().splitlines() if l.startswith(pane + "\t") and "第 2 輪" in l],
+                        self.box.herdr_prompts())
+
     def test_worktree_new_refused(self):
         """--worktree new is refused for the implement stage and nothing changes"""
         before = read(self.loop)
@@ -318,6 +423,19 @@ class ReplaceImplementerCases(unittest.TestCase):
                                   stderr=subprocess.STDOUT)
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertEqual((read(self.loop), self.box.deleted()), (before, ""))
+
+
+class HappReplaceCases(unittest.TestCase):
+    def test_replace_refused_on_herdr_app(self):
+        """the Herdr app host says it cannot replace a role yet, and the implementer stays (codex-handoff-set-impl-r01/F-04)"""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        work, loop = box.happ_loop(box.tmp / "p", "s")
+        before = read(loop)
+        result = box.role_in(work, "add-export", "implement", "codex:gpt-6.2-sol:high", "--replace", stderr=subprocess.STDOUT)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("herdr-app host cannot replace a role yet", result.stdout)
+        self.assertEqual(read(loop), before)
 
 
 if __name__ == "__main__":

@@ -25,8 +25,9 @@ def _template(loop_dir: str, role: str) -> RoleTemplate:
     return RoleTemplate.from_kv(kvfile.load(loop_dir + "/loop.yaml"), Role.of_key(role).template_section)
 
 
-def open_role(loop_dir: str, sec: str, wt: str, head: str, round: str, report: str) -> Delivery:
-    """Open the role of template section sec in wt; the delivery's session is its session."""
+def open_role(loop_dir: str, sec: str, wt: str, head: str, round: str, report: str, extra: str = "") -> Delivery:
+    """Open the role of template section sec in wt, with extra after the template's prompt when given; the delivery's
+    session is its session."""
     kv = kvfile.load(loop_dir + "/loop.yaml")
     role, t, main = loop_key_of(sec), RoleTemplate.from_kv(kv, sec), git.main_worktree(wt) or ""
     h = HARNESSES.get(t.harness) or Harness()
@@ -43,6 +44,8 @@ def open_role(loop_dir: str, sec: str, wt: str, head: str, round: str, report: s
         loop_set(loop_dir, role + ".pi_settings", owned)
     name = render(t.name, kv.value("change"), head, round, report)
     prompt = render(t.prompt, kv.value("change"), head, round, report, t.harness, t.model)
+    if extra:
+        prompt += " " + extra
     return open_host(loop_dir, role, wt, name, prompt, t)
 
 

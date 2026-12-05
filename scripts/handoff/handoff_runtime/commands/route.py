@@ -256,11 +256,14 @@ def to_implementer(d: str, root: str, change: str, head: str, round: str, report
     o = Outcome()
     kv = kvfile.load(loop_path)
     sess = kv.value("implementer.session")
-    if not sess:
-        # Replaced by handoff-set: the new implementer opens with the next round's task from its template.
+    text = _repair_text(kv.value("phase"), change, round, head, root, report)
+    # Replaced by handoff-set, or its pane still waits for the first prompt (it stopped at a dialog): the new implementer
+    # opens with its template's prompt for the next round, followed by the repair message, which names the report
+    # even when a custom stage prompt does not.
+    if not sess or kv.value("implementer.pending_prompt") == "true":
         nxt = str(int(round) + 1) if round.isdigit() else round
         dv, out = captured(launch.open_role, d, "implement_template", kv.value("implementer.worktree") or root, head, nxt,
-                           "%s/%s" % (root, report))
+                           "%s/%s" % (root, report), text)
         if dv.status is Status.CONFIRMED:
             if worktree.loop_set(d, "implementer.session", dv.session):
                 o.action, o.outcome, o.kind, o.verdict = ("implementer:opened:" + dv.session, "delivered", "review",
@@ -277,7 +280,6 @@ def to_implementer(d: str, root: str, change: str, head: str, round: str, report
             o.detail = "無法開啟實作者的 Session（%s），第 %s 輪的審查報告未交給實作者，迴圈已停住。" % (_last(out), round)
             o.next = retry_next(root)
         return o
-    text = _repair_text(kv.value("phase"), change, round, head, root, report)
     dv, out = captured(launch.message, d, "implementer", sess, text)
     if dv.status is Status.CONFIRMED:
         o.action, o.outcome, o.kind, o.verdict = "implementer:messaged:" + sess, "delivered", "review", "changes-required"
