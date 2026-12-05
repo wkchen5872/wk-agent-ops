@@ -15,7 +15,7 @@ CODEX = Path(".codex/hooks.json")
 CONFIG = Path(".codex/config.toml")
 PROFILE = Path(".codex/handoff-net.config.toml")
 AGY = Path(".gemini/config/hooks.json")
-COMMANDS = tuple(Path(".local/bin") / f"handoff-{name}" for name in ("start", "finish", "cleanup", "role", "doctor"))
+COMMANDS = tuple(Path(".local/bin") / f"handoff-{name}" for name in ("start", "finish", "cleanup", "set", "doctor"))
 HOOK_ENTRIES = (*COMMANDS, INSTALL_HOME / "handoff-route", INSTALL_HOME / "handoff-pi-trust")
 HOOK_NAME = "Agent 交接派送"
 AGY_INSTALLED = "已登記 Antigravity Stop hook（群組 agent-handoff）"
@@ -209,6 +209,16 @@ class HookinstallCases(unittest.TestCase):
             self.assertTrue(os.access(self.home / entry, os.X_OK), self.fresh.stdout)
         for library in ("handoff.sh", "kv.sh"):
             self.assertFalse((self.home / INSTALL_HOME / "lib" / library).exists(), self.fresh.stdout)
+
+    def test_installer_removes_handoff_role(self):
+        """an upgrade installs handoff-set and leaves no handoff-role behind"""
+        home = self.box.tmp / "role-home"
+        old = home / ".local/bin/handoff-role"
+        old.parent.mkdir(parents=True)
+        old.write_text("#!/bin/sh\n", encoding="utf-8")
+        self.installed(home)
+        self.assertTrue(os.access(home / ".local/bin/handoff-set", os.X_OK))
+        self.assertFalse(old.exists())
 
     def test_hookinstall_02(self):
         """installs the Python runtime package handoff_runtime/ beside the hook"""

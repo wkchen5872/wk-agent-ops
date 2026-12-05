@@ -89,6 +89,11 @@ class Workflows:
     flows: Dict[str, Workflow] = field(default_factory=dict)
 
 
+def max_round_ok(v: str) -> bool:
+    """A round limit is an integer from 1 to MAX_ROUND, written plainly."""
+    return re.fullmatch(r"[1-9]|[1-3][0-9]|40", v) is not None
+
+
 def path_of(main: str) -> str:
     return main + "/.agent-handoff/workflows.yaml"
 
@@ -165,7 +170,7 @@ def _stage(source: str, flow: str, name: str, keys: Dict[str, str]) -> Stage:
             raise HandoffError("%s: key '%s' is not supported (allowed: %s)" % (where, k, ", ".join(allowed)))
         rule = allowed[k]
         if rule == _ROUND:
-            if not re.fullmatch(r"[1-9]|[1-3][0-9]|40", v):
+            if not max_round_ok(v):
                 raise HandoffError("%s: max_round must be an integer from 1 to %d, got '%s'" % (where, MAX_ROUND, v))
         elif rule is not None and v not in rule:
             raise HandoffError("%s: %s must be %s, got '%s'" % (where, k, " or ".join(rule), v))

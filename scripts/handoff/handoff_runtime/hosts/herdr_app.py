@@ -410,9 +410,8 @@ def report(term: str, harness: str, text: str, hs: str = "") -> Delivery:
 
 
 def close_role(loop_dir: str, role: str, session: str, harness: str) -> Optional[str]:
-    """handoff-role --replace cannot replace a herdr-app role yet (docs/agent-handoff/hosts.md); the message is the one
-    the bash runtime gave for a host it had no close for."""
-    return "unknown host: herdr-app"
+    """handoff-set --replace cannot replace a herdr-app role yet (docs/agent-handoff/hosts.md)."""
+    return "the herdr-app host cannot replace a role yet"
 
 
 

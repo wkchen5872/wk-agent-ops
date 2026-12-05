@@ -290,7 +290,7 @@ Issue 寫 `- Refs #N`——PR 說明在資格成立時（完成全部範圍的�
 內建 workflow 的角色為 `engineer`、`reviewer`、`closer`；角色不能設定 `prompt`，既有 `roles.yaml` 依 `docs/agent-handoff/configure.md` 的三個步驟修改。`handoff-start [<branch>] --role <role> [--prompt <text>]` 不建迴圈，經 `agent-start` 的啟動器單獨開啟一個角色（任何分支，不支援 `profile`）。
 在 Agent Session 內執行 `handoff-start` 時，該 Session 是迴圈的 starter：階段設 `blocked: starter` 而迴圈停下，或 workflow 設 `end: starter` 而迴圈完成時（內建 workflow 皆如此），除了照舊通知使用者，也傳一則報告給它；每張交件單只試一次。宿主回報 Agent 正在工作時訊息照常送出，停在對話框或前景不是該 Agent 時不送。
 `handoff-author` 已不再提供（已安裝的舊副本保留但不再被呼叫）。runtime（`scripts/handoff/install.sh`）與專案
-skill（`scripts/skills/install.sh`）要一起升級，專案 installer 偵測到 runtime 過舊或有進行中的迴圈時會警告。迴圈本身（`handoff-start`／`handoff-role`／`handoff-finish`／`handoff-cleanup`／`handoff-doctor`）在 `scripts/handoff/`，為選用，支援 `xirp`、`herdr`（Terminal UI agent session manager）與 `herdr-app`（Herdr 桌面 app）三種宿主，見 `scripts/handoff/README.md`。
+skill（`scripts/skills/install.sh`）要一起升級，專案 installer 偵測到 runtime 過舊或有進行中的迴圈時會警告。迴圈本身（`handoff-start`／`handoff-set`／`handoff-finish`／`handoff-cleanup`／`handoff-doctor`）在 `scripts/handoff/`，為選用，支援 `xirp`、`herdr`（Terminal UI agent session manager）與 `herdr-app`（Herdr 桌面 app）三種宿主，見 `scripts/handoff/README.md`。`handoff-set`（原 `handoff-role`，無別名）換任一階段的角色，或以 `--max-round` 改輪數上限，讓停在上限的迴圈接著走。
 收尾角色執行本機的 `openspec-commit`，先提交封存，再依文件變更另行提交。走完寫 `finish/done`，停下寫 `finish/blocked` 並交代停點。PR 與 Issue 操作另依授權使用對應 Skill。
 
 `repo-pr-agent`、`repo-issue-agent`（Claude `.md` 與 Codex `.toml`）可代為撰寫及發出 PR／Issue 貼文。

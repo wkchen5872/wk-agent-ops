@@ -20,7 +20,7 @@ Usage: handoff-doctor [branch]
   change id:    check the roles recorded in that loop's loop.yaml (a design loop: its review role only)
 Prints one line per check: <ok|warn|fail> <base|host|harness|role|notify> <message>.
 Exits non-zero when any check fails. Changes no file and touches no session.
-handoff-start, handoff-role and handoff-finish run the same checks and refuse on a failure.
+handoff-start, handoff-set and handoff-finish run the same checks and refuse on a failure.
 """
 
 

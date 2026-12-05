@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Install the agent handoff loop for the current user:
-#   ~/.local/bin/handoff-start, handoff-finish, handoff-cleanup, handoff-role, handoff-doctor
+#   ~/.local/bin/handoff-start, handoff-finish, handoff-cleanup, handoff-set, handoff-doctor
 #   ~/.config/wk-workflow/handoff/handoff-route, handoff-write, handoff-pi-trust and handoff_runtime/ (the Python runtime)
 #   ~/.pi/agent/extensions/wk-handoff.ts (the Pi trigger)
 #   the shared agent package, through scripts/agent/install.sh
@@ -74,14 +74,16 @@ done
 install -m 0755 "$SRC/handoff-start" "$BIN_DIR/handoff-start"
 install -m 0755 "$SRC/handoff-finish" "$BIN_DIR/handoff-finish"
 install -m 0755 "$SRC/handoff-cleanup" "$BIN_DIR/handoff-cleanup"
-install -m 0755 "$SRC/handoff-role" "$BIN_DIR/handoff-role"
+install -m 0755 "$SRC/handoff-set" "$BIN_DIR/handoff-set"
+# handoff-role was renamed handoff-set, with no alias.
+rm -f "$BIN_DIR/handoff-role"
 install -m 0755 "$SRC/handoff-doctor" "$BIN_DIR/handoff-doctor"
 install -m 0755 "$SRC/handoff-route" "$HOME_DIR/handoff-route"
 install -m 0755 "$SRC/handoff-write" "$HOME_DIR/handoff-write"
 install -m 0755 "$SRC/handoff-pi-trust" "$HOME_DIR/handoff-pi-trust"
 rm -f "$HOME_DIR/lib/handoff.sh" "$HOME_DIR/lib/kv.sh"
 rmdir "$HOME_DIR/lib" 2>/dev/null || true
-echo "  ✓ Installed handoff-start, handoff-finish, handoff-cleanup, handoff-role and handoff-doctor in $BIN_DIR"
+echo "  ✓ Installed handoff-start, handoff-finish, handoff-cleanup, handoff-set and handoff-doctor in $BIN_DIR"
 echo "  ✓ Installed handoff-route and handoff-write in $HOME_DIR"
 PI_EXT_DIR="$HOME/.pi/agent/extensions"
 mkdir -p "$PI_EXT_DIR"

@@ -1,7 +1,7 @@
 ---
 type: Playbook
 title: Agent Handoff 交接迴圈指南
-description: 使用 handoff-start、handoff-role、handoff-finish、handoff-cleanup 與 handoff-doctor 協調多 Agent 自動化實作、審查與收尾，以及建立 Change 後的設計審查迴圈。
+description: 使用 handoff-start、handoff-set、handoff-finish、handoff-cleanup 與 handoff-doctor 協調多 Agent 自動化實作、審查與收尾，以及建立 Change 後的設計審查迴圈。
 tags: [handoff, workflow, xirp, herdr, herdr-app, agents, notify]
 generated: { by: Codex/GPT-6, at: 2026-12-03T22:53:32+08:00 }
 sources:
@@ -45,7 +45,7 @@ bash scripts/skills/install.sh --target /path/to/repo # 2. 每個專案執行一
 ```
 
 1. **本機 Runtime** (`scripts/handoff/install.sh`)：
-   - 安裝 `handoff-start`、`handoff-role`、`handoff-finish`、`handoff-cleanup`、`handoff-doctor` 至 `~/.local/bin`，並將 `handoff-route`、`handoff-write`、`handoff-pi-trust` 和 `handoff_runtime/` 安裝到 `~/.config/wk-workflow/handoff/`。`handoff-write` 是角色寫交件單的指令，prompt 以絕對路徑帶入。
+   - 安裝 `handoff-start`、`handoff-set`、`handoff-finish`、`handoff-cleanup`、`handoff-doctor` 至 `~/.local/bin`，並將 `handoff-route`、`handoff-write`、`handoff-pi-trust` 和 `handoff_runtime/` 安裝到 `~/.config/wk-workflow/handoff/`。`handoff-write` 是角色寫交件單的指令，prompt 以絕對路徑帶入。
    - 以 `python3` 執行 `handoff-route` 的 Stop hook 註冊至 Claude Code（`~/.claude/settings.json`）與 Codex（`~/.codex/hooks.json`，名稱為 `Agent 交接派送`；請開啟新 Codex Session 至 `/hooks` 信任並啟用）。
    - 註冊 Antigravity Stop hook 至 `~/.gemini/config/hooks.json`。安裝後開啟新的 `agy` Session，讓它載入 hook。
      若 `hooks.json` 是 symlink，installer 會保留連結並更新目標檔。目標無法解析時會回報錯誤。
@@ -79,6 +79,10 @@ bash scripts/handoff/install.sh
 改成以 `python3` 執行，保留原有的名稱和其他欄位。若安裝中斷，可再執行一次相同指令。單獨升級 Python 入口時，專案 Skill 無需重裝。
 
 升級後請開一個新的 Codex Session，從 `/hooks` 重新信任並啟用「Agent 交接派送」。既有 Pi Session 請執行 `/reload`，Antigravity 請開新 Session。
+
+### `handoff-role` 改名為 `handoff-set`
+
+`handoff-role` 已改名為 `handoff-set`，參數相同，沒有保留別名。在沒有進行中迴圈時重跑 `scripts/handoff/install.sh` 與 `scripts/skills/install.sh`，安裝器會安裝 `handoff-set` 並刪除 `~/.local/bin/handoff-role`。腳本或習慣中的 `handoff-role` 請改成 `handoff-set`。要回退時，重裝前一版的 runtime。
 
 **回退到 Bash 入口**
 
@@ -139,17 +143,38 @@ handoff-start [<branch>] --role <role> [--prompt <text>]
 
 每份交件單只試一次（記在 `.starter`），結果寫進 `routing.log`（`starter:messaged:<session>` 或 `starter:not-messaged:<session>:<原因>`），不重試，也不影響派送結果。Session 已關閉、前景不是原本的 Agent，或停在對話框（blocked）時不傳；starter 正在工作（working）時三種宿主都照常嘗試一次，Claude Code 與 Codex 會排到該輪結束後處理。
 
-### 3. `handoff-role <branch> <review|finish> [<override>] [--worktree new] [--replace]` — 動態置換角色
+### 3. `handoff-set` — 改進行中迴圈的角色或輪數上限
 
-在迴圈進行中更換審查者或收尾者的工具／模型，或將角色移至獨立 worktree（`roles.yaml` 與實作者不會被更動）：
+```text
+handoff-set <branch> <implement|review|finish> [<override>] [--worktree new] [--replace]
+handoff-set <branch> <implement|review> --max-round <n>
+```
+
+**換角色**：在迴圈進行中更換任一階段角色的工具／模型，或將審查者、收尾者移至獨立 worktree（`roles.yaml` 不會被更動）：
 
 ```bash
 # 範例：將審查者替換為獨立 worktree 的 Pi 模型
-handoff-role add-export review pi:openai/gpt-6.2-sol:medium:api --worktree new --replace
+handoff-set add-export review pi:openai/gpt-6.2-sol:medium:api --worktree new --replace
 ```
 
-- `--worktree new`：將角色移至獨立 worktree（`<worktree>-review` 或 `<worktree>-finish`）。
+- `--worktree new`：將審查或收尾角色移至獨立 worktree（`<worktree>-review` 或 `<worktree>-finish`）。實作階段不接受，迴圈目錄就在實作者的 worktree。
 - `--replace`：若該角色已有紀錄中的 Session，先透過宿主關閉舊 Session，再以新設定接手待處理的交件單（`herdr-app` 暫不支援 `--replace`；若 Change 已封存且最新為 `finish/blocked`，會拒絕更動收尾角色）。
+- **換實作者**：實作者的 Session 一直開著，所以實作階段實際上都要加 `--replace`。新的實作者在實作者的 worktree 開啟：迴圈還沒有交件單時立刻以第 1 輪的任務開啟；最新是 `changes-required` 的審查時，立刻以下一輪的修正任務開啟（實作階段的 prompt 後面接上審查結果與報告的絕對路徑，自訂 prompt 沒寫 `{report}` 也一樣；舊實作者留下的未提交變更或新 commit 不影響交接）；最新是 `implement` 交件單時，等審查退回才開啟。該審查已因輪數上限停下時不開啟，指令會提示用 `--max-round` 提高上限，提高後就開啟新的實作者。
+- 新的實作者開啟時停在對話框（herdr）：處理對話框後，不加 `--replace` 再執行同一個指令，會在同一個 pane 送出第一則訊息；重跑時的設定必須與該 pane 啟動時相同，不同（例如只改推理強度）又沒加 `--replace` 時，指令在變更前拒絕。要改用其他設定時加 `--replace`，會關閉該 pane 再開新的；關閉失敗時設定與待送狀態不變。開啟失敗時也一樣重跑同一個指令。
+- `herdr-app` 宿主還不能換任何階段的角色：`--replace` 在變更前拒絕並說明宿主尚不支援，舊 Session 與 `loop.yaml` 不變（見 [hosts.md](hosts.md#herdr-appherdr-桌面-app)）。
+- **已知缺口**：換實作者不檢查舊 Session 的狀態。正在工作的 Session 會被關閉，未提交的變更留在 worktree 給新的實作者，但新實作者只收到該輪的任務。最安全的時機是迴圈正在等實作者時。
+
+**改輪數上限**：`--max-round <n>` 把實作或審查階段的輪數上限改成 `<n>`（1 到 40），寫入迴圈每一份 `loop.yaml`，不開啟也不傳訊給任何 Session。不能與 override、`--worktree` 或 `--replace` 同時使用，收尾階段沒有上限。
+
+```bash
+# 範例：迴圈停在實作 3 輪上限，提高到 5 輪並接著退回實作者
+handoff-set add-export implement --max-round 5
+```
+
+- 迴圈最新的交件單因輪數上限停下、而新上限允許下一輪時，指令會從該交件單所在的目錄重新派送一次，迴圈就接著走，不需請實作者再寫交件單。新上限仍不夠時說明並不派送。
+- 派送未送達時，交件單保持未處理、收到一則注意通知，之後以 `handoff-route --foreground` 重試；再執行同一個 `handoff-set --max-round` 不會重送。
+- 寫到一半失敗（某份 `loop.yaml` 無法寫入）時，修正後再執行同一個指令即可補完。
+- 啟動於 workflow 之前的舊迴圈與設計迴圈不支援，仍依通知手動修改 `loop.yaml`。
 
 ### 4. `handoff-finish <branch>` — 啟動或重試收尾
 
@@ -184,7 +209,7 @@ handoff-start add-export --design [--review <override>] [--reviewer-session <id>
 - **輪次**：與實作迴圈相同。輪號是作者交件數，`blocked` 也占一輪；輪數上限固定為 3，只限制 `changes-required` 的自動退回，不讀 `roles.yaml` 或 `workflows.yaml`。遇到 blocked 時自動流程能送審的次數會少一次，必要時手動提高該迴圈 `loop.yaml` 的 `max_rounds`。
 - **啟動到一半**：交件單寫入前失敗時，已寫的檔案會被移除，可直接重跑。交件單寫入後若開不了審查者，迴圈會保留。排除原因後，在作者 checkout 執行 `python3 ~/.config/wk-workflow/handoff/handoff-route --foreground` 重試。此時重跑 `--design` 會拒絕，並列出重試指令與 `handoff-cleanup <change-id> --abandon`。
 - **`--reviewer-session <id>`**：只接受宿主回報為審查工具、工作目錄就是作者 checkout、且不是作者本人的 Session。herdr 不回報目錄時拒絕，改由迴圈開新的審查者。
-- **換審查者**：設計迴圈不支援 `handoff-role`。執行 `handoff-cleanup <change-id> --abandon --yes` 後重新 `--design`。`handoff-finish` 也會拒絕設計迴圈。
+- **換審查者**：設計迴圈不支援 `handoff-set`。執行 `handoff-cleanup <change-id> --abandon --yes` 後重新 `--design`。`handoff-finish` 也會拒絕設計迴圈。
 - **清理**：設計迴圈在最新交件單為 `review`/`done`/`pass` 時可清理。作者 checkout 須乾淨。紀錄歸檔到新的 `.agent-handoff/archive/<change-id>/design-NN/`，不覆寫前一次；只關閉迴圈開的審查者，**作者 Session、`--reviewer-session` 接手的審查者與作者 checkout 都保留**。設計迴圈未清理前，實作迴圈的 `handoff-start` 會拒絕。
 - **之後的實作迴圈照實作規則清理**：以 `--worktree here` 在 linked worktree 啟動的實作迴圈，清理時會移除該 worktree（分支保留）。
 

@@ -16,7 +16,7 @@ sources:
 
 > [!TIP]
 > 本頁只說明 **`agent-handoff` Skill（`handoff-write`）本身**。
-> 安裝、CLI 指令（`handoff-start`、`handoff-role` `--worktree new` / `--replace`、`handoff-finish`、`handoff-cleanup`）、`roles.yaml` 設定與三宿主（Xirp、Herdr TUI、Herdr app）完整操作手冊，請參閱 **[Agent Handoff 交接迴圈指南](../agent-handoff/README.md)**。
+> 安裝、CLI 指令（`handoff-start`、`handoff-set` `--worktree new` / `--replace` / `--max-round`、`handoff-finish`、`handoff-cleanup`）、`roles.yaml` 設定與三宿主（Xirp、Herdr TUI、Herdr app）完整操作手冊，請參閱 **[Agent Handoff 交接迴圈指南](../agent-handoff/README.md)**。
 
 ---
 

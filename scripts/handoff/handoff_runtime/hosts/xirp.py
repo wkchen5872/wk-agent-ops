@@ -58,7 +58,7 @@ def listed(session: str) -> int:
 
 
 def close_role(loop_dir: str, role: str, session: str, harness: str) -> Optional[str]:
-    """End one role's session for handoff-role: None once Xirp deleted it or no longer lists it, else why not."""
+    """End one role's session for handoff-set: None once Xirp deleted it or no longer lists it, else why not."""
     if close(loop_dir, role, session):
         return None
     found = listed(session)

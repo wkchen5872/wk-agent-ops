@@ -19,7 +19,7 @@ class CliTest(unittest.TestCase):
             ("pi-trust", 1, "", ""),
             ("cleanup", 1, "", "handoff-cleanup: " + required),
             ("start", 1, "", "handoff-start: fail base " + required),
-            ("role", 1, "", "handoff-role: fail base " + required),
+            ("set", 1, "", "handoff-set: fail base " + required),
             ("finish", 1, "", "handoff-finish: fail base " + required),
             ("doctor", 1, "fail base " + required, ""),
         ):

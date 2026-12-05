@@ -1,6 +1,6 @@
 # Agent Handoff Runtime — 腳本與維護者指南
 
-本目錄存放多 Agent 交接迴圈的本機 Runtime：入口 shim（`handoff-start`、`handoff-role`、`handoff-finish`、`handoff-cleanup`、`handoff-doctor`、`handoff-route`、`handoff-write`、`handoff-pi-trust`）與 Python package `handoff_runtime/`。
+本目錄存放多 Agent 交接迴圈的本機 Runtime：入口 shim（`handoff-start`、`handoff-set`、`handoff-finish`、`handoff-cleanup`、`handoff-doctor`、`handoff-route`、`handoff-write`、`handoff-pi-trust`）與 Python package `handoff_runtime/`。
 
 - **使用者安裝、設定與指令教學**：請參閱 **[docs/agent-handoff/README.md](../../docs/agent-handoff/README.md)**。
 - **交件單規格（`handoff-write` 的欄位與各角色何時寫）**：請參閱 **[docs/skills/agent-handoff.md](../../docs/skills/agent-handoff.md)**。
@@ -26,6 +26,8 @@
 - **交件單寫入**（`commands/write.py`）：`handoff-write` 檢查參數、依迴圈各 worktree 的紀錄（`worktree.loop_dirs`、`worktree.RECORD`）編號，再以暫存檔加硬連結寫出，不覆寫既有交件單；拒絕時拋出 `HandoffError`，由 `cli.main` 印成 `handoff-write: <原因>` 並以 1 結束。Pi Session 的 `agent` 區塊經 `harness.agent_block` 由 `pi.agent_block` 產生，不需要 `jq`。`prompts.handoff_write()` 回傳與執行中 `handoff_runtime` 同層的入口路徑（已 shell 引號處理），供 `{handoff_write}`、派送與收尾訊息使用；設計審查迴圈直接呼叫 `write.write`。
 
 - **單獨開啟角色**（`commands/start.py` 的 `start_role`）：`handoff-start [<branch>] --role <role>` 讀 `roles.yaml` 的區段，先拒絕 `prompt`、`profile`，再由 harness 的 `alone_model` 給出 `agent-start` 的 `--model`（Pi 先以 `pi.verify` 檢查憑證與 `billing`，回傳 `<provider>/<model>`），之後呼叫 `agent_runtime.start.main`，傳入工具、effort、角色的 host 與 `instructions` 加 `--prompt`；有分支時加 `--worktree`。不讀寫任何 handoff 狀態。
+
+- **改進行中迴圈**（`commands/role.py`，入口 `handoff-set`；檔名沿用改名前）：換角色時三個階段同一套規則，實作階段只拒絕 `--worktree new`。換掉實作者後由 `_hand_implement` 決定何時開新的：沒有交件單時直接以第 1 輪開啟，最新是已交給舊實作者的 `changes-required` 審查時由 `_repair_now` 直接呼叫 `commands/route.py` 的 `to_implementer`（該交件單交給舊實作者時已通過 HEAD 與乾淨度檢查，不再重檢；送達或停下時與一般派送一樣標記為已處理，結果記在它的 `routing.log`，失敗時重跑同一指令）。`to_implementer` 在沒有實作者 Session、或 pane 仍等第一則訊息（`pending_prompt`）時從 `implement_template` 開啟，prompt 後接修正訊息（`launch.open_role` 的 `extra`）；`pending_prompt` 的實作者，不加 `--replace` 時對 `handoff-set` 不算已開啟（沿用同一 pane，override 須與範本的 `SNAPSHOT_KEYS` 相同，否則拒絕）；加 `--replace` 時照常關閉後開新的。`--max-round` 由 `_set_max_round` 寫入每份 `loop.yaml`（值的檢查共用 `workflows.max_round_ok`），再看迴圈最新的交件單：`routing.log` 最後一筆是 `user:round-limit` 且 `route.decide` 依新上限不再停下時，移除 `.routed`／`.notified` 中的該筆，在交件單所在的 worktree 執行一次前景派送。兩個條件都不看舊值或標記，所以中途失敗後重跑同一指令會補完。
 
 - **設計審查迴圈**（`commands/design.py`）：`handoff-start --design` 交給 `start_design`，辨識作者（`author`）、檢查 `--reviewer-session`、寫 `phase: design` 的 `loop.yaml`、以 `commands/write.py` 寫作者的第 1 輪交件單（失敗時印出原因、移除本次寫入的檔案），再以 `commands/route.py` 的 `route_dir` 就地派送。派送決策（`route.decide`）只在 `pass` 分支看 phase；訊息由 `_review_text`／`_repair_text` 依 phase 產生；`commands/cleanup.py` 依 `adopted` 決定保留哪些 Session。作者可用的工具由 harness 的 `can_author` 決定（Pi 為否）。
 

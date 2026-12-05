@@ -685,7 +685,7 @@ class RouteCases(unittest.TestCase):
         self.assertTrue(self.box.routed(self.mode, "01-implement.yaml"))
 
     def test_route_63(self):
-        """handoff-role rewrites both loop.yaml copies and both stay 0600"""
+        """handoff-set rewrites both loop.yaml copies and both stay 0600"""
         out = self.replace_reviewer(self.mode, umask=0o022)
         self.assertEqual((out.returncode, self.box.mode_of(self.yaml(self.mode)), self.box.mode_of(self.mode_copy),
                           self.config(self.mode, "review_template.harness")), (0, "600", "600", "claude"), out.stdout)

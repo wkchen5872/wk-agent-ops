@@ -257,6 +257,29 @@ def to_implementer(d: str, root: str, change: str, head: str, round: str, report
     kv = kvfile.load(loop_path)
     sess = kv.value("implementer.session")
     text = _repair_text(kv.value("phase"), change, round, head, root, report)
+    # Replaced by handoff-set, or its pane still waits for the first prompt (it stopped at a dialog): the new implementer
+    # opens with its template's prompt for the next round, followed by the repair message, which names the report
+    # even when a custom stage prompt does not.
+    if not sess or kv.value("implementer.pending_prompt") == "true":
+        nxt = str(int(round) + 1) if round.isdigit() else round
+        dv, out = captured(launch.open_role, d, "implement_template", kv.value("implementer.worktree") or root, head, nxt,
+                           "%s/%s" % (root, report), text)
+        if dv.status is Status.CONFIRMED:
+            if worktree.loop_set(d, "implementer.session", dv.session):
+                o.action, o.outcome, o.kind, o.verdict = ("implementer:opened:" + dv.session, "delivered", "review",
+                                                          "changes-required")
+                o.next = "已開啟新的實作者 Session，請其修正第 %s 輪。" % nxt
+            else:
+                o.action = "implementer:opened-unrecorded:" + dv.session
+                o.detail = "已開啟實作者的 Session %s 並送出第 %s 輪，但無法把它記入 loop.yaml；未重送，迴圈已停住。" % (dv.session, nxt)
+                o.next = "在 %s 的 implementer 下寫入 session: %s，之後的輪次才會交給它。" % (loop_path, dv.session)
+        elif dv.status is Status.UNCONFIRMED:
+            unconfirmed(o, "implementer", kvfile.load(loop_path).value("implementer.session"), _last(out))
+        else:
+            o.action, o.outcome = "implementer:open-failed", "retry"
+            o.detail = "無法開啟實作者的 Session（%s），第 %s 輪的審查報告未交給實作者，迴圈已停住。" % (_last(out), round)
+            o.next = retry_next(root)
+        return o
     dv, out = captured(launch.message, d, "implementer", sess, text)
     if dv.status is Status.CONFIRMED:
         o.action, o.outcome, o.kind, o.verdict = "implementer:messaged:" + sess, "delivered", "review", "changes-required"

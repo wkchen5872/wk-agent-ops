@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1600" viewBox="0 0 1400 1600" role="img" aria-labelledby="title desc">
 <title id="title">Handoff runtime 分層：指令怎麼轉到 agent，又怎麼回來</title>
-<desc id="desc">兩個進入點：使用者在終端機執行 handoff-start、handoff-finish、handoff-cleanup、handoff-role、handoff-doctor；agent 停下時 Stop hook 執行 handoff-route。兩者都進入 Python 程式 handoff-shim。確認版本至少 3.9，依入口名稱分派，再載入 handoff_runtime.cli。route 在 hook 模式讀完 stdin，把輸入交給背景子行程，前景以 0 結束。cli.py 依 COMMANDS 分派到 commands 下的各指令。需要開角色或傳訊息時經過 launch.py，它從 loop.yaml 讀角色範本，再用 harness 註冊表決定 agent CLI 的命令列（claude、codex、pi、agy），用 host 註冊表決定開在哪裡（xirp、herdr、herdr-app），host 回傳 Delivery 結果。host 開出的 pane 裡執行 agent，agent 完成工作後以 Runtime 的 handoff-write（同樣經 handoff-shim）寫交件單並停下，觸發 Stop hook，回到 handoff-route 決定下一步。程式可選用 Telegram 通知，以 Python 執行 telegram-notify.py handoff 並從 stdin 傳入 JSON 事件。下方列出本機狀態檔與圖例。</desc>
+<desc id="desc">兩個進入點：使用者在終端機執行 handoff-start、handoff-finish、handoff-cleanup、handoff-set、handoff-doctor；agent 停下時 Stop hook 執行 handoff-route。兩者都進入 Python 程式 handoff-shim。確認版本至少 3.9，依入口名稱分派，再載入 handoff_runtime.cli。route 在 hook 模式讀完 stdin，把輸入交給背景子行程，前景以 0 結束。cli.py 依 COMMANDS 分派到 commands 下的各指令。需要開角色或傳訊息時經過 launch.py，它從 loop.yaml 讀角色範本，再用 harness 註冊表決定 agent CLI 的命令列（claude、codex、pi、agy），用 host 註冊表決定開在哪裡（xirp、herdr、herdr-app），host 回傳 Delivery 結果。host 開出的 pane 裡執行 agent，agent 完成工作後以 Runtime 的 handoff-write（同樣經 handoff-shim）寫交件單並停下，觸發 Stop hook，回到 handoff-route 決定下一步。程式可選用 Telegram 通知，以 Python 執行 telegram-notify.py handoff 並從 stdin 傳入 JSON 事件。下方列出本機狀態檔與圖例。</desc>
 <defs>
 <marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0 0 L14 7 L0 14 Z" fill="#647a94"/></marker>
 <marker id="arrow-green" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0 0 L14 7 L0 14 Z" fill="#1f7a4d"/></marker>
@@ -16,7 +16,7 @@
 <rect x="40" y="150" width="610" height="150" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
 <text x="60" y="184" font-size="20" fill="#19344c" font-weight="700">進入點 1：你在終端機執行指令</text>
 <text x="60" y="218" font-size="15" fill="#19344c" font-family="SF Mono, Menlo, monospace">handoff-start / handoff-finish / handoff-cleanup</text>
-<text x="60" y="244" font-size="15" fill="#19344c" font-family="SF Mono, Menlo, monospace">handoff-role / handoff-doctor</text>
+<text x="60" y="244" font-size="15" fill="#19344c" font-family="SF Mono, Menlo, monospace">handoff-set / handoff-doctor</text>
 <text x="60" y="278" font-size="15" fill="#5f7186">安裝位置：~/.local/bin</text>
 
 <rect x="690" y="150" width="610" height="150" rx="14" fill="#ffffff" stroke="#1f7a4d" stroke-width="2"/>
@@ -63,9 +63,9 @@
 <text x="378" y="700">封存交件單與報告</text>
 <text x="378" y="720">收 session、worktree</text>
 <rect x="519" y="652" width="145" height="90" rx="8" fill="#f3f6fa" stroke="#b4c6d8"/>
-<text x="531" y="676" font-size="15" fill="#19344c" font-weight="700" font-family="SF Mono, Menlo, monospace">role</text>
-<text x="531" y="700">置換進行中迴圈的</text>
-<text x="531" y="720">review／finish 角色</text>
+<text x="531" y="676" font-size="15" fill="#19344c" font-weight="700" font-family="SF Mono, Menlo, monospace">set</text>
+<text x="531" y="700">換進行中迴圈的角色</text>
+<text x="531" y="720">或改輪數上限</text>
 <rect x="672" y="652" width="145" height="90" rx="8" fill="#f3f6fa" stroke="#b4c6d8"/>
 <text x="684" y="676" font-size="15" fill="#19344c" font-weight="700" font-family="SF Mono, Menlo, monospace">doctor</text>
 <text x="684" y="700">預檢 Python、host、</text>
