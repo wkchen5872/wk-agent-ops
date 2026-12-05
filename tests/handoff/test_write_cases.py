@@ -190,7 +190,7 @@ class PublishFaultCases(unittest.TestCase):
 
     def faulty_write(self, mode):
         return self.box.run_write(self.repo, ("--change", "add-export", *IMPLEMENT),
-                                  env={"PYTHONPATH": LINK_FAULT, "HANDOFF_TEST_LINK": mode}, stderr=subprocess.STDOUT)
+                                  env={"PYTHONPATH": LINK_FAULT, "PYTHONDONTWRITEBYTECODE": "1", "HANDOFF_TEST_LINK": mode}, stderr=subprocess.STDOUT)
 
     def listing(self):
         return sorted(path.name for path in self.directory.iterdir())

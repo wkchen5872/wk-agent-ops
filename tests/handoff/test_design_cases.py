@@ -260,7 +260,7 @@ class DesignCases(unittest.TestCase):
     def test_design_14a(self):
         """a refused record publication names the writer's reason, starts nothing and leaves no loop file"""
         project = self.project("design-publish", "d3p")
-        result = self.start(project, env={"PYTHONPATH": LINK_FAULT, "HANDOFF_TEST_LINK": "eacces"})
+        result = self.start(project, env={"PYTHONPATH": LINK_FAULT, "PYTHONDONTWRITEBYTECODE": "1", "HANDOFF_TEST_LINK": "eacces"})
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertRegex(result.stdout, r"handoff-write: .*Permission denied")
         self.assertIn("handoff-write failed; nothing was started", result.stdout)
