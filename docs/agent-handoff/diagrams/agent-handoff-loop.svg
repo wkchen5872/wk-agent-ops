@@ -78,8 +78,8 @@
 <text x="538" y="894" font-size="20" fill="#19344c" font-weight="650" text-anchor="start">審查者停下 → hook</text>
 <text x="538" y="926" font-size="17" fill="#1f7a4d" font-weight="600" text-anchor="start">pass → 通知你（auto：開收尾）</text>
 <text x="538" y="953" font-size="17" fill="#b42318" font-weight="600" text-anchor="start">changes-required → 通知實作者</text>
-<text x="538" y="980" font-size="17" fill="#42556d" font-weight="400" text-anchor="start">blocked 或超過 3 輪 → 通知你</text>
-<text x="538" y="1007" font-size="15" fill="#5f7186" font-weight="400" text-anchor="start">沒寫交件單也通知你</text>
+<text x="538" y="980" font-size="17" fill="#42556d" font-weight="400" text-anchor="start">blocked 或超過輪數上限 → 通知你</text>
+<text x="538" y="1007" font-size="15" fill="#5f7186" font-weight="400" text-anchor="start">停下與完成也回報 starter（有的話）</text>
 <path d="M 520 948 H 22 V 358 H 50" fill="none" stroke="#b42318" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#arrow-red)"/>
 <rect x="96.0" y="930.0" width="308" height="36" rx="18.0" fill="#ffffff" stroke="#b42318" stroke-width="1.5"/>
 <text x="250" y="953.6" font-size="16" fill="#b42318" font-weight="700" text-anchor="middle">hook 通知實作者：只轉交報告路徑</text>
@@ -118,7 +118,7 @@
 <rect x="40" y="1412" width="1320" height="52" rx="14" fill="#f1f2f6" stroke="#9a9db3" stroke-width="2" stroke-dasharray="8 5"/>
 <text x="58" y="1446" font-size="17" fill="#19344c" font-weight="650" text-anchor="start">不在本流程，各自另行授權：PR 交付、merge、關 Issue、刪 worktree 與分支</text>
 <text x="40" y="1504" font-size="17" fill="#42556d" font-weight="400" text-anchor="start">• worktree 決定看到哪些檔案，Session 決定記得什麼：每輪只換 commit，不換 Agent。</text>
-<text x="40" y="1532" font-size="17" fill="#42556d" font-weight="400" text-anchor="start">• 達 3 輪上限時 hook 停止自動修正並通知你；新 Session 靠交件單與報告路徑接手。</text>
+<text x="40" y="1532" font-size="17" fill="#42556d" font-weight="400" text-anchor="start">• 達輪數上限（內建 3）時 hook 停止自動修正並通知你；新 Session 靠交件單與報告路徑接手。</text>
 <text x="40" y="1560" font-size="17" fill="#42556d" font-weight="400" text-anchor="start">• 交件單由 handoff-write 寫入 .agent-handoff/&lt;change&gt;/，每輪一個檔案；hook 在 Agent 自己的工作目錄執行，直接讀得到。</text>
 <text x="40" y="1588" font-size="17" fill="#42556d" font-weight="400" text-anchor="start">• hook 只在新開的 Session 生效；Codex 的新 hook 要你信任一次。所有 GitHub 寫入都在有回讀規則的 Skill 裡。</text>
 <text x="40" y="1616" font-size="17" fill="#42556d" font-weight="400" text-anchor="start">• hook 具備獨立進度通知；傳訊或開 Session 失敗時發送不可關閉的 attention 通知並保留交件單供重試。</text>
