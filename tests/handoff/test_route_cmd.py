@@ -13,7 +13,7 @@ import subprocess
 import unittest
 from unittest import mock
 
-from handoffcases import FAKES
+from handoffcases import FAKES, WRITE_ARG
 from handoff_runtime import kvfile
 from handoff_runtime.commands import finish, route
 from loopfixture import IMPLEMENT_DONE, Fixture, run_main
@@ -325,7 +325,7 @@ class DesignTextTest(unittest.TestCase):
     def test_repair_text(self):
         """design repair request names the report's absolute path and both full handoff-write commands"""
         t = route._repair_text("design", "add-export", "2", "abc123", "/w/a", ".agent-handoff/add-export/reviews/r.md")
-        for want in ("/w/a/.agent-handoff/add-export/reviews/r.md", "abc123", "/w/a/.agents/skills/agent-handoff/scripts/handoff-write",
+        for want in ("/w/a/.agent-handoff/add-export/reviews/r.md", "abc123", WRITE_ARG,
                      "--change add-export --role implement --status done --head HEAD", "--status blocked", "--note"):
             self.assertIn(want, t)
 

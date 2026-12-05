@@ -3,7 +3,7 @@ import shutil
 import subprocess
 import unittest
 
-from handoffcases import ROOT, SKILL, Sandbox, entry, grep, read
+from handoffcases import ROOT, SKILL, Sandbox, entry, grep, kvfile, read
 
 EXAMPLE = SKILL / "roles.example.yaml"
 RUNTIME = ".config/wk-workflow/handoff"
@@ -39,7 +39,7 @@ class InstallCases(unittest.TestCase):
         for text in absent:
             self.assertFalse(grep(result.stdout, text, fixed=True), result.stdout)
 
-    def runtime(self, name, *, legacy=None, route=None):
+    def runtime(self, name, *, legacy=None, route=None, writer=True):
         home = self.box.tmp / name
         runtime = home / RUNTIME
         runtime.mkdir(parents=True)
@@ -48,6 +48,8 @@ class InstallCases(unittest.TestCase):
             (runtime / "lib/handoff.sh").write_text(legacy)
         else:
             shutil.copy(entry("route").with_name("handoff-shim"), runtime / "handoff-route")
+            if writer:
+                shutil.copy(entry("route").with_name("handoff-shim"), runtime / "handoff-write")
             shutil.copytree(entry("route").with_name("handoff_runtime"), runtime / "handoff_runtime")
             shutil.copytree(ROOT / "scripts/agent/agent_runtime", home / ".config/wk-workflow/agent/agent_runtime")
             if route is not None:
@@ -76,9 +78,8 @@ fi"""
         path = self.git_shim(directory.name, body.replace("@reject@", str(reject_z)).replace("@dir@", str(directory)))
         return self.install(self.target, self.current, PATH=path)
 
-    def shell_get(self, key):
-        return self.box.run(["bash", "-c", 'source "$1" && kv_get "$2" "$3"', "_",
-                            SKILL / "scripts/kv.sh", EXAMPLE, key], stderr=subprocess.DEVNULL)
+    def get(self, key):
+        return kvfile.load(str(EXAMPLE)).get(key)
 
     def test_install_01(self):
         """adds /.agent-handoff/ to .gitignore exactly once"""
@@ -110,10 +111,10 @@ fi"""
         self.assertEqual(read(roles).rstrip("\n"), edited)
 
     def test_install_06(self):
-        """installs handoff-write under .agents/ and .claude/ skills"""
-        import os
+        """installs no script under the .agents/ and .claude/ agent-handoff skills"""
         for parent in (".agents", ".claude"):
-            self.assertTrue(os.access(self.target / parent / "skills/agent-handoff/scripts/handoff-write", os.X_OK))
+            self.assertTrue((self.target / parent / "skills/agent-handoff/SKILL.md").is_file())
+            self.assertFalse((self.target / parent / "skills/agent-handoff/scripts").exists())
 
     def test_install_07(self):
         """reports a negation that un-ignores handoff files and leaves it unchanged"""
@@ -137,6 +138,7 @@ fi"""
     def test_install_10(self):
         """a current runtime and no loop give no warning"""
         type(self).author = self.target / ".agents/skills/agent-handoff/scripts/handoff-author"
+        self.author.parent.mkdir(exist_ok=True)
         self.author.write_text("#!/bin/sh\n")
         type(self).current = self.runtime("si-home-new")
         self.expect(self.install(self.target, self.current), absent=("handoff runtime", "loop is in progress"))
@@ -161,6 +163,19 @@ fi"""
         type(self).none = self.box.tmp / "si-home-none"
         self.none.mkdir()
         self.expect(self.install(self.target, self.none), absent=("handoff runtime",))
+
+    def test_install_14a(self):
+        """a runtime with handoff-route and no handoff-write warns, names the runtime installer and exits 0"""
+        home = self.runtime("si-home-nowriter", writer=False)
+        self.expect(self.install(self.target, home), "has no handoff-write", "scripts/handoff/install.sh")
+
+    def test_install_14b(self):
+        """a runtime with both handoff-route and handoff-write gives no writer warning"""
+        self.expect(self.install(self.target, self.current), absent=("has no handoff-write",))
+
+    def test_install_14c(self):
+        """no installed runtime gives no writer warning"""
+        self.expect(self.install(self.target, self.none), absent=("has no handoff-write",))
 
     def test_install_15(self):
         """a loop in the target warns and names its worktree"""
@@ -299,14 +314,14 @@ fi"""
         """example templates set none of the settings that moved to workflows.yaml"""
         self.assertTrue(EXAMPLE.is_file())
         keys = ("review.worktree", "finish.worktree", "finish.trigger", "max_rounds")
-        self.assertEqual([self.shell_get(key).stdout for key in keys], ["", "", "", ""])
+        self.assertEqual([self.get(key) for key in keys], [None, None, None, None])
 
     def test_install_34(self):
         """every role template sets harness, model, effort and name, and none sets prompt"""
         missing = [f"{role}.{key}" for role in ("engineer", "reviewer", "closer")
                    for key in ("harness", "model", "effort", "name")
-                   if self.shell_get(f"{role}.{key}").returncode]
+                   if self.get(f"{role}.{key}") is None]
         self.assertFalse(missing, missing)
         present = [f"{role}.prompt" for role in ("engineer", "reviewer", "closer", "design_review")
-                   if not self.shell_get(f"{role}.prompt").returncode]
+                   if self.get(f"{role}.prompt") is not None]
         self.assertFalse(present, present)

@@ -1,13 +1,14 @@
 """Role names and prompts from their templates: placeholders, the launch line, and switching a template to another tool."""
 from __future__ import annotations
 
+import os
 import re
+import shlex
 from typing import Optional
 
 from . import kvfile
 from .harness import HARNESSES, parse_override
 
-HANDOFF_WRITE_REL = ".agents/skills/agent-handoff/scripts/handoff-write"
 # Skills the bundled role templates call inside a prompt, after its leading call. Only these are switched there, so
 # literal paths and variables such as /tmp or $branch stay as written.
 EMBEDDED_SKILLS = ("git-commit-writer",)
@@ -36,6 +37,12 @@ STAGE_PROMPTS = {
 }
 
 
+def handoff_write() -> str:
+    """The writer of the running runtime, shell-quoted (design D3): the handoff-write entry beside handoff_runtime,
+    ~/.config/wk-workflow/handoff/handoff-write when installed, scripts/handoff/handoff-write in the repository."""
+    return shlex.quote(os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/handoff-write")
+
+
 def author(harness: str, model: str) -> str:
     """Tells a role the tool and template model it was launched with, and that its GitHub replies and reports end
     with the trailer its skill defines. The template model is launch information only."""
@@ -50,7 +57,7 @@ def render(text: str, change: str, head: str, round: str, report: str,
     if harness is not None and model is not None:
         text = text.replace("{author}", author(harness, model))
     text = text.replace("{change}", change).replace("{head}", head).replace("{round}", round)
-    text = text.replace("{handoff_write}", HANDOFF_WRITE_REL)
+    text = text.replace("{handoff_write}", handoff_write())
     # The report path goes in last, so placeholder-like text inside a file name stays as written.
     return text.replace("{report}", report)
 

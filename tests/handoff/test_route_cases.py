@@ -9,7 +9,7 @@ import time
 import unittest
 from pathlib import Path
 
-from handoffcases import FAKES, Sandbox, entry, grep, read
+from handoffcases import FAKES, WRITE_ARG, Sandbox, entry, grep, read
 from handoff_runtime import kvfile
 
 HANDOFF = ".agent-handoff/add-export"
@@ -589,7 +589,7 @@ class RouteCases(unittest.TestCase):
         cls.second_message = grep(self.box.msgs(), "^sess-1\t")[-1]
         self.assertIn(".agent-handoff/add-export/reviews/", first)
         for part in ("第 2 輪", head, str(report.parent) + "/", str(report),
-                     ".agents/skills/agent-handoff/scripts/handoff-write", "交接迴圈"):
+                     WRITE_ARG, "交接迴圈"):
             self.assertIn(part, self.second_message)
 
     def test_route_53(self):

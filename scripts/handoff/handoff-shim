@@ -13,8 +13,8 @@ def old_python(cmd):
     if cmd == "pi-trust":
         return 1
     message = "Python 3.9 or later is required as python3 (found python3 %d.%d.%d)" % sys.version_info[:3]
-    if cmd == "cleanup":
-        print("handoff-cleanup: " + message, file=sys.stderr)
+    if cmd in ("cleanup", "write"):
+        print("handoff-%s: %s" % (cmd, message), file=sys.stderr)
     elif cmd in ("start", "role", "finish"):
         print("handoff-%s: fail base %s" % (cmd, message), file=sys.stderr)
     else:

@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import unittest
 
-from handoffcases import FAKES, WRITE, Sandbox, grep, read
+from handoffcases import FAKES, LINK_FAULT, WRITE_ARG, Sandbox, grep, read
 from handoff_runtime import kvfile
 
 CHANGE = "add-export"
@@ -16,7 +16,6 @@ ROLES = Path(".agent-handoff/roles.yaml")
 LOOP = HANDOFF / "loop.yaml"
 AUTHOR = "tA"
 REVIEWER = "t1"
-WRITER = Path(".agents/skills/agent-handoff/scripts/handoff-write")
 
 
 class DesignCases(unittest.TestCase):
@@ -159,6 +158,13 @@ class DesignCases(unittest.TestCase):
         self.assertTrue(self.box.routed(self.design, "01-implement.yaml"), detail)
         self.assertEqual(self.box.happ_do("tab.new"), "", detail)
 
+    def test_design_02a(self):
+        """design start writes 01-implement.yaml at HEAD in a checkout with no handoff-write under any skill directory"""
+        for skills in (".agents/skills", ".claude/skills"):
+            self.assertFalse((self.design / skills / "agent-handoff/scripts").exists())
+        record = kvfile.load(str(self.design / HANDOFF / "01-implement.yaml"))
+        self.assertEqual(record.value("head"), self.box.git(self.design, "rev-parse", "HEAD"))
+
     def test_design_03(self):
         """design start outside every host refuses"""
         type(self).refusal = self.project("design-refuse", "d2")
@@ -232,23 +238,34 @@ class DesignCases(unittest.TestCase):
         self.refuses(directory, "openspec/changes/add-export")
 
     def test_design_13(self):
-        """a failed handoff-write leaves no loop file and opens nothing"""
+        """a failed handoff-write leaves no loop file, keeps what was there and opens nothing"""
         type(self).partial = self.project("design-partial", "d3")
-        writer = self.partial / WRITER
-        writer.write_text("#!/usr/bin/env bash\necho broken >&2; exit 1\n", encoding="utf-8")
-        self.box.git(self.partial, "commit", "-qam", "broken")
+        stray = self.partial / HANDOFF / "99-review.yaml"
+        stray.parent.mkdir(parents=True)
+        stray.write_text("role: review\n", encoding="utf-8")
         result = self.start(self.partial)
         self.assertNotEqual(result.returncode, 0, result.stdout)
-        self.nothing_written(self.partial, result.stdout)
+        self.assertIn("the loop already holds 99 records", result.stdout)
+        self.assertEqual([p.name for p in (self.partial / HANDOFF).iterdir()], [stray.name], result.stdout)
+        self.assertEqual(self.box.happ_do("space.new") + self.box.happ_do("tab.new"), "", result.stdout)
 
     def test_design_14(self):
         """after the fix design start runs again from round 1"""
-        shutil.copy(WRITE, self.partial / WRITER)
-        self.box.git(self.partial, "commit", "-qam", "fixed")
+        (self.partial / HANDOFF / "99-review.yaml").unlink()
         result = self.start(self.partial)
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual(kvfile.load(str(self.partial / HANDOFF / "01-implement.yaml")).value("round"), "1", result.stdout)
         self.assertFalse((self.partial / HANDOFF / "02-implement.yaml").exists(), result.stdout)
+
+    def test_design_14a(self):
+        """a refused record publication names the writer's reason, starts nothing and leaves no loop file"""
+        project = self.project("design-publish", "d3p")
+        result = self.start(project, env={"PYTHONPATH": LINK_FAULT, "PYTHONDONTWRITEBYTECODE": "1", "HANDOFF_TEST_LINK": "eacces"})
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertRegex(result.stdout, r"handoff-write: .*Permission denied")
+        self.assertIn("handoff-write failed; nothing was started", result.stdout)
+        self.assertNotIn("loop.yaml", result.stdout)
+        self.nothing_written(project, result.stdout)
 
     def test_design_15(self):
         """a reviewer that cannot open keeps the loop and 01-implement.yaml unprocessed with one attention notice"""
@@ -355,7 +372,7 @@ class DesignCases(unittest.TestCase):
         type(self).messages = self.loop_at("design-msg", "d8")
         self.review(self.messages, "changes-required")
         sends = "\n".join(self.sends(AUTHOR))
-        self.assert_patterns(sends, str(self.messages / "r.md"), str(self.messages / WRITER), fixed=True)
+        self.assert_patterns(sends, str(self.messages / "r.md"), WRITE_ARG, fixed=True)
         self.assert_patterns(sends, "--role implement", "--status blocked")
 
     def test_design_27(self):
@@ -602,7 +619,7 @@ class DesignCases(unittest.TestCase):
         self.review(self.space, "changes-required")
         cls.repair_sends = "\n".join(line.split("\t", 1)[1] for line in self.sends(AUTHOR))
         self.box.commit_in(self.space, "fix")
-        pattern = "'[^']*/handoff-write' --change add-export --role implement --status done --head HEAD"
+        pattern = re.escape(WRITE_ARG) + " --change add-export --role implement --status done --head HEAD"
         command = "\n".join(grep(self.repair_sends, pattern, only=True))
         self.box.run(["bash", "-c", command], cwd=self.space, stderr=subprocess.DEVNULL)
         self.assertTrue(command, self.repair_sends)
@@ -611,7 +628,7 @@ class DesignCases(unittest.TestCase):
 
     def test_design_53(self):
         """the blocked command writes a record with the full note, and the report path is absolute (r01/F-01)"""
-        pattern = """'[^']*/handoff-write' --change add-export --role implement --status blocked --head HEAD --note "[^"]*\""""
+        pattern = re.escape(WRITE_ARG) + """ --change add-export --role implement --status blocked --head HEAD --note "[^"]*\""""
         command = "\n".join(grep(self.repair_sends, pattern, only=True))
         command = re.sub(r'--note "[^"]*"', '--note "pick option B or C"', command, count=1)
         self.box.run(["bash", "-c", command], cwd=self.space, stderr=subprocess.DEVNULL)

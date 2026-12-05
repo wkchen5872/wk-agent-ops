@@ -12,7 +12,7 @@ sources:
 
 # `agent-handoff` Skill 參考
 
-`agent-handoff` 是安裝至各專案（`.claude/skills/agent-handoff/`、`.agents/skills/agent-handoff/`）的 Skill，專責讓迴圈中的實作、審查與收尾 Agent 在回合結束時寫入標準化的交件單。
+`agent-handoff` 是安裝至各專案（`.claude/skills/agent-handoff/`、`.agents/skills/agent-handoff/`）的 Skill，專責讓迴圈中的實作、審查與收尾 Agent 在回合結束時寫入標準化的交件單。Skill 只說明規則，不附腳本；寫入交件單的 `handoff-write` 由本機 handoff Runtime（`scripts/handoff/install.sh`）安裝在 `~/.config/wk-workflow/handoff/`。
 
 > [!TIP]
 > 本頁只說明 **`agent-handoff` Skill（`handoff-write`）本身**。
@@ -22,10 +22,10 @@ sources:
 
 ## 1. 寫入交件單（`handoff-write`）
 
-迴圈中的 Agent 完成工作（或受阻停下）後，會呼叫此腳本產出交件單：[^handoff-skill]
+迴圈中的 Agent 完成工作（或受阻停下）後，會呼叫 Runtime 的 `handoff-write` 產出交件單：[^handoff-skill]
 
 ```bash
-.agents/skills/agent-handoff/scripts/handoff-write \
+~/.config/wk-workflow/handoff/handoff-write \
   --change <change-id> \
   --role implement|review|finish \
   --status done|blocked \
@@ -33,6 +33,8 @@ sources:
   [--report <report-path>] \
   [--note "<note>"]
 ```
+
+角色的 prompt 以 `{handoff_write}` 帶入這個指令的絕對路徑。機器上沒有 `~/.config/wk-workflow/handoff/handoff-write` 時，代表 handoff Runtime 尚未安裝：Agent 不寫交件單，並回報這件事。
 
 產生的紀錄存放於 `.agent-handoff/<change-id>/<NN>-<role>.yaml`，例如：
 

@@ -262,3 +262,18 @@ def settings_owned(loop: kvfile.KV, sec: str, worktree: str) -> Optional[str]:
         return None
     want = settings(loop.value(sec + ".provider"), loop.value(sec + ".model"), loop.value(sec + ".effort"))
     return f if _holds(f, want) else None
+
+
+def agent_block() -> str:
+    """A record's agent section in a Pi session, "" outside one (handoff-write). Billing comes from `pi auth check`,
+    unknown when unreadable."""
+    env = os.environ
+    provider = env.get("PI_PROVIDER", "")
+    if env.get("PI_CODING_AGENT") != "true" or not provider:
+        return ""
+    r = proc.run(["pi", "auth", "check", "--provider", provider, "--json"])
+    fields = auth_fields(r.stdout) if r.returncode == 0 else None
+    auth = fields[1] if fields and fields[0] == "ready" else ""
+    return ("agent:\n  harness: pi\n  provider: %s\n  model: %s\n  effort: %s\n  billing: %s\n  session: %s\n"
+            % (provider, env.get("PI_MODEL") or "unknown", env.get("PI_REASONING_LEVEL") or "unknown",
+               billing_of(auth) or "unknown", env.get("PI_SESSION_ID") or "unknown"))

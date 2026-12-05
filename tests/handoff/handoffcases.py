@@ -15,8 +15,12 @@ ROOT = Path(__file__).resolve().parents[2]
 RUNTIME = ROOT / "scripts" / "handoff"
 AGENT = ROOT / "scripts" / "agent"
 SKILL = ROOT / "template" / "common" / "skills" / "agent-handoff"
-WRITE = SKILL / "scripts" / "handoff-write"
+WRITE = RUNTIME / "handoff-write"
+# How prompts and messages name the writer: the runtime entry, shell-quoted.
+WRITE_ARG = shlex.quote(str(WRITE))
 FAKES = Path(__file__).resolve().with_name("fakes")
+# PYTHONPATH entry whose sitecustomize fails the next os.link once, as HANDOFF_TEST_LINK says.
+LINK_FAULT = Path(__file__).resolve().with_name("linkfault")
 sys.path[:0] = [str(RUNTIME), str(AGENT)]
 
 from handoff_runtime import kvfile
@@ -426,9 +430,6 @@ class Sandbox:
         self.new_repo(directory)
         self.git(directory, "switch", "-q", "-c", "feature/add-export")
         self.add_change(directory)
-        shutil.copytree(SKILL / "scripts", directory / ".agents" / "skills" / "agent-handoff" / "scripts")
-        self.git(directory, "add", ".agents")
-        self.git(directory, "commit", "-qm", "skill")
         (directory / ".agent-handoff").mkdir()
         self._host_roles(directory, "herdr-app", lines)
         self.use_project(directory)

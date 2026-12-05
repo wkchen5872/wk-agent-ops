@@ -19,7 +19,7 @@ from agent_runtime import git, proc
 from .. import HandoffError, change_from_arg, checks, cp, harness, kvfile, launch, model, os_error_text, worktree
 from ..hosts.delivery import Status, guard
 from ..model import Loop, Role
-from ..prompts import HANDOFF_WRITE_REL
+from ..prompts import handoff_write
 from ..worktree import loop_set
 
 HELP = """Open the finish session for a loop whose newest record is a current passing review.
@@ -283,7 +283,7 @@ def retry(d: str) -> int:
         text = ("[%s] 重試收尾。上次停在：%s。使用者已處理並要求重試：請重新執行 openspec-commit %s。" % (change, r.value("note"), change)
                 + "未完成的 task 若都列在最新一份通過的審查報告的「尚待最後驗收」，照常封存並讓它們保持未勾選，在交件單的 note 註明，"
                 "不需詢問；有其他未完成的 task 時停下來回報。"
-                + "結束時以 %s --change %s --role finish 寫新的交件單，不要改舊的交件單。" % (HANDOFF_WRITE_REL, change))
+                + "結束時以 %s --change %s --role finish 寫新的交件單，不要改舊的交件單。" % (handoff_write(), change))
         dv = launch.message(d, "finish", sid, text)
         if dv.sent:
             loop_set(d, "finish.retried_for", base)
