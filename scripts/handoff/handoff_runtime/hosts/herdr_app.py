@@ -423,12 +423,15 @@ def close_role(loop_dir: str, role: str, session: str, harness: str) -> Optional
         return "the Herdr app is not open"
     # A terminal herdr-core no longer knows, a finished one or a plain shell passes; an unknown answer stops.
     r = _hc("get", "--json", session)
+    v = _last(r.stdout)
     if r.returncode != 0:
         kind = raw_field(r.stdout, "error", "kind")
         if kind != "not_found":
             return "herdr-core could not say what terminal %s runs (%s)" % (session, kind or "no answer")
-    elif _field(_last(r.stdout), "state") not in ("live", "finished"):
+    elif _field(v, "state") not in ("live", "finished"):
         return "herdr-core could not say what terminal %s runs (no terminal state in its answer)" % session
+    elif _field(v, "state") == "live" and not isinstance(_field(_field(v, "foreground"), "name"), str):
+        return "herdr-core could not say what terminal %s runs (no readable foreground program)" % session
     else:
         have = next((h for h in HARNESSES if _runs(r.stdout, h)), None)
         if have and have != harness:
