@@ -4,6 +4,7 @@
 # { "error": "..." } with exit 1. Switches: app-closed (no window: a message on stderr, exit 2, as the real CLI),
 # status-fail-json (status prints a JSON object but exits 2), open-fail (space.new and tab.new answer an error).
 # A terminal's cwd is its space's folder, as hc get reports it. A fifth column in happ/tabs is a second terminal in that tab.
+# Switch last-tab-closes-space: closing a space's last tab closes the space too, as the app does.
 A="$FAKE_XIRP_DIR/happ"; H="$FAKE_XIRP_DIR/hc"; mkdir -p "$A" "$H"; touch "$A/spaces" "$A/tabs"
 printf '%s\0' "$@" | jq -Rsc 'split("\u0000")[:-1]' >> "$A/calls"
 [[ "$1" == --version ]] && { echo "herdr-app 0.1.16"; exit 0; }
@@ -37,7 +38,7 @@ case "$1" in
           jq '.state = "finished"' "$H/term-$t" > "$H/term-$t.tmp" && mv "$H/term-$t.tmp" "$H/term-$t"
         done
         awk -F'\t' -v id="$id" '$1 != id && $2 != id' "$A/tabs" > "$A/tabs.tmp" && mv "$A/tabs.tmp" "$A/tabs"
-        [[ "$f" == spaces ]] && { awk -F'\t' -v id="$id" '$1 != id' "$A/spaces" > "$A/spaces.tmp" && mv "$A/spaces.tmp" "$A/spaces"; }
+        [[ "$f" == spaces || ( -e "$A/last-tab-closes-space" && -z "$(awk -F'\t' -v sp="$sp" '$2 == sp' "$A/tabs")" ) ]] && { awk -F'\t' -v id="$sp" '$1 != id' "$A/spaces" > "$A/spaces.tmp" && mv "$A/spaces.tmp" "$A/spaces"; }
         printf '%s %s exists=%s\n' "$cmd" "$id" "$([[ -d "$folder" ]] && echo yes || echo no)" >> "$A/closed"; echo '"ok"' ;;
       *) echo "{ \"error\": \"unsupported $cmd\" }"; exit 1 ;;
     esac ;;

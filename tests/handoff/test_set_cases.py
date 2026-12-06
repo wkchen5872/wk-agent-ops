@@ -1,5 +1,6 @@
 """handoff-set: the round limit of a running loop (--max-round) and replacing the implementer, black box against the
 fake CLIs (rename-handoff-role-to-set)."""
+import json
 import subprocess
 import unittest
 from pathlib import Path
@@ -486,24 +487,131 @@ class ReplaceImplementerCases(unittest.TestCase):
 
 
 class HappReplaceCases(unittest.TestCase):
-    def test_replace_refused_on_herdr_app(self):
-        """on the Herdr app host, replacing the implementer or the reviewer is refused as unsupported, and both sessions
-        and loop.yaml stay (codex-handoff-set-impl-r01/F-04)"""
-        box = Sandbox()
-        self.addCleanup(box.close)
-        work, loop = box.happ_loop(box.tmp / "p", "s")
-        kv = kvfile.load(str(loop))
-        self.assertTrue(kv.value("implementer.session") and kv.value("reviewer.session"), read(loop))
-        before = read(loop)
-        for stage in ("implement", "review"):
-            with self.subTest(stage=stage):
-                result = box.role_in(work, "add-export", stage, "codex:gpt-6.2-sol:high", "--replace",
-                                     stderr=subprocess.STDOUT)
-                self.assertNotEqual(result.returncode, 0, result.stdout)
-                self.assertIn("herdr-app host cannot replace a role yet", result.stdout)
-                self.assertNotIn("unknown host", result.stdout)
-                self.assertEqual(read(loop), before)
-        self.assertEqual(box.happ_do("tab.close") + box.happ_do("space.close"), "")
+    """handoff-set --replace on the Herdr app host: the role's own tab is closed and its terminal removed
+    (add-herdr-app-role-replace). The loop: implementer t1 in tab tb1, reviewer t2 in tab tb2, both in space sp1."""
+    OVERRIDE = "codex:gpt-6.2-sol:high"
+
+    def setUp(self):
+        self.box = Sandbox()
+        self.addCleanup(self.box.close)
+        self.work, self.loop = self.box.happ_loop(self.box.tmp / "p", "s")
+
+    def set(self, stage):
+        return self.box.role_in(self.work, "add-export", stage, self.OVERRIDE, "--replace", stderr=subprocess.STDOUT)
+
+    def value(self, key):
+        return kvfile.load(str(self.loop)).value(key)
+
+    def tabs(self):
+        return [l.split("\t")[0] for l in read(self.box.ha() / "tabs").splitlines()]
+
+    def removed(self):
+        return read(self.box.hc() / "removed").split()
+
+    def changes(self):
+        self.box.hw(self.work, *CHANGES).check_returncode()
+        self.box.route_in(self.work)
+
+    def refused(self, stage, *says):
+        """The command fails saying why, and closes, removes and changes nothing."""
+        before = read(self.loop)
+        result = self.set(stage)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        for s in says:
+            self.assertIn(s, result.stdout)
+        self.assertEqual((read(self.loop), self.box.happ_do("tab.close"), self.box.happ_do("space.close"), self.removed()),
+                         (before, "", "", []))
+
+    def test_reviewer_replaced(self):
+        """the reviewer's tab is closed and its terminal removed; the implementer's tab and the space stay"""
+        self.changes()
+        result = self.set("review")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual((self.tabs(), self.removed(), self.box.happ_do("space.close")), (["tb1"], ["t2"], ""))
+        self.assertEqual((self.value("review_template.model"), self.value("reviewer.session")), ("gpt-6.2-sol", ""))
+
+    def test_implementer_replaced(self):
+        """with a changes-required review waiting, the implementer's tab is closed and a new tab opens with the repair task"""
+        self.changes()
+        result = self.set("implement")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual((self.tabs(), self.removed()), (["tb2", "tb3"], ["t1"]), result.stdout)
+        opened = self.box.happ_do("tab.new").splitlines()[-1]
+        self.assertEqual((self.box.happ_opt(opened, "space"), self.value("implementer.session")), ("sp1", "t3"))
+        self.assertIn("第 2 輪", self.box.happ_opt(opened, "task"))
+
+    def test_both_roles_of_one_space(self):
+        """the reviewer replaced and not reopened, then the implementer replaced as the space's last tab: the new
+        implementer opens in a new space, and no space is closed by the command (codex-herdr-role-r01/F-01)"""
+        (self.box.ha() / "last-tab-closes-space").touch()
+        self.changes()
+        self.assertEqual(self.set("review").returncode, 0)
+        result = self.set("implement")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.box.happ_opt(self.box.happ_do("tab.new"), "space"), "sp1", result.stdout)
+        opened = self.box.happ_do("space.new").splitlines()[-1]
+        self.assertIn("第 2 輪", self.box.happ_opt(opened, "task"))
+        self.assertEqual((self.value("implementer.happ_space"), self.box.happ_do("space.close")), ("sp2", ""))
+
+    def test_foreign_terminal_in_tab(self):
+        """a tab that also holds a terminal the loop did not open is not closed, and the message names it"""
+        tabs = self.box.ha() / "tabs"
+        tabs.write_text("".join(l + ("\tt99" if l.startswith("tb2\t") else "") + "\n" for l in read(tabs).splitlines()),
+                        encoding="utf-8")
+        self.refused("review", "t99", "was not closed")
+
+    def test_terminal_runs_another_agent(self):
+        """a reviewer terminal that now runs another agent tool is not closed"""
+        term = self.box.hc() / "term-t2"
+        data = json.loads(read(term))
+        data["argv"] = ["claude"]
+        term.write_text(json.dumps(data), encoding="utf-8")
+        self.refused("review", "claude", "was not closed")
+
+    def test_terminal_query_fails(self):
+        """herdr-core cannot say what the reviewer's terminal runs: nothing is closed (codex-herdr-app-role-replace-r02/F-01)"""
+        for switch in ("get-unavailable", "get-exit"):
+            with self.subTest(switch=switch):
+                (self.box.hc() / switch).touch()
+                self.refused("review", "could not say what terminal t2 runs")
+                (self.box.hc() / switch).unlink()
+
+    def test_terminal_state_unreadable(self):
+        """hc get exits 0 but its answer gives no terminal state, or a live terminal's foreground program cannot be read:
+        nothing is closed (codex-herdr-app-role-replace-r03, -r04)"""
+        for answer in ('{"state":"live","foreground":', '{"turn":3}', '{"state":"live","foreground":"claude"}'):
+            with self.subTest(answer=answer):
+                (self.box.hc() / "get-answer").write_text(answer, encoding="utf-8")
+                self.refused("review", "could not say what terminal t2 runs")
+                (self.box.hc() / "get-answer").unlink()
+
+    def test_app_not_open(self):
+        """with the Herdr app closed nothing is closed and the message says the app is not open"""
+        (self.box.ha() / "app-closed").touch()
+        self.refused("review", "Herdr app is not open")
+
+    def test_repeat_after_failed_rm(self):
+        """the tab closed but herdr-core did not remove the terminal: the command stops, and running it again removes
+        the terminal and replaces the role"""
+        self.changes()
+        (self.box.hc() / "rm-fail").touch()
+        before = read(self.loop)
+        result = self.set("review")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertEqual((read(self.loop), self.tabs()), (before, ["tb1"]), result.stdout)
+        # The message says the tab is already closed (codex-herdr-app-role-replace-r02/F-02).
+        self.assertIn("tab tb2 was closed", result.stdout)
+        self.assertNotIn("nothing was changed", result.stdout)
+        (self.box.hc() / "rm-fail").unlink()
+        again = self.set("review")
+        self.assertEqual(again.returncode, 0, again.stdout)
+        self.assertEqual((self.removed(), self.value("reviewer.session")), (["t2"], ""))
+
+    def test_reused_reviewer(self):
+        """a reviewer session the loop did not open (no tab recorded) is not closed"""
+        self.box.lset(self.loop, "reviewer.happ_tab", "")
+        self.box.lset(self.loop, "reviewer.happ_space", "")
+        self.refused("review", "did not open")
 
 
 if __name__ == "__main__":
