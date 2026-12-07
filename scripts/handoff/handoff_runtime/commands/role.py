@@ -326,9 +326,16 @@ def main(args: List[str]) -> int:
     d = worktree.find_loop_dir(change)
     if d is None:
         raise HandoffError("no loop for '%s' in this repository's worktrees" % change)
-    if kvfile.load(d + "/loop.yaml").value("phase") == "design":
+    kv = kvfile.load(d + "/loop.yaml")
+    # A design loop takes only the implement stage's round limit (move-design-review-to-workflow D7).
+    if kv.value("phase") == "design" and (max_round is None or role is not Role.IMPLEMENT):
+        if max_round is not None:
+            raise HandoffError("the review stage of a design loop has no round limit; change the author's limit "
+                               "with: handoff-set %s implement --max-round <n>" % change)
         raise HandoffError("'%s' has a design loop, whose roles cannot be changed; to change the reviewer, run "
                            "handoff-cleanup %s --abandon --yes and start the design loop again" % (change, change))
+    if role is Role.FINISH and kv.value("workflow") and "finish" not in Loop.from_kv(kv).stages:
+        raise HandoffError("the workflow of '%s' has no finish stage" % change)
     if max_round is not None:
         return _set_max_round(d, change, name, max_round)
     try:

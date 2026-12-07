@@ -2,7 +2,8 @@
 built-in ones when that file is missing (design D1-D3).
 
 The file has three levels (workflow, stage, key), read by _tree, which refuses any line it cannot place.
-Only the implement, review and finish shapes the routing supports are accepted.
+Only the implement, review and optional finish shapes the routing supports are accepted. The implement stage may be
+held by the starter (role: starter), which makes the loop a design loop (move-design-review-to-workflow D1, D2).
 """
 from __future__ import annotations
 
@@ -54,6 +55,19 @@ coding-auto-flow:
     role: closer
     blocked: starter
     next: end
+
+design-review-flow:
+  start: implement
+  end: starter
+  implement:
+    role: starter
+    next: review
+    max_round: 3
+  review:
+    role: design_review
+    failure: implement
+    blocked: starter
+    next: end
 """
 BUILTIN_SOURCE = "built-in workflows"
 STAGES = ("implement", "review", "finish")
@@ -72,6 +86,10 @@ _KEYS: Dict[str, Dict[str, object]] = {
 }
 _REQUIRED = {"implement": ("role", "next", "max_round"), "review": ("role", "failure", "next"), "finish": ("role", "next")}
 _SPACE = " \t\n\v\f\r"
+# The reserved implement role: the session running handoff-start holds the stage (a design loop), and the keys a
+# starter workflow must not set, per stage (design D1, D4).
+STARTER = "starter"
+_NOT_WITH_STARTER = {"implement": ("name", "prompt", "blocked"), "review": ("prompt", "max_round")}
 
 
 @dataclass(frozen=True)
@@ -80,6 +98,11 @@ class Workflow:
     start: str
     stages: Dict[str, Stage]
     end: str = ""  # starter or user; "" is user
+
+    @property
+    def design(self) -> bool:
+        """The starter holds the implement stage: the loop is a design loop (design D1)."""
+        return self.stages["implement"].role == STARTER
 
 
 @dataclass(frozen=True)
@@ -196,10 +219,28 @@ def _workflow(source: str, name: str, scalars: Dict[str, str], raw: Dict[str, Di
     start = scalars.get("start", "")
     if start != "implement":
         raise HandoffError("%s: start must be implement, got '%s'" % (where, start))
-    for s in STAGES:
+    for s in ("implement", "review"):
         if s not in raw:
-            raise HandoffError("%s: missing stage '%s' (implement, review, and finish are required)" % (where, s))
-    return Workflow(name, start, {s: _stage(source, name, s, raw[s]) for s in STAGES}, end)
+            raise HandoffError("%s: missing stage '%s' (implement and review are required)" % (where, s))
+    stages = {s: _stage(source, name, s, raw[s]) for s in STAGES if s in raw}
+    if "finish" not in stages and stages["review"].next == "finish":
+        raise HandoffError("%s stage 'review': next is finish, but the workflow has no stage 'finish'" % where)
+    for s in ("review", "finish"):
+        if s in stages and stages[s].role == STARTER:
+            raise HandoffError("%s stage '%s': role '%s' is reserved for the implement stage" % (where, s, STARTER))
+    if stages["implement"].role == STARTER:
+        if "finish" in stages:
+            raise HandoffError("%s stage 'finish': a workflow whose implement role is starter has no finish stage"
+                               % where)
+        if stages["review"].worktree == "new":
+            raise HandoffError("%s stage 'review': worktree must be shared when the implement role is starter (the "
+                               "design reviewer works in the author's checkout)" % where)
+        for s, keys in _NOT_WITH_STARTER.items():
+            for k in keys:
+                if k in raw[s]:
+                    raise HandoffError("%s stage '%s': key '%s' is not supported when the implement role is starter"
+                                       % (where, s, k))
+    return Workflow(name, start, stages, end)
 
 
 def parse(text: str, source: str) -> Workflows:
@@ -208,6 +249,10 @@ def parse(text: str, source: str) -> Workflows:
     flows = {n: _workflow(source, n, scalars, stages) for n, (scalars, stages) in tree.items()}
     if default not in flows:
         raise HandoffError("%s: default '%s' is not a defined workflow (defined: %s)" % (source, default, ", ".join(flows)))
+    if flows[default].design:
+        raise HandoffError("%s: default '%s' is a design review workflow (implement role starter); default must name an "
+                           "implementation workflow, and a design loop is started with --workflow %s"
+                           % (source, default, default))
     return Workflows(source, default, flows)
 
 
@@ -224,11 +269,15 @@ def load(main: str) -> Workflows:
 
 
 def check_roles(wf: Workflow, source: str, roles: KV) -> None:
-    """Every stage's role is a section of roles.yaml."""
+    """Every stage's role is a section of roles.yaml, except the starter."""
     for s, st in wf.stages.items():
+        if st.role == STARTER and s == "implement":
+            continue
         if not roles.section(st.role):
-            raise HandoffError("%s: workflow '%s' stage '%s': role '%s' is not defined in roles.yaml"
-                               % (source, wf.name, s, st.role))
+            hint = (" (copy design_review from .agents/skills/agent-handoff/roles.example.yaml into "
+                    ".agent-handoff/roles.yaml)" if wf.design else "")
+            raise HandoffError("%s: workflow '%s' stage '%s': role '%s' is not defined in roles.yaml%s"
+                               % (source, wf.name, s, st.role, hint))
 
 
 def select(main: str, name: str, roles: Optional[KV]) -> Workflow:
@@ -251,21 +300,33 @@ def _composed(roles: KV, sec: str, stage: str, stage_prompt: str = "") -> Dict[s
     return t
 
 
-def stage_roles(roles: KV, wf: Optional[Workflow], path: str) -> None:
+def stage_roles(roles: KV, wf: Workflow, path: str) -> None:
     """Write path with roles.yaml's top-level settings and one section per stage: the template of the role the stage
     names, with the stage's worktree and name and its composed prompt in it; then design_review, its prompt the
-    built-in design review task. Without a workflow (a design loop) only design_review is written. The finish role's
-    own template is checked for the removed delivery setting first, before a stage name replaces its name, then every
-    role written for a prompt of its own."""
-    stages = wf.stages if wf is not None else {}
-    if wf is not None:
-        legacy_delivery_check(roles, wf.stages["finish"].role, in_roles=True)
+    built-in design review task. A design loop's workflow (wf.design) writes only its reviewer, under its role's name,
+    with the built-in design review task (design D4). The finish role's own template is checked for the removed
+    delivery setting first, before a stage name replaces its name, then every role written for a prompt of its own."""
+    lines = ['%s: "%s"' % (k, roles.value(k)) for k in roles.keys() if roles.value(k)]
+    if wf.design:
+        st = wf.stages["review"]
+        role_prompt_check(roles, st.role)
+        t = _composed(roles, st.role, "design_review")
+        if st.worktree:
+            t["worktree"] = st.worktree
+        if st.name:
+            t["name"] = st.name
+        lines += [st.role + ":"] + ['  %s: "%s"' % kv for kv in t.items()]
+        with open(path, "w", encoding="utf-8", errors="surrogateescape") as f:
+            f.write("\n".join(lines) + "\n")
+        return
+    stages = wf.stages
+    if "finish" in stages:
+        legacy_delivery_check(roles, stages["finish"].role, in_roles=True)
     for st in stages.values():
         role_prompt_check(roles, st.role)
     design = bool(roles.section("design_review"))
     if design:
         role_prompt_check(roles, "design_review")
-    lines = ['%s: "%s"' % (k, roles.value(k)) for k in roles.keys() if roles.value(k)]
     for name, st in stages.items():
         t = _composed(roles, st.role, name, st.prompt)
         if st.worktree:

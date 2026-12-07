@@ -101,7 +101,8 @@ def decide(base: str, record: Record, loop: Loop, facts: Facts) -> Decision:
                             "請 Agent 寫新的交件單。")
         if not limit:
             return Decision(Step.TO_IMPLEMENTER)
-        # A loop started before workflows, or a design loop, has no handoff-set --max-round: the key is edited by hand.
+        # A loop started before workflows (or a design loop started before design-review-flow) has no
+        # handoff-set --max-round: the key is edited by hand.
         resume = ("執行 handoff-set %s implement --max-round <n> 提高上限，迴圈會接著退回實作者；" % change if loop.workflow
                   else "提高 %s 後請實作者修正，" % key)
         return Decision(Step.STOP, "user:round-limit",
@@ -115,8 +116,10 @@ def decide(base: str, record: Record, loop: Loop, facts: Facts) -> Decision:
                             % (change, loop.roles[Role.IMPLEMENT].worktree, change))
         if loop.stages["review"].next == "finish":
             return Decision(Step.OPEN_FINISH)
-        return Decision(Step.STOP, "user:pass-end", "第 %s 輪審查通過（commit %s），迴圈完成。" % (r.round, r.head[:7]),
-                        "要收尾請執行：handoff-finish %s；不收尾時執行：handoff-cleanup %s --yes" % (change, change))
+        # Without a finish stage handoff-finish refuses the loop, so only the cleanup is named.
+        nxt = ("要收尾請執行：handoff-finish %s；不收尾時執行：handoff-cleanup %s --yes" % (change, change)
+               if "finish" in loop.stages else "要清理請執行：handoff-cleanup %s --yes" % change)
+        return Decision(Step.STOP, "user:pass-end", "第 %s 輪審查通過（commit %s），迴圈完成。" % (r.round, r.head[:7]), nxt)
     return Decision(Step.STOP, "user:unknown-record", "無法判讀交件單 %s。" % base, "請 Agent 依 agent-handoff Skill 寫新的交件單。")
 
 

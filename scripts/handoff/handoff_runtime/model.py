@@ -128,7 +128,7 @@ class Loop:
     change: str
     roles: Dict[Role, RoleState]
     templates: Dict[Role, RoleTemplate]
-    stages: Dict[str, Stage] = field(default_factory=dict)  # implement, review, finish: next, failure, max_round
+    stages: Dict[str, Stage] = field(default_factory=dict)  # implement, review, finish when the workflow has it
     workflow: str = ""  # "" for a loop started before workflows (design D5)
     phase: str = "implement"  # design: a design review loop (agent-handoff-design-loop)
     end: str = ""  # workflow_end: starter or user; "" is user
@@ -138,8 +138,9 @@ class Loop:
     def from_kv(cls, kv: KV) -> Loop:
         workflow = kv.value("workflow")
         if workflow:
+            # A workflow without a finish stage records no stage_finish (move-design-review-to-workflow D2).
             stages = {s: Stage(**{k: kv.value("stage_%s.%s" % (s, k)) for k in ("next", "failure", "max_round", "blocked")})
-                      for s in ("implement", "review", "finish")}
+                      for s in ("implement", "review", "finish") if s != "finish" or kv.get("stage_finish.next") is not None}
         else:
             # Before workflows: a missing max_rounds is 3 and finish.trigger auto finishes; a key written empty stays empty.
             max_rounds = kv.get("max_rounds")

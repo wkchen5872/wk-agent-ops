@@ -353,6 +353,9 @@ def main(args: List[str]) -> int:
     if kvfile.load(d + "/loop.yaml").value("phase") == "design":
         raise HandoffError("'%s' has a design loop, which has no finish role; after a pass run handoff-cleanup %s --yes"
                            % (change, change))
+    if "finish" not in model.Loop.from_kv(kvfile.load(d + "/loop.yaml")).stages:
+        raise HandoffError("the workflow of '%s' has no finish stage; after a pass run handoff-cleanup %s --yes"
+                           % (change, change))
     model.legacy_delivery_check(kvfile.load(d + "/loop.yaml"))
     if not checks.preflight_or_refuse("handoff-finish", d + "/loop.yaml", ["finish_template"]):
         return 1

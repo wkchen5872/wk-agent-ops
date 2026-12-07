@@ -336,7 +336,7 @@ A `loop.yaml` that records no workflow SHALL be routed as before: its `max_round
 - **THEN** the user is notified that the round limit was reached
 
 ### Requirement: Routing tells the starter when a stage says so
-When a record makes the loop wait for the user (a stop, or a handoff that could not be delivered), the stage of the record's role has `blocked: starter`, and the loop has a starter, routing SHALL send one message to the starter session through its host. Routing SHALL send it where it sends the user's notice, at most once per record. A handoff delivered to the next role SHALL NOT message the starter. A design loop has no starter.
+When a record makes the loop wait for the user (a stop, or a handoff that could not be delivered), the stage of the record's role has `blocked: starter`, and the loop has a starter, routing SHALL send one message to the starter session through its host. Routing SHALL send it where it sends the user's notice, at most once per record. A handoff delivered to the next role SHALL NOT message the starter. A design loop's starter is its author (`agent-handoff-design-loop`).
 
 #### Scenario: Blocked implementer
 - **WHEN** the implementer writes a `blocked` record, the implement stage has `blocked: starter`, and the loop's starter is terminal `t2f`
@@ -369,6 +369,10 @@ When a record makes the loop wait for the user (a stop, or a handoff that could 
 #### Scenario: Stage says user
 - **WHEN** the record's stage has `blocked: user`
 - **THEN** the starter receives nothing
+
+#### Scenario: Design loop started before it had a workflow
+- **WHEN** a design loop whose `loop.yaml` records no workflow and no starter stops at its round limit
+- **THEN** only the user is notified
 
 ### Requirement: Routing tells the starter when the loop completes
 When routing a record ends in the loop-complete notice (a passing review that goes to `end`, or a finish record that ends the loop), the workflow has `end: starter`, and the loop has a starter, routing SHALL send one message to the starter session, where it sends the user's notice and at most once per record. Stage `blocked` values SHALL NOT affect it.

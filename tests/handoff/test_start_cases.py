@@ -451,6 +451,35 @@ class WorkflowStartCases(unittest.TestCase):
         self.reject(self.start(path, "--workflow", "coding-auto-flow"), "0", "coding-auto-flow")
         self.assertFalse(self.wt(path).is_dir())
 
+    def test_without_finish_stage(self):
+        """a loop from a workflow without finish: no finish template, doctor checks only the recorded roles, the pass
+        notice gives only the cleanup command, and handoff-finish and handoff-set finish refuse it"""
+        path = self.project("wf-two", "w8")
+        self.workflows(path, self.example.split("\ncoding-auto-flow:")[0].split("  finish:\n")[0])
+        out = self.start(path)
+        wt = self.wt(path)
+        self.assertEqual(out.returncode, 0, out.stdout)
+        loop = read(wt / LOOP)
+        self.assertNotIn("finish_template", loop)
+        self.assertNotIn("stage_finish", loop)
+        doctor = self.box.doctor_in(wt, "add-export", stderr=subprocess.STDOUT)
+        self.assertEqual(doctor.returncode, 0, doctor.stdout)
+        self.assertNotIn("finish", doctor.stdout)
+        self.box.wrpt(wt)
+        self.box.commit_in(wt, "impl")
+        self.box.hw(wt, "--role", "implement", "--status", "done", "--head", "HEAD").check_returncode()
+        self.box.route_in(wt)
+        self.box.hw(wt, "--role", "review", "--status", "done", "--verdict", "pass", "--head", "HEAD",
+                    "--report", "r.md").check_returncode()
+        self.box.route_in(wt)
+        notice = json.loads(self.box.last_notice_line())
+        self.assertIn("handoff-cleanup add-export --yes", notice["next"])
+        self.assertNotIn("handoff-finish", notice["next"])
+        for result in (self.box.finish_in(wt, "add-export", stderr=subprocess.STDOUT),
+                       self.box.role_in(wt, "add-export", "finish", "codex:gpt-6.2-sol:high", stderr=subprocess.STDOUT)):
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            self.assertIn("no finish stage", result.stdout)
+
     def test_unsupported_workflow(self):
         """a stage the engine does not support is refused before anything opens"""
         path = self.project("wf-deploy", "w5")
@@ -464,10 +493,11 @@ class WorkflowStartCases(unittest.TestCase):
         self.reject(self.start(path, "--finish", "auto"), "0", "--finish", "--workflow coding-auto-flow")
         self.assertFalse(self.wt(path).is_dir())
 
-    def test_design_refuses_workflow(self):
-        """--design --workflow is refused naming --workflow"""
+    def test_design_option_removed(self):
+        """--design is refused, naming --workflow design-review-flow"""
         path = self.project("wf-design", "w7")
-        self.reject(self.start(path, "--design", "--workflow", "coding-auto-flow"), "0", "--workflow")
+        self.reject(self.start(path, "--design"), "0", "--design", "--workflow design-review-flow")
+        self.assertFalse(self.wt(path).is_dir())
 
     def test_moved_settings_refused(self):
         """roles.yaml still setting max_rounds, a trigger or a role worktree is refused with the new place"""

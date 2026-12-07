@@ -63,9 +63,9 @@ handoff-start [<branch>] --role <role> [--prompt <text>]
 
 - 有 `<branch>` 時在該分支的 worktree 工作。分支名稱照 `agent-start` 解析，可以是任何分支（例如 `fix/typo` 或可唯一對應到 `fix/typo` 的 `typo`），不存在且名稱含 `/` 時會建立。沒有 `<branch>` 時在目前目錄工作。
 - 不需要 OpenSpec change，不寫 `loop.yaml` 或交件單，不登記 starter，Agent 停下時也不派送，因此沒有要清理的東西。
-- `instructions` 與 `--prompt` 都沒有時拒絕；`--prompt` 把下一個參數原樣當成任務文字；缺值、去掉空白後為空，或整個值恰好是 `handoff-start` 自己的選項（如 `--design`、`-h`）時視為缺值並拒絕。以選項開頭的句子（如「--worktree 的行為請檢查」）照常當成任務送出；`instructions` 中的佔位符不會被填入，照原樣送出。
+- `instructions` 與 `--prompt` 都沒有時拒絕；`--prompt` 把下一個參數原樣當成任務文字；缺值、去掉空白後為空，或整個值恰好是 `handoff-start` 自己的選項（如 `--review`、`-h`）時視為缺值並拒絕。以選項開頭的句子（如「--worktree 的行為請檢查」）照常當成任務送出；`instructions` 中的佔位符不會被填入，照原樣送出。
 - 設定 `profile` 的角色會被拒絕（單獨開啟不支援 profile）。Pi 角色會先檢查 provider、model 與 `billing` 是否符合實際憑證，不符或無法檢查時拒絕。所有拒絕都發生在建立 worktree 或 Session 之前。
-- 不能與 `--workflow`、`--design`、`--impl`、`--review`、`--worktree`、`--reviewer-session` 合用；`--prompt` 只能搭配 `--role`。
+- 不能與 `--workflow`、`--impl`、`--review`、`--worktree`、`--reviewer-session` 合用；`--prompt` 只能搭配 `--role`。
 - `--role closer` 不做審查通過、`HEAD` 或乾淨工作區的檢查；要依檢查收尾迴圈，仍用 `handoff-finish`。
 
 > [!TIP]
@@ -81,9 +81,9 @@ handoff-start [<branch>] --role <role> [--prompt <text>]
 | `<role>.provider` | **僅 Pi（必填）**：擁有該模型的 Pi provider，例如 `openai-codex`。 |
 | `<role>.billing` | **僅 Pi（必填）**：計費方式，`subscription`（OAuth 登入）或 `api`（API key）。 |
 | `<role>.instructions` | 角色的固定職責，一行文字。迴圈中接在階段任務之後，`--role` 時接在 `--prompt` 之前。 |
-| `design_review` | 設計審查迴圈（`handoff-start <id> --design`）的審查者範本，欄位與其他角色相同；`worktree` 只能是 `shared`（審查者在作者的 checkout 工作）。任務是內建的 `change-design-review` 呼叫（依工具換成對應語法），不能替換；有 `instructions` 時接在任務之後。範例使用 Codex。**既有的 `roles.yaml` 不會被覆寫**，請從 `roles.example.yaml` 手動複製這一段。 |
+| `design_review` | 設計審查迴圈（`handoff-start <id> --workflow design-review-flow`）的審查者範本，欄位與其他角色相同；`worktree` 只能是 `shared`（審查者在作者的 checkout 工作）。任務是內建的 `change-design-review` 呼叫（依工具換成對應語法），不能替換；有 `instructions` 時接在任務之後。範例使用 Codex。**既有的 `roles.yaml` 不會被覆寫**，請從 `roles.example.yaml` 手動複製這一段。 |
 
-設計迴圈的 `loop.yaml` 另有兩種紀錄：頂層 `phase: design`（沒有這個鍵的舊 `loop.yaml` 視為實作迴圈），以及角色區段的 `adopted: true`，代表該 Session 不是迴圈開的（作者，或以 `--reviewer-session` 接手的審查者），清理時不會關閉。設計迴圈的 `implement_template` 只記錄作者的 `host` 與 `harness`，`review_template` 從 `design_review` 複製，沒有 `finish` 區段。
+設計迴圈的 `loop.yaml` 另有兩種紀錄：頂層 `phase: design`（沒有這個鍵的舊 `loop.yaml` 視為實作迴圈），以及角色區段的 `adopted: true`，代表該 Session 不是迴圈開的（作者，或以 `--reviewer-session` 接手的審查者），清理時不會關閉。設計迴圈的 `implement_template` 只記錄作者的 `host` 與 `harness`，作者也記為 `starter`；`review_template` 從審查階段指定的角色複製；另記 `workflow`、`stage_implement`、`stage_review` 與 `workflow_end`，沒有 `max_rounds` 與 `finish` 區段。
 
 ### Prompt 佔位符與工具呼叫語法
 
@@ -106,7 +106,7 @@ handoff-start [<branch>] --role <role> [--prompt <text>]
 | `coding-review-flow`（預設） | 實作 → 審查；`changes-required` 退回實作；`pass` 時迴圈完成，通知你，附上 `handoff-finish` 與 `handoff-cleanup` 指令。 |
 | `coding-auto-flow` | 同上，但 `pass` 時由 hook 自動開啟收尾 Session，收尾 `finish/done` 時迴圈完成。 |
 
-`handoff-start <branch> --workflow <名稱>` 選擇 workflow，省略時用檔案的 `default`。要修改時，把 `.agents/skills/agent-handoff/workflows.example.yaml`（內容就是內建 workflow）複製成主 worktree 的 `.agent-handoff/workflows.yaml` 再修改；它不進 Git，**有檔案時整份取代內建 workflow**，不合併。
+`handoff-start <branch> --workflow <名稱>` 選擇 workflow，省略時用檔案的 `default`。`default` 不能指向設計審查 workflow（`implement.role: starter`），否則讀檔時拒絕；設計審查一律以 `--workflow` 指定。要修改時，把 `.agents/skills/agent-handoff/workflows.example.yaml`（內容就是內建 workflow）複製成主 worktree 的 `.agent-handoff/workflows.yaml` 再修改；它不進 Git，**有檔案時整份取代內建 workflow**，不合併。
 
 ```yaml
 default: coding-review-flow
@@ -130,7 +130,7 @@ coding-review-flow:
     next: end
 ```
 
-每個 workflow 的 `start` 必須是 `implement`，可另設 `end`；階段必須剛好是 `implement`、`review`、`finish`，各階段只接受下列 key：
+每個 workflow 的 `start` 必須是 `implement`，可另設 `end`；階段必須有 `implement`、`review`，`finish` 可省略。沒有 `finish` 時 `review.next` 必須是 `end`，`handoff-finish` 與 `handoff-set <branch> finish` 會拒絕該迴圈。各階段只接受下列 key：
 
 | 階段 | 接受的 key |
 |---|---|
@@ -138,7 +138,7 @@ coding-review-flow:
 | `review` | `role`、`name`、`worktree`、`failure: implement`、`next: finish` 或 `end`、`max_round`（選填）、`blocked`、`prompt` |
 | `finish` | `role`、`name`、`worktree`、`next: end`、`blocked`、`prompt` |
 
-- **`role`**：開啟這個階段的 `roles.yaml` 區段。
+- **`role`**：開啟這個階段的 `roles.yaml` 區段。實作階段可寫保留值 `starter`：由執行 `handoff-start` 的 Session 擔任作者，迴圈成為設計審查迴圈（見 [README 第 6 節](README.md#6-handoff-start-branch---workflow-design-review-flow--設計審查迴圈)），不需要 `roles.yaml` 有 `starter` 區段。這種 workflow 不能有 `finish` 階段，審查階段不能設 `worktree: new`、`prompt`、`max_round`（任務固定為內建的 `change-design-review`），實作階段不能設 `name`、`prompt`、`blocked`；`starter` 寫在其他階段會被拒絕。
 - **`name`**：覆寫該角色的 Session 名稱。
 - **`prompt`**：這個階段每一輪交給角色的任務，後面接角色的 `instructions`。未設時用內建任務：實作呼叫 `openspec-apply-change`、審查呼叫 `change-impl-review`、收尾呼叫 `openspec-commit`，並告知輪次、要讀的報告與結束時用 `{handoff_write}` 寫交件單。
 - **`worktree`**：`shared`（預設，與實作者共用）或 `new`（另開 `<worktree>-review` 或 `<worktree>-finish`）。
@@ -146,7 +146,7 @@ coding-review-flow:
 - **`blocked`**（階段）與 **`end`**（workflow）：`starter` 或 `user`，未設時為 `user`。這個階段的交件單讓迴圈停下等你（blocked、輪數上限、交接未送達、HEAD 或工作區不符、Pi 不符）時看 `blocked`；迴圈完成（審查通過到 `end`、收尾 `finish/done`）時看 `end`。值為 `starter` 時，除了照舊通知你，也傳一則報告給執行 `handoff-start` 的 Session（starter），見 [starter 報告](README.md#starter-報告)。內建 workflow 全部設為 `starter`；不想收到時，在專案 `workflows.yaml` 改成 `user`。
 - 不支援的寫法（未知階段或 key、不允許的值、缺少冒號、同一個 key 寫兩次、縮排不在該層、`role` 不在 `roles.yaml`）會在開啟任何 Session 前被拒絕，訊息寫明 workflow、階段與 key；`handoff-doctor` 給出相同訊息。
 - 迴圈啟動時把 workflow 名稱與各階段設定寫進 `loop.yaml`，之後修改 `workflows.yaml` 只影響新啟動的迴圈。
-- 設計審查迴圈（`--design`）不使用 workflow，輪數上限固定為 3。
+- 設計審查迴圈用 `--workflow design-review-flow`（或任何實作角色為 `starter` 的 workflow）啟動，輪數上限是實作階段的 `max_round`。專案 `workflows.yaml` 會取代內建 workflow，需要設計迴圈時從 `workflows.example.yaml` 複製 `design-review-flow`。
 
 ---
 

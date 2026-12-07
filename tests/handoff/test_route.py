@@ -95,6 +95,9 @@ CASES = [
      decide(rec(role="review", status="done", verdict="pass", round="2")),
      stop("user:pass-end", "第 2 輪審查通過（commit 0123456），迴圈完成。",
           "要收尾請執行：handoff-finish add-export；不收尾時執行：handoff-cleanup add-export --yes")),
+    ("pass in a workflow without a finish stage gives only the cleanup command",
+     decide(rec(role="review", status="done", verdict="pass", round="2"), loop=LOOP.replace("stage_finish:\n  next: end\n", "")),
+     stop("user:pass-end", "第 2 輪審查通過（commit 0123456），迴圈完成。", "要清理請執行：handoff-cleanup add-export --yes")),
     ("pass in an auto flow opens the finish session",
      decide(rec(role="review", status="done", verdict="pass"), loop=AUTO), Decision(Step.OPEN_FINISH)),
     # Loops started before workflows keep their settings (design D5).
