@@ -205,6 +205,14 @@ RETIRED_WRITER_PATHS=(
   .claude/skills/agent-handoff/scripts/handoff-write .claude/skills/agent-handoff/scripts/kv.sh
   .agents/skills/agent-handoff/scripts/handoff-write .agents/skills/agent-handoff/scripts/kv.sh
 )
+# Every path above. A kept symlink may still need one of them, so all are checked before any is removed:
+# add a new list here as well.
+ALL_RETIRED_PATHS=(
+  "${LEGACY_AGENT_PATHS[@]}" "${LEGACY_RULE_PATHS[@]}" "$LEGACY_ID_SCRIPT"
+  "${LEGACY_ENTROPY_PATHS[@]}" "$LEGACY_ENTROPY_STATE" "${LEGACY_MUTATION_PATHS[@]}"
+  "${RETIRED_SKILL_PATHS[@]}" "${RETIRED_AGENT_PATHS[@]}" "${RETIRED_GUIDANCE_PATHS[@]}"
+  "${RETIRED_CASE_PATHS[@]}" "${RETIRED_SCOPED_PATHS[@]}" "${RETIRED_WRITER_PATHS[@]}"
+)
 
 legacy_referenced_paths=()
 legacy_referencing_links=()
@@ -306,10 +314,7 @@ refresh_legacy_link_paths() {
   local rel link
   legacy_referenced_paths=()
   legacy_referencing_links=()
-  for rel in "${LEGACY_AGENT_PATHS[@]}" "${LEGACY_RULE_PATHS[@]}" "$LEGACY_ID_SCRIPT" \
-    "${LEGACY_ENTROPY_PATHS[@]}" "$LEGACY_ENTROPY_STATE" "${LEGACY_MUTATION_PATHS[@]}" \
-    "${RETIRED_SKILL_PATHS[@]}" "${RETIRED_AGENT_PATHS[@]}" "${RETIRED_GUIDANCE_PATHS[@]}" \
-    "${RETIRED_CASE_PATHS[@]}" "${RETIRED_SCOPED_PATHS[@]}" "${RETIRED_WRITER_PATHS[@]}"; do
+  for rel in "${ALL_RETIRED_PATHS[@]}"; do
     link="$(rr_link "$rel")"
     [[ -n "$link" && -e "$TARGET/$link" ]] || continue
     if [[ ! -e "$TARGET/$rel" ]]; then rel="$link"; fi
