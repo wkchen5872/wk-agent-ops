@@ -249,6 +249,10 @@ def parse(text: str, source: str) -> Workflows:
     flows = {n: _workflow(source, n, scalars, stages) for n, (scalars, stages) in tree.items()}
     if default not in flows:
         raise HandoffError("%s: default '%s' is not a defined workflow (defined: %s)" % (source, default, ", ".join(flows)))
+    if flows[default].design:
+        raise HandoffError("%s: default '%s' is a design review workflow (implement role starter); default must name an "
+                           "implementation workflow, and a design loop is started with --workflow %s"
+                           % (source, default, default))
     return Workflows(source, default, flows)
 
 

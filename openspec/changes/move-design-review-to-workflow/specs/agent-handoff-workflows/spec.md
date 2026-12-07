@@ -101,3 +101,10 @@ The built-in workflows and the installed `workflows.example.yaml` SHALL include 
 #### Scenario: Project file without the design workflow
 - **WHEN** the project `workflows.yaml` defines only `coding-review-flow` and `handoff-start add-export --workflow design-review-flow` runs
 - **THEN** it exits non-zero, lists the defined workflows, and opens nothing
+
+### Requirement: The default workflow is not a starter workflow
+A workflows file whose `default` names a workflow with `implement.role: starter` SHALL be refused when it is read, by `handoff-start` and `handoff-doctor` alike, naming the workflow and `--workflow`, so that `handoff-start` without `--workflow` always starts an implementation loop.
+
+#### Scenario: Default names a starter workflow
+- **WHEN** a project `workflows.yaml` sets `default: design-review-flow` and that workflow sets `implement.role: starter`
+- **THEN** `handoff-start add-export` exits non-zero naming `design-review-flow` and `--workflow`, opens nothing, and `handoff-doctor` prints the same message as a failure

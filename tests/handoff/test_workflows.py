@@ -248,7 +248,18 @@ class ValidateTest(Files):
 
 
 NO_FINISH = FLOW.split("  finish:\n")[0]
-STARTER = """default: design
+STARTER = """default: plain
+
+plain:
+  start: implement
+  implement:
+    role: engineer
+    next: review
+    max_round: 3
+  review:
+    role: reviewer
+    failure: implement
+    next: end
 
 design:
   start: implement
@@ -280,7 +291,7 @@ class ShapeTest(Files):
     def test_starter_without_role_section(self):
         """implement.role starter is accepted with no starter section in roles.yaml"""
         self.write(STARTER)
-        wf = workflows.select(self.main, "", ROLES)
+        wf = workflows.select(self.main, "design", ROLES)
         self.assertEqual((wf.stages["implement"].role, wf.stages["implement"].max_round), ("starter", "5"))
 
     def test_starter_refusals(self):
@@ -312,7 +323,12 @@ class ShapeTest(Files):
     def test_starter_review_worktree_shared(self):
         """review.worktree shared is accepted in a starter workflow"""
         self.write(STARTER.replace("    role: review\n", "    role: review\n    worktree: shared\n"))
-        self.assertEqual(workflows.select(self.main, "", ROLES).stages["review"].worktree, "shared")
+        self.assertEqual(workflows.select(self.main, "design", ROLES).stages["review"].worktree, "shared")
+
+    def test_starter_default_refused(self):
+        """default naming a starter workflow is refused when the file is read, naming the workflow and --workflow
+        (design D9)"""
+        self.refused(STARTER.replace("default: plain", "default: design"), "default", "'design'", "--workflow")
 
 
 class ComposeTest(Files):

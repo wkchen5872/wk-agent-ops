@@ -25,3 +25,9 @@
 ## 5. Verification
 
 - [x] 5.1 `openspec validate move-design-review-to-workflow --strict` and `bash tests/run_all.sh`.
+
+## 6. Default workflow (codex-move-design-review-to-workflow-r01/F-03, design D9)
+
+- [x] 6.1 Tests first: a workflows file whose `default` names a starter workflow is refused when read, naming the workflow and `--workflow`; `handoff-doctor` prints the same message as a failure; starter-workflow fixtures get an implementation workflow as `default`. Record the Red run under `.agent-handoff/move-design-review-to-workflow/evidence/`.
+- [x] 6.2 `workflows.parse` refuses the starter default.
+- [x] 6.3 `python3 -I -B tests/handoff/test_all.py` and `openspec validate move-design-review-to-workflow --strict`.

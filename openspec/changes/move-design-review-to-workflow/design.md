@@ -59,13 +59,16 @@ Design start records the author under `starter` and `starter_template` as the im
 
 A project file replaces the built-in workflows entirely; this is not changed. Where a project file lacks it, `--workflow design-review-flow` fails as any unknown workflow does, listing the defined ones. The example file carries the workflow to copy.
 
+### D9: `default` cannot name a starter workflow
+
+A workflows file whose `default` names a workflow with `implement.role: starter` is refused when it is read, naming the workflow and saying a design loop is started with `--workflow`. `handoff-doctor` reads the file the same way, so it reports the same message. This keeps D6's pass notice true: `handoff-start <change-id> --worktree here` without `--workflow` always selects an implementation workflow. The user chose this over a Risk entry or a notice naming the workflow (codex-move-design-review-to-workflow-r01/F-03).
+
 ## Risks / Trade-offs
 
 - A design loop started before the upgrade has no `workflow` in `loop.yaml` → it keeps the old reading (`max_rounds`, no `handoff-set --max-round`); nothing migrates it. Finish or abandon such loops, or leave them: they still route.
 - A user with a project `workflows.yaml` runs the new command and gets "unknown workflow" → the message lists the defined workflows; the documentation and the example say what to copy.
 - The author is working when the pass message arrives → hosts already queue a message to a working agent; a session at a dialog does not get it, and the user's notice is unaffected.
 - A starter workflow is always a design review: its review task cannot be changed. Another task with the starter as author needs a later change.
-- A project `workflows.yaml` whose `default` is a starter workflow → the pass notice's `handoff-start <change-id> --worktree here` selects that design workflow again and is refused, so the user adds `--workflow <an implementation workflow>` by hand. This rare setup gets no rule of its own, and the notice text is unchanged (codex-move-design-review-to-workflow-r01/F-03).
 
 ## Migration Plan
 

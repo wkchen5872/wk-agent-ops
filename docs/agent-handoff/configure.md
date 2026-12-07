@@ -106,7 +106,7 @@ handoff-start [<branch>] --role <role> [--prompt <text>]
 | `coding-review-flow`（預設） | 實作 → 審查；`changes-required` 退回實作；`pass` 時迴圈完成，通知你，附上 `handoff-finish` 與 `handoff-cleanup` 指令。 |
 | `coding-auto-flow` | 同上，但 `pass` 時由 hook 自動開啟收尾 Session，收尾 `finish/done` 時迴圈完成。 |
 
-`handoff-start <branch> --workflow <名稱>` 選擇 workflow，省略時用檔案的 `default`。要修改時，把 `.agents/skills/agent-handoff/workflows.example.yaml`（內容就是內建 workflow）複製成主 worktree 的 `.agent-handoff/workflows.yaml` 再修改；它不進 Git，**有檔案時整份取代內建 workflow**，不合併。
+`handoff-start <branch> --workflow <名稱>` 選擇 workflow，省略時用檔案的 `default`。`default` 不能指向設計審查 workflow（`implement.role: starter`），否則讀檔時拒絕；設計審查一律以 `--workflow` 指定。要修改時，把 `.agents/skills/agent-handoff/workflows.example.yaml`（內容就是內建 workflow）複製成主 worktree 的 `.agent-handoff/workflows.yaml` 再修改；它不進 Git，**有檔案時整份取代內建 workflow**，不合併。
 
 ```yaml
 default: coding-review-flow

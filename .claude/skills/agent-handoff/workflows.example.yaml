@@ -3,6 +3,7 @@
 # (it is ignored by Git): the copy replaces the built-in workflows entirely. The installer never creates it.
 #
 # handoff-start <branch> --workflow <name> picks a workflow; without --workflow, default is used.
+# default must not name a design review workflow (implement role starter); start one with --workflow.
 # A loop keeps the stage settings it started with; edits apply to loops started afterwards.
 #
 # Each workflow sets start (implement), end (optional), the stages implement and review, and optionally finish

@@ -739,7 +739,18 @@ class DesignCases(unittest.TestCase):
         self.assertEqual((result.returncode, loop.value("phase"), loop.value("change")), (0, "design", CHANGE), result.stdout)
 
 
-FLOW = """default: arch-flow
+FLOW = """default: plain
+
+plain:
+  start: implement
+  implement:
+    role: engineer
+    next: review
+    max_round: 3
+  review:
+    role: reviewer
+    failure: implement
+    next: end
 
 arch-flow:
   start: implement
