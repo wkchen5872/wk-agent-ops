@@ -7,7 +7,8 @@ from typing import Mapping, Optional
 from .. import AgentError
 from . import herdr, herdr_app, xirp
 
-HOSTS = ("herdr-app", "herdr", "xirp")
+MODULES = {"herdr-app": herdr_app, "herdr": herdr, "xirp": xirp}
+HOSTS = tuple(MODULES)
 
 
 def detect(environ: Mapping[str, str]) -> Optional[str]:
@@ -29,5 +30,3 @@ def choose(forced: Optional[str], terminal: bool, environ: Mapping[str, str]) ->
         return forced
     return None if terminal else detect(environ)
 
-
-MODULES = {"herdr-app": herdr_app, "herdr": herdr, "xirp": xirp}

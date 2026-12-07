@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import os
 import shlex
 import sys
@@ -48,7 +49,7 @@ def _in_place(name: str) -> Tuple[str, str]:
 
 
 def _worktree(name: Optional[str], value: str) -> Tuple[str, str]:
-    """Create or reuse the worktree: (directory, branch, "" without one)."""
+    """Create or reuse the worktree: (directory, branch); branch is "" without one."""
     top, main = git.toplevel(), git.main_worktree()
     if top is None or main is None:
         raise AgentError("not inside a Git repository")
@@ -74,7 +75,8 @@ def main(args: List[str]) -> int:
     a = _parser().parse_args(args)
     try:
         s = settings.choose(a.agent, a.model, a.effort)
-        host = hosts.choose(a.host, sys.stdin.isatty() and sys.stdout.isatty(), os.environ)
+        terminal = sys.stdin.isatty() and sys.stdout.isatty()
+        host = hosts.choose(a.host, terminal, os.environ)
         project = ""
         if host == "xirp":
             # Xirp's limits come before any Git write.
@@ -98,8 +100,8 @@ def main(args: List[str]) -> int:
         elif host:
             hosts.MODULES[host].open(a.agent, launch, cwd, name, a.prompt)
         else:
-            argv = AGENTS[a.agent].argv(Launch(**{**launch.__dict__, "prompt": a.prompt}))
-            if not (sys.stdin.isatty() and sys.stdout.isatty()):
+            argv = AGENTS[a.agent].argv(dataclasses.replace(launch, prompt=a.prompt))
+            if not terminal:
                 print("No terminal and no session host; run it yourself:\n  cd %s && %s"
                       % (shlex.quote(cwd), shlex.join(argv)))
                 return 1

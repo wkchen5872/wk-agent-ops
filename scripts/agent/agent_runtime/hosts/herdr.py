@@ -1,6 +1,7 @@
 """herdr: a new tab in the directory, the agent started in its pane, then the prompt sent."""
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import re
@@ -30,7 +31,7 @@ def open(agent: str, launch: Launch, cwd: str, name: str, prompt: str) -> None:
     # herdr starts the program itself (--kind), so only the arguments after it. Agent names must match
     # [a-z][a-z0-9_-]{0,31}; they are labels only.
     label = re.sub(r"[^a-z0-9_-]+", "-", name.lower()).strip("-")[:32] or agent
-    args = AGENTS[agent].argv(Launch(**{**launch.__dict__, "prompt": ""}))[1:]
+    args = AGENTS[agent].argv(dataclasses.replace(launch, prompt=""))[1:]
     waited = 0
     while True:
         r = _call("agent", "start", label, "--kind", agent, "--pane", pane, "--", *args)
