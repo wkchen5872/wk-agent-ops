@@ -4,13 +4,12 @@ from __future__ import annotations
 
 import datetime
 import os
-import re
 import tempfile
 from typing import List
 
 from agent_runtime import git, proc
 
-from .. import HandoffError
+from .. import HandoffError, is_id
 from ..harness import agent_block
 from ..worktree import RECORD, loop_dirs
 
@@ -26,7 +25,7 @@ OPTIONS = ("change", "role", "status", "head", "verdict", "report", "note")
 def write(cwd: str, change: str, role: str, status: str, head: str, verdict: str = "", report: str = "",
           note: str = "") -> str:
     """Validate, write the record in the worktree holding cwd, and return its path."""
-    if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", change):
+    if not is_id(change):
         raise HandoffError("change must be a kebab-case id, got '%s'" % change)
     if role not in ("implement", "review", "finish"):
         raise HandoffError("role must be implement, review or finish")

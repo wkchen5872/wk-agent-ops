@@ -4,14 +4,13 @@ from __future__ import annotations
 import errno
 import glob
 import os
-import re
 import shutil
 import sys
 from typing import List
 
 from agent_runtime import git
 
-from .. import HandoffError, change_from_arg, harness, kvfile, os_error_text, route, worktree
+from .. import HandoffError, change_from_arg, harness, is_id, kvfile, os_error_text, route, worktree
 from ..hosts import HOSTS, herdr, herdr_app
 from ..model import Loop, Record, Role, RoleTemplate
 
@@ -109,7 +108,7 @@ def main(args: List[str]) -> int:
         else:
             change = a
     change = change_from_arg(change)
-    if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", change):
+    if not is_id(change):
         raise HandoffError("usage: handoff-cleanup <branch> [--abandon] [--yes]")
 
     d = worktree.find_loop_dir(change)

@@ -10,13 +10,12 @@ import contextlib
 import glob
 import io
 import os
-import re
 import sys
 from typing import Callable, List, Optional, Tuple
 
 from agent_runtime import git, proc
 
-from .. import HandoffError, change_from_arg, checks, cp, harness, kvfile, launch, model, os_error_text, worktree
+from .. import HandoffError, change_from_arg, checks, cp, harness, is_id, kvfile, launch, model, os_error_text, worktree
 from ..hosts.delivery import Status, guard
 from ..model import Loop, Role
 from ..prompts import handoff_write
@@ -345,7 +344,7 @@ def main(args: List[str]) -> int:
         _err(USAGE)
         return 1
     change = change_from_arg(first)
-    if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", change):
+    if not is_id(change):
         raise HandoffError("change must be a kebab-case id")
     d = worktree.find_loop_dir(change)
     if d is None:

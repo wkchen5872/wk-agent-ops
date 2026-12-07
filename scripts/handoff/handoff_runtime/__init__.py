@@ -1,5 +1,6 @@
 """The agent handoff runtime. Entry points reach it through the handoff-shim (cli.main)."""
 import os
+import re
 import shutil
 
 
@@ -24,6 +25,11 @@ def change_from_arg(arg: str) -> str:
     if "/" in change:
         raise HandoffError("takes feature/<change-id> or a change id, got '%s'" % arg)
     return change
+
+
+def is_id(s: str) -> bool:
+    """s is a kebab-case id (a change id or a task loop's name): lowercase letters and digits joined by single hyphens."""
+    return re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", s) is not None
 
 
 def os_error_text(tool: str, e: OSError) -> str:

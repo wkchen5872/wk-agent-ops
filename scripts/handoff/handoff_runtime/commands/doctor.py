@@ -2,14 +2,13 @@
 from __future__ import annotations
 
 import os
-import re
 import sys
 import tempfile
 from typing import List
 
 from agent_runtime import git
 
-from .. import HandoffError, change_from_arg, checks, kvfile, workflows, worktree
+from .. import HandoffError, change_from_arg, checks, is_id, kvfile, workflows, worktree
 from ..model import Loop, check_line, legacy_delivery_check, moved_settings_check
 
 HELP = """Check that this machine can run an agent handoff loop, before any session opens.
@@ -76,7 +75,7 @@ def main(args: List[str]) -> int:
             raise HandoffError("not inside a Git repository")
         return _check_repo(main_wt)
     change = change_from_arg(args[0])
-    if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", change):
+    if not is_id(change):
         raise HandoffError("change must be a kebab-case id")
     d = worktree.find_loop_dir(change)
     if d is None:

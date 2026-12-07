@@ -17,7 +17,7 @@ from typing import List, Optional, Tuple
 
 from agent_runtime import git
 
-from .. import HandoffError, change_from_arg, checks, cp, harness, kvfile, launch, os_error_text, route, worktree
+from .. import HandoffError, change_from_arg, checks, cp, harness, is_id, kvfile, launch, os_error_text, route, worktree
 from ..hosts import HOSTS
 from ..hosts.delivery import Status
 from ..model import Loop, Record, Role, RoleTemplate, legacy_delivery_check
@@ -305,7 +305,7 @@ def main(args: List[str]) -> int:
     if len(positional) not in (2, 3):
         raise HandoffError(USAGE)
     change, name, override = change_from_arg(positional[0]), positional[1], positional[2] if len(positional) == 3 else ""
-    if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", change):
+    if not is_id(change):
         raise HandoffError("change must be a kebab-case id")
     if name not in ("implement", "review", "finish"):
         raise HandoffError("stage must be implement, review or finish, got '%s'" % name)

@@ -7,7 +7,6 @@ The handoff-doctor checks run first for all three stages; any failure opens noth
 from __future__ import annotations
 
 import os
-import re
 import shutil
 import sys
 import tempfile
@@ -16,7 +15,7 @@ from typing import List, Optional
 from agent_runtime import AgentError, git, proc
 from agent_runtime import start as agent_start
 
-from .. import HandoffError, change_from_arg, checks, kvfile, launch, workflows, worktree
+from .. import HandoffError, change_from_arg, checks, is_id, kvfile, launch, workflows, worktree
 from ..harness import HARNESSES, OVERRIDE_FORMAT, Harness, parse_override, shared_worktree_error
 from ..hosts import HOSTS, current, herdr
 from ..hosts.delivery import Status
@@ -417,7 +416,7 @@ def main(args: List[str]) -> int:
             raise HandoffError("--name cannot be combined with a branch: a task loop works on the current checkout")
         if "--worktree" in given:
             raise HandoffError("--name cannot be combined with --worktree: a task loop works in the current checkout")
-        if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", name):
+        if not is_id(name):
             raise HandoffError("the loop name must be kebab-case, got '%s'" % name)
         if name == "archive":
             raise HandoffError("the loop name archive is reserved: .agent-handoff/archive/ holds the cleaned-up loops")
@@ -426,7 +425,7 @@ def main(args: List[str]) -> int:
         sys.stderr.write(HELP)
         return 1
     change = change_from_arg(change)
-    if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", change):
+    if not is_id(change):
         raise HandoffError("change must be a kebab-case id")
     if mode not in ("new", "here"):
         raise HandoffError("--worktree must be new or here")
