@@ -280,13 +280,19 @@ def check_roles(wf: Workflow, source: str, roles: KV) -> None:
                                % (source, wf.name, s, st.role, hint))
 
 
-def select(main: str, name: str, roles: Optional[KV]) -> Workflow:
-    """The named workflow, or the default one; its roles are checked against roles.yaml when given."""
+def select(main: str, name: str, roles: Optional[KV], task: bool = False) -> Workflow:
+    """The named workflow, or the default one; its roles are checked against roles.yaml when given. For a task loop
+    (task) the workflow is checked to suit one and its finish stage dropped first, so only the roles it uses count."""
     wfs = load(main)
     n = name or wfs.default
     wf = wfs.flows.get(n)
     if wf is None:
         raise HandoffError("unknown workflow '%s'; %s defines: %s" % (n, wfs.source, ", ".join(wfs.flows)))
+    if task:
+        why = task_error(wf)
+        if why:
+            raise HandoffError(why)
+        wf = for_task(wf)
     if roles is not None:
         check_roles(wf, wfs.source, roles)
     return wf

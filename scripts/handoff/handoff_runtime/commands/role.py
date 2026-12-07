@@ -413,7 +413,8 @@ def _change(d: str, change: str, role: Role, override: str, new_worktree: bool, 
     # session, so running the same command again finishes the job.
     clear: List[str] = []
     if old:
-        clear = ["session", "native_session", "herdr_tab", "pending_prompt", "pi_settings"]
+        # The new session is the loop's own, also when the old one was reused (codex-handoff-task-loop-impl-r01/F-02).
+        clear = ["session", "native_session", "herdr_tab", "pending_prompt", "pi_settings", "adopted"]
         if role is Role.FINISH:
             clear.append("retried_for")
         # A reviewer moving out of the implementer's worktree gets <root>-review from the route.

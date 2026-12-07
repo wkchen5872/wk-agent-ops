@@ -147,7 +147,7 @@ coding-review-flow:
 - **`blocked`**（階段）與 **`end`**（workflow）：`starter` 或 `user`，未設時為 `user`。這個階段的交件單讓迴圈停下等你（blocked、輪數上限、交接未送達、HEAD 或工作區不符、Pi 不符）時看 `blocked`；迴圈完成（審查通過到 `end`、收尾 `finish/done`）時看 `end`。值為 `starter` 時，除了照舊通知你，也傳一則報告給執行 `handoff-start` 的 Session（starter），見 [starter 報告](README.md#starter-報告)。內建 workflow 全部設為 `starter`；不想收到時，在專案 `workflows.yaml` 改成 `user`。
 - 不支援的寫法（未知階段或 key、不允許的值、缺少冒號、同一個 key 寫兩次、縮排不在該層、`role` 不在 `roles.yaml`）會在開啟任何 Session 前被拒絕，訊息寫明 workflow、階段與 key；`handoff-doctor` 給出相同訊息。
 - 迴圈啟動時把 workflow 名稱與各階段設定寫進 `loop.yaml`，之後修改 `workflows.yaml` 只影響新啟動的迴圈。
-- 任務迴圈（`handoff-start --name`）只接受審查階段 `next: end`、沒有 `worktree: new`，且實作角色不是 `starter` 的 workflow；內建只有 `coding-review-flow`。workflow 有 `finish` 階段時不使用，`loop.yaml` 只記錄實作與審查。
+- 任務迴圈（`handoff-start --name`）只接受審查階段 `next: end`、沒有 `worktree: new`，且實作角色不是 `starter` 的 workflow；內建只有 `coding-review-flow`。workflow 有 `finish` 階段時不使用，`loop.yaml` 只記錄實作與審查，`roles.yaml` 也不需要收尾角色。
 - 設計審查迴圈用 `--workflow design-review-flow`（或任何實作角色為 `starter` 的 workflow）啟動，輪數上限是實作階段的 `max_round`。專案 `workflows.yaml` 會取代內建 workflow，需要設計迴圈時從 `workflows.example.yaml` 複製 `design-review-flow`。
 
 ---

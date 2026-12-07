@@ -138,6 +138,30 @@ class StartTask(Base):
                 path = self.project("task-refuse-" + key)
                 self.reject(self.tstart(path, *args), path, *phrases)
 
+    def test_archive_name_refused(self):
+        """the name archive is the archive directory's (codex-handoff-task-loop-impl-r01/F-01)"""
+        path = self.project("task-refuse-archive")
+        out = self.tstart(path, "--name", "archive", "--prompt", "tidy")
+        self.assertNotEqual(out.returncode, 0, out.stdout)
+        self.assertEqual(self.box.created(), "0", out.stdout)
+        self.assertIn("archive", out.stdout)
+        self.assertFalse((path / ".agent-handoff/archive/loop.yaml").exists())
+
+    def test_no_closer_needed(self):
+        """the finish role is not needed by a task loop (codex-handoff-task-loop-impl-r01/F-05)"""
+        path = self.project("task-no-closer")
+        roles = path / ".agent-handoff/roles.yaml"
+        text = read(roles)
+        start = text.index("\ncloser:\n")
+        stop = text.find("\n\n", start + 1)
+        roles.write_text(text[:start] + (text[stop:] if stop != -1 else "\n"), encoding="utf-8")
+        self.assertNotIn("closer:", read(roles))
+        out = self.task(path)
+        self.assertEqual(out.returncode, 0, out.stdout)
+        out = self.tstart(path, "add-export")
+        self.assertNotEqual(out.returncode, 0, out.stdout)
+        self.assertIn("closer", out.stdout)
+
     def test_review_worktree_new_refused(self):
         """a workflow whose review sets worktree: new is refused"""
         path = self.project("task-refuse-new")
@@ -364,6 +388,34 @@ class Cleanup(Base):
         self.assertEqual(out.returncode, 0, out.stdout)
         self.assertEqual(self.box.deleted().splitlines(), ["sess-1"])
 
+    def test_replaced_reused_reviewer_closed(self):
+        """a reviewer that replaced the reused one is the loop's own (codex-handoff-task-loop-impl-r01/F-02)"""
+        p = self.project("task-clean-reuse-replaced")
+        self.assertEqual(self.task(p, "--reviewer-session", "rev-9").returncode, 0)
+        self.box.commit_in(p, "work")
+        self.hw(p, *IMPLEMENT)
+        self.box.route_in(p)
+        out = self.box.role_in(p, NAME, "review", "codex:gpt-6.2-sol:high", "--replace", stderr=subprocess.STDOUT)
+        self.assertEqual(out.returncode, 0, out.stdout)
+        self.assertEqual(self.loop(p).value("reviewer.session"), "sess-2", out.stdout)
+        self.report(p, 1, "pass")
+        out = self.clean(p, "--yes")
+        self.assertEqual(out.returncode, 0, out.stdout)
+        self.assertEqual(sorted(self.box.deleted().splitlines()), ["rev-9", "sess-1", "sess-2"])
+
+    def test_session_not_deleted(self):
+        """a session Xirp did not delete and still lists stops cleanup with the loop kept (codex-handoff-task-loop-impl-r01/F-06)"""
+        p = self.project("task-clean-delete-fail")
+        self.passed(p)
+        (self.box.state / "delete-fail").touch()
+        out = self.clean(p, "--yes")
+        self.assertNotEqual(out.returncode, 0, out.stdout)
+        self.assertTrue((p / D / "loop.yaml").is_file(), out.stdout)
+        (self.box.state / "delete-fail").unlink()
+        out = self.clean(p, "--yes")
+        self.assertEqual(out.returncode, 0, out.stdout)
+        self.assertFalse((p / D).exists(), out.stdout)
+
     def test_not_passed(self):
         p = self.project("task-clean-open")
         self.assertEqual(self.task(p).returncode, 0)
@@ -390,3 +442,28 @@ class Cleanup(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DialogResume(Base):
+    """An implementer stopped at a dialog is sent the task by the same command (codex-handoff-task-loop-impl-r01/F-03)."""
+
+    def test_rerun_resumes(self):
+        p = self.box.tmp / "task-dialog"
+        self.box.new_repo(p)
+        (p / ".agent-handoff").mkdir()
+        self.box._host_roles(p, "herdr", [])
+        self.box.use_project(p)
+        self.box.fresh_state("task-dialog")
+        (self.box.hs() / "not-ready").touch()
+        out = self.task(p)
+        self.assertNotEqual(out.returncode, 0, out.stdout)
+        self.assertEqual(self.loop(p).value("implementer.pending_prompt"), "true", out.stdout)
+        self.assertIn("handoff-start --name fix-readme", out.stdout)
+        (self.box.hs() / "not-ready").unlink()
+        out = self.task(p)
+        self.assertEqual(out.returncode, 0, out.stdout)
+        self.assertTrue(grep(self.box.herdr_prompts(), "task.md"), self.box.herdr_prompts())
+        self.assertEqual(read(p / D / "task.md"), TASK)
+        out = self.task(p)
+        self.assertNotEqual(out.returncode, 0, out.stdout)
+        self.assertIn("already exists", out.stdout)

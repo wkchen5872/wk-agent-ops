@@ -124,6 +124,13 @@ def _branch_in_use(main: str, branch: str) -> str:
         raise HandoffError(str(e))
 
 
+def _rerun(change: str, loop_dir: str) -> str:
+    """The command that resumes the loop's waiting implementer."""
+    if kvfile.load(loop_dir + "/loop.yaml").value("phase") == "task":
+        return "handoff-start --name %s --prompt <any text; task.md is kept>" % change
+    return "handoff-start " + change
+
+
 def _resume(change: str, loop_dir: str) -> int:
     """An implementer that stopped at a dialog when this loop started: send the prompt to the same pane."""
     loop = loop_dir + "/loop.yaml"
@@ -135,7 +142,7 @@ def _resume(change: str, loop_dir: str) -> int:
         print("Implement prompt not confirmed for %s (not sent again)\n  implementer: %s\n  worktree:    %s" % (change, sid, wt))
         return 0
     if dv.status is not Status.CONFIRMED:
-        raise HandoffError("the implementer still waits; answer the dialog, then run handoff-start %s again" % change)
+        raise HandoffError("the implementer still waits; answer the dialog, then run %s again" % _rerun(change, loop_dir))
     kvfile.write_key(loop, "implementer.session", dv.session)
     print("Implement prompt sent for %s\n  implementer: %s\n  worktree:    %s" % (change, dv.session, wt))
     return 0
@@ -210,7 +217,11 @@ def _start(change: str, mode: str, main: str, scratch: str, tfile: str, wf: work
     """Start a loop for a change, or with task (its text) a task loop in the current checkout (add-handoff-task-loop)."""
     d = worktree.find_any_loop(change, main)
     if task is not None:
+        # The task loop's implementer waits at a dialog: the same command sends it its first prompt.
+        if d is not None and kvfile.load(d + "/loop.yaml").value("phase") == "task" and _pending(d):
+            return _resume(change, d)
         here = _task_checkout(change, main)
+        mode = "here"  # the checkout in use is checked, never feature/<name> (codex-handoff-task-loop-impl-r01/F-04)
     elif d is not None and kvfile.load(d + "/loop.yaml").value("phase") in ("design", "task"):
         kind = kvfile.load(d + "/loop.yaml").value("phase")
         raise HandoffError("the %s loop of %s is not cleaned up (%s); run handoff-cleanup %s first" % (kind, change, d, change))
@@ -296,7 +307,7 @@ def _start(change: str, mode: str, main: str, scratch: str, tfile: str, wf: work
     elif dv.status is not Status.CONFIRMED:
         if _pending(d):
             raise HandoffError("the implementer's pane is kept; fix the cause above (for a dialog, answer it there), "
-                               "then run handoff-start %s again" % change)
+                               "then run %s again" % _rerun(change, d))
         raise HandoffError("could not open the implementer session")
     kvfile.write_key(loop, "implementer.session", sid)
     print(("Task loop" if task is not None else "Loop") + " started for %s\n  implementer: %s (%s)\n  worktree:    %s\n  loop:        %s\n  reviewer:    %s\n"
@@ -405,6 +416,8 @@ def main(args: List[str]) -> int:
             raise HandoffError("--name cannot be combined with --worktree: a task loop works in the current checkout")
         if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", name):
             raise HandoffError("the loop name must be kebab-case, got '%s'" % name)
+        if name == "archive":
+            raise HandoffError("the loop name archive is reserved: .agent-handoff/archive/ holds the cleaned-up loops")
         change = name
     if not change:
         sys.stderr.write(HELP)
@@ -430,12 +443,7 @@ def main(args: List[str]) -> int:
         has_roles = os.path.isfile(roles)
         if has_roles:
             moved_settings_check(kvfile.load(roles))
-        wf = workflows.select(main_wt, workflow, kvfile.load(roles) if has_roles else None)
-        if name is not None:
-            why = workflows.task_error(wf)
-            if why:
-                raise HandoffError(why)
-            wf = workflows.for_task(wf)
+        wf = workflows.select(main_wt, workflow, kvfile.load(roles) if has_roles else None, name is not None)
         # The implement role decides the kind of loop (move-design-review-to-workflow D1, D5).
         refused = [a for a in given if a in ("--worktree", "--impl")]
         if wf.design and refused:

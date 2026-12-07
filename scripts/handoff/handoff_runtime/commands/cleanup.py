@@ -270,17 +270,21 @@ def main(args: List[str]) -> int:
     print("Archived records in " + arc)
 
     # 2. Delete the sessions (the worktrees are removed below, once each).
+    # A session Xirp may still hold stops here, like a close herdr does not confirm: the loop stays for a rerun
+    # (codex-handoff-task-loop-impl-r01/F-06).
+    failed = False
     if shutil.which("xirp"):
         for s in sessions:
-            if HOSTS["xirp"].close("", "", s):
-                print("Deleted session " + s)
+            why = HOSTS["xirp"].close_role("", "", s, "")
+            if why is None:
+                print("Deleted session %s (or Xirp no longer lists it)" % s)
             else:
-                print("Session %s was not deleted (already gone?)" % s)
+                print(why, file=sys.stderr)
+                failed = True
     elif sessions:
         print("xirp not found: sessions were not deleted")
     # herdr: close before the worktrees go, or herdr would resume the agents in them on a server restart.
     # A close herdr does not confirm stops here: the worktrees and loop records stay for a rerun.
-    failed = False
     for t, (x, k) in zip(herdr_items, herdr_roles):
         if not shutil.which("herdr"):
             print("herdr not found: herdr %s was not closed" % t, file=sys.stderr)
@@ -299,8 +303,9 @@ def main(args: List[str]) -> int:
             break
         print("Closed the Herdr app tab or space of the " + k)
     if failed:
-        raise HandoffError("herdr or the Herdr app did not confirm closing what the loop opened; no worktree was removed. "
-                           "Start herdr or open the Herdr app (or close them yourself), then run handoff-cleanup %s --yes again" % change)
+        raise HandoffError("Xirp, herdr or the Herdr app did not confirm closing what the loop opened; no worktree was "
+                           "removed. Start the host (or close the sessions yourself), then run handoff-cleanup %s --yes "
+                           "again" % change)
 
     # 3. Remove the loop worktrees; the main worktree keeps its files, minus the moved records.
     rc = 0

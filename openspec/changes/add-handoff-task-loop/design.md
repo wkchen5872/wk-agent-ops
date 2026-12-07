@@ -92,6 +92,8 @@ While a task loop of a name exists in any worktree, `handoff-start <that name>` 
 - The task loop works on the user's current branch, so its commits land there → stated in the documentation; use `--role` or a change loop when that is not wanted.
 - The task text is only in the ignored loop directory → it is archived by cleanup; a custom stage prompt must point to it itself.
 - A workflow written for OpenSpec changes that sets its own stage prompts gives those prompts to a task loop → the user selects a workflow meant for tasks with `--workflow`.
+- Two `handoff-start --name` runs of the same name at the same moment can both pass the existence check and each open a session → rare; check the sessions by hand, clean up with `handoff-cleanup <name> --abandon --yes`, and start again (codex-handoff-task-loop-impl-r01).
+- Xirp does not delete a session during cleanup → cleanup stops with the loop kept; the rerun archives the records again under the next `task-NN`.
 - The built-in review prompt calls no review skill, so the report has no fixed format → acceptable for a first version; a project sets a stage `prompt` to use its own.
 
 ## Migration Plan
