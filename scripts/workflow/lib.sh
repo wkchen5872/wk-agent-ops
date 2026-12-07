@@ -77,12 +77,16 @@ _register_settings_hook() {
   fi
 }
 
-# Remove a hook entry from a JSON settings file.
+# Remove a hook entry from a JSON settings file. A file that is missing or not valid JSON is left alone.
 # Usage: _remove_settings_hook <file> <event_name> <hook_cmd>
 _remove_settings_hook() {
   local settings_file="$1"
   local event_name="$2"
   local hook_cmd="$3"
+
+  if [[ ! -f "$settings_file" ]] || ! jq empty "$settings_file" 2>/dev/null; then
+    return 0
+  fi
 
   if _jq_write "$settings_file" \
     --arg event "$event_name" \

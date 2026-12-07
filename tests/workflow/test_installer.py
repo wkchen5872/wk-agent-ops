@@ -250,6 +250,17 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(before, contents(broken))
         self.assertEqual(1, count(os.path.join(home, ".codex/hooks.json"), "PostToolUse", cmd))
 
+    def test_018b(self):
+        """run from a subdirectory, the Copilot hook file is still written at the repository root"""
+        home = os.path.join(self.tmp, "subdir-home")
+        sub = os.path.join(self.repo, "scripts")
+        subprocess.run(["bash", "workflow/openspec-branch-creator/install.sh"], cwd=sub, env=dict(os.environ, HOME=home),
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.assertFalse(os.path.exists(os.path.join(sub, ".github")))
+        subprocess.run(["bash", "workflow/openspec-branch-creator/uninstall.sh"], cwd=sub, env=dict(os.environ, HOME=home),
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.assertFalse(os.path.exists(os.path.join(self.repo, ".github/hooks/openspec-branch-creator.json")))
+
     def test_019(self):
         """uninstaller removes Codex and Copilot registrations"""
         os.makedirs(self.h(".codex"), exist_ok=True)

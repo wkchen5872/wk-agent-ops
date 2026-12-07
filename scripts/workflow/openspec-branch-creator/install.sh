@@ -34,7 +34,7 @@ _register_settings_hook "$HOME/.claude/settings.json" "PostToolUse" "Bash" "$HOO
 _register_settings_hook "$HOME/.codex/hooks.json" "PostToolUse" "Bash" "$HOOK_CMD" "OpenSpec 規劃分支檢查"
 
 # GitHub Copilot CLI.
-_write_copilot_hook ".github/hooks/openspec-branch-creator.json" "$HOOK_DST"
+_write_copilot_hook "$REPO/.github/hooks/openspec-branch-creator.json" "$HOOK_DST"
 
 echo "✅ openspec-branch-creator installed"
 echo "  ℹ️ Codex: review and enable the hook in /hooks if prompted"
