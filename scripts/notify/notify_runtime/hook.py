@@ -146,6 +146,26 @@ class Notice:
             os.umask(mask)
 
 
+@dataclass(frozen=True)
+class AuthWait:
+    """Where a session's authorization wait is recorded, and its timings in seconds."""
+    state_dir: str
+    session_key: str
+    delay: int
+    rearm: int
+
+    def marker(self, provider: str) -> Path:
+        return authwait.marker(self.state_dir, provider, self.session_key)
+
+
+@dataclass(frozen=True)
+class PendingCall:
+    """The tool call a permission prompt waits on, read from the session record; all "" when there is none."""
+    record: str = ""
+    identity: str = ""
+    tool: str = ""
+
+
 class Hook:
     def __init__(self, args: list[str], entry: str):
         self.entry = entry
@@ -240,7 +260,34 @@ class Hook:
                                       chat_id=self.setting("TELEGRAM_CHAT_ID"),
                                       delivery_log=self.setting("NOTIFY_DELIVERY_LOG") == "true",
                                       state_dir=self.setting("NOTIFY_STATE_DIR"))
+        self.dispatch_codex()
+        wait = AuthWait(state_dir=self.setting("NOTIFY_STATE_DIR"),
+                        session_key=keep(session_id or "default", "A-Za-z0-9_.-") or "default",
+                        delay=authwait.seconds(self.setting("NOTIFY_AUTHORIZATION_DELAY_SECONDS"), 30),
+                        rearm=authwait.seconds(self.setting("NOTIFY_AUTHORIZATION_REARM_SECONDS"), 600))
+        self.clear_authorization_waits(wait)
+        event_key, call = self.classify()
+        notice.event_key = event_key
 
+        event = events.lookup(Path(self.data_dir) / "events.tsv", event_key)
+        if not self.wanted(event):
+            raise Finish
+        # Guard: skip if disabled or credentials missing. State transitions and native event
+        # classification happen before this guard.
+        if not self.dry_run and (self.setting("TELEGRAM_ENABLED") != "true"
+                                 or not notice.token or not notice.chat_id):
+            raise Finish
+
+        notice.values = self.values(session_id, event.reason, wait.delay, call.record)
+        if event_key == "notification:permission_prompt":
+            self.authorization("claude", wait, call)
+        elif event_key == "antigravity-statusline":
+            self.authorization("antigravity", wait, PendingCall())
+        else:
+            notice.deliver(event.template)
+
+    def dispatch_codex(self) -> None:
+        """Codex's own events: start the wait checker and finish, or go on as an async user-input notice."""
         if self.event_type == "codex-permission":
             self.start_codex_inspection("NOTIFY_AUTHORIZATION", "permission")
             raise Finish
@@ -257,19 +304,20 @@ class Hook:
             self.event_type = "codex-user-input"
             self.hook_event_name = "AsyncUserInputRequested"
 
-        # Authorization waits: resolution evidence and turn ends clear the marker. These run
-        # before any switch or delivery guard, so a disabled Telegram still clears.
-        state_dir = self.setting("NOTIFY_STATE_DIR")
-        session_key = keep(session_id or "default", "A-Za-z0-9_.-") or "default"
+    def clear_authorization_waits(self, wait: AuthWait) -> None:
+        """Authorization waits: resolution evidence and turn ends clear the marker. This runs
+        before any switch or delivery guard, so a disabled Telegram still clears."""
         if self.event_type == "stop":
-            authwait.clear(authwait.marker(state_dir, "claude", session_key), self.entry)
+            authwait.clear(wait.marker("claude"), self.entry)
         elif self.event_type == "antigravity-stop":
-            authwait.clear(authwait.marker(state_dir, "antigravity", session_key), self.entry)
+            authwait.clear(wait.marker("antigravity"), self.entry)
         elif self.event_type == "antigravity-statusline":
             if not (isinstance(self.payload, dict) and self.payload.get("tool_confirmation_pending") is True):
-                authwait.clear(authwait.marker(state_dir, "antigravity", session_key), self.entry)
+                authwait.clear(wait.marker("antigravity"), self.entry)
                 raise Finish
 
+    def classify(self) -> tuple[str, PendingCall]:
+        """The events.tsv row this event selects, and the tool call a Claude Code permission prompt waits on."""
         event_key = self.event_type
         # Handoff loop events: the kind selects the table row.
         if self.event_type == "handoff":
@@ -298,33 +346,15 @@ class Hook:
                 call_tool = keep(name, "A-Za-z0-9_.:-", 64) if call else ""
                 if call_tool == "AskUserQuestion":
                     event_key = "notification:question"
-        notice.event_key = event_key
+        return event_key, PendingCall(record, call_id, call_tool)
 
-        event = events.lookup(Path(self.data_dir) / "events.tsv", event_key)
+    def wanted(self, event) -> bool:
+        """The event's category is switched on, or its level lets it through."""
         if event.category == "none":
-            raise Finish
+            return False
         if event.category in CATEGORY_KEYS:
-            if not self.enabled(CATEGORY_KEYS[event.category]):
-                raise Finish
-        elif event.category != "attention" and self.level == "attention_required":
-            raise Finish
-
-        # Guard: skip if disabled or credentials missing. State transitions and native event
-        # classification happen before this guard.
-        if not self.dry_run and (self.setting("TELEGRAM_ENABLED") != "true"
-                                 or not notice.token or not notice.chat_id):
-            raise Finish
-
-        delay = authwait.seconds(self.setting("NOTIFY_AUTHORIZATION_DELAY_SECONDS"), 30)
-        rearm = authwait.seconds(self.setting("NOTIFY_AUTHORIZATION_REARM_SECONDS"), 600)
-        notice.values = self.values(session_id, event.reason, delay, record)
-
-        if event_key == "notification:permission_prompt":
-            self.authorization("claude", call_id, call_tool, delay, rearm, state_dir, session_key, record)
-        elif event_key == "antigravity-statusline":
-            self.authorization("antigravity", "", "", delay, rearm, state_dir, session_key, "")
-        else:
-            notice.deliver(event.template)
+            return self.enabled(CATEGORY_KEYS[event.category])
+        return event.category == "attention" or self.level != "attention_required"
 
     def async_accepted(self) -> bool:
         response = self.payload.get("tool_response") if isinstance(self.payload, dict) else None
@@ -383,11 +413,9 @@ class Hook:
             })
         return values
 
-    def authorization(self, provider: str, identity: str, label: str, delay: int, rearm: int,
-                      state_dir: str, session_key: str, record: str) -> None:
-        check = authwait.Check(provider, str(authwait.marker(state_dir, provider, session_key)),
-                               identity, delay, record)
-        authwait.start(check, bool(identity), label or "a tool", rearm, dry_run=self.dry_run,
+    def authorization(self, provider: str, wait: AuthWait, call: PendingCall) -> None:
+        check = authwait.Check(provider, str(wait.marker(provider)), call.identity, wait.delay, call.record)
+        authwait.start(check, bool(call.identity), call.tool or "a tool", wait.rearm, dry_run=self.dry_run,
                        deliver=self.notice.deliver, spawn=lambda: self.spawn_check(check))
 
     def spawn_check(self, check: authwait.Check) -> None:
