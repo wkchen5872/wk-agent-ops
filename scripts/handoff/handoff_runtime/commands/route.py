@@ -136,6 +136,10 @@ def _review_text(phase: str, change: str, round: str, head: str, wt: str, prev: 
         text = ("[agent-handoff] {c} 第 {r} 輪：這是交接迴圈第 {r} 輪的設計審查，請以 change-design-review 審查 commit {h}（worktree {w}）。"
                 "報告存到 {w}/.agent-handoff/{c}/reviews/，完成後依 agent-handoff Skill 以 {hw} --change {c} --role review 記錄結果"
                 "（--report 指向該報告）；作者由 handoff hook 通知，你不要自己傳訊。")
+    elif phase == "task":
+        text = ("[agent-handoff] {c} 第 {r} 輪：這是交接迴圈第 {r} 輪的審查，請依 {w}/.agent-handoff/{c}/task.md 的任務審查 "
+                "commit {h}（worktree {w}）。報告存到 {w}/.agent-handoff/{c}/reviews/，完成後依 agent-handoff Skill 以 {hw} "
+                "--change {c} --role review 記錄結果（--report 指向該報告）；實作者由 handoff hook 通知，你不要自己傳訊。")
     else:
         text = ("[agent-handoff] {c} 第 {r} 輪：這是交接迴圈第 {r} 輪的實作審查，請以 change-impl-review 審查 commit {h}（worktree {w}）。"
                 "報告存到 {w}/.agent-handoff/{c}/reviews/，完成後依 agent-handoff Skill 以 {hw} --change {c} --role review 記錄結果"
@@ -146,7 +150,11 @@ def _review_text(phase: str, change: str, round: str, head: str, wt: str, prev: 
 
 def _repair_text(phase: str, change: str, round: str, head: str, root: str, report: str) -> str:
     """What the implementer, or a design loop's author, is told after changes-required. The author never had a role
-    prompt, so the design text gives both handoff-write commands in full."""
+    prompt, so the design text gives both handoff-write commands in full. A task loop's text names its task file."""
+    if phase == "task":
+        return ("[agent-handoff] %s 第 %s 輪審查結果為 changes-required。受審 commit：%s。報告：%s/%s。任務：%s/.agent-handoff/%s/task.md。"
+                "請依報告修正，本機 commit（不要 push，也不要切換分支），再執行：%s --change %s --role implement --status done "
+                "--head HEAD。" % (change, round, head, root, report, root, change, handoff_write(), change))
     if phase != "design":
         return ("[agent-handoff] %s 第 %s 輪審查結果為 changes-required。受審 commit：%s。報告：%s/%s。請依報告修正，測試通過後本機 "
                 "commit，再寫 implement 交件單。" % (change, round, head, root, report))

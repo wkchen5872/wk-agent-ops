@@ -36,6 +36,8 @@ sources:
 
 角色的 prompt 以 `{handoff_write}` 帶入這個指令的絕對路徑。機器上沒有 `~/.config/wk-workflow/handoff/handoff-write` 時，代表 handoff Runtime 尚未安裝：Agent 不寫交件單，並回報這件事。
 
+任務迴圈（`handoff-start --name <loop-name>`）沒有 OpenSpec Change，`--change` 填迴圈名稱，交件單照樣寫入；任務文字在 `.agent-handoff/<loop-name>/task.md`，見 [任務迴圈](../agent-handoff/README.md#7-handoff-start---name-loop-name---prompt-text--任務迴圈)。
+
 產生的紀錄存放於 `.agent-handoff/<change-id>/<NN>-<role>.yaml`，例如：
 
 ```yaml

@@ -480,6 +480,19 @@ class PiCases(unittest.TestCase):
         self.box.git(project, "switch", "-q", "main")
         self.refused(self.launch(), "settings.json")
 
+    def test_pi_026_task_loop(self):
+        """a task loop checks its own checkout, not the feature branch of the same name (codex-handoff-task-loop-impl-r01/F-04)"""
+        self.project(PI_IMPL)
+        project = self.state.project
+        self.box.git(project, "switch", "-q", "feature/add-export")
+        self.settings(project, '{"defaultModel":"x"}')
+        self.box.git(project, "add", ".pi")
+        self.box.git(project, "commit", "-qm", "pi")
+        self.box.git(project, "switch", "-q", "main")
+        result = self.box.start_in(project, "--name", "add-export", "--prompt", "tidy", env={"HOME": self.state.home},
+                                   stderr=subprocess.STDOUT)
+        self.assertEqual((result.returncode, self.box.created()), (0, "1"), result.stdout)
+
     def test_pi_027(self):
         """a matching Anthropic subscription starts with the warning on stderr"""
         self.auth("anthropic", "oauth")

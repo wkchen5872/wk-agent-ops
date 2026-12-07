@@ -177,7 +177,7 @@ When the finish template sets `worktree: new`, the finish entry SHALL first conf
 - **THEN** nothing is detached or created and the command exits non-zero
 
 ### Requirement: Cleanup acts only on a finished, clean loop
-`handoff-cleanup <change-id>` SHALL act only when the loop is finished or `--abandon` is given, and every worktree it would remove, plus the author's checkout of a design loop, is clean; otherwise it SHALL report why and change nothing. An implementation loop is finished when it is complete as `agent-handoff-workflows` defines; a design loop (`phase: design`) at a `review`/`done`/`pass` record. Without `--yes` it SHALL only list what it would remove.
+`handoff-cleanup <change-id>` SHALL act only when the loop is finished or `--abandon` is given, and every worktree it would remove, plus the checkout of a design or task loop, is clean; otherwise it SHALL report why and change nothing. An implementation or task loop is finished when complete as `agent-handoff-workflows` defines; a design loop at a `review`/`done`/`pass` record. Without `--yes` it SHALL only list what it would do.
 
 #### Scenario: Plan only without --yes
 - **WHEN** `handoff-cleanup <change-id>` runs without `--yes`
@@ -215,8 +215,12 @@ When the finish template sets `worktree: new`, the finish entry SHALL first conf
 - **WHEN** a design loop will not pass and `handoff-cleanup <change-id> --abandon --yes` runs on a clean author checkout
 - **THEN** cleanup archives the records, closes only the reviewer session the loop opened, keeps the author session, a reused reviewer session, the author's checkout, and the branch
 
+#### Scenario: Task loop checkout has uncommitted changes
+- **WHEN** the checkout of a passed task loop has uncommitted non-ignored changes and `handoff-cleanup <loop-name> --yes` runs
+- **THEN** cleanup refuses, names the checkout, archives nothing, and closes no session
+
 ### Requirement: Cleanup archives records, then removes sessions and worktrees
-For an implementation loop with `--yes`, cleanup SHALL copy each worktree's records and the reports they reference to `<main worktree>/.agent-handoff/archive/<change-id>/<worktree name>/`, delete or close the loop's sessions, remove each loop worktree except the main worktree, and remove a `.pi/settings.json` the loop wrote in a kept main worktree. It MUST NOT delete the feature branch or force-remove a worktree. A design loop is cleaned up as `agent-handoff-design-loop` specifies.
+For an implementation loop with `--yes`, cleanup SHALL copy each worktree's records and the reports they reference to `<main worktree>/.agent-handoff/archive/<change-id>/<worktree name>/`, delete or close the loop's sessions, remove each loop worktree except the main worktree, and remove a `.pi/settings.json` the loop wrote in a kept main worktree. It MUST NOT delete the feature branch or force-remove a worktree. Design and task loops follow their own capabilities' cleanup rules.
 
 #### Scenario: Finished loop is cleaned up
 - **WHEN** the loop is finished and clean and `handoff-cleanup <change-id> --yes` runs
@@ -237,6 +241,10 @@ For an implementation loop with `--yes`, cleanup SHALL copy each worktree's reco
 #### Scenario: Design loop uses its own cleanup rules
 - **WHEN** `handoff-cleanup add-export --yes` runs on a passed design loop
 - **THEN** the author session and the author's checkout are kept
+
+#### Scenario: Task loop uses its own cleanup rules
+- **WHEN** `handoff-cleanup fix-readme --yes` runs on a passed task loop that worked in a worktree other than the main one
+- **THEN** that worktree and its branch are kept
 
 ### Requirement: A blocked finish can be retried
 When the newest record is `finish` with `status: blocked`, `handoff-finish <change-id>` SHALL retry instead of refusing, provided the Change is still unarchived, the finish worktree is clean, and its `HEAD` contains the head of the newest passing review. It SHALL message the existing finish session to run the completion workflow again and write a new finish record, or open a new finish session when that one is gone. Otherwise it SHALL refuse and change nothing.
@@ -338,7 +346,7 @@ In an implementation loop, `handoff-set <change-id> <review|finish> <override>` 
 - **THEN** the record stays unprocessed, the user gets one attention notice, and `handoff-route --foreground` retries it
 
 ### Requirement: A review or finish role can move to its own worktree
-`handoff-set` SHALL accept `--worktree new` to make a review or finish role that uses the implementer's worktree work in a worktree of its own, applied with the other new settings and checked by the one-Pi-role-per-worktree rule. Moving a role back to the implementer's worktree SHALL be refused. This applies to an implementation loop; `handoff-set` refuses a design loop (`phase: design`).
+`handoff-set` SHALL accept `--worktree new` to make a review or finish role that uses the implementer's worktree work in a worktree of its own, applied with the other new settings and checked by the one-Pi-role-per-worktree rule. Moving a role back to the implementer's worktree SHALL be refused. This applies to an implementation loop; `handoff-set` refuses a design loop and refuses `--worktree new` in a task loop.
 
 #### Scenario: Pi reviewer next to a Pi finish role
 - **WHEN** the finish role is a shared Pi role and `handoff-set add-export review pi:openai/gpt-6.2-sol:medium:api --worktree new` runs
@@ -347,6 +355,10 @@ In an implementation loop, `handoff-set <change-id> <review|finish> <override>` 
 #### Scenario: Moving back to the shared worktree
 - **WHEN** `handoff-set add-export review codex:gpt-6.2-sol:high --worktree shared` runs
 - **THEN** it exits non-zero saying only `--worktree new` is supported, and `loop.yaml` is unchanged
+
+#### Scenario: Task loop reviewer
+- **WHEN** `handoff-set fix-readme review --worktree new` runs on a task loop
+- **THEN** it exits non-zero and `loop.yaml` is unchanged
 
 ### Requirement: An override that changes the tool also changes its skill call and session name
 A stage's prompt SHALL start with the skill call syntax of the tool that runs it — `/<skill>` for Claude Code, `$<skill>` for Codex, `/skill:<skill>` for Pi, `/<skill>` for Antigravity — when it starts with a skill call: a built-in stage prompt follows the role's tool, and an override from `handoff-start` or `handoff-set` that sets a different tool switches the call. A session name that starts with the old tool's name SHALL start with the new tool's name.

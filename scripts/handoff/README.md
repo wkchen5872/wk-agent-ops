@@ -31,6 +31,8 @@
 
 - **設計審查迴圈**（`commands/design.py`）：`handoff-start` 選出 workflow 後，實作角色為 `starter` 時交給 `start_design`，辨識作者（`author`）、檢查 `--reviewer-session`、寫 `phase: design` 的 `loop.yaml`（含 workflow 的階段設定，作者同時記為 starter）、以 `commands/write.py` 寫作者的第 1 輪交件單（失敗時印出原因、移除本次寫入的檔案），再以 `commands/route.py` 的 `route_dir` 就地派送。派送決策（`route.decide`）只在 `pass` 分支看 phase，`commands/route.py` 把設計通過視為完成來決定是否報告 starter；`handoff-set` 對設計迴圈只放行 `implement --max-round`；訊息由 `_review_text`／`_repair_text` 依 phase 產生；`commands/cleanup.py` 依 `adopted` 決定保留哪些 Session。作者可用的工具由 harness 的 `can_author` 決定（Pi 為否）。
 
+- **任務迴圈**（`commands/start.py` 的 `--name`）：沒有 OpenSpec change 的實作–審查迴圈。`workflows.task_error` 拒絕審查走向 `finish`、審查 `worktree: new` 或實作角色為 `starter` 的 workflow，`workflows.for_task` 去掉 `finish` 階段，`stage_roles(..., task=True)` 改用 `prompts.STAGE_PROMPTS` 的 `task_implement`、`task_review`。`_start` 帶任務文字時走 `--worktree here` 的路徑但不查分支與 change：`_task_checkout` 要求目前 checkout 乾淨且沒有同名迴圈，`loop.yaml` 寫 `phase: task` 與 `base`、沒有 `finish` 區段，任務存成 `task.md`。之後沿用一般派送；`_review_text`／`_repair_text` 依 phase 改寫成指向 `task.md` 的訊息，`handoff-set` 拒絕 `--worktree new`，`handoff-finish` 由既有的「沒有 finish 階段」拒絕。`commands/cleanup.py` 把任務迴圈歸檔到 `task-NN/`，保留 checkout 與分支。同名 change 的 `handoff-start`（`_start` 與 `design._refuse_existing`）在任務迴圈存在時拒絕。
+
 ### 新增一個 Harness 的步驟
 
 1. 在 `scripts/agent/agent_runtime/agents.py` 的 `AGENTS` 加入該工具的指令列與內建預設 model（`tests/agent/test_agents.py` 補案例）。

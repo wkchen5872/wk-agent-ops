@@ -280,13 +280,19 @@ def check_roles(wf: Workflow, source: str, roles: KV) -> None:
                                % (source, wf.name, s, st.role, hint))
 
 
-def select(main: str, name: str, roles: Optional[KV]) -> Workflow:
-    """The named workflow, or the default one; its roles are checked against roles.yaml when given."""
+def select(main: str, name: str, roles: Optional[KV], task: bool = False) -> Workflow:
+    """The named workflow, or the default one; its roles are checked against roles.yaml when given. For a task loop
+    (task) the workflow is checked to suit one and its finish stage dropped first, so only the roles it uses count."""
     wfs = load(main)
     n = name or wfs.default
     wf = wfs.flows.get(n)
     if wf is None:
         raise HandoffError("unknown workflow '%s'; %s defines: %s" % (n, wfs.source, ", ".join(wfs.flows)))
+    if task:
+        why = task_error(wf)
+        if why:
+            raise HandoffError(why)
+        wf = for_task(wf)
     if roles is not None:
         check_roles(wf, wfs.source, roles)
     return wf
@@ -300,12 +306,31 @@ def _composed(roles: KV, sec: str, stage: str, stage_prompt: str = "") -> Dict[s
     return t
 
 
-def stage_roles(roles: KV, wf: Workflow, path: str) -> None:
+def task_error(wf: Workflow) -> Optional[str]:
+    """Why a task loop cannot use the workflow (add-handoff-task-loop D4); None when it can."""
+    if wf.design:
+        return "a task loop cannot use the workflow %s, whose implement role is starter" % wf.name
+    if wf.stages["review"].next == "finish":
+        return ("a task loop has no finish stage, and the review of the workflow %s leads to finish; choose a workflow "
+                "whose review leads to end (built in: coding-review-flow)" % wf.name)
+    if wf.stages["review"].worktree == "new":
+        return ("the review stage of the workflow %s sets worktree: new; a task loop's reviewer works in the loop's "
+                "checkout" % wf.name)
+    return None
+
+
+def for_task(wf: Workflow) -> Workflow:
+    """The workflow as a task loop runs it: its implement and review stages only (add-handoff-task-loop D3)."""
+    return Workflow(wf.name, wf.start, {k: v for k, v in wf.stages.items() if k != "finish"}, wf.end)
+
+
+def stage_roles(roles: KV, wf: Workflow, path: str, task: bool = False) -> None:
     """Write path with roles.yaml's top-level settings and one section per stage: the template of the role the stage
     names, with the stage's worktree and name and its composed prompt in it; then design_review, its prompt the
     built-in design review task. A design loop's workflow (wf.design) writes only its reviewer, under its role's name,
     with the built-in design review task (design D4). The finish role's own template is checked for the removed
-    delivery setting first, before a stage name replaces its name, then every role written for a prompt of its own."""
+    delivery setting first, before a stage name replaces its name, then every role written for a prompt of its own.
+    A task loop (task, with wf from for_task) gets the task loop's built-in prompts and no design_review."""
     lines = ['%s: "%s"' % (k, roles.value(k)) for k in roles.keys() if roles.value(k)]
     if wf.design:
         st = wf.stages["review"]
@@ -324,11 +349,11 @@ def stage_roles(roles: KV, wf: Workflow, path: str) -> None:
         legacy_delivery_check(roles, stages["finish"].role, in_roles=True)
     for st in stages.values():
         role_prompt_check(roles, st.role)
-    design = bool(roles.section("design_review"))
+    design = not task and bool(roles.section("design_review"))
     if design:
         role_prompt_check(roles, "design_review")
     for name, st in stages.items():
-        t = _composed(roles, st.role, name, st.prompt)
+        t = _composed(roles, st.role, "task_" + name if task else name, st.prompt)
         if st.worktree:
             t["worktree"] = st.worktree
         if st.name:
