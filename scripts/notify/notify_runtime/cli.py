@@ -51,6 +51,44 @@ class Setup:
         if (Path.home() / ".codex/hooks.json").is_file():
             print(f"  ℹ Review and trust Codex hooks with /hooks{suffix}")
 
+    def _ask_token(self) -> str:
+        """A Bot Token that Telegram accepts: the saved one when kept, else asked for until one validates."""
+        existing_token = self.settings.get("TELEGRAM_BOT_TOKEN", "")
+        while True:
+            if existing_token:
+                token = menu.read_prompt("Bot Token [existing token kept, press Enter to skip or type new]: ")
+                if not token:
+                    token = existing_token
+                    print("↳ Using existing token.")
+            else:
+                token = required_value("Bot Token")
+            print("  Validating token... ", end="", flush=True)
+            if telegram.validate_token(token):
+                print("✓ Valid")
+                return token
+            print("✗ Invalid or network error. Please check your token and try again.")
+            existing_token = ""
+
+    def _ask_chat_id(self, token: str) -> str:
+        """The Chat ID: the saved one or its replacement, else detected from a message to the bot, else typed in."""
+        chat = self.settings.get("TELEGRAM_CHAT_ID", "")
+        if chat:
+            print(f"  Existing Chat ID found: {chat}")
+            return menu.read_prompt("  Press Enter to keep it or type a new Chat ID: ") or chat
+        print("""
+  To get your Chat ID automatically:
+    1. Start your bot by sending it any message in Telegram
+    2. Press Enter below to auto-detect
+""")
+        menu.read_prompt("  Press Enter after sending a message to your bot: ")
+        print("  Detecting Chat ID... ", end="", flush=True)
+        chat = telegram.get_chat_id(token)
+        if chat:
+            print(f"✓ Found: {chat}")
+            return chat
+        print("✗ Could not auto-detect.\n  請確認已傳訊給 Bot，或手動輸入 Chat ID。")
+        return required_value("Enter your Chat ID manually")
+
     def install(self) -> int:
         print("""
 ╔══════════════════════════════════════════════════════╗
@@ -78,41 +116,10 @@ If you don't have a Bot yet:
   4. BotFather will give you a token like: 7123456789:ABCdef...
 """)
         step(2, "Enter and Validate Bot Token")
-        existing_token = self.settings.get("TELEGRAM_BOT_TOKEN", "")
-        while True:
-            if existing_token:
-                token = menu.read_prompt("Bot Token [existing token kept, press Enter to skip or type new]: ")
-                if not token:
-                    token = existing_token
-                    print("↳ Using existing token.")
-            else:
-                token = required_value("Bot Token")
-            print("  Validating token... ", end="", flush=True)
-            if telegram.validate_token(token):
-                print("✓ Valid")
-                break
-            print("✗ Invalid or network error. Please check your token and try again.")
-            existing_token = ""
+        token = self._ask_token()
 
         step(3, "Detect Chat ID")
-        chat = self.settings.get("TELEGRAM_CHAT_ID", "")
-        if chat:
-            print(f"  Existing Chat ID found: {chat}")
-            chat = menu.read_prompt("  Press Enter to keep it or type a new Chat ID: ") or chat
-        else:
-            print("""
-  To get your Chat ID automatically:
-    1. Start your bot by sending it any message in Telegram
-    2. Press Enter below to auto-detect
-""")
-            menu.read_prompt("  Press Enter after sending a message to your bot: ")
-            print("  Detecting Chat ID... ", end="", flush=True)
-            chat = telegram.get_chat_id(token)
-            if chat:
-                print(f"✓ Found: {chat}")
-            else:
-                print("✗ Could not auto-detect.\n  請確認已傳訊給 Bot，或手動輸入 Chat ID。")
-                chat = required_value("Enter your Chat ID manually")
+        chat = self._ask_chat_id(token)
 
         step(4, "選擇通知類型")
         print("亦可選用層級預設 all / attention_required（只改變工作結束）。")
