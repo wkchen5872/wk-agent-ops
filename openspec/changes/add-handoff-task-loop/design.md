@@ -67,20 +67,28 @@ No new placeholder is added.
 
 Routing is unchanged: a record is handed over only when the checkout is clean and its `HEAD` is the recorded head. So each round ends in a commit. The round limit, `handoff-set <name> implement|review` with an override, `--replace`, or `--max-round`, and the starter reports work as in an implementation loop.
 
+One setting is refused: `handoff-set <name> review --worktree new`, with or without `--replace`, for the reason D4 gives. It is refused before the loop file, a session, or a worktree is touched (codex-task-loop-r01/F-01).
+
+The checks compare commits, not branches. The loop records no branch and does not notice a switch to another branch (codex-task-loop-r01/F-03).
+
 ### D7 — Cleanup keeps the checkout
 
 `handoff-cleanup <loop-name>` acts when the loop is complete (a passing review) or with `--abandon`, and the checkout is clean. With `--yes` it archives the records, the reports, and `task.md` to a new `<main worktree>/.agent-handoff/archive/<loop-name>/task-NN/`, closes the sessions the loop opened, and removes a `.pi/settings.json` the loop wrote. It removes no worktree and no branch, also when the checkout is not the main worktree.
 
 A new numbered directory per loop, as for design loops, lets a name be used again without merging archives.
 
-### D8 — `--prompt` belongs to `--role` or `--name`
+### D8 — A task loop's name starts no other loop
+
+While a task loop of a name exists in any worktree, `handoff-start <that name>` for an OpenSpec change is refused, for an implementation loop and for a design loop alike, before a worktree, loop file, or session is made; the message names the task loop and `handoff-cleanup`. The existing check there stops only for a design loop, and the later checks look at the new worktree only (codex-task-loop-r01/F-02). A change of that name with no loop is not looked at, and resuming an implementer that waits at a dialog is unchanged: that loop is not a task loop.
+
+### D9 — `--prompt` belongs to `--role` or `--name`
 
 `--prompt` without `--role` and without `--name` stays refused; the message names both.
 
 ## Risks / Trade-offs
 
-- A loop name equal to a change id → the later `handoff-start <change-id>` is refused by the existing check for a loop of that name; clean up the task loop first. Not checked at start.
-- The checkout is switched to another branch during the loop → the next handoff stops at the head check and the user is notified, as today.
+- A loop name equal to a change id that has no loop yet → the task loop starts; the change's loop is refused until the task loop is cleaned up (D8).
+- The checkout is switched to another branch during the loop → not detected. A handoff stops only when `HEAD` differs from the recorded head or the checkout is unclean; a branch at the same commit, or a record written after the switch, passes, and later commits land on the other branch. The documentation says not to switch the checkout a task loop uses.
 - The task loop works on the user's current branch, so its commits land there → stated in the documentation; use `--role` or a change loop when that is not wanted.
 - The task text is only in the ignored loop directory → it is archived by cleanup; a custom stage prompt must point to it itself.
 - A workflow written for OpenSpec changes that sets its own stage prompts gives those prompts to a task loop → the user selects a workflow meant for tasks with `--workflow`.

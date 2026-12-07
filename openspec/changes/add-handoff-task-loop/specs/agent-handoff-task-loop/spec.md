@@ -89,12 +89,16 @@ Routing in a task loop SHALL apply the same checks, round limit, and reports as 
 - **WHEN** an implement record is written while the checkout has uncommitted changes
 - **THEN** it is not handed to the reviewer and the user is notified, as in a loop for a change
 
+#### Scenario: Branch switches are not detected
+- **WHEN** the checkout is switched to another branch at the same commit and the next record is written there
+- **THEN** the record is handed over as usual; the loop records no branch
+
 #### Scenario: Passing review ends the loop
 - **WHEN** a review of a task loop started from an agent session with `end: starter` records `pass`
 - **THEN** the loop is complete and the starter is sent one report
 
 ### Requirement: Commands take the loop name of a task loop
-`handoff-set`, `handoff-doctor`, and `handoff-cleanup` SHALL act on a task loop when given its name where they take a change id. `handoff-finish <loop-name>` and `handoff-set <loop-name> finish` SHALL refuse, saying the loop has no finish stage.
+`handoff-set`, `handoff-doctor`, and `handoff-cleanup` SHALL act on a task loop when given its name where they take a change id. `handoff-finish <loop-name>` and `handoff-set <loop-name> finish` SHALL refuse, saying the loop has no finish stage. `handoff-set <loop-name> review --worktree new` SHALL refuse, with or without `--replace`, changing nothing.
 
 #### Scenario: Round limit of a task loop
 - **WHEN** a task loop stopped at its round limit and `handoff-set fix-readme implement --max-round 6` runs
@@ -104,12 +108,39 @@ Routing in a task loop SHALL apply the same checks, round limit, and reports as 
 - **WHEN** `handoff-finish fix-readme` runs on a task loop whose review passed
 - **THEN** it exits non-zero saying the loop has no finish stage, and opens nothing
 
+#### Scenario: Reviewer cannot move to its own worktree
+- **WHEN** `handoff-set fix-readme review --worktree new` runs before the reviewer opened, or with `--replace` after it opened
+- **THEN** it exits non-zero saying a task loop's reviewer works in the loop's checkout, `loop.yaml` is unchanged, no session is closed, and no worktree is created
+
+#### Scenario: Reviewer replaced in the same checkout
+- **WHEN** `handoff-set fix-readme review codex:gpt-6.2-sol:high --replace` runs on a task loop whose reviewer is open
+- **THEN** the reviewer is replaced as in a loop for a change, and works in the loop's checkout
+
+### Requirement: A task loop's name starts no other loop
+While a task loop of a name exists in any worktree of the repository, `handoff-start <that name>` SHALL refuse to start an implementation loop or a design loop of that name, before a worktree, loop file, or session is created, naming the task loop and `handoff-cleanup`. A change of that name that has no loop SHALL NOT stop a task loop from starting.
+
+#### Scenario: Change loop after a task loop
+- **WHEN** a task loop `fix-readme` exists in the main worktree, `feature/fix-readme` holds the active change `fix-readme`, `../<repo>-fix-readme` does not exist, and `handoff-start fix-readme` runs
+- **THEN** it exits non-zero naming the task loop, and creates no worktree, loop file, or session
+
+#### Scenario: Design loop after a task loop
+- **WHEN** the same task loop exists and `handoff-start fix-readme --workflow design-review-flow` runs from a clean checkout on `feature/fix-readme`
+- **THEN** it exits non-zero naming the task loop, and writes and opens nothing
+
+#### Scenario: Waiting implementer is still resumed
+- **WHEN** the loop of the change `add-export` has an implementer that stopped at a dialog and `handoff-start add-export` runs again
+- **THEN** the prompt is sent to that implementer as before
+
 ### Requirement: Cleanup of a task loop keeps the checkout
 With `--yes`, cleanup of a task loop SHALL copy its records, the reports they reference, and `task.md` to a new `<main worktree>/.agent-handoff/archive/<loop-name>/task-NN/`, close the sessions the loop opened, remove the loop directory, and remove a `.pi/settings.json` the loop wrote. It MUST NOT remove the checkout or any branch.
 
 #### Scenario: Passed task loop
 - **WHEN** `handoff-cleanup fix-readme --yes` runs on a passed task loop in a clean checkout
 - **THEN** the records and `task.md` are under `archive/fix-readme/task-01/`, the implementer and reviewer sessions are closed, and the checkout and its branch remain
+
+#### Scenario: Reused reviewer is kept
+- **WHEN** the loop was started with `--reviewer-session <id>` and is cleaned up
+- **THEN** that reviewer session is not closed
 
 #### Scenario: Name used again
 - **WHEN** a second task loop named `fix-readme` is later cleaned up

@@ -69,3 +69,18 @@ For an implementation loop with `--yes`, cleanup SHALL copy each worktree's reco
 #### Scenario: Task loop uses its own cleanup rules
 - **WHEN** `handoff-cleanup fix-readme --yes` runs on a passed task loop that worked in a worktree other than the main one
 - **THEN** that worktree and its branch are kept
+
+### Requirement: A review or finish role can move to its own worktree
+`handoff-set` SHALL accept `--worktree new` to make a review or finish role that uses the implementer's worktree work in a worktree of its own, applied with the other new settings and checked by the one-Pi-role-per-worktree rule. Moving a role back to the implementer's worktree SHALL be refused. This applies to an implementation loop; `handoff-set` refuses a design loop and refuses `--worktree new` in a task loop.
+
+#### Scenario: Pi reviewer next to a Pi finish role
+- **WHEN** the finish role is a shared Pi role and `handoff-set add-export review pi:openai/gpt-6.2-sol:medium:api --worktree new` runs
+- **THEN** the check passes, `loop.yaml` sets the review worktree to `new`, and the reviewer later opens in its own worktree
+
+#### Scenario: Moving back to the shared worktree
+- **WHEN** `handoff-set add-export review codex:gpt-6.2-sol:high --worktree shared` runs
+- **THEN** it exits non-zero saying only `--worktree new` is supported, and `loop.yaml` is unchanged
+
+#### Scenario: Task loop reviewer
+- **WHEN** `handoff-set fix-readme review --worktree new` runs on a task loop
+- **THEN** it exits non-zero and `loop.yaml` is unchanged
