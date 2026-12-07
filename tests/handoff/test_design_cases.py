@@ -829,6 +829,17 @@ class DesignWorkflowCases(unittest.TestCase):
         self.assertEqual(len(self.sends(AUTHOR)), 2, self.actions(directory))
         self.assert_patterns(self.actions(directory), "user:design-pass$")
 
+    def test_project_flow_end_starter(self):
+        """end starter with review blocked user: a pass counts as completion and sends the author one message (D6)"""
+        directory = self.flow_project("wf-end", "w7")
+        flow = directory / ".agent-handoff/workflows.yaml"
+        flow.write_text(read(flow).replace("arch-flow:\n  start: implement\n", "arch-flow:\n  start: implement\n"
+                                           "  end: starter\n"), encoding="utf-8")
+        self.assertEqual(self.start(directory).returncode, 0)
+        self.review(directory, "pass")
+        self.assert_patterns(self.actions(directory), "user:design-pass$")
+        self.assertEqual(len(self.sends(AUTHOR)), 1, self.box.hc_sends())
+
     def test_project_flow_blocked_user(self):
         """a review stopped at the limit with review blocked user sends the author nothing"""
         directory = self.flow_project("wf-user", "w2")
