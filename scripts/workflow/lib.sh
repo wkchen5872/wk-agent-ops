@@ -15,7 +15,8 @@ _jq_write() {
 }
 
 # Register a hook entry in a JSON settings file (Claude or Gemini format).
-# Creates the file with '{}' if it does not exist or is invalid JSON.
+# Creates the file with '{}' if it does not exist. A file that is not valid JSON is left as it is, with a warning:
+# it may hold settings that a syntax error only hides.
 # Optional <status_message> (Codex /hooks name) is written on a new handler and
 # fills an existing one only when its name is absent, null, or blank.
 # Usage: _register_settings_hook <file> <event_name> <matcher> <hook_cmd> [status_message]
@@ -27,8 +28,12 @@ _register_settings_hook() {
   local status_message="${5:-}"
 
   mkdir -p "$(dirname "$settings_file")"
-  if [[ ! -f "$settings_file" ]] || ! jq empty "$settings_file" 2>/dev/null; then
+  if [[ ! -f "$settings_file" ]]; then
     echo '{}' > "$settings_file"
+  elif ! jq empty "$settings_file" 2>/dev/null; then
+    echo "  ⚠️ Skipped $settings_file: it is not valid JSON, so the $event_name hook was not registered." >&2
+    echo "     Fix the file, then run the installer again." >&2
+    return 0
   fi
 
   if _jq_write "$settings_file" \

@@ -237,6 +237,19 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual("", name_of(path, UNRELATED_HOOK))
         self.assertEqual(expected, without_names(load(path)))
 
+    def test_018a(self):
+        """a settings file that is not valid JSON is left as it is; the other hosts are still registered"""
+        home = os.path.join(self.tmp, "invalid-json-home")
+        cmd = 'bash "%s"' % os.path.join(home, ".config/wk-workflow/hooks/openspec-branch-creator.sh")
+        broken = os.path.join(home, ".claude/settings.json")
+        os.makedirs(os.path.dirname(broken))
+        with open(broken, "w", encoding="utf-8") as f:
+            f.write('{"model": "keep",}\n')
+        before = contents(broken)
+        self.branch_script("install.sh", home)
+        self.assertEqual(before, contents(broken))
+        self.assertEqual(1, count(os.path.join(home, ".codex/hooks.json"), "PostToolUse", cmd))
+
     def test_019(self):
         """uninstaller removes Codex and Copilot registrations"""
         os.makedirs(self.h(".codex"), exist_ok=True)
