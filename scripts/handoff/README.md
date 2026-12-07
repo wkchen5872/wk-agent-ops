@@ -42,7 +42,7 @@
 ### 新增一個 Host 的步驟
 
 1. 在 `hosts/` 新增模組，實作上述操作（含 `agent_of`、`cwd_of`），加入 `HOSTS`，並把名稱加入 `model.HOST_NAMES`（`unit` 區段檢查兩者一致）。
-2. host 不支援某個操作時明確拋出 `HandoffError`（如 `herdr-app` 的 `close_role`），並記錄在 `docs/agent-handoff/hosts.md`。
+2. host 不支援某個操作時明確拋出 `HandoffError`，並記錄在 `docs/agent-handoff/hosts.md`。
 3. 在 `tests/handoff/fakes/` 新增該 host 的假 CLI，補齊黑箱案例，再執行完整測試。
 
 ---

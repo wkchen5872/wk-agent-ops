@@ -398,7 +398,7 @@ def _change(d: str, change: str, role: Role, override: str, new_worktree: bool, 
     if old:
         why = _close_old(d, role, old)
         if why:
-            raise HandoffError("the old %s session %s was not closed (%s); nothing was changed" % (role.value, old, why))
+            raise HandoffError("the old %s session %s was not closed (%s); the role's settings were not changed" % (role.value, old, why))
         if drop:
             with contextlib.suppress(OSError):
                 os.remove(drop)
