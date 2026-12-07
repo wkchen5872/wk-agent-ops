@@ -153,6 +153,9 @@ sync_rules() (
   fi
 )
 
+# path_present <rel>: <rel> exists in the target, also as a symlink that points nowhere.
+path_present() { [[ -e "$TARGET/$1" || -L "$TARGET/$1" ]]; }
+
 # rr_link <rel>: the first symlinked path component at or above <rel>, inside the target.
 rr_link() {
   local walk="$TARGET" part
@@ -351,7 +354,7 @@ retire_paths() {
   local rel note
   refresh_legacy_link_paths
   for rel in "$@"; do
-    [[ -e "$TARGET/$rel" || -L "$TARGET/$rel" ]] || continue
+    path_present "$rel" || continue
     note="$(rr_status "$rel"); review the retained copy."
     case "$rel" in
       */skills/github-issue|*/skills/github-pr|*/skills/change-review)
@@ -360,6 +363,32 @@ retire_paths() {
     legacy_cleanup_allowed "$rel" "$note" || continue
     rm -rf -- "${TARGET:?}/$rel" && echo "ℹ️  removed retired $rel ($(rr_status "$rel"))"
   done
+}
+
+# retire_with_emptied_parent <rel>...: retire each entry that exists, then remove its directory when that left it empty.
+retire_with_emptied_parent() {
+  local rel
+  for rel in "$@"; do
+    path_present "$rel" || continue
+    retire_paths "$rel"
+    if ! path_present "$rel"; then
+      rmdir "$TARGET/${rel%/*}" 2>/dev/null || true
+    fi
+  done
+}
+
+# append_ignore_rule <comment> <rule>: add the rule under its comment at the end of the target's .gitignore.
+append_ignore_rule() {
+  local file="$TARGET/.gitignore"
+  if [[ -f "$file" ]]; then
+    # Keep the file newline-terminated so the appended block cannot join a line.
+    if [[ -n "$(tail -c 1 "$file")" ]]; then
+      printf '\n' >> "$file"
+    fi
+    printf '\n# %s\n%s\n' "$1" "$2" >> "$file"
+  else
+    printf '# %s\n%s\n' "$1" "$2" > "$file"
+  fi
 }
 
 # --- Install common ---
@@ -452,9 +481,9 @@ refresh_legacy_link_paths
 remove_legacy_paths -f "${LEGACY_RULE_PATHS[@]}"
 
 # Retire the GitHub handoff identity-check script whatever its content, then its parents once they are empty.
-if [[ -e "$TARGET/$LEGACY_ID_SCRIPT" || -L "$TARGET/$LEGACY_ID_SCRIPT" ]]; then
+if path_present "$LEGACY_ID_SCRIPT"; then
   retire_paths "$LEGACY_ID_SCRIPT"
-  if [[ ! -e "$TARGET/$LEGACY_ID_SCRIPT" && ! -L "$TARGET/$LEGACY_ID_SCRIPT" ]]; then
+  if ! path_present "$LEGACY_ID_SCRIPT"; then
     for legacy_parent in scripts/github scripts; do
       if legacy_cleanup_allowed "$legacy_parent"; then
         rmdir "$TARGET/$legacy_parent" 2>/dev/null || true
@@ -465,13 +494,7 @@ fi
 
 # Retire the acceptance-case banks that used to ship inside these skills whatever their content; they now
 # live in the wk-agent-ops repository's tests/acceptance/. An emptied references directory goes with them.
-for case_rel in "${RETIRED_CASE_PATHS[@]}"; do
-  [[ -e "$TARGET/$case_rel" || -L "$TARGET/$case_rel" ]] || continue
-  retire_paths "$case_rel"
-  if [[ ! -e "$TARGET/$case_rel" && ! -L "$TARGET/$case_rel" ]]; then
-    rmdir "$TARGET/${case_rel%/*}" 2>/dev/null || true
-  fi
-done
+retire_with_emptied_parent "${RETIRED_CASE_PATHS[@]}"
 
 # Retire the renamed github-* entries, the split change-review skill, and the handoff guidance.
 retire_paths "${RETIRED_SKILL_PATHS[@]}" "${RETIRED_AGENT_PATHS[@]}" "${RETIRED_GUIDANCE_PATHS[@]}"
@@ -481,13 +504,7 @@ retire_paths "${RETIRED_SCOPED_PATHS[@]}"
 
 # Retire the agent-handoff skill's writer and its reader whatever their content; the handoff runtime's
 # handoff-write replaces them. An emptied scripts directory goes with them; an installed handoff-author keeps it.
-for writer_rel in "${RETIRED_WRITER_PATHS[@]}"; do
-  [[ -e "$TARGET/$writer_rel" || -L "$TARGET/$writer_rel" ]] || continue
-  retire_paths "$writer_rel"
-  if [[ ! -e "$TARGET/$writer_rel" && ! -L "$TARGET/$writer_rel" ]]; then
-    rmdir "$TARGET/${writer_rel%/*}" 2>/dev/null || true
-  fi
-done
+retire_with_emptied_parent "${RETIRED_WRITER_PATHS[@]}"
 
 # Remove the retired entropy audit from existing installations.
 refresh_legacy_link_paths
@@ -592,15 +609,7 @@ wi_versioned_effect() {
 }
 
 if ! wi_rule_line_present && ! wi_versioned_effect; then
-  if [[ -f "$TARGET/.gitignore" ]]; then
-    # Keep the file newline-terminated so the appended block cannot join a line.
-    if [[ -n "$(tail -c 1 "$TARGET/.gitignore")" ]]; then
-      printf '\n' >> "$TARGET/.gitignore"
-    fi
-    printf '\n# Local, disposable Work Item records\n%s\n' "$WI_RULE" >> "$TARGET/.gitignore"
-  else
-    printf '# Local, disposable Work Item records\n%s\n' "$WI_RULE" > "$TARGET/.gitignore"
-  fi
+  append_ignore_rule 'Local, disposable Work Item records' "$WI_RULE"
   echo ">f+++++++ .gitignore (Work Item rule)"
 fi
 
@@ -653,10 +662,7 @@ fi
 # --- Agent handoff records: versioned ignore rule, effect check, role template seed ---
 HO_RULE='/.agent-handoff/'
 if ! { [[ -f "$TARGET/.gitignore" ]] && grep -qE '^/?\.agent-handoff/?(\*\*)?$' "$TARGET/.gitignore"; }; then
-  if [[ -f "$TARGET/.gitignore" && -n "$(tail -c 1 "$TARGET/.gitignore")" ]]; then
-    printf '\n' >> "$TARGET/.gitignore"
-  fi
-  printf '\n# Local agent handoff records and role templates\n%s\n' "$HO_RULE" >> "$TARGET/.gitignore"
+  append_ignore_rule 'Local agent handoff records and role templates' "$HO_RULE"
   echo ">f+++++++ .gitignore (agent handoff rule)"
 fi
 for ho_path in .agent-handoff/roles.yaml .agent-handoff/probe-change/01-implement.yaml; do
@@ -669,7 +675,9 @@ done
 HO_TRACKED="$(git -C "$TARGET" ls-files -- '.agent-handoff' 2>/dev/null || true)"
 if [[ -n "$HO_TRACKED" ]]; then
   echo "⚠️  Agent handoff files are already tracked in Git; the Git index was not modified:"
-  printf '      %s\n' $HO_TRACKED
+  while IFS= read -r ho_line; do
+    echo "      $ho_line"
+  done <<< "$HO_TRACKED"
 fi
 # Role templates live in the main worktree, also when installing into a linked worktree.
 HO_COMMON="$(git -C "$TARGET" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
