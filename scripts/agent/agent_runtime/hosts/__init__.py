@@ -1,5 +1,6 @@
 """Session hosts that open one agent, outside any handoff loop (design D6). Each module has
-open(agent, launch, cwd, name, prompt), which raises AgentError with the host's message when it cannot."""
+open(agent, launch, cwd, name, prompt), which raises AgentError with the host's message when it cannot; Xirp's also
+takes the project ID."""
 from __future__ import annotations
 
 from typing import Mapping, Optional

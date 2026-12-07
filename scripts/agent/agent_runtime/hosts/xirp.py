@@ -36,7 +36,7 @@ def refusal(agent: str, prompt: str) -> str:
     return ""
 
 
-def open(agent: str, launch: Launch, cwd: str, name: str, prompt: str, project: str = "") -> None:
+def open(agent: str, launch: Launch, cwd: str, name: str, prompt: str, project: str) -> None:
     options = {"model": launch.model, EFFORT_KEYS[agent]: launch.effort}
     options.update({k: v for k, v in (("profile", launch.profile), ("provider", launch.provider)) if v})
     # session:create takes the directory as a placement; it refuses the earlier worktreePath as an unknown parameter.
