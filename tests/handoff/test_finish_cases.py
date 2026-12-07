@@ -111,8 +111,8 @@ class FinishCases(unittest.TestCase):
         path = self.setup_loop("ok", "f1")
         out = self.finish(path)
         data = self.created()
-        self.assertEqual((out.returncode, self.box.created(), data.get("worktreePath"), data.get("customName"),
-                          self.config(path, "finish.session")), (0, "1", str(path), "codex - finish - add-export", "sess-1"),
+        self.assertEqual((out.returncode, self.box.created(), data.get("placement"), data.get("customName"),
+                          self.config(path, "finish.session")), (0, "1", {"kind": "directory", "path": str(path)}, "codex - finish - add-export", "sess-1"),
                          out.stdout)
 
     def test_finish_review_flow_complete(self):
@@ -376,7 +376,7 @@ class FinishCases(unittest.TestCase):
         self.assertTrue(finish.is_dir(), out.stdout)
         self.assertEqual(self.box.git(finish, "branch", "--show-current"), "feature/add-export")
         self.assertEqual(self.box.git(finish, "rev-parse", "HEAD"), head)
-        self.assertEqual((self.config(path, "finish.worktree"), self.box.created(), self.created().get("worktreePath")),
+        self.assertEqual((self.config(path, "finish.worktree"), self.box.created(), self.created()["placement"]["path"]),
                          (str(finish), "1", str(finish)), out.stdout)
 
     def test_finish_41(self):
@@ -446,7 +446,7 @@ class FinishCases(unittest.TestCase):
         self.assertEqual(self.box.git(path, "branch", "--show-current"), "")
         self.assertEqual(self.box.git(path, "rev-parse", "HEAD"), head)
         self.assertTrue((path / "work.txt").is_file())
-        self.assertEqual((self.created().get("worktreePath"), self.config(path, "finish.worktree")), (str(finish), str(finish)))
+        self.assertEqual((self.created()["placement"]["path"], self.config(path, "finish.worktree")), (str(finish), str(finish)))
 
     def test_finish_47(self):
         """finish worktree new does nothing when A is unclean"""

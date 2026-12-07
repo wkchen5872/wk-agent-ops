@@ -1066,7 +1066,8 @@ class PiCases(unittest.TestCase):
         changes = grep(calls, r"session delete sess-2\|api send")
         self.assertIn("session delete sess-2", next(iter(changes[-2:]), ""), calls)
         created = self.create(3)
-        self.assertEqual((created["agent"]["agentName"], created["worktreePath"]), ("pi", f"{s.work}-review"), created)
+        self.assertEqual((created["agent"]["agentName"], created.get("placement")),
+                         ("pi", {"kind": "directory", "path": f"{s.work}-review"}), created)
         self.assertTrue(grep(created["goal"], "add-export"), created)
         self.assertTrue(grep(read(s.work / HANDOFF / "routing.log"), "implement.yaml action=reviewer:opened:sess-3"),
                         result.stdout)

@@ -145,7 +145,7 @@ class StartCases(unittest.TestCase):
         data = self.created()
         agent = data["agent"]
         opts = agent["options"]
-        self.assertEqual((self.box.created(), data.get("worktreePath"), data.get("customName"),
+        self.assertEqual((self.box.created(), data["placement"]["path"], data.get("customName"),
                          agent.get("agentName"), opts.get("model"), opts.get("effort")),
                          ("1", str(self.worktree), "claude - impl - add-export", "claude", "opus", "high"))
 

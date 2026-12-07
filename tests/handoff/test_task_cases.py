@@ -88,7 +88,7 @@ class StartTask(Base):
     def test_starts_in_the_checkout(self):
         """exit 0, the implementer opens in this checkout, and no branch or worktree is created"""
         self.assertEqual(self.out.returncode, 0, self.out.stdout)
-        self.assertEqual(self.created_start.get("worktreePath"), str(self.main))
+        self.assertEqual(self.created_start["placement"]["path"], str(self.main))
         self.assertEqual(self.box.git(self.main, "branch", "--list"), self.branches)
         self.assertEqual(len(self.box.git(self.main, "worktree", "list").splitlines()), 1)
 
@@ -250,7 +250,7 @@ class Rounds(Base):
 
     def test_reviewer_opened_in_the_checkout(self):
         goal = self.reviewer["goal"]
-        self.assertEqual(self.reviewer.get("worktreePath"), str(self.main))
+        self.assertEqual(self.reviewer["placement"]["path"], str(self.main))
         for part in (".agent-handoff/fix-readme/task.md", self.head1, ".agent-handoff/fix-readme/reviews/",
                      WRITE_ARG + " --change fix-readme --role review"):
             self.assertIn(part, goal)
@@ -321,7 +321,7 @@ class SetReviewer(Base):
         self.assertEqual(out.returncode, 0, out.stdout)
         kv = self.loop(p)
         self.assertEqual((kv.value("reviewer.session"), kv.value("reviewer.worktree")), ("sess-3", str(p)), out.stdout)
-        self.assertEqual(self.goal(3).get("worktreePath"), str(p))
+        self.assertEqual(self.goal(3)["placement"]["path"], str(p))
 
 
 class Cleanup(Base):

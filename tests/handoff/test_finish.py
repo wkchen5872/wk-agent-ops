@@ -155,7 +155,7 @@ class FinishWriteFailureTest(unittest.TestCase):
         self.assertEqual(hits, [r + "/.agent-handoff/add-export/loop.yaml"])
         self.assertTrue(rc != 0 and frc == 0 and self.created(v) == "1"
                         and kvfile.load(r + "/.agent-handoff/add-export/loop.yaml").value("finish.worktree") == r + "-finish"
-                        and json.loads(self.fx.read(v["STATE"] + "/create-1.json"))["worktreePath"] == r + "-finish", (v, out, fout))
+                        and json.loads(self.fx.read(v["STATE"] + "/create-1.json"))["placement"]["path"] == r + "-finish", (v, out, fout))
 
     def test_move_rewound(self):
         """completing a move cut short refuses a finish worktree without the blocked finish's commit (pi-role-review-r04/F-08)"""

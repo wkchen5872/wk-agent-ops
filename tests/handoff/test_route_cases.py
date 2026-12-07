@@ -193,7 +193,7 @@ class RouteCases(unittest.TestCase):
         data = self.session()
         agent = data.get("agent", {})
         options = agent.get("options", {})
-        self.assertEqual((self.box.created(), data.get("worktreePath"), data.get("customName"),
+        self.assertEqual((self.box.created(), data["placement"]["path"], data.get("customName"),
                           agent.get("agentName"), options.get("model"), options.get("reasoning_effort"),
                           self.config(self.shared, "reviewer.session"), self.config(self.shared, "reviewer.worktree")),
                          ("1", str(self.shared), "codex - review - add-export", "codex", "gpt-6.1-sol", "high",
@@ -418,7 +418,7 @@ class RouteCases(unittest.TestCase):
         self.assertTrue(self.wb.is_dir() and self.yaml(self.wb).is_file())
         self.assertEqual(self.box.git(self.wb, "rev-parse", "HEAD"), head)
         self.assertNotEqual(self.config(self.shared, "reviewer.worktree"), "x")
-        self.assertEqual(self.session().get("worktreePath"), str(self.wb))
+        self.assertEqual(self.session()["placement"]["path"], str(self.wb))
         for path in (self.wa, self.wb):
             self.assertEqual(self.config(path, "reviewer.worktree"), str(self.wb))
             self.assertEqual(self.config(path, "reviewer.session"), "sess-1")
@@ -607,7 +607,7 @@ class RouteCases(unittest.TestCase):
         report, head = self.reported_round(self.rr, "r2.md", "r2\n", "three")
         out = self.replace_reviewer(self.rr, "--worktree", "new")
         data = self.session(2)
-        self.assertEqual((out.returncode, data.get("worktreePath"), data["agent"].get("agentName")),
+        self.assertEqual((out.returncode, data["placement"]["path"], data["agent"].get("agentName")),
                          (0, f"{self.rr}-review", "claude"), out.stdout)
         goal = data["goal"]
         self.assertIn(f"commit {head} round 3", goal)

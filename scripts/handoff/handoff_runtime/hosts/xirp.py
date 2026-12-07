@@ -95,8 +95,9 @@ def _create(project: str, wt: str, t: RoleTemplate, name: str, prompt: str) -> s
     before = _ids_named(name)
     options = {"model": t.model, h.xirp_effort_key: t.effort}
     options.update({k: v for k, v in (("profile", t.profile), ("provider", t.provider)) if v})
-    body = {"projectId": project, "worktreePath": wt, "customName": name, "goal": prompt, "background": True,
-            "agent": {"agentName": t.harness, "options": options}}
+    # session:create takes the directory as a placement; it refuses the earlier worktreePath as an unknown parameter.
+    body = {"projectId": project, "placement": {"kind": "directory", "path": wt}, "customName": name, "goal": prompt,
+            "background": True, "agent": {"agentName": t.harness, "options": options}}
     if proc.run(["xirp", "api", "send", "session:create", "--json", json.dumps(body, indent=2, ensure_ascii=False)]).returncode:
         raise Failed("xirp session:create failed")
     waited = 0

@@ -358,7 +358,7 @@ class NotifyCases(unittest.TestCase):
         self.notice(verdict="pass")
         self.assertTrue(self.box.routed(self.finish_path, "02-review.yaml"))
         data = json.loads(read(self.box.state / "create-1.json"))
-        self.assertEqual(data.get("worktreePath"), str(self.finish_worktree))
+        self.assertEqual(data.get("placement"), {"kind": "directory", "path": str(self.finish_worktree)})
 
     def test_notify_39(self):
         """an unclean finish worktree is not reused and its content is kept"""
