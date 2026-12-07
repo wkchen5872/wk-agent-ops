@@ -19,6 +19,7 @@ generated: { by: Codex/GPT-6, at: 2026-12-03T22:53:32+08:00 }
 ```text
 <main-worktree>/.agent-handoff/
 ├── roles.yaml                  ← 專案的角色範本（安裝時缺少才建立，不覆寫）
+├── afk-orchestrator.md         ← `afk_orchestrator` 角色的規則（安裝時缺少才建立，不覆寫）
 ├── workflows.yaml              ← 選用：專案的 workflow（安裝程式不建立；沒有時用內建 workflow）
 └── archive/<change-id>/        ← handoff-cleanup 歸檔的歷史交件單、報告與 Work Items
     └── design-NN/              ← 每次設計迴圈各自的歸檔（01 起取第一個未用的編號）
@@ -68,6 +69,18 @@ handoff-start [<branch>] --role <role> [--prompt <text>]
 - 設定 `profile` 的角色會被拒絕（單獨開啟不支援 profile）。Pi 角色會先檢查 provider、model 與 `billing` 是否符合實際憑證，不符或無法檢查時拒絕。所有拒絕都發生在建立 worktree 或 Session 之前。
 - 不能與 `--workflow`、`--impl`、`--review`、`--worktree`、`--reviewer-session`、`--name` 合用；`--prompt` 只能搭配 `--role` 或 `--name`（任務迴圈，見 [README 第 7 節](README.md#7-handoff-start---name-loop-name---prompt-text--任務迴圈)）。
 - `--role closer` 不做審查通過、`HEAD` 或乾淨工作區的檢查；要依檢查收尾迴圈，仍用 `handoff-finish`。
+
+### 外出時的 orchestrator：`afk_orchestrator`
+
+範例角色 `afk_orchestrator` 不屬於任何 workflow 的階段。你外出時，在主 worktree 單獨開啟它。要實作的 Change 可以寫在 `--prompt`，也可以不帶 `--prompt`，開啟後在 Session 裡輸入；一個或多個、Change 名稱或 `feature/<change-id>` 分支名稱都可以：
+
+```bash
+handoff-start --role afk_orchestrator --prompt "add-export、fix-login"
+```
+
+它依 `.agent-handoff/afk-orchestrator.md` 工作：依相依性排定順序（無關的 Change 可同時進行），每個 Change 啟動一個 `coding-auto-flow` 迴圈，收尾完成後合併進 main、執行 `handoff-cleanup` 並刪除分支。運作中的判斷（信任對話框、提高輪數上限、實作或審查角色用量上限時換 model、實作範圍、合併衝突與合併後的檢查失敗）由它決定並記進 Work Item；資安、技術框架選擇、路線分歧與設計大方向、收尾角色的用量上限，以及丟棄還沒合併的工作，則停下該 Change 等你回來。不 push。
+
+`afk-orchestrator.md` 由專案安裝程式從 Skill 的 `afk-orchestrator.example.md` 複製到主 worktree，缺少時才建立，不覆寫，可依專案調整規則。**既有的 `roles.yaml` 不會被覆寫**，請從 `roles.example.yaml` 手動複製 `afk_orchestrator` 區段。
 
 > [!TIP]
 > 務必明確填寫 `model` 與 `effort`，否則工具啟動時會退回本機最後一次 `/model` 儲存的預設值。

@@ -52,7 +52,7 @@ bash scripts/skills/install.sh --target /path/to/repo # 2. 每個專案執行一
    - 安裝 Pi trigger（`~/.pi/agent/extensions/wk-handoff.ts`）；已開啟的 Pi 請執行 `/reload`，並於主 worktree 執行一次 `/trust`。
    - 若缺少 `~/.codex/handoff-net.config.toml`，會自動建立（供需要連網的 Codex 收尾角色使用）。
 2. **專案 Skill** (`scripts/skills/install.sh`)：
-   - 安裝 `agent-handoff` skill（只含規則與範本，不含腳本）、將 `/.agent-handoff/` 加入 `.gitignore`，並在主 worktree 缺少 `.agent-handoff/roles.yaml` 時建立範本（不覆寫既有設定）。
+   - 安裝 `agent-handoff` skill（只含規則與範本，不含腳本）、將 `/.agent-handoff/` 加入 `.gitignore`，並在主 worktree 缺少 `.agent-handoff/roles.yaml` 或 `.agent-handoff/afk-orchestrator.md` 時建立範本（不覆寫既有設定）。
 
 > [!NOTE]
 > 升級前請先完成或以 `handoff-cleanup` 結束進行中的迴圈，再依序重跑 `scripts/handoff/install.sh` 與 `scripts/skills/install.sh`。
@@ -133,7 +133,7 @@ handoff-start <branch> [選項]
 handoff-start [<branch>] --role <role> [--prompt <text>]
 ```
 
-不建立迴圈，用 `roles.yaml` 中 `<role>` 的工具、模型與 effort 開啟一個 Agent，第一則訊息是該角色的 `instructions` 接著 `--prompt`。有 `<branch>` 時在該分支的 worktree 工作（任何 `agent-start` 能解析的分支，不限 `feature/`），沒有時在目前目錄。設定 `profile` 的角色會被拒絕；不能與迴圈選項合用。細節見 [單獨開啟一個角色](configure.md#單獨開啟一個角色handoff-start---role)。
+不建立迴圈，用 `roles.yaml` 中 `<role>` 的工具、模型與 effort 開啟一個 Agent，第一則訊息是該角色的 `instructions` 接著 `--prompt`。有 `<branch>` 時在該分支的 worktree 工作（任何 `agent-start` 能解析的分支，不限 `feature/`），沒有時在目前目錄。設定 `profile` 的角色會被拒絕；不能與迴圈選項合用。細節見 [單獨開啟一個角色](configure.md#單獨開啟一個角色handoff-start---role)。外出時可用範例角色 `afk_orchestrator` 代為啟動、合併與清理多個 Change，見 [外出時的 orchestrator](configure.md#外出時的-orchestratorafk_orchestrator)。
 
 #### starter 報告
 

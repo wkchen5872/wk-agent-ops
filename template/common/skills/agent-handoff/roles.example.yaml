@@ -57,6 +57,20 @@ closer:
   effort: medium
   name: "codex - finish - {change}"
 
+# AFK orchestrator: a session that runs Changes while you are away. It is not a stage of any workflow; open it
+# alone in the main worktree, naming the Changes in --prompt, or without --prompt and name them in the session:
+#   handoff-start --role afk_orchestrator --prompt "add-export, fix-login"
+# It starts one coding-auto-flow loop per Change (in dependency order, unrelated ones in parallel), merges each
+# finished Change into main and cleans up. Its rules are in .agent-handoff/afk-orchestrator.md, seeded beside
+# this file from afk-orchestrator.example.md when missing and never overwritten; edit it for this repository.
+# An existing roles.yaml is never overwritten: copy this section into it by hand.
+afk_orchestrator:
+  harness: claude
+  model: opus
+  effort: high
+  name: "claude - afk-orchestrator"
+  instructions: "讀主 worktree 的 .agent-handoff/afk-orchestrator.md，依它擔任 orchestrator。要實作的 Change 接在後面；後面沒有時，先問使用者。"
+
 # --- Pi role example ---
 # A role can run in Pi (harness: pi). A Pi role also sets provider and billing:
 #   provider  the Pi provider that owns the model (pi --list-models <model> lists every provider)

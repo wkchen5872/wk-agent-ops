@@ -695,6 +695,13 @@ if [[ "${WK_AGENT_OPS_SKIP_HANDOFF_ROLE_SEED:-}" != 1 \
   cp "$COMMON/skills/agent-handoff/roles.example.yaml" "$HO_MAIN/.agent-handoff/roles.yaml"
   echo ">f+++++++ .agent-handoff/roles.yaml (example role templates; edit freely, not tracked)"
 fi
+# The AFK orchestrator's rules, named by the afk_orchestrator role; seeded on its own so an existing roles.yaml gets it too.
+if [[ "${WK_AGENT_OPS_SKIP_HANDOFF_ROLE_SEED:-}" != 1 \
+  && -f "$COMMON/skills/agent-handoff/afk-orchestrator.example.md" && ! -e "$HO_MAIN/.agent-handoff/afk-orchestrator.md" ]]; then
+  mkdir -p "$HO_MAIN/.agent-handoff"
+  cp "$COMMON/skills/agent-handoff/afk-orchestrator.example.md" "$HO_MAIN/.agent-handoff/afk-orchestrator.md"
+  echo ">f+++++++ .agent-handoff/afk-orchestrator.md (AFK orchestrator rules; edit freely, not tracked)"
+fi
 
 # --- Activation entry reachability ---
 # A tool that reads only AGENTS.md discovers project instructions from the project

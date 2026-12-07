@@ -8,6 +8,8 @@ from handoffcases import ROOT, SKILL, Sandbox, entry, grep, kvfile, read
 EXAMPLE = SKILL / "roles.example.yaml"
 RUNTIME = ".config/wk-workflow/handoff"
 ROLE_FILE = ".agent-handoff/roles.yaml"
+AFK_EXAMPLE = SKILL / "afk-orchestrator.example.md"
+AFK_FILE = ".agent-handoff/afk-orchestrator.md"
 LOOP_FILE = ".agent-handoff/add-export/loop.yaml"
 
 
@@ -109,6 +111,29 @@ fi"""
         self.install(self.target)
         self.assertTrue(edited)
         self.assertEqual(read(roles).rstrip("\n"), edited)
+
+    def test_install_afk_seed(self):
+        """seeds afk-orchestrator.md from the example when missing, beside an existing roles.yaml too"""
+        target = self.repo("install-afk-seed")
+        (target / ".agent-handoff").mkdir()
+        (target / ROLE_FILE).write_text("# mine\n")
+        self.expect(self.install(target))
+        self.assertEqual((target / AFK_FILE).read_bytes(), AFK_EXAMPLE.read_bytes())
+        self.assertEqual(read(target / ROLE_FILE), "# mine\n")
+        self.assertEqual(self.box.run(["git", "-C", target, "check-ignore", "-q", AFK_FILE]).returncode, 0)
+
+    def test_install_afk_keep(self):
+        """never overwrites an existing afk-orchestrator.md"""
+        target = self.repo("install-afk-keep")
+        (target / ".agent-handoff").mkdir()
+        (target / AFK_FILE).write_text("my rules\n")
+        self.expect(self.install(target))
+        self.assertEqual(read(target / AFK_FILE), "my rules\n")
+
+    def test_install_afk_role(self):
+        """the example defines afk_orchestrator, whose instructions name the seeded file"""
+        self.assertEqual(self.get("afk_orchestrator.harness"), "claude")
+        self.assertIn(AFK_FILE, self.get("afk_orchestrator.instructions"))
 
     def test_install_06(self):
         """installs no script under the .agents/ and .claude/ agent-handoff skills"""
