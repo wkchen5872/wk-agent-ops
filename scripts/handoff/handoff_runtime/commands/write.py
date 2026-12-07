@@ -11,7 +11,7 @@ from agent_runtime import git, proc
 
 from .. import HandoffError, is_id
 from ..harness import agent_block
-from ..worktree import RECORD, loop_dirs
+from ..worktree import RECORD, change_dir, loop_dirs
 
 USAGE = """Write one agent-handoff record: .agent-handoff/<change>/<NN>-<role>.yaml in this worktree.
 Usage: handoff-write --change <id> --role implement|review|finish --status done|blocked
@@ -55,7 +55,7 @@ def write(cwd: str, change: str, role: str, status: str, head: str, verdict: str
     elif verdict:
         raise HandoffError("only review records carry a verdict")
 
-    d = "%s/.agent-handoff/%s" % (root, change)
+    d = change_dir(root, change)
     try:
         os.makedirs(d, exist_ok=True)
     except OSError:

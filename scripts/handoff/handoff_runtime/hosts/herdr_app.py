@@ -16,7 +16,7 @@ from ..harness import HARNESSES, argv
 from ..jsonvalues import alt_empty, items, jq_text, json_values, raw, raw_field
 from ..kvfile import KV
 from ..model import Role, RoleTemplate, check_line
-from ..worktree import loop_set
+from ..worktree import load_loop, loop_set, loop_yaml
 from . import delivery
 from .delivery import Delivery, Failed, Status
 
@@ -172,7 +172,7 @@ def close(loop_dir: str, role: str, session: str) -> bool:
     """Close close_target unless the app no longer shows it (closed earlier, or by an earlier role of this cleanup),
     then remove the role's finished terminals from herdr-core. False unless both are confirmed, so cleanup keeps
     the worktrees."""
-    kv = kvfile.load(loop_dir + "/loop.yaml")
+    kv = load_loop(loop_dir)
     if close_target(kv, role) is None:
         return True
     ls = layout()
@@ -268,7 +268,7 @@ def _space_for(kv: KV, role: str, wt: str) -> Optional[str]:
 
 def _append(loop_dir: str, key: str, value: str) -> None:
     """Add value to the space-separated list at key in every loop.yaml."""
-    cur = kvfile.load(loop_dir + "/loop.yaml").value(key)
+    cur = load_loop(loop_dir).value(key)
     if not loop_set(loop_dir, key, (cur + " " if cur else "") + value):
         raise Failed("")
 
@@ -276,7 +276,7 @@ def _append(loop_dir: str, key: str, value: str) -> None:
 def open(loop_dir: str, role: str, wt: str, name: str, prompt: str, t: RoleTemplate) -> Delivery:
     """Open the role in the app with the prompt as its task, then wait for the agent to start on it. A tab left waiting
     on a dialog by an earlier attempt (<role>.pending_prompt) is only checked again: its task is still with the app."""
-    loop = loop_dir + "/loop.yaml"
+    loop = loop_yaml(loop_dir)
     kv = kvfile.load(loop)
     term = kv.value(role + ".session")
     try:
@@ -349,7 +349,7 @@ def open(loop_dir: str, role: str, wt: str, name: str, prompt: str, t: RoleTempl
 def exists(loop_dir: str, role: str, term: str) -> bool:
     """The terminal is live and runs the role's harness."""
     r = _hc("get", "--json", term)
-    return r.returncode == 0 and _runs(r.stdout, kvfile.load(loop_dir + "/loop.yaml").value(
+    return r.returncode == 0 and _runs(r.stdout, load_loop(loop_dir).value(
         Role.of_key(role).template_section + ".harness"))
 
 
@@ -368,7 +368,7 @@ def message(loop_dir: str, role: str, term: str, text: str) -> Delivery:
     refused = delivery.guard(loop_dir, role, term)
     if refused:
         return Delivery(Status.FAILED, reason=refused)
-    kv = kvfile.load(loop_dir + "/loop.yaml")
+    kv = load_loop(loop_dir)
     answer = _answer(term)
     if not _runs(answer, kv.value(Role.of_key(role).template_section + ".harness")):
         return Delivery(Status.FAILED, reason="terminal %s no longer runs the %s's agent (Herdr app tab %s); nothing was sent"
@@ -414,7 +414,7 @@ def close_role(loop_dir: str, role: str, session: str, harness: str) -> Optional
     """End one role's session for handoff-set: close only the role's own tab (never its space, which another role may
     share) and remove its terminal. A tab the app no longer shows and a terminal herdr-core no longer knows count as
     closed, so running the command again finishes an interrupted close. None once closed, else why not."""
-    kv = kvfile.load(loop_dir + "/loop.yaml")
+    kv = load_loop(loop_dir)
     tab = kv.value(role + ".happ_tab")
     if not tab:
         return "the loop did not open terminal %s, so it is not closed" % session

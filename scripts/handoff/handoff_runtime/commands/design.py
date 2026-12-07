@@ -55,7 +55,7 @@ def _refuse_existing(change: str, wt: str) -> None:
     d = worktree.find_any_loop(change, wt)
     if d is None:
         return
-    phase = Loop.from_kv(kvfile.load(d + "/loop.yaml")).phase
+    phase = Loop.from_kv(worktree.load_loop(d)).phase
     if phase == "task":
         raise HandoffError("the task loop %s exists (%s); run handoff-cleanup %s first" % (change, d, change))
     if phase == "design":
@@ -90,8 +90,8 @@ def _write_loop(change: str, wt: str, roles: KV, a: Author, reviewer: str, revie
     (move-design-review-to-workflow D3, D6); its path."""
     from .start import _copy_template, stage_lines  # start imports this module
     rsec = wf.stages["review"].role
-    d = "%s/.agent-handoff/%s" % (wt, change)
-    loop = d + "/loop.yaml"
+    d = worktree.change_dir(wt, change)
+    loop = worktree.loop_yaml(d)
     os.makedirs(d, exist_ok=True)
     host = RoleTemplate.from_kv(roles, rsec).host
     with open(loop, "w", encoding="utf-8") as f:
@@ -132,7 +132,7 @@ def start_design(change: str, main: str, scratch: str, tfile: str, reviewer: str
     a = author()
     reviewer_native = _check_reviewer(roles, a, reviewer, wt, rsec) if reviewer else ""
 
-    d = "%s/.agent-handoff/%s" % (wt, change)
+    d = worktree.change_dir(wt, change)
     before = set(os.listdir(d)) if os.path.isdir(d) else None
     try:
         d = _write_loop(change, wt, roles, a, reviewer, reviewer_native, wf)
@@ -151,7 +151,7 @@ def start_design(change: str, main: str, scratch: str, tfile: str, reviewer: str
                 os.rmdir(d)
         raise HandoffError(str(e) if isinstance(e, HandoffError) else "cannot write %s/loop.yaml" % d)
     route_dir(d, wt, True, Stop())
-    loop = kvfile.load(d + "/loop.yaml")
+    loop = worktree.load_loop(d)
     print("Design loop started for %s\n  author:   %s %s (%s)\n  worktree: %s\n  loop:     %s/loop.yaml\n  reviewer: %s"
           % (change, a.host, a.session, a.harness, wt, d, loop.value("reviewer.session") or "not opened (see the notice)"))
     return 0

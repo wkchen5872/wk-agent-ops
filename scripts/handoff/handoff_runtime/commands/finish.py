@@ -59,7 +59,7 @@ def _rmdir(d: str) -> None:
 
 def _pending(loop_dir: str, role: str) -> bool:
     """An earlier open left the role waiting for its first prompt."""
-    return kvfile.load(loop_dir + "/loop.yaml").value(role + ".pending_prompt") == "true"
+    return worktree.load_loop(loop_dir).value(role + ".pending_prompt") == "true"
 
 
 def _git(d: str, *args: str) -> bool:
@@ -71,7 +71,7 @@ def _git(d: str, *args: str) -> bool:
 
 def finish_check(d: str) -> Tuple[bool, str]:
     """(True, the passing head), or (False, the reason the loop cannot finish)."""
-    loop_path = d + "/loop.yaml"
+    loop_path = worktree.loop_yaml(d)
     impl = kvfile.load(loop_path).value("implementer.worktree")
     if worktree.has_finish_record(d):
         return False, "the loop already has a finish record (a blocked one is retried with handoff-finish)"
@@ -106,7 +106,7 @@ def finish_record(d: str, wt: str, change: str) -> bool:
     """Give the finish worktree its own loop.yaml naming itself, then record it in every loop.yaml. Both are attempted;
     either failing fails. The copy alone proves the loop prepared the worktree when the implementer's record cannot
     be written."""
-    copy, ok = "%s/.agent-handoff/%s/loop.yaml" % (wt, change), True
+    copy, ok = worktree.loop_yaml(worktree.change_dir(wt, change)), True
     try:
         try:
             os.makedirs(os.path.dirname(copy), exist_ok=True)
@@ -114,7 +114,7 @@ def finish_record(d: str, wt: str, change: str) -> bool:
             _err(os_error_text("mkdir", e))
             raise
         try:
-            cp(d + "/loop.yaml", copy)
+            cp(worktree.loop_yaml(d), copy)
         except OSError as e:
             _err(os_error_text("cp", e))
             raise
@@ -132,7 +132,7 @@ def finish_prepared(loop_path: str, wt: str, change: str, impl: str) -> bool:
     """This loop prepared wt: the implementer's loop.yaml records it, or (when that record could not be written, so it
     still names no finish worktree or the implementer's) wt holds this loop's untracked loop.yaml naming it. A worktree
     made by hand has neither and is never taken over."""
-    copy = "%s/.agent-handoff/%s/loop.yaml" % (wt, change)
+    copy = worktree.loop_yaml(worktree.change_dir(wt, change))
     recorded = kvfile.load(loop_path).value("finish.worktree")
     if recorded == wt:
         return True
@@ -150,7 +150,7 @@ def finish_worktree(d: str, wt: str, impl: str, change: str, head: str) -> Optio
     branch = "feature/" + change
     if os.path.isdir(wt):
         current = proc.run(["git", "-C", wt, "branch", "--show-current"]).stdout.rstrip("\n")
-        if not (finish_prepared(d + "/loop.yaml", wt, change, impl) and current == branch and git.head(wt) == head
+        if not (finish_prepared(worktree.loop_yaml(d), wt, change, impl) and current == branch and git.head(wt) == head
                 and git.clean(wt)):
             _err("cannot reuse the finish worktree " + wt)
             return None
@@ -184,7 +184,7 @@ def open_finish(d: str) -> int:
         return 1
     # No finish record yet, so a recorded session that still exists is the finish in progress.
     # ponytail: an idle one that died without a record is reused too; delete it in Xirp for a new one.
-    kv = kvfile.load(d + "/loop.yaml")
+    kv = worktree.load_loop(d)
     sid = kv.value("finish.session")
     if sid and not _pending(d, "finish") and launch.exists(d, "finish", sid):
         # An open finish whose first prompt was not confirmed is not taken as started until the user checks it.
@@ -223,7 +223,7 @@ def retry(d: str) -> int:
     and sends nothing. The gate is a claim directory, created atomically before anything is sent; it is removed only
     when the host reports that nothing was sent, so that case can be retried. finish.retried_for records the result.
     """
-    loop_path = d + "/loop.yaml"
+    loop_path = worktree.loop_yaml(d)
     rec = worktree.newest_in_loop(d)
     if rec is None:
         print("the loop has no records")
@@ -310,7 +310,7 @@ def retry(d: str) -> int:
             wt = moved
         elif mode == "new" and wt == impl + "-finish":
             # Its own copy not naming it means a move into it was cut short: complete it only on the blocked finish's work.
-            if (kvfile.load("%s/.agent-handoff/%s/loop.yaml" % (wt, change)).value("finish.worktree") != wt
+            if (worktree.load_loop(worktree.change_dir(wt, change)).value("finish.worktree") != wt
                     and not git.is_ancestor(wt, bh, "HEAD")):
                 _rmdir(claim)
                 print("the move to %s was not completed and %s is at %s, which does not hold the blocked finish's commit %s; "
@@ -349,14 +349,14 @@ def main(args: List[str]) -> int:
     d = worktree.find_loop_dir(change)
     if d is None:
         raise HandoffError("no loop for '%s' in this repository's worktrees" % change)
-    if kvfile.load(d + "/loop.yaml").value("phase") == "design":
+    if worktree.load_loop(d).value("phase") == "design":
         raise HandoffError("'%s' has a design loop, which has no finish role; after a pass run handoff-cleanup %s --yes"
                            % (change, change))
-    if "finish" not in model.Loop.from_kv(kvfile.load(d + "/loop.yaml")).stages:
+    if "finish" not in model.Loop.from_kv(worktree.load_loop(d)).stages:
         raise HandoffError("the workflow of '%s' has no finish stage; after a pass run handoff-cleanup %s --yes"
                            % (change, change))
-    model.legacy_delivery_check(kvfile.load(d + "/loop.yaml"))
-    if not checks.preflight_or_refuse("handoff-finish", d + "/loop.yaml", ["finish_template"]):
+    model.legacy_delivery_check(worktree.load_loop(d))
+    if not checks.preflight_or_refuse("handoff-finish", worktree.loop_yaml(d), ["finish_template"]):
         return 1
     rec = worktree.newest_in_loop(d)
     if rec is not None and kvfile.load(rec).value("role") == "finish" and kvfile.load(rec).value("status") == "blocked":
@@ -368,7 +368,7 @@ def main(args: List[str]) -> int:
             raise HandoffError("cannot retry: " + out)
         print("Finish retried for %s: %s" % (change, out))
         return 0
-    before = kvfile.load(d + "/loop.yaml").value("finish.session")
+    before = worktree.load_loop(d).value("finish.session")
     rc, out = captured(open_finish, d)
     if rc != 0:
         raise HandoffError(out[len("cannot finish: "):] if out.startswith("cannot finish: ") else out)

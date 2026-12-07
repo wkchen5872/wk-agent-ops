@@ -166,7 +166,7 @@ def _repair_text(phase: str, change: str, round: str, head: str, root: str, repo
 
 def to_reviewer(d: str, root: str, change: str, head: str, round: str) -> Optional[Outcome]:
     """Open the reviewer with the round, or message the open one; None when its host is not installed."""
-    loop_path = d + "/loop.yaml"
+    loop_path = worktree.loop_yaml(d)
     if host_missing(loop_path, "reviewer"):
         return None
     prev = prev_text(d)
@@ -194,7 +194,7 @@ def to_reviewer(d: str, root: str, change: str, head: str, round: str) -> Option
                 o.action, o.detail = "reviewer:open-failed", "無法把審查 worktree 記入 loop.yaml，第 %s 輪未交給審查者，迴圈已停住。" % round
                 return o
             # The reviewer's own loop.yaml must list its worktree (the Pi trigger trusts nothing else).
-            copy_dir = "%s/.agent-handoff/%s" % (wt, change)
+            copy_dir = worktree.change_dir(wt, change)
             try:
                 os.makedirs(copy_dir, exist_ok=True)
             except OSError as e:
@@ -202,7 +202,7 @@ def to_reviewer(d: str, root: str, change: str, head: str, round: str) -> Option
                 copy_dir = None
             if copy_dir is not None:
                 try:
-                    cp(loop_path, copy_dir + "/loop.yaml")
+                    cp(loop_path, worktree.loop_yaml(copy_dir))
                 except OSError as e:
                     print(os_error_text("cp", e), file=sys.stderr)
                     copy_dir = None
@@ -258,7 +258,7 @@ def to_reviewer(d: str, root: str, change: str, head: str, round: str) -> Option
 
 def to_implementer(d: str, root: str, change: str, head: str, round: str, report: str) -> Optional[Outcome]:
     """Message the implementer the review report; None when its host is not installed."""
-    loop_path = d + "/loop.yaml"
+    loop_path = worktree.loop_yaml(d)
     if host_missing(loop_path, "implementer"):
         return None
     o = Outcome()
@@ -304,14 +304,14 @@ def to_implementer(d: str, root: str, change: str, head: str, round: str, report
 def to_finish(d: str, root: str, loop: Loop, round: str) -> Optional[Outcome]:
     """Open the finish session after a passing review (trigger auto); None when its host is not installed."""
     o, change = Outcome(), loop.change
-    impl_dir = "%s/.agent-handoff/%s" % (loop.roles[Role.IMPLEMENT].worktree, change)
+    impl_dir = worktree.change_dir(loop.roles[Role.IMPLEMENT].worktree, change)
     why = ""
     try:
-        legacy_delivery_check(kvfile.load(impl_dir + "/loop.yaml"))
+        legacy_delivery_check(worktree.load_loop(impl_dir))
     except HandoffError as e:
         o.action, why = "user:finish-refused", str(e)
     if not o.action:
-        if host_missing(d + "/loop.yaml", "finish"):
+        if host_missing(worktree.loop_yaml(d), "finish"):
             return None
         ok, why = finish_check(impl_dir)
         if not ok:
@@ -399,7 +399,7 @@ def _to_starter(d: str, base: str, loop: Loop, r: Record, root: str, o: Outcome)
 
 
 def route_dir(d: str, root: str, manual: bool, stop: Stop) -> None:
-    loop_path = d + "/loop.yaml"
+    loop_path = worktree.loop_yaml(d)
     rec = worktree.newest_in(d)
     if rec is None:
         return
@@ -493,7 +493,7 @@ def run(cwd: str, manual: bool, stop: Stop) -> None:
         return
     for d in sorted(glob.glob(glob.escape(root) + "/.agent-handoff/*/")):
         d = d.rstrip("/")
-        if os.path.isfile(d + "/loop.yaml"):
+        if os.path.isfile(worktree.loop_yaml(d)):
             route_dir(d, root, manual, stop)
 
 

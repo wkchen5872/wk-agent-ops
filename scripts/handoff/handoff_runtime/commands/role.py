@@ -121,7 +121,7 @@ def _role_change_files(loop_path: str, scratch: str, role: Role, old: str, rec: 
 
 def _close_old(loop_dir: str, role: Role, old: str) -> Optional[str]:
     """Delete the old session (design D2); why not when the host could not do it or confirm it gone."""
-    t = RoleTemplate.from_kv(kvfile.load(loop_dir + "/loop.yaml"), role.template_section)
+    t = RoleTemplate.from_kv(worktree.load_loop(loop_dir), role.template_section)
     host = HOSTS.get(t.host)
     if host is None:
         return "unknown host: " + t.host
@@ -195,7 +195,7 @@ def _in_worktree(wt: str):
 
 def _hand_review(loop_dir: str, rec: str, base: str) -> int:
     """Hand the new reviewer the round that waited for the old one (design D3), through the route."""
-    loop_path, rdir = loop_dir + "/loop.yaml", os.path.dirname(rec)
+    loop_path, rdir = worktree.loop_yaml(loop_dir), os.path.dirname(rec)
     wt = os.path.normpath(os.path.join(rdir, "..", ".."))
     route = _route(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
     manual = "remove the line %s from %s/.routed, then run in %s: bash %s --foreground" % (base, rdir, wt, route)
@@ -326,7 +326,7 @@ def main(args: List[str]) -> int:
     d = worktree.find_loop_dir(change)
     if d is None:
         raise HandoffError("no loop for '%s' in this repository's worktrees" % change)
-    kv = kvfile.load(d + "/loop.yaml")
+    kv = worktree.load_loop(d)
     # A design loop takes only the implement stage's round limit (move-design-review-to-workflow D7).
     if kv.value("phase") == "design" and (max_round is None or role is not Role.IMPLEMENT):
         if max_round is not None:
@@ -354,7 +354,7 @@ def main(args: List[str]) -> int:
 
 
 def _change(d: str, change: str, role: Role, override: str, new_worktree: bool, replace: bool, scratch: str) -> int:
-    loop_path, key = d + "/loop.yaml", role.loop_key
+    loop_path, key = worktree.loop_yaml(d), role.loop_key
     kv = kvfile.load(loop_path)
     if role is Role.FINISH:
         legacy_delivery_check(kv)
@@ -425,7 +425,7 @@ def _change(d: str, change: str, role: Role, override: str, new_worktree: bool, 
     # Each copy is replaced whole (written to a temporary file, then renamed), so a failure leaves it as it was.
     for x in dirs[1:]:
         try:
-            _replace_from(x + "/loop.yaml", x + "/loop.yaml", "%s/loop.yaml.new.%d" % (x, os.getpid()),
+            _replace_from(worktree.loop_yaml(x), worktree.loop_yaml(x), "%s/loop.yaml.new.%d" % (x, os.getpid()),
                           lambda t: (ch.apply(t), _clear(t, key, clear)), "cp")
         except OSError:
             raise HandoffError("%s%s/loop.yaml could not be written; %s" % (deleted, x, RERUN))
@@ -507,7 +507,7 @@ def _hand_implement(d: str, change: str, rec: Optional[str]) -> int:
     """The new implementer's first round (design D4): round 1 now when the loop has no record; the next round now when
     a changes-required review was handed to the old one; otherwise when a review hands the work back."""
     if rec is None:
-        wt = kvfile.load(d + "/loop.yaml").value("implementer.worktree")
+        wt = worktree.load_loop(d).value("implementer.worktree")
         dv, out = finish.captured(launch.open_role, d, "implement_template", wt, git.head(wt), "1", FIRST_REPORT)
         if dv.status is Status.CONFIRMED and worktree.loop_set(d, "implementer.session", dv.session):
             log(d, "handoff-set opened the implementer %s for round 1" % dv.session)
@@ -566,7 +566,7 @@ def _repair_now(rec: str, change: str) -> int:
 def _set_max_round(d: str, change: str, stage: str, n: str) -> int:
     """Write the stage's round limit to every loop.yaml copy; then resume the loop's newest record when the routing log
     shows it stopped at a round limit and the limit now in loop.yaml allows another round (design D3)."""
-    kv = kvfile.load(d + "/loop.yaml")
+    kv = worktree.load_loop(d)
     if not kv.value("workflow"):
         raise HandoffError("the loop of '%s' started before workflows; edit max_rounds in %s/loop.yaml instead"
                            % (change, d))
@@ -574,7 +574,7 @@ def _set_max_round(d: str, change: str, stage: str, n: str) -> int:
     old = kv.value(key)
     for x in worktree.loop_dirs(d):
         try:
-            kvfile.write_key(x + "/loop.yaml", key, n)
+            kvfile.write_key(worktree.loop_yaml(x), key, n)
         except OSError:
             raise HandoffError("%s/loop.yaml could not be written; fix that, then run the same command again" % x)
     print("%s round limit for %s: %s -> %s" % (stage, change, old or "none", n))
@@ -583,7 +583,7 @@ def _set_max_round(d: str, change: str, stage: str, n: str) -> int:
         return 0
     base, rdir = os.path.basename(rec), os.path.dirname(rec)
     r = Record.from_kv(kvfile.load(rec))
-    dec = route.decide(base, r, Loop.from_kv(kvfile.load(rdir + "/loop.yaml")), route.Facts(rdir, r.head, True, None))
+    dec = route.decide(base, r, Loop.from_kv(worktree.load_loop(rdir)), route.Facts(rdir, r.head, True, None))
     if dec.action == "user:round-limit":
         print("Round %s has already reached the limit, so nothing was handed on: %s" % (r.round, dec.detail))
         return 0

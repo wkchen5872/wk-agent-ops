@@ -138,7 +138,7 @@ def _require_finished(d: str, rec: Optional[str], phase: str) -> None:
     if design and (r.value("role"), r.value("status"), r.value("verdict")) != ("review", "done", "pass"):
         raise HandoffError("the design review has not passed: the newest record is %s (status %s, verdict %s); "
                            "use --abandon to drop the loop" % (os.path.basename(rec), r.value("status"), r.value("verdict")))
-    loop, record = Loop.from_kv(kvfile.load(d + "/loop.yaml")), Record.from_kv(r)
+    loop, record = Loop.from_kv(worktree.load_loop(d)), Record.from_kv(r)
     finish = loop.roles[Role.FINISH].session
     if not design and not route.complete(record, loop) and finish and record.role != "finish":
         raise HandoffError("the finish session %s is open and has not written a record yet (the newest record is "
@@ -159,7 +159,7 @@ def _plan(dirs: List[str], main_wt: str, in_place: bool) -> _Plan:
         wt = _worktree_of(x)
         if wt not in p.wts:
             p.wts.append(wt)
-        loop = kvfile.load(x + "/loop.yaml")
+        loop = worktree.load_loop(x)
         for role in Role:
             k = role.loop_key
             s = loop.value(k + ".session")
@@ -234,7 +234,7 @@ def _print_plan(p: _Plan, change: str, phase: str, arc: str, abandoned_at: Optio
             print("    %s (%s: kept)" % (wt, whose) if wt in p.kept else "    " + wt)
     for wt in p.kept:
         if wt in p.wts:
-            owned = harness.owned_files("%s/.agent-handoff/%s/loop.yaml" % (wt, change), wt)
+            owned = harness.owned_files(worktree.loop_yaml(worktree.change_dir(wt, change)), wt)
             if owned:
                 print("  Pi settings to remove: " + owned)
     in_place = phase in ("design", "task")
@@ -320,8 +320,8 @@ def _remove(p: _Plan, main_wt: str, change: str) -> int:
     rc = 0
     for wt in p.wts:
         if wt in p.kept:
-            harness.cleanup_files("%s/.agent-handoff/%s/loop.yaml" % (wt, change), wt)
-            shutil.rmtree("%s/.agent-handoff/%s" % (wt, change), ignore_errors=True)
+            harness.cleanup_files(worktree.loop_yaml(worktree.change_dir(wt, change)), wt)
+            shutil.rmtree(worktree.change_dir(wt, change), ignore_errors=True)
         elif worktree.remove(main_wt, wt):
             print("Removed worktree " + wt)
         else:
@@ -345,7 +345,7 @@ def main(args: List[str]) -> int:
     main_wt = os.path.realpath(main_wt)
 
     rec = worktree.newest_in_loop(d)
-    phase = kvfile.load(d + "/loop.yaml").value("phase")
+    phase = worktree.load_loop(d).value("phase")
     in_place = phase in ("design", "task")
     if not abandon:
         _require_finished(d, rec, phase)

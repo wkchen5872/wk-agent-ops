@@ -17,13 +17,28 @@ ROLE_WORKTREES = ("implementer.worktree", "reviewer.worktree", "finish.worktree"
 RECORD = re.compile(r"([0-9]{2})-(implement|review|finish)\.yaml")
 
 
+def change_dir(wt: str, change: str) -> str:
+    """<wt>/.agent-handoff/<change>: the change directory of a loop in the worktree wt."""
+    return "%s/.agent-handoff/%s" % (wt, change)
+
+
+def loop_yaml(d: str) -> str:
+    """The loop.yaml of the change directory d."""
+    return d + "/loop.yaml"
+
+
+def load_loop(d: str) -> kvfile.KV:
+    """The loop.yaml of the change directory d, read."""
+    return kvfile.load(loop_yaml(d))
+
+
 def loop_dirs(d: str) -> List[str]:
     """Every change directory of a loop, starting with d (the implementer's): one per role worktree that has one."""
-    change, kv, out = os.path.basename(d), kvfile.load(d + "/loop.yaml"), [d]
+    change, kv, out = os.path.basename(d), load_loop(d), [d]
     for k in ROLE_WORKTREES:
         wt = kv.value(k)
-        if wt and os.path.isdir(wt + "/.agent-handoff/" + change) and wt + "/.agent-handoff/" + change not in out:
-            out.append(wt + "/.agent-handoff/" + change)
+        if wt and os.path.isdir(change_dir(wt, change)) and change_dir(wt, change) not in out:
+            out.append(change_dir(wt, change))
     return out
 
 
@@ -33,7 +48,7 @@ def loop_set(d: str, key: str, value: str) -> bool:
     ok = True
     for x in loop_dirs(d):
         try:
-            kvfile.write_key(x + "/loop.yaml", key, value)
+            kvfile.write_key(loop_yaml(x), key, value)
         except OSError:
             ok = False
     return ok
@@ -45,12 +60,11 @@ def find_loop_dir(change: str, d: Optional[str] = None) -> Optional[str]:
     for line in out.split("\n"):
         if not line.startswith("worktree "):
             continue
-        rel = "/.agent-handoff/" + change + "/loop.yaml"
-        if not os.path.isfile(line[9:] + rel):
+        if not os.path.isfile(loop_yaml(change_dir(line[9:], change))):
             continue
-        impl = kvfile.load(line[9:] + rel).value("implementer.worktree")
-        if impl and os.path.isfile(impl + rel):
-            return impl + "/.agent-handoff/" + change
+        impl = load_loop(change_dir(line[9:], change)).value("implementer.worktree")
+        if impl and os.path.isfile(loop_yaml(change_dir(impl, change))):
+            return change_dir(impl, change)
     return None
 
 
@@ -58,8 +72,8 @@ def find_any_loop(change: str, d: Optional[str] = None) -> Optional[str]:
     """The first change directory of <change> holding a loop.yaml, in any worktree of the repository."""
     out = proc.run(["git", "-C", d or os.getcwd(), "worktree", "list", "--porcelain"]).stdout
     for line in out.split("\n"):
-        if line.startswith("worktree ") and os.path.isfile(line[9:] + "/.agent-handoff/" + change + "/loop.yaml"):
-            return line[9:] + "/.agent-handoff/" + change
+        if line.startswith("worktree ") and os.path.isfile(loop_yaml(change_dir(line[9:], change))):
+            return change_dir(line[9:], change)
     return None
 
 

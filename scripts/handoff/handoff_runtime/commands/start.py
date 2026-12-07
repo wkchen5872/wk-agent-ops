@@ -71,7 +71,7 @@ TEMPLATE_KEYS = ("worktree", "harness", "model", "effort", "name", "prompt", "pr
 
 
 def _pending(loop_dir: str) -> bool:
-    return kvfile.load(loop_dir + "/loop.yaml").value("implementer.pending_prompt") == "true"
+    return worktree.load_loop(loop_dir).value("implementer.pending_prompt") == "true"
 
 
 def _unconfirmed(change: str, loop_dir: str, session: str, wt: str, head: str) -> None:
@@ -102,12 +102,12 @@ def _reviewer_native(roles: KV, reviewer: str) -> str:
     t = RoleTemplate.from_kv(roles, "review")
     rdir = tempfile.mkdtemp()
     try:
-        with open(rdir + "/loop.yaml", "w", encoding="utf-8") as f:
+        with open(worktree.loop_yaml(rdir), "w", encoding="utf-8") as f:
             f.write("review_template:\n  host: %s\n  harness: %s\nreviewer:\n  herdr_session: %s\n"
                     % (t.host, t.harness, herdr.session_choice(roles)))
         host = HOSTS.get(t.host)
         found = host is not None and host.exists(rdir, "reviewer", reviewer)
-        native = kvfile.load(rdir + "/loop.yaml").value("reviewer.native_session")
+        native = worktree.load_loop(rdir).value("reviewer.native_session")
     finally:
         shutil.rmtree(rdir, ignore_errors=True)
     if not found:
@@ -125,14 +125,14 @@ def _branch_in_use(main: str, branch: str) -> str:
 
 def _rerun(change: str, loop_dir: str) -> str:
     """The command that resumes the loop's waiting implementer."""
-    if kvfile.load(loop_dir + "/loop.yaml").value("phase") == "task":
+    if worktree.load_loop(loop_dir).value("phase") == "task":
         return "handoff-start --name %s --prompt <any text; task.md is kept>" % change
     return "handoff-start " + change
 
 
 def _resume(change: str, loop_dir: str) -> int:
     """An implementer that stopped at a dialog when this loop started: send the prompt to the same pane."""
-    loop = loop_dir + "/loop.yaml"
+    loop = worktree.loop_yaml(loop_dir)
     wt = kvfile.load(loop).value("implementer.worktree")
     dv = launch.open_role(loop_dir, "implement_template", wt, git.head(wt), "1", FIRST_REPORT)
     if dv.status is Status.UNCONFIRMED:
@@ -219,13 +219,13 @@ def _start(change: str, mode: str, main: str, scratch: str, tfile: str, wf: work
         # The task loop's implementer waits at a dialog: the same command, in the loop's own checkout, sends it its first
         # prompt; from any other checkout the name is in use (codex-handoff-task-loop-impl-r02/F-03).
         top = git.toplevel()
-        if (d is not None and top is not None and kvfile.load(d + "/loop.yaml").value("phase") == "task" and _pending(d)
+        if (d is not None and top is not None and worktree.load_loop(d).value("phase") == "task" and _pending(d)
                 and os.path.realpath(os.path.dirname(os.path.dirname(d))) == os.path.realpath(top)):
             return _resume(change, d)
         here = _task_checkout(change, main)
         mode = "here"  # the checkout in use is checked, never feature/<name> (codex-handoff-task-loop-impl-r01/F-04)
-    elif d is not None and kvfile.load(d + "/loop.yaml").value("phase") in ("design", "task"):
-        kind = kvfile.load(d + "/loop.yaml").value("phase")
+    elif d is not None and worktree.load_loop(d).value("phase") in ("design", "task"):
+        kind = worktree.load_loop(d).value("phase")
         raise HandoffError("the %s loop of %s is not cleaned up (%s); run handoff-cleanup %s first" % (kind, change, d, change))
     if not checks.preflight_or_refuse("handoff-start", tfile, list(wf.stages)):
         return 1
@@ -252,8 +252,8 @@ def _start(change: str, mode: str, main: str, scratch: str, tfile: str, wf: work
         return _resume(change, d)
 
     wt = here if task is not None else _create_worktree(main, change, mode)
-    d = "%s/.agent-handoff/%s" % (wt, change)
-    loop = d + "/loop.yaml"
+    d = worktree.change_dir(wt, change)
+    loop = worktree.loop_yaml(d)
     if os.path.exists(loop):
         raise HandoffError("a loop already exists: " + loop)
     # A file the harness creates there is the loop's (handoff-cleanup removes it); its messages carry this command's name.
