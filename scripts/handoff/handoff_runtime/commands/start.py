@@ -217,8 +217,11 @@ def _start(change: str, mode: str, main: str, scratch: str, tfile: str, wf: work
     """Start a loop for a change, or with task (its text) a task loop in the current checkout (add-handoff-task-loop)."""
     d = worktree.find_any_loop(change, main)
     if task is not None:
-        # The task loop's implementer waits at a dialog: the same command sends it its first prompt.
-        if d is not None and kvfile.load(d + "/loop.yaml").value("phase") == "task" and _pending(d):
+        # The task loop's implementer waits at a dialog: the same command, in the loop's own checkout, sends it its first
+        # prompt; from any other checkout the name is in use (codex-handoff-task-loop-impl-r02/F-03).
+        top = git.toplevel()
+        if (d is not None and top is not None and kvfile.load(d + "/loop.yaml").value("phase") == "task" and _pending(d)
+                and os.path.realpath(os.path.dirname(os.path.dirname(d))) == os.path.realpath(top)):
             return _resume(change, d)
         here = _task_checkout(change, main)
         mode = "here"  # the checkout in use is checked, never feature/<name> (codex-handoff-task-loop-impl-r01/F-04)

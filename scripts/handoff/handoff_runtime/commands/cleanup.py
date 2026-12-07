@@ -282,7 +282,8 @@ def main(args: List[str]) -> int:
                 print(why, file=sys.stderr)
                 failed = True
     elif sessions:
-        print("xirp not found: sessions were not deleted")
+        print("xirp not found: sessions were not deleted", file=sys.stderr)
+        failed = True
     # herdr: close before the worktrees go, or herdr would resume the agents in them on a server restart.
     # A close herdr does not confirm stops here: the worktrees and loop records stay for a rerun.
     for t, (x, k) in zip(herdr_items, herdr_roles):

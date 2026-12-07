@@ -416,6 +416,17 @@ class Cleanup(Base):
         self.assertEqual(out.returncode, 0, out.stdout)
         self.assertFalse((p / D).exists(), out.stdout)
 
+    def test_no_xirp(self):
+        """without the Xirp CLI the sessions stay open, so cleanup stops with the loop kept (codex-handoff-task-loop-impl-r02/F-06)"""
+        p = self.project("task-clean-no-xirp")
+        self.passed(p)
+        out = self.box.hclean(p, NAME, "--yes", env={"PATH": self.box.path_without("xirp")}, stderr=subprocess.STDOUT)
+        self.assertNotEqual(out.returncode, 0, out.stdout)
+        self.assertTrue((p / D / "loop.yaml").is_file(), out.stdout)
+        out = self.clean(p, "--yes")
+        self.assertEqual(out.returncode, 0, out.stdout)
+        self.assertEqual(sorted(self.box.deleted().splitlines()), ["sess-1", "sess-2"])
+
     def test_not_passed(self):
         p = self.project("task-clean-open")
         self.assertEqual(self.task(p).returncode, 0)
@@ -460,6 +471,16 @@ class DialogResume(Base):
         self.assertEqual(self.loop(p).value("implementer.pending_prompt"), "true", out.stdout)
         self.assertIn("handoff-start --name fix-readme", out.stdout)
         (self.box.hs() / "not-ready").unlink()
+        # Another checkout of the repository does not resume it (codex-handoff-task-loop-impl-r02/F-03).
+        other = self.box.tmp / "task-dialog-other"
+        self.box.git(p, "worktree", "add", "-q", "-b", "other", str(other))
+        prompts = self.box.herdr_prompts()
+        out = self.task(other)
+        self.assertNotEqual(out.returncode, 0, out.stdout)
+        self.assertIn(str(p / D), out.stdout)
+        self.assertEqual(self.loop(p).value("implementer.pending_prompt"), "true", out.stdout)
+        self.assertEqual(self.box.herdr_prompts(), prompts)
+        self.assertFalse((other / D).exists())
         out = self.task(p)
         self.assertEqual(out.returncode, 0, out.stdout)
         self.assertTrue(grep(self.box.herdr_prompts(), "task.md"), self.box.herdr_prompts())

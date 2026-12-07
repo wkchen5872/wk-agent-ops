@@ -229,7 +229,7 @@ handoff-start --name fix-readme --prompt "整理 README" [--workflow <名稱>] [
 - **不要切換分支**：迴圈不記錄分支，只比對 commit。迴圈進行中把 checkout 切到別的分支不會被發現，之後的 commit 會落在那個分支上。
 - **實作者停在對話框**：處理對話框後再執行同一個 `handoff-start --name <loop-name> --prompt ...`，任務會送給保留的 pane（`task.md` 不變）；迴圈已開始後再執行則拒絕。
 - **結束**：審查通過即完成。`handoff-finish <loop-name>` 與 `handoff-set <loop-name> finish` 會拒絕；`handoff-set <loop-name> review --worktree new` 也會拒絕，審查者一律在迴圈的 checkout 工作。
-- **清理**：`handoff-cleanup <loop-name> --yes` 在審查通過（或加 `--abandon`）且 checkout 乾淨時，把交件單、報告與 `task.md` 歸檔到主 worktree 的 `.agent-handoff/archive/<loop-name>/task-NN/`（同名迴圈再用一次會是下一個編號），關閉迴圈開的 Session（`--reviewer-session` 接手的審查者保留），**保留 checkout 與分支**，即使它不是主 worktree。Xirp 刪不掉、且仍列出某個 Session 時，清理停下並保留迴圈，處理後重跑同一指令（已歸檔的紀錄會再歸檔到下一個編號）。
+- **清理**：`handoff-cleanup <loop-name> --yes` 在審查通過（或加 `--abandon`）且 checkout 乾淨時，把交件單、報告與 `task.md` 歸檔到主 worktree 的 `.agent-handoff/archive/<loop-name>/task-NN/`（同名迴圈再用一次會是下一個編號），關閉迴圈開的 Session（`--reviewer-session` 接手的審查者保留），**保留 checkout 與分支**，即使它不是主 worktree。Xirp 刪不掉且仍列出某個 Session，或找不到 `xirp` 指令時，清理停下並保留迴圈，處理後重跑同一指令（已歸檔的紀錄會再歸檔到下一個編號）。
 - **名稱衝突**：任務迴圈存在時，同名 Change 的 `handoff-start`（實作迴圈或設計迴圈）會拒絕，請先清理任務迴圈。
 
 ---
