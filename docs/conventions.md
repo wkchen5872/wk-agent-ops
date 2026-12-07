@@ -3,7 +3,7 @@ type: Reference
 title: wk-agent-ops Coding Conventions
 description: Conventions for Bash, Python, installers, hooks, workflows, and skill design and testing.
 tags: [conventions, bash, hooks, installers, skills]
-generated: { by: Codex/gpt-6.2-sol, at: "2026-12-03T15:21:57+08:00" }
+generated: { by: Codex/GPT-6, at: "2026-12-07T14:25:23+08:00" }
 ---
 
 # 📝 wk-agent-ops Coding Conventions
@@ -185,27 +185,40 @@ Background and the measurements behind this rule: Issue #25.
 
 These rules apply to `scripts/agent/agent_runtime/`, `scripts/handoff/handoff_runtime/`, `scripts/notify/notify_runtime/`, and their tests.
 
-- **Python 3.9 or later.** 3.9.6 is the `python3` that macOS Command Line Tools ships. Use only what 3.9 has:
-  start each file that has type annotations with `from __future__ import annotations`; `dataclasses`, `enum`, `typing.Protocol`,
-  `json` and `subprocess` are fine. No `match` (3.10), `tomllib` (3.11), or `X | Y` types evaluated at runtime.
-- **Standard library only.** No `pip install`, no third-party packages.
-- **Lint with ruff.** `pyproject.toml` holds the rules (`F`, `E9`, target 3.9) and `tests/test_python_lint.sh` runs
-  `ruff check` in `tests/run_all.sh`. ruff is a dev tool, not a runtime dependency; install it with `uv tool install ruff`.
-- **Run it with `python3 -I -B`.** `-I` keeps the working directory, user site-packages and `PYTHON*` variables
-  out of imports; `-B` writes no `__pycache__`. The caller puts the runtime directory on `sys.path` itself.
-  Put feature tests in `tests/<feature>/`. Python feature suites use `tests/<feature>/test_all.py` as their entrypoint.
-  From the repo root, run `python3 -I -B tests/notify/test_all.py` for notify or `python3 -I -B tests/handoff/test_all.py` for handoff.
-  Append `unit` to the handoff command for runtime unit tests, or a section name such as `route` for a specific section. The user-facing
-  `scripts/notify/telegram/setup.py` entrypoint checks the Python version before importing its package,
-  disables bytecode writes, and accepts `python3 .../setup.py` directly.
-- **Use the package's error type.** Notify uses `NotifyError` with messages handled at `setup.py`'s CLI boundary.
-  Handoff's `cli.main` prints `HandoffError` messages as `handoff-<cmd>: <message>` on stderr and exits 1. Messages ported from bash keep their exact text.
-  `agent-start` prints `AgentError` messages as `agent-start: <message>` on stderr and exits 1.
-- **External CLIs only through `proc.run`.** Tests replace a CLI with a fake on `PATH`; no other injection.
-- **Dependencies point down only:** `cli` → `commands/` → `route`, `worktree`, `checks`, `prompts`, `hosts/`,
-  `harness`/`pi` → `model` → `kvfile`, with `proc`, `git` and `notify` at the bottom. `model`, `kvfile`, `route`
-  and `prompts` import no `proc`, `git` or host; hosts and harnesses import no `commands`. Notify's CLI calls
-  menu, host, deployment, and Telegram modules, which use config, JSON file handling, or `proc` below them.
-- **The shared agent package sits below handoff.** `handoff_runtime` imports `agent_runtime` (`proc`, `git`, `agents`);
-  `agent_runtime` never imports `handoff_runtime`. Inside it: `start` → `hosts/`, `settings`, `branch` → `agents`, `git`
-  → `proc`. `agents`, `branch` and `hosts.detect` run no CLI.
+### Compatibility and dependencies
+
+- **Support Python 3.9 and later**, including Python 3.9.6. Start files that use type annotations with
+  `from __future__ import annotations`. Avoid `match` (3.10), `tomllib` (3.11), and `X | Y` types evaluated at runtime.
+- **Use the standard library for runtime code.** Runtime packages require no third-party Python packages or `pip install` step.
+
+### Runtime boundaries
+
+- **Handoff.** The CLI dispatches to `commands/`, which use `route`, `worktree`, `checks`, `prompts`, `hosts/`,
+  and `harness`/`pi`. `model` uses `kvfile`. Keep `proc`, `git`, and host imports out of `model`, `kvfile`,
+  `route`, and `prompts`. Hosts and harnesses do not import `commands`. Commands and runtime modules use
+  `proc`, `git`, and `notify` for process execution, Git, and notifications.
+- **Handoff loop files.** In [`worktree.py`](../scripts/handoff/handoff_runtime/worktree.py), use `change_dir()`
+  to build the loop directory, `loop_yaml()` to locate `loop.yaml`, and `load_loop()` to read it.
+- **Agent.** `handoff_runtime` can import `proc`, `git`, and `agents` from `agent_runtime`. Keep imports of
+  `handoff_runtime` out of `agent_runtime`. Within `agent_runtime`, `start` uses `hosts/`, `settings`, and `branch`.
+  The lower-level modules are `agents` and `git`, with `git` using `proc`. `agents`, `branch`, and `hosts.detect` run no CLI.
+- **Notify.** The CLI calls the menu, host, deployment, and Telegram modules, which use config, JSON file handling, or `proc`.
+
+### CLI execution and errors
+
+- **Invoke external CLIs through `proc.run`.** Test these calls with a fake executable on `PATH`.
+- **Use the package's error type.** Notify handles `NotifyError` at the `setup.py` CLI boundary. Handoff's `cli.main`
+  prints `HandoffError` as `handoff-<cmd>: <message>` on stderr and exits with status 1. Preserve the exact text of
+  messages ported from Bash. `agent-start` prints `AgentError` as `agent-start: <message>` on stderr and exits with status 1.
+
+### Running checks
+
+- **Run Python checks with `python3 -I -B`.** `-I` isolates imports from the working directory, user site-packages, and
+  `PYTHON*` variables. `-B` prevents writes to `__pycache__`. The caller adds the runtime directory to `sys.path` as needed.
+  The user-facing `scripts/notify/telegram/setup.py` also works with `python3 .../setup.py` directly. It checks the Python
+  version before importing its package and disables bytecode writes.
+- **Keep feature tests in `tests/<feature>/`.** Use `test_all.py` as the suite entry point. From the repository root, run
+  `python3 -I -B tests/notify/test_all.py` or `python3 -I -B tests/handoff/test_all.py`. For Handoff, append `unit` to run
+  runtime unit tests or a section name such as `route` to run that section.
+- **Lint with Ruff.** `tests/run_all.sh` calls `tests/test_python_lint.sh`, which runs `ruff check` with the rules in
+  `pyproject.toml` (`F`, `E9`, target Python 3.9). Install the development tool with `uv tool install ruff`.
