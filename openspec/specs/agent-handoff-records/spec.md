@@ -56,7 +56,7 @@ The `handoff-write` script SHALL reject a record with a missing required field, 
 - **THEN** it exits non-zero and writes nothing
 
 ### Requirement: Loop configuration identifies the crew
-`loop.yaml` in the change directory SHALL record the change ID, each role's host, session, and worktree once known, and the templates in effect for this loop. A loop also records the workflow's name, each stage's `next`, `failure`, and `max_round`, and the templates of the roles its stages name. A design loop also records `phase: design`, marks sessions it did not open as adopted, records the author's host and tool, and holds no finish settings.
+`loop.yaml` in the change directory SHALL record the change ID, each role's host, session, and worktree once known, and the templates in effect for this loop. A loop also records the workflow's name, each stage's `next`, `failure`, and `max_round`, and the templates of the roles its stages name. A design loop also records `phase: design`, adopted sessions, and the author's host and tool. A task loop also records `phase: task` and its starting commit as `base`. Neither holds finish settings.
 
 #### Scenario: Reviewer is filled in later
 - **WHEN** an implementation loop has just started and no review has happened yet
@@ -89,6 +89,10 @@ The `handoff-write` script SHALL reject a record with a missing required field, 
 #### Scenario: Design loop configuration
 - **WHEN** `handoff-start add-export --workflow design-review-flow` succeeds from a Herdr app terminal running Claude Code
 - **THEN** `loop.yaml` records `phase: design`, the terminal as the adopted implementer with host `herdr-app` and harness `claude`, the design review template, the author's checkout as the reviewer worktree, and no finish section or finish template
+
+#### Scenario: Task loop configuration
+- **WHEN** `handoff-start --name fix-readme --prompt "tidy the README"` succeeds in a checkout whose `HEAD` is `abc1234`
+- **THEN** `loop.yaml` records `change: fix-readme`, `phase: task`, `base` as that commit, the checkout as the implementer worktree, and no finish stage, finish section, or finish template
 
 ### Requirement: Records written in a Pi session carry the session's agent identity
 When `handoff-write` runs inside a Pi session, the record SHALL contain an `agent` section with `harness: pi` and the session's current `provider`, `model`, `effort`, `billing`, and `session`, taken from the Pi runtime and from the credential check, never from arguments the agent types. A value that cannot be determined SHALL be written as `unknown` and SHALL NOT prevent the record from being written. Records written outside Pi SHALL be unchanged.
