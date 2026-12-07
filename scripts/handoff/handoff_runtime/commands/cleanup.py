@@ -6,7 +6,8 @@ import glob
 import os
 import shutil
 import sys
-from typing import List
+from dataclasses import dataclass, field
+from typing import List, Optional, Tuple
 
 from agent_runtime import git
 
@@ -91,12 +92,27 @@ def _new_numbered_dir(arc: str, kind: str) -> str:
             raise HandoffError("could not archive to %s; nothing was removed" % to)
 
 
-def main(args: List[str]) -> int:
+@dataclass
+class _Plan:
+    """What cleanup touches, read from every copy of loop.yaml. Xirp sessions are deleted one by one; for herdr roles
+    cleanup closes what the loop opened: its workspace, or the role's tab."""
+    wts: List[str] = field(default_factory=list)  # every loop worktree
+    kept: List[str] = field(default_factory=list)  # the ones that stay
+    wis: List[str] = field(default_factory=list)  # Work Items of the worktrees that go
+    sessions: List[str] = field(default_factory=list)  # Xirp
+    herdr_items: List[str] = field(default_factory=list)
+    herdr_roles: List[Tuple[str, str]] = field(default_factory=list)  # (change directory, role key), one per herdr item
+    happ_items: List[str] = field(default_factory=list)
+    happ_roles: List[Tuple[str, str]] = field(default_factory=list)
+
+
+def _options(args: List[str]) -> Optional[Tuple[str, bool, bool]]:
+    """(change, yes, abandon), or None once the help was printed."""
     change, yes, abandon = "", False, False
     for a in args:
         if a in ("-h", "--help"):
             sys.stdout.write(HELP)
-            return 0
+            return None
         if a == "--yes":
             yes = True
         elif a == "--abandon":
@@ -110,52 +126,39 @@ def main(args: List[str]) -> int:
     change = change_from_arg(change)
     if not is_id(change):
         raise HandoffError("usage: handoff-cleanup <branch> [--abandon] [--yes]")
+    return change, yes, abandon
 
-    d = worktree.find_loop_dir(change)
-    if d is None:
-        raise HandoffError("no loop for '%s' in this repository's worktrees" % change)
-    main_wt = git.main_worktree(d)
-    if main_wt is None or not os.path.isdir(main_wt):
-        raise HandoffError("cannot find the main worktree")
-    main_wt = os.path.realpath(main_wt)
 
-    rec = worktree.newest_in_loop(d)
-    phase = kvfile.load(d + "/loop.yaml").value("phase")
+def _require_finished(d: str, rec: Optional[str], phase: str) -> None:
+    """Raise HandoffError unless the loop's newest record completes it."""
     design = phase == "design"
-    # A design or task loop works only in a checkout it did not create, which is kept like the main worktree.
-    in_place = phase in ("design", "task")
-    if not abandon:
-        if rec is None:
-            raise HandoffError("the loop has no records yet (use --abandon to drop it)")
-        r = kvfile.load(rec)
-        if design and (r.value("role"), r.value("status"), r.value("verdict")) != ("review", "done", "pass"):
-            raise HandoffError("the design review has not passed: the newest record is %s (status %s, verdict %s); "
-                               "use --abandon to drop the loop" % (os.path.basename(rec), r.value("status"), r.value("verdict")))
-        loop, record = Loop.from_kv(kvfile.load(d + "/loop.yaml")), Record.from_kv(r)
-        finish = loop.roles[Role.FINISH].session
-        if not design and not route.complete(record, loop) and finish and record.role != "finish":
-            raise HandoffError("the finish session %s is open and has not written a record yet (the newest record is "
-                               "%s); wait for its record, or use --abandon to stop it" % (finish, os.path.basename(rec)))
-        if not design and not route.complete(record, loop):
-            raise HandoffError("the loop is not finished: the newest record is %s (status %s); %s, or use --abandon to "
-                               "drop it" % (os.path.basename(rec), r.value("status"),
-                                            "its review has not passed" if phase == "task" else "run handoff-finish first"))
+    if rec is None:
+        raise HandoffError("the loop has no records yet (use --abandon to drop it)")
+    r = kvfile.load(rec)
+    if design and (r.value("role"), r.value("status"), r.value("verdict")) != ("review", "done", "pass"):
+        raise HandoffError("the design review has not passed: the newest record is %s (status %s, verdict %s); "
+                           "use --abandon to drop the loop" % (os.path.basename(rec), r.value("status"), r.value("verdict")))
+    loop, record = Loop.from_kv(kvfile.load(d + "/loop.yaml")), Record.from_kv(r)
+    finish = loop.roles[Role.FINISH].session
+    if not design and not route.complete(record, loop) and finish and record.role != "finish":
+        raise HandoffError("the finish session %s is open and has not written a record yet (the newest record is "
+                           "%s); wait for its record, or use --abandon to stop it" % (finish, os.path.basename(rec)))
+    if not design and not route.complete(record, loop):
+        raise HandoffError("the loop is not finished: the newest record is %s (status %s); %s, or use --abandon to "
+                           "drop it" % (os.path.basename(rec), r.value("status"),
+                                        "its review has not passed" if phase == "task" else "run handoff-finish first"))
 
-    # Worktrees and sessions named by any copy of loop.yaml. Xirp sessions are deleted one by one; for herdr roles
-    # cleanup closes what the loop opened: its workspace, or the role's tab.
-    dirs = worktree.loop_dirs(d)
-    wts: List[str] = []
-    sessions: List[str] = []
-    herdr_items: List[str] = []
-    herdr_roles: List[tuple] = []
-    happ_items: List[str] = []
-    happ_roles: List[tuple] = []
+
+def _plan(dirs: List[str], main_wt: str, in_place: bool) -> _Plan:
+    """Read what the loop opened from each of its change directories. Raises HandoffError when a loop worktree has
+    uncommitted changes."""
+    p = _Plan()
     # The app's layout decides whether a loop space holds anything else (then only the loop's tabs close).
     ls = herdr_app.layout() if shutil.which("herdr-app") else None
     for x in dirs:
         wt = _worktree_of(x)
-        if wt not in wts:
-            wts.append(wt)
+        if wt not in p.wts:
+            p.wts.append(wt)
         loop = kvfile.load(x + "/loop.yaml")
         for role in Role:
             k = role.loop_key
@@ -166,16 +169,16 @@ def main(args: List[str]) -> int:
             host = RoleTemplate.from_kv(loop, role.template_section).host
             if host == "herdr":
                 t = herdr.close_target(x, k)
-                if t is None or t in herdr_items:
+                if t is None or t in p.herdr_items:
                     continue
-                herdr_items.append(t)
-                herdr_roles.append((x, k))
+                p.herdr_items.append(t)
+                p.herdr_roles.append((x, k))
             elif host == "herdr-app":
                 # Every role is closed (a space already closed is skipped) so that each terminal is removed; listed once.
                 t = herdr_app.close_target(loop, k, ls)
-                if t is None or k in (rk for _, rk in happ_roles):
+                if t is None or k in (rk for _, rk in p.happ_roles):
                     continue
-                happ_roles.append((x, k))
+                p.happ_roles.append((x, k))
                 targets = [t]
                 # Tabs the role had before it was reopened close with it: by the app's layout, alone or with their whole space.
                 for tab in loop.value(k + ".happ_stale_tabs").split():
@@ -186,62 +189,65 @@ def main(args: List[str]) -> int:
                         if y is not None:
                             targets.append(y)
                 for y in targets:
-                    if y not in happ_items:
-                        happ_items.append(y)
-            elif s not in sessions:
-                sessions.append(s)
+                    if y not in p.happ_items:
+                        p.happ_items.append(y)
+            elif s not in p.sessions:
+                p.sessions.append(s)
 
-    for wt in wts:
+    for wt in p.wts:
         if not git.clean(wt):
             raise HandoffError("%s has uncommitted changes; commit or clean them first" % wt)
 
-    kept = wts if in_place else [main_wt]
+    # A design or task loop works only in a checkout it did not create, which is kept like the main worktree.
+    p.kept = p.wts if in_place else [main_wt]
     # Work Items of the worktrees that will be removed; a kept worktree keeps its own.
-    wis = [w[:-1] for wt in wts if wt not in kept
-           for w in sorted(glob.glob(glob.escape(wt) + "/work-items/WI-*/")) if os.path.isdir(w)]
+    p.wis = [w[:-1] for wt in p.wts if wt not in p.kept
+             for w in sorted(glob.glob(glob.escape(wt) + "/work-items/WI-*/")) if os.path.isdir(w)]
+    return p
 
-    if abandon:
-        print("Cleanup for %s (abandon: newest record %s)" % (change, os.path.basename(rec or "none")))
+
+def _print_plan(p: _Plan, change: str, phase: str, arc: str, abandoned_at: Optional[str]) -> None:
+    """List what --yes would do. abandoned_at names the newest record of a loop being abandoned."""
+    if abandoned_at is not None:
+        print("Cleanup for %s (abandon: newest record %s)" % (change, abandoned_at))
     else:
         print("Cleanup for " + change)
     print("  sessions to delete:")
-    for s in sessions:
+    for s in p.sessions:
         print("    " + s)
-    if herdr_items:
+    if p.herdr_items:
         print("  herdr to close:")
-        for t in herdr_items:
+        for t in p.herdr_items:
             print("    herdr " + t)
-    if happ_items:
+    if p.happ_items:
         print("  Herdr app to close:")
-        for t in happ_items:
+        for t in p.happ_items:
             print("    herdr-app " + t)
     if phase == "task":
         print("  worktrees to remove: (none)")
-        for wt in wts:
+        for wt in p.wts:
             print("  kept: the loop's checkout " + wt)
     else:
         print("  worktrees to remove:")
-        for wt in wts:
-            print("    %s (%s: kept)" % (wt, "author's checkout" if design else "main worktree") if wt in kept else "    " + wt)
-    for wt in kept:
-        if wt in wts:
+        whose = "author's checkout" if phase == "design" else "main worktree"
+        for wt in p.wts:
+            print("    %s (%s: kept)" % (wt, whose) if wt in p.kept else "    " + wt)
+    for wt in p.kept:
+        if wt in p.wts:
             owned = harness.owned_files("%s/.agent-handoff/%s/loop.yaml" % (wt, change), wt)
             if owned:
                 print("  Pi settings to remove: " + owned)
-    arc = "%s/.agent-handoff/archive/%s" % (main_wt, change)
+    in_place = phase in ("design", "task")
     print("  records archived to: %s/%s" % (arc, "%s-NN/ (the next unused number)" % phase if in_place else ""))
-    if wis:
+    if p.wis:
         print("  Work Items archived with them:")
-        for w in wis:
+        for w in p.wis:
             print("    " + w)
     print("  kept: " + ("the checkout's branch" if phase == "task" else "branch feature/" + change))
-    if not yes:
-        print("\nNothing changed. Run again with --yes to clean up.")
-        return 0
 
-    # 1. Archive records and the review reports they reference; each design or task loop in a new <phase>-NN directory.
-    if in_place:
-        arc = _new_numbered_dir(arc, phase)
+
+def _archive(dirs: List[str], wis: List[str], arc: str) -> None:
+    """Copy the records, the review reports they reference and the Work Items into arc."""
     for x in dirs:
         wt = _worktree_of(x)
         to = arc + "/" + os.path.basename(wt)
@@ -268,24 +274,25 @@ def main(args: List[str]) -> int:
             raise HandoffError("could not archive %s; nothing was removed" % w)
     print("Archived records in " + arc)
 
-    # 2. Delete the sessions (the worktrees are removed below, once each).
-    # A session Xirp may still hold stops here, like a close herdr does not confirm: the loop stays for a rerun
-    # (codex-handoff-task-loop-impl-r01/F-06).
+
+def _close(p: _Plan, change: str) -> None:
+    """Delete the Xirp sessions and close what the loop opened in herdr and the Herdr app. Raises HandoffError when a
+    host does not confirm: the worktrees and loop records then stay for a rerun
+    (codex-handoff-task-loop-impl-r01/F-06)."""
     failed = False
     if shutil.which("xirp"):
-        for s in sessions:
+        for s in p.sessions:
             why = HOSTS["xirp"].close_role("", "", s, "")
             if why is None:
                 print("Deleted session %s (or Xirp no longer lists it)" % s)
             else:
                 print(why, file=sys.stderr)
                 failed = True
-    elif sessions:
+    elif p.sessions:
         print("xirp not found: sessions were not deleted", file=sys.stderr)
         failed = True
     # herdr: close before the worktrees go, or herdr would resume the agents in them on a server restart.
-    # A close herdr does not confirm stops here: the worktrees and loop records stay for a rerun.
-    for t, (x, k) in zip(herdr_items, herdr_roles):
+    for t, (x, k) in zip(p.herdr_items, p.herdr_roles):
         if not shutil.which("herdr"):
             print("herdr not found: herdr %s was not closed" % t, file=sys.stderr)
             failed = True
@@ -293,7 +300,7 @@ def main(args: List[str]) -> int:
             print("Closed herdr " + t)
         else:
             failed = True
-    for x, k in happ_roles:
+    for x, k in p.happ_roles:
         if not shutil.which("herdr-app") or not shutil.which("hc"):
             print("herdr-app or hc not found: the Herdr app spaces and tabs were not closed", file=sys.stderr)
             failed = True
@@ -307,10 +314,12 @@ def main(args: List[str]) -> int:
                            "removed. Start the host (or close the sessions yourself), then run handoff-cleanup %s --yes "
                            "again" % change)
 
-    # 3. Remove the loop worktrees; the main worktree keeps its files, minus the moved records.
+
+def _remove(p: _Plan, main_wt: str, change: str) -> int:
+    """Remove the loop worktrees; a kept one keeps its files, minus the moved records. 1 when a removal failed."""
     rc = 0
-    for wt in wts:
-        if wt in kept:
+    for wt in p.wts:
+        if wt in p.kept:
             harness.cleanup_files("%s/.agent-handoff/%s/loop.yaml" % (wt, change), wt)
             shutil.rmtree("%s/.agent-handoff/%s" % (wt, change), ignore_errors=True)
         elif worktree.remove(main_wt, wt):
@@ -318,6 +327,42 @@ def main(args: List[str]) -> int:
         else:
             print("Could not remove worktree " + wt, file=sys.stderr)
             rc = 1
+    return rc
+
+
+def main(args: List[str]) -> int:
+    options = _options(args)
+    if options is None:
+        return 0
+    change, yes, abandon = options
+
+    d = worktree.find_loop_dir(change)
+    if d is None:
+        raise HandoffError("no loop for '%s' in this repository's worktrees" % change)
+    main_wt = git.main_worktree(d)
+    if main_wt is None or not os.path.isdir(main_wt):
+        raise HandoffError("cannot find the main worktree")
+    main_wt = os.path.realpath(main_wt)
+
+    rec = worktree.newest_in_loop(d)
+    phase = kvfile.load(d + "/loop.yaml").value("phase")
+    in_place = phase in ("design", "task")
+    if not abandon:
+        _require_finished(d, rec, phase)
+    dirs = worktree.loop_dirs(d)
+    p = _plan(dirs, main_wt, in_place)
+    arc = "%s/.agent-handoff/archive/%s" % (main_wt, change)
+    _print_plan(p, change, phase, arc, os.path.basename(rec or "none") if abandon else None)
+    if not yes:
+        print("\nNothing changed. Run again with --yes to clean up.")
+        return 0
+
+    # Each design or task loop is archived in a new <phase>-NN directory.
+    if in_place:
+        arc = _new_numbered_dir(arc, phase)
+    _archive(dirs, p.wis, arc)
+    _close(p, change)
+    rc = _remove(p, main_wt, change)
     if phase == "task":
         print("The checkout and its branch are kept.")
     else:
