@@ -82,7 +82,7 @@ Every session the core opens SHALL be created through the role's host, as specif
 - **THEN** it exits non-zero without creating a worktree or session
 
 ### Requirement: The implementer gets its own worktree by default
-By default `handoff-start` SHALL prepare a new worktree checked out on `feature/<change-id>`; `--worktree here` SHALL use the current checkout only if it is already on that branch. If the branch is checked out in another worktree, the command SHALL stop and name that path. This applies to an implementation loop. `handoff-start <change-id> --design` SHALL use the current checkout and MUST NOT create a worktree.
+By default `handoff-start` SHALL prepare a new worktree checked out on `feature/<change-id>`; `--worktree here` SHALL use the current checkout only if it is already on that branch. If the branch is checked out in another worktree, the command SHALL stop and name that path. This applies to an implementation loop. `handoff-start <change-id> --workflow design-review-flow` SHALL use the current checkout and MUST NOT create a worktree.
 
 #### Scenario: Default keeps the main worktree on its branch
 - **WHEN** `handoff-start add-export` runs from the main worktree on `main`
@@ -93,7 +93,7 @@ By default `handoff-start` SHALL prepare a new worktree checked out on `feature/
 - **THEN** the command exits non-zero and prints that worktree's path
 
 #### Scenario: Design start uses the current checkout
-- **WHEN** `handoff-start add-export --design` runs in a checkout on `feature/add-export`
+- **WHEN** `handoff-start add-export --workflow design-review-flow` runs in a checkout on `feature/add-export`
 - **THEN** no worktree is created and the loop's implementer worktree is that checkout
 
 ### Requirement: Start opens only the implementer and records the loop
@@ -108,11 +108,11 @@ In an implementation loop, `handoff-start` SHALL open only the implementer sessi
 - **THEN** `loop.yaml` records `host: herdr`, the herdr session, and the implementer's pane ID
 
 #### Scenario: Design start opens the reviewer
-- **WHEN** `handoff-start add-export --design` succeeds with no reviewer session given
+- **WHEN** `handoff-start add-export --workflow design-review-flow` succeeds with no reviewer session given
 - **THEN** no implementer session is opened and the design reviewer is opened for round 1
 
 ### Requirement: Start options override templates for one loop
-`handoff-start` SHALL accept per-loop overrides for the implement and review tool, model, and effort, the implementer worktree mode, the workflow, and an existing reviewer session to reuse. A Pi override SHALL take the form `pi:<provider>/<model>:<effort>:<billing>` and be verified like a Pi template. Overrides SHALL be recorded in `loop.yaml`, never in `roles.yaml` or `workflows.yaml`. With `--design`, only `--review` and `--reviewer-session` SHALL be accepted.
+`handoff-start` SHALL accept per-loop overrides for the implement and review tool, model, and effort, the implementer worktree mode, the workflow, and an existing reviewer session to reuse. A Pi override SHALL take the form `pi:<provider>/<model>:<effort>:<billing>` and be verified like a Pi template. Overrides SHALL be recorded in `loop.yaml`, never in `roles.yaml` or `workflows.yaml`. For a design loop, only `--review` and `--reviewer-session` SHALL be accepted.
 
 #### Scenario: Reuse an existing reviewer
 - **WHEN** `handoff-start add-export --reviewer-session <id>` runs and the review role's host confirms the session exists
@@ -123,11 +123,11 @@ In an implementation loop, `handoff-start` SHALL open only the implementer sessi
 - **THEN** it exits non-zero, shows the expected override form, and opens nothing
 
 #### Scenario: Implementation override refused for a design loop
-- **WHEN** `handoff-start add-export --design --impl claude:opus:high` runs
+- **WHEN** `handoff-start add-export --workflow design-review-flow --impl claude:opus:high` runs
 - **THEN** it exits non-zero naming the refused option and writes nothing
 
 #### Scenario: Workflow refused for a design loop
-- **WHEN** `handoff-start add-export --design --workflow coding-auto-flow` runs
+- **WHEN** `handoff-start add-export --workflow design-review-flow --worktree here` runs
 - **THEN** it exits non-zero naming the refused option and writes nothing
 
 ### Requirement: Finish requires a current passing review
@@ -269,7 +269,7 @@ When the newest record is `finish` with `status: blocked`, `handoff-finish <chan
 - **THEN** `handoff-start` opens only the implementer session, as before
 
 #### Scenario: Pi design reviewer passes
-- **WHEN** `handoff-start <id> --design` runs with a Pi `design_review` template that passes verification
+- **WHEN** `handoff-start <id> --workflow design-review-flow` runs with a Pi `design_review` template that passes verification
 - **THEN** no implementer session is opened and the Pi reviewer is opened in the author's checkout for round 1
 
 #### Scenario: Pi design reviewer fails
@@ -292,7 +292,7 @@ Before it removes a loop worktree other than the main worktree, cleanup with `--
 - **THEN** `work-items/WI-20261119-x/` is still in the main worktree
 
 ### Requirement: A role that has not opened can be changed during the loop
-In an implementation loop, `handoff-set <change-id> <review|finish> <override>` SHALL replace that role's tool, model, effort, provider and billing in `loop.yaml` while its session has not opened, after the checks `handoff-start` applies. A failed check, or an open session without `--replace`, SHALL exit non-zero and leave `loop.yaml` unchanged; `roles.yaml` is never modified. On a design loop (`phase: design`) `handoff-set` SHALL refuse every role and change nothing.
+In an implementation loop, `handoff-set <change-id> <review|finish> <override>` SHALL replace that role's tool, model, effort, provider and billing in `loop.yaml` while its session has not opened, after the checks `handoff-start` applies. A failed check, or an open session without `--replace`, SHALL exit non-zero and leave `loop.yaml` unchanged; `roles.yaml` is never modified. On a design loop `handoff-set` SHALL refuse every role change.
 
 #### Scenario: Reviewer changed before the first handoff
 - **WHEN** no reviewer has opened and `handoff-set add-export review pi:openai/gpt-6.2-sol:high:api` runs with that model listed and an API-key credential ready
@@ -465,8 +465,8 @@ A loop whose `loop.yaml` holds a `finish.delivery` key, or a finish template who
 - **THEN** it behaves as before this change
 
 #### Scenario: Full branch name starts a design loop
-- **WHEN** `handoff-start feature/add-export --design` runs from a clean checkout on `feature/add-export`
-- **THEN** it starts the design loop of `add-export`, as `handoff-start add-export --design` does
+- **WHEN** `handoff-start feature/add-export --workflow design-review-flow` runs from a clean checkout on `feature/add-export`
+- **THEN** it starts the design loop of `add-export`, as `handoff-start add-export --workflow design-review-flow` does
 
 #### Scenario: Other prefix is refused
 - **WHEN** `handoff-start fix/add-export`, `handoff-cleanup session/add-export`, `handoff-finish fix/add-export`, `handoff-set fix/add-export review`, or `handoff-doctor fix/add-export` runs
@@ -501,7 +501,7 @@ A role template in `roles.yaml` that sets `prompt` SHALL be refused before any s
 
 #### Scenario: Design review template sets prompt
 - **WHEN** the `design_review` template sets `prompt`
-- **THEN** `handoff-start --design` exits non-zero naming `design_review.prompt`, says the design review task is built in and that standing text goes to `instructions`, and opens nothing
+- **THEN** `handoff-start --workflow design-review-flow` exits non-zero naming `design_review.prompt`, says the design review task is built in and that standing text goes to `instructions`, and opens nothing
 
 #### Scenario: Doctor gives the same verdict
 - **WHEN** `handoff-doctor` checks that roles file
@@ -640,3 +640,10 @@ For `handoff-set --replace` on the `herdr-app` host, the old session SHALL be cl
 #### Scenario: Session the loop did not open
 - **WHEN** the reviewer is a session reused with `--reviewer-session` and it is replaced
 - **THEN** the command exits non-zero saying the loop did not open that session; nothing is closed
+
+### Requirement: A design loop's round limit can be changed
+On a design loop, `handoff-set <branch> implement --max-round <n>` SHALL behave as on an implementation loop, and `review --max-round` SHALL be refused because a design loop's review stage has no limit: it writes the implement stage's limit in `loop.yaml` and, when the loop was stopped at that limit and the new limit allows another round, routes the stopped review again so the author is asked to continue.
+
+#### Scenario: Design loop stopped at its limit
+- **WHEN** the third review of a design loop with implement limit 3 returned `changes-required`, the limit notice was sent, and `handoff-set add-export implement --max-round 5` runs
+- **THEN** `loop.yaml` holds limit 5 and the author receives the repair request for that review once
