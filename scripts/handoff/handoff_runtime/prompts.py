@@ -34,6 +34,17 @@ STAGE_PROMPTS = {
                      "報告存到 .agent-handoff/{change}/reviews/；若有上一輪報告，先讀 {report}。結束時依 agent-handoff "
                      "Skill 以 {handoff_write} --change {change} --role review 記錄結果（--report 指向該報告）。"
                      "作者由 handoff hook 通知，你不要自己傳訊。{author}",
+    # A task loop's stages (add-handoff-task-loop D5): the task is in task.md, and no OpenSpec skill is called.
+    "task_implement": "這是交接迴圈 {change} 第 {round} 輪的實作；此迴圈不屬於任何 OpenSpec change。任務寫在 "
+                      ".agent-handoff/{change}/task.md；若有審查報告，先讀 {report}。完成後用 /git-commit-writer "
+                      "提交，不要 push，也不要切換分支。最後執行 {handoff_write} --change {change} --role implement "
+                      "--status done --head HEAD；無法完成時改用 --status blocked 並以 --note 說明。{author}",
+    "task_review": "這是交接迴圈 {change} 第 {round} 輪的審查；此迴圈不屬於任何 OpenSpec change。依 "
+                   ".agent-handoff/{change}/task.md 的任務審查 commit {head}：受審的是 .agent-handoff/{change}/loop.yaml "
+                   "的 base 之後到 {head} 的 commit。報告存到 .agent-handoff/{change}/reviews/；若有上一輪報告，先讀 "
+                   "{report}。結束時依 agent-handoff Skill 以 {handoff_write} --change {change} --role review 記錄結果"
+                   "（--verdict pass 或 changes-required，--report 指向該報告）。實作者由 handoff hook 通知，你不要自己傳訊。"
+                   "{author}",
 }
 
 

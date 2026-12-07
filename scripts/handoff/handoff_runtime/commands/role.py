@@ -334,6 +334,10 @@ def main(args: List[str]) -> int:
                                "with: handoff-set %s implement --max-round <n>" % change)
         raise HandoffError("'%s' has a design loop, whose roles cannot be changed; to change the reviewer, run "
                            "handoff-cleanup %s --abandon --yes and start the design loop again" % (change, change))
+    # A task loop's reviewer works in the loop's checkout, which holds the task (add-handoff-task-loop D6).
+    if kv.value("phase") == "task" and new_worktree:
+        raise HandoffError("'%s' is a task loop, whose reviewer works in the loop's checkout; --worktree new is not "
+                           "supported" % change)
     if role is Role.FINISH and kv.value("workflow") and "finish" not in Loop.from_kv(kv).stages:
         raise HandoffError("the workflow of '%s' has no finish stage" % change)
     if max_round is not None:

@@ -18,13 +18,16 @@ from ..model import Loop, Record, Role, RoleTemplate
 HELP = """Clean up a finished handoff loop: archive its records, delete its sessions (Xirp) or close what it
 opened (herdr, the Herdr app), then remove its worktrees.
 Usage: handoff-cleanup <branch> [--abandon] [--yes]
-  <branch>    feature/<change-id>, or the change id alone; no other branch prefix
+  <branch>    feature/<change-id>, the change id alone, or a task loop's name; no other branch prefix
   --yes       act; without it the command only lists what it would remove
   --abandon   clean up a loop that will not finish (no completing record needed)
 Requirements: the loop is complete (unless --abandon): its newest record is finish/done, or a passing review
 whose workflow ends there while no finish session was opened (handoff-finish); and every loop worktree is clean.
-A design loop (handoff-start --design) is finished at review/done/pass; it keeps the author's session and checkout
+A design loop (--workflow design-review-flow) is finished at review/done/pass; it keeps the author's session and checkout
 and a reviewer given with --reviewer-session, and is archived to a new archive/<change-id>/design-NN/.
+A task loop (handoff-start --name) takes its loop name; it is finished at a passing review, keeps its checkout, the
+checkout's branch and a reviewer given with --reviewer-session, and is archived with its task.md to a new
+archive/<loop-name>/task-NN/.
 Records and review reports move to <main worktree>/.agent-handoff/archive/<change-id>/, and so do
 the work-items/WI-* directories of every worktree that is removed.
 The main worktree and the feature branch are never removed; merging stays separate.
@@ -73,12 +76,12 @@ def _copy_tree(src: str, dst: str) -> None:
     _copy(copy, src, dst)
 
 
-def _new_design_dir(arc: str) -> str:
-    """archive/<change>/design-NN for the first NN from 01 that does not exist yet, created here (never merged into)."""
+def _new_numbered_dir(arc: str, kind: str) -> str:
+    """archive/<change>/<kind>-NN for the first NN from 01 that does not exist yet, created here (never merged into)."""
     _makedirs(arc)
     n = 1
     while True:
-        to = "%s/design-%02d" % (arc, n)
+        to = "%s/%s-%02d" % (arc, kind, n)
         try:
             os.mkdir(to)
             return to
@@ -118,7 +121,10 @@ def main(args: List[str]) -> int:
     main_wt = os.path.realpath(main_wt)
 
     rec = worktree.newest_in_loop(d)
-    design = kvfile.load(d + "/loop.yaml").value("phase") == "design"
+    phase = kvfile.load(d + "/loop.yaml").value("phase")
+    design = phase == "design"
+    # A design or task loop works only in a checkout it did not create, which is kept like the main worktree.
+    in_place = phase in ("design", "task")
     if not abandon:
         if rec is None:
             raise HandoffError("the loop has no records yet (use --abandon to drop it)")
@@ -132,8 +138,9 @@ def main(args: List[str]) -> int:
             raise HandoffError("the finish session %s is open and has not written a record yet (the newest record is "
                                "%s); wait for its record, or use --abandon to stop it" % (finish, os.path.basename(rec)))
         if not design and not route.complete(record, loop):
-            raise HandoffError("the loop is not finished: the newest record is %s (status %s); run handoff-finish first, "
-                               "or use --abandon to drop it" % (os.path.basename(rec), r.value("status")))
+            raise HandoffError("the loop is not finished: the newest record is %s (status %s); %s, or use --abandon to "
+                               "drop it" % (os.path.basename(rec), r.value("status"),
+                                            "its review has not passed" if phase == "task" else "run handoff-finish first"))
 
     # Worktrees and sessions named by any copy of loop.yaml. Xirp sessions are deleted one by one; for herdr roles
     # cleanup closes what the loop opened: its workspace, or the role's tab.
@@ -189,8 +196,7 @@ def main(args: List[str]) -> int:
         if not git.clean(wt):
             raise HandoffError("%s has uncommitted changes; commit or clean them first" % wt)
 
-    # A design loop works only in the author's checkout, which is kept like the main worktree.
-    kept = wts if design else [main_wt]
+    kept = wts if in_place else [main_wt]
     # Work Items of the worktrees that will be removed; a kept worktree keeps its own.
     wis = [w[:-1] for wt in wts if wt not in kept
            for w in sorted(glob.glob(glob.escape(wt) + "/work-items/WI-*/")) if os.path.isdir(w)]
@@ -210,28 +216,33 @@ def main(args: List[str]) -> int:
         print("  Herdr app to close:")
         for t in happ_items:
             print("    herdr-app " + t)
-    print("  worktrees to remove:")
-    for wt in wts:
-        print("    %s (%s: kept)" % (wt, "author's checkout" if design else "main worktree") if wt in kept else "    " + wt)
+    if phase == "task":
+        print("  worktrees to remove: (none)")
+        for wt in wts:
+            print("  kept: the loop's checkout " + wt)
+    else:
+        print("  worktrees to remove:")
+        for wt in wts:
+            print("    %s (%s: kept)" % (wt, "author's checkout" if design else "main worktree") if wt in kept else "    " + wt)
     for wt in kept:
         if wt in wts:
             owned = harness.owned_files("%s/.agent-handoff/%s/loop.yaml" % (wt, change), wt)
             if owned:
                 print("  Pi settings to remove: " + owned)
     arc = "%s/.agent-handoff/archive/%s" % (main_wt, change)
-    print("  records archived to: %s/%s" % (arc, "design-NN/ (the next unused number)" if design else ""))
+    print("  records archived to: %s/%s" % (arc, "%s-NN/ (the next unused number)" % phase if in_place else ""))
     if wis:
         print("  Work Items archived with them:")
         for w in wis:
             print("    " + w)
-    print("  kept: branch feature/" + change)
+    print("  kept: " + ("the checkout's branch" if phase == "task" else "branch feature/" + change))
     if not yes:
         print("\nNothing changed. Run again with --yes to clean up.")
         return 0
 
-    # 1. Archive records and the review reports they reference; each design loop in a new design-NN directory.
-    if design:
-        arc = _new_design_dir(arc)
+    # 1. Archive records and the review reports they reference; each design or task loop in a new <phase>-NN directory.
+    if in_place:
+        arc = _new_numbered_dir(arc, phase)
     for x in dirs:
         wt = _worktree_of(x)
         to = arc + "/" + os.path.basename(wt)
@@ -302,5 +313,8 @@ def main(args: List[str]) -> int:
         else:
             print("Could not remove worktree " + wt, file=sys.stderr)
             rc = 1
-    print("Branch feature/%s is kept; merge and delete it separately." % change)
+    if phase == "task":
+        print("The checkout and its branch are kept.")
+    else:
+        print("Branch feature/%s is kept; merge and delete it separately." % change)
     return rc

@@ -4,7 +4,7 @@ description: >
   Write the handoff record ("交件單") that ends an agent's round in an implement–review–finish
   loop, so the next step can be decided by a script instead of by reading the conversation.
   Use at the end of an implementation round, a review round, or a completion run when the
-  Change has a loop (`.agent-handoff/<change-id>/loop.yaml`), or whenever the user asks to
+  Change or task has a loop (`.agent-handoff/<change-id>/loop.yaml`), or whenever the user asks to
   leave a handoff record. Records are written only through the handoff runtime's `handoff-write`.
 license: MIT
 compatibility: Requires git and the handoff runtime (scripts/handoff/install.sh), which provides handoff-write.
@@ -45,7 +45,7 @@ installed: write no record and report that to the user. Do not write the file by
 
 | Field | Meaning |
 | --- | --- |
-| `change` | The OpenSpec change ID (kebab-case). |
+| `change` | The OpenSpec change ID, or in a task loop (`handoff-start --name`) the loop's name (kebab-case). |
 | `round` | Set by the writer: the number of implementation rounds so far. |
 | `role` | `implement`, `review`, or `finish`. |
 | `status` | `done` or `blocked`. A `blocked` record stops automatic routing and no role continues. The user is notified; when the stage has `blocked: starter` (the built-in workflows do) and the loop has a starter, the session that ran `handoff-start` also gets one report with the note. |

@@ -1,4 +1,4 @@
-"""handoff-start: start an implement–review–finish loop for one OpenSpec change.
+"""handoff-start: start an implement–review–finish loop for one OpenSpec change, or a task loop (--name).
 
 The workflow comes from <main worktree>/.agent-handoff/workflows.yaml (or the built-in ones), and the roles its stages
 name from roles.yaml. Both are read into a scratch file with one section per stage, so overrides never touch them.
@@ -11,7 +11,7 @@ import re
 import shutil
 import sys
 import tempfile
-from typing import List
+from typing import List, Optional
 
 from agent_runtime import AgentError, git, proc
 from agent_runtime import start as agent_start
@@ -26,10 +26,12 @@ from ..notify import notify
 from ..prompts import apply_override, render
 from . import design
 
-HELP = """Start an implement–review–finish loop for one OpenSpec change, or open one role alone.
+HELP = """Start an implement–review–finish loop for one OpenSpec change, a task loop, or open one role alone.
 Usage: handoff-start <branch> [--worktree new|here] [--impl <override>]
                      [--review <override>] [--workflow <name>] [--reviewer-session <id>]
        handoff-start <branch> --workflow design-review-flow [--review <override>] [--reviewer-session <id>]
+       handoff-start --name <loop-name> --prompt <text> [--workflow <name>] [--impl <override>]
+                     [--review <override>] [--reviewer-session <id>]
        handoff-start [<branch>] --role <role> [--prompt <text>]
   <branch>                    feature/<change-id>, or the change id alone; no other branch prefix
   --worktree new|here         new (default): open the implementer in ../<repo>-<change-id>;
@@ -47,7 +49,14 @@ Usage: handoff-start <branch> [--worktree new|here] [--impl <override>]
                               host, through agent-start. With <branch> (any branch agent-start resolves; a missing one
                               is created) it works in that branch's worktree, else in the current directory. The first
                               message is the role's instructions followed by --prompt. A role with profile is refused.
-  --prompt <text>             with --role: the task for this one use
+  --name <loop-name>          start a task loop: an implement–review loop with no OpenSpec change, in the current
+                              checkout (clean, on whatever branch it is on; no branch or worktree is created). Each
+                              round commits there. The kebab-case name stands in for the change id in the other
+                              commands. Its workflow's review must lead to end, with no worktree: new and an implement
+                              role other than starter; a finish stage is not used. Do not switch the checkout to
+                              another branch while the loop runs: that is not detected.
+  --prompt <text>             with --role: the task for this one use; with --name: the task of the loop, saved in
+                              .agent-handoff/<loop-name>/task.md
 Role templates: <main worktree>/.agent-handoff/roles.yaml (not tracked by Git).
 Workflows: <main worktree>/.agent-handoff/workflows.yaml (not tracked by Git), else the built-in coding-review-flow
 (default: a passing review ends the loop), coding-auto-flow (a passing review opens the finish session) and
@@ -56,7 +65,7 @@ The handoff-doctor checks run first for all three roles; any failure opens nothi
 """ % OVERRIDE_FORMAT
 FIRST_REPORT = "（無）"
 # handoff-start's own options: a --role or --prompt value that is exactly one of them is read as a missing value.
-OPTIONS = ("--workflow", "--impl", "--review", "--worktree", "--reviewer-session", "--role", "--prompt",
+OPTIONS = ("--workflow", "--impl", "--review", "--worktree", "--reviewer-session", "--role", "--prompt", "--name",
            "-h", "--help")
 # Template keys copied into loop.yaml, in order; provider and billing only when set.
 TEMPLATE_KEYS = ("worktree", "harness", "model", "effort", "name", "prompt", "profile", "provider", "billing")
@@ -182,17 +191,38 @@ def starter_lines() -> str:
             + "starter_template:\n  host: %s\n  harness: %s\n" % (host, agent))
 
 
-def _start(change: str, mode: str, main: str, scratch: str, tfile: str, wf: workflows.Workflow, reviewer: str) -> int:
+def _task_checkout(name: str, main: str) -> str:
+    """The checkout a task loop works in (add-handoff-task-loop D2): this Git worktree, clean, with no loop of that name
+    in any worktree of the repository."""
+    wt = git.toplevel()
+    if wt is None:
+        raise HandoffError("not inside a Git worktree")
+    if not git.clean(wt):
+        raise HandoffError("%s has uncommitted changes; commit or clean them before starting a task loop" % wt)
+    d = worktree.find_any_loop(name, main)
+    if d is not None:
+        raise HandoffError("a loop named %s already exists: %s (clean it up with handoff-cleanup %s first)" % (name, d, name))
+    return wt
+
+
+def _start(change: str, mode: str, main: str, scratch: str, tfile: str, wf: workflows.Workflow, reviewer: str,
+           task: Optional[str] = None) -> int:
+    """Start a loop for a change, or with task (its text) a task loop in the current checkout (add-handoff-task-loop)."""
     d = worktree.find_any_loop(change, main)
-    if d is not None and kvfile.load(d + "/loop.yaml").value("phase") == "design":
-        raise HandoffError("the design loop of %s is not cleaned up (%s); run handoff-cleanup %s first" % (change, d, change))
+    if task is not None:
+        here = _task_checkout(change, main)
+    elif d is not None and kvfile.load(d + "/loop.yaml").value("phase") in ("design", "task"):
+        kind = kvfile.load(d + "/loop.yaml").value("phase")
+        raise HandoffError("the %s loop of %s is not cleaned up (%s); run handoff-cleanup %s first" % (kind, change, d, change))
     if not checks.preflight_or_refuse("handoff-start", tfile, list(wf.stages)):
         return 1
     branch = "feature/" + change
-    if proc.run(["git", "-C", main, "show-ref", "--verify", "--quiet", "refs/heads/" + branch]).returncode != 0:
+    if task is None and proc.run(["git", "-C", main, "show-ref", "--verify", "--quiet",
+                                  "refs/heads/" + branch]).returncode != 0:
         raise HandoffError("branch %s does not exist (run opsx-branch %s first)" % (branch, change))
     # The implementer works on the branch, so the change must be there (planning is usually committed on it).
-    if proc.run(["git", "-C", main, "cat-file", "-e", "%s:openspec/changes/%s" % (branch, change)]).returncode != 0:
+    if task is None and proc.run(["git", "-C", main, "cat-file", "-e",
+                                  "%s:openspec/changes/%s" % (branch, change)]).returncode != 0:
         raise HandoffError("no active OpenSpec change '%s' on %s (commit its artifacts on that branch first)" % (change, branch))
     roles = kvfile.load(scratch)
     reviewer_native = _reviewer_native(roles, reviewer) if reviewer else ""
@@ -205,10 +235,10 @@ def _start(change: str, mode: str, main: str, scratch: str, tfile: str, wf: work
         raise HandoffError(why)
 
     d = worktree.find_loop_dir(change, main)
-    if d is not None and _pending(d):
+    if task is None and d is not None and _pending(d):
         return _resume(change, d)
 
-    wt = _create_worktree(main, change, mode)
+    wt = here if task is not None else _create_worktree(main, change, mode)
     d = "%s/.agent-handoff/%s" % (wt, change)
     loop = d + "/loop.yaml"
     if os.path.exists(loop):
@@ -223,11 +253,15 @@ def _start(change: str, mode: str, main: str, scratch: str, tfile: str, wf: work
 
     try:
         os.makedirs(d, exist_ok=True)
+        kind = "phase: task\nbase: %s\n" % git.head(wt) if task is not None else ""
         with open(loop, "w", encoding="utf-8") as f:
-            f.write("change: %s\nworkflow: %s\n" % (change, wf.name) + stage_lines(wf) + starter_lines()
+            f.write("change: %s\n%sworkflow: %s\n" % (change, kind, wf.name) + stage_lines(wf) + starter_lines()
                     + "implementer:\n  session:\n  worktree: %s\n" % wt
                     + "reviewer:\n  session: %s\n  worktree:\n" % reviewer
-                    + "finish:\n  session:\n  worktree:\n")
+                    + ("finish:\n  session:\n  worktree:\n" if task is None else ""))
+        if task is not None:
+            with open(d + "/task.md", "w", encoding="utf-8", newline="") as f:
+                f.write(task)
     except OSError:
         raise HandoffError("cannot write " + loop)
     if owned:
@@ -235,6 +269,9 @@ def _start(change: str, mode: str, main: str, scratch: str, tfile: str, wf: work
     # A reused herdr reviewer is known by the native session it ran when checked; a later different one is not it.
     if reviewer_native:
         kvfile.write_key(loop, "reviewer.native_session", reviewer_native)
+    # A task loop's cleanup leaves a reviewer it did not open alone.
+    if reviewer and task is not None:
+        kvfile.write_key(loop, "reviewer.adopted", "true")
     # A workflow without a finish stage has no finish template (move-design-review-to-workflow D2).
     in_loop = [r for r in Role if r.value in wf.stages]
     for r in in_loop:
@@ -262,7 +299,7 @@ def _start(change: str, mode: str, main: str, scratch: str, tfile: str, wf: work
                                "then run handoff-start %s again" % change)
         raise HandoffError("could not open the implementer session")
     kvfile.write_key(loop, "implementer.session", sid)
-    print("Loop started for %s\n  implementer: %s (%s)\n  worktree:    %s\n  loop:        %s\n  reviewer:    %s\n"
+    print(("Task loop" if task is not None else "Loop") + " started for %s\n  implementer: %s (%s)\n  worktree:    %s\n  loop:        %s\n  reviewer:    %s\n"
           "  workflow:    %s" % (change, name, sid, wt, loop, reviewer or "opened by the hook on the first handoff",
                                  wf.name))
     return 0
@@ -306,7 +343,7 @@ def start_role(branch: str, role: str, prompt: str) -> int:
 def main(args: List[str]) -> int:
     change, mode, impl_ov, review_ov, workflow, reviewer = "", "new", "", "", "", ""
     given: List[str] = []
-    role = prompt = None
+    role = prompt = name = None
     i = 0
     while i < len(args):
         a, v = args[i], args[i + 1] if i + 1 < len(args) else ""
@@ -315,12 +352,16 @@ def main(args: List[str]) -> int:
             return 0
         if a == "--design":
             raise HandoffError("--design was removed; start a design review loop with --workflow design-review-flow")
-        if a in ("--role", "--prompt"):
+        if a in ("--role", "--prompt", "--name"):
             # The next argument is the value as written, unless it is blank or exactly one of OPTIONS.
             if i + 1 >= len(args) or not v.strip() or v in OPTIONS:
-                raise HandoffError("%s needs a value" % a + (" (a role name)" if a == "--role" else " (the task text)"))
+                raise HandoffError("%s needs a value" % a + {"--role": " (a role name)", "--prompt": " (the task text)",
+                                                             "--name": " (the loop name)"}[a])
             if a == "--role":
                 role = v
+            elif a == "--name":
+                name = v
+                given.append(a)
             else:
                 prompt = v
             i += 2
@@ -348,12 +389,23 @@ def main(args: List[str]) -> int:
             raise HandoffError("only one change id is allowed")
         change = a
         i += 1
-    if prompt is not None and role is None:
-        raise HandoffError("--prompt needs --role (a loop's prompts come from its workflow)")
+    if prompt is not None and role is None and name is None:
+        raise HandoffError("--prompt needs --role or --name (a change loop's prompts come from its workflow)")
     if role is not None:
         if given:
             raise HandoffError("--role cannot be combined with %s: --role opens one role without a loop" % given[0])
         return start_role(change, role, prompt or "")
+    if name is not None:
+        # A task loop (add-handoff-task-loop D1): the name stands in for the change id.
+        if prompt is None:
+            raise HandoffError("--name needs --prompt (the task of the loop)")
+        if change:
+            raise HandoffError("--name cannot be combined with a branch: a task loop works on the current checkout")
+        if "--worktree" in given:
+            raise HandoffError("--name cannot be combined with --worktree: a task loop works in the current checkout")
+        if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", name):
+            raise HandoffError("the loop name must be kebab-case, got '%s'" % name)
+        change = name
     if not change:
         sys.stderr.write(HELP)
         return 1
@@ -379,6 +431,11 @@ def main(args: List[str]) -> int:
         if has_roles:
             moved_settings_check(kvfile.load(roles))
         wf = workflows.select(main_wt, workflow, kvfile.load(roles) if has_roles else None)
+        if name is not None:
+            why = workflows.task_error(wf)
+            if why:
+                raise HandoffError(why)
+            wf = workflows.for_task(wf)
         # The implement role decides the kind of loop (move-design-review-to-workflow D1, D5).
         refused = [a for a in given if a in ("--worktree", "--impl")]
         if wf.design and refused:
@@ -386,7 +443,7 @@ def main(args: List[str]) -> int:
                                "--reviewer-session)" % (wf.name, ", ".join(refused)))
         review_sec = wf.stages["review"].role if wf.design else "review"
         if has_roles:
-            workflows.stage_roles(kvfile.load(roles), wf, scratch)
+            workflows.stage_roles(kvfile.load(roles), wf, scratch, name is not None)
             tfile = scratch
             if impl_ov:
                 apply_override(scratch, "implement", impl_ov)
@@ -394,6 +451,6 @@ def main(args: List[str]) -> int:
                 apply_override(scratch, review_sec, review_ov)
         if wf.design:
             return design.start_design(change, main_wt, scratch, tfile, reviewer, has_roles, wf)
-        return _start(change, mode, main_wt, scratch, tfile, wf, reviewer)
+        return _start(change, mode, main_wt, scratch, tfile, wf, reviewer, prompt if name is not None else None)
     finally:
         os.remove(scratch)

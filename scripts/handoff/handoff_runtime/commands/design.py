@@ -55,7 +55,10 @@ def _refuse_existing(change: str, wt: str) -> None:
     d = worktree.find_any_loop(change, wt)
     if d is None:
         return
-    if Loop.from_kv(kvfile.load(d + "/loop.yaml")).phase == "design":
+    phase = Loop.from_kv(kvfile.load(d + "/loop.yaml")).phase
+    if phase == "task":
+        raise HandoffError("the task loop %s exists (%s); run handoff-cleanup %s first" % (change, d, change))
+    if phase == "design":
         raise HandoffError("a design loop for %s already exists (%s). To retry routing its newest record, run in %s: "
                            "python3 ~/.config/wk-workflow/handoff/handoff-route --foreground; to drop it: "
                            "handoff-cleanup %s --abandon" % (change, d, os.path.dirname(os.path.dirname(d)), change))

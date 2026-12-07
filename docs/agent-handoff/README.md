@@ -214,6 +214,23 @@ handoff-start add-export --workflow design-review-flow [--review <override>] [--
 - **清理**：設計迴圈在最新交件單為 `review`/`done`/`pass` 時可清理。作者 checkout 須乾淨。紀錄歸檔到新的 `.agent-handoff/archive/<change-id>/design-NN/`，不覆寫前一次；只關閉迴圈開的審查者，**作者 Session、`--reviewer-session` 接手的審查者與作者 checkout 都保留**。設計迴圈未清理前，實作迴圈的 `handoff-start` 會拒絕。
 - **之後的實作迴圈照實作規則清理**：以 `--worktree here` 在 linked worktree 啟動的實作迴圈，清理時會移除該 worktree（分支保留）。
 
+### 7. `handoff-start --name <loop-name> --prompt <text>` — 任務迴圈
+
+沒有 OpenSpec Change、也不需要自己分支的工作（例如寫一份文件再請人審查），用任務迴圈跑實作與審查：
+
+```bash
+handoff-start --name fix-readme --prompt "整理 README" [--workflow <名稱>] [--impl <override>] [--review <override>] [--reviewer-session <id>]
+```
+
+- **在哪裡工作**：執行指令的那個 checkout，停在哪個分支就用哪個分支，不建分支也不建 worktree。checkout 必須乾淨，且 repo 的任何 worktree 都沒有同名迴圈。每一輪的 commit 會落在**目前的分支**上；不想這樣時，改用 `--role` 或 Change 迴圈。
+- **名稱與任務**：`--name` 必須是 kebab-case，取代 change id：紀錄在 `.agent-handoff/<loop-name>/`，`handoff-set`、`handoff-doctor`、`handoff-cleanup` 都接受這個名稱。`--prompt` 為必填，原樣存成 `.agent-handoff/<loop-name>/task.md`。`--name` 不能與分支參數、`--worktree` 或 `--role` 同用。
+- **workflow**：用 `--workflow` 指定的，否則用 default。審查階段 `next: finish`、`worktree: new`，或實作角色為 `starter` 的 workflow 會被拒絕；內建只有 `coding-review-flow` 可用。`loop.yaml` 記錄 `phase: task`、起點 commit `base`，以及實作與審查兩個階段，沒有收尾。
+- **每一輪**：與 Change 迴圈相同。交件時 checkout 須乾淨、`HEAD` 等於交件單的 head，所以每輪都要 commit。內建任務請實作者讀 `task.md`、commit、不 push、不切分支；請審查者依 `task.md` 審查 `base` 之後的 commit，報告存到 `.agent-handoff/<loop-name>/reviews/`。都不呼叫 OpenSpec Skill。
+- **不要切換分支**：迴圈不記錄分支，只比對 commit。迴圈進行中把 checkout 切到別的分支不會被發現，之後的 commit 會落在那個分支上。
+- **結束**：審查通過即完成。`handoff-finish <loop-name>` 與 `handoff-set <loop-name> finish` 會拒絕；`handoff-set <loop-name> review --worktree new` 也會拒絕，審查者一律在迴圈的 checkout 工作。
+- **清理**：`handoff-cleanup <loop-name> --yes` 在審查通過（或加 `--abandon`）且 checkout 乾淨時，把交件單、報告與 `task.md` 歸檔到主 worktree 的 `.agent-handoff/archive/<loop-name>/task-NN/`（同名迴圈再用一次會是下一個編號），關閉迴圈開的 Session（`--reviewer-session` 接手的審查者保留），**保留 checkout 與分支**，即使它不是主 worktree。
+- **名稱衝突**：任務迴圈存在時，同名 Change 的 `handoff-start`（實作迴圈或設計迴圈）會拒絕，請先清理任務迴圈。
+
 ---
 
 ## Session hosts（工作階段宿主）
