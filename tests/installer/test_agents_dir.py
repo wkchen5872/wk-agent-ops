@@ -111,6 +111,7 @@ def _(t):
     write(p(T, ".claude/agents/custom-agent.md"), "keep-custom\n")
     write(p(T, ".codex/agents/custom-agent.toml"), "keep-custom\n")
     write(p(T, ".gitignore"), "keep-me\nopenspec/.entropy-state\n")
+    os.chmod(p(T, ".gitignore"), 0o644)
     t.assertEqual(0, install(T, "python", path=npx_path(), log=root("first.log"))[0])
 
 
@@ -167,6 +168,10 @@ def _(t):
     t.assertIn("keep-me", lines)
     t.assertNotIn("openspec/.entropy-state", lines)
     t.assertEqual(1, lines.count("/work-items/WI-*/"))
+
+
+case(".gitignore keeps its mode when the retired rule is removed")(
+    lambda t: t.assertEqual(0o644, os.stat(T11(".gitignore")).st_mode & 0o777))
 
 
 def check_ignore(T, path):

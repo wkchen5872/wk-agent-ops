@@ -493,10 +493,11 @@ done
 refresh_legacy_link_paths
 remove_legacy_paths -rf "${LEGACY_ENTROPY_PATHS[@]}"
 remove_legacy_paths -f "$LEGACY_ENTROPY_STATE"
-if [[ -f "$TARGET/.gitignore" ]]; then
-  IGNORE_TMP="$(mktemp)"
-  grep -vFx 'openspec/.entropy-state' "$TARGET/.gitignore" > "$IGNORE_TMP" || true
-  mv "$IGNORE_TMP" "$TARGET/.gitignore"
+if [[ -f "$TARGET/.gitignore" ]] && grep -qFx 'openspec/.entropy-state' "$TARGET/.gitignore"; then
+  # Write the file in place: replacing it with a temporary file would give it that file's mode (0600) and
+  # turn a symlinked .gitignore into a regular file. The trailing dot keeps the final newlines.
+  IGNORE_KEPT="$(grep -vFx 'openspec/.entropy-state' "$TARGET/.gitignore" || true; printf '.')"
+  printf '%s' "${IGNORE_KEPT%.}" > "$TARGET/.gitignore"
 fi
 
 # --- Work Item records: versioned ignore rule and effect verification ---
