@@ -3,7 +3,11 @@ type: Reference
 title: Session Hosts 詳細行為與疑難排解
 description: xirp、herdr、herdr-app 行為細節、handoff-finish 受阻恢復與常見問題排錯。
 tags: [handoff, hosts, herdr, xirp, troubleshooting]
-generated: { by: Codex/GPT-6, at: 2026-12-03T22:53:32+08:00 }
+generated: { by: Codex/GPT-6, at: 2026-12-07T13:57:01+08:00 }
+sources:
+  - id: xirp-session-create
+    resource: /scripts/handoff/handoff_runtime/hosts/xirp.py
+    title: Handoff 的 Xirp Session 建立程式碼
 ---
 
 # Session Hosts 詳細行為與疑難排解
@@ -81,6 +85,9 @@ Herdr app 迴圈以 terminal ID 辨識交件者。迴圈進行中，請維持角
 - **Xirp 看不到審查者，或實作者回合進行中顯示 `idle`**：
   - Xirp 只列出它開啟的頂層 Session（實作者、審查者、收尾者）。Agent 在內部呼叫的 Subagent（如 Claude Code 的 Agent tool）與背景指令不會單獨顯示，此時實作者顯示 `idle` 屬正常現象，結束後會自動接續。審查者要等實作者寫出交件單並結束回合後才會開啟。
   - Pi 角色在 Xirp 可能會顯示 `finished` 但實際仍在執行，hook 訊息仍可正常送達。請以交件單與 `routing.log` 為準。
+- **Xirp 建立角色 Session 時回報 `worktreePath` 是未知參數**
+  - 這表示本機 handoff runtime 仍用舊欄位傳送工作目錄。更新後的 runtime 會用 `placement` 傳送目錄類型 `directory` 和路徑。[^xirp-session-create]
+  - 依[交接迴圈指南的安裝與升級步驟](README.md)更新本機 runtime。更新後重新執行啟動操作，確認 Xirp 能在預期的工作目錄開啟角色 Session。
 - **提示「`has uncommitted changes`」或「`HEAD … differs`」**：
   - 先提交或清理 worktree 內的未提交變更，再重新寫入一筆交件單。
 - **已移除的迴圈 worktree 殘留幾乎空的目錄**（僅含 `.codex/config.toml` 或 `.claude/settings.local.json`）：
@@ -94,3 +101,5 @@ Herdr app 迴圈以 terminal ID 辨識交件者。迴圈進行中，請維持角
     ```
 - **Pi 角色被拒絕啟動**：
   - 依錯誤訊息比對 `pi --list-models <model>` 與 `pi auth check --provider <provider> --json`；若缺少 trigger 請重跑 `scripts/handoff/install.sh`；若未信任專案請至主 worktree 的 Pi 執行 `/trust`。
+
+[^xirp-session-create]: [Handoff 的 Xirp Session 建立程式碼](../../scripts/handoff/handoff_runtime/hosts/xirp.py)
