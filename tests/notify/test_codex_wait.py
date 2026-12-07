@@ -554,7 +554,11 @@ class CodexWaitTests(unittest.TestCase):
         self.assertEqual(1, len(self.unconfirmed()), "the same open call was already reported")
         self.record(self.output("call_A"), self.call("call_B"))
         self.trigger("codex-permission", transcript=str(path))
-        time.sleep(.5)
+        # Wait for the notice itself: until the new checker has started, wait_done reads the state the previous
+        # one left and returns at once.
+        deadline = time.monotonic() + 12
+        while len(self.unconfirmed()) < 2 and time.monotonic() < deadline:
+            time.sleep(.05)
         self.wait_done(timeout=12)
         self.assertEqual(2, len(self.unconfirmed()), "the next call has its own notice")
 
