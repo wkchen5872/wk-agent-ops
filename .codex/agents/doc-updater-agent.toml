@@ -1,6 +1,6 @@
 name = "doc-updater-agent"
 description = "Update repository documentation for a committed change, branch, or commit range by following the installed doc-updater skill. Leave edits in the working tree."
-model = "gpt-5.6-terra"
+model = "gpt-6.1-terra"
 model_reasoning_effort = "medium"
 developer_instructions = '''
 Accept one scope: a change name, a branch with optional base, or a commit range.

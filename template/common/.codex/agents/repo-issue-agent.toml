@@ -1,6 +1,6 @@
 name = "repo-issue-agent"
 description = "Perform one repo-issue operation (create, update, close, or a queue operation: next, claim, release, triage, block) for a calling session, following the repo-issue Skill and using its own tool and model for attribution. Use when a session delegates Issue copy and posting."
-model = "gpt-5.6-terra"
+model = "gpt-6.1-terra"
 model_reasoning_effort = "medium"
 developer_instructions = '''
 Perform one `repo-issue` operation on behalf of a calling session.

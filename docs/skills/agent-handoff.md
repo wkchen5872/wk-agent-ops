@@ -49,7 +49,7 @@ verdict: changes-required
 report: work-items/WI-123/review-r1.md
 author:
   tool: Codex
-  model: gpt-6.1-sol
+  model: gpt-6.2-sol
 ```
 
 ---

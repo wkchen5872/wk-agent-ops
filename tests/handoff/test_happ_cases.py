@@ -232,7 +232,7 @@ class HappCases(unittest.TestCase):
         call = self.box.happ_do("tab.new")
         self.assertEqual([self.box.happ_opt(call, key) for key in ("space", "name", "focus", "argv")],
                          ["sp1", "codex - review - add-export", "false",
-                          '["codex","-m","gpt-6.1-sol","-c","model_reasoning_effort=high"]'], call)
+                          '["codex","-m","gpt-6.2-sol","-c","model_reasoning_effort=high"]'], call)
         loop = self.loop(self.shared)
         self.assertEqual(loop.value("reviewer.session"), "t2", self.log(self.shared))
         self.assertEqual(loop.value("herdr_app.spaces"), "sp1", self.log(self.shared))
@@ -251,7 +251,7 @@ class HappCases(unittest.TestCase):
         """without HC_TERMINAL_ID the routing log names the session as before, with the herdr-app role's template model"""
         log = self.log(self.shared)
         self.assertTrue(grep(log, "02-review.yaml action=implementer:messaged:t1 session=chirp-1 "
-                                  "model=gpt-6.1-sol(template)"), log)
+                                  "model=gpt-6.2-sol(template)"), log)
 
     def test_happ_14(self):
         """with HC_TERMINAL_ID the routing log names herdr-app:<terminal>, never an inherited Xirp ID"""

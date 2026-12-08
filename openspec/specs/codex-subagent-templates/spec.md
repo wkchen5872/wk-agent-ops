@@ -19,16 +19,16 @@ the `name` value MUST match its suffixed filename.
 - **AND** it does not contain the obsolete unsuffixed project-owned templates
 
 ### Requirement: Codex custom agents use workload-specific models
-The Git Commit Writer custom agent SHALL set `model = "gpt-5.6-luna"` and `model_reasoning_effort = "medium"`. The Doc Updater custom agent SHALL set `model = "gpt-5.6-terra"` and `model_reasoning_effort = "medium"`.
+The Git Commit Writer custom agent SHALL set `model = "gpt-6-luna"` and `model_reasoning_effort = "medium"`. The Doc Updater custom agent SHALL set `model = "gpt-6.1-terra"` and `model_reasoning_effort = "medium"`.
 
 #### Scenario: Git Commit Writer model configuration is validated
 - **WHEN** the Git Commit Writer Codex template is inspected
-- **THEN** its model is `gpt-5.6-luna`
+- **THEN** its model is `gpt-6-luna`
 - **AND** its reasoning effort is `medium`
 
 #### Scenario: Doc Updater model configuration is validated
 - **WHEN** the Doc Updater Codex template is inspected
-- **THEN** its model is `gpt-5.6-terra`
+- **THEN** its model is `gpt-6.1-terra`
 - **AND** its reasoning effort is `medium`
 
 ### Requirement: Installed Codex custom agents match their templates
@@ -53,14 +53,14 @@ naming migration and MUST preserve unrelated `.codex/agents/` files.
 - **THEN** the installed Codex custom-agent files remain identical to their templates
 
 ### Requirement: GitHub copy agents use the Terra model
-The GitHub PR and GitHub Issue Codex custom agents SHALL be project-owned templates that set `model = "gpt-5.6-terra"` and `model_reasoning_effort = "medium"`, and SHALL be installed identically to their templates.
+The GitHub PR and GitHub Issue Codex custom agents SHALL be project-owned templates that set `model = "gpt-6.1-terra"` and `model_reasoning_effort = "medium"`, and SHALL be installed identically to their templates.
 
 #### Scenario: GitHub PR agent model configuration is validated
 - **WHEN** the GitHub PR Codex template is inspected
-- **THEN** its model is `gpt-5.6-terra`
+- **THEN** its model is `gpt-6.1-terra`
 - **AND** its reasoning effort is `medium`
 
 #### Scenario: GitHub Issue agent model configuration is validated
 - **WHEN** the GitHub Issue Codex template is inspected
-- **THEN** its model is `gpt-5.6-terra`
+- **THEN** its model is `gpt-6.1-terra`
 - **AND** its reasoning effort is `medium`

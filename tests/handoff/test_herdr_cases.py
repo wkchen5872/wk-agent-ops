@@ -228,7 +228,7 @@ class HerdrCases(unittest.TestCase):
         self.assertEqual(loop.value("reviewer.session"), "w2:p2", calls)
         self.assertIn(f"tab create --workspace w2 --cwd {self.shared} --label codex - review - add-export --no-focus", calls)
         self.assertTrue(grep("\n".join(grep(calls, "agent start")),
-                             "review-[a-z0-9]+ --kind codex --pane w2:p2 -- -m gpt-6.1-sol -c "
+                             "review-[a-z0-9]+ --kind codex --pane w2:p2 -- -m gpt-6.2-sol -c "
                              "model_reasoning_effort=high$", extended=True), calls)
         self.assertTrue(grep(self.box.herdr_prompts(), "^w2:p2\t.*change-impl-review add-export"), calls)
         self.assertEqual(loop.value("herdr.workspaces"), "w2", calls)
@@ -246,7 +246,7 @@ class HerdrCases(unittest.TestCase):
     def test_herdr_15(self):
         """the routing log shows a herdr role's model from its template, marked as such"""
         log = self.log(self.shared)
-        self.assertTrue(grep(log, "02-review.yaml action=implementer:messaged:w2:p1 .*model=gpt-6.1-sol(template)"), log)
+        self.assertTrue(grep(log, "02-review.yaml action=implementer:messaged:w2:p1 .*model=gpt-6.2-sol(template)"), log)
 
     def test_herdr_16(self):
         """a reviewer pane that now runs a shell gets no text and the record stays unprocessed"""
@@ -792,7 +792,7 @@ class HerdrCases(unittest.TestCase):
         text = read(roles)
         start = text.index("\nreviewer:\n")
         stop = text.index("\n\n", start)
-        review = text[start:stop].replace("harness: codex", "harness: claude").replace("model: gpt-6.1-sol", "model: opus")
+        review = text[start:stop].replace("harness: codex", "harness: claude").replace("model: gpt-6.2-sol", "model: opus")
         review = re.sub(r'name: .*', 'name: "{report}"', review)
         roles.with_suffix(".yaml.bak").write_text(text, encoding="utf-8")
         roles.write_text(text[:start] + review + text[stop:], encoding="utf-8")

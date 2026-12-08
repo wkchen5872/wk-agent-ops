@@ -24,7 +24,7 @@
 <rect x="487" y="140" width="426" height="196" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
 <text x="505" y="174" font-size="20" fill="#19344c" font-weight="700" text-anchor="start">review 階段 · reviewer</text>
 <text x="505" y="198" font-size="14" fill="#5f7186" font-weight="600" text-anchor="start">觸發：hook（實作者交件）</text>
-<text x="505" y="230" font-size="15" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">codex · gpt-6.1-sol · high</text>
+<text x="505" y="230" font-size="15" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">codex · gpt-6.2-sol · high</text>
 <text x="505" y="258" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">名稱：codex - review - {change}</text>
 <rect x="501" y="272" width="398" height="30" rx="6" fill="#f3f6fa"/>
 <text x="511" y="293" font-size="14" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">$change-impl-review {change} {round} {head}</text>
@@ -32,7 +32,7 @@
 <rect x="934" y="140" width="426" height="196" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
 <text x="952" y="174" font-size="20" fill="#19344c" font-weight="700" text-anchor="start">finish 階段 · closer</text>
 <text x="952" y="198" font-size="14" fill="#5f7186" font-weight="600" text-anchor="start">觸發：handoff-finish 或 hook（auto-flow）</text>
-<text x="952" y="230" font-size="15" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">codex · gpt-5.6-terra · medium</text>
+<text x="952" y="230" font-size="15" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">codex · gpt-6.1-terra · medium</text>
 <text x="952" y="258" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">名稱：codex - finish - {change}</text>
 <rect x="948" y="272" width="398" height="30" rx="6" fill="#f3f6fa"/>
 <text x="958" y="293" font-size="14" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">$openspec-commit {change}</text>

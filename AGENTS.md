@@ -193,7 +193,7 @@ Commit、Issue 與 PR 的署名只記錄**實際執行寫入的 agent**。委派
 
 **位置：** `.claude/agents/git-commit-writer-agent.md`
 
-Codex 版本：`.codex/agents/git-commit-writer-agent.toml`（`gpt-5.6-luna`、medium）
+Codex 版本：`.codex/agents/git-commit-writer-agent.toml`（`gpt-6-luna`、medium）
 
 **用途：** 生成並執行 Conventional Commits 格式的 git commit
 
@@ -213,7 +213,7 @@ Claude Code 與 Codex 的 agent 定義載入並執行已安裝的 `git-commit-wr
 
 **位置：** `.claude/agents/doc-updater-agent.md`
 
-Codex 版本：`.codex/agents/doc-updater-agent.toml`（`gpt-5.6-terra`、medium）
+Codex 版本：`.codex/agents/doc-updater-agent.toml`（`gpt-6.1-terra`、medium）
 
 依已安裝的 `doc-updater` skill 更新文件。呼叫時給定 change、branch 或 commit range
 其中一種。branch 的 base 預設為 `main`，可用 `--base` 指定。範圍只包含已提交的

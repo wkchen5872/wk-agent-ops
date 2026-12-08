@@ -170,7 +170,7 @@ class StartCases(unittest.TestCase):
                     "stage_implement.max_round": "3", "stage_review.next": "end", "stage_review.failure": "implement",
                     "stage_finish.next": "end", "implementer.session": "sess-1",
                     "implementer.worktree": str(self.worktree), "reviewer.session": "",
-                    "review_template.model": "gpt-6.1-sol", "finish_template.harness": "codex",
+                    "review_template.model": "gpt-6.2-sol", "finish_template.harness": "codex",
                     "review_template.worktree": "shared", "finish_template.worktree": "shared"}
         self.assertEqual({key: self.config(self.worktree, key) for key in expected}, expected)
         kv = kvfile.load(str(self.worktree / LOOP))
@@ -304,7 +304,7 @@ class StartCases(unittest.TestCase):
         text = read(roles)
         start = text.index("\nreviewer:\n")
         stop = text.index("\n\n", start + 1)
-        section = text[start:stop].replace("harness: codex", "harness: claude").replace("model: gpt-6.1-sol", "model: opus")
+        section = text[start:stop].replace("harness: codex", "harness: claude").replace("model: gpt-6.2-sol", "model: opus")
         section = section.replace('name: "codex - review', 'name: "claude - review')
         roles.write_text(text[:start] + section + text[stop:])
         self.start(path)

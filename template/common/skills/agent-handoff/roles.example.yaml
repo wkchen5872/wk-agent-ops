@@ -31,7 +31,7 @@ engineer:
 
 reviewer:
   harness: codex
-  model: gpt-6.1-sol
+  model: gpt-6.2-sol
   effort: high
   name: "codex - review - {change}"
   instructions: "審查以常見路徑為準；罕見的競態與雙重失敗只要求記為設計的 Risks，不要求以鎖或標記處理。"
@@ -44,7 +44,7 @@ reviewer:
 design_review:
   worktree: shared
   harness: codex
-  model: gpt-6.1-sol
+  model: gpt-6.2-sol
   effort: high
   name: "codex - design-review - {change}"
 

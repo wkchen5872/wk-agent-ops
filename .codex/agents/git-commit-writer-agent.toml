@@ -1,6 +1,6 @@
 name = "git-commit-writer-agent"
 description = "Stage the completed worktree, generate a Conventional Commits message, and execute the commit. Prefer explicit OpenSpec archive context when supplied and auto-detect context only for standalone use."
-model = "gpt-5.6-luna"
+model = "gpt-6-luna"
 model_reasoning_effort = "medium"
 developer_instructions = '''
 Read `.agents/skills/git-commit-writer/SKILL.md` in the target worktree.
