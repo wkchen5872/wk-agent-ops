@@ -44,7 +44,7 @@ reviewer:
 design_review:
   worktree: shared
   harness: codex
-  model: gpt-6.2-sol
+  model: gpt-6.2-astra
   effort: high
   name: "codex - design-review - {change}"
 
