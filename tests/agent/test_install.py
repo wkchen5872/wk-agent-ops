@@ -30,6 +30,14 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(self.install(), first)
         self.assertIn(".local/bin/agent-start", [p for p, _ in first])
 
+    def test_installs_herdr_attach_repo(self):
+        self.install()
+        entry = self.box.home / ".local/bin/herdr-attach-repo"
+        self.assertTrue(os.access(entry, os.X_OK), entry)
+        r = subprocess.run([str(entry), "--help"], cwd=str(self.box.tmp), env=self.box.env, stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT, encoding="utf-8")
+        self.assertIn("Usage: herdr-attach-repo", r.stdout)
+
     def test_installed_entry_starts_the_agent(self):
         self.install()
         plain = self.box.tmp / "plain"

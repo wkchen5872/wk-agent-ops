@@ -47,6 +47,8 @@ bash scripts/agent/install.sh
 預期結果：`~/.local/bin/agent-start` 存在，`agent-start --help` 印出用法。已安裝 handoff 的機器改跑
 `bash scripts/handoff/install.sh`，它會一併安裝共用套件。
 
+安裝程式也提供 `herdr-attach-repo`，可從 Herdr TUI 接續 Herdr App 裡的 agent。[herdr-attach-repo 使用指南](herdr-attach-repo.md)
+
 ## 指令格式
 
 ```text

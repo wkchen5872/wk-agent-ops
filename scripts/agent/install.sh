@@ -2,6 +2,7 @@
 # Install the shared agent package for the current user:
 #   ~/.config/wk-workflow/agent/agent_runtime/ (the Python package)
 #   ~/.local/bin/agent-start
+#   ~/.local/bin/herdr-attach-repo
 # scripts/handoff/install.sh runs this first. Idempotent: agent_runtime/ is replaced whole, or left as it was when a copy fails.
 set -euo pipefail
 
@@ -30,4 +31,5 @@ if ! mv "$stage/agent_runtime" "$HOME_DIR/agent_runtime"; then
 fi
 rm -rf "$HOME_DIR/agent_runtime.old"
 install -m 0755 "$SRC/agent-start" "$BIN_DIR/agent-start"
-echo "  ✓ Installed agent_runtime in $HOME_DIR and agent-start in $BIN_DIR"
+install -m 0755 "$SRC/herdr-attach-repo" "$BIN_DIR/herdr-attach-repo"
+echo "  ✓ Installed agent_runtime in $HOME_DIR, agent-start and herdr-attach-repo in $BIN_DIR"
