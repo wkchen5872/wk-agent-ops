@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Open one Herdr TUI tab per Herdr App agent of the current repo, attached with `hc attach`.
+
+Usage: herdr-attach-repo [--dry-run]
+
+Run it in a Herdr TUI pane inside the repo. Agents in the repo's worktrees count
+too. A tab that already exists for an agent is left alone, so reruns are safe.
+"""
+import json
+import os
+import subprocess
+import sys
+
+
+def out(*cmd):
+    return subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
+
+
+def repo_of(path):
+    """The repo's shared .git dir, the same for every worktree; None outside a repo."""
+    r = subprocess.run(["git", "-C", path, "rev-parse", "--git-common-dir"], capture_output=True, text=True)
+    return os.path.realpath(os.path.join(path, r.stdout.strip())) if r.returncode == 0 else None
+
+
+def main():
+    dry = sys.argv[1:] == ["--dry-run"]
+    if sys.argv[1:] and not dry:
+        sys.exit(__doc__)
+    repo = repo_of(os.getcwd())
+    if not repo:
+        sys.exit("herdr-attach-repo: not inside a git repo")
+    # hc reports "status" only for agents, not for plain shells
+    agents = [t for t in json.loads(out("hc", "ls", "--json"))["terminals"]
+              if "status" in t and repo_of(t["cwd"]) == repo]
+    if not agents:
+        sys.exit("herdr-attach-repo: no Herdr App agent in this repo")
+    have = {t["label"] for t in json.loads(out("herdr", "tab", "list"))["result"]["tabs"]}
+    for t in agents:
+        label = f"{t['address']} {t['where'].split(' / ', 1)[-1]}"
+        if label in have:
+            print(f"skip  {label} (tab exists)")
+            continue
+        print(f"open  {label}")
+        if dry:
+            continue
+        tab = json.loads(out("herdr", "tab", "create", "--label", label, "--no-focus"))
+        out("herdr", "pane", "run", tab["result"]["root_pane"]["pane_id"], f"hc attach {t['address']}")
+
+
+if __name__ == "__main__":
+    main()
