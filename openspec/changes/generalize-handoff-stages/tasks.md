@@ -1,4 +1,4 @@
-行為改變的 task 先寫會失敗的測試（Red），再實作（Green）；Red 要在現行版觀察到預期的差異。標示「回歸」的 task 是確認既有行為不變，直接執行既有測試，不要求先失敗。第 9 組依文件的驗證方式，第 10 組是交付前檢查，第 11 組是人工驗收。每個 task 結束時 `python3 -I -B tests/handoff/test_all.py` 全數通過。不寫比對文件或 Skill 文字的測試。
+行為改變的 task 先寫會失敗的測試（Red），再實作（Green）；Red 要在現行版觀察到預期的差異。標示「回歸」的 task 是確認既有行為不變，直接執行既有測試，不要求先失敗。第 9 組依文件的驗證方式，第 10 組是交付前檢查，最後一節的實機驗收不是 task。實作期間不執行 `scripts/handoff/install.sh` 與通知的安裝程式（使用者層級的安裝，合併後才升級）；task 9.2 的 `scripts/skills/install.sh` 是專案安裝程式，照常執行。每個 task 結束時 `python3 -I -B tests/handoff/test_all.py` 全數通過。不寫比對文件或 Skill 文字的測試。
 
 ## 1. `loop.yaml` 與資料模型（D10）
 
@@ -71,10 +71,12 @@
 - [ ] 10.1 `bash tests/run_all.sh` 全數通過
 - [ ] 10.2 `openspec validate generalize-handoff-stages --strict` 通過
 
-## 11. 最後驗收（合併並升級 runtime 與通知 hook 後，由使用者以真的 Agent 進行；不在實作迴圈內做）
+## 合併後的實機驗收（不是實作 task，不在迴圈內做）
 
-- [ ] 11.1 升級 runtime、通知 hook 與專案 Skill；本 repo 的 `workflows.yaml` 刪除 `coding-review-flow` 的 `finish` 階段並加入 `auto-deployment`，通知的開關改名（本機設定，需使用者同意後才改）
-- [ ] 11.2 跑完一次 `auto-deployment`（`deployment → log`），讓 `log` 退回一次。驗收：交件單為 `NN-deployment.yaml` 與 `NN-log.yaml`；依序收到「交給下一階段」「退回」「交給下一階段」「迴圈完成」四則通知
-- [ ] 11.3 以 `coding-auto-flow` 跑完一個小的 change。驗收：交件順序與通知則數和升級前相同
-- [ ] 11.4 跑一次 `design-review-flow`，確認設計審查通過時仍停下等使用者
-- [ ] 11.5 `handoff-start … --impl …` 被拒絕並指出 `--set`；`handoff-finish <change>` 開啟 `closer` 角色
+合併進 main 並升級 runtime、通知 hook 與專案 Skill 之後，由 orchestrator 或使用者以真的 Agent 進行；結果記錄在 Work Item 或 PR，不記在這個檔案。
+
+- 升級 runtime、通知 hook 與專案 Skill；本 repo 的 `workflows.yaml` 刪除 `coding-review-flow` 的 `finish` 階段並加入 `auto-deployment`，通知的開關改名（本機設定，需使用者同意後才改）
+- 跑完一次 `auto-deployment`（`deployment → log`），讓 `log` 退回一次。驗收：交件單為 `NN-deployment.yaml` 與 `NN-log.yaml`；依序收到「交給下一階段」「退回」「交給下一階段」「迴圈完成」四則通知
+- 以 `coding-auto-flow` 跑完一個小的 change。驗收：交件順序與通知則數和升級前相同
+- 跑一次 `design-review-flow`，確認設計審查通過時仍停下等使用者
+- `handoff-start … --impl …` 被拒絕並指出 `--set`；`handoff-finish <change>` 開啟 `closer` 角色
