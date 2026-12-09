@@ -17,7 +17,15 @@ A message that hands a round to a role, or to the starter of a design loop, SHAL
 
 #### Scenario: Replaced implementer
 - **WHEN** the implement role was replaced after round 1's review recorded `failure`, and the new implementer is opened
-- **THEN** its first message is the implement stage's message with round 2 and that review's report and record, the same text an open implementer would have been sent, and nothing else
+- **THEN** its first message is the implement stage's message with round 2, the reviewed commit, and that review's report and record, and nothing else
+
+#### Scenario: Replacement keeps the tool and model
+- **WHEN** the replacement uses the same tool and model as the implementer it replaces
+- **THEN** its first message is the same text the open implementer would have been sent
+
+#### Scenario: Replacement changes the tool
+- **WHEN** the Claude Code implementer is replaced with `codex:gpt-6.2-sol:high` after round 1's review recorded `failure`, and the implement stage's prompt holds `{author}`
+- **THEN** the new implementer's message has the same prompt text, round 2, reviewed commit, report, and record as the open one would have been sent, and both `{author}` and the record line state Codex and `gpt-6.2-sol`
 
 #### Scenario: Previous round recorded no report
 - **WHEN** round 1's review recorded a report, round 2's review recorded none, and a reviewer is asked for round 3

@@ -112,7 +112,7 @@ A stage's prompt and its role's instructions SHALL have `{change}`, `{head}`, `{
 
 #### Scenario: Round of a repair
 - **WHEN** the review of round 1 records `failure` and the implement stage's prompt is `round {round}`
-- **THEN** the implementer's message starts with `round 2`, whether its open session is messaged or a replacement is opened, in a change loop, a task loop, and for the starter of a design loop
+- **THEN** the implementer's message starts with `round 2`, whether its open session is messaged or a replacement with any tool is opened, in a change loop, a task loop, and for the starter of a design loop
 
 #### Scenario: Round of a review
 - **WHEN** the implement record of round 2 is handed to the reviewer and the review stage's prompt is `round {round}`
