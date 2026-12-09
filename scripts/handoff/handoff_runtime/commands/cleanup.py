@@ -261,24 +261,25 @@ def _archive(dirs: List[str], wis: List[str], arc: str) -> None:
         except OSError:
             raise HandoffError("could not archive %s; nothing was removed" % x)
         # A report that is a plain file inside the loop directory was copied with it. Any other report goes, as
-        # its content, under worktree/, which the loop directory never holds: it cannot replace a loop file such as
-        # task.md, and a link copied with the loop directory cannot leave the archive without the content
-        # (codex-status-impl-r01/F-01).
-        loop_real = os.path.realpath(x) + "/"
+        # the content its recorded path opens, under worktree/<the file's real path in the worktree>, which the loop
+        # directory never holds: it cannot replace a loop file such as task.md, and neither a link nor a ".."
+        # through one is folded away before the file is found (codex-status-impl-r01/F-01).
+        real_wt, loop_real = os.path.realpath(wt), os.path.realpath(x) + "/"
         for f in sorted(glob.glob(glob.escape(x) + "/[0-9][0-9]-*.yaml")):
-            r = os.path.normpath(kvfile.load(f).value("report") or ".")
+            r = kvfile.load(f).value("report")
             src = wt + "/" + r
-            if r == "." or not os.path.isfile(src):
+            if not r or not os.path.isfile(src):
                 continue
             real = os.path.realpath(src)
-            if real == os.path.join(os.path.realpath(wt), r) and real.startswith(loop_real):
+            if real.startswith(loop_real) and real == os.path.normpath(os.path.join(real_wt, r)):
                 continue
-            dst = "%s/%s/%s" % (to, ARCHIVED_REPORTS, r)
+            rel = os.path.relpath(real, real_wt)
+            dst = "%s/%s/%s" % (to, ARCHIVED_REPORTS, rel)
             try:
-                if r.startswith("../") or os.path.isabs(r):
+                if rel.startswith("../") or os.path.isabs(r):
                     raise OSError("outside the worktree")
                 _makedirs(os.path.dirname(dst))
-                _copy(shutil.copy, wt + "/" + r, dst)
+                _copy(shutil.copy, src, dst)
             except OSError:
                 raise HandoffError("could not archive %s/%s; nothing was removed" % (wt, r))
     for w in wis:

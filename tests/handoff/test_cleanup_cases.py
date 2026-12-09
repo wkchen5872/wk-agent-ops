@@ -333,8 +333,36 @@ exec {git} "$@"
         out = self.clean(path, "--yes")
         self.assertEqual(out.returncode, 0, out.stdout)
         self.assertFalse(wt.is_dir(), out.stdout)
-        archived = path / ARCHIVE / wt.name / "worktree/.agent-handoff/add-export/reviews/current.md"
+        archived = path / ARCHIVE / wt.name / "worktree/.agent-handoff/review-evidence.md"
         self.assertEqual(read(archived), "evidence\n", out.stdout)
+
+    def test_cleanup_archives_report_through_link_and_parent(self):
+        """an earlier record whose report path goes through a linked directory and then ..: the archive keeps the
+        file that path opened, not the loop file of the same name (codex-status-impl-r01/F-01)"""
+        path = self.project("link-parent", "c2p")
+        self.box.start_in(path, "add-export", stderr=subprocess.STDOUT)
+        wt = self.worktree(path)
+        self.box.commit_in(wt, "impl")
+        self.box.hw(wt, *IMPLEMENT)
+        legacy = wt / ".agent-handoff/legacy-reports"
+        (legacy / "out").mkdir(parents=True)
+        (legacy / "evidence.md").write_text("original review evidence\n")
+        (wt / HANDOFF / "reviews").mkdir(exist_ok=True)
+        (wt / HANDOFF / "reviews/evidence.md").write_text("different report\n")
+        (wt / HANDOFF / "reviews/current").symlink_to("../../legacy-reports/out")
+        self.box.hw(wt, *REVIEW, "--report", ".agent-handoff/legacy-reports/evidence.md")
+        rec = wt / HANDOFF / "02-review.yaml"
+        recorded = ".agent-handoff/add-export/reviews/current/../evidence.md"
+        rec.write_text(read(rec).replace("report: .agent-handoff/legacy-reports/evidence.md", "report: " + recorded)
+                       + "verdict: pass\n")
+        self.assertEqual(read(wt / recorded), "original review evidence\n")
+        out = self.clean(path, "--yes")
+        self.assertEqual(out.returncode, 0, out.stdout)
+        self.assertFalse(wt.is_dir(), out.stdout)
+        arc = path / ARCHIVE / wt.name
+        self.assertEqual(read(arc / "worktree/.agent-handoff/legacy-reports/evidence.md"), "original review evidence\n",
+                         out.stdout)
+        self.assertEqual(read(arc / "reviews/evidence.md"), "different report\n", out.stdout)
 
     def test_cleanup_unknown_verdict_refused(self):
         """an earlier review record with an unknown verdict does not finish the loop"""
