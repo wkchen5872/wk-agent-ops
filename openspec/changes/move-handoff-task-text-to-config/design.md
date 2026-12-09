@@ -44,6 +44,19 @@
 
 開啟 Session 與傳訊給已開啟的 Session 都用同一個函式產生。`_review_text()`、`_repair_text()` 與 `launch.open_role()` 的 `extra` 參數刪除。
 
+送出訊息的出口共有這些，全部改用同一個函式：
+
+| 出口 | 位置 |
+|---|---|
+| 啟動時開啟實作者 | `commands/start.py` |
+| 開啟或傳訊給審查者 | `commands/route.py` 的 `to_reviewer()` |
+| 傳訊給實作者，或開啟替換後的實作者 | `commands/route.py` 的 `to_implementer()` |
+| 開啟收尾者 | `commands/finish.py` 的 `open_finish()` |
+| 重試停住的收尾：傳訊給還在的 Session，或重開 | `commands/finish.py` 的 `retry()` |
+| 設計迴圈的作者 | `commands/route.py` 的 `to_implementer()`（D7） |
+
+收尾重試現在對還在的 Session 送一段寫死的 `openspec-commit` 指示。改成送收尾階段的訊息，`{record}` 是那張 `finish/blocked` 交件單，上次停在哪裡由角色讀它的 note。重試的條件與「同一張交件單只送一次」不變。
+
 `loop.yaml` 的角色範本照舊記錄「`prompt`＋`instructions`」這段合併後的文字，佔位符在每次送出時才填入。這樣迴圈進行中改動 `workflows.yaml` 不影響已啟動的迴圈，與現在相同。
 
 替代方案：第一輪與後續輪各寫一段 `prompt`。使用者已決定只寫一段。
@@ -66,7 +79,9 @@
 
 ### D3 佔位符
 
-現有的 `{change}`、`{head}`、`{round}`、`{report}`、`{handoff_write}`、`{author}` 照舊填入，`prompts.render()` 不改既有行為。新增 `{record}`：這次交過來的交件單的絕對路徑；迴圈啟動時交給第一個階段的那一輪沒有交件單，填空字串。
+現有的 `{change}`、`{head}`、`{report}`、`{handoff_write}`、`{author}` 照舊填入。
+
+`{round}` 的規則寫明為「收到訊息的階段將要寫的那張交件單的輪次」：審查與收尾是交過來那張交件單的輪次；實作階段收到退回的審查時是該輪次加一。第 1 輪審查退回，實作者收到的 `{round}` 是 2。現在兩條路徑不一致：替換後重開的實作者拿到加一後的值，已開啟的 Session 收到的舊訊息寫的是被退回的那一輪。統一成加一，因為範例的 `engineer` 依「第一輪或修正輪」決定 commit 的 subject，而且角色接下來寫的交件單就是這個輪次。設計迴圈的作者也收到同一個數字。新增 `{record}`：這次交過來的交件單的絕對路徑；迴圈啟動時交給第一個階段的那一輪沒有交件單，填空字串。
 
 保留 `{handoff_write}` 與 `{author}` 是為了讓使用者既有的自訂 prompt 繼續可用，不需要多寫檢查。範例檔不再使用它們，因為結尾已經包含。
 
@@ -125,7 +140,7 @@ coding-review-flow:
 design-review-flow:
   implement:
     role: starter
-    prompt: "{change} 第 {round} 輪設計審查要求修改，受審版本為 commit {head}，報告在 {report}，審查的交件單在 {record}。請依報告修正 planning artifacts 並在本機 commit，不要 push。"
+    prompt: "{change} 的設計審查要求修改，受審版本為 commit {head}，報告在 {report}，審查的交件單在 {record}。請依報告修正 planning artifacts 並在本機 commit，不要 push；這會是第 {round} 輪送審。"
   review:
     prompt: "審查 {change} 第 {round} 輪的設計，受審版本為 commit {head}。上一張交件單在 {record}；若有上一輪報告，在 {report}。"
 
@@ -158,7 +173,9 @@ task-review-flow:
 ### D11 升級前啟動的迴圈
 
 - 由角色擔任的階段：`loop.yaml` 已有合併後的 prompt（舊的內建文字）。之後的輪次送出它加上結尾，可以繼續走完，只是訊息裡寫交件單的說明會出現兩次。
-- 設計迴圈：`loop.yaml` 沒有實作階段的 prompt。審查退回時不傳訊給作者，交件單以 `user:no-stage-prompt` 停下並通知使用者一次。這是 `route.decide()` 之外、交付時的檢查，放在 `commands/route.py` 的 `to_implementer()`。
+- 設計迴圈：`loop.yaml` 沒有實作階段的 prompt。審查退回時不把修正任務交給作者，交件單以 `user:no-stage-prompt` 停下並通知使用者一次。這是 `route.decide()` 之外、交付時的檢查，放在 `commands/route.py` 的 `to_implementer()`。
+
+  這是一次「停下」，所以照既有規則處理 starter：寫出這張交件單的審查階段設了 `blocked: starter` 時（舊範例正是如此），作者同時是 starter，會收到一則狀態報告，內容是停下的原因與下一步，不含寫交件單的指令；設 `blocked: user` 時作者收不到任何訊息。同一張交件單已標記處理後再次路由，不再通知也不再報告。「修正任務」與「狀態報告」是兩件事，前者不送，後者照 `blocked` 的設定。
 
 不為舊迴圈保留舊文字。安裝程式現有的「有進行中的迴圈」警告已經涵蓋提醒。
 

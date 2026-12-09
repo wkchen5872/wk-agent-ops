@@ -104,11 +104,19 @@ Every message that hands a round to a stage SHALL consist of the stage's `prompt
 - **THEN** the message starts with `/change-impl-review add-export`
 
 ### Requirement: Placeholders give a round its facts
-A stage's prompt and its role's instructions SHALL have `{change}`, `{head}`, `{round}`, `{report}`, `{record}`, `{handoff_write}`, and `{author}` filled for each round. `{record}` SHALL be the absolute path of the handoff record being handed over, and empty when the loop's first round is handed to its first stage. The other placeholders SHALL keep their meaning.
+A stage's prompt and its role's instructions SHALL have `{change}`, `{head}`, `{round}`, `{report}`, `{record}`, `{handoff_write}`, and `{author}` filled for each round. `{record}` SHALL be the absolute path of the record being handed over, empty when the loop starts. `{round}` SHALL be the round of the record the receiving stage will write: the handed-over record's round for a review or finish, that round plus one for an implement stage handed a failed review.
 
 #### Scenario: Record placeholder on a repair round
 - **WHEN** the implement stage's prompt holds `see {record}` and the review record `02-review.yaml` of `add-export` is handed back
 - **THEN** the implementer's message holds the absolute path of that `02-review.yaml`
+
+#### Scenario: Round of a repair
+- **WHEN** the review of round 1 records `failure` and the implement stage's prompt is `round {round}`
+- **THEN** the implementer's message starts with `round 2`, whether its open session is messaged or a replacement is opened, in a change loop, a task loop, and for the starter of a design loop
+
+#### Scenario: Round of a review
+- **WHEN** the implement record of round 2 is handed to the reviewer and the review stage's prompt is `round {round}`
+- **THEN** the reviewer's message starts with `round 2`
 
 #### Scenario: Record placeholder at the start
 - **WHEN** the loop starts and the implementer is opened for round 1
@@ -142,11 +150,19 @@ The implement stage SHALL accept the reserved value `role: starter`: the session
 - **THEN** it prints a `fail` line with the same message
 
 ### Requirement: task_default names the workflow of task loops
-`workflows.yaml` SHALL accept an optional top-level `task_default` beside `default`. It SHALL name a defined workflow that a task loop can use (`agent-handoff-task-loop`); a file whose `task_default` names another one SHALL be refused, naming the key and the reason. No other top-level key SHALL be accepted.
+`workflows.yaml` SHALL accept an optional top-level setting `task_default` beside `default`. It SHALL name a defined workflow that a task loop can use (`agent-handoff-task-loop`); a file whose `task_default` names another one SHALL be refused, naming the key and the reason. A top-level key with a value that is neither `default` nor `task_default` SHALL be refused; a top-level key without a value names a workflow, as before.
 
 #### Scenario: Task default names an unknown workflow
 - **WHEN** `workflows.yaml` sets `task_default: nightly` and defines no workflow of that name
 - **THEN** `handoff-start` exits non-zero naming `task_default` and the defined workflows, and opens nothing
+
+#### Scenario: Both settings beside custom workflows
+- **WHEN** `workflows.yaml` sets `default: my-flow` and `task_default: my-task-flow` and defines those two workflows
+- **THEN** the file is accepted and both workflows can be selected
+
+#### Scenario: Unknown top-level setting
+- **WHEN** `workflows.yaml` also sets `review_default: my-flow` at the top level
+- **THEN** `handoff-start` exits non-zero naming `review_default`, and opens nothing
 
 #### Scenario: Task default names a workflow with automatic finish
 - **WHEN** `task_default` names a workflow whose review leads to `finish`

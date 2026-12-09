@@ -23,6 +23,21 @@ The example `engineer` role's `instructions` SHALL say to commit each round thro
 - **THEN** its commit is made through `git-commit-writer` with subject `fix(add-export): address codex-add-export-r01`
 - **AND** the commit has `Co-Authored-By: Claude Code <noreply@anthropic.com>` and an `AI-Assisted-By` trailer, not a model name in `Co-Authored-By`
 
+### Requirement: A finish retry sends the finish stage's message
+When `handoff-finish` retries a blocked finish ("A blocked finish can be retried"), the finish session SHALL be given the finish stage's message, as `agent-handoff-workflows` composes it, with `{record}` the absolute path of that blocked record, whether the existing session is messaged or a new one is opened. The retry SHALL add no task text of its own and name no skill. Its conditions, and sending at most once per blocked record, are unchanged.
+
+#### Scenario: Retry with the finish session still open
+- **WHEN** the finish stage's prompt is `Finish {change}, see {record}`, the `closer` role has instructions `Use my-finish.`, the newest record is the blocked `05-finish.yaml`, and its session exists
+- **THEN** that session is messaged `Finish add-export, see <absolute path of 05-finish.yaml>`, then `Use my-finish.`, then the record line with `--role finish`, and the message names no `openspec-commit`
+
+#### Scenario: Retry after the finish session is gone
+- **WHEN** the same retry runs and the finish session no longer exists
+- **THEN** the new finish session's first message is that same text
+
+#### Scenario: Retry run twice
+- **WHEN** `handoff-finish` runs again for the same blocked record
+- **THEN** nothing is sent again
+
 ## MODIFIED Requirements
 
 ### Requirement: A role template must not set prompt

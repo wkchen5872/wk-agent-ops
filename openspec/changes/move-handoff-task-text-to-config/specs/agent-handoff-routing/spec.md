@@ -4,8 +4,8 @@
 A message that hands a round to a role, or to the starter of a design loop, SHALL be the message of the stage that receives it, as `agent-handoff-workflows` composes it from the loop's recorded settings, with the placeholders filled for that round. Routing SHALL add no other task text, MUST NOT restate a report, and SHALL send the same kind of message whether it opens a session or messages an open one.
 
 #### Scenario: Repair request
-- **WHEN** the hook hands a `review`/`failure` record of round 1 back to the open implementer, and the implement stage's prompt is `Fix {change}: {report}, record {record}`
-- **THEN** the implementer receives that text with the report's absolute path and the review record's absolute path, followed by its instructions and the record line, and no summary of the findings
+- **WHEN** the hook hands a `review`/`failure` record of round 1 back to the open implementer, and the implement stage's prompt is `Fix {change} round {round}: {report}, record {record}`
+- **THEN** the implementer receives that text with round 2, the report's absolute path, and the review record's absolute path, followed by its instructions and the record line, and no summary of the findings
 
 #### Scenario: Second round to an open reviewer
 - **WHEN** the hook asks the open reviewer to review round 2, round 1's review recorded a report, and the review stage's prompt is `Review {change} round {round} at {head}, previous {report}`
@@ -17,7 +17,7 @@ A message that hands a round to a role, or to the starter of a design loop, SHAL
 
 #### Scenario: Replaced implementer
 - **WHEN** the implement role was replaced after round 1's review recorded `failure`, and the new implementer is opened
-- **THEN** its first message is the implement stage's message with that review's report and record, and nothing else
+- **THEN** its first message is the implement stage's message with round 2 and that review's report and record, the same text an open implementer would have been sent, and nothing else
 
 #### Scenario: Previous round recorded no report
 - **WHEN** round 1's review recorded a report, round 2's review recorded none, and a reviewer is asked for round 3
@@ -32,11 +32,19 @@ A message that hands a round to a role, or to the starter of a design loop, SHAL
 - **THEN** `{report}` says that the previous report is unavailable, naming its path
 
 ### Requirement: A stage without a recorded prompt is not handed a round
-When the loop's recorded settings hold no prompt for the stage that should receive a round, the hook SHALL hand nothing over. The record SHALL stop for the user with one attention notice that names the stage and says the loop was started before stages recorded their prompts.
+When the loop's recorded settings hold no prompt for the stage that should receive a round, the hook SHALL send no task to that stage. The record SHALL stop for the user with one attention notice that names the stage and says the loop was started before stages recorded their prompts. Like any stop, it is reported to the starter when the stage that wrote the record sets `blocked: starter`; that report states the stop and is not a repair task.
 
-#### Scenario: Design loop started before this change
-- **WHEN** a design loop whose `loop.yaml` holds no prompt for the implement stage records a `review`/`failure`
-- **THEN** the author receives no message, the user is notified once naming the implement stage, and the record is marked processed
+#### Scenario: Design loop started before this change, review tells the starter
+- **WHEN** a design loop whose `loop.yaml` holds no prompt for the implement stage and sets `blocked: starter` on its review stage records a `review`/`failure`
+- **THEN** the user is notified once naming the implement stage, the author, who is the starter, receives one report of the stop that holds no writer command, and the record is marked processed
+
+#### Scenario: Design loop started before this change, review tells the user
+- **WHEN** the same loop sets `blocked: user` on its review stage
+- **THEN** the user is notified once and the author receives no message
+
+#### Scenario: Record routed again
+- **WHEN** the hook runs again after either of those records was processed
+- **THEN** no notice and no message is sent
 
 #### Scenario: Loop with recorded role prompts
 - **WHEN** a loop started before this change holds a prompt for its implement, review, and finish roles and a `review`/`failure` is routed
