@@ -1,0 +1,77 @@
+每個 task 先寫會失敗的測試（Red），再實作（Green）。每個 task 結束時 `python3 -I -B tests/handoff/test_all.py` 全數通過。不寫比對文件或 Skill 文字的測試。
+
+## 1. `loop.yaml` 與資料模型（D10）
+
+- [ ] 1.1 `tests/handoff/handoffcases.py` 與 `loopfixture.py` 的共用工具改成以階段名稱產生 `loop.yaml`（`stage_<階段>`、`template_<階段>`、`session_<階段>`、`start`、持有分支的 worktree），測試檔跟著改用新工具
+- [ ] 1.2 `model.py` 移除 `Role` enum 與它到區段名稱的對應，`Loop` 以階段名稱為鍵；移除為 workflow 出現前的迴圈合成三個階段的分支
+- [ ] 1.3 `commands/start.py` 寫出新的區段；`launch.py`、`harness.py`、`pi.py`、`hosts/herdr.py`、`hosts/herdr_app.py`、`commands/cleanup.py` 改為迭代迴圈的階段，herdr 的 agent 名稱與 `<階段>-unconfirmed.txt` 直接使用階段名稱
+- [ ] 1.4 沒有 `start` 的 `loop.yaml`：路由以「需要你處理」停下，指出 `handoff-cleanup <change> --abandon`
+
+## 2. workflow 的檢查（D1、D2）
+
+- [ ] 2.1 `workflows.py` 的 `_KEYS`、`_REQUIRED` 改成所有階段共用一組鍵；移除 `STAGES`
+- [ ] 2.2 規則 1 到 8 各一個接受與一個拒絕的案例：階段名稱與保留名稱、至少兩個階段、`next`／`failure` 的目標、沿 `next` 必到 `end`、每個階段可到達、被 `failure` 指向者必設 `max_round`、`start` 不得設 `worktree`、`start` 不得設 `failure`
+- [ ] 2.3 設計 workflow 改以「`start` 階段的 `role` 是 `starter`」判定，`role: starter` 用在其他階段時拒絕；`task_default` 與任務迴圈可用的 workflow 改用新條件，移除 `for_task()`
+- [ ] 2.4 `workflows.example.yaml`：`coding-review-flow` 刪除 `finish` 階段，檔頭說明改成通用的鍵與規則，並寫明關卡階段不 commit；加入註解掉的 `auto-deployment` 範例
+
+## 3. 交件單（D3）
+
+- [ ] 3.1 `handoff-write --role` 接受迴圈 workflow 中的任何階段，其他名稱拒絕；`worktree.RECORD` 接受任何合法的階段名稱
+- [ ] 3.2 `failure` 只給設了 `failure` 的階段
+- [ ] 3.3 輪次改為該階段自己的交件單數量（含正在寫的這一張），跨迴圈的各個 worktree 計算
+- [ ] 3.4 `prompts.record_line()` 依階段有沒有 `failure` 產生結尾的指令；`{round}` 為接手階段已有的交件單數量加一
+
+## 4. 路由（D4）
+
+- [ ] 4.1 `route.decide()` 的表格式測試：以 `auto-deployment` 與一個四階段的 workflow 涵蓋每個分支
+- [ ] 4.2 改寫 `decide()`：`Step` 為 `HAND_OVER`、`END`、`STOP`；`done` 走 `next`、`failure` 走 `failure`、目標是 `end` 即完成；所有 `blocked` 不檢查工作區是否乾淨
+- [ ] 4.3 輪數上限：目標階段已有的交件單數量達到它的 `max_round` 時停下，訊息指出 `handoff-set <change> <階段> --max-round <n>`
+- [ ] 4.4 以既有的 `coding-auto-flow` 迴圈測試確認輪數上限的停點不變
+
+## 5. 交付與 worktree（D5、D6）
+
+- [ ] 5.1 `commands/route.py` 的三個交付函式合併為 `hand_over(stage)`；送不出去一律是 `retry`；`routing.log` 的動作名稱為 `<階段>:opened`、`<階段>:messaged`
+- [ ] 5.2 上一輪報告改為「設了 `failure` 的階段寫的交件單中，最新一張有報告的」
+- [ ] 5.3 `worktree: new` 的階段在 `<起始 worktree>-<階段>` 工作，第一次交給它時建立；`worktree.placement()` 不再依角色分支
+- [ ] 5.4 分支跟著工作走：交接前確認兩邊乾淨，來源留在原 commit，目標取出分支，`loop.yaml` 記錄分支所在；做不到時停下通知，分支留在原處，不重試
+- [ ] 5.5 以假 host 的迴圈測試跑完 `auto-deployment`：兩個階段各有 worktree、一次退回、到達 `end`
+
+## 6. 指令（D7、D11）
+
+- [ ] 6.1 `handoff-start`：`--set <階段>=<override>`（可重複）與 `--session <階段>=<session>`；`--impl`、`--review`、`--reviewer-session` 拒絕並指出新寫法
+- [ ] 6.2 `handoff-finish` 改成開啟 `closer` 角色的捷徑；`commands/finish.py` 移除收尾檢查、分支接管、重試、封存檢查與 delivery 設定的檢查；任務迴圈維持拒絕
+- [ ] 6.3 `handoff-set` 接受任何階段；`--max-round` 適用任何階段；`--worktree new` 適用任何非起始階段；換人後以 `hand_over()` 交付等待中的交件單，不再解析 `routing.log`
+- [ ] 6.4 `handoff-cleanup` 的完成條件改為「最新的交件單是 `done` 且它的階段的 `next` 是 `end`」
+- [ ] 6.5 `handoff-doctor` 檢查預設 workflow 每個階段的角色，以及進行中迴圈記錄的每個階段
+- [ ] 6.6 範例 `closer` 的 `instructions` 加上「change 已封存時不再封存，回報剩下的步驟」
+
+## 7. 通知（D8）
+
+- [ ] 7.1 runtime 發出 `handoff:next`、`handoff:failure`、`handoff:end`、`handoff:attention`，事件帶 `stage` 與 `target`，不再帶 `verdict`；設計迴圈到達 `end` 仍是 `attention`
+- [ ] 7.2 `scripts/notify/`：`events.tsv`、`hook.py`、`config.py` 改用新的種類與開關 `NOTIFY_HANDOFF_NEXT`／`_FAILURE`／`_END`；範本改為 `handoff-next`、`handoff-failure`、`handoff-end`，使用 `{stage}`、`{target}`；設定選單列出新的開關
+- [ ] 7.3 通知的安裝程式遇到舊開關或舊檔名的自訂範本時警告並指出新名稱，不修改它們
+- [ ] 7.4 以既有的 `coding-auto-flow` 測試確認通知的則數與時機不變
+
+## 8. 設計迴圈與任務迴圈（D9）
+
+- [ ] 8.1 `commands/design.py` 改用 `start` 階段與它的 `next`；設計迴圈的既有測試通過，輪數上限的停點不變
+- [ ] 8.2 任務迴圈執行 workflow 的全部階段；既有測試通過
+
+## 9. 文件與安裝
+
+- [ ] 9.1 更新 `agent-handoff` 的 `SKILL.md`、`docs/agent-handoff/`（含升級步驟：刪除 `coding-review-flow` 的 `finish` 階段、通知開關與範本改名、`--set`）、`scripts/handoff/README.md`、`docs/notify/telegram.md`、`AGENTS.md`；圖示有階段名稱的一併更新
+- [ ] 9.2 執行 `bash scripts/skills/install.sh`，確認 `python3 -I -B tests/installer/test_all.py installed_sync` 通過
+- [ ] 9.3 確認 `scripts/handoff/handoff_runtime/` 不再以 `implement`、`review`、`finish` 字串決定行為（`grep` 檢查，剩下的只能是註解或範例）
+
+## 10. 檢查
+
+- [ ] 10.1 `bash tests/run_all.sh` 全數通過
+- [ ] 10.2 `openspec validate generalize-handoff-stages --strict` 通過
+
+## 11. 最後驗收（合併並升級 runtime 與通知 hook 後，由使用者以真的 Agent 進行；不在實作迴圈內做）
+
+- [ ] 11.1 升級 runtime、通知 hook 與專案 Skill；本 repo 的 `workflows.yaml` 刪除 `coding-review-flow` 的 `finish` 階段並加入 `auto-deployment`，通知的開關改名（本機設定，需使用者同意後才改）
+- [ ] 11.2 跑完一次 `auto-deployment`（`deployment → log`），讓 `log` 退回一次。驗收：交件單為 `NN-deployment.yaml` 與 `NN-log.yaml`；依序收到「交給下一階段」「退回」「交給下一階段」「迴圈完成」四則通知
+- [ ] 11.3 以 `coding-auto-flow` 跑完一個小的 change。驗收：交件順序與通知則數和升級前相同
+- [ ] 11.4 跑一次 `design-review-flow`，確認設計審查通過時仍停下等使用者
+- [ ] 11.5 `handoff-start … --impl …` 被拒絕並指出 `--set`；`handoff-finish <change>` 開啟 `closer` 角色
