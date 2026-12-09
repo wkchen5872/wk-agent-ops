@@ -72,7 +72,19 @@ After its checks pass, design start SHALL write `loop.yaml` with `phase: design`
 - **THEN** `01-implement.yaml` names the current `HEAD`, a session of the `review` stage is opened in the author's checkout from the design review template for round 1, and `loop.yaml` records it
 
 ### Requirement: Design rounds follow the loop's routing rules
-In a loop with `phase: design`, the hook SHALL apply the same record checks, blocked handling, delivery outcomes, and round counting as any loop. The round of a record SHALL be the number of records of its own stage so far, so a `blocked` record counts for its stage. As in any loop, a stage's `max_round` limits only the handing of work to that stage; a `done` record of the start stage is always handed to its `next`.
+In a loop with `phase: design`, the hook SHALL apply the same record checks, blocked handling, delivery outcomes, and round counting as any loop. The round of a record SHALL be the number of records of its own stage so far, so a `blocked` record counts for its stage. A stage's `max_round` SHALL limit the handing of work to that stage as in any loop, for the start stage and for any other stage alike.
+
+#### Scenario: Reviewing stage is at its limit
+- **WHEN** the `review` stage sets `max_round: 1`, has written one `failure` record, and the author writes the next `done` record of the start stage
+- **THEN** the record is not handed to `review`, and the user is notified naming `handoff-set <change-id> review --max-round <n>`
+
+#### Scenario: Limit of the reviewing stage raised
+- **WHEN** that loop is stopped at the limit and `handoff-set <change-id> review --max-round 2` runs
+- **THEN** the waiting record is handed to `review` once
+
+#### Scenario: A session of the design loop is gone
+- **WHEN** the newest record is `blocked` and the session of its stage no longer exists
+- **THEN** no role is replaced; the user abandons the loop with `handoff-cleanup <change-id> --abandon --yes` and starts the design loop again
 
 #### Scenario: Author needs the user
 - **WHEN** the author writes a `blocked` record of the start stage with a note

@@ -61,7 +61,7 @@ auto-deployment:
 1. 階段名稱是小寫英數與連字號，不得是 `end`、`starter`、`user`，也不得與 workflow 層級的鍵（`start`、`end`、`host`）同名。
 2. 至少兩個階段；`start` 是已定義的階段。
 3. `next` 是已定義的階段或 `end`；`failure` 是已定義的階段。
-4. 只沿著 `next` 從 `start` 出發，一定會走到 `end`，中途不重複經過同一個階段。迴圈只能由 `failure` 形成。
+4. 從任何一個階段出發只沿著 `next` 走，一定會走到 `end`，中途不重複經過同一個階段。迴圈只能由 `failure` 形成。這條檢查對每個階段都做，包含只有經由 `failure` 才到得了的階段。
 5. 每個階段都能從 `start` 沿 `next` 或 `failure` 到達。
 6. 被任何 `failure` 指向的階段必須設 `max_round`，否則退回沒有上限。
 7. `start` 階段不得設 `worktree`（它的 worktree 由 `handoff-start` 決定，與現在的 `implement` 相同）。
@@ -140,6 +140,7 @@ auto-deployment:
 - 迴圈有一個起始 worktree，由 `handoff-start` 決定（現有的 `--worktree` 選項不變）。沒設 `worktree` 或設 `shared` 的階段都在這裡工作。
 - 設 `worktree: new` 的階段在 `<起始 worktree>-<階段名稱>` 工作，第一次交給它時建立。
 - **分支跟著工作走**：交給某個階段時，若分支目前不在它的 worktree，系統先確認來源與目標 worktree 都乾淨，把來源留在它目前的 commit（不再持有分支），再讓目標取出分支。分支此時指向交件單的 `head`。
+- 搬移的順序：確認兩邊乾淨 → 來源離開分支 → 目標取出分支 → 在 `loop.yaml` 記下新的持有位置。目標取出分支失敗時，先讓來源取回分支再停下，所以停下時分支仍在原處，`loop.yaml` 也還沒改。
 - 任一步做不到（worktree 不乾淨、git 拒絕、無法建立 worktree）→ 停下通知使用者，分支留在原處。不嘗試其他做法，也不自動重試。使用者排除原因後，請寫那張交件單的階段再寫一張新的交件單，迴圈由此繼續。
 
 這條規則取代現在的兩種特例：審查的「不持有分支的複本」與收尾的「接管分支並讓實作者離開分支」。`worktree.placement()` 不再依角色分支。
@@ -150,13 +151,13 @@ Pi 的限制「一個 worktree 最多一個 Pi 角色」不變，改以階段表
 
 ### D7 `handoff-finish` 與收尾專用機制
 
-`handoff-finish <change>` 改為捷徑：在迴圈的起始 worktree 執行等同 `handoff-start <分支> --role closer --prompt <change>` 的動作。角色名稱 `closer` 寫在這個捷徑裡；`roles.yaml` 沒有這個角色時拒絕並說明。它不檢查迴圈的狀態，開的角色不屬於迴圈。
+`handoff-finish <change>` 改為捷徑：在 `loop.yaml` 記錄的「分支目前所在的 worktree」裡，執行等同 `handoff-start --role closer --prompt <change>` 的動作。不帶分支參數，所以不建立 worktree、不搬移分支；分支留在最後一個階段自己的 worktree，或迴圈以 `--worktree here` 在非預設路徑啟動時，closer 都開在分支實際所在的地方。第一則訊息依單獨開啟角色的既有規則：角色的 `instructions` 在前，change 名稱在後。角色名稱 `closer` 寫在這個捷徑裡；`roles.yaml` 沒有這個角色時拒絕並說明。找不到迴圈時拒絕。它不檢查交件單與工作區的狀態，開的角色不屬於迴圈。
 
 `commands/finish.py` 只剩這個捷徑。移除：`finish_check()`、`open_finish()`、`finish_worktree()` 的分支接管、`retry()` 與 claim 目錄、`finish.retried_for`、封存檢查、`legacy_delivery_check()`。
 
 範例的 `coding-review-flow` 改成只有 `implement` 與 `review` 兩個階段。`coding-auto-flow` 的 `finish` 是一般的第三個階段，沒有特殊處理。
 
-`blocked` 之後怎麼繼續，對所有階段相同：使用者到那個 Session 請它繼續並寫新的交件單；Session 不在時用 `handoff-set <change> <階段> <override> --replace` 換一個角色接手（現有功能）。
+`blocked` 之後怎麼繼續，對所有階段相同：使用者到那個 Session 請它繼續並寫新的交件單；Session 不在時用 `handoff-set <change> <階段> <override> --replace` 換一個角色接手（現有功能）。設計迴圈不能換人（現有規則，不改），Session 不在時以 `handoff-cleanup <change> --abandon --yes` 放棄後重新啟動設計審查。
 
 封存相關的判斷寫進範例 `closer` 的 `instructions`。
 
@@ -181,7 +182,7 @@ Pi 的限制「一個 worktree 最多一個 Pi 角色」不變，改以階段表
 
 - **設計迴圈**：`start` 階段的 `role` 是 `starter` 的 workflow。`role: starter` 用在其他階段時拒絕。這個 workflow 的任何階段都不得設 `worktree: new`，`start` 階段不得設 `name`、`blocked`。啟動時系統替作者寫第 1 張 `start` 階段的交件單（現有行為）。走到 `end` 時以「需要你處理」通知，不自動進入實作。
 - **任務迴圈**：可用任何「沒有階段設 `worktree: new`、`start` 不是 `starter`」的 workflow，並執行它的全部階段。現在會丟掉 `finish` 階段的做法（`for_task()`）移除。因此 `coding-auto-flow` 也能用在任務迴圈，它的收尾階段會照常執行；workflow 適不適合任務迴圈由寫設定的人負責，runtime 不判斷。
-- 設計 workflow 不再限制只有兩個階段，也不再禁止非起始階段設 `max_round`。
+- 設計 workflow 不再限制只有兩個階段，也不再禁止非起始階段設 `max_round`。設計迴圈的輪數上限與一般迴圈走同一條路由規則：審查階段設了上限且已跑滿時，作者再交件也會停下通知使用者，調高上限後那張交件單只交付一次。
 
 ### D10 `loop.yaml`
 
@@ -219,6 +220,7 @@ Pi 的限制「一個 worktree 最多一個 Pi 角色」不變，改以階段表
 - 路由是純函式，先寫 `decide()` 的表格式測試：以 `auto-deployment` 與一個四階段的 workflow 涵蓋 D4 的每個分支。
 - workflow 的檢查（D1）每條規則各一個接受與一個拒絕的案例。
 - 以假 host 的迴圈測試驗證 `auto-deployment` 的完整走向與 D6 的分支移動。
+- Red 只用在行為真的改變的地方，例如新的階段名稱走完整個迴圈、非起始的接手階段達到上限、舊選項被拒絕。範例 workflow 行為不變的確認（停點、通知則數）是回歸檢查，直接執行既有測試，不要求先失敗。
 - 既有測試多數以 `implementer`／`reviewer` 區段名稱寫成。`tests/handoff/handoffcases.py` 與 `loopfixture.py` 的共用工具先改成以階段名稱運作，各測試檔再跟著改；只因舊區段名稱而成立的斷言直接改成新名稱，不保留舊名稱的相容測試。
 - 範例 workflow 的行為不變，用既有的迴圈測試當回歸：交件順序、輪數上限的停點、通知的則數。
 - task 的順序以「每個 task 結束時 `tests/handoff` 全綠」為準。預計的順序：資料模型與 `loop.yaml`（D10）→ workflow 檢查（D1）→ 交件單（D3）→ 路由（D4）→ 交付與 worktree（D5、D6）→ 指令（D7、D11）→ 通知（D8）→ 設計與任務迴圈（D9）。
@@ -229,6 +231,7 @@ Pi 的限制「一個 worktree 最多一個 Pi 角色」不變，改以階段表
 
 - **改動範圍大，幾乎涵蓋整個 runtime** → 以 D13 的順序分段，每段結束時整套測試通過；範例 workflow 的既有測試是主要的回歸保護。
 - **關卡階段不能 commit**（D2）→ 寫在範例檔與文件。違反時路由以現有的「HEAD 不符」停下，不會默默出錯。
+- **目標取出分支失敗，來源也取不回分支**（D6）→ 罕見的雙重失敗，不另外處理；通知中說明分支目前沒有任何 worktree 持有，由使用者手動取出。
 - **分支在 worktree 之間移動時，原 worktree 的 Session 還開著**（D6）→ 現在的收尾就是這樣運作。它的下一輪工作交回來時分支會移回去。
 - **升級前啟動的迴圈無法繼續**（D10）→ 安裝程式現有的「有進行中的迴圈」警告已經涵蓋；新版遇到時明確停下並說明。
 - **通知的開關與自訂範本要改名**（D8）→ 安裝通知 hook 時警告。

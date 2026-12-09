@@ -85,11 +85,19 @@ By default `handoff-start` SHALL prepare a new worktree checked out on `feature/
 - **THEN** it exits non-zero naming `--session <stage>=<session>`, and creates nothing
 
 ### Requirement: handoff-finish opens the closer role as a shortcut
-`handoff-finish <change-id>` SHALL be a shortcut that opens the `closer` role in the loop's start worktree with the change id as its prompt, as `handoff-start feature/<change-id> --role closer --prompt <change-id>` opens a role. It SHALL NOT check the loop's records or worktrees, and the role it opens is not part of the loop: it writes no handoff record and causes no routing or notification. When `roles.yaml` has no `closer` section it SHALL exit non-zero saying so and open nothing.
+`handoff-finish <change-id>` SHALL open the `closer` role in the worktree `loop.yaml` records as holding the loop's branch, as `handoff-start --role closer --prompt <change-id>` run there opens a role; it creates no worktree and moves no branch. It SHALL NOT check the loop's records or worktrees, and the role it opens is not part of the loop. When `roles.yaml` has no `closer` section it SHALL exit non-zero saying so and open nothing.
 
 #### Scenario: Finish after the loop completed
 - **WHEN** the newest record of a `coding-review-flow` loop for `add-export` is `review`/`done` and `handoff-finish add-export` runs
-- **THEN** one agent opens from the `closer` template in the loop's start worktree, its first message is `add-export` followed by the `closer` instructions, and `loop.yaml` is unchanged
+- **THEN** one agent opens from the `closer` template in the loop's start worktree, which is on `feature/add-export`, its first message is the `closer` instructions followed by `add-export`, and `loop.yaml` is unchanged
+
+#### Scenario: Branch is in the last stage's worktree
+- **WHEN** the last stage of the loop set `worktree: new`, so `loop.yaml` records `<start worktree>-<stage>` as holding the branch, and `handoff-finish add-export` runs
+- **THEN** the `closer` role opens in that worktree, on `feature/add-export`, and the start worktree stays detached
+
+#### Scenario: Loop started in a checkout of the user's choice
+- **WHEN** the loop was started with `--worktree here` in a checkout that is not the default worktree path of the branch, and `handoff-finish add-export` runs
+- **THEN** the `closer` role opens in that checkout, and no other worktree is created
 
 #### Scenario: Loop state is not checked
 - **WHEN** the newest record of the loop is a `failure` or `blocked` record, or the start worktree has uncommitted changes, and `handoff-finish add-export` runs
@@ -105,10 +113,10 @@ By default `handoff-start` SHALL prepare a new worktree checked out on `feature/
 
 #### Scenario: No loop for the change
 - **WHEN** no loop exists for `add-export` in the repository's worktrees and `handoff-finish add-export` runs
-- **THEN** it exits non-zero saying there is no loop and names `handoff-start feature/add-export --role closer --prompt add-export`, and opens nothing
+- **THEN** it exits non-zero saying there is no loop and names `handoff-start --role closer --prompt add-export`, and opens nothing
 
 ### Requirement: A blocked stage has no resend command
-After a `blocked` record of any stage, no command SHALL send that stage's task again: `handoff-finish` SHALL NOT retry anything. The loop continues when the user tells that stage's session to continue and it writes a new record, which is routed like any record, or when the user replaces the stage's role with `handoff-set <change-id> <stage> <override> --replace`.
+After a `blocked` record of any stage, no command SHALL send that stage's task again: `handoff-finish` SHALL NOT retry anything. The loop continues when the user tells that stage's session to continue and it writes a new record, which is routed like any record, or when the user replaces the stage's role with `handoff-set <change-id> <stage> <override> --replace`. A design loop, where roles cannot be replaced, is abandoned and started again instead.
 
 #### Scenario: Session continues after the user's answer
 - **WHEN** the newest record is `deployment`/`blocked`, the user tells the `deployment` session to continue, and it writes a `deployment`/`done` record
@@ -117,6 +125,10 @@ After a `blocked` record of any stage, no command SHALL send that stage's task a
 #### Scenario: Session is gone
 - **WHEN** the newest record is `deployment`/`blocked`, its session no longer exists, and `handoff-set add-export deployment codex:gpt-6.2-sol:high --replace` runs
 - **THEN** a new `deployment` role opens and receives the stage's task, as "A record waiting for a replaced role is handed to the new role" specifies
+
+#### Scenario: Session of a design loop is gone
+- **WHEN** the newest record of a design loop is `blocked` and the session of its stage no longer exists
+- **THEN** `handoff-set --replace` is refused as for any design loop, and the loop is recovered with `handoff-cleanup <change-id> --abandon --yes` followed by a new design start
 
 #### Scenario: handoff-finish after a blocked last stage
 - **WHEN** the newest record of a `coding-auto-flow` loop is `finish`/`blocked` and `handoff-finish add-export` runs

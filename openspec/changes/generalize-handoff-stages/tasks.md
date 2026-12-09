@@ -1,4 +1,4 @@
-每個 task 先寫會失敗的測試（Red），再實作（Green）。每個 task 結束時 `python3 -I -B tests/handoff/test_all.py` 全數通過。不寫比對文件或 Skill 文字的測試。
+行為改變的 task 先寫會失敗的測試（Red），再實作（Green）；Red 要在現行版觀察到預期的差異。標示「回歸」的 task 是確認既有行為不變，直接執行既有測試，不要求先失敗。第 9 組依文件的驗證方式，第 10 組是交付前檢查，第 11 組是人工驗收。每個 task 結束時 `python3 -I -B tests/handoff/test_all.py` 全數通過。不寫比對文件或 Skill 文字的測試。
 
 ## 1. `loop.yaml` 與資料模型（D10）
 
@@ -10,7 +10,7 @@
 ## 2. workflow 的檢查（D1、D2）
 
 - [ ] 2.1 `workflows.py` 的 `_KEYS`、`_REQUIRED` 改成所有階段共用一組鍵；移除 `STAGES`
-- [ ] 2.2 規則 1 到 8 各一個接受與一個拒絕的案例：階段名稱與保留名稱、至少兩個階段、`next`／`failure` 的目標、沿 `next` 必到 `end`、每個階段可到達、被 `failure` 指向者必設 `max_round`、`start` 不得設 `worktree`、`start` 不得設 `failure`
+- [ ] 2.2 規則 1 到 8 各一個接受與一個拒絕的案例，`handoff-start` 與 `handoff-doctor` 結果相同；規則 4 包含「只有經由 `failure` 才到得了的階段 `next` 指向自己」被拒絕、改成 `next: end` 後接受的一對案例：階段名稱與保留名稱、至少兩個階段、`next`／`failure` 的目標、沿 `next` 必到 `end`、每個階段可到達、被 `failure` 指向者必設 `max_round`、`start` 不得設 `worktree`、`start` 不得設 `failure`
 - [ ] 2.3 設計 workflow 改以「`start` 階段的 `role` 是 `starter`」判定，`role: starter` 用在其他階段時拒絕；`task_default` 與任務迴圈可用的 workflow 改用新條件，移除 `for_task()`
 - [ ] 2.4 `workflows.example.yaml`：`coding-review-flow` 刪除 `finish` 階段，檔頭說明改成通用的鍵與規則，並寫明關卡階段不 commit；加入註解掉的 `auto-deployment` 範例
 
@@ -26,20 +26,21 @@
 - [ ] 4.1 `route.decide()` 的表格式測試：以 `auto-deployment` 與一個四階段的 workflow 涵蓋每個分支
 - [ ] 4.2 改寫 `decide()`：`Step` 為 `HAND_OVER`、`END`、`STOP`；`done` 走 `next`、`failure` 走 `failure`、目標是 `end` 即完成；所有 `blocked` 不檢查工作區是否乾淨
 - [ ] 4.3 輪數上限：目標階段已有的交件單數量達到它的 `max_round` 時停下，訊息指出 `handoff-set <change> <階段> --max-round <n>`
-- [ ] 4.4 以既有的 `coding-auto-flow` 迴圈測試確認輪數上限的停點不變
+- [ ] 4.4 回歸：以既有的 `coding-auto-flow` 迴圈測試確認輪數上限的停點不變
 
 ## 5. 交付與 worktree（D5、D6）
 
 - [ ] 5.1 `commands/route.py` 的三個交付函式合併為 `hand_over(stage)`；送不出去一律是 `retry`；`routing.log` 的動作名稱為 `<階段>:opened`、`<階段>:messaged`
 - [ ] 5.2 上一輪報告改為「設了 `failure` 的階段寫的交件單中，最新一張有報告的」
 - [ ] 5.3 `worktree: new` 的階段在 `<起始 worktree>-<階段>` 工作，第一次交給它時建立；`worktree.placement()` 不再依角色分支
-- [ ] 5.4 分支跟著工作走：交接前確認兩邊乾淨，來源留在原 commit，目標取出分支，`loop.yaml` 記錄分支所在；做不到時停下通知，分支留在原處，不重試
-- [ ] 5.5 以假 host 的迴圈測試跑完 `auto-deployment`：兩個階段各有 worktree、一次退回、到達 `end`
+- [ ] 5.4 分支跟著工作走：交接前確認兩邊乾淨，來源留在原 commit，目標取出分支，成功後 `loop.yaml` 才記錄分支所在；做不到時停下通知，分支留在原處，不重試
+- [ ] 5.5 目標取出分支被 git 拒絕（來源已離開分支之後）：來源取回分支。測試核對兩邊的 `HEAD`、來源確實持有分支、`loop.yaml` 未改、交件單未派送
+- [ ] 5.6 以假 host 的迴圈測試跑完 `auto-deployment`：兩個階段各有 worktree、一次退回、到達 `end`
 
 ## 6. 指令（D7、D11）
 
-- [ ] 6.1 `handoff-start`：`--set <階段>=<override>`（可重複）與 `--session <階段>=<session>`；`--impl`、`--review`、`--reviewer-session` 拒絕並指出新寫法
-- [ ] 6.2 `handoff-finish` 改成開啟 `closer` 角色的捷徑；`commands/finish.py` 移除收尾檢查、分支接管、重試、封存檢查與 delivery 設定的檢查；任務迴圈維持拒絕
+- [ ] 6.1 `handoff-start`：`--set <階段>=<override>`（可重複）與 `--session <階段>=<session>`；`--impl`、`--review`、`--reviewer-session` 拒絕並指出新寫法；`--set review=agy:<model>:<effort>` 套用 Antigravity 的 override；`--role` 搭配 `--set` 或 `--session` 時拒絕
+- [ ] 6.2 `handoff-finish` 改成在分支所在的 worktree 開啟 `closer` 角色的捷徑，測試核對三種情況下實際的目錄、分支與第一則訊息的順序（分支在起始 worktree、分支在最後階段自己的 worktree、迴圈以 `--worktree here` 在非預設路徑啟動）；`commands/finish.py` 移除收尾檢查、分支接管、重試、封存檢查與 delivery 設定的檢查；任務迴圈維持拒絕
 - [ ] 6.3 `handoff-set` 接受任何階段；`--max-round` 適用任何階段；`--worktree new` 適用任何非起始階段；換人後以 `hand_over()` 交付等待中的交件單，不再解析 `routing.log`
 - [ ] 6.4 `handoff-cleanup` 的完成條件改為「最新的交件單是 `done` 且它的階段的 `next` 是 `end`」
 - [ ] 6.5 `handoff-doctor` 檢查預設 workflow 每個階段的角色，以及進行中迴圈記錄的每個階段
@@ -50,12 +51,13 @@
 - [ ] 7.1 runtime 發出 `handoff:next`、`handoff:failure`、`handoff:end`、`handoff:attention`，事件帶 `stage` 與 `target`，不再帶 `verdict`；設計迴圈到達 `end` 仍是 `attention`
 - [ ] 7.2 `scripts/notify/`：`events.tsv`、`hook.py`、`config.py` 改用新的種類與開關 `NOTIFY_HANDOFF_NEXT`／`_FAILURE`／`_END`；範本改為 `handoff-next`、`handoff-failure`、`handoff-end`，使用 `{stage}`、`{target}`；設定選單列出新的開關
 - [ ] 7.3 通知的安裝程式遇到舊開關或舊檔名的自訂範本時警告並指出新名稱，不修改它們
-- [ ] 7.4 以既有的 `coding-auto-flow` 測試確認通知的則數與時機不變
+- [ ] 7.4 回歸：以既有的 `coding-auto-flow` 測試確認通知的則數與時機不變
 
 ## 8. 設計迴圈與任務迴圈（D9）
 
-- [ ] 8.1 `commands/design.py` 改用 `start` 階段與它的 `next`；設計迴圈的既有測試通過，輪數上限的停點不變
-- [ ] 8.2 任務迴圈執行 workflow 的全部階段；既有測試通過
+- [ ] 8.1 `commands/design.py` 改用 `start` 階段與它的 `next`；審查階段設了 `max_round` 且已跑滿時停下，調高後那張交件單只交付一次
+- [ ] 8.2 任務迴圈執行 workflow 的全部階段
+- [ ] 8.3 回歸：設計迴圈與任務迴圈的既有測試通過，範例 `design-review-flow` 的停點不變
 
 ## 9. 文件與安裝
 

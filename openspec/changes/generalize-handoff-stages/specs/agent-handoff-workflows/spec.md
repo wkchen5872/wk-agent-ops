@@ -32,7 +32,7 @@ A workflow SHALL define at least two stages, and `start` SHALL name one of them.
 - **THEN** it prints a `fail` line with the same message
 
 ### Requirement: The next of each stage leads from start to end
-A stage's `next` SHALL be a defined stage or `end`, and its `failure` SHALL be a defined stage. Following only `next` from `start` SHALL reach `end` without passing a stage twice, so that only `failure` sends work back. Every stage SHALL be reachable from `start` by following `next` or `failure`. A workflow that breaks one of these rules SHALL be refused before any session opens, naming the workflow and the stage.
+A stage's `next` SHALL be a defined stage or `end`, and its `failure` SHALL be a defined stage. Following only `next` from any stage SHALL reach `end` without passing a stage twice, so that only `failure` sends work back. Every stage SHALL be reachable from `start` by following `next` or `failure`. A workflow that breaks one of these rules SHALL be refused before any session opens, naming the workflow and the stage.
 
 #### Scenario: Next names an undefined stage
 - **WHEN** the `deployment` stage sets `next: verify` and the workflow defines no `verify` stage
@@ -45,6 +45,10 @@ A stage's `next` SHALL be a defined stage or `end`, and its `failure` SHALL be a
 #### Scenario: Next forms a cycle
 - **WHEN** `deployment` sets `next: log` and `log` sets `next: deployment`
 - **THEN** `handoff-start` exits non-zero naming the workflow and a stage of the cycle, and opens nothing
+
+#### Scenario: Next cycle among stages reached only by failure
+- **WHEN** `a` sets `next: b`, `b` sets `next: end` and `failure: c`, `c` sets `max_round: 1` and `next: d`, and `d` sets `next: d`
+- **THEN** `handoff-start` and `handoff-doctor` both refuse the workflow naming it and `d`, and the same workflow with `d` set to `next: end` is accepted by both
 
 #### Scenario: Stage nothing leads to
 - **WHEN** a workflow defines `deployment` with `next: log`, `log` with `next: end`, and a `cleanup` stage that no `next` or `failure` names

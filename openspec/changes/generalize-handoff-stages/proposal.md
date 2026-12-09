@@ -13,7 +13,7 @@
 - 任何非起始階段都可以設 `worktree: new` 擁有自己的 worktree。交接時分支跟著工作移到接手階段的 worktree；移不過去時迴圈停下通知使用者，不繞過。
 - **BREAKING** 通知改成依結果分三種：交給下一階段、退回、迴圈完成，通知中寫出階段名稱。開關改為 `NOTIFY_HANDOFF_NEXT`、`NOTIFY_HANDOFF_FAILURE`、`NOTIFY_HANDOFF_END`，範本檔名跟著改。「需要你處理」的通知不變。
 - **BREAKING** `handoff-start` 的 `--impl`、`--review` 改為 `--set <階段>=<工具:model:effort>`，`--reviewer-session` 改為 `--session <階段>=<session>`。舊選項拒絕並提示新寫法。
-- **BREAKING** `handoff-finish` 改成捷徑：單獨開啟 `closer` 角色並帶入 change 名稱，等同 `handoff-start <分支> --role closer --prompt <change>`。它開的角色不屬於迴圈，不寫交件單，也不觸發通知。範例的 `coding-review-flow` 不再有 `finish` 階段。
+- **BREAKING** `handoff-finish` 改成捷徑：在分支目前所在的 worktree 單獨開啟 `closer` 角色並帶入 change 名稱，等同在那裡執行 `handoff-start --role closer --prompt <change>`。它開的角色不屬於迴圈，不寫交件單，也不觸發通知。範例的 `coding-review-flow` 不再有 `finish` 階段。
 - **BREAKING** 移除只有收尾階段才有的機制：獨立 worktree 接管分支的專用流程（由通用的「分支跟著工作走」取代）、`blocked` 後由 `handoff-finish` 重送、檢查 change 是否已封存（改寫在 `closer` 角色的 `instructions`）、已移除的 delivery 設定的檢查。
 - `handoff-set` 接受任何階段名稱；`--max-round` 與 `--worktree new` 不再限定特定階段。
 - 設計審查迴圈與任務迴圈改用通用的階段規則：設計迴圈是起始階段由 starter 擔任的 workflow；任務迴圈執行 workflow 的全部階段。
@@ -35,6 +35,8 @@
 - `agent-handoff-design-loop`：設計迴圈以起始階段判定。
 - `agent-handoff-task-loop`：任務迴圈可用的 workflow 與執行的階段。
 - `agent-handoff-hosts`：角色以階段名稱識別。
+- `agent-handoff-antigravity`：Antigravity 的 override 改用 `--set`。
+- `agent-handoff-role-start`：`--role` 不能合併使用的選項清單改成新選項。
 - `agent-handoff-pi`：一個 worktree 一個 Pi 角色的規則改以階段表述。
 - `telegram-notify-hook`、`notify-message-templates`：交接通知的種類、開關與範本名稱。
 

@@ -128,6 +128,14 @@ When a round is handed to a stage whose worktree does not hold the loop's branch
 - **WHEN** git refuses to check the branch out in the receiving worktree
 - **THEN** the user is notified, the branch stays in the worktree that held it, and the receiving stage receives no message
 
+#### Scenario: Receiving checkout fails after the source let go
+- **WHEN** the worktree holding the branch has been left detached at X and git then refuses to check the branch out in the receiving worktree
+- **THEN** the hook checks the branch out again in the worktree that held it before it notifies the user, so that worktree is on the branch at X, the receiving worktree is unchanged, `loop.yaml` still names the first worktree as the one holding the branch, and the record is not handed over
+
+#### Scenario: Holder is recorded after the move
+- **WHEN** the receiving worktree has checked the branch out
+- **THEN** only then does `loop.yaml` name it as the worktree holding the branch
+
 #### Scenario: Loop continues after the user clears the cause
 - **WHEN** the user has cleaned the worktree that blocked the move and the stage that wrote the record writes a new record
 - **THEN** the new record is routed like any record and the branch is moved then
