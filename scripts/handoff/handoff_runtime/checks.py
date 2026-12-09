@@ -1,7 +1,7 @@
 """The environment checks of handoff-doctor, which start, role and finish also run before they open a session.
 
 Each check gives lines "<ok|warn|fail> <base|host|harness|role|notify> <message>". The file is roles.yaml (sections
-implement, review, finish) or loop.yaml (sections *_template).
+one per stage) or loop.yaml (sections template_<stage>).
 """
 from __future__ import annotations
 

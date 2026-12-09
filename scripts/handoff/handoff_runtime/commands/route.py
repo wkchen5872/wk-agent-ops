@@ -12,33 +12,41 @@ Each record ends in one outcome (design decision 5):
 """
 from __future__ import annotations
 
+import contextlib
 import glob
+import io
 import os
 import shutil
 import sys
 from dataclasses import dataclass
-from typing import List, Optional
+from typing import Callable, List, Optional, Tuple
 
 from agent_runtime import git, proc
 
-from .. import HandoffError, cp, harness, kvfile, launch, os_error_text, route, worktree
+from .. import cp, harness, kvfile, launch, os_error_text, route, worktree
 from ..hosts import HOSTS, xirp
 from ..hosts.delivery import Status
 from ..jsonvalues import field, json_values, raw_field, raw_text
-from ..model import Loop, Record, Role, RoleTemplate, legacy_delivery_check, loop_key_of
+from ..model import Loop, Record, RoleTemplate, session_sec, template_sec
 from ..notify import log, notify
 from ..route import Facts, Step
-from .finish import captured, finish_check, open_finish
 
 
 @dataclass
 class Outcome:
     action: str = ""
     outcome: str = "stop"
-    kind: str = "attention"
-    verdict: str = ""
+    kind: str = "attention"  # next, failure or end once delivered (design D8)
     next: str = ""
     detail: str = ""
+
+
+def captured(fn: Callable, *args) -> Tuple[object, str]:
+    """fn's result and everything it printed on stdout and stderr, without trailing newlines."""
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+        result = fn(*args)
+    return result, buf.getvalue().rstrip("\n")
 
 
 @dataclass(frozen=True)
@@ -73,13 +81,13 @@ def retry_next(root: str) -> str:
     return "原因排除後在 %s 執行：python3 ~/.config/wk-workflow/handoff/handoff-route --foreground" % root
 
 
-def _host(loop_path: str, role: str) -> str:
-    return RoleTemplate.from_kv(kvfile.load(loop_path), Role.of_key(role).template_section).host
+def _host(loop_path: str, stage: str) -> str:
+    return RoleTemplate.from_kv(kvfile.load(loop_path), template_sec(stage)).host
 
 
-def host_missing(loop_path: str, role: str) -> bool:
-    """The command of the role's host is not installed. Only a step that opens or messages a session needs it."""
-    return shutil.which(_host(loop_path, role)) is None
+def host_missing(loop_path: str, stage: str) -> bool:
+    """The command of the stage's host is not installed. Only a step that opens or messages a session needs it."""
+    return shutil.which(_host(loop_path, stage)) is None
 
 
 def unconfirmed(o: Outcome, who: str, session: str, message: str) -> None:
@@ -91,20 +99,24 @@ def unconfirmed(o: Outcome, who: str, session: str, message: str) -> None:
 
 
 def prev_report(d: str) -> Optional[str]:
-    """The absolute path of the report named by the newest review record of the loop that has one, in whichever loop
-    worktree it was written; None when no review record has a report."""
+    """The absolute path of the report named by the newest record of a gate stage (one that sets failure) that has one,
+    in whichever loop worktree it was written; None when no such record has a report (design D5)."""
+    gates = {s for s, st in Loop.from_kv(worktree.load_loop(d)).stages.items() if st.failure}
     best, bn = None, -1
     for x in worktree.loop_dirs(d):
-        for f in sorted(glob.glob(glob.escape(x) + "/[0-9][0-9]-review.yaml")):
+        for f in sorted(glob.glob(glob.escape(x) + "/[0-9][0-9]-*.yaml")):
+            m = worktree.RECORD.fullmatch(os.path.basename(f))
+            if m is None or m.group(2) not in gates:
+                continue
             report = kvfile.load(f).value("report")
-            if report and int(os.path.basename(f)[:2]) > bn:
-                best, bn = "%s/%s" % (f.rsplit("/.agent-handoff/", 1)[0], report), int(os.path.basename(f)[:2])
+            if report and int(m.group(1)) > bn:
+                best, bn = "%s/%s" % (f.rsplit("/.agent-handoff/", 1)[0], report), int(m.group(1))
     return best
 
 
 def prev_text(d: str) -> str:
-    """What a reviewer is told about the previous round's report: its absolute path, or that it is unavailable and why
-    (review the round as a first round and say so), or nothing before the first review."""
+    """What a stage is told about the previous report: its absolute path, or that it is unavailable and why (take the
+    round as a first round and say so), or nothing before any gate recorded one."""
     p = prev_report(d)
     if p is None:
         return ""
@@ -120,200 +132,118 @@ def _git(*args: str) -> bool:
     return r.returncode == 0
 
 
-def _write(path: str, key: str, value: str) -> bool:
-    try:
-        kvfile.write_key(path, key, value)
-    except OSError:
-        return False
-    return True
-
-
-def no_stage_prompt(loop_path: str, sec: str, stage: str, round: str) -> Optional[Outcome]:
-    """A loop started before stages recorded their prompts holds none for this stage (design D11): no task is sent,
-    and the loop stops for the user; None when the prompt is there."""
-    if kvfile.load(loop_path).value(sec + ".prompt"):
+def no_stage_prompt(loop_path: str, stage: str, round: str) -> Optional[Outcome]:
+    """loop.yaml holds no prompt for the stage (design D5): no task is sent, and the loop stops for the user; None when
+    the prompt is there."""
+    if kvfile.load(loop_path).value(template_sec(stage) + ".prompt"):
         return None
     o = Outcome("user:no-stage-prompt")
-    o.detail = ("loop.yaml 沒有 %s 階段的 prompt（這個迴圈在階段記錄 prompt 之前啟動），第 %s 輪未交給 %s 階段，迴圈已停住。"
-                % (stage, round, stage))
+    o.detail = "loop.yaml 沒有 %s 階段的 prompt，第 %s 輪未交給 %s 階段，迴圈已停住。" % (stage, round, stage)
     o.next = "依 workflows.yaml 的 %s 階段 prompt 手動交代這一輪，或清理後以新的 runtime 重新啟動迴圈。" % stage
     return o
 
 
-def to_reviewer(d: str, root: str, change: str, head: str, round: str, record: str) -> Optional[Outcome]:
-    """Open the reviewer with the review stage's message for the round, or message the open one the same (design D1);
-    record is the implement record handed over. None when its host is not installed."""
+def _stopped(action: str, detail: str, nxt: str) -> Outcome:
+    return Outcome(action, detail=detail, next=nxt)
+
+
+def prepare_worktree(d: str, root: str, loop: Loop, stage: str, head: str,
+                     check_head: bool = True) -> Tuple[str, Optional[Outcome]]:
+    """The worktree the stage works in, ready for the round (design D6), or the stop that says why it is not: a stage
+    with worktree: new gets <start worktree>-<stage>, made the first time; the branch follows the work there from
+    whichever worktree git reports holding it; and the worktree must be clean and its HEAD the record's head (unless
+    not check_head: handoff-set gives a replaced role's work to the new one as it is). Nothing is retried; a branch the
+    receiving worktree refuses goes back to the worktree that held it."""
+    wt = worktree.stage_worktree(loop, stage)
+    again = "排除原因後，請寫這張交件單的階段再寫一張新的交件單。"
+    if not os.path.isdir(wt):
+        if not (loop.stages[stage].worktree == "new" and _git("-C", root, "worktree", "add", "-q", "--detach", wt, head)):
+            return wt, _stopped("user:worktree-failed", "無法建立 %s 階段的 worktree %s，未交給 %s。" % (stage, wt, stage), again)
+    if loop.sessions[stage].worktree != wt and not worktree.loop_set(d, session_sec(stage) + ".worktree", wt):
+        return wt, _stopped("user:worktree-failed", "無法把 %s 階段的 worktree %s 記入 loop.yaml，未交給 %s。"
+                            % (stage, wt, stage), again)
+    copy_dir = worktree.change_dir(wt, loop.change)
+    # A stage worktree of its own holds a copy of loop.yaml (the Pi trigger trusts nothing else, and its records are
+    # numbered with the loop's); one an earlier attempt could not write is written now.
+    if not os.path.isfile(worktree.loop_yaml(copy_dir)):
+        try:
+            os.makedirs(copy_dir, exist_ok=True)
+            cp(worktree.loop_yaml(d), worktree.loop_yaml(copy_dir))
+        except OSError as e:
+            print(os_error_text("cp", e), file=sys.stderr)
+            return wt, _stopped("user:worktree-failed", "無法把 loop.yaml 複製到 %s 階段的 worktree %s，未交給 %s。"
+                                % (stage, wt, stage), again)
+    branch = "feature/" + loop.change
+    # The receiving worktree must be clean when it is not the record's own (checked by the route already).
+    if check_head and os.path.realpath(wt) != os.path.realpath(root) and not git.clean(wt):
+        return wt, _stopped("user:branch-unclean", "%s 有未提交的變更，未交給 %s。" % (wt, stage), "提交或清掉變更後，" + again)
+    holder = None if loop.phase in ("design", "task") else worktree.branch_holder(root, branch)
+    if holder is not None and os.path.realpath(holder) != os.path.realpath(wt):
+        for x in (holder, wt):
+            if not git.clean(x):
+                return wt, _stopped("user:branch-unclean", "%s 有未提交的變更，%s 未移到 %s，未交給 %s。" % (x, branch, wt, stage),
+                                    "提交或清掉變更後，" + again)
+        if not _git("-C", holder, "checkout", "-q", "--detach"):
+            return wt, _stopped("user:branch-move-failed", "無法讓 %s 離開 %s，未交給 %s。" % (holder, branch, stage), again)
+        if not _git("-C", wt, "checkout", "-q", branch):
+            back = _git("-C", holder, "checkout", "-q", branch)
+            return wt, _stopped("user:branch-move-failed", "無法在 %s 取出 %s，未交給 %s；%s" % (
+                wt, branch, stage, "分支已回到 %s。" % holder if back else "%s 也無法取回分支，目前沒有 worktree 持有它，請手動取出。" % holder),
+                again)
+    now = git.head(wt)
+    if check_head and now != head:
+        return wt, _stopped("user:stage-head-moved", "%s 階段的 worktree %s 在 %s，不是交件單的 %s，未交給 %s。"
+                            % (stage, wt, now[:7] or "unknown", head[:7], stage), "把它移回交件單的 commit 後，" + again)
+    return wt, None
+
+
+def hand_over(d: str, root: str, stage: str, r: Record, rec: str, check_head: bool = True) -> Optional[Outcome]:
+    """Hand the record's round to the stage (design D5), however it was reached: prepare its worktree, then open its
+    role when it has no session (or its last opening still waits for its first prompt), else message the open one.
+    None when the stage's host is not installed."""
     loop_path = worktree.loop_yaml(d)
-    if host_missing(loop_path, "reviewer"):
+    if host_missing(loop_path, stage):
         return None
-    stop = no_stage_prompt(loop_path, "review_template", "review", round)
+    rnd = str(worktree.stage_counts(d).get(stage, 0) + 1)  # the round the stage will write (design D3)
+    stop = no_stage_prompt(loop_path, stage, rnd)
+    if stop is not None:
+        return stop
+    kv = kvfile.load(loop_path)
+    wt, stop = prepare_worktree(d, root, Loop.from_kv(kv), stage, r.head, check_head)
     if stop is not None:
         return stop
     prev = prev_text(d)
+    kind = "failure" if r.status == "failure" else "next"
     o = Outcome(outcome="retry", next=retry_next(root))
     kv = kvfile.load(loop_path)
-    sess, wt = kv.value("reviewer.session"), kv.value("reviewer.worktree")
-    mode = kv.get("review_template.worktree")
-    mode = "shared" if mode is None else mode
-    # A reviewer whose pane waits for its first prompt (it stopped at a dialog) is opened again: only the prompt is sent.
-    if not sess or kv.value("reviewer.pending_prompt") == "true":
-        if mode == "new":
-            wt = root + "-review"
-            # A retry finds the worktree made by an earlier attempt: move it only when it is clean.
-            if os.path.isdir(wt) and not git.clean(wt):
-                o.action, o.outcome = "user:review-worktree-unclean", "stop"
-                o.detail = "審查 worktree %s 有未提交的變更，未移到新的 commit，也未開啟審查者。" % wt
-                o.next = "清理審查 worktree 後，請實作者寫新的交件單。"
-                return o
-            moved = (_git("-C", wt, "checkout", "-q", "--detach", head) if os.path.isdir(wt)
-                     else _git("-C", root, "worktree", "add", "-q", "--detach", wt, head))
-            if not moved:
-                o.action, o.detail = "user:review-worktree-failed", "無法建立審查 worktree %s，第 %s 輪未交給審查者，迴圈已停住。" % (wt, round)
-                return o
-            if not _write(loop_path, "reviewer.worktree", wt):
-                o.action, o.detail = "reviewer:open-failed", "無法把審查 worktree 記入 loop.yaml，第 %s 輪未交給審查者，迴圈已停住。" % round
-                return o
-            # The reviewer's own loop.yaml must list its worktree (the Pi trigger trusts nothing else).
-            copy_dir = worktree.change_dir(wt, change)
-            try:
-                os.makedirs(copy_dir, exist_ok=True)
-            except OSError as e:
-                print(os_error_text("mkdir", e), file=sys.stderr)
-                copy_dir = None
-            if copy_dir is not None:
-                try:
-                    cp(loop_path, worktree.loop_yaml(copy_dir))
-                except OSError as e:
-                    print(os_error_text("cp", e), file=sys.stderr)
-                    copy_dir = None
-            if copy_dir is None:
-                o.action = "reviewer:open-failed"
-                o.detail = "無法把 loop.yaml 複製到審查 worktree %s，第 %s 輪未交給審查者，迴圈已停住。" % (wt, round)
-                return o
-        else:
-            wt = root
-            if not _write(loop_path, "reviewer.worktree", wt):
-                o.action, o.detail = "reviewer:open-failed", "無法把審查 worktree 記入 loop.yaml，第 %s 輪未交給審查者，迴圈已停住。" % round
-                return o
-        dv, out = captured(launch.open_role, d, "review_template", wt, head, round, prev, record)
+    sess = kv.value(session_sec(stage) + ".session")
+    if not sess or kv.value(session_sec(stage) + ".pending_prompt") == "true":
+        dv, out = captured(launch.open_role, d, stage, wt, r.head, rnd, prev, rec)
         if dv.status is Status.CONFIRMED:
-            sid = dv.session
-            if worktree.loop_set(d, "reviewer.session", sid):
-                o.action, o.outcome, o.kind = "reviewer:opened:" + sid, "delivered", "implement"
-                o.next = "已開啟審查者的 Session，請其審查第 %s 輪。" % round
+            if worktree.loop_set(d, session_sec(stage) + ".session", dv.session):
+                o.action, o.outcome, o.kind = "%s:opened:%s" % (stage, dv.session), "delivered", kind
+                o.next = "已開啟 %s 的 Session，交付第 %s 輪。" % (stage, rnd)
             else:
-                # The reviewer has the round: stop rather than retry, or a retry would open a second one.
-                o.action, o.outcome = "reviewer:opened-unrecorded:" + sid, "stop"
-                o.detail = "已開啟審查者的 Session %s 並送出第 %s 輪，但無法把它記入 loop.yaml；未重送，迴圈已停住。" % (sid, round)
-                o.next = "在 %s 的 reviewer 下寫入 session: %s，之後的輪次才會交給它。" % (loop_path, sid)
+                # The role has the round: stop rather than retry, or a retry would open a second one.
+                o.action, o.outcome = "%s:opened-unrecorded:%s" % (stage, dv.session), "stop"
+                o.detail = "已開啟 %s 的 Session %s 並送出第 %s 輪，但無法把它記入 loop.yaml；未重送，迴圈已停住。" % (stage, dv.session, rnd)
+                o.next = "在 %s 的 %s 下寫入 session: %s，之後的輪次才會交給它。" % (loop_path, session_sec(stage), dv.session)
         elif dv.status is Status.UNCONFIRMED:
-            unconfirmed(o, "reviewer", kvfile.load(loop_path).value("reviewer.session"), _last(out))
+            unconfirmed(o, stage, kvfile.load(loop_path).value(session_sec(stage) + ".session"), _last(out))
         else:
-            o.action = "reviewer:open-failed"
-            o.detail = "無法開啟審查 Session（%s），第 %s 輪未交給審查者，迴圈已停住。" % (_last(out), round)
+            o.action = "%s:open-failed" % stage
+            o.detail = "無法開啟 %s 的 Session（%s），第 %s 輪未交給 %s，迴圈已停住。" % (stage, _last(out), rnd, stage)
         return o
-    wt = wt or root
-    if wt != root:
-        if not git.clean(wt):
-            o.action, o.outcome = "user:review-worktree-unclean", "stop"
-            o.detail = "審查 worktree %s 有未提交的變更，未移到新的 commit。" % wt
-            o.next = "清理審查 worktree 後，請實作者寫新的交件單。"
-            return o
-        if not _git("-C", wt, "checkout", "-q", "--detach", head):
-            o.action = "user:review-move-failed"
-            o.detail = "無法把審查 worktree %s 移到 %s，第 %s 輪未交給審查者，迴圈已停住。" % (wt, head[:7], round)
-            return o
-    text = launch.stage_text(d, "review_template", head, round, prev, record)
-    dv, out = captured(launch.message, d, "reviewer", sess, text)
+    text = launch.stage_text(d, stage, r.head, rnd, prev, rec)
+    dv, out = captured(launch.message, d, stage, sess, text)
     if dv.status is Status.CONFIRMED:
-        o.action, o.outcome, o.kind = "reviewer:messaged:" + sess, "delivered", "implement"
-        o.next = "已請審查者審查第 %s 輪。" % round
+        o.action, o.outcome, o.kind = "%s:messaged:%s" % (stage, sess), "delivered", kind
+        o.next = "已把第 %s 輪交給 %s。" % (rnd, stage)
     elif dv.status is Status.UNCONFIRMED:
-        unconfirmed(o, "reviewer", sess, _last(out))
+        unconfirmed(o, stage, sess, _last(out))
     else:
-        o.action = "reviewer:send-failed:" + sess
-        o.detail = "無法把第 %s 輪交給審查者（Session %s%s），迴圈已停住。" % (round, sess, "；" + _last(out) if out else "")
-    return o
-
-
-def to_implementer(d: str, root: str, change: str, head: str, round: str, report: str,
-                   record: str) -> Optional[Outcome]:
-    """Hand the implementer, or a design loop's author, the implement stage's message for the next round (design D1,
-    D3, D7); record is the review record handed back. None when its host is not installed."""
-    loop_path = worktree.loop_yaml(d)
-    if host_missing(loop_path, "implementer"):
-        return None
-    # The round the implementer will write: the reviewed round plus one, on every path (design D3).
-    nxt = str(int(round) + 1) if round.isdigit() else round
-    stop = no_stage_prompt(loop_path, "implement_template", "implement", nxt)
-    if stop is not None:
-        return stop
-    o = Outcome()
-    kv = kvfile.load(loop_path)
-    sess = kv.value("implementer.session")
-    report = "%s/%s" % (root, report)
-    # Replaced by handoff-set, or its pane still waits for the first prompt (it stopped at a dialog): the new
-    # implementer opens with the same message the open one would get.
-    if not sess or kv.value("implementer.pending_prompt") == "true":
-        dv, out = captured(launch.open_role, d, "implement_template", kv.value("implementer.worktree") or root, head, nxt,
-                           report, record)
-        if dv.status is Status.CONFIRMED:
-            if worktree.loop_set(d, "implementer.session", dv.session):
-                o.action, o.outcome, o.kind, o.verdict = ("implementer:opened:" + dv.session, "delivered", "review",
-                                                          "changes-required")
-                o.next = "已開啟新的實作者 Session，請其修正第 %s 輪。" % nxt
-            else:
-                o.action = "implementer:opened-unrecorded:" + dv.session
-                o.detail = "已開啟實作者的 Session %s 並送出第 %s 輪，但無法把它記入 loop.yaml；未重送，迴圈已停住。" % (dv.session, nxt)
-                o.next = "在 %s 的 implementer 下寫入 session: %s，之後的輪次才會交給它。" % (loop_path, dv.session)
-        elif dv.status is Status.UNCONFIRMED:
-            unconfirmed(o, "implementer", kvfile.load(loop_path).value("implementer.session"), _last(out))
-        else:
-            o.action, o.outcome = "implementer:open-failed", "retry"
-            o.detail = "無法開啟實作者的 Session（%s），第 %s 輪的審查報告未交給實作者，迴圈已停住。" % (_last(out), round)
-            o.next = retry_next(root)
-        return o
-    text = launch.stage_text(d, "implement_template", head, nxt, report, record)
-    dv, out = captured(launch.message, d, "implementer", sess, text)
-    if dv.status is Status.CONFIRMED:
-        o.action, o.outcome, o.kind, o.verdict = "implementer:messaged:" + sess, "delivered", "review", "changes-required"
-        o.next = "已把第 %s 輪的審查報告交給實作者修正。" % round
-    elif dv.status is Status.UNCONFIRMED:
-        unconfirmed(o, "implementer", sess, _last(out))
-    else:
-        o.action, o.outcome = "implementer:send-failed:" + sess, "retry"
-        o.detail = "無法把第 %s 輪的審查報告交給實作者（Session %s%s），迴圈已停住。" % (round, sess, "；" + _last(out) if out else "")
-        o.next = retry_next(root)
-    return o
-
-
-def to_finish(d: str, root: str, loop: Loop, round: str) -> Optional[Outcome]:
-    """Open the finish session after a passing review (trigger auto); None when its host is not installed."""
-    o, change = Outcome(), loop.change
-    impl_dir = worktree.change_dir(loop.roles[Role.IMPLEMENT].worktree, change)
-    why = ""
-    try:
-        legacy_delivery_check(worktree.load_loop(impl_dir))
-    except HandoffError as e:
-        o.action, why = "user:finish-refused", str(e)
-    if not o.action:
-        if host_missing(worktree.loop_yaml(d), "finish"):
-            return None
-        ok, why = finish_check(impl_dir)
-        if not ok:
-            o.action = "user:finish-refused"
-        else:
-            rc, why = captured(open_finish, impl_dir)
-            if rc == 0:
-                o.action, o.outcome, o.kind, o.verdict = "finish:opened:" + why, "delivered", "review", "pass"
-                o.next = "已自動開啟收尾 Session。"
-            else:
-                o.action, o.outcome = "finish:open-failed", "retry"
-                o.detail = "第 %s 輪審查通過，但無法開啟收尾 Session：%s" % (round, _last(why))
-                o.next = retry_next(root)
-    if o.action == "user:finish-refused":
-        o.detail = "第 %s 輪審查通過，但無法自動收尾：%s" % (round, why)
-        o.next = "處理後執行：handoff-finish " + change
+        o.action = "%s:send-failed:%s" % (stage, sess)
+        o.detail = "無法把第 %s 輪交給 %s（Session %s%s），迴圈已停住。" % (rnd, stage, sess, "；" + _last(out) if out else "")
     return o
 
 
@@ -357,7 +287,7 @@ def _starter_target(dec: route.Decision, o: Outcome, r: Record, loop: Loop) -> s
     """Who besides the user hears of this outcome (add-handoff-blocked-routing D3): the workflow's end for completion
     (a design pass counts, move-design-review-to-workflow D6), the stage's blocked for any other stop or retry, nobody
     for a handoff delivered to the next role."""
-    if dec.step is Step.FINISH_DONE or (dec.step is Step.STOP and dec.action in ("user:pass-end", "user:design-pass")):
+    if dec.step is Step.END or (dec.step is Step.STOP and dec.action == "user:design-pass"):
         return loop.end
     if o.outcome == "delivered":
         return ""
@@ -397,15 +327,13 @@ def route_dir(d: str, root: str, manual: bool, stop: Stop) -> None:
     env = os.environ.get
     herdr, happ = env("HERDR_ENV", "") == "1", env("HC_TERMINAL_ID", "")
     pane = env("HERDR_PANE_ID", "")
-    frm = loop_key_of(r.role)
-    role = Role.of_key(frm) if frm else None
-    template = loop.templates[role] if role else None
+    template = loop.templates.get(r.role)
     # A manual run or retry may come from someone other than the author.
     attributed = not manual and base not in _lines(d + "/.notified")
-    if attributed and role is not None and template is not None:
+    if attributed and template is not None:
         h = harness.HARNESSES.get(template.harness)
         if h and h.waits_until_idle:
-            session = loop.roles[role]
+            session = loop.sessions[r.role]
             stopping = pane if template.host == "herdr" and herdr else happ if template.host == "herdr-app" else ""
             if not stopping or stopping != session.session:
                 return
@@ -413,15 +341,12 @@ def route_dir(d: str, root: str, manual: bool, stop: Stop) -> None:
                 return
 
     change = loop.change
-    dec = route.decide(base, r, loop, Facts(root, git.head(root), git.clean(root), harness.record_check(loop_path, rec)))
-    if dec.step is Step.TO_REVIEWER:
-        o = to_reviewer(d, root, change, r.head, r.round, rec)
-    elif dec.step is Step.TO_IMPLEMENTER:
-        o = to_implementer(d, root, change, r.head, r.round, r.report, rec)
-    elif dec.step is Step.OPEN_FINISH:
-        o = to_finish(d, root, loop, r.round)
-    elif dec.step is Step.FINISH_DONE:
-        o = Outcome(dec.action, "delivered", "finish", next=dec.next)
+    dec = route.decide(base, r, loop, Facts(root, git.head(root), git.clean(root), harness.record_check(loop_path, rec),
+                                            worktree.stage_counts(d)))
+    if dec.step is Step.HAND_OVER:
+        o = hand_over(d, root, dec.target, r, rec)
+    elif dec.step is Step.END:
+        o = Outcome(dec.action, "delivered", "end", next=dec.next)
     else:
         o = Outcome(dec.action, next=dec.next, detail=dec.detail)
     # A record whose next session's host is not installed is left alone, as if the hook were not installed.
@@ -460,12 +385,13 @@ def route_dir(d: str, root: str, manual: bool, stop: Stop) -> None:
     agent_json, sid = (sess_json, native) if attributed else ("{}", "")
     if label is None:
         label = agent_label(agent_json)
-    ctx = {"change": change, "round": r.round, "commit": r.head[:7], "agent": label, "session_id": sid, "cwd": root}
+    ctx = {"change": change, "round": r.round, "commit": r.head[:7], "agent": label, "session_id": sid, "cwd": root,
+           "stage": r.role, "target": dec.target if dec.step is Step.HAND_OVER else ""}
     if o.outcome == "retry":
         if base in _lines(d + "/.notified"):
             return
         _append(d + "/.notified", base)
-    notify(ctx, o.kind, o.verdict, o.next, o.detail)
+    notify(ctx, o.kind, o.next, o.detail)
     if _starter_target(dec, o, r, loop) == "starter":
         _to_starter(d, base, loop, r, root, o)
     if o.outcome != "retry":

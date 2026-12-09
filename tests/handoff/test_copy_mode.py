@@ -4,11 +4,10 @@
 import os
 import tempfile
 import unittest
-from unittest import mock
 
 import handoffcases as handoffcases
-from handoff_runtime import cp, kvfile
-from handoff_runtime.commands import finish, role
+from handoff_runtime import cp
+from handoff_runtime.commands import role
 
 
 class CpSameFileTest(unittest.TestCase):
@@ -62,18 +61,6 @@ class CopyModeTest(unittest.TestCase):
     def tearDown(self):
         os.umask(self.umask)
         self.tmp.cleanup()
-
-    def test_finish_copy_when_the_write_fails(self):
-        """the finish worktree's loop.yaml copy is 0600 when writing finish.worktree into it fails"""
-        wt = self.dir + "/wt"
-        os.mkdir(wt)
-        with mock.patch.object(kvfile, "write_key", side_effect=OSError(28, "No space left on device")):
-            ok = finish.finish_record(self.dir, wt, "add-export")
-        copy = wt + "/.agent-handoff/add-export/loop.yaml"
-        self.assertFalse(ok)
-        self.assertEqual(oct(mode(copy)), oct(0o600))
-        with open(copy) as a, open(self.loop) as b:
-            self.assertEqual(a.read(), b.read())
 
     def test_role_temp_copy_from_creation(self):
         """a role replacement's temporary copy is 0600 when created, and a failed edit leaves loop.yaml as it was"""

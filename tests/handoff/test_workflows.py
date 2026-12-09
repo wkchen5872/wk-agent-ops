@@ -27,7 +27,7 @@ my-flow:
     prompt: "r {change}"
     worktree: new
     failure: implement
-    next: end
+    next: finish
   finish:
     role: finish
     prompt: "f {change}"
@@ -74,8 +74,10 @@ class ReadTest(Files):
         review = wf.flows["coding-review-flow"]
         self.assertEqual([(n, s.role, s.next, s.failure, s.max_round, s.worktree) for n, s in review.stages.items()], [
             ("implement", "engineer", "review", "", "3", ""),
-            ("review", "reviewer", "end", "implement", "", ""),
-            ("finish", "closer", "end", "", "", "")])
+            ("review", "reviewer", "end", "implement", "", "")])
+        auto = wf.flows["coding-auto-flow"]
+        self.assertEqual([(n, s.role, s.next) for n, s in auto.stages.items()], [
+            ("implement", "engineer", "review"), ("review", "reviewer", "finish"), ("finish", "closer", "end")])
         design = wf.flows["design-review-flow"]
         self.assertEqual([(n, s.role, s.next, s.failure, s.max_round, s.blocked) for n, s in design.stages.items()], [
             ("implement", "starter", "review", "", "3", ""),
@@ -119,31 +121,16 @@ class ValidateTest(Files):
             self.assertEqual(workflows.select(self.main, name, roles).name, name)
 
     def test_refusals(self):
-        """each unsupported shape is refused, naming the workflow, the stage and the key or value"""
+        """each refused key or value names the workflow, the stage and the key or value"""
         cases = [
-            ("unknown stage", FLOW.replace("  finish:\n", "  deploy:\n    role: finish\n    next: end\n  finish:\n"),
-             ("my-flow", "deploy", "implement, review, and finish")),
-            ("missing stage", FLOW.split("  review:\n")[0] + "  finish:\n    role: finish\n    next: end\n",
-             ("my-flow", "review")),
-            ("start is not implement", FLOW.replace("start: implement", "start: review"), ("my-flow", "start", "review")),
-            ("unknown key", FLOW.replace("    next: end\n  finish:", "    next: end\n    success: review\n  finish:"),
+            ("unknown key", FLOW.replace("    next: finish\n  finish:", "    next: finish\n    success: review\n  finish:"),
              ("my-flow", "review", "success")),
-            ("finish.max_round", FLOW + "    max_round: 1\n", ("my-flow", "finish", "max_round")),
-            ("implement.failure", FLOW.replace("    max_round: 5\n", "    max_round: 5\n    failure: review\n"),
-             ("my-flow", "implement", "failure")),
-            ("implement.worktree", FLOW.replace("    max_round: 5\n", "    max_round: 5\n    worktree: new\n"),
-             ("my-flow", "implement", "worktree")),
-            ("review.next", FLOW.replace("    next: end\n  finish:", "    next: deploy\n  finish:"),
-             ("my-flow", "review", "next", "deploy")),
-            ("review.failure", FLOW.replace("failure: implement", "failure: finish"), ("my-flow", "review", "failure")),
-            ("implement.next", FLOW.replace("next: review", "next: finish"), ("my-flow", "implement", "next")),
-            ("finish.next", FLOW.rstrip("\n").rsplit("\n", 1)[0] + "\n    next: review\n", ("my-flow", "finish", "next")),
             ("worktree", FLOW.replace("worktree: new", "worktree: separate"), ("my-flow", "review", "shared", "new")),
-            ("missing implement.max_round", FLOW.replace("    max_round: 5\n", ""), ("my-flow", "implement", "max_round")),
             ("max_round not an integer", FLOW.replace("max_round: 5", "max_round: ten"), ("my-flow", "implement", "ten")),
             ("review.max_round 0", FLOW.replace("    failure: implement\n", "    failure: implement\n    max_round: 0\n"),
              ("my-flow", "review", "max_round", "0")),
             ("missing role", FLOW.replace("    role: review\n", ""), ("my-flow", "review", "role")),
+            ("missing next", FLOW.replace("    next: review\n", ""), ("my-flow", "implement", "next")),
             ("role not in roles.yaml", FLOW.replace("role: implement", "role: builder"), ("my-flow", "implement", "builder")),
         ]
         for name, text, phrases in cases:
@@ -156,9 +143,9 @@ class ValidateTest(Files):
         cases = [
             ("missing colon", FLOW.replace("    failure: implement\n", "    failure: implement\n    max_round 1\n"),
              ("my-flow", "review", "max_round 1")),
-            ("duplicate key", FLOW.replace("    next: end\n  finish:", "    next: end\n    next: finish\n  finish:"),
+            ("duplicate key", FLOW.replace("    next: finish\n  finish:", "    next: end\n    next: finish\n  finish:"),
              ("my-flow", "review", "next")),
-            ("extra indentation", FLOW.replace("    next: end\n  finish:", "      next: end\n  finish:"),
+            ("extra indentation", FLOW.replace("    next: finish\n  finish:", "      next: end\n  finish:"),
              ("my-flow", "review", "next")),
             ("duplicate stage", FLOW + "  review:\n    role: review\n", ("my-flow", "review")),
             ("duplicate workflow", FLOW + "\nmy-flow:\n  start: implement\n", ("my-flow",)),
@@ -207,31 +194,6 @@ class ValidateTest(Files):
         got = KV(open(path, encoding="utf-8").read()).section("implement")
         self.assertEqual({k: v for k, v in got.items() if k != "prompt"}, {"harness": "codex", "model": "m", "host": "xirp"})
 
-    def test_stage_name_keeps_delivery_check(self):
-        """a stage name override does not hide a {delivery} left in the finish role's own name
-        (codex-add-handoff-workflows-r01/F-04)"""
-        roles = KV('implement:\n  harness: claude\nreview:\n  harness: codex\n'
-                   'closer:\n  name: "codex - finish {delivery}"\n')
-        self.write(FLOW.replace("    role: finish\n", '    role: closer\n    name: "codex - close - {change}"\n'))
-        wf = workflows.select(self.main, "", roles)
-        with self.assertRaises(HandoffError) as e:
-            workflows.stage_roles(roles, wf, self.main + "/scratch.yaml", host="xirp")
-        self.assertIn("{delivery} from closer.name", str(e.exception))
-
-    def test_delivery_check_follows_the_selected_role(self):
-        """the delivery check reads only the role the finish stage names, whatever its name ends with
-        (codex-add-handoff-workflows-r03/F-04)"""
-        flow = FLOW.replace("    role: finish\n", "    role: closer_template\n")
-        self.write(flow)
-        clean = KV('implement:\n  harness: claude\nreview:\n  harness: codex\nfinish:\n  delivery: local\n'
-                   'closer_template:\n  name: "c - {change}"\n')
-        workflows.stage_roles(clean, workflows.select(self.main, "", clean), self.main + "/scratch.yaml", host="xirp")
-        dirty = KV('implement:\n  harness: claude\nreview:\n  harness: codex\n'
-                   'closer_template:\n  delivery: local\n')
-        with self.assertRaises(HandoffError) as e:
-            workflows.stage_roles(dirty, workflows.select(self.main, "", dirty), self.main + "/scratch.yaml", host="xirp")
-        self.assertIn("In roles.yaml, delete the delivery key under closer_template", str(e.exception))
-
     def test_custom_role(self):
         """a stage may name any section of roles.yaml"""
         self.write(FLOW.replace("role: implement", "role: engineer"))
@@ -257,7 +219,7 @@ class ValidateTest(Files):
         self.assertEqual(workflows.select(self.main, "", None).stages["implement"].role, "closer")
 
 
-NO_FINISH = FLOW.split("  finish:\n")[0]
+NO_FINISH = FLOW.split("  finish:\n")[0].replace("    next: finish\n", "    next: end\n")
 STARTER = """default: plain
 
 plain:
@@ -291,7 +253,7 @@ design:
 
 
 class ShapeTest(Files):
-    """move-design-review-to-workflow D1, D2: an optional finish stage and the starter on the implement stage."""
+    """Any number of stages from two, and the starter on the start stage (generalize-handoff-stages D1, D9)."""
 
     def test_without_finish(self):
         """a workflow without finish is accepted when review.next is end, and has no finish stage"""
@@ -300,7 +262,7 @@ class ShapeTest(Files):
 
     def test_without_finish_review_next_finish(self):
         """review.next finish without a finish stage is refused, naming the workflow and the missing stage"""
-        self.refused(NO_FINISH.replace("    next: end\n", "    next: finish\n"), "my-flow", "finish")
+        self.refused(NO_FINISH.replace("    next: end\n", "    next: finish\n"), "my-flow", "review", "finish")
 
     def test_starter_without_role_section(self):
         """implement.role starter is accepted with no starter section in roles.yaml"""
@@ -309,18 +271,15 @@ class ShapeTest(Files):
         self.assertEqual((wf.stages["implement"].role, wf.stages["implement"].max_round), ("starter", "5"))
 
     def test_starter_refusals(self):
-        """a starter workflow refuses a finish stage, review.worktree new, name/blocked on implement and max_round on
-        review, naming the stage and the key"""
+        """a starter workflow refuses worktree new on any stage, name/blocked on its start stage, and starter on any
+        other stage, naming the stage and the key"""
         cases = [
-            ("finish stage", STARTER + "  finish:\n    role: finish\n    next: end\n", ("design", "finish")),
             ("review.worktree new", STARTER.replace("    role: review\n", "    role: review\n    worktree: new\n"),
              ("design", "review", "worktree")),
             ("implement.name", STARTER.replace("    role: starter\n", '    role: starter\n    name: "a"\n'),
              ("design", "implement", "name")),
             ("implement.blocked", STARTER.replace("    role: starter\n", "    role: starter\n    blocked: user\n"),
              ("design", "implement", "blocked")),
-            ("review.max_round", STARTER.replace("    role: review\n", "    role: review\n    max_round: 2\n"),
-             ("design", "review", "max_round")),
             ("starter on review", FLOW.replace("    role: review\n", "    role: starter\n"),
              ("my-flow", "review", "starter")),
             ("starter on finish", FLOW.replace("    role: finish\n", "    role: starter\n"),
@@ -329,6 +288,13 @@ class ShapeTest(Files):
         for name, text, phrases in cases:
             with self.subTest(name):
                 self.refused(text, *phrases)
+
+    def test_starter_with_more_stages(self):
+        """a starter workflow may have more than two stages and a limit on a later stage"""
+        self.write(STARTER.replace("    blocked: starter\n    next: end\n", "    blocked: starter\n    max_round: 2\n"
+                                   "    next: check\n  check:\n    role: review\n    prompt: \"c\"\n    next: end\n"))
+        wf = workflows.select(self.main, "design", ROLES)
+        self.assertEqual((list(wf.stages), wf.stages["review"].max_round, wf.design), (["implement", "review", "check"], "2", True))
 
     def test_starter_stage_prompts(self):
         """both stages of a starter workflow take a prompt (design D6, D7)"""
@@ -361,8 +327,8 @@ class ComposeTest(Files):
         """the example files: each stage's prompt followed by its role's instructions"""
         self.example()
         example = KV((handoffcases.SKILL / "roles.example.yaml").read_text(encoding="utf-8"))
-        got = self.staged(example)
-        wf = workflows.select(self.main, "", example)
+        got = self.staged(example, name="coding-auto-flow")
+        wf = workflows.select(self.main, "coding-auto-flow", example)
         for stage, role in (("implement", "engineer"), ("review", "reviewer"), ("finish", "closer")):
             with self.subTest(stage):
                 self.assertTrue(example.value(role + ".instructions"))
@@ -406,13 +372,92 @@ class ComposeTest(Files):
             self.assertIn(part, str(e.exception))
         self.assertNotIn("built in", str(e.exception))
 
-    def test_delivery_check_first(self):
-        """the {delivery} check runs before the prompt check, so its message is unchanged"""
-        self.example()
-        roles = KV(ROLES_TEXT.replace("closer:\n", 'closer:\n  prompt: "$openspec-commit {delivery}"\n'))
-        with self.assertRaises(HandoffError) as e:
-            self.staged(roles)
-        self.assertIn("finish.delivery was removed", str(e.exception))
+TWO = """default: auto-deployment
+
+auto-deployment:
+  start: deployment
+  deployment:
+    role: implement
+    prompt: "d"
+    next: log
+    max_round: 3
+  log:
+    role: review
+    prompt: "l"
+    failure: deployment
+    next: end
+"""
+
+
+def stage(name, **keys):
+    keys.setdefault("role", "review")
+    keys.setdefault("prompt", "p")
+    return "  %s:\n" % name + "".join("    %s: %s\n" % kv for kv in keys.items())
+
+
+def flow(start, *stages):
+    return "default: f\n\nf:\n  start: %s\n" % start + "".join(stages)
+
+
+class RulesTest(Files):
+    """The eight rules of a workflow's stages (generalize-handoff-stages D1): one accepted and one refused case each."""
+
+    def accepted(self, text):
+        self.write(text)
+        return workflows.select(self.main, "", ROLES)
+
+    def test_rules(self):
+        cases = [
+            ("1 stage names", TWO,
+             TWO.replace("  log:", "  end:").replace("next: log", "next: end"), ("auto-deployment", "end")),
+            ("1 stage name characters", TWO.replace("log", "post-log"), TWO.replace("log", "post_log"),
+             ("auto-deployment", "post_log")),
+            ("2 at least two stages", TWO, flow("deployment", stage("deployment", next="end")), ("'f'", "at least two")),
+            ("2 start is a stage", TWO, TWO.replace("start: deployment", "start: build"), ("auto-deployment", "build")),
+            ("3 next names a stage or end", TWO, TWO.replace("next: log", "next: verify"),
+             ("auto-deployment", "deployment", "verify")),
+            ("3 failure names a stage", TWO, TWO.replace("failure: deployment", "failure: end"),
+             ("auto-deployment", "log", "end")),
+            ("4 next reaches end", TWO, TWO.replace("    next: end\n", "    next: deployment\n"),
+             ("auto-deployment", "deployment")),
+            ("4 a stage reached only by failure reaches end",
+             flow("a", stage("a", next="b"), stage("b", next="end", failure="c"), stage("c", max_round=1, next="d"),
+                  stage("d", next="end")),
+             flow("a", stage("a", next="b"), stage("b", next="end", failure="c"), stage("c", max_round=1, next="d"),
+                  stage("d", next="d")), ("'f'", "'d'")),
+            ("5 every stage is reachable", TWO,
+             TWO + stage("cleanup", next="end"), ("auto-deployment", "cleanup")),
+            ("6 a failure target sets max_round", TWO, TWO.replace("    max_round: 3\n", ""),
+             ("auto-deployment", "deployment", "max_round")),
+            ("7 the start stage sets no worktree", TWO.replace("    failure: deployment\n", "    failure: deployment\n    worktree: new\n"),
+             TWO.replace("    max_round: 3\n", "    max_round: 3\n    worktree: shared\n"),
+             ("auto-deployment", "deployment", "worktree")),
+            ("8 the start stage sets no failure", TWO,
+             TWO.replace("    max_round: 3\n", "    max_round: 3\n    failure: log\n").replace(
+                 "    failure: deployment\n", "    failure: deployment\n    max_round: 2\n"),
+             ("auto-deployment", "deployment", "failure")),
+        ]
+        for name, good, bad, phrases in cases:
+            with self.subTest(name):
+                self.assertTrue(self.accepted(good).stages)
+                self.refused(bad, *phrases)
+
+    def test_reserved_names(self):
+        for name in ("end", "starter", "user", "start", "host"):
+            with self.subTest(name):
+                self.refused(flow("a", stage("a", next=name if name != "end" else "end"), stage(name, next="end")),
+                             "'f'", name)
+
+    def test_more_than_three_stages(self):
+        text = flow("build", stage("build", next="deployment"), stage("deployment", next="log"),
+                    stage("log", next="report"), stage("report", next="end"))
+        self.assertEqual(list(self.accepted(text).stages), ["build", "deployment", "log", "report"])
+
+    def test_same_keys_on_every_stage(self):
+        """the last stage may set max_round; a middle gate may send work to an earlier stage that sets max_round"""
+        text = flow("build", stage("build", next="deployment", max_round=2), stage("deployment", next="log", failure="build"),
+                    stage("log", next="end", max_round=1))
+        self.assertEqual(self.accepted(text).stages["log"].max_round, "1")
 
 
 class PromptRequiredTest(Files):
@@ -479,10 +524,16 @@ my-task-flow:
                      "review_default")
 
     def test_task_default_that_finishes(self):
-        """a task_default whose review leads to finish is refused, naming the key and that the review must lead to end"""
-        flow = self.TASK.replace("default: my-flow", "default: my-flow\ntask_default: my-flow").replace(
-            "    next: end\n  finish:", "    next: finish\n  finish:")
-        self.refused(flow, "task_default", "end")
+        """a task_default whose review leads to finish is accepted: a task loop runs every stage of its workflow"""
+        self.write(self.TASK.replace("default: my-flow", "default: my-flow\ntask_default: my-flow"))
+        self.assertEqual(list(workflows.select(self.main, "", ROLES, True).stages), ["implement", "review", "finish"])
+
+    def test_task_default_refused(self):
+        """a task_default with a stage of its own worktree, or a starter start stage, is refused naming the reason"""
+        self.refused(FLOW.replace("default: my-flow", "default: my-flow\ntask_default: my-flow"),
+                     "task_default", "review", "worktree: new")
+        self.refused(STARTER.replace("default: plain", "default: plain\ntask_default: design"),
+                     "task_default", "starter")
 
     def test_no_task_default(self):
         """without task_default or a name, a task loop is refused naming both"""
@@ -510,8 +561,11 @@ class ExampleFilesTest(unittest.TestCase):
         f = self.wfs.flows
         self.assertEqual((f["coding-review-flow"].stages["review"].next, f["coding-auto-flow"].stages["review"].next),
                          ("end", "finish"))
-        for name in ("coding-review-flow", "coding-auto-flow"):
-            self.assertEqual([s.role for s in f[name].stages.values()], ["engineer", "reviewer", "closer"])
+        self.assertEqual([s.role for s in f["coding-review-flow"].stages.values()], ["engineer", "reviewer"])
+        self.assertEqual([s.role for s in f["coding-auto-flow"].stages.values()], ["engineer", "reviewer", "closer"])
+        for wf in f.values():
+            self.assertTrue(all(st.failure in ("", "implement") for st in wf.stages.values()), wf.name)
+            self.assertEqual(wf.stages["review"].failure, "implement", wf.name)
         self.assertEqual((f["design-review-flow"].stages["implement"].role, f["design-review-flow"].stages["review"].role),
                          ("starter", "design_review"))
         task = f["task-review-flow"].stages
@@ -531,12 +585,11 @@ class ExampleFilesTest(unittest.TestCase):
         self.addCleanup(lambda: __import__("shutil").rmtree(path, ignore_errors=True))
         for name, wf in self.wfs.flows.items():
             with self.subTest(name):
-                task = name == "task-review-flow"
-                workflows.check_roles(workflows.for_task(wf) if task else wf, str(self.example), self.roles)
-                workflows.stage_roles(self.roles, workflows.for_task(wf) if task else wf, path + "/scratch", host="xirp")
+                workflows.check_roles(wf, str(self.example), self.roles)
+                workflows.stage_roles(self.roles, wf, path + "/scratch", host="xirp")
                 staged = KV(open(path + "/scratch", encoding="utf-8").read())
                 for stage, st in wf.stages.items():
-                    if (wf.design and stage == "implement") or (task and stage == "finish"):
+                    if wf.design and stage == "implement":
                         continue
                     sec = st.role if wf.design else stage
                     self.assertTrue(staged.value(sec + ".prompt").startswith(st.prompt), (name, stage))

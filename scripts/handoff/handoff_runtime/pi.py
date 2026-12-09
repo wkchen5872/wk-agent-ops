@@ -12,7 +12,8 @@ from agent_runtime import git, proc
 
 from . import HandoffError, kvfile, os_error_text
 from .jsonvalues import alt_empty, jq_text, json_values
-from .model import loop_key_of
+from .model import role_of, session_sec
+from .worktree import stage_worktrees
 
 if TYPE_CHECKING:
     from .model import RoleTemplate
@@ -125,8 +126,7 @@ def trusts_worktree(d: str) -> bool:
         if not os.path.isfile(loop) or git.tracked(top, loop[len(top) + 1:]):
             continue
         kv = kvfile.load(loop)
-        for k in ("implementer.worktree", "reviewer.worktree", "finish.worktree"):
-            wt = kv.get(k)
+        for wt in stage_worktrees(kv):
             if wt and os.path.isdir(wt) and _physical(wt) == top:
                 listed = True
     return listed and repo_trusted(main)
@@ -256,7 +256,7 @@ def settings_owned(loop: kvfile.KV, sec: str, worktree: str) -> Optional[str]:
     """worktree's .pi/settings.json when loop.yaml records it as written for the role of template section sec and it
     still holds what the loop wrote; a file that existed before the loop is never recorded."""
     f = worktree + "/.pi/settings.json"
-    if loop.value(sec + ".harness") != "pi" or loop.value(loop_key_of(sec) + ".pi_settings") != f:
+    if loop.value(sec + ".harness") != "pi" or loop.value(session_sec(role_of(sec)) + ".pi_settings") != f:
         return None
     if not os.path.isfile(f) or git.tracked(worktree, ".pi/settings.json"):
         return None

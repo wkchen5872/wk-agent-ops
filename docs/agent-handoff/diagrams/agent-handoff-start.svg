@@ -43,9 +43,9 @@
 <text x="330" y="410" font-size="14" fill="#5f7186" font-weight="400" text-anchor="start">全用預設</text>
 <text x="58" y="432" font-size="14" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">  --worktree new</text>
 <text x="330" y="432" font-size="14" fill="#5f7186" font-weight="400" text-anchor="start">預設：實作者另開 worktree</text>
-<text x="700" y="410" font-size="14" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">  --impl claude:fable:xhigh</text>
+<text x="700" y="410" font-size="14" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">  --set implement=claude:fable:xhigh</text>
 <text x="1010" y="410" font-size="14" fill="#5f7186" font-weight="400" text-anchor="start">覆寫實作者（engineer）的模型與 effort</text>
-<text x="700" y="432" font-size="14" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">  --reviewer-session &lt;id&gt;</text>
+<text x="700" y="432" font-size="14" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">  --session review=&lt;id&gt;</text>
 <text x="1010" y="432" font-size="14" fill="#5f7186" font-weight="400" text-anchor="start">沿用該 host 的既有 Session</text>
 <text x="58" y="454" font-size="14" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">  --workflow coding-auto-flow</text>
 <text x="330" y="454" font-size="14" fill="#5f7186" font-weight="400" text-anchor="start">審查通過後自動收尾；省略時用 default（範例 coding-review-flow：通過即完成，收尾由你執行 handoff-finish）</text>

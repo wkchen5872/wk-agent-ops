@@ -1,54 +1,62 @@
-"""worktree.placement: where a role opens (the rules of ho_harness_role_change_files and ho_finish_worktree)."""
+"""worktree: the worktree a stage works in (design D6), the records each stage wrote, and which worktree has a branch."""
 import unittest
+from pathlib import Path
 
 import handoffcases as handoffcases
-from handoff_runtime import kvfile
-from handoff_runtime.model import Loop, Role
-from handoff_runtime.worktree import Placement, placement
+from handoff_runtime import kvfile, worktree
+from handoff_runtime.model import Loop
 
-IMPL = "/r/p-add-export"
-
-
-def loop(finish_wt=""):
-    return Loop.from_kv(kvfile.KV("change: add-export\nimplementer:\n  worktree: %s\nfinish:\n  worktree: %s\n" % (IMPL, finish_wt)))
+START = "/r/p-add-export"
 
 
-def impl_head():
-    return "c0ffee1"
+def loop(log_mode="shared"):
+    return Loop.from_kv(kvfile.KV("change: add-export\nstart: deployment\nstage_deployment:\n  next: log\n"
+                                  "stage_log:\n  next: end\nsession_deployment:\n  worktree: %s\n"
+                                  "template_log:\n  worktree: %s\n" % (START, log_mode)))
 
 
-def never():
-    raise AssertionError("the implementer's HEAD is read only for a blocked finish that moves")
-
-
-class PlacementTest(unittest.TestCase):
-    def test_placement(self):
+class StageWorktreeTest(unittest.TestCase):
+    def test_stage_worktree(self):
         for name, args, want in (
-            ("a shared review opens in the implementer worktree as it is",
-             (loop(), Role.REVIEW, "shared", "implement/done", "abc", never), Placement(IMPL)),
-            ("a new review opens in its own worktree at the implementer's record head",
-             (loop(), Role.REVIEW, "new", "implement/done", "abc", never), Placement(IMPL + "-review", "abc")),
-            ("a new review before an implement/done record opens at a commit decided later",
-             (loop(), Role.REVIEW, "new", "review/failure", "abc", never), Placement(IMPL + "-review", "")),
-            ("a shared finish opens in the implementer worktree as it is",
-             (loop(), Role.FINISH, "shared", "review/done", "abc", never), Placement(IMPL)),
-            ("a new finish opens in its own worktree at the passing review's head",
-             (loop(), Role.FINISH, "new", "review/done", "abc", never), Placement(IMPL + "-finish", "abc")),
-            ("a new finish before a passing review opens at a commit decided later",
-             (loop(), Role.FINISH, "new", "implement/done", "abc", never), Placement(IMPL + "-finish", "")),
-            ("a shared blocked finish stays in the worktree it ran in",
-             (loop(IMPL), Role.FINISH, "shared", "finish/blocked", "abc", never), Placement(IMPL)),
-            ("a blocked finish with no recorded worktree stays in the implementer worktree",
-             (loop(), Role.FINISH, "shared", "finish/blocked", "abc", never), Placement(IMPL)),
-            ("a new blocked finish that ran in the implementer worktree moves to its own at the implementer's HEAD",
-             (loop(IMPL), Role.FINISH, "new", "finish/blocked", "abc", impl_head), Placement(IMPL + "-finish", "c0ffee1")),
-            ("a new blocked finish stays in the finish worktree it ran in",
-             (loop(IMPL + "-finish"), Role.FINISH, "new", "finish/blocked", "abc", never), Placement(IMPL + "-finish")),
-            ("an implementer opens in its worktree as it is",
-             (loop(), Role.IMPLEMENT, "new", "review/failure", "abc", never), Placement(IMPL)),
+            ("a shared stage works in the start worktree", (loop(), "log"), START),
+            ("a stage with worktree new works in <start worktree>-<stage>", (loop("new"), "log"), START + "-log"),
+            ("the mode given wins over the recorded one", (loop(), "log", "new"), START + "-log"),
+            ("the start stage keeps the start worktree", (loop(), "deployment", "new"), START),
         ):
             with self.subTest(name):
-                self.assertEqual(placement(*args), want)
+                self.assertEqual(worktree.stage_worktree(*args), want)
+
+
+class CountsAndHolderTest(unittest.TestCase):
+    def setUp(self):
+        self.box = handoffcases.Sandbox()
+        self.addCleanup(self.box.close)
+
+    def test_stage_counts(self):
+        """each stage's records are counted across the loop's worktrees, each real directory once"""
+        a, b = self.box.tmp / "a", self.box.tmp / "a-log"
+        for wt in (a, b):
+            (wt / ".agent-handoff/add-export").mkdir(parents=True)
+        text = ("change: add-export\nstart: deployment\nstage_deployment:\n  next: log\nstage_log:\n  next: end\n"
+                "session_deployment:\n  worktree: %s\nsession_log:\n  worktree: %s\n" % (a, b))
+        for wt in (a, b):
+            (wt / ".agent-handoff/add-export/loop.yaml").write_text(text, encoding="utf-8")
+        for wt, name in ((a, "01-deployment.yaml"), (b, "02-log.yaml"), (a, "03-deployment.yaml"), (a, "04-smoke-test.yaml"),
+                         (a, "notes.yaml")):
+            (wt / ".agent-handoff/add-export" / name).write_text("x\n", encoding="utf-8")
+        self.assertEqual(worktree.stage_counts(str(a / ".agent-handoff/add-export")),
+                         {"deployment": 2, "log": 1, "smoke-test": 1})
+
+    def test_branch_holder(self):
+        """the worktree that has a branch is the one git reports; none when no worktree has it"""
+        repo = self.box.tmp / "repo"
+        self.box.new_repo(repo)
+        self.box.git(repo, "branch", "feature/x")
+        other = self.box.tmp / "repo-x"
+        self.box.git(repo, "worktree", "add", "-q", str(other), "feature/x")
+        self.assertEqual(Path(worktree.branch_holder(str(repo), "feature/x")).resolve(), other.resolve())
+        self.box.git(other, "checkout", "-q", "--detach")
+        self.assertIsNone(worktree.branch_holder(str(repo), "feature/x"))
 
 
 if __name__ == "__main__":

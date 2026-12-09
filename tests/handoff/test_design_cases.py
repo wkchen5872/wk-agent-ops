@@ -132,14 +132,14 @@ class DesignStartCases(DesignBase):
         loop = kvfile.load(str(self.design / LOOP))
         expected = {
             "phase": "design",
-            "implementer.session": AUTHOR,
-            "implementer.adopted": "true",
-            "implementer.worktree": str(self.design),
-            "implement_template.host": "herdr-app",
-            "implement_template.harness": "claude",
-            "reviewer.worktree": str(self.design),
-            "review_template.harness": "codex",
-            "review_template.host": "herdr-app",
+            "session_implement.session": AUTHOR,
+            "session_implement.adopted": "true",
+            "session_implement.worktree": str(self.design),
+            "template_implement.host": "herdr-app",
+            "template_implement.harness": "claude",
+            "session_review.worktree": str(self.design),
+            "template_review.harness": "codex",
+            "template_review.host": "herdr-app",
         }
         self.assertEqual(self.first.returncode, 0, self.first.stdout)
         self.assertEqual({key: loop.value(key) for key in expected}, expected, self.first.stdout)
@@ -158,7 +158,7 @@ class DesignStartCases(DesignBase):
         self.assertEqual({key: loop.value(key) for key in recorded}, recorded, self.first.stdout)
         self.assertIsNone(loop.get("max_rounds"), self.first.stdout)
         self.assertIsNone(loop.get("stage_finish.next"), self.first.stdout)
-        self.assert_patterns(loop.value("review_template.prompt"), "change-design-review")
+        self.assert_patterns(loop.value("template_review.prompt"), "change-design-review")
         self.assertFalse(grep(read(self.design / LOOP), "^finish"), self.first.stdout)
         self.assertFalse((self.box.tmp / "design-add-export").exists(), self.first.stdout)
 
@@ -171,7 +171,7 @@ class DesignStartCases(DesignBase):
         self.assertEqual(delivery.value("head"), head, detail)
         self.assertEqual(delivery.value("round"), "1", detail)
         self.assertEqual(self.box.happ_opt(opened, "folder"), str(self.design), detail)
-        self.assertEqual(kvfile.load(str(self.design / LOOP)).value("reviewer.session"), REVIEWER, detail)
+        self.assertEqual(kvfile.load(str(self.design / LOOP)).value("session_review.session"), REVIEWER, detail)
         self.assert_patterns(self.box.happ_opt(opened, "task"), f"{head}.*--role review")
         self.assertTrue(self.box.routed(self.design, "01-implement.yaml"), detail)
         self.assertEqual(self.box.happ_do("tab.new"), "", detail)
@@ -232,8 +232,8 @@ class DesignStartCases(DesignBase):
         self.refuses(self.refusal, "--worktree", "--worktree", "here")
 
     def test_design_08(self):
-        """a starter workflow with --impl is refused by name"""
-        self.refuses(self.refusal, "--impl", "--impl", "claude:opus:high")
+        """a starter workflow with --set on its start stage is refused by name"""
+        self.refuses(self.refusal, "--set implement", "--set", "implement=claude:opus:high")
 
     def test_design_09(self):
         """--finish is refused by name"""
@@ -324,32 +324,32 @@ class DesignStartCases(DesignBase):
                            stderr=subprocess.STDOUT)
         detail = f"{self.box.happ_do('space.new')}\n{read(self.open_failure / LOOP)}"
         self.assertEqual(len(grep(read(self.box.ha() / "spaces"), ".")), 1, detail)
-        self.assertEqual(kvfile.load(str(self.open_failure / LOOP)).value("reviewer.session"), REVIEWER, detail)
+        self.assertEqual(kvfile.load(str(self.open_failure / LOOP)).value("session_review.session"), REVIEWER, detail)
         self.assertTrue(self.box.routed(self.open_failure, "01-implement.yaml"), detail)
 
     def test_design_18(self):
         """a reused reviewer running Claude Code when the tool is Codex is refused naming claude"""
         type(self).reuse = self.project("design-rev", "d5")
         self.box.author_term("tC", "claude", self.reuse)
-        self.refuses(self.reuse, "claude", "--reviewer-session", "tC")
+        self.refuses(self.reuse, "claude", "--session", "review=tC")
 
     def test_design_19(self):
         """a reused reviewer whose agent is not reported is refused"""
         self.box.author_term("tN", "codex", self.reuse)
         (self.box.hc() / "finished-tN").touch()
-        self.refuses(self.reuse, "(none)", "--reviewer-session", "tN")
+        self.refuses(self.reuse, "(none)", "--session", "review=tN")
 
     def test_design_20(self):
         """the author's own Herdr app terminal is refused as reviewer"""
         self.box.author_term(AUTHOR, "codex", self.reuse)
-        self.refuses(self.reuse, "author", "--reviewer-session", AUTHOR)
+        self.refuses(self.reuse, "author", "--session", f"review={AUTHOR}")
         self.box.author_term(AUTHOR, "claude", self.reuse)
 
     def test_design_21(self):
         """a reused reviewer in another worktree is refused naming both directories"""
         elsewhere = self.box.tmp / "elsewhere"
         self.box.author_term("tO", "codex", elsewhere)
-        self.refuses(self.reuse, rf"{elsewhere}.*{self.reuse}\|{self.reuse}.*{elsewhere}", "--reviewer-session", "tO")
+        self.refuses(self.reuse, rf"{elsewhere}.*{self.reuse}\|{self.reuse}.*{elsewhere}", "--session", "review=tO")
 
     def test_design_22(self):
         """the author's own Xirp session is refused as reviewer"""
@@ -359,7 +359,7 @@ class DesignStartCases(DesignBase):
         self.box.fresh_state("d6")
         session = {"currentAgent": "codex", "worktreePath": str(directory)}
         (self.box.state / "session.json").write_text(json.dumps(session) + "\n", encoding="utf-8")
-        self.refuses(directory, "author", "--reviewer-session", "x-1", env={"AUTHOR": "", "T_CHIRP": "x-1"})
+        self.refuses(directory, "author", "--session", "review=x-1", env={"AUTHOR": "", "T_CHIRP": "x-1"})
 
     def test_design_23(self):
         """a reused herdr reviewer whose directory herdr does not report is refused"""
@@ -369,18 +369,18 @@ class DesignStartCases(DesignBase):
         self.box.fresh_state("d7")
         self.box.author_term(AUTHOR, "claude", directory)
         (self.box.hs() / "pane-w1:p1").write_text("codex\n", encoding="utf-8")
-        self.refuses(directory, "w1:p1", "--reviewer-session", "w1:p1")
+        self.refuses(directory, "w1:p1", "--session", "review=w1:p1")
 
     def test_design_24(self):
         """a reused Codex reviewer in the author's checkout gets a round 1 design review message naming commit, reports and handoff-write"""
         self.box.author_term("tR", "codex", self.reuse)
-        result = self.start(self.reuse, "--reviewer-session", "tR")
+        result = self.start(self.reuse, "--session", "review=tR")
         loop = kvfile.load(str(self.reuse / LOOP))
         sends = "\n".join(self.sends("tR"))
         detail = f"{result.stdout}\n{sends}"
         self.assertEqual(result.returncode, 0, detail)
-        self.assertEqual(loop.value("reviewer.session"), "tR", detail)
-        self.assertEqual(loop.value("reviewer.adopted"), "true", detail)
+        self.assertEqual(loop.value("session_review.session"), "tR", detail)
+        self.assertEqual(loop.value("session_review.adopted"), "true", detail)
         self.assertEqual(self.box.happ_do("space.new"), "", detail)
         head = self.box.git(self.reuse, "rev-parse", "HEAD")
         self.assert_patterns(sends, "change-design-review", head, "reviews/", "handoff-write")
@@ -468,12 +468,10 @@ class DesignStartCases(DesignBase):
         self.assertEqual((again.returncode, len(self.sends(AUTHOR))), (0, 4), again.stdout)
 
     def test_design_29b(self):
-        """handoff-set review --max-round on a design loop is refused and changes nothing"""
-        before = read(self.limited / LOOP)
+        """handoff-set review --max-round on a design loop writes the review stage's limit, as on any loop"""
         result = self.box.role_in(self.limited, CHANGE, "review", "--max-round", "5", stderr=subprocess.STDOUT)
-        self.assertNotEqual(result.returncode, 0, result.stdout)
-        self.assertIn("no round limit", result.stdout)
-        self.assertEqual(read(self.limited / LOOP), before)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(kvfile.load(str(self.limited / LOOP)).value("stage_review.max_round"), "5")
 
     def test_design_30(self):
         """a blocked author notifies the user with the note and messages no reviewer"""
@@ -485,9 +483,10 @@ class DesignStartCases(DesignBase):
         self.assert_patterns(notice, "need a decision")
 
     def test_design_31(self):
-        """after blocked the author's next record is reviewed as round 3"""
+        """after blocked the author's next record is the review stage's round 2: a stage's round counts its own
+        records (design D3)"""
         self.author(self.blocked, "done")
-        self.assert_patterns("\n".join(self.sends(REVIEWER)), "第 3 輪")
+        self.assert_patterns(self.sends(REVIEWER)[-1], "第 2 輪")
 
     def test_design_32(self):
         """rounds with one blocked: two reviews, then the limit stops for the user"""
@@ -499,6 +498,26 @@ class DesignStartCases(DesignBase):
 
 class DesignRoundsCases(DesignBase):
     """Round limits, cleanup, other commands on a design loop, doctor and repair messages."""
+
+    def test_design_review_stage_limit(self):
+        """the review stage's own max_round stops the author's next record; raising it hands that record to the
+        reviewer once and sends the author nothing (design D9)"""
+        directory = self.loop_at("design-review-limit", "d-rl")
+        self.box.lset(directory / HANDOFF / "loop.yaml", "stage_review.max_round", "1")
+        self.review(directory, "failure")
+        self.author(directory, "done")
+        # The reviewer was opened with round 1 (not a message); the author's second record was not sent to it.
+        self.assertEqual(len(self.sends(REVIEWER)), 0, self.actions(directory))
+        self.assertTrue(self.actions(directory).endswith("user:round-limit"), self.actions(directory))
+        self.assertIn("handoff-set add-export review --max-round", self.box.last_notice_line())
+        authors = len(self.sends(AUTHOR))
+        out = self.box.role_in(directory, CHANGE, "review", "--max-round", "2", stderr=subprocess.STDOUT)
+        self.assertEqual(out.returncode, 0, out.stdout)
+        self.assertEqual(len(self.sends(REVIEWER)), 1, out.stdout)
+        self.assertIn("第 2 輪", self.sends(REVIEWER)[-1])
+        self.assertEqual(len(self.sends(AUTHOR)), authors, out.stdout)
+        self.box.role_in(directory, CHANGE, "review", "--max-round", "2", stderr=subprocess.STDOUT)
+        self.assertEqual(len(self.sends(REVIEWER)), 1)
 
     def test_design_33(self):
         """with max_rounds raised to 4 in loop.yaml the same sequence returns round 3 to the author"""
@@ -521,9 +540,9 @@ class DesignRoundsCases(DesignBase):
         self.assert_patterns(actions, "user:blocked$")
 
     def test_design_35(self):
-        """after the user decides, round 4 is sent for a third review"""
+        """after the user decides, the reviewer is asked for a third review, naming its round 3"""
         self.author(self.fourth, "done")
-        self.assert_patterns(self.sends(REVIEWER)[-1], "第 4 輪")
+        self.assert_patterns(self.sends(REVIEWER)[-1], "第 3 輪")
 
     def test_design_36(self):
         """a changes-required review of round 4 stops for the user and the author gets only the limit report"""
@@ -604,7 +623,7 @@ class DesignRoundsCases(DesignBase):
         """cleanup keeps a reused reviewer and the author"""
         directory = self.project("design-reuse", "d14")
         self.box.author_term("tR", "codex", directory)
-        self.start(directory, "--reviewer-session", "tR")
+        self.start(directory, "--session", "review=tR")
         self.review(directory, "done")
         result = self.cleanup(directory, "--yes")
         self.assertEqual(result.returncode, 0, result.stdout)
@@ -653,8 +672,8 @@ class DesignRoundsCases(DesignBase):
         self.loop_unchanged(result)
 
     def test_design_48(self):
-        """handoff-set finish codex:gpt-6.2-sol:high refuses a design loop"""
-        result = self.box.role_in(self.other, CHANGE, "finish", "codex:gpt-6.2-sol:high", stderr=subprocess.STDOUT)
+        """handoff-set review codex:gpt-6.2-sol:high refuses a design loop"""
+        result = self.box.role_in(self.other, CHANGE, "review", "codex:gpt-6.2-sol:high", stderr=subprocess.STDOUT)
         self.loop_unchanged(result)
 
     def test_design_49(self):
@@ -670,14 +689,13 @@ class DesignRoundsCases(DesignBase):
         self.assertFalse(grep(result.stdout, r"finish\|implement"), result.stdout)
 
     def test_design_51(self):
-        """handoff-doctor without design_review prints what the three-role check prints"""
+        """handoff-doctor without design_review prints what the check of the default workflow's roles prints"""
         directory = self.box.tmp / "design-noreview"
         self.box.new_project(directory)
         self.box.use_project(directory)
         self.remove_review(directory)
         out = self.box.doctor_in(directory, stderr=subprocess.STDOUT).stdout
-        expected = self.box.pf(directory, directory / ROLES, "implement", "review", "finish",
-                               stderr=subprocess.STDOUT).stdout
+        expected = self.box.pf(directory, directory / ROLES, "implement", "review", stderr=subprocess.STDOUT).stdout
         self.assertEqual(out, expected)
         self.assertFalse(grep(read(directory / ROLES), "design_review"))
 
@@ -732,21 +750,21 @@ class DesignRoundsCases(DesignBase):
         """without design_review, --review still names the section and the example (r01/F-03)"""
         directory = self.project("design-ov", "d20")
         self.remove_review(directory)
-        self.refuses(directory, "design_review.*roles.example.yaml", "--review", "claude:opus:high")
+        self.refuses(directory, "design_review.*roles.example.yaml", "--set", "review=claude:opus:high")
 
     def test_design_56(self):
         """--review overrides design_review for this loop only; its prompt is the one the stage and role give"""
         directory = self.project("design-ow", "d21")
         before = (directory / ROLES).read_bytes()
-        result = self.start(directory, "--review", "claude:opus:high")
+        result = self.start(directory, "--set", "review=claude:opus:high")
         loop = kvfile.load(str(directory / LOOP))
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(loop.value("review_template.harness"), "claude", result.stdout)
-        self.assertEqual(loop.value("review_template.model"), "opus", result.stdout)
+        self.assertEqual(loop.value("template_review.harness"), "claude", result.stdout)
+        self.assertEqual(loop.value("template_review.model"), "opus", result.stdout)
         self.assertEqual((directory / ROLES).read_bytes(), before, result.stdout)
         flow = workflows.load(str(directory)).flows["design-review-flow"]
         want = flow.stages["review"].prompt + " " + kvfile.load(str(directory / ROLES)).value("design_review.instructions")
-        self.assertEqual(loop.value("review_template.prompt"), want)
+        self.assertEqual(loop.value("template_review.prompt"), want)
 
     def test_design_by_branch(self):
         """the full feature branch name starts the design loop of its change"""
@@ -821,9 +839,9 @@ class DesignWorkflowCases(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual((loop.value("phase"), loop.value("workflow"), loop.value("stage_implement.max_round")),
                          ("design", "arch-flow", "5"), result.stdout)
-        self.assertEqual(loop.value("review_template.harness"), "claude", result.stdout)
-        self.assert_patterns(loop.value("review_template.prompt"), "^Review the design of {change}", "Check the risks.$")
-        self.assertEqual(loop.value("review_template.name"), "arch - {change}", result.stdout)
+        self.assertEqual(loop.value("template_review.harness"), "claude", result.stdout)
+        self.assert_patterns(loop.value("template_review.prompt"), "^Review the design of {change}", "Check the risks.$")
+        self.assertEqual(loop.value("template_review.name"), "arch - {change}", result.stdout)
         type(self).arch = directory
 
     def test_project_flow_stage_name(self):
@@ -834,7 +852,7 @@ class DesignWorkflowCases(unittest.TestCase):
                         encoding="utf-8")
         result = self.start(directory)
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(kvfile.load(str(directory / LOOP)).value("review_template.name"), "design - {change}")
+        self.assertEqual(kvfile.load(str(directory / LOOP)).value("template_review.name"), "design - {change}")
         self.assertEqual(self.box.happ_opt(self.box.happ_do("space.new"), "tab"), "design - add-export", result.stdout)
 
     def test_project_flow_limit(self):

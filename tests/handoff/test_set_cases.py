@@ -107,24 +107,24 @@ class SetCases(unittest.TestCase):
                 self.assertIn("separately", result.stdout)
                 self.assertEqual(read(path / HANDOFF / "loop.yaml"), before)
 
-    def test_limit_finish(self):
-        """the finish stage has no round limit"""
+    def test_limit_any_stage(self):
+        """any stage of the loop takes a round limit, also one that had none, and the old and new values are printed"""
         path = self.loop()
-        result = self.set(path, "finish", "--max-round", "2")
-        self.assertNotEqual(result.returncode, 0, result.stdout)
-        self.assertIn("no round limit", result.stdout)
+        result = self.set(path, "review", "--max-round", "4")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("none -> 4", result.stdout)
+        self.assertEqual(kvfile.load(str(path / HANDOFF / "loop.yaml")).value("stage_review.max_round"), "4")
 
-    def test_no_finish_stage(self):
-        """handoff-set finish and handoff-finish refuse a loop whose workflow has no finish stage, changing nothing
-        (move-design-review-to-workflow D2)"""
+    def test_stage_not_in_loop(self):
+        """a stage the loop's workflow does not have is refused naming the loop's stages, changing nothing"""
         path = self.loop()
         loop = path / HANDOFF / "loop.yaml"
-        loop.write_text(read(loop).replace("stage_finish:\n  next: end\n", ""), encoding="utf-8")
         before = read(loop)
-        for result in (self.set(path, "finish", "codex:gpt-6.2-sol:high"),
-                       self.box.finish_in(path, "add-export", stderr=subprocess.STDOUT)):
+        for args in (("finish", "codex:gpt-6.2-sol:high"), ("finish", "--max-round", "2")):
+            result = self.set(path, *args)
             self.assertNotEqual(result.returncode, 0, result.stdout)
-            self.assertIn("no finish stage", result.stdout)
+            self.assertIn("'finish' is not a stage of the loop", result.stdout)
+            self.assertIn("implement, review", result.stdout)
             self.assertEqual(read(loop), before)
         self.assertEqual((self.box.created(), self.box.msgs()), ("0", ""))
 
@@ -136,7 +136,7 @@ class SetCases(unittest.TestCase):
         result = self.set(path, "implement", "--max-round", "2")
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual(len(self.to_impl()), 1, self.box.msgs())
-        self.assertEqual(self.actions(path, "02-review.yaml"), ["user:round-limit", "implementer:messaged:impl-1"])
+        self.assertEqual(self.actions(path, "02-review.yaml"), ["user:round-limit", "implement:messaged:impl-1"])
         again = self.set(path, "implement", "--max-round", "2")
         self.assertEqual((again.returncode, len(self.to_impl())), (0, 1), again.stdout)
 
@@ -150,7 +150,7 @@ class SetCases(unittest.TestCase):
         self.assertEqual(self.actions(path, "03-implement.yaml"), ["user:round-limit"], self.log(path))
         result = self.set(path, "review", "--max-round", "2")
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(self.actions(path, "03-implement.yaml"), ["user:round-limit", "reviewer:messaged:sess-1"])
+        self.assertEqual(self.actions(path, "03-implement.yaml"), ["user:round-limit", "review:messaged:sess-1"])
 
     def test_resume_still_reached(self):
         """a new limit the round still reaches routes nothing and says so"""
@@ -181,7 +181,7 @@ class SetCases(unittest.TestCase):
                 self.assertEqual((self.value(path, "stage_implement.max_round"),
                                   self.value(review, "stage_implement.max_round")), ("2", "2"))
                 self.assertEqual(len(self.to_impl()), 1, self.box.msgs())
-                self.assertEqual(self.actions(review, "02-review.yaml"), ["user:round-limit", "implementer:messaged:impl-1"])
+                self.assertEqual(self.actions(review, "02-review.yaml"), ["user:round-limit", "implement:messaged:impl-1"])
 
     def test_rerun_completes(self):
         """running the command again completes the hand-off from each point before routing"""
@@ -288,7 +288,7 @@ class ReplaceImplementerCases(unittest.TestCase):
         result = self.set("implement", self.OVERRIDE, "--replace")
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual((self.box.deleted(), self.box.created()), ("sess-1", "2"), result.stdout)
-        self.assertEqual((self.value("implement_template.harness"), self.value("implementer.session")), ("codex", "sess-2"))
+        self.assertEqual((self.value("template_implement.harness"), self.value("session_implement.session")), ("codex", "sess-2"))
         self.assertIn("第 1 輪", self.opened(2))
 
     def test_repair_waiting(self):
@@ -300,7 +300,7 @@ class ReplaceImplementerCases(unittest.TestCase):
         self.assertEqual((self.box.deleted(), self.box.created()), ("sess-1", "3"), result.stdout)
         self.assertIn("第 2 輪", self.opened(3))
         self.assertIn("r.md", self.opened(3))
-        self.assertIn("02-review.yaml action=implementer:opened:sess-3", read(self.work / HANDOFF / "routing.log"))
+        self.assertIn("02-review.yaml action=implement:opened:sess-3", read(self.work / HANDOFF / "routing.log"))
 
     def test_reviewer_working(self):
         """with an implement record newest nothing opens until the review hands the work back"""
@@ -308,7 +308,7 @@ class ReplaceImplementerCases(unittest.TestCase):
         result = self.set("implement", self.OVERRIDE, "--replace")
         self.assertEqual((result.returncode, self.box.created()), (0, "2"), result.stdout)
         self.changes()
-        self.assertEqual((self.box.created(), self.value("implementer.session")), ("3", "sess-3"))
+        self.assertEqual((self.box.created(), self.value("session_implement.session")), ("3", "sess-3"))
         self.assertIn("第 2 輪", self.opened(3))
 
     def test_one_round_before_limit(self):
@@ -328,9 +328,9 @@ class ReplaceImplementerCases(unittest.TestCase):
         result = self.set("implement", self.OVERRIDE, "--replace")
         self.assertEqual((result.returncode, self.box.created()), (0, "2"), result.stdout)
         self.assertIn("handoff-set add-export implement --max-round", result.stdout)
-        self.assertEqual(self.value("implement_template.harness"), "codex")
+        self.assertEqual(self.value("template_implement.harness"), "codex")
         raised = self.set("implement", "--max-round", "2")
-        self.assertEqual((raised.returncode, self.box.created(), self.value("implementer.session")), (0, "3", "sess-3"),
+        self.assertEqual((raised.returncode, self.box.created(), self.value("session_implement.session")), (0, "3", "sess-3"),
                          raised.stdout)
 
     def test_uncommitted_progress(self):
@@ -340,7 +340,7 @@ class ReplaceImplementerCases(unittest.TestCase):
         self.changes()
         (self.work / "work.txt").write_text("half done\n", encoding="utf-8")
         result = self.set("implement", self.OVERRIDE, "--replace")
-        self.assertEqual((result.returncode, self.box.created(), self.value("implementer.session")), (0, "3", "sess-3"),
+        self.assertEqual((result.returncode, self.box.created(), self.value("session_implement.session")), (0, "3", "sess-3"),
                          result.stdout)
         self.assertIn("第 2 輪", self.opened(3))
         self.assertEqual(read(self.work / "work.txt"), "half done\n")
@@ -379,12 +379,12 @@ class ReplaceImplementerCases(unittest.TestCase):
         result = self.herdr_set("implement", self.OVERRIDE, "--replace")
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("without --replace", result.stdout)
-        pane = self.value("implementer.session")
-        self.assertEqual(self.value("implementer.pending_prompt"), "true", result.stdout)
+        pane = self.value("session_implement.session")
+        self.assertEqual(self.value("session_implement.pending_prompt"), "true", result.stdout)
         (self.box.hs() / "not-ready").unlink()
         again = self.herdr_set("implement", self.OVERRIDE)
         self.assertEqual(again.returncode, 0, again.stdout)
-        self.assertEqual((self.value("implementer.session"), self.value("implementer.pending_prompt")), (pane, ""))
+        self.assertEqual((self.value("session_implement.session"), self.value("session_implement.pending_prompt")), (pane, ""))
         self.assertTrue([l for l in self.box.herdr_prompts().splitlines() if l.startswith(pane + "\t") and "第 1 輪" in l],
                         self.box.herdr_prompts())
 
@@ -400,12 +400,12 @@ class ReplaceImplementerCases(unittest.TestCase):
         (self.box.hs() / "not-ready").touch()
         result = self.herdr_set("implement", self.OVERRIDE, "--replace")
         self.assertNotEqual(result.returncode, 0, result.stdout)
-        pane = self.value("implementer.session")
-        self.assertEqual(self.value("implementer.pending_prompt"), "true", result.stdout)
+        pane = self.value("session_implement.session")
+        self.assertEqual(self.value("session_implement.pending_prompt"), "true", result.stdout)
         (self.box.hs() / "not-ready").unlink()
         again = self.herdr_set("implement", self.OVERRIDE)
         self.assertEqual(again.returncode, 0, again.stdout)
-        self.assertEqual((self.value("implementer.session"), self.value("implementer.pending_prompt")), (pane, ""))
+        self.assertEqual((self.value("session_implement.session"), self.value("session_implement.pending_prompt")), (pane, ""))
         self.assertTrue([l for l in self.box.herdr_prompts().splitlines() if l.startswith(pane + "\t") and "第 2 輪" in l],
                         self.box.herdr_prompts())
 
@@ -429,13 +429,13 @@ class ReplaceImplementerCases(unittest.TestCase):
         self.begin(herdr=True)
         (self.box.hs() / "not-ready").touch()
         self.herdr_set("implement", self.OVERRIDE, "--replace")
-        pane = self.value("implementer.session")
+        pane = self.value("session_implement.session")
         (self.box.hs() / "not-ready").unlink()
         result = self.herdr_set("implement", "codex:gpt-6.1-sol:medium", "--replace")
         self.assertEqual(result.returncode, 0, result.stdout)
-        new = self.value("implementer.session")
+        new = self.value("session_implement.session")
         self.assertNotEqual(new, pane, result.stdout)
-        self.assertEqual(self.value("implement_template.model"), "gpt-6.1-sol")
+        self.assertEqual(self.value("template_implement.model"), "gpt-6.1-sol")
         self.assertIn("gpt-6.1-sol", read(self.box.hs() / f"argv-{new}"))
 
     def test_herdr_dialog_rerun_other_settings(self):
@@ -459,21 +459,21 @@ class ReplaceImplementerCases(unittest.TestCase):
         (self.box.hs() / "not-ready").touch()
         self.herdr_set("implement", self.OVERRIDE, "--replace")
         (self.box.hs() / "not-ready").unlink()
-        pane = self.value("implementer.session")
-        self.box.lset(self.loop, "implementer.native_session", "native-mine")
+        pane = self.value("session_implement.session")
+        self.box.lset(self.loop, "session_implement.native_session", "native-mine")
         (self.box.hs() / f"native-{pane}").write_text("native-other")
         before = read(self.loop)
         result = self.herdr_set("implement", "codex:gpt-6.1-sol:medium", "--replace")
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("was not closed", result.stdout)
-        self.assertEqual((read(self.loop), self.value("implementer.pending_prompt")), (before, "true"))
+        self.assertEqual((read(self.loop), self.value("session_implement.pending_prompt")), (before, "true"))
 
     def test_worktree_new_refused(self):
         """--worktree new is refused for the implement stage and nothing changes"""
         before = read(self.loop)
         result = self.set("implement", self.OVERRIDE, "--worktree", "new", "--replace")
         self.assertNotEqual(result.returncode, 0, result.stdout)
-        self.assertIn("implement stage keeps the loop's worktree", result.stdout)
+        self.assertIn("start stage implement keeps the loop's start worktree", result.stdout)
         self.assertEqual((read(self.loop), self.box.deleted()), (before, ""))
 
     def test_failed_check(self):
@@ -527,7 +527,7 @@ class HappReplaceCases(unittest.TestCase):
         result = self.set("review")
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual((self.tabs(), self.removed(), self.box.happ_do("space.close")), (["tb1"], ["t2"], ""))
-        self.assertEqual((self.value("review_template.model"), self.value("reviewer.session")), ("gpt-6.2-sol", ""))
+        self.assertEqual((self.value("template_review.model"), self.value("session_review.session")), ("gpt-6.2-sol", ""))
 
     def test_implementer_replaced(self):
         """with a changes-required review waiting, the implementer's tab is closed and a new tab opens with the repair task"""
@@ -536,7 +536,7 @@ class HappReplaceCases(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual((self.tabs(), self.removed()), (["tb2", "tb3"], ["t1"]), result.stdout)
         opened = self.box.happ_do("tab.new").splitlines()[-1]
-        self.assertEqual((self.box.happ_opt(opened, "space"), self.value("implementer.session")), ("sp1", "t3"))
+        self.assertEqual((self.box.happ_opt(opened, "space"), self.value("session_implement.session")), ("sp1", "t3"))
         self.assertIn("第 2 輪", self.box.happ_opt(opened, "task"))
 
     def test_both_roles_of_one_space(self):
@@ -550,7 +550,7 @@ class HappReplaceCases(unittest.TestCase):
         self.assertEqual(self.box.happ_opt(self.box.happ_do("tab.new"), "space"), "sp1", result.stdout)
         opened = self.box.happ_do("space.new").splitlines()[-1]
         self.assertIn("第 2 輪", self.box.happ_opt(opened, "task"))
-        self.assertEqual((self.value("implementer.happ_space"), self.box.happ_do("space.close")), ("sp2", ""))
+        self.assertEqual((self.value("session_implement.happ_space"), self.box.happ_do("space.close")), ("sp2", ""))
 
     def test_foreign_terminal_in_tab(self):
         """a tab that also holds a terminal the loop did not open is not closed, and the message names it"""
@@ -604,12 +604,12 @@ class HappReplaceCases(unittest.TestCase):
         (self.box.hc() / "rm-fail").unlink()
         again = self.set("review")
         self.assertEqual(again.returncode, 0, again.stdout)
-        self.assertEqual((self.removed(), self.value("reviewer.session")), (["t2"], ""))
+        self.assertEqual((self.removed(), self.value("session_review.session")), (["t2"], ""))
 
     def test_reused_reviewer(self):
         """a reviewer session the loop did not open (no tab recorded) is not closed"""
-        self.box.lset(self.loop, "reviewer.happ_tab", "")
-        self.box.lset(self.loop, "reviewer.happ_space", "")
+        self.box.lset(self.loop, "session_review.happ_tab", "")
+        self.box.lset(self.loop, "session_review.happ_space", "")
         self.refused("review", "did not open")
 
 

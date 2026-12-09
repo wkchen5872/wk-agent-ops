@@ -3,23 +3,27 @@
 # ignored by Git, so edit it freely for this repository. handoff-start refuses to start a loop without it.
 #
 # handoff-start <branch> --workflow <name> picks a workflow; without --workflow, default is used.
-# default must not name a design review workflow (implement role starter); start one with --workflow.
+# default must not name a design review workflow (start stage role starter); start one with --workflow.
 # task_default names the workflow of task loops (handoff-start --name <loop-name> --prompt <text>) started without
-# --workflow. Its review must lead to end, with no worktree: new and an implement role other than starter.
+# --workflow: no stage may set worktree: new and the start stage's role may not be starter. A task loop runs every
+# stage of its workflow.
 # A loop keeps the stage settings and prompts it started with; edits apply to loops started afterwards.
 #
-# Each workflow sets start (implement), end and host (optional), the stages implement and review, and optionally finish
-# (without finish, review.next must be end, and handoff-finish refuses the loop):
-#   implement  role, name, next: review, max_round (required), blocked, prompt (required)
-#   review     role, name, worktree, failure: implement, next: finish|end, max_round (optional), blocked,
-#              prompt (required)
-#   finish     role, name, worktree, next: end, blocked, prompt (required)
+# Each workflow sets start (its first stage), end and host (optional), and two or more stages. A stage name is
+# lowercase letters, digits and hyphens, and not end, starter, user, start or host; implement, review and finish are
+# ordinary names. Every stage accepts the same keys:
+#   role, prompt, next (required); failure, max_round, worktree, name, blocked (optional)
+# What a stage does follows only from its keys:
 # role      the roles.yaml section that opens the stage (any section name; here: engineer, reviewer, closer,
 #           design_review, task_engineer, task_reviewer)
-#           role: starter on the implement stage makes a design review loop: the agent session that runs
-#           handoff-start is the author, and the review stage's role reviews the design in the author's checkout.
-#           Such a workflow has no finish stage, no review worktree: new, no name or blocked on implement, and no
-#           max_round on review.
+#           role: starter, allowed only on the start stage, makes a design review loop: the agent session that runs
+#           handoff-start is the author, and the other stages review in the author's checkout. Such a workflow has no
+#           worktree: new, and no name or blocked on its start stage.
+# next      where the work goes when the stage records done: another stage, or end (the loop is complete).
+#           Following next from any stage must reach end without passing a stage twice; only failure sends work back.
+# failure   makes the stage a gate: it may record failure, and the work goes back to this stage. A gate records the
+#           commit handed to it and does not commit (split "judge, then change" into a gate and an ordinary stage).
+#           A stage without failure records only done or blocked. The start stage may not set failure.
 # name      overrides the role's session name for this stage
 # prompt    what the stage does in a round, the same text every round. The message a stage is given is its prompt,
 #           then the instructions of its role in roles.yaml (how to work, which skill to use), then a line the
@@ -28,19 +32,22 @@
 #           change-impl-review skill") so that every tool can follow it.
 #           Placeholders: {change} {round} {head} {report} {record} {handoff_write} {author}
 #           {change}: the change id, or a task loop's name (its task is in .agent-handoff/{change}/task.md).
-#           {round}: the round of the record this stage will write.
+#           {round}: the round of the record this stage will write (the records it wrote so far, plus one).
 #           {head}: the commit handed over. {record}: the absolute path of the record handed over (empty when
-#           the loop starts). {report}: for implement, the review's report; for review, the previous round's
-#           report (empty in round 1).
-# worktree  shared (default: the implementer's worktree) or new (a worktree of its own)
-# max_round the last round the stage may run (1 to 40); past it the hook notifies you instead of handing over
+#           the loop starts). {report}: the newest report a gate recorded (empty before there is one).
+# worktree  shared (default: the loop's start worktree) or new (<start worktree>-<stage>, a worktree of its own);
+#           not on the start stage. The branch follows the work: before a stage gets its round, the branch is
+#           checked out in its worktree; when a worktree is not clean, the hook stops and notifies you.
+# max_round how many records the stage may write (1 to 40); a stage another stage's failure names must set it. When
+#           the stage has written that many, the hook notifies you instead of handing it the work.
 # blocked   starter or user (default user): when this stage's record makes the loop wait for you, starter also
 #           sends one report to the agent session that ran handoff-start (none from a plain terminal)
 # end       starter or user (default user): the same report when the loop completes
 # host      xirp, herdr or herdr-app, beside start and end (not on a stage): every stage of the workflow opens there,
 #           over each role's own host; handoff-start --host overrides it. Without it a role opens on its own host,
 #           else on the host of the session running handoff-start (see roles.example.yaml).
-# A review with next: end completes the loop; run handoff-finish to finish it by hand (when there is a finish stage).
+# The loop is complete when a stage whose next is end records done. handoff-finish <change> opens the closer role
+# alone, outside the loop, in the worktree that has the branch.
 
 default: coding-review-flow
 task_default: task-review-flow
@@ -60,11 +67,6 @@ coding-review-flow:
     blocked: starter
     next: end
     prompt: "審查 {change} 第 {round} 輪的實作，受審版本為 commit {head}。上一張交件單在 {record}；若有上一輪報告，在 {report}。"
-  finish:
-    role: closer
-    blocked: starter
-    next: end
-    prompt: "收尾 {change}：審查已通過，上一張交件單在 {record}，先讀它的 note。"
 
 coding-auto-flow:
   start: implement
@@ -117,3 +119,21 @@ task-review-flow:
     blocked: starter
     next: end
     prompt: "任務迴圈 {change} 第 {round} 輪的審查，受審版本為 commit {head}。任務寫在 .agent-handoff/{change}/task.md。上一張交件單在 {record}；若有上一輪報告，在 {report}。"
+
+# A workflow with other stage names, for example a deployment followed by a check of its log. Uncomment it, define
+# the deployer and logger roles in roles.yaml, and start it with: handoff-start <branch> --workflow auto-deployment
+# auto-deployment:
+#   start: deployment
+#   end: starter
+#   deployment:
+#     role: deployer
+#     next: log
+#     max_round: 3
+#     blocked: starter
+#     prompt: "部署 {change}，這是第 {round} 輪。若有上一張交件單，在 {record}；若有檢查報告，在 {report}。"
+#   log:
+#     role: logger
+#     failure: deployment
+#     blocked: starter
+#     next: end
+#     prompt: "檢查 {change} 第 {round} 輪部署的 log，部署版本為 commit {head}。上一張交件單在 {record}。"

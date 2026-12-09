@@ -15,7 +15,7 @@ LOOP = Path(".agent-handoff/add-export/loop.yaml")
 XIRP = {"CHIRP_SESSION_ID": "chirp-s"}
 HAPP = {"HC_TERMINAL_ID": "tS"}
 HERDR = {"HERDR_ENV": "1", "HERDR_PANE_ID": "pS"}
-TEMPLATES = ("implement_template", "review_template", "finish_template")
+TEMPLATES = ("template_implement", "template_review")
 
 
 class HostOrderCases(unittest.TestCase):
@@ -84,7 +84,7 @@ class HostOrderCases(unittest.TestCase):
             with self.subTest(host):
                 path = self.project(name)
                 self.started(self.start(path, env=env))
-                self.assertEqual(self.hosts(path), [host] * 3)
+                self.assertEqual(self.hosts(path), [host] * 2)
                 self.assertEqual(self.box.created(), "1" if host == "xirp" else "0")
 
     def test_plain_terminal_stops(self):
@@ -112,7 +112,7 @@ class HostOrderCases(unittest.TestCase):
         """--host sets every role, over the role's host; the starter stays the session running the command"""
         path = self.project("opt-role", reviewer="xirp")
         self.started(self.start(path, "--host", "herdr-app", env=XIRP))
-        self.assertEqual(self.hosts(path), ["herdr-app"] * 3)
+        self.assertEqual(self.hosts(path), ["herdr-app"] * 2)
         kv = self.loop(path)
         self.assertEqual((kv.get("host"), kv.value("starter_template.host"), kv.value("starter.session")),
                          (None, "xirp", "chirp-s"))
@@ -127,7 +127,7 @@ class HostOrderCases(unittest.TestCase):
         """outside any host session --host xirp starts the loop on Xirp"""
         path = self.project("opt-plain")
         self.started(self.start(path, "--host", "xirp"))
-        self.assertEqual(self.hosts(path), ["xirp"] * 3)
+        self.assertEqual(self.hosts(path), ["xirp"] * 2)
         self.assertIsNone(self.loop(path).get("host"))
 
     def test_host_option_task_loop(self):
@@ -149,7 +149,7 @@ class HostOrderCases(unittest.TestCase):
         result = self.box.dstart(path, "--host", "xirp", stderr=subprocess.STDOUT)
         self.assertEqual(result.returncode, 0, result.stdout)
         kv = kvfile.load(str(path / LOOP))
-        self.assertEqual((kv.value("review_template.host"), kv.get("host"), kv.value("starter_template.host")),
+        self.assertEqual((kv.value("template_review.host"), kv.get("host"), kv.value("starter_template.host")),
                          ("xirp", None, "herdr-app"))
 
     # 2.2 the workflow's host
@@ -159,7 +159,7 @@ class HostOrderCases(unittest.TestCase):
         path = self.project("wf-role", reviewer="xirp")
         self.workflow_host(path, "herdr")
         self.started(self.start(path, env=XIRP))
-        self.assertEqual(self.hosts(path), ["herdr"] * 3)
+        self.assertEqual(self.hosts(path), ["herdr"] * 2)
         self.assertIsNone(self.loop(path).get("host"))
 
     def test_option_over_workflow(self):
@@ -167,7 +167,7 @@ class HostOrderCases(unittest.TestCase):
         path = self.project("wf-opt", reviewer="xirp")
         self.workflow_host(path, "herdr")
         self.started(self.start(path, "--host", "herdr-app", env=XIRP))
-        self.assertEqual(self.hosts(path), ["herdr-app"] * 3)
+        self.assertEqual(self.hosts(path), ["herdr-app"] * 2)
 
     def test_stage_host_refused(self):
         """a host on a stage is refused naming the stage and the key"""
@@ -193,7 +193,7 @@ class HostOrderCases(unittest.TestCase):
         (self.box.hs() / "not-ready").touch()
         first = self.start(path, "--host", "herdr")
         self.assertNotEqual(first.returncode, 0, first.stdout)
-        self.assertEqual(self.loop(path).value("implementer.pending_prompt"), "true", first.stdout)
+        self.assertEqual(self.loop(path).value("session_implement.pending_prompt"), "true", first.stdout)
         (self.box.hs() / "not-ready").unlink()
         result = self.start(path)
         self.started(result)
@@ -213,7 +213,7 @@ class HostOrderCases(unittest.TestCase):
         self.assertEqual(len(grep(self.box.herdr_calls(), "worktree open")), 1, result.stdout)
         self.assertTrue(grep(self.box.herdr_prompts(), "openspec-apply-change"), result.stdout)
         self.assertEqual(self.box.created(), "0", result.stdout)
-        self.assertEqual(self.loop(path).value("implement_template.host"), "herdr")
+        self.assertEqual(self.loop(path).value("template_implement.host"), "herdr")
 
     def test_dialog_rerun_task_loop(self):
         """the same for a task loop (codex-handoff-host-from-session-r02/F-01)"""
@@ -234,7 +234,7 @@ class HostOrderCases(unittest.TestCase):
         for role in ("engineer", "reviewer", "closer"):
             self.role_host(path, role, "xirp")
         self.started(self.start(path))
-        self.assertEqual(self.hosts(path), ["xirp"] * 3)
+        self.assertEqual(self.hosts(path), ["xirp"] * 2)
         doctor = self.doctor(path)
         self.assertNotEqual(doctor.returncode, 0, doctor.stdout)
         self.assertTrue(grep(doctor.stdout, "^fail host .*design_review"), doctor.stdout)
@@ -250,7 +250,7 @@ class HostOrderCases(unittest.TestCase):
         self.started(self.start(path, env=XIRP))
         result = self.set_review(path, HAPP)
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(self.loop(path).value("review_template.host"), "xirp")
+        self.assertEqual(self.loop(path).value("template_review.host"), "xirp")
 
     def test_set_keeps_forced_host(self):
         """in a loop started with --host the replaced role keeps its stage's host, run from a session on another host
@@ -260,7 +260,7 @@ class HostOrderCases(unittest.TestCase):
         result = self.set_review(path, XIRP)
         self.assertEqual(result.returncode, 0, result.stdout)
         kv = self.loop(path)
-        self.assertEqual((kv.value("review_template.host"), kv.get("host")), ("herdr-app", None))
+        self.assertEqual((kv.value("template_review.host"), kv.get("host")), ("herdr-app", None))
 
     # 3.2 handoff-doctor
 

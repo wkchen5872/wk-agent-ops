@@ -22,6 +22,40 @@ CODEX_STOP = {"hook_event_name": "Stop", "session_id": "a1b2c3d4-e5f6-7890-abcd-
               "cwd": "/tmp/codex-project", "model": "gpt-6.1-terra"}
 
 
+class RetiredHandoffWarningTest(unittest.TestCase):
+    """Install, update and fix-hooks warn about retired handoff switches and user templates, changing neither
+    (generalize-handoff-stages D8)."""
+
+    def warnings(self, config, templates):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "templates").mkdir()
+            if config is not None:
+                (root / "config").write_text(config)
+            for name in templates:
+                (root / "templates" / name).write_text("mine\n")
+            out = subprocess.run([sys.executable, "-I", "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
+                                  "from notify_runtime import deploy; from pathlib import Path; "
+                                  "deploy.warn_retired_handoff(Path(sys.argv[2]))", str(ROOT), str(root)],
+                                 capture_output=True, text=True, check=True).stdout
+            kept = ((root / "config").read_text() if config is not None else None,
+                    [(root / "templates" / n).read_text() for n in templates])
+        self.assertEqual(kept, (config, ["mine\n"] * len(templates)))
+        return out
+
+    def test_old_switch_and_template(self):
+        out = self.warnings("NOTIFY_HANDOFF_REVIEW=false\nNOTIFY_COMPLETION=true\n", ["handoff-implement.md"])
+        self.assertIn("NOTIFY_HANDOFF_REVIEW", out)
+        self.assertIn("NOTIFY_HANDOFF_FAILURE", out)
+        self.assertIn("handoff-implement.md", out)
+        self.assertIn("handoff-next.md", out)
+        self.assertEqual(out.count("⚠"), 2)
+
+    def test_nothing_retired(self):
+        self.assertEqual(self.warnings("NOTIFY_HANDOFF_NEXT=false\n", ["handoff-next.md"]), "")
+        self.assertEqual(self.warnings(None, []), "")
+
+
 class DeployFixture(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()

@@ -99,10 +99,10 @@ class StartTask(Base):
         kv = self.loop(self.main)
         expected = {"change": NAME, "phase": "task", "base": self.head, "workflow": "task-review-flow",
                     "stage_implement.next": "review", "stage_review.next": "end",
-                    "implementer.worktree": str(self.main), "implementer.session": "sess-1"}
+                    "session_implement.worktree": str(self.main), "session_implement.session": "sess-1"}
         self.assertEqual({k: kv.value(k) for k in expected}, expected)
-        self.assertEqual((kv.section("stage_finish"), kv.section("finish"), kv.section("finish_template")), ({}, {}, {}))
-        self.assertTrue(kv.value("review_template.harness"))
+        self.assertEqual((kv.section("stage_finish"), kv.section("finish"), kv.section("template_finish")), ({}, {}, {}))
+        self.assertTrue(kv.value("template_review.harness"))
 
     def test_task_file(self):
         """task.md holds the text exactly as given"""
@@ -124,13 +124,12 @@ class StartTask(Base):
         self.reject(self.task(path), path, "task_default", "--workflow")
 
     def test_task_default_refused_by_doctor(self):
-        """a task_default naming a workflow that finishes is refused by handoff-start and handoff-doctor alike"""
+        """a task_default naming a workflow with a stage of its own worktree is refused by handoff-start and
+        handoff-doctor alike"""
         path = self.project("task-default-auto")
-        text = read(SKILL / "workflows.example.yaml")
-        (path / ".agent-handoff/workflows.yaml").write_text(
-            text.replace("task_default: task-review-flow", "task_default: coding-auto-flow"), encoding="utf-8")
+        self.box.stage_set(path, "review", "worktree", "new", tasks=True)
         out = self.task(path)
-        self.reject(out, path, "task_default", "end")
+        self.reject(out, path, "task_default", "worktree: new")
         doctor = self.box.doctor_in(path, stderr=subprocess.STDOUT)
         self.assertNotEqual(doctor.returncode, 0, doctor.stdout)
         line = [l for l in doctor.stdout.splitlines() if l.startswith("fail ")]
@@ -152,7 +151,6 @@ class StartTask(Base):
             "branch": (("add-export", "--name", NAME, "--prompt", "tidy"), ("--name",)),
             "worktree": (("--name", NAME, "--prompt", "tidy", "--worktree", "new"), ("--name", "--worktree")),
             "role": (("--role", "reviewer", "--name", NAME, "--prompt", "review"), ("--role", "--name")),
-            "auto": (("--name", NAME, "--prompt", "tidy", "--workflow", "coding-auto-flow"), ("finish",)),
             "design": (("--name", NAME, "--prompt", "tidy", "--workflow", "design-review-flow"), ("starter",)),
         }
         for key, (args, phrases) in cases.items():
@@ -180,9 +178,6 @@ class StartTask(Base):
         self.assertNotIn("closer:", read(roles))
         out = self.task(path)
         self.assertEqual(out.returncode, 0, out.stdout)
-        out = self.tstart(path, "add-export")
-        self.assertNotEqual(out.returncode, 0, out.stdout)
-        self.assertIn("closer", out.stdout)
 
     def test_review_worktree_new_refused(self):
         """a workflow whose review sets worktree: new is refused"""
@@ -206,10 +201,10 @@ class StartTask(Base):
 
     def test_reviewer_session_adopted(self):
         path = self.project("task-reuse")
-        out = self.task(path, "--reviewer-session", "rev-9")
+        out = self.task(path, "--session", "review=rev-9")
         self.assertEqual(out.returncode, 0, out.stdout)
         kv = self.loop(path)
-        self.assertEqual((kv.value("reviewer.session"), kv.value("reviewer.adopted")), ("rev-9", "true"))
+        self.assertEqual((kv.value("session_review.session"), kv.value("session_review.adopted")), ("rev-9", "true"))
 
     def test_stage_prompt_as_written(self):
         path = self.project("task-stage-prompt")
@@ -294,10 +289,12 @@ class Rounds(Base):
         self.assertIn("handoff-cleanup fix-readme", sends[0])
 
     def test_finish_refused(self):
-        for out in (self.box.finish_in(self.main, NAME, stderr=subprocess.STDOUT),
-                    self.box.role_in(self.main, NAME, "finish", "codex:gpt-x:low", stderr=subprocess.STDOUT)):
-            self.assertNotEqual(out.returncode, 0, out.stdout)
-            self.assertIn("no finish stage", out.stdout)
+        out = self.box.finish_in(self.main, NAME, stderr=subprocess.STDOUT)
+        self.assertNotEqual(out.returncode, 0, out.stdout)
+        self.assertIn("no OpenSpec change to finish", out.stdout)
+        out = self.box.role_in(self.main, NAME, "finish", "codex:gpt-x:low", stderr=subprocess.STDOUT)
+        self.assertNotEqual(out.returncode, 0, out.stdout)
+        self.assertIn("'finish' is not a stage of the loop", out.stdout)
 
     def test_max_round(self):
         out = self.box.role_in(self.main, NAME, "implement", "--max-round", "6", stderr=subprocess.STDOUT)
@@ -331,7 +328,7 @@ class SetReviewer(Base):
         self.box.commit_in(p, "one")
         self.hw(p, *IMPLEMENT)
         self.box.route_in(p)
-        self.assertEqual(self.loop(p).value("reviewer.session"), "sess-2")
+        self.assertEqual(self.loop(p).value("session_review.session"), "sess-2")
         self.assert_refused(p, "codex:gpt-6.2-sol:high", "--worktree", "new", "--replace")
 
     def test_replace_in_the_checkout(self):
@@ -342,7 +339,7 @@ class SetReviewer(Base):
         out = self.box.role_in(p, NAME, "review", "codex:gpt-6.2-sol:high", "--replace", stderr=subprocess.STDOUT)
         self.assertEqual(out.returncode, 0, out.stdout)
         kv = self.loop(p)
-        self.assertEqual((kv.value("reviewer.session"), kv.value("reviewer.worktree")), ("sess-3", str(p)), out.stdout)
+        self.assertEqual((kv.value("session_review.session"), kv.value("session_review.worktree")), ("sess-3", str(p)), out.stdout)
         self.assertEqual(self.goal(3)["placement"]["path"], str(p))
 
 
@@ -420,7 +417,7 @@ class Cleanup(Base):
 
     def test_reused_reviewer_kept(self):
         p = self.project("task-clean-reuse")
-        out = self.task(p, "--reviewer-session", "rev-9")
+        out = self.task(p, "--session", "review=rev-9")
         self.assertEqual(out.returncode, 0, out.stdout)
         self.box.commit_in(p, "work")
         self.hw(p, *IMPLEMENT)
@@ -433,13 +430,13 @@ class Cleanup(Base):
     def test_replaced_reused_reviewer_closed(self):
         """a reviewer that replaced the reused one is the loop's own (codex-handoff-task-loop-impl-r01/F-02)"""
         p = self.project("task-clean-reuse-replaced")
-        self.assertEqual(self.task(p, "--reviewer-session", "rev-9").returncode, 0)
+        self.assertEqual(self.task(p, "--session", "review=rev-9").returncode, 0)
         self.box.commit_in(p, "work")
         self.hw(p, *IMPLEMENT)
         self.box.route_in(p)
         out = self.box.role_in(p, NAME, "review", "codex:gpt-6.2-sol:high", "--replace", stderr=subprocess.STDOUT)
         self.assertEqual(out.returncode, 0, out.stdout)
-        self.assertEqual(self.loop(p).value("reviewer.session"), "sess-2", out.stdout)
+        self.assertEqual(self.loop(p).value("session_review.session"), "sess-2", out.stdout)
         self.report(p, 1, "done")
         out = self.clean(p, "--yes")
         self.assertEqual(out.returncode, 0, out.stdout)
@@ -511,7 +508,7 @@ class DialogResume(Base):
         (self.box.hs() / "not-ready").touch()
         out = self.task(p)
         self.assertNotEqual(out.returncode, 0, out.stdout)
-        self.assertEqual(self.loop(p).value("implementer.pending_prompt"), "true", out.stdout)
+        self.assertEqual(self.loop(p).value("session_implement.pending_prompt"), "true", out.stdout)
         self.assertIn("handoff-start --name fix-readme", out.stdout)
         (self.box.hs() / "not-ready").unlink()
         # Another checkout of the repository does not resume it (codex-handoff-task-loop-impl-r02/F-03).
@@ -521,7 +518,7 @@ class DialogResume(Base):
         out = self.task(other)
         self.assertNotEqual(out.returncode, 0, out.stdout)
         self.assertIn(str(p / D), out.stdout)
-        self.assertEqual(self.loop(p).value("implementer.pending_prompt"), "true", out.stdout)
+        self.assertEqual(self.loop(p).value("session_implement.pending_prompt"), "true", out.stdout)
         self.assertEqual(self.box.herdr_prompts(), prompts)
         self.assertFalse((other / D).exists())
         out = self.task(p)

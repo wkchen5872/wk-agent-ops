@@ -13,7 +13,7 @@ from agent_runtime import git
 
 from .. import HandoffError, change_from_arg, harness, is_id, kvfile, os_error_text, route, worktree
 from ..hosts import HOSTS, herdr, herdr_app
-from ..model import Loop, Record, Role, RoleTemplate
+from ..model import Loop, Record, RoleTemplate, session_sec, stage_names, template_sec
 
 HELP = """Clean up a finished handoff loop: archive its records, delete its sessions (Xirp) or close what it
 opened (herdr, the Herdr app), then remove its worktrees.
@@ -21,13 +21,13 @@ Usage: handoff-cleanup <branch> [--abandon] [--yes]
   <branch>    feature/<change-id>, the change id alone, or a task loop's name; no other branch prefix
   --yes       act; without it the command only lists what it would remove
   --abandon   clean up a loop that will not finish (no completing record needed)
-Requirements: the loop is complete (unless --abandon): its newest record is finish/done, or a passing review
-whose workflow ends there while no finish session was opened (handoff-finish); and every loop worktree is clean.
-A design loop (--workflow design-review-flow) is finished at review/done (a passing review); it keeps the author's session and checkout
-and a reviewer given with --reviewer-session, and is archived to a new archive/<change-id>/design-NN/.
-A task loop (handoff-start --name) takes its loop name; it is finished at a passing review, keeps its checkout, the
-checkout's branch and a reviewer given with --reviewer-session, and is archived with its task.md to a new
-archive/<loop-name>/task-NN/.
+Requirements: the loop is complete (unless --abandon): its newest record is done and the next of that record's
+stage is end; and every loop worktree is clean. A session opened outside the loop (handoff-finish, handoff-start
+--role) does not count and is not closed.
+A design loop (--workflow design-review-flow) keeps the author's session and checkout and a session given with
+--session, and is archived to a new archive/<change-id>/design-NN/.
+A task loop (handoff-start --name) takes its loop name; it keeps its checkout, the checkout's branch and a session
+given with --session, and is archived with its task.md to a new archive/<loop-name>/task-NN/.
 Records and the reports they reference move to <main worktree>/.agent-handoff/archive/<change-id>/ (a report
 outside the loop directory under <worktree>/worktree/<its path>), and so do
 the work-items/WI-* directories of every worktree that is removed.
@@ -131,22 +131,15 @@ def _options(args: List[str]) -> Optional[Tuple[str, bool, bool]]:
 
 
 def _require_finished(d: str, rec: Optional[str], phase: str) -> None:
-    """Raise HandoffError unless the loop's newest record completes it."""
-    design = phase == "design"
+    """Raise HandoffError unless the loop's newest record completes it: done, with its stage's next end (design D11)."""
     if rec is None:
         raise HandoffError("the loop has no records yet (use --abandon to drop it)")
     loop, record = Loop.from_kv(worktree.load_loop(d)), Record.from_kv(kvfile.load(rec))
-    if design and (record.role, record.status) != ("review", "done"):
-        raise HandoffError("the design review has not passed: the newest record is %s (status %s); "
-                           "use --abandon to drop the loop" % (os.path.basename(rec), record.status or "unreadable"))
-    finish = loop.roles[Role.FINISH].session
-    if not design and not route.complete(record, loop) and finish and record.role != "finish":
-        raise HandoffError("the finish session %s is open and has not written a record yet (the newest record is "
-                           "%s); wait for its record, or use --abandon to stop it" % (finish, os.path.basename(rec)))
-    if not design and not route.complete(record, loop):
-        raise HandoffError("the loop is not finished: the newest record is %s (status %s); %s, or use --abandon to "
-                           "drop it" % (os.path.basename(rec), record.status or "unreadable",
-                                        "its review has not passed" if phase == "task" else "run handoff-finish first"))
+    if not route.complete(record, loop):
+        what = "the design review has not passed" if phase == "design" else "the loop is not complete"
+        raise HandoffError("%s: the newest record is %s (status %s), and only a done record of a stage whose next is end "
+                           "completes it; use --abandon to drop the loop"
+                           % (what, os.path.basename(rec), record.status or "unreadable"))
 
 
 def _plan(dirs: List[str], main_wt: str, in_place: bool) -> _Plan:
@@ -160,13 +153,12 @@ def _plan(dirs: List[str], main_wt: str, in_place: bool) -> _Plan:
         if wt not in p.wts:
             p.wts.append(wt)
         loop = worktree.load_loop(x)
-        for role in Role:
-            k = role.loop_key
-            s = loop.value(k + ".session")
+        for k in stage_names(loop):
+            s = loop.value(session_sec(k) + ".session")
             # A session the loop did not open (a design loop's author or reused reviewer) is never closed.
-            if not s or loop.value(k + ".adopted") == "true":
+            if not s or loop.value(session_sec(k) + ".adopted") == "true":
                 continue
-            host = RoleTemplate.from_kv(loop, role.template_section).host
+            host = RoleTemplate.from_kv(loop, template_sec(k)).host
             if host == "herdr":
                 t = herdr.close_target(x, k)
                 if t is None or t in p.herdr_items:
@@ -181,7 +173,7 @@ def _plan(dirs: List[str], main_wt: str, in_place: bool) -> _Plan:
                 p.happ_roles.append((x, k))
                 targets = [t]
                 # Tabs the role had before it was reopened close with it: by the app's layout, alone or with their whole space.
-                for tab in loop.value(k + ".happ_stale_tabs").split():
+                for tab in loop.value(session_sec(k) + ".happ_stale_tabs").split():
                     if ls is None:
                         targets.append("tab " + tab)
                     else:
@@ -325,7 +317,7 @@ def _close(p: _Plan, change: str) -> None:
         if not HOSTS["herdr-app"].close(x, k, ""):
             failed = True
             break
-        print("Closed the Herdr app tab or space of the " + k)
+        print("Closed the Herdr app tab or space of the %s stage" % k)
     if failed:
         raise HandoffError("Xirp, herdr or the Herdr app did not confirm closing what the loop opened; no worktree was "
                            "removed. Start the host (or close the sessions yourself), then run handoff-cleanup %s --yes "

@@ -24,8 +24,8 @@ CODEX_CONTROL = ("codex-stop", "codex-permission", "codex-question", "codex-asyn
 CATEGORY_KEYS = {
     "completion": "NOTIFY_COMPLETION", "authorization": "NOTIFY_AUTHORIZATION",
     "user_input": "NOTIFY_USER_INPUT", "failure": "NOTIFY_FAILURE",
-    "handoff_implement": "NOTIFY_HANDOFF_IMPLEMENT", "handoff_review": "NOTIFY_HANDOFF_REVIEW",
-    "handoff_finish": "NOTIFY_HANDOFF_FINISH",
+    "handoff_next": "NOTIFY_HANDOFF_NEXT", "handoff_failure": "NOTIFY_HANDOFF_FAILURE",
+    "handoff_end": "NOTIFY_HANDOFF_END",
 }
 # Environment values that win over the config file when set and non-empty.
 ENV_FIRST = ("NOTIFY_LEVEL", "NOTIFY_AUTHORIZATION_DELAY_SECONDS", "NOTIFY_AUTHORIZATION_REARM_SECONDS")
@@ -404,12 +404,11 @@ class Hook:
         }
         if self.event_type == "handoff":
             agent = self.field("agent")
-            verdict = self.field("verdict")
             values.update({
                 "agent": "Agent Handoff" + (f" ({agent})" if agent else ""),
                 "change": self.field("change"), "round": self.field("round"),
                 "commit": self.field("commit"), "next": self.field("next"), "detail": self.field("detail"),
-                "verdict": {"changes-required": "🔁 審查退回", "pass": "🟢 審查通過"}.get(verdict, verdict),
+                "stage": self.field("stage"), "target": self.field("target"),
             })
         return values
 

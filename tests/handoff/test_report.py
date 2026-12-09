@@ -66,15 +66,15 @@ class ReportTest(unittest.TestCase):
         """Herdr app role message: a working agent receives; a blocked agent or another program gets nothing"""
         loop = self.fx.tmp / "loop"
         loop.mkdir()
-        (loop / "loop.yaml").write_text("review_template:\n  harness: codex\nreviewer:\n  happ_tab: tab1\n")
+        (loop / "loop.yaml").write_text("template_review:\n  harness: codex\nsession_review:\n  happ_tab: tab1\n")
         self.term("t2", "codex")
         self.term("t3", "claude")
         self.touch("hc/working-t2")
         with self.env():
-            self.assertIs(herdr_app.message(str(loop), "reviewer", "t2", "round 2").status, Status.CONFIRMED)
-            self.assertIs(herdr_app.message(str(loop), "reviewer", "t3", "x").status, Status.FAILED)
+            self.assertIs(herdr_app.message(str(loop), "review", "t2", "round 2").status, Status.CONFIRMED)
+            self.assertIs(herdr_app.message(str(loop), "review", "t3", "x").status, Status.FAILED)
             self.touch("hc/blocked")
-            self.assertIs(herdr_app.message(str(loop), "reviewer", "t2", "x").status, Status.FAILED)
+            self.assertIs(herdr_app.message(str(loop), "review", "t2", "x").status, Status.FAILED)
         self.assertEqual(self.read("hc/sends"), "t2\tround 2\n")
 
     def test_herdr_app_failed_query(self):
@@ -82,12 +82,12 @@ class ReportTest(unittest.TestCase):
         readable live, working answer (codex-handoff-blocked-routing-impl-r01/F-01)"""
         loop = self.fx.tmp / "loop"
         loop.mkdir()
-        (loop / "loop.yaml").write_text("review_template:\n  harness: codex\nreviewer:\n  happ_tab: tab1\n")
+        (loop / "loop.yaml").write_text("template_review:\n  harness: codex\nsession_review:\n  happ_tab: tab1\n")
         self.term("t2", "codex")
         self.touch("hc/working-t2")
         self.touch("hc/get-exit")
         with self.env():
-            self.assertIs(herdr_app.message(str(loop), "reviewer", "t2", "x").status, Status.FAILED)
+            self.assertIs(herdr_app.message(str(loop), "review", "t2", "x").status, Status.FAILED)
             self.assertIs(herdr_app.report("t2", "codex", "x").status, Status.FAILED)
         self.assertEqual(self.read("hc/sends"), "")
 

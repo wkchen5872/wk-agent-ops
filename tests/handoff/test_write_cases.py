@@ -9,6 +9,62 @@ REVIEW_ROLE = ("--role", "review", "--head", "HEAD")
 REVIEW = (*REVIEW_ROLE, "--status", "done")
 
 
+LOOP = ("change: add-export\nworkflow: auto-deployment\nstart: deployment\nstage_deployment:\n  next: log\n"
+        "  max_round: 3\nstage_log:\n  next: end\n  failure: deployment\nsession_deployment:\n  worktree: {wt}\n")
+
+
+STAGES = "start: implement\nstage_implement:\n  next: review\nstage_review:\n  next: end\n  failure: implement\n"
+
+
+class LoopStageCases(unittest.TestCase):
+    """handoff-write in a loop: --role is a stage of its workflow, failure only from a stage that sets failure, and a
+    record's round counts its own stage's records (generalize-handoff-stages D3)."""
+
+    def setUp(self):
+        self.box = Sandbox()
+        self.addCleanup(self.box.close)
+        self.repo = self.box.tmp / "stage-repo"
+        self.box.new_repo(self.repo)
+        self.directory = self.repo / ".agent-handoff/add-export"
+        self.directory.mkdir(parents=True)
+        (self.directory / "loop.yaml").write_text(LOOP.format(wt=self.repo), encoding="utf-8")
+        self.box.rpt(self.repo)
+
+    def write(self, *args):
+        return self.box.run_write(self.repo, ("--change", "add-export", "--head", "HEAD", "--note", "n", *args),
+                                  stderr=subprocess.STDOUT)
+
+    def records(self):
+        return sorted(p.name for p in self.directory.iterdir() if p.name[:2].isdigit())
+
+    def test_any_stage_of_the_loop(self):
+        """a record of each stage is NN-<stage>.yaml; a stage of another workflow is refused naming the loop's stages"""
+        self.assertEqual(self.write("--role", "deployment", "--status", "done").returncode, 0)
+        self.assertEqual(self.write("--role", "log", "--status", "done").returncode, 0)
+        out = self.write("--role", "review", "--status", "done")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("deployment, log", out.stdout)
+        self.assertEqual(self.records(), ["01-deployment.yaml", "02-log.yaml"])
+
+    def test_failure_only_from_a_gate(self):
+        """failure from a stage without failure is refused, saying so; the gate's failure is written"""
+        out = self.write("--role", "deployment", "--status", "failure", "--report", "r.md")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("the deployment stage has no failure route", out.stdout)
+        self.assertEqual(self.records(), [])
+        self.assertEqual(self.write("--role", "log", "--status", "failure", "--report", "r.md").returncode, 0)
+        self.assertEqual(kvfile.load(str(self.directory / "01-log.yaml")).value("status"), "failure")
+
+    def test_round_counts_the_stage(self):
+        """a stage's round is its own records so far, this one included"""
+        for role in ("deployment", "log", "deployment", "log", "deployment", "log"):
+            self.assertEqual(self.write("--role", role, "--status", "done").returncode, 0)
+        rounds = [kvfile.load(str(self.directory / n)).value("round") for n in self.records()]
+        self.assertEqual(rounds, ["1", "1", "2", "2", "3", "3"])
+        self.write("--role", "deployment", "--status", "blocked")
+        self.assertEqual(kvfile.load(str(self.directory / "07-deployment.yaml")).value("round"), "4")
+
+
 class WriteCases(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -94,8 +150,10 @@ class WriteCases(unittest.TestCase):
             self.assertIn(value, out.stdout)
 
     def test_write_09(self):
-        """rejects an unknown role"""
-        self.reject("--role", "planner", "--status", "done", "--head", "HEAD", "--note", "n")
+        """rejects a role that is not a stage name, with no loop.yaml as with one"""
+        for role in ("End", "end", "my stage"):
+            with self.subTest(role):
+                self.reject("--role", role, "--status", "done", "--head", "HEAD", "--note", "n", names=("--role",))
 
     def test_write_10(self):
         """rejects an unknown status with one handoff-write line on stderr and exit 1"""
@@ -118,12 +176,6 @@ class WriteCases(unittest.TestCase):
         """rejects a report that does not exist"""
         self.reject(*REVIEW_ROLE, "--status", "done", "--report", "reports/none.md", "--note", "n",
                     names=("--report",))
-
-    def test_write_14(self):
-        """rejects a failure from a role other than review"""
-        for role in ("implement", "finish"):
-            self.reject("--role", role, "--status", "failure", "--head", "HEAD", "--report", "reports/r01.md",
-                        "--note", "n", names=("--status", "review"))
 
     def test_write_15(self):
         """rejects --verdict and names the --status that replaces the call"""
@@ -169,8 +221,8 @@ class WriteCases(unittest.TestCase):
         for directory in (wa, wb):
             loop = directory / loopdir / "loop.yaml"
             loop.parent.mkdir(parents=True)
-            loop.write_text(f"change: add-export\nmax_rounds: 3\nimplementer:\n  worktree: {wa}\n"
-                            f"reviewer:\n  worktree: {wb}\n", encoding="utf-8")
+            loop.write_text(f"change: add-export\n{STAGES}session_implement:\n  worktree: {wa}\n"
+                            f"session_review:\n  worktree: {wb}\n", encoding="utf-8")
         self.write(wa, *IMPLEMENT, "--note", "n")
         (wb / "reports").mkdir()
         (wb / "reports/r.md").write_text("r\n", encoding="utf-8")
@@ -189,8 +241,8 @@ class WriteCases(unittest.TestCase):
         (project / "r/x.md").write_text("r\n", encoding="utf-8")
         with (project / ".git/info/exclude").open("a", encoding="utf-8") as stream:
             stream.write("/r/\n")
-        loop.write_text(f"change: add-export\nimplementer:\n  worktree: {project}\nreviewer:\n  worktree: {project}\n",
-                        encoding="utf-8")
+        loop.write_text(f"change: add-export\n{STAGES}session_implement:\n  worktree: {project}\n"
+                        f"session_review:\n  worktree: {project}\n", encoding="utf-8")
         self.write(project, *IMPLEMENT, "--note", "n")
         self.write(project, *REVIEW, "--report", "r/x.md", "--note", "n")
         self.assertEqual(self.get(loop.with_name("02-review.yaml"), "round").stdout, "1")

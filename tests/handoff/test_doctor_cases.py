@@ -12,7 +12,7 @@ CHANGE = "add-export"
 HANDOFF = Path(".agent-handoff")
 LOOP = HANDOFF / CHANGE / "loop.yaml"
 ROLES = HANDOFF / "roles.yaml"
-ROLE_NAMES = ("implement", "review", "finish")
+ROLE_NAMES = ("implement", "review")
 IMPLEMENT_DONE = ("--role", "implement", "--status", "done", "--head", "HEAD")
 REVIEW_PASS = ("--role", "review", "--status", "done", "--head", "HEAD", "--report", "r.md")
 
@@ -175,7 +175,7 @@ class DoctorCases(unittest.TestCase):
         self.assert_output(result, False, ("^fail role review.*xirp, herdr, herdr-app",))
 
     def test_doctor_13(self):
-        """handoff-doctor passes all three roles from the example roles.yaml"""
+        """handoff-doctor passes the default workflow's roles from the example roles.yaml"""
         result = self.doctor(self.project)
         self.assert_output(result, True, tuple(f"^ok role {role}" for role in ROLE_NAMES))
 
@@ -192,14 +192,14 @@ class DoctorCases(unittest.TestCase):
         self.box.hw(worktree, *IMPLEMENT_DONE)
         loop = worktree / LOOP
         # The original fixture inserts the override before any existing model line.
-        loop.write_text(read(loop).replace("review_template:\n", 'review_template:\n  model: "gpt-6.1-terra"\n'),
+        loop.write_text(read(loop).replace("template_review:\n", 'template_review:\n  model: "gpt-6.1-terra"\n'),
                         encoding="utf-8")
         cls = type(self)
         cls.inspected_loop = loop.parent
         cls.original_loop = self.loop_snapshot(loop.parent)
         cls.initial_calls = read(self.box.state / "calls").count("\n")
         result = self.doctor(worktree, CHANGE)
-        self.assert_output(result, True, (r"^ok role review_template\|^ok role review: .*gpt-6.1-terra",))
+        self.assert_output(result, True, (r"^ok role template_review\|^ok role review: .*gpt-6.1-terra",))
 
     def test_doctor_18(self):
         """handoff-doctor changes no loop file or record and sends nothing to a session"""
@@ -235,21 +235,6 @@ class DoctorCases(unittest.TestCase):
         self.assert_output(result, False, ("handoff-set: fail harness .*review.*claude",))
         self.assertEqual(read(self.started_loop), before, result.stdout)
 
-    def test_doctor_22(self):
-        """handoff-finish with a missing finish tool prints the failed check and opens nothing"""
-        cls = type(self)
-        cls.finish_repo = self.box.tmp / "doc-finish"
-        self.box.new_loop(self.finish_repo)
-        self.box.use_project(self.finish_repo)
-        self.box.fresh_state("d3")
-        self.box.rpt(self.finish_repo)
-        self.box.hw(self.finish_repo, *IMPLEMENT_DONE)
-        self.box.hw(self.finish_repo, *REVIEW_PASS)
-        result = self.box.finish_in(self.finish_repo, CHANGE, env={"PF_PATH": self.box.path_without("codex")},
-                                    stderr=subprocess.STDOUT)
-        self.assert_output(result, False, ("handoff-finish: fail harness .*finish.*codex",))
-        self.assertEqual(self.box.created(), "0", result.stdout)
-
     def test_doctor_23(self):
         """handoff-doctor refuses an unknown change"""
         result = self.doctor(self.project, "no-such-change")
@@ -278,7 +263,8 @@ class DoctorCases(unittest.TestCase):
         self.box.git(repo, "worktree", "add", "-q", "--detach", self.trusted_worktree)
         loop = self.trusted_worktree / LOOP
         loop.parent.mkdir(parents=True)
-        loop.write_text(f"change: add-export\nimplementer:\n  worktree: {self.trusted_worktree}\n", encoding="utf-8")
+        loop.write_text(f"change: add-export\nstart: implement\nstage_implement:\n  next: review\nstage_review:\n"
+                        f"  next: end\nsession_implement:\n  worktree: {self.trusted_worktree}\n", encoding="utf-8")
         cls.trust_home = self.box.tmp / "py-trust-home"
         trust = self.trust_home / ".pi/agent/trust.json"
         trust.parent.mkdir(parents=True)
@@ -299,7 +285,11 @@ class DoctorCases(unittest.TestCase):
 
     def test_doctor_41(self):
         """handoff-finish prints the fail base line naming Python 3.9 or later and with Python 3.8 exits 1 without starting the runtime"""
-        self.old_python("finish", self.finish_repo, (CHANGE,),
+        finish_repo = self.box.tmp / "doc-finish"
+        self.box.new_loop(finish_repo)
+        self.box.use_project(finish_repo)
+        self.box.fresh_state("d3")
+        self.old_python("finish", finish_repo, (CHANGE,),
                            pattern=r"^handoff-finish: fail base .*Python 3\.9 or later",
                            env={"HANDOFF_CREATE_WAIT": "2"})
         self.assertEqual(self.box.created(), "0")
@@ -429,13 +419,13 @@ class DoctorWorkflowCases(unittest.TestCase):
     def test_refused_starter_workflow(self):
         """a starter workflow that handoff-start refuses is a fail line with the same message"""
         path = self.project("starter")
-        text = self.example.replace("    role: design_review\n", "    role: design_review\n    max_round: 2\n")
+        text = self.example.replace("    role: design_review\n", "    role: design_review\n    worktree: new\n")
         (path / HANDOFF / "workflows.yaml").write_text(text, encoding="utf-8")
         result = self.doctor(path)
         self.assertNotEqual(result.returncode, 0, result.stdout)
         start = self.box.start_in(path, CHANGE, stderr=subprocess.STDOUT)
         message = start.stdout.strip().split("handoff-start: ", 1)[1]
-        self.assertIn("max_round", message)
+        self.assertIn("worktree", message)
         self.assertIn("fail base " + message, result.stdout)
 
     def test_refused_starter_default(self):
@@ -469,7 +459,7 @@ class DoctorWorkflowCases(unittest.TestCase):
         (path / HANDOFF / "workflows.yaml").write_text(text, encoding="utf-8")
         result = self.doctor(path)
         self.assertEqual(result.returncode, 0, result.stdout)
-        for stage in ("implement", "review", "finish"):
+        for stage in ("implement", "review"):
             self.assertTrue(grep(result.stdout, f"^ok role {stage}: "), result.stdout)
 
     def test_moved_setting(self):
@@ -479,5 +469,5 @@ class DoctorWorkflowCases(unittest.TestCase):
         roles.write_text("max_rounds: 10\n" + read(roles), encoding="utf-8")
         result = self.doctor(path)
         self.assertNotEqual(result.returncode, 0, result.stdout)
-        self.assertTrue(grep(result.stdout, "^fail role roles.yaml sets max_rounds.*max_round of the implement stage"),
+        self.assertTrue(grep(result.stdout, "^fail role roles.yaml sets max_rounds.*max_round of a stage"),
                         result.stdout)

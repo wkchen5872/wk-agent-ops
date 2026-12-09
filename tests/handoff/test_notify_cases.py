@@ -86,7 +86,7 @@ class NotifyCases(unittest.TestCase):
 
     def finish_retry(self, name, state):
         repo = self.loop(name, state, trigger="auto", report=True)
-        self.box.lset(repo / HANDOFF / "loop.yaml", "finish_template.worktree", "new")
+        self.box.lset(repo / HANDOFF / "loop.yaml", "template_finish.worktree", "new")
         self.box.hw(repo, *IMPLEMENT)
         self.box.hw(repo, *PASS)
         self.box.env["FAKE_PROJECT_PATH"] = str(self.box.tmp / "nowhere")
@@ -110,9 +110,9 @@ class NotifyCases(unittest.TestCase):
         self.assertNotIn("action_required=true", notes)
 
     def test_notify_02(self):
-        """implementation handover names change, round, 7-character commit and the reviewer step"""
-        self.notice(kind="implement", change="add-export", round="1", commit=self.first_head[:7],
-                    cwd=str(self.main_loop), next_step="審查者")
+        """a hand-over to the next stage names change, round, 7-character commit, both stages and the next step"""
+        self.notice(kind="next", change="add-export", round="1", commit=self.first_head[:7], stage="implement",
+                    target="review", cwd=str(self.main_loop), next_step="review")
         self.notice(next_step="1")
 
     def test_notify_03(self):
@@ -120,30 +120,26 @@ class NotifyCases(unittest.TestCase):
         self.notice(agent="Claude / fake-model / high")
 
     def test_notify_04(self):
-        """changes-required sends a review notice that the implementer was asked"""
+        """a failure sends one failure notice naming the gate and the stage the work goes back to"""
         self.write_and_route(self.main_loop, *CHANGES)
-        self.notice(kind="review", verdict="changes-required", round="1", next_step="實作者")
+        self.notice(kind="failure", stage="review", target="implement", round="1", next_step="implement")
+        self.assertNotIn("verdict", self.box.last_notice_line())
 
     def test_notify_05(self):
         """a later handover names round 2 and its commit"""
         self.box.commit_in(self.main_loop, "two")
         head = self.box.git(self.main_loop, "rev-parse", "HEAD")
         self.write_and_route(self.main_loop, *IMPLEMENT)
-        self.notice(kind="implement", round="2", commit=head[:7], next_step="第 2 輪")
+        self.notice(kind="next", round="2", commit=head[:7], next_step="第 2 輪")
 
     def test_notify_06(self):
-        """a pass with trigger ask is an attention notice to run handoff-finish"""
+        """a pass in coding-review-flow is one end notice naming its stage, no target and the cleanup"""
         self.write_and_route(self.main_loop, *PASS)
-        self.notice(kind="attention", next_step="handoff-finish add-export")
-
-    def test_notify_07(self):
-        """a finish record sends a finish notice"""
-        self.write_and_route(self.main_loop, *FINISH)
-        self.notice(kind="finish")
+        self.notice(kind="end", stage="review", target="", next_step="handoff-cleanup add-export --yes")
 
     def test_notify_08(self):
         """notices follow the loop in order"""
-        self.assertEqual(self.box.kinds(), "implement review implement attention finish")
+        self.assertEqual(self.box.kinds(), "next failure next end")
 
     def test_notify_09(self):
         """an agent stopping again sends nothing new"""
@@ -152,12 +148,14 @@ class NotifyCases(unittest.TestCase):
         self.assertEqual(self.box.ncount(), before)
 
     def test_notify_10(self):
-        """a pass with trigger auto opens finish and sends a review notice"""
+        """a pass in coding-auto-flow opens finish and sends one next notice; the finish record ends the loop"""
         path = self.loop("n-auto", "n2", trigger="auto", report=True)
         self.box.hw(path, *IMPLEMENT)
         self.write_and_route(path, *PASS)
-        self.assertEqual((self.box.created(), self.box.kinds()), ("1", "review"), self.box.jl())
-        self.notice(verdict="pass", next_step="收尾")
+        self.assertEqual((self.box.created(), self.box.kinds()), ("1", "next"), self.box.jl())
+        self.notice(stage="review", target="finish", next_step="finish")
+        self.write_and_route(path, *FINISH)
+        self.assertEqual(self.box.kinds(), "next end")
 
     def test_notify_11(self):
         """an unknown effort is left out of the agent label"""
@@ -184,7 +182,7 @@ class NotifyCases(unittest.TestCase):
         path = self.one_record("n-agent-a5", "a5", *IMPLEMENT)
         out = self.box.route_in(path, env={"T_SID": "missing-1"})
         self.assertEqual((out.returncode, self.box.created()), (0, "1"), out.stdout)
-        self.notice(kind="implement", agent="")
+        self.notice(kind="next", agent="")
 
     def test_notify_16(self):
         """the notice carries the native session id from the hook input"""
@@ -199,7 +197,7 @@ class NotifyCases(unittest.TestCase):
                            {"HANDOFF_NOTIFY": FAKES / "notify.py", "HANDOFF_CREATE_WAIT": "2", "CHIRP_SESSION_ID": "chirp-1"},
                            stdin=NATIVE_PAYLOAD)
         self.assertEqual(self.box.created(), "1")
-        self.notice(kind="implement", agent="", session_id="")
+        self.notice(kind="next", agent="", session_id="")
 
     def test_notify_18(self):
         """a failing notifier changes neither routing nor the exit status"""
@@ -247,42 +245,33 @@ class NotifyCases(unittest.TestCase):
         self.stopped(path, "01-review.yaml", ".")
 
     def test_notify_24(self):
-        """a stopped finish is one attention notice with the reason and the retry command"""
-        path = self.one_record("n-fblocked", "s6", "--role", "finish", "--status", "blocked", "--head", "HEAD",
-                               "--note", "push rejected")
-        self.box.route_in(path)
-        self.stopped(path, "push rejected", "handoff-finish add-export")
+        """a blocked finish stage is one attention notice with the reason and no handoff-finish retry"""
+        path = self.loop("n-fblocked", "s6", trigger="auto")
+        self.write_and_route(path, "--role", "finish", "--status", "blocked", "--head", "HEAD", "--note", "push rejected")
+        self.stopped(path, "push rejected", ".")
+        self.assertNotIn("handoff-finish", self.box.jl())
 
     def test_notify_25(self):
-        """a pass that completes the loop is notified once with the finish and cleanup commands"""
+        """a pass that completes the loop is notified once, as an end notice with the cleanup command"""
         path = self.one_record("n-ask", "s7", *PASS)
         self.box.route_in(path)
-        self.stopped(path, "迴圈完成", "^要收尾請執行：handoff-finish add-export；不收尾時執行：handoff-cleanup add-export --yes$")
-
-    def test_notify_26(self):
-        """a refused automatic finish is one attention notice"""
-        path = self.loop("n-refuse", "s8", "new", "auto")
-        review = Path(f"{path}-review")
-        self.box.commit_in(path, "one")
-        self.write_and_route(path, *IMPLEMENT)
-        self.box.wrpt(review)
-        self.box.hw(review, *PASS)
-        self.box.commit_in(path, "moved-on")
-        self.box.route_in(review)
-        self.assertEqual(self.box.created(), "1")
-        self.stopped(review, "收尾", "handoff-finish add-export")
+        self.notice(kind="end", next_step="handoff-cleanup add-export --yes$")
+        self.assertTrue(self.box.routed(path, "01-review.yaml"))
+        before = self.box.ncount()
+        self.box.route_in(path)
+        self.assertEqual(self.box.ncount(), before, "notified again")
 
     def test_notify_27(self):
         """a message the reviewer did not get is one attention notice and stays unprocessed"""
         type(self).reviewer_retry = self.one_record("n-sendrev", "f1", *IMPLEMENT)
         loop = self.reviewer_retry / HANDOFF / "loop.yaml"
-        self.box.lset(loop, "reviewer.session", "sess-r")
-        self.box.lset(loop, "reviewer.worktree", self.reviewer_retry)
-        self.send_failure(self.reviewer_retry, "01-implement.yaml", "審查者")
+        self.box.lset(loop, "session_review.session", "sess-r")
+        self.box.lset(loop, "session_review.worktree", self.reviewer_retry)
+        self.send_failure(self.reviewer_retry, "01-implement.yaml", "review")
 
     def test_notify_28(self):
         """a retry that reaches the reviewer sends the message and the progress notice once"""
-        self.received_after_retry(self.reviewer_retry, "sess-r", "implement", "01-implement.yaml")
+        self.received_after_retry(self.reviewer_retry, "sess-r", "next", "01-implement.yaml")
 
     def test_notify_29(self):
         """a retried record's notice leaves out the agent and session label of whoever triggered the retry"""
@@ -294,11 +283,11 @@ class NotifyCases(unittest.TestCase):
         """a message the implementer did not get is one attention notice and stays unprocessed"""
         type(self).implementer_retry = self.one_record("n-sendimpl", "f2", *IMPLEMENT)
         self.box.hw(self.implementer_retry, *CHANGES)
-        self.send_failure(self.implementer_retry, "02-review.yaml", "實作者")
+        self.send_failure(self.implementer_retry, "02-review.yaml", "implement")
 
     def test_notify_31(self):
         """a retry that reaches the implementer sends the message and the review notice once"""
-        self.received_after_retry(self.implementer_retry, "impl-1", "review", "02-review.yaml")
+        self.received_after_retry(self.implementer_retry, "impl-1", "failure", "02-review.yaml")
 
     def test_notify_32(self):
         """a reviewer that cannot be opened is one attention notice and stays unprocessed"""
@@ -306,43 +295,32 @@ class NotifyCases(unittest.TestCase):
         self.box.env["FAKE_PROJECT_PATH"] = str(self.box.tmp / "nowhere")
         self.box.route_in(self.open_retry)
         self.assertEqual(self.box.created(), "0")
-        self.retryable(self.open_retry, "01-implement.yaml", "審查")
+        self.retryable(self.open_retry, "01-implement.yaml", "review")
 
     def test_notify_33(self):
         """a later run opens the reviewer and sends the progress notice"""
         self.box.use_project(self.open_retry)
         self.box.route_in(self.open_retry)
-        self.assertEqual((self.box.created(), self.box.kinds()), ("1", "attention implement"), self.box.jl())
+        self.assertEqual((self.box.created(), self.box.kinds()), ("1", "attention next"), self.box.jl())
         self.assertTrue(self.box.routed(self.open_retry, "01-implement.yaml"))
 
     def test_notify_34(self):
-        """a review worktree that cannot be created is one attention notice and stays unprocessed"""
+        """a review worktree that cannot be created is one attention notice, and the record is processed (no retry)"""
         type(self).create_retry = self.loop("n-wtfail", "f4", "new")
         self.box.hw(self.create_retry, *IMPLEMENT)
         Path(f"{self.create_retry}-review").touch()
         self.box.route_in(self.create_retry)
         self.assertEqual(self.box.created(), "0")
-        self.retryable(self.create_retry, "01-implement.yaml", "worktree")
+        self.stopped(self.create_retry, "worktree", ".")
 
     def test_notify_35(self):
-        """a later run creates the review worktree and opens the reviewer"""
+        """once the cause is cleared, a new record of the stage creates the review worktree and opens the reviewer"""
         review = Path(f"{self.create_retry}-review")
         review.unlink()
-        self.box.route_in(self.create_retry)
+        self.write_and_route(self.create_retry, *IMPLEMENT)
         self.assertEqual(self.box.created(), "1")
         self.assertTrue(review.is_dir())
-        self.assertTrue(self.box.routed(self.create_retry, "01-implement.yaml"))
-
-    def test_notify_36(self):
-        """a review worktree that cannot be moved is one attention notice and stays unprocessed"""
-        path = self.one_record("n-movefail", "f5", *IMPLEMENT)
-        other = self.box.tmp / "n-not-a-worktree"
-        self.box.lset(path / HANDOFF / "loop.yaml", "reviewer.session", "sess-r")
-        self.box.lset(path / HANDOFF / "loop.yaml", "reviewer.worktree", other)
-        other.mkdir()
-        self.box.route_in(path)
-        self.assertEqual(self.box.msgs(), "")
-        self.retryable(path, "01-implement.yaml", "worktree")
+        self.assertTrue(self.box.routed(self.create_retry, "02-implement.yaml"))
 
     def test_notify_37(self):
         """a finish session that cannot be opened leaves the prepared finish worktree and the record unprocessed"""
@@ -355,21 +333,23 @@ class NotifyCases(unittest.TestCase):
         """a retry reuses that finish worktree, opens one finish session and sends one review notice"""
         self.box.use_project(self.finish_path)
         self.box.route_in(self.finish_path)
-        self.assertEqual((self.box.created(), self.box.kinds()), ("1", "attention review"), self.box.jl())
-        self.notice(verdict="pass")
+        self.assertEqual((self.box.created(), self.box.kinds()), ("1", "attention next"), self.box.jl())
+        self.notice(stage="review", target="finish")
         self.assertTrue(self.box.routed(self.finish_path, "02-review.yaml"))
         data = json.loads(read(self.box.state / "create-1.json"))
         self.assertEqual(data.get("placement"), {"kind": "directory", "path": str(self.finish_worktree)})
 
     def test_notify_39(self):
-        """an unclean finish worktree is not reused and its content is kept"""
+        """an unclean finish worktree is not opened in and its content is kept"""
         path, finish = self.finish_retry("n-findirty", "f8")
         stray = finish / "stray.txt"
         stray.write_text("mine\n")
         self.box.use_project(path)
         self.box.route_in(path)
         self.assertEqual((self.box.created(), read(stray).rstrip("\n")), ("0", "mine"))
-        self.assertFalse(self.box.routed(path, "02-review.yaml"))
+        # The retry turned into a stop: one more attention notice, and the record is processed.
+        self.notice(kind="attention", detail="未提交")
+        self.assertTrue(self.box.routed(path, "02-review.yaml"))
 
     def test_notify_40(self):
         """an unclean reused review worktree stops for the user without opening the reviewer"""

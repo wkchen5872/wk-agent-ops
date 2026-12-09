@@ -337,7 +337,7 @@ class InstallUpgradeCases(InstallBase):
     def test_install_33(self):
         """example templates set none of the settings that moved to workflows.yaml"""
         self.assertTrue(EXAMPLE.is_file())
-        keys = ("review.worktree", "finish.worktree", "finish.trigger", "max_rounds")
+        keys = ("review.worktree", "session_finish.worktree", "finish.trigger", "max_rounds")
         self.assertEqual([self.get(key) for key in keys], [None, None, None, None])
 
     def test_install_34(self):

@@ -112,6 +112,9 @@ class PiBase(unittest.TestCase):
                 self.box.stage_set(s.project, stage, "worktree", m.group(1))
             blocks.append(block.rstrip("\n"))
         roles.write_text(role_hosts("\n\n".join(blocks) + "\n\n", "xirp"), encoding="utf-8")
+        # Every Pi project's loop has the three stages: its default is the workflow with a finish stage.
+        wf = s.project / ".agent-handoff/workflows.yaml"
+        wf.write_text(read(wf).replace("default: coding-review-flow", "default: coding-auto-flow", 1), encoding="utf-8")
         s.home = self.box.pi_home(f"p{n}", s.project)
 
     def launch(self, *args, stderr=subprocess.STDOUT):
@@ -145,7 +148,8 @@ class PiBase(unittest.TestCase):
     def write_trust_loop(self, directory, listed):
         loop = self.loop_file(directory)
         loop.parent.mkdir(parents=True)
-        loop.write_text(f"change: add-export\nimplementer:\n  worktree: {listed}\n", encoding="utf-8")
+        loop.write_text(f"change: add-export\nstart: implement\nstage_implement:\n  next: review\nstage_review:\n"
+                        f"  next: end\nsession_implement:\n  worktree: {listed}\n", encoding="utf-8")
 
     def trust_status(self, home, directory):
         return self.box.run_entry("pi-trust", self.box.tmp, (directory,), {"HOME": home},
@@ -165,12 +169,12 @@ class PiBase(unittest.TestCase):
     def records(self, directory):
         return sorted((directory / HANDOFF).glob("[0-9][0-9]-implement.yaml"))
 
-    def pi_loop(self, section, prefix, *, mode="shared"):
+    def pi_loop(self, section, prefix, *, mode="shared", trig="ask"):
         s = self.state
         s.loop_number += 1
         suffix = f"{prefix}{s.loop_number}"
         s.loop_repo = directory = self.box.tmp / f"pi-{suffix}"
-        self.box.new_loop(directory, mode)
+        self.box.new_loop(directory, mode, trig)
         self.box.use_project(directory)
         self.box.fresh_state(f"pi{suffix}")
         self.box.pi_state(suffix)
@@ -179,10 +183,10 @@ class PiBase(unittest.TestCase):
         return directory
 
     def implementation_loop(self):
-        directory = self.pi_loop("implement_template", "l")
+        directory = self.pi_loop("template_implement", "l")
         loop = self.loop_file(directory)
-        self.box.lset(loop, "implement_template.name", "pi-impl")
-        self.box.lset(loop, "implement_template.prompt", "x")
+        self.box.lset(loop, "template_implement.name", "pi-impl")
+        self.box.lset(loop, "template_implement.prompt", "x")
         return directory
 
     def proute(self, directory):
@@ -206,7 +210,7 @@ class PiBase(unittest.TestCase):
         return json.loads(line).get("agent") if line.strip() else ""
 
     def reviewer_loop(self):
-        directory = self.pi_loop("review_template", "r")
+        directory = self.pi_loop("template_review", "r")
         self.box.hw(directory, *IMPLEMENT_DONE)
         return directory
 
@@ -230,12 +234,12 @@ class PiBase(unittest.TestCase):
                             env={"HOME": home}, stderr=subprocess.STDOUT)
 
     def passing_loop(self, *, new_finish=False, write=True, **identity):
-        directory = self.pi_loop("review_template", "pf")
+        directory = self.pi_loop("template_review", "pf", trig="auto")
         self.box.rpt(directory)
         self.box.hw(directory, *IMPLEMENT_DONE)
         if new_finish:
-            self.box.pi_template(directory, "finish_template")
-            self.box.lset(self.loop_file(directory), "finish_template.worktree", "new")
+            self.box.pi_template(directory, "template_finish")
+            self.box.lset(self.loop_file(directory), "template_finish.worktree", "new")
         if write:
             self.pi_write(directory, REVIEW_PASS, **identity)
         return directory
@@ -249,8 +253,8 @@ class PiBase(unittest.TestCase):
         env = {"HOME": self.state.home} if pi_home else None
         return self.box.hclean(directory, "add-export", *args, env=env, stderr=subprocess.STDOUT)
 
-    def review_template(self, path, *keys):
-        return self.values(self.loop_file(path), *(f"review_template.{key}" for key in keys))
+    def template_review(self, path, *keys):
+        return self.values(self.loop_file(path), *(f"template_review.{key}" for key in keys))
 
     def role(self, role, *args, **env):
         s = self.state
@@ -464,7 +468,7 @@ class PiStartCases(PiBase):
 
     def test_pi_024(self):
         """loop.yaml records the implement template's harness, provider, model, effort and billing"""
-        keys = tuple(f"implement_template.{key}" for key in PI_TEMPLATE)
+        keys = tuple(f"template_implement.{key}" for key in PI_TEMPLATE)
         self.assertEqual(self.values(self.loop_file(self.state.work), *keys), tuple(PI_TEMPLATE.values()))
 
     def test_pi_025(self):
@@ -539,7 +543,7 @@ class PiStartCases(PiBase):
         loop = self.loop_file(project)
         exclude = self.box.git(project, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude")
         before = (read(loop), read(exclude))
-        result = self.launch("--worktree", "here", "--impl", PI_OVERRIDE)
+        result = self.launch("--worktree", "here", "--set", f"implement={PI_OVERRIDE}")
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertEqual(self.box.created(), "1", result.stdout)
         self.assertFalse((project / SETTINGS).exists())
@@ -549,7 +553,7 @@ class PiStartCases(PiBase):
     def test_pi_031(self):
         """a Pi override without billing shows the expected form"""
         self.project()
-        result = self.launch("--review", f"pi:{PROVIDER}/{MODEL}:high")
+        result = self.launch("--set", f"review=pi:{PROVIDER}/{MODEL}:high")
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertEqual(self.box.created(), "0", result.stdout)
         self.assertIn("pi:<provider>/<model>:<effort>:<billing>", result.stdout)
@@ -559,16 +563,16 @@ class PiStartCases(PiBase):
         s = self.state
         roles = s.project / ".agent-handoff/roles.yaml"
         before = read(roles)
-        result = self.launch("--review", PI_OVERRIDE)
+        result = self.launch("--set", f"review={PI_OVERRIDE}")
         self.assertEqual(result.returncode, 0, result.stdout)
-        keys = tuple(f"review_template.{key}" for key in PI_TEMPLATE)
+        keys = tuple(f"template_review.{key}" for key in PI_TEMPLATE)
         self.assertEqual(self.values(self.loop_file(s.work), *keys), tuple(PI_TEMPLATE.values()))
         self.assertEqual(read(roles), before)
 
     def test_pi_033(self):
         """a Pi override renames the session and keeps the review prompt as the stage and role give it"""
         loop = self.loop_file(self.state.work)
-        name, prompt = self.values(loop, "review_template.name", "review_template.prompt")
+        name, prompt = self.values(loop, "template_review.name", "template_review.prompt")
         self.assertEqual(name, "pi - review - {change}")
         stage = workflows.load(str(self.state.project)).flows["coding-review-flow"].stages["review"].prompt
         self.assertEqual(prompt, stage + " do {change} {author}")
@@ -576,7 +580,7 @@ class PiStartCases(PiBase):
     def test_pi_034(self):
         """a Codex override replaces a Pi template without its provider and billing"""
         self.project(PI_IMPL)
-        result = self.launch("--impl", "codex:gpt-x:low")
+        result = self.launch("--set", "implement=codex:gpt-x:low")
         self.assertEqual(result.returncode, 0, result.stdout)
         agent = self.create()["agent"]
         self.assertEqual(agent["agentName"], "codex", result.stdout)
@@ -589,7 +593,7 @@ class PiStartCases(PiBase):
     def test_pi_035(self):
         """a Pi override is verified like a template"""
         self.project(PI_IMPL)
-        result = self.launch("--impl", f"pi:{PROVIDER}/{MODEL}:high:api")
+        result = self.launch("--set", f"implement=pi:{PROVIDER}/{MODEL}:high:api")
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertEqual(self.box.created(), "0", result.stdout)
         self.assertIn("implement", result.stdout)
@@ -706,7 +710,7 @@ class PiRouteFinishCases(PiBase):
         directory = self.implementation_loop()
         self.pi_write(directory)
         self.proute(directory)
-        self.assertEqual((self.box.created(), self.box.kinds()), ("1", "implement"), self.box.jl())
+        self.assertEqual((self.box.created(), self.box.kinds()), ("1", "next"), self.box.jl())
         self.assertTrue(self.box.routed(directory, "01-implement.yaml"), self.box.jl())
 
     def test_pi_052(self):
@@ -717,8 +721,8 @@ class PiRouteFinishCases(PiBase):
         """an API record is labelled API"""
         directory = self.implementation_loop()
         loop = self.loop_file(directory)
-        self.box.lset(loop, "implement_template.provider", "openai")
-        self.box.lset(loop, "implement_template.billing", "api")
+        self.box.lset(loop, "template_implement.provider", "openai")
+        self.box.lset(loop, "template_implement.billing", "api")
         self.pi_write(directory, PI_PROVIDER="openai")
         self.proute(directory)
         self.assertEqual(self.agent_label(), "Pi / openai/gpt-6.2-sol / high / API", self.box.jl())
@@ -738,13 +742,13 @@ class PiRouteFinishCases(PiBase):
         failure = self.box.state / "msg-fail"
         failure.touch()
         loop = self.loop_file(directory)
-        self.box.lset(loop, "reviewer.session", "sess-r")
-        self.box.lset(loop, "reviewer.worktree", directory)
+        self.box.lset(loop, "session_review.session", "sess-r")
+        self.box.lset(loop, "session_review.worktree", directory)
         self.proute(directory)
         failure.unlink()
         self.box.run_entry("route", directory, ("--foreground",),
                            {"HOME": self.state.home, "HANDOFF_NOTIFY": FAKES / "notify.py", "HANDOFF_CREATE_WAIT": "2"})
-        self.assertEqual(self.box.kinds(), "attention implement", self.box.jl())
+        self.assertEqual(self.box.kinds(), "attention next", self.box.jl())
         self.assertEqual(self.agent_label(), "Pi / openai-codex/gpt-6.2-sol / high / 訂閱", self.box.jl())
 
     def test_pi_056(self):
@@ -770,7 +774,7 @@ class PiRouteFinishCases(PiBase):
         self.proute(directory)
         self.assertEqual((self.box.created(), self.box.kinds()), ("0", "attention"), self.box.jl())
         self.assertFalse(self.box.routed(directory, "01-implement.yaml"))
-        self.assertIn("reviewer:open-failed", read(directory / HANDOFF / "routing.log"))
+        self.assertIn("review:open-failed", read(directory / HANDOFF / "routing.log"))
         self.assertTrue(self.box.jt(lambda event: bool(grep(event.get("detail", ""), "billing"))), self.box.jl())
 
     def test_pi_058(self):
@@ -778,7 +782,7 @@ class PiRouteFinishCases(PiBase):
         directory = self.state.loop_repo
         self.auth(PROVIDER, "oauth")
         self.proute(directory)
-        self.assertEqual((self.box.created(), self.box.kinds()), ("1", "attention implement"), self.box.jl())
+        self.assertEqual((self.box.created(), self.box.kinds()), ("1", "attention next"), self.box.jl())
         self.assertTrue(self.box.routed(directory, "01-implement.yaml"))
         agent = self.create()["agent"]
         self.assertEqual((agent["agentName"], agent["options"]["provider"]), ("pi", PROVIDER))
@@ -796,77 +800,44 @@ class PiRouteFinishCases(PiBase):
         self.assertFalse(self.box.routed(directory, "01-implement.yaml"))
 
     def test_pi_060(self):
-        """handoff-finish refuses a Pi finish role that fails verification"""
-        directory = self.pi_loop("finish_template", "f")
+        """a Pi finish stage that fails verification is not opened; the passing review waits with one notice"""
+        directory = self.pi_loop("template_finish", "f", trig="auto")
         self.box.rpt(directory)
         self.box.hw(directory, *IMPLEMENT_DONE)
         self.box.hw(directory, *REVIEW_PASS)
         self.auth(PROVIDER, "api_key")
-        result = self.finish(directory)
-        self.assertNotEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(self.box.created(), "0", result.stdout)
-        self.assertIn("billing", result.stdout)
+        self.proute(directory)
+        self.assertEqual((self.box.created(), self.box.kinds()), ("0", "attention"), self.box.jl())
+        self.assertFalse(self.box.routed(directory, "02-review.yaml"))
+        self.assertTrue(self.box.jt(lambda event: bool(grep(event.get("detail", ""), "billing"))), self.box.jl())
 
     def test_pi_061(self):
-        """handoff-finish refuses a passing Pi review that differs from its template"""
+        """a passing Pi review that differs from its template stops for the user and opens no finish"""
         directory = self.passing_loop(PI_MODEL="gpt-6.1-terra")
-        result = self.finish(directory)
-        self.assertNotEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(self.box.created(), "0", result.stdout)
-        self.assertIn("gpt-6.1-terra", result.stdout)
+        self.proute(directory)
+        self.assertEqual((self.box.created(), self.box.kinds()), ("0", "attention"), self.box.jl())
+        self.assertTrue(self.box.jt(lambda event: "gpt-6.1-terra" in event.get("detail", "")), self.box.jl())
 
     def test_pi_062(self):
-        """handoff-finish accepts a matching passing Pi review"""
+        """a matching passing Pi review is handed to the finish stage"""
         directory = self.passing_loop()
-        result = self.finish(directory)
-        self.assertEqual((result.returncode, self.box.created()), (0, "1"), result.stdout)
-
-    def test_pi_063(self):
-        """a finish retry ignores a passing Pi review that differs from its template"""
-        directory = self.passing_loop(PI_MODEL="gpt-6.1-terra")
-        self.box.hw(directory, "--role", "finish", "--status", "blocked", "--head", "HEAD", "--note", "stopped")
-        result = self.finish(directory)
-        self.assertNotEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(self.box.created(), "0", result.stdout)
-        self.assertEqual(self.box.msgs(), "", result.stdout)
-        self.assertIn("passing review", result.stdout)
+        self.proute(directory)
+        self.assertEqual((self.box.created(), self.box.kinds()), ("1", "next"), self.box.jl())
 
     def test_pi_064(self):
         """a new finish worktree's loop.yaml lists it, so the Pi trigger trusts it"""
         s = self.state
-        s.finish_repo = directory = self.passing_loop(new_finish=True)
-        s.finish_work = work = Path(f"{directory}-finish")
-        self.finish(directory)
-        self.assertEqual(self.box.created(), "1")
-        self.assertEqual(self.values(self.loop_file(work), "finish.worktree"), (str(work),))
-        self.assertEqual(self.trust_status(s.home, work), 0)
-
-    def test_pi_065(self):
-        """reopening finish in the prepared worktree restores its loop.yaml entry"""
-        s = self.state
-        self.box.lset(self.loop_file(s.finish_work), "finish.worktree", "")
-        self.box.lset(self.loop_file(s.finish_repo), "finish.session", "missing-f")
-        self.finish(s.finish_repo)
-        self.assertEqual(self.box.created(), "2")
-        self.assertEqual(self.values(self.loop_file(s.finish_work), "finish.worktree"), (str(s.finish_work),))
-
-    def test_pi_066(self):
-        """a hand-made worktree with the finish worktree's name is left alone and nothing opens"""
         directory = self.passing_loop(new_finish=True)
         work = Path(f"{directory}-finish")
-        self.box.git(directory, "checkout", "-q", "--detach", "HEAD")
-        self.box.git(directory, "worktree", "add", "-q", work, "feature/add-export")
-        result = self.finish(directory)
-        self.assertNotEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(self.box.created(), "0", result.stdout)
-        self.assertFalse((work / SETTINGS).exists())
-        self.assertFalse((work / ".agent-handoff").exists())
-        self.assertEqual(self.values(self.loop_file(directory), "finish.worktree"), ("",))
+        self.proute(directory)
+        self.assertEqual(self.box.created(), "1", self.box.jl())
+        self.assertEqual(self.values(self.loop_file(work), "session_finish.worktree"), (str(work),))
+        self.assertEqual(self.trust_status(s.home, work), 0)
 
     def test_pi_067(self):
         """a Pi reviewer on herdr gets its settings file and runs Pi on the template's provider, model and thinking"""
-        directory = self.pi_loop("review_template", "h", mode="new")
-        self.box.lset(self.loop_file(directory), "review_template.host", "herdr")
+        directory = self.pi_loop("template_review", "h", mode="new")
+        self.box.lset(self.loop_file(directory), "template_review.host", "herdr")
         self.box.hw(directory, *IMPLEMENT_DONE)
         self.proute(directory)
         calls = self.box.herdr_calls()
@@ -959,7 +930,7 @@ class PiSetCases(PiBase):
         before = read(roles)
         result = self.role("review", "pi:openai/gpt-6.2-sol:high:api")
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(self.review_template(s.work, "harness", "provider", "model", "effort", "billing", "name"),
+        self.assertEqual(self.template_review(s.work, "harness", "provider", "model", "effort", "billing", "name"),
                          ("pi", "openai", MODEL, "high", "api", "pi - review - {change}"), result.stdout)
         self.assertEqual(read(roles), before, result.stdout)
 
@@ -977,7 +948,7 @@ class PiSetCases(PiBase):
         loop = self.loop_file(self.state.work)
         before = read(loop)
         result = self.role("review", "codex:gpt-6.2-sol:high")
-        self.refused_role(result, before, self.values(loop, "reviewer.session")[0])
+        self.refused_role(result, before, self.values(loop, "session_review.session")[0])
         self.assertIn("--replace", result.stdout)
 
     def test_pi_079(self):
@@ -997,7 +968,7 @@ class PiSetCases(PiBase):
         """handoff-set changes a finish role that has not opened"""
         result = self.role("finish", "claude:sonnet:high")
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(self.values(self.loop_file(self.state.work), "finish_template.harness", "finish_template.name"),
+        self.assertEqual(self.values(self.loop_file(self.state.work), "template_finish.harness", "template_finish.name"),
                          ("claude", "claude - finish - {change}"), result.stdout)
 
     def test_pi_082(self):
@@ -1049,8 +1020,8 @@ class PiSetCases(PiBase):
         before = read(roles)
         result = self.role(*args)
         self.assertEqual((result.returncode, self.box.deleted(), self.box.created()), (0, "sess-2", "3"), result.stdout)
-        self.assertEqual(self.values(self.loop_file(s.work), "reviewer.session", "review_template.harness",
-                                     "review_template.worktree", "reviewer.worktree"),
+        self.assertEqual(self.values(self.loop_file(s.work), "session_review.session", "template_review.harness",
+                                     "template_review.worktree", "session_review.worktree"),
                          ("sess-3", "pi", "new", f"{s.work}-review"), result.stdout)
         self.assertTrue(Path(f"{s.work}-review").is_dir(), result.stdout)
         self.assertEqual(read(roles), before)
@@ -1061,7 +1032,7 @@ class PiSetCases(PiBase):
         self.assertEqual((created["agent"]["agentName"], created.get("placement")),
                          ("pi", {"kind": "directory", "path": f"{s.work}-review"}), created)
         self.assertTrue(grep(created["goal"], "add-export"), created)
-        self.assertTrue(grep(read(s.work / HANDOFF / "routing.log"), "implement.yaml action=reviewer:opened:sess-3"),
+        self.assertTrue(grep(read(s.work / HANDOFF / "routing.log"), "implement.yaml action=review:opened:sess-3"),
                         result.stdout)
 
     def test_pi_088(self):
@@ -1075,7 +1046,7 @@ class PiSetCases(PiBase):
             self.clear_xirp_error("create-fail")
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertEqual(self.box.deleted(), "sess-2", result.stdout)
-        self.assertEqual(self.values(self.loop_file(work), "reviewer.session"), ("",), result.stdout)
+        self.assertEqual(self.values(self.loop_file(work), "session_review.session"), ("",), result.stdout)
         self.assertEqual(self.box.ncount() - count, 1, result.stdout)
         self.assertFalse(self.box.routed(work, "01-implement.yaml"), result.stdout)
         self.assertTrue(self.box.jt(lambda event: event.get("kind") == "attention"), self.box.jl())
@@ -1087,8 +1058,8 @@ class PiSetCases(PiBase):
         self.changes_record(work)
         result = self.role("review", "pi:openai/gpt-6.2-sol:medium:api", "--replace")
         self.assertEqual((result.returncode, self.box.deleted(), self.box.created()), (0, "sess-2", "2"), result.stdout)
-        self.assertEqual(self.values(self.loop_file(work), "reviewer.session", "review_template.harness",
-                                     "review_template.model"), ("", "pi", MODEL), result.stdout)
+        self.assertEqual(self.values(self.loop_file(work), "session_review.session", "template_review.harness",
+                                     "template_review.model"), ("", "pi", MODEL), result.stdout)
 
     def test_pi_090(self):
         """a Pi reviewer next to a shared Pi finish role is refused without --worktree new"""
@@ -1103,24 +1074,24 @@ class PiSetCases(PiBase):
         """with --worktree new the Pi reviewer passes the one-Pi-role check"""
         result = self.role("review", "--worktree", "new", "pi:openai/gpt-6.2-sol:medium:api")
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(self.review_template(self.state.work, "harness", "worktree"), ("pi", "new"), result.stdout)
+        self.assertEqual(self.template_review(self.state.work, "harness", "worktree"), ("pi", "new"), result.stdout)
 
     def test_pi_092(self):
         """--worktree new alone changes only the role's worktree"""
         result = self.role("finish", "--worktree", "new")
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(self.values(self.loop_file(self.state.work), "finish_template.worktree", "finish_template.harness",
-                                     "finish_template.model", "finish_template.provider"),
+        self.assertEqual(self.values(self.loop_file(self.state.work), "template_finish.worktree", "template_finish.harness",
+                                     "template_finish.model", "template_finish.provider"),
                          ("new", "pi", MODEL, PROVIDER), result.stdout)
 
     def test_pi_095(self):
         """a replacement goes ahead when Xirp no longer lists the old session (codex-role-review-r01/F-01)"""
         work = self.open_reviewer()
         self.changes_record(work)
-        self.box.lset(self.loop_file(work), "reviewer.session", "missing-9")
+        self.box.lset(self.loop_file(work), "session_review.session", "missing-9")
         result = self.role("review", "codex:gpt-6.2-sol:high", "--replace")
         self.assertEqual((result.returncode, self.box.deleted()), (0, ""), result.stdout)
-        self.assertEqual(self.values(self.loop_file(work), "reviewer.session"), ("",), result.stdout)
+        self.assertEqual(self.values(self.loop_file(work), "session_review.session"), ("",), result.stdout)
 
     def test_pi_096(self):
         """the hand-off routes the record's own worktree when CLAUDE_PROJECT_DIR names another (codex-role-review-r01/F-03)"""
@@ -1130,7 +1101,7 @@ class PiSetCases(PiBase):
         result = self.role("review", "pi:openai/gpt-6.2-sol:medium:api", "--worktree", "new", "--replace",
                            CLAUDE_PROJECT_DIR=elsewhere)
         self.assertEqual((result.returncode, self.box.created()), (0, "3"), result.stdout)
-        self.assertEqual(self.values(self.loop_file(work), "reviewer.session"), ("sess-3",), result.stdout)
+        self.assertEqual(self.values(self.loop_file(work), "session_review.session"), ("sess-3",), result.stdout)
 
     def test_pi_097(self):
         """a record that never reached the old reviewer is not handed to the new one (codex-role-review-r01/F-03)"""
@@ -1143,7 +1114,7 @@ class PiSetCases(PiBase):
         dirty.unlink()
         result = self.role("review", "codex:gpt-6.2-sol:high", "--replace")
         self.assertEqual((result.returncode, self.box.created()), (0, "2"), result.stdout)
-        self.assertEqual(self.values(self.loop_file(work), "reviewer.session"), ("",), result.stdout)
+        self.assertEqual(self.values(self.loop_file(work), "session_review.session"), ("",), result.stdout)
         self.assertTrue(self.box.routed(work, "02-implement.yaml"), result.stdout)
 
 class PiSetFailureCases(PiBase):
@@ -1160,7 +1131,7 @@ class PiSetFailureCases(PiBase):
         stray.unlink()
         self.foreground(work)
         self.assertNotEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(self.values(self.loop_file(work), "reviewer.session"), ("sess-3",), result.stdout)
+        self.assertEqual(self.values(self.loop_file(work), "session_review.session"), ("sess-3",), result.stdout)
         self.assertIn("handoff-route --foreground", result.stdout)
 
     def test_pi_102(self):
@@ -1168,7 +1139,7 @@ class PiSetFailureCases(PiBase):
         work = self.open_reviewer(review=PI_REV_SHARED)
         result = self.role("review", "pi:openai-codex/gpt-6.2-sol:medium:subscription", "--replace")
         self.assertEqual((result.returncode, self.box.created()), (0, "3"), result.stdout)
-        self.assertEqual(self.values(self.loop_file(work), "reviewer.session"), ("sess-3",), result.stdout)
+        self.assertEqual(self.values(self.loop_file(work), "session_review.session"), ("sess-3",), result.stdout)
         self.assertEqual(json.loads(read(work / SETTINGS))["defaultThinkingLevel"], "medium", result.stdout)
 
     def test_pi_103(self):
@@ -1182,25 +1153,15 @@ class PiSetFailureCases(PiBase):
         self.assertEqual(self.box.deleted(), "", result.stdout)
 
     def test_pi_104(self):
-        """a Codex pass recorded before the reviewer became Pi still lets the loop finish (codex-role-review-r01/F-07)"""
+        """a Codex pass recorded before the reviewer became Pi still hands the loop to its finish stage, and the
+        replacement hands nothing (codex-role-review-r01/F-07)"""
         work = self.open_reviewer()
         self.box.wrpt(work)
         self.box.hw(work, *REVIEW_PASS)
         self.proute(work)
         result = self.role("review", "pi:openai/gpt-6.2-sol:high:api", "--replace")
-        finished = self.finish(work)
-        self.assertEqual((result.returncode, finished.returncode, self.box.created()), (0, 0, "3"),
-                         (result.stdout, finished.stdout))
-        self.assertEqual(self.values(self.loop_file(work), "finish.session"), ("sess-3",), finished.stdout)
-
-    def test_pi_105(self):
-        """a blocked finish is retried after a further reviewer change (codex-role-review-r01/F-07)"""
-        work = self.state.work
-        self.box.hw(work, "--role", "finish", "--status", "blocked", "--head", "HEAD", "--note", "quota")
-        result = self.role("review", "pi:openai/gpt-api-only:high:api")
-        finished = self.finish(work)
-        self.assertEqual((result.returncode, finished.returncode), (0, 0), (result.stdout, finished.stdout))
-        self.assertTrue(grep(self.box.msgs(), "^sess-3"), self.box.msgs())
+        self.assertEqual((result.returncode, self.box.created()), (0, "3"), result.stdout)
+        self.assertEqual(self.values(self.loop_file(work), "session_finish.session"), ("sess-3",), result.stdout)
 
     def test_pi_107(self):
         """Pi settings tracked in the commit a new worktree will check out refuse the replacement first (codex-role-review-r02/F-06)"""
@@ -1221,9 +1182,9 @@ class PiSetFailureCases(PiBase):
         finally:
             log.chmod(0o644)
         self.foreground(work)
-        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual(self.box.created(), "3", result.stdout)
-        self.assertEqual(self.values(self.loop_file(work), "reviewer.session"), ("sess-3",), result.stdout)
+        self.assertEqual(self.values(self.loop_file(work), "session_review.session"), ("sess-3",), result.stdout)
         self.assertFalse(grep(self.box.msgs(), "^sess-3"), self.box.msgs())
         self.assertTrue(self.box.routed(work, "01-implement.yaml"), result.stdout)
         self.assertIn("sess-3", result.stdout)
@@ -1249,12 +1210,12 @@ class PiHostDesignCases(PiBase):
         self.finish(work)
         finish = Path(f"{work}-finish")
         loop = self.loop_file(work)
-        old = self.values(loop, "finish.session")[0]
+        old = self.values(loop, "session_finish.session")[0]
         self.box.git(finish, "rm", "-q", SETTINGS)
         self.box.git(finish, "commit", "-qm", "drop pi settings")
         self.box.hw(finish, "--role", "finish", "--status", "blocked", "--head", "HEAD", "--note", "quota")
         result = self.role("finish", "pi:openai/gpt-6.2-sol:high:api", "--replace")
-        new = self.values(loop, "finish.session")[0]
+        new = self.values(loop, "session_finish.session")[0]
         self.assertTrue(old, result.stdout)
         self.assertEqual((result.returncode, self.box.deleted()), (0, old), result.stdout)
         self.assertTrue(new, result.stdout)
@@ -1269,7 +1230,7 @@ class PiHostDesignCases(PiBase):
         self.box.git(work, "commit", "-qm", "drop pi settings")
         result = self.role("review", "pi:openai/gpt-6.2-sol:medium:api", "--replace")
         self.assertEqual((result.returncode, self.box.deleted(), self.box.created()), (0, "sess-2", "2"), result.stdout)
-        self.assertEqual(self.review_template(work, "harness"), ("pi",), result.stdout)
+        self.assertEqual(self.template_review(work, "harness"), ("pi",), result.stdout)
 
     def test_pi_113(self):
         """a Pi implementer on the Herdr app starts with provider, model and thinking, and its worktree gets the Pi settings"""

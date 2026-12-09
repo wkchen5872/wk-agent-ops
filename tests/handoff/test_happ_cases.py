@@ -28,7 +28,7 @@ class HappBase(unittest.TestCase):
         return project
 
     def preflight(self, env=None):
-        return self.box.pf(self.doctor, self.doctor / ROLES, "implement", "review", "finish", env=env)
+        return self.box.pf(self.doctor, self.doctor / ROLES, "implement", "review", env=env)
 
     def start(self, project, *args, notify=False):
         env = {"HANDOFF_NOTIFY": FAKES / "notify.py"} if notify else None
@@ -83,7 +83,7 @@ class HappBase(unittest.TestCase):
 
     def no_new_tab(self, worktree, pending):
         self.assertEqual(self.count("tab.new"), 1, self.box.happ_do("tab.new"))
-        self.assertEqual(self.loop(worktree).value("reviewer.pending_prompt"), pending, self.log(worktree))
+        self.assertEqual(self.loop(worktree).value("session_review.pending_prompt"), pending, self.log(worktree))
 
     def new_review_worktree(self, project):
         self.box.stage_set(project, "review", "worktree", "new")
@@ -124,7 +124,7 @@ class HappStartCases(HappBase):
         type(self).doctor = self.new_project("happ-doc", "a1")
         result = self.preflight()
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertTrue(grep(result.stdout, "^ok host implement, review, finish: .*Herdr app.*herdr-core 0.1.21"),
+        self.assertTrue(grep(result.stdout, "^ok host implement, review: .*Herdr app.*herdr-core 0.1.21"),
                         result.stdout)
         self.assertFalse(grep(result.stdout, r"xirp\|^ok host .*herdr 0.9"), result.stdout)
 
@@ -185,8 +185,8 @@ class HappStartCases(HappBase):
         type(self).shared = self.worktree(project)
         self.assertEqual(result.returncode, 0, result.stdout)
         roles = self.loop(self.shared)
-        self.assertEqual([roles.value(f"{role}_template.host") for role in ("implement", "review", "finish")],
-                         ["herdr-app"] * 3, read(self.shared / LOOP / "loop.yaml"))
+        self.assertEqual([roles.value(f"template_{stage}.host") for stage in ("implement", "review")],
+                         ["herdr-app"] * 2, read(self.shared / LOOP / "loop.yaml"))
         self.assertEqual(read(self.box.hs() / "calls"), "", result.stdout)
         self.assertEqual(self.box.created(), "0", result.stdout)
 
@@ -202,11 +202,11 @@ class HappStartCases(HappBase):
     def test_happ_10(self):
         """loop.yaml records the terminal, space, tab and the space the loop opened"""
         loop = self.loop(self.shared)
-        self.assertEqual([loop.value(key) for key in ("implementer.session", "implementer.happ_space",
-                                                      "implementer.happ_tab", "herdr_app.spaces")],
+        self.assertEqual([loop.value(key) for key in ("session_implement.session", "session_implement.happ_space",
+                                                      "session_implement.happ_tab", "herdr_app.spaces")],
                          ["t1", "sp1", "tb1", "sp1"], read(self.shared / LOOP / "loop.yaml"))
-        self.assertNotEqual(loop.value("implementer.pending_prompt"), "true")
-        self.assertFalse(self.unconfirmed(self.shared, "implementer").exists())
+        self.assertNotEqual(loop.value("session_implement.pending_prompt"), "true")
+        self.assertFalse(self.unconfirmed(self.shared, "implement").exists())
 
     def test_happ_11(self):
         """a shared reviewer opens as a tab in the loop's space with Codex's argv"""
@@ -218,7 +218,7 @@ class HappStartCases(HappBase):
                          ["sp1", "codex - review - add-export", "false",
                           '["codex","-m","gpt-6.2-sol","-c","model_reasoning_effort=high"]'], call)
         loop = self.loop(self.shared)
-        self.assertEqual(loop.value("reviewer.session"), "t2", self.log(self.shared))
+        self.assertEqual(loop.value("session_review.session"), "t2", self.log(self.shared))
         self.assertEqual(loop.value("herdr_app.spaces"), "sp1", self.log(self.shared))
         self.assertEqual(self.count("space.new"), 1, call)
         self.assertTrue(grep(self.box.happ_opt(call, "task"), "--role review"), call)
@@ -234,7 +234,7 @@ class HappStartCases(HappBase):
     def test_happ_13(self):
         """without HC_TERMINAL_ID the routing log names the session as before, with the herdr-app role's template model"""
         log = self.log(self.shared)
-        self.assertTrue(grep(log, "02-review.yaml action=implementer:messaged:t1 session=chirp-1 "
+        self.assertTrue(grep(log, "02-review.yaml action=implement:messaged:t1 session=chirp-1 "
                                   "model=gpt-6.2-sol(template)"), log)
 
     def test_happ_14(self):
@@ -243,7 +243,7 @@ class HappStartCases(HappBase):
         self.box.route_in(self.shared, stdin='{"session_id":"native-1"}',
                           env={"HC_TERMINAL_ID": "t1", "CHIRP_SESSION_ID": "chirp-inherited"})
         log = self.log(self.shared)
-        self.assertTrue(grep(log, "03-implement.yaml action=reviewer:messaged:t2 session=herdr-app:t1 "
+        self.assertTrue(grep(log, "03-implement.yaml action=review:messaged:t2 session=herdr-app:t1 "
                                   "native=native-1 model=opus(template)"), log)
         self.assertNotIn("chirp-inherited", log)
         self.assertTrue(grep(self.box.hc_sends(), "^t2\t.*第 2 輪"), self.box.hc_sends())
@@ -262,10 +262,12 @@ class HappStartCases(HappBase):
         self.assertTrue(self.notice(detail=("permission", "add-export", "codex - review - add-export")), self.box.jl())
 
     def test_happ_16(self):
-        """after the dialog is answered a foreground retry sends the round once"""
+        """after the dialog is answered a foreground retry sends the round once; the reviewer's round counts its own
+        records (one review so far, so round 2)"""
         (self.box.hc() / "blocked").unlink()
+        sends = len(grep(self.box.hc_sends(), "^t2\t.*第 2 輪"))
         self.fore(self.shared)
-        self.assertEqual(len(grep(self.box.hc_sends(), "^t2\t.*第 3 輪")), 1, self.box.hc_sends())
+        self.assertEqual(len(grep(self.box.hc_sends(), "^t2\t.*第 2 輪")), sends + 1, self.box.hc_sends())
         self.assertTrue(self.box.routed(self.shared, "04-implement.yaml"), self.log(self.shared))
 
     def test_happ_17(self):
@@ -275,7 +277,7 @@ class HappStartCases(HappBase):
         type(self).sends = self.send_count()
         self.box.route_in(self.shared)
         self.no_delivery()
-        self.assertTrue(grep(self.log(self.shared), "05-implement.yaml action=reviewer:send-failed:t2"), self.log(self.shared))
+        self.assertTrue(grep(self.log(self.shared), "05-implement.yaml action=review:send-failed:t2"), self.log(self.shared))
 
     def test_happ_18(self):
         """a reviewer terminal that now runs a shell gets no text, even with the agent's stale idle status (codex-herdr-app-r01/F-02)"""
@@ -303,7 +305,7 @@ class HappStartCases(HappBase):
         marker.unlink()
         self.assertEqual(self.send_count(), sends + 1, self.box.hc_sends())
         self.assertTrue(self.box.routed(self.shared, "05-implement.yaml"), self.log(self.shared))
-        self.assertIn("第 4 輪", read(self.unconfirmed(self.shared, "reviewer")))
+        self.assertIn("--role review", read(self.unconfirmed(self.shared, "review")))
 
     def test_happ_21(self):
         """a first prompt with no started turn is kept unconfirmed with one notice and not resent"""
@@ -315,8 +317,8 @@ class HappStartCases(HappBase):
         self.box.route_in(worktree)
         self.assertEqual(self.count("tab.new"), 1, self.log(worktree))
         self.assertEqual(self.box.ncount(), notices + 1, self.box.jl())
-        self.assertEqual(self.loop(worktree).value("reviewer.session"), "t2", self.log(worktree))
-        self.assertIn("--role review", read(self.unconfirmed(worktree, "reviewer")))
+        self.assertEqual(self.loop(worktree).value("session_review.session"), "t2", self.log(worktree))
+        self.assertIn("--role review", read(self.unconfirmed(worktree, "review")))
         self.assertTrue(self.box.routed(worktree, "01-implement.yaml"), self.log(worktree))
         self.assertTrue(self.notice(), self.box.jl())
 
@@ -326,11 +328,11 @@ class HappStartCases(HappBase):
         (self.box.hc() / "no-start").touch()
         result = self.start(project, notify=True)
         self.start(project, notify=True)
-        self.assertTrue(self.unconfirmed(self.worktree(project), "implementer").is_file(), result.stdout)
+        self.assertTrue(self.unconfirmed(self.worktree(project), "implement").is_file(), result.stdout)
         self.assertEqual(self.box.ncount(), 1, self.box.jl())
         self.assertEqual(self.count("space.new"), 1, result.stdout)
         self.assertEqual(read(self.box.hc() / "sends"), "", result.stdout)
-        self.assertTrue(self.notice(detail=("implementer", "t1"), next_step=("implementer-unconfirmed.txt",)), self.box.jl())
+        self.assertTrue(self.notice(detail=("implement", "t1"), next_step=("implement-unconfirmed.txt",)), self.box.jl())
 
     def test_happ_23(self):
         """a handoff-start retry after the dialog whose prompt is still not observed keeps the terminal and notifies once (codex-herdr-app-r02, r01/F-04)"""
@@ -340,7 +342,7 @@ class HappStartCases(HappBase):
         (self.box.hc() / "no-start").touch()
         first = self.start(project, notify=True)
         notices = self.box.ncount()
-        pending = self.loop(worktree).value("implementer.pending_prompt")
+        pending = self.loop(worktree).value("session_implement.pending_prompt")
         (self.box.hc() / "blocked").unlink()
         second = self.start(project, notify=True)
         self.assertNotEqual(first.returncode, 0, first.stdout)
@@ -348,12 +350,12 @@ class HappStartCases(HappBase):
         self.assertEqual(notices, 0, first.stdout)
         self.assertEqual(second.returncode, 0, second.stdout)
         self.assertEqual(self.box.ncount(), 1, self.box.jl())
-        self.assertTrue(self.unconfirmed(worktree, "implementer").is_file(), second.stdout)
-        self.assertEqual(self.loop(worktree).value("implementer.session"), "t1", second.stdout)
+        self.assertTrue(self.unconfirmed(worktree, "implement").is_file(), second.stdout)
+        self.assertEqual(self.loop(worktree).value("session_implement.session"), "t1", second.stdout)
         self.assertEqual(self.count("space.new"), 1, second.stdout)
         self.assertEqual(self.box.happ_do("tab.new"), "", second.stdout)
         self.assertEqual(read(self.box.hc() / "sends"), "", second.stdout)
-        self.assertTrue(self.notice(next_step=("implementer-unconfirmed.txt",)), self.box.jl())
+        self.assertTrue(self.notice(next_step=("implement-unconfirmed.txt",)), self.box.jl())
 
     def test_happ_24(self):
         """a reviewer whose first prompt waits on a dialog keeps its tab and gets one notice naming its space and tab"""
@@ -364,8 +366,8 @@ class HappStartCases(HappBase):
         self.box.route_in(self.dialog)
         self.assertEqual(self.box.ncount(), 1, self.box.jl())
         loop = self.loop(self.dialog)
-        self.assertEqual(loop.value("reviewer.session"), "t2", self.log(self.dialog))
-        self.assertEqual(loop.value("reviewer.pending_prompt"), "true", self.log(self.dialog))
+        self.assertEqual(loop.value("session_review.session"), "t2", self.log(self.dialog))
+        self.assertEqual(loop.value("session_review.pending_prompt"), "true", self.log(self.dialog))
         self.assertFalse(self.box.routed(self.dialog, "01-implement.yaml"), self.log(self.dialog))
         self.assertTrue(self.notice(detail=("add-export", "codex - review - add-export"),
                                     next_step=("handoff-route --foreground",)), self.box.jl())
@@ -378,7 +380,7 @@ class HappStartCases(HappBase):
         self.fore(self.dialog)
         marker.unlink()
         self.no_new_tab(self.dialog, "true")
-        self.assertEqual(self.loop(self.dialog).value("reviewer.session"), "t2", self.log(self.dialog))
+        self.assertEqual(self.loop(self.dialog).value("session_review.session"), "t2", self.log(self.dialog))
         self.assertFalse(self.box.routed(self.dialog, "01-implement.yaml"), self.log(self.dialog))
 
     def test_happ_26(self):
@@ -412,7 +414,7 @@ class HappCleanupCases(HappBase):
         self.box.use_project(project)
         self.box.fresh_state("a6")
         self.box.rpt(project)
-        self.box.lset(project / LOOP / "loop.yaml", "review_template.host", "herdr-app")
+        self.box.lset(project / LOOP / "loop.yaml", "template_review.host", "herdr-app")
         self.box.hw(project, *IMPLEMENT)
         self.box.route_in(project)
         self.review(project, "failure")
@@ -420,7 +422,7 @@ class HappCleanupCases(HappBase):
         self.advance(project, "two")
         self.box.route_in(project)
         self.assertEqual(self.box.created(), "0", self.box.msgs())
-        self.assertEqual(self.loop(project).value("reviewer.session"), "t1", self.box.hc_sends())
+        self.assertEqual(self.loop(project).value("session_review.session"), "t1", self.box.hc_sends())
         self.assertTrue(grep(self.box.msgs(), "^impl-1\t.*--role implement"), self.box.msgs())
         self.assertTrue(grep(self.box.hc_sends(), "^t1\t.*--role review"), self.box.hc_sends())
         self.assertEqual(self.box.happ_opt(self.box.happ_do("space.new"), "name"), CHANGE)
@@ -466,7 +468,7 @@ class HappCleanupCases(HappBase):
         with (self.box.ha() / "spaces").open("a", encoding="utf-8") as spaces:
             spaces.write(f"spU\tmine\t{self.box.tmp}\n")
         self.edit_tabs(column=1, value="spU")
-        self.box.lset(loop, "reviewer.happ_space", "spU")
+        self.box.lset(loop, "session_review.happ_space", "spU")
         result = self.clean(project, "--abandon", "--yes")
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual(sorted(self.closed().splitlines()), ["space.close sp1 exists=yes", "tab.close tb2 exists=yes"],
@@ -508,9 +510,9 @@ class HappReuseCases(HappBase):
         type(self).reuse = self.new_project("happ-reuse", "a9")
         (self.box.hc() / "term-t9").write_text(jq_c({"address": "t9", "state": "live", "argv": ["codex"], "turn": 3,
                                                    "labels": {"where": "mine / review"}}) + "\n", encoding="utf-8")
-        result = self.start(self.reuse, "--reviewer-session", "t9")
+        result = self.start(self.reuse, "--session", "review=t9")
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(self.loop(self.worktree(self.reuse)).value("reviewer.session"), "t9", result.stdout)
+        self.assertEqual(self.loop(self.worktree(self.reuse)).value("session_review.session"), "t9", result.stdout)
 
     def test_happ_41(self):
         """cleanup never closes or removes a reused terminal"""
@@ -520,7 +522,7 @@ class HappReuseCases(HappBase):
 
     def test_happ_42(self):
         """a reviewer terminal that does not exist is refused"""
-        result = self.start(self.reuse, "--reviewer-session", "t404")
+        result = self.start(self.reuse, "--session", "review=t404")
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("t404", result.stdout)
 
@@ -533,7 +535,7 @@ class HappReuseCases(HappBase):
         hooks.write_text('{"my-handoff":{"Stop":[{"command":"bash handoff-route"}]}}\n', encoding="utf-8")
         for key, value in (("harness", "agy"), ("model", "gemini-4-neon-high"), ("effort", "high")):
             self.box.lset(roles, f"engineer.{key}", value)
-        result = self.start(project, "--review", "agy:gemini-4-neon-high:high")
+        result = self.start(project, "--set", "review=agy:gemini-4-neon-high:high")
         type(self).agy_worktree = self.worktree(project)
         type(self).agy_argv = jq_c(["agy", "--model", "gemini-4-neon-high", "--effort", "high", "--settings",
                                    jq_c({"trustedWorkspaces": [str(self.agy_worktree)]}), "-i"])

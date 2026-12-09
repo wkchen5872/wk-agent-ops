@@ -63,47 +63,18 @@ class RouteBase(unittest.TestCase):
         self.box.hw(path, *PASS)
 
     def blocked(self, state):
-        path = self.loop(f"route-finish-blocked-{state}", f"r11-{state}")
+        path = self.loop(f"route-finish-blocked-{state}", f"r11-{state}", trigger="auto")
         self.box.hw(path, "--role", "finish", "--status", "blocked", "--head", "HEAD",
                     "--note", "step 5: doc-updater stopped")
         if state == "dirty":
             (path / "partial-docs.md").write_text("partial docs\n")
         self.box.route_in(path)
-        next_steps = ("尚未封存", "handoff-finish add-export", "已封存", "handoff-cleanup add-export --abandon")
         def matches(notice):
-            detail, next_step = notice.get("detail"), notice.get("next")
-            return (notice.get("kind") == "attention"
+            detail = notice.get("detail")
+            return (notice.get("kind") == "attention" and notice.get("stage") == "finish"
                     and isinstance(detail, str) and "step 5: doc-updater stopped" in detail
-                    and isinstance(next_step, str) and all(step in next_step for step in next_steps))
+                    and "handoff-finish" not in json.dumps(notice, ensure_ascii=False))
         self.assertTrue(self.box.jt(matches), self.box.notes())
-
-    def legacy(self, field):
-        path = self.loop(f"route-legacy-{field}", f"r-legacy-{field}", trigger="auto")
-        loop = self.yaml(path)
-        self.box.lset(loop, "finish_template.worktree", "new")
-        if field == "prompt":
-            expected = "{delivery}"
-            self.box.lset(loop, "finish_template.prompt", "$openspec-commit {change} {delivery}")
-        else:
-            expected = "finish.delivery"
-            self.box.lset(loop, expected, "local")
-        missing_host = field == "delivery-with-missing-host"
-        if missing_host:
-            self.box.lset(loop, "finish_template.host", "herdr")
-        self.pending_pass(path)
-        before = read(loop)
-        if missing_host:
-            out = self.box.run_entry("route", path, env={"PATH": self.box.path_without("herdr"),
-                                                         "HANDOFF_NOTIFY": FAKES / "notify.py",
-                                                         "HANDOFF_ROUTE_WAIT": "1"})
-        else:
-            out = self.box.route_in(path)
-        self.assertEqual((out.returncode, self.box.created(), self.box.msgs(), Path(f"{path}-finish").is_dir(), read(loop)),
-                         (0, "0", "", False, before), self.box.notes())
-        self.assertIn("02-review.yaml action=user:finish-refused", self.log(path))
-        self.assertTrue(self.box.jt(lambda n: n.get("kind") == "attention"
-                                    and isinstance(detail := n.get("detail"), str) and expected in detail),
-                        self.box.notes())
 
     def payload(self, payload, index, source):
         name = f"{index}-{source}"
@@ -200,7 +171,7 @@ class RouteFlowCases(RouteBase):
         options = agent.get("options", {})
         self.assertEqual((self.box.created(), data["placement"]["path"], data.get("customName"),
                           agent.get("agentName"), options.get("model"), options.get("reasoning_effort"),
-                          self.config(self.shared, "reviewer.session"), self.config(self.shared, "reviewer.worktree")),
+                          self.config(self.shared, "session_review.session"), self.config(self.shared, "session_review.worktree")),
                          ("1", str(self.shared), "codex - review - add-export", "codex", "gpt-6.1-sol", "high",
                           "sess-1", str(self.shared)))
 
@@ -223,15 +194,15 @@ class RouteFlowCases(RouteBase):
 
     def test_route_07(self):
         """the routing log keeps its action, session and model fields"""
-        self.assertTrue(grep(self.log(self.shared), r"action=reviewer:opened:sess-1 session=[^ ]+ .*model=", extended=True))
+        self.assertTrue(grep(self.log(self.shared), r"action=review:opened:sess-1 session=[^ ]+ .*model=", extended=True))
 
     def test_route_08(self):
         """routing log records the action and the session's model"""
-        self.assertTrue(grep(self.log(self.shared), r"action=reviewer:opened:sess-1 .*model="))
+        self.assertTrue(grep(self.log(self.shared), r"action=review:opened:sess-1 .*model="))
 
     def test_route_09(self):
         """outside herdr the routing log names the Xirp session"""
-        self.assertTrue(grep(self.log(self.shared), "action=reviewer:opened:sess-1 session=chirp-1 "))
+        self.assertTrue(grep(self.log(self.shared), "action=review:opened:sess-1 session=chirp-1 "))
 
     def test_route_10(self):
         """the same record is routed only once"""
@@ -244,7 +215,7 @@ class RouteFlowCases(RouteBase):
         self.box.hw(path, *IMPLEMENT)
         self.box.route_in(path, env={"HERDR_ENV": "1", "T_SID": "chirp-inherited"})
         self.assertEqual(self.box.created(), "1")
-        self.assertIn("action=reviewer:opened", self.log(path))
+        self.assertIn("action=review:opened", self.log(path))
         self.assertNotIn("chirp-inherited", self.log(path))
 
     def test_route_12(self):
@@ -290,14 +261,14 @@ class RouteFlowCases(RouteBase):
         self.assertIn("2 輪上限", self.box.notes())
 
     def test_route_18(self):
-        """pass in a coding-review-flow loop completes it: the user gets the finish and cleanup commands"""
+        """pass in a coding-review-flow loop completes it: one end notice with the cleanup command"""
         path = self.loop("route-pass", "r3")
         self.pending_pass(path)
         self.box.route_in(path)
         self.assertEqual(self.box.created(), "0")
-        self.assertIn("handoff-finish add-export", self.box.notes())
+        self.assertEqual(self.box.kinds(), "end")
         self.assertIn("handoff-cleanup add-export", self.box.notes())
-        self.assertIn("action=user:pass-end", self.log(path))
+        self.assertIn("02-review.yaml action=end ", self.log(path))
 
     def test_route_19(self):
         """pass in a coding-auto-flow loop opens the finish session"""
@@ -306,49 +277,28 @@ class RouteFlowCases(RouteBase):
         self.box.route_in(self.auto)
         data = self.session()
         self.assertEqual((self.box.created(), data.get("customName"), data["agent"]["options"].get("model"),
-                          self.config(self.auto, "finish.session")),
+                          self.config(self.auto, "session_finish.session")),
                          ("1", "codex - finish - add-export", "gpt-5.6-terra", "sess-1"))
 
     def test_route_20(self):
-        """a finish record only notifies the user"""
+        """a done record of the finish stage, whose next is end, completes the loop like any last stage"""
         self.box.hw(self.auto, "--role", "finish", "--status", "done", "--head", "HEAD")
         before = self.box.created()
         self.box.route_in(self.auto)
         self.assertEqual(self.box.created(), before)
-        self.assertIn("收尾結束", self.box.notes())
+        self.assertEqual(self.box.kinds(), "next end")
+        self.assertIn("迴圈完成", self.box.notes())
 
     def test_route_21(self):
-        """a blocked finish notice in a clean worktree gives the reason and both next steps"""
+        """a blocked finish notice in a clean worktree gives the reason and no handoff-finish retry"""
         self.blocked("clean")
 
     def test_route_22(self):
-        """a blocked finish notice in a dirty worktree gives the reason and both next steps"""
+        """a blocked finish notice in a dirty worktree is still the blocked notice"""
         self.blocked("dirty")
 
-    def test_route_26(self):
-        """auto finish from a separate review worktree refuses the legacy key in the implementer loop without changing either copy"""
-        path = self.loop("route-legacy-implementer", "r-legacy-implementer", "new", "auto")
-        review = Path(f"{path}-review")
-        impl_loop, review_loop = self.yaml(path), self.yaml(review)
-        self.box.lset(impl_loop, "finish_template.worktree", "new")
-        self.box.hw(path, *IMPLEMENT)
-        self.box.route_in(path)
-        self.box.wrpt(review)
-        self.box.hw(review, *PASS)
-        self.box.lset(impl_loop, "finish.delivery", "local")
-        before = read(impl_loop), read(review_loop)
-        out = self.box.route_in(review)
-        self.assertEqual((out.returncode, self.box.created(), self.box.msgs(), Path(f"{path}-finish").is_dir(),
-                          self.box.git(path, "branch", "--show-current")), (0, "1", "", False, "feature/add-export"))
-        self.assertEqual((read(impl_loop), read(review_loop)), before)
-        self.assertIsNone(self.config(review, "finish.delivery"))
-        self.assertIn("02-review.yaml action=user:finish-refused", self.log(review))
-        self.assertTrue(self.box.jt(lambda n: n.get("kind") == "attention"
-                                    and isinstance(detail := n.get("detail"), str)
-                                    and str(impl_loop) in detail and "finish.delivery" in detail), self.box.notes())
-
     def test_route_27(self):
-        """auto finish refuses an unclean pass"""
+        """an unclean pass in a coding-auto-flow loop opens no finish session"""
         path = self.loop("route-stale-auto", "r5", trigger="auto")
         self.pending_pass(path)
         (path / "dirty.txt").write_text("x\n")
@@ -392,11 +342,11 @@ class RouteFlowCases(RouteBase):
         head = self.impl(self.wa, "first")
         self.assertTrue(self.wb.is_dir() and self.yaml(self.wb).is_file())
         self.assertEqual(self.box.git(self.wb, "rev-parse", "HEAD"), head)
-        self.assertNotEqual(self.config(self.shared, "reviewer.worktree"), "x")
+        self.assertNotEqual(self.config(self.shared, "session_review.worktree"), "x")
         self.assertEqual(self.session()["placement"]["path"], str(self.wb))
         for path in (self.wa, self.wb):
-            self.assertEqual(self.config(path, "reviewer.worktree"), str(self.wb))
-            self.assertEqual(self.config(path, "reviewer.session"), "sess-1")
+            self.assertEqual(self.config(path, "session_review.worktree"), str(self.wb))
+            self.assertEqual(self.config(path, "session_review.session"), "sess-1")
 
     def test_route_32(self):
         """review in B is numbered 02 and the implementer gets B's absolute report path"""
@@ -419,10 +369,10 @@ class RouteFlowCases(RouteBase):
         self.assertTrue(grep(self.box.msgs(), f"^sess-1\t.*{self.round_two}"))
 
     def test_route_34(self):
-        """pass in B is numbered 04 and notifies the user"""
+        """pass in B is numbered 04 and completes the loop"""
         self.review(self.wb, "done", "reviews/r1.md")
         self.assertTrue((self.wb / HANDOFF / "04-review.yaml").is_file())
-        self.assertIn("handoff-finish add-export", self.box.notes())
+        self.assertIn("handoff-cleanup add-export", self.box.notes())
 
     def test_route_35(self):
         """an unclean review worktree is not moved and the reviewer is not messaged"""
@@ -433,7 +383,8 @@ class RouteFlowCases(RouteBase):
         self.box.route_in(self.wa)
         self.assertEqual(self.box.git(self.wb, "rev-parse", "HEAD"), self.round_two)
         self.assertEqual(len(self.box.msgs().splitlines()), before)
-        self.assertIn("審查 worktree", self.box.notes())
+        self.assertIn(str(self.wb), self.box.notes())
+        self.assertIn("action=user:branch-unclean", self.log(self.wa))
 
     def test_route_36(self):
         """hook mode returns at once and routes in the background"""
@@ -532,17 +483,19 @@ class RouteReportCases(RouteBase):
     """Slow git, report paths in messages, 0600 loop copies, round limits, symlinked copies, no gh and loops started before workflows."""
 
     def test_route_old_loop_auto(self):
-        """a loop.yaml started before workflows with finish.trigger auto still opens the finish session"""
+        """a loop.yaml from before workflows, with finish.trigger auto and no start, stops once for the user naming the
+        cleanup; no finish session opens and a second run sends nothing"""
         path = self.loop("route-old-auto", "r4o")
         loop = self.yaml(path)
-        text = re.sub(r"^workflow: .*\n|^stage_\w+:\n(  .*\n)*", "", read(loop), flags=re.M)
-        loop.write_text(text.replace("change: add-export\n", "change: add-export\nmax_rounds: 3\n")
-                        , encoding="utf-8")
-        self.box.lset(loop, "finish.trigger", "auto")
-        self.assertIsNone(kvfile.load(str(loop)).get("workflow"))
+        text = re.sub(r"^workflow: .*\n|^start: .*\n|^stage_\w+:\n(  .*\n)*", "", read(loop), flags=re.M)
+        loop.write_text(text.replace("change: add-export\n", "change: add-export\nmax_rounds: 3\nfinish:\n  trigger: auto\n"),
+                        encoding="utf-8")
+        self.assertIsNone(kvfile.load(str(loop)).get("start"))
         self.pending_pass(path)
         self.box.route_in(path)
-        self.assertEqual((self.box.created(), self.config(path, "finish.session")), ("1", "sess-1"), self.log(path))
+        self.box.route_in(path)
+        self.assertEqual((self.box.created(), self.box.kinds()), ("0", "attention"), self.log(path))
+        self.assertIn("handoff-cleanup add-export --abandon", self.box.notes())
 
     def test_route_50(self):
         """with a slow git, a hook call that captures its output returns within 2 seconds"""
@@ -652,7 +605,7 @@ class RouteReportCases(RouteBase):
         self.route_umask(self.mode)
         self.assertEqual((self.box.mode_of(self.mode_copy), self.box.created()), ("600", "0"))
         self.assertFalse(self.box.routed(self.mode, "01-implement.yaml"))
-        self.assertIn("01-implement.yaml action=reviewer:open-failed", self.log(self.mode))
+        self.assertIn("01-implement.yaml action=review:open-failed", self.log(self.mode))
         self.assertTrue(self.box.jt(lambda n: "python3 ~/.config/wk-workflow/handoff/handoff-route --foreground" in n.get("next", "")),
                         self.box.notes())
 
@@ -667,7 +620,7 @@ class RouteReportCases(RouteBase):
         """handoff-set rewrites both loop.yaml copies and both stay 0600"""
         out = self.replace_reviewer(self.mode, umask=0o022)
         self.assertEqual((out.returncode, self.box.mode_of(self.yaml(self.mode)), self.box.mode_of(self.mode_copy),
-                          self.config(self.mode, "review_template.harness")), (0, "600", "600", "claude"), out.stdout)
+                          self.config(self.mode, "template_review.harness")), (0, "600", "600", "claude"), out.stdout)
 
     def test_route_64(self):
         """max_rounds 3: round 2 goes back to the implementer"""
@@ -680,35 +633,6 @@ class RouteReportCases(RouteBase):
     def test_route_71(self):
         """max_rounds 1+1 is reported invalid: no message to the implementer, the stop is recorded once"""
         self.invalid_limit("1+1")
-
-    def test_route_74(self):
-        """a review loop.yaml symlinked to the implementer's leaves it whole and 0600, opens no reviewer and leaves the record unprocessed"""
-        cls = type(self)
-        cls.same = self.loop("route-samefile", "r18", "new")
-        loop = self.yaml(self.same)
-        cls.same_copy = self.yaml(Path(f"{self.same}-review"))
-        loop.chmod(0o600)
-        self.box.commit_in(self.same, "one")
-        self.box.hw(self.same, *IMPLEMENT)
-        failure = self.box.state / "create-fail"
-        failure.touch()
-        self.box.route_in(self.same)
-        failure.unlink()
-        self.same_copy.unlink()
-        self.same_copy.symlink_to(loop)
-        before = read(loop)
-        self.route_umask(self.same)
-        self.assertTrue(before)
-        self.assertEqual((read(loop), self.box.mode_of(loop), self.box.created()), (before, "600", "0"))
-        self.assertFalse(self.box.routed(self.same, "01-implement.yaml"), self.log(self.same))
-
-    def test_route_75(self):
-        """after the symlink is replaced with a file the rerun opens the reviewer"""
-        self.same_copy.unlink()
-        shutil.copy(self.yaml(self.same), self.same_copy)
-        self.box.route_in(self.same)
-        self.assertEqual(self.box.created(), "1")
-        self.assertTrue(self.box.routed(self.same, "01-implement.yaml"))
 
     def test_route_76(self):
         """routing never calls gh"""

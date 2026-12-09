@@ -115,23 +115,6 @@ class RoleWriteFailureTest(unittest.TestCase):
     def created(self, v):
         return self.fx.read(v["STATE"] + "/count").strip() or "0"
 
-    def test_routed_marker_not_cleared(self):
-        """a hand-off marker that cannot be cleared is reported, and the documented steps complete it (codex-role-review-r02/F-03)"""
-        v = self.open_reviewer("shared")
-        routed = v["PW"] + "/.agent-handoff/add-export/.routed"
-        patch, hits = replace_failing("*/.routed")
-        rc, out = self.role(v, ["review", "codex:gpt-6.2-sol:high", "--replace"], [patch])
-        with open(routed) as f:
-            kept = [l for l in f.read().splitlines() if l != "01-implement.yaml"]
-        with open(routed, "w") as f:
-            f.write("".join(l + "\n" for l in kept))
-        self.route_fg(v)
-        self.assertEqual(hits, [routed])
-        self.assertTrue(rc != 0 and kvfile.load(v["PW"] + "/.agent-handoff/add-export/loop.yaml").value("reviewer.session")
-                        == "sess-3", (rc, out))
-        self.assertIn(".routed", out)
-        self.assertIn("handoff-route --foreground", out)
-
     def copies_ok(self, v, rvl, check):
         return all(check(kvfile.load(f)) for f in (v["PW"] + "/.agent-handoff/add-export/loop.yaml", rvl))
 
@@ -145,10 +128,10 @@ class RoleWriteFailureTest(unittest.TestCase):
         rc, out = self.role(v, args, [patch])
         c1 = self.fx.read(rvl)
         rc2, out2 = self.role(v, args)
-        ok = self.copies_ok(v, rvl, lambda kv: kv.value("review_template_until_03.harness") == "codex"
-                            and kv.value("review_template_until_03.model") == "gpt-6.1-sol"
-                            and kv.value("review_template_until_03.effort") == "high"
-                            and kv.value("review_template.harness") == "pi")
+        ok = self.copies_ok(v, rvl, lambda kv: kv.value("template_review_until_03.harness") == "codex"
+                            and kv.value("template_review_until_03.model") == "gpt-6.1-sol"
+                            and kv.value("template_review_until_03.effort") == "high"
+                            and kv.value("template_review.harness") == "pi")
         self.assertEqual(hits, [rvl])
         self.assertTrue(rc != 0 and c1 == c0 and rc2 == 0 and ok, (out, out2))
 
@@ -164,11 +147,11 @@ class RoleWriteFailureTest(unittest.TestCase):
         out2 = "" if rc == 0 else self.role(v, args)[1]
 
         def whole(kv):
-            return (kv.value("review_template_until_03.harness") == "codex"
-                    and kv.value("review_template_until_03.model") == "gpt-6.1-sol"
-                    and kv.value("review_template_until_03.effort") == "high"
-                    and kv.get("review_template_until_03.provider") is not None
-                    and kv.get("review_template_until_03.billing") is not None)
+            return (kv.value("template_review_until_03.harness") == "codex"
+                    and kv.value("template_review_until_03.model") == "gpt-6.1-sol"
+                    and kv.value("template_review_until_03.effort") == "high"
+                    and kv.get("template_review_until_03.provider") is not None
+                    and kv.get("template_review_until_03.billing") is not None)
         # The copy is renamed into place once, whole: the one matching write is the one FAKE_MV_AFTER=1 lets through.
         self.assertEqual(hits, [rvl])
         self.assertTrue((rc == 0 or c1 == c0) and self.copies_ok(v, rvl, whole), (out, out2))
@@ -195,9 +178,9 @@ class RoleWriteFailureTest(unittest.TestCase):
         v, hits, _, _ = self.unrecorded_reviewer()
         rl = v["PW"] + "/.agent-handoff/add-export/loop.yaml"
         self.assertEqual(hits, [rl])
-        kvfile.write_key(rl, "reviewer.session", "sess-3")
+        kvfile.write_key(rl, "session_review.session", "sess-3")
         rc, out = self.role(v, ["review", "codex:gpt-6.2-sol:high", "--replace"])
         self.route_fg(v)
         deleted = self.fx.read(v["STATE"] + "/deleted").splitlines()
         self.assertTrue(rc == 0 and deleted[-1:] == ["sess-3"] and self.created(v) == "4"
-                        and kvfile.load(rl).value("reviewer.session") == "sess-4", (rc, out))
+                        and kvfile.load(rl).value("session_review.session") == "sess-4", (rc, out))

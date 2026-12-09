@@ -8,7 +8,7 @@ import re
 
 PARAMS = frozenset((
     "title_suffix tool model_suffix model_family_suffix project time tag message reason request_tool"
-    " delay agent change round verdict commit next detail"
+    " delay agent change round stage target commit next detail"
 ).split())
 _PLACEHOLDER = re.compile(r"\{([a-z_]+)\}")
 _PLACEHOLDERS_ONLY = re.compile(r"[ \t\n\v\f\r]*(\{[a-z_]+\}[ \t\n\v\f\r]*)+")

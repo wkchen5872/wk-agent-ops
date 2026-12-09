@@ -75,22 +75,22 @@ class Fixture(Sandbox):
 
     def pi_finish_loop(self):
         directory = self.tmp / "pi-pf"
-        self.new_loop(directory)
+        self.new_loop(directory, trig="auto")
         self.use_project(directory)
         self.fresh_state("pipf")
         self.pi_state("pf")
         home = self.pi_home("pf", directory)
-        self.pi_template(directory, "review_template")
+        self.pi_template(directory, "template_review")
         self.rpt(directory)
         self.hw(directory, *IMPLEMENT_DONE).check_returncode()
-        self.pi_template(directory, "finish_template")
-        self.lset(directory / ".agent-handoff/add-export/loop.yaml", "finish_template.worktree", "new")
+        self.pi_template(directory, "template_finish")
+        self.lset(directory / ".agent-handoff/add-export/loop.yaml", "template_finish.worktree", "new")
         return directory, home
 
-    def herdr_loop(self, project, state):
+    def herdr_loop(self, project, state, *args):
         self.herdr_project(project)
         self.fresh_state(state)
-        self.start_in(project, "add-export", stderr=subprocess.STDOUT, check=True)
+        self.start_in(project, "add-export", *args, stderr=subprocess.STDOUT, check=True)
         worktree = f"{project}-add-export"
         self.wrpt(worktree)
         self.commit_in(worktree, "impl")

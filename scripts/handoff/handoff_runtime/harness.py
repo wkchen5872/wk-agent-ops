@@ -14,7 +14,7 @@ from agent_runtime.agents import AGENTS, Launch
 from . import HandoffError, kvfile
 from .jsonvalues import items, json_values
 from .kvfile import KV
-from .model import HOST_NAMES, Role, RoleTemplate, check_line, legacy_delivery_check
+from .model import HOST_NAMES, RoleTemplate, check_line, role_of, stage_names, template_sec
 
 
 def hook_registered(path: str) -> bool:
@@ -306,8 +306,6 @@ def check_template(t: RoleTemplate, sec: str) -> None:
 
 def parse_template(kv: KV, sec: str) -> RoleTemplate:
     """ho_template_check: the template in section sec of kv, checked; raises HandoffError with the reason."""
-    if sec.startswith("finish"):
-        legacy_delivery_check(kv, sec)
     t = RoleTemplate.from_kv(kv, sec)
     h = HARNESSES.get(t.harness)
     missing = [k for k in ("harness", "model", "effort", "name", "prompt") + (h.fields if h else ())
@@ -319,27 +317,32 @@ def parse_template(kv: KV, sec: str) -> RoleTemplate:
     if t.host not in HOST_NAMES:
         raise HandoffError("%s host must be one of %s, got '%s'" % (sec, ", ".join(HOST_NAMES), t.host))
     check_template(t, sec)
-    if (sec.startswith("review") or sec.startswith("finish")) and t.worktree not in ("", "shared", "new"):
+    if t.worktree not in ("", "shared", "new"):
         raise HandoffError("%s worktree must be shared or new, got '%s'" % (sec, t.worktree))
     return t
 
 
-def shared_worktree_error(kv: KV, suffix: str) -> Optional[str]:
-    """A worktree holds one Pi role (design decisions 1, 2, 8): the implementer, plus every review or finish role not in
-    a worktree of its own. suffix is "" for roles.yaml and _template for loop.yaml."""
-    shared = [r.value for r in Role if kv.value(r.value + suffix + ".harness") == "pi"
-              and (r is Role.IMPLEMENT or kv.value(r.value + suffix + ".worktree") != "new")]
+def shared_worktree_error(kv: KV, secs: List[str]) -> Optional[str]:
+    """A worktree holds one Pi role (design decisions 1, 2, 8): the start stage's (secs[0]), plus every other stage's
+    (secs[1:]) not in a worktree of its own. secs are the stages' sections in kv (roles scratch or loop.yaml)."""
+    shared = [role_of(sec) for i, sec in enumerate(secs) if kv.value(sec + ".harness") == "pi"
+              and (i == 0 or kv.value(sec + ".worktree") != "new")]
     if len(shared) < 2:
         return None
-    return ("Pi roles %s would share the implementer worktree; a worktree holds one Pi role, so set worktree: new for "
-            "the Pi review or finish stage (in .agent-handoff/workflows.yaml, or with handoff-set --worktree new)"
-            % " and ".join(shared))
+    return ("Pi roles %s would share the start worktree; a worktree holds one Pi role, so set worktree: new for the "
+            "later Pi stage (in .agent-handoff/workflows.yaml, or with handoff-set --worktree new)" % " and ".join(shared))
+
+
+def loop_secs(kv: KV) -> List[str]:
+    """The template sections of loop.yaml's stages, start stage first (shared_worktree_error's order)."""
+    start = kv.value("start")
+    return [template_sec(s) for s in [start] + [n for n in stage_names(kv) if n != start] if s]
 
 
 def record_section(loop_path: str, rec_path: str) -> str:
     """The template section a record answers to. handoff-set keeps the template it replaces as
-    <role>_template_until_<NN> for the records numbered below NN; later records use the current one."""
-    sec, n = kvfile.load(rec_path).value("role") + "_template", int(os.path.basename(rec_path)[:2])
+    template_<stage>_until_<NN> for the records numbered below NN; later records use the current one."""
+    sec, n = template_sec(kvfile.load(rec_path).value("role")), int(os.path.basename(rec_path)[:2])
     try:
         with open(loop_path, encoding="utf-8", errors="surrogateescape") as f:
             lines = f.read().split("\n")
@@ -374,9 +377,9 @@ def agent_block() -> str:
 def owned_files(loop_path: str, worktree: str) -> Optional[str]:
     """The first file in worktree a role's harness owns (Harness.owned_file), across the roles of loop.yaml."""
     loop = kvfile.load(loop_path)
-    for r in Role:
-        h = HARNESSES.get(loop.value(r.template_section + ".harness"))
-        f = h.owned_file(loop, r.template_section, worktree) if h else None
+    for sec in map(template_sec, stage_names(loop)):
+        h = HARNESSES.get(loop.value(sec + ".harness"))
+        f = h.owned_file(loop, sec, worktree) if h else None
         if f:
             return f
     return None

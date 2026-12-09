@@ -18,14 +18,15 @@ def _compact(value: dict) -> str:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n"
 
 
-def notify(ctx: dict, kind: str, verdict: str, next: str, detail: str) -> None:
-    """kind: implement, review, finish (progress) or attention (the loop waits for the user). The notifier runs with
-    this Python, gets the structured handoff event and applies its own switches. No notifier installed: nothing is
-    sent. Failures never reach the caller; what the notifier prints on stdout is passed on."""
+def notify(ctx: dict, kind: str, next: str, detail: str) -> None:
+    """kind: next, failure, end (progress, by the record's outcome) or attention (the loop waits for the user); ctx
+    carries stage (the record's) and target (the stage given the work, "" for none) (design D8). The notifier runs
+    with this Python, gets the structured handoff event and applies its own switches. No notifier installed: nothing
+    is sent. Failures never reach the caller; what the notifier prints on stdout is passed on."""
     n = notifier()
     if not os.path.isfile(n):
         return
-    event = dict(ctx, kind=kind, verdict=verdict, next=next, detail=detail)
+    event = dict({"stage": "", "target": ""}, **ctx, kind=kind, next=next, detail=detail)
     r = proc.run([sys.executable, n, "handoff"], input=_compact(event))
     sys.stdout.write(r.stdout)
     sys.stdout.flush()

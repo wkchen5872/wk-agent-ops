@@ -10,7 +10,7 @@ from handoff_runtime import kvfile
 HANDOFF = Path(".agent-handoff/add-export")
 IMPLEMENT = ("--role", "implement", "--status", "done", "--head", "HEAD")
 PASS = ("--role", "review", "--status", "done", "--head", "HEAD", "--report", "r.md")
-STAGES = ("implement", "review", "finish")
+STAGES = ("implement", "review")
 
 
 class StartCases(unittest.TestCase):
@@ -40,7 +40,7 @@ class StartCases(unittest.TestCase):
         self.assertEqual((loop.value("starter.session"), loop.value("starter_template.host"),
                           loop.value("starter_template.harness")), ("tS", "herdr-app", "claude"))
         self.assertEqual([loop.value("stage_%s.blocked" % s) for s in STAGES] + [loop.value("workflow_end")],
-                         ["starter"] * 4)
+                         ["starter"] * 3)
 
     def test_plain_shell_or_no_host(self):
         """run from a shell in a Herdr app terminal, or outside any host: no starter"""
@@ -55,7 +55,7 @@ class StartCases(unittest.TestCase):
         text = "\n".join(l for l in text.splitlines() if "blocked:" not in l and "end: starter" not in l) + "\n"
         loop = self.start("starter-nokeys", env={"HC_TERMINAL_ID": "tS"}, workflows=text)
         self.assertEqual(loop.value("starter.session"), "tS")
-        self.assertEqual([loop.get("stage_%s.blocked" % s) for s in STAGES] + [loop.get("workflow_end")], [None] * 4)
+        self.assertEqual([loop.get("stage_%s.blocked" % s) for s in STAGES] + [loop.get("workflow_end")], [None] * 3)
 
 
 class RouteBase(unittest.TestCase):
@@ -72,7 +72,7 @@ class RouteBase(unittest.TestCase):
         self.box.use_project(path)
         self.box.fresh_state(name)
         y = path / HANDOFF / "loop.yaml"
-        for s in STAGES:
+        for s in STAGES + (("finish",) if auto else ()):
             if blocked:
                 self.box.lset(y, "stage_%s.blocked" % s, blocked)
         if end:
@@ -142,12 +142,12 @@ class RouteBlockedCases(RouteBase):
             for blocked, end, want in (("starter", "user", 1), ("user", "starter", 0)):
                 name = "st-stop-%s-%s" % (why, blocked)
                 with self.subTest(name):
-                    path = self.loop(name, blocked=blocked, end=end)
+                    path = self.loop(name, blocked=blocked, end=end, auto=why == "finish-dirty")
                     if why == "pi":
                         y = path / HANDOFF / "loop.yaml"
                         for k, v in (("harness", "pi"), ("provider", "openai-codex"), ("model", "gpt-6.2-sol"),
                                      ("effort", "high"), ("billing", "subscription")):
-                            self.box.lset(y, "review_template." + k, v)
+                            self.box.lset(y, "template_review." + k, v)
                     if why == "finish-dirty":
                         self.box.hw(path, "--role", "finish", "--status", "done", "--head", "HEAD")
                     else:
@@ -186,7 +186,7 @@ class RouteCompletionCases(RouteBase):
                 (self.box.state / "create-fail").touch()
                 self.box.hw(path, *IMPLEMENT)
                 self.box.route_in(path)
-                self.assertIn("reviewer:open-failed", self.log(path))
+                self.assertIn("review:open-failed", self.log(path))
                 self.assert_once(path)
                 if then == "delivered":
                     (self.box.state / "create-fail").unlink()
@@ -211,7 +211,7 @@ class RouteCompletionCases(RouteBase):
                     self.box.hw(path, *IMPLEMENT)
                     self.box.hw(path, *PASS)
                 self.box.route_in(path)
-                self.assertRegex(self.log(path), "action=user:(pass-end|finish-done)")
+                self.assertRegex(self.log(path), "action=end ")
                 if want:
                     self.assert_once(path, ("迴圈完成",))
                 else:

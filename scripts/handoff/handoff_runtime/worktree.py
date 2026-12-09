@@ -1,20 +1,18 @@
 """Where a loop's directories and worktrees are, and removing a loop worktree."""
 from __future__ import annotations
 
-import glob
 import os
 import re
 import sys
-from dataclasses import dataclass
-from typing import Callable, List, Optional
+from typing import Dict, List, Optional
 
 from agent_runtime import proc
 
 from . import kvfile
-from .model import Loop, Role
+from .model import Loop, session_sec, stage_names
 
-ROLE_WORKTREES = ("implementer.worktree", "reviewer.worktree", "finish.worktree")
-RECORD = re.compile(r"([0-9]{2})-(implement|review|finish)\.yaml")
+# A record of any stage a workflow may define (agent-handoff-records): NN-<stage>.yaml.
+RECORD = re.compile(r"([0-9]{2})-([a-z0-9-]+)\.yaml")
 
 
 def change_dir(wt: str, change: str) -> str:
@@ -32,11 +30,16 @@ def load_loop(d: str) -> kvfile.KV:
     return kvfile.load(loop_yaml(d))
 
 
+def stage_worktrees(kv: kvfile.KV) -> List[str]:
+    """The worktree every stage of loop.yaml records, start stage first; "" for a stage with none yet."""
+    start, names = kv.value("start"), stage_names(kv)
+    return [kv.value(session_sec(s) + ".worktree") for s in [start] + [n for n in names if n != start] if s]
+
+
 def loop_dirs(d: str) -> List[str]:
-    """Every change directory of a loop, starting with d (the implementer's): one per role worktree that has one."""
+    """Every change directory of a loop, starting with d (the start stage's): one per stage worktree that has one."""
     change, kv, out = os.path.basename(d), load_loop(d), [d]
-    for k in ROLE_WORKTREES:
-        wt = kv.value(k)
+    for wt in stage_worktrees(kv):
         if wt and os.path.isdir(change_dir(wt, change)) and change_dir(wt, change) not in out:
             out.append(change_dir(wt, change))
     return out
@@ -55,14 +58,18 @@ def loop_set(d: str, key: str, value: str) -> bool:
 
 
 def find_loop_dir(change: str, d: Optional[str] = None) -> Optional[str]:
-    """The implementer's change directory of <change>'s loop, found from any worktree of the repository."""
+    """The start worktree's change directory of <change>'s loop, found from any worktree of the repository."""
     out = proc.run(["git", "-C", d or os.getcwd(), "worktree", "list", "--porcelain"]).stdout
     for line in out.split("\n"):
         if not line.startswith("worktree "):
             continue
         if not os.path.isfile(loop_yaml(change_dir(line[9:], change))):
             continue
-        impl = load_loop(change_dir(line[9:], change)).value("implementer.worktree")
+        kv = load_loop(change_dir(line[9:], change))
+        if not kv.value("start"):
+            # A loop started before stages were named (design D10): only its own directory is found, to clean it up.
+            return change_dir(line[9:], change)
+        impl = kv.value(session_sec(kv.value("start")) + ".worktree")
         if impl and os.path.isfile(loop_yaml(change_dir(impl, change))):
             return change_dir(impl, change)
     return None
@@ -75,10 +82,6 @@ def find_any_loop(change: str, d: Optional[str] = None) -> Optional[str]:
         if line.startswith("worktree ") and os.path.isfile(loop_yaml(change_dir(line[9:], change))):
             return change_dir(line[9:], change)
     return None
-
-
-def has_finish_record(d: str) -> bool:
-    return any(glob.glob(glob.escape(x) + "/[0-9][0-9]-finish.yaml") for x in loop_dirs(d))
 
 
 def newest_in(d: str) -> Optional[str]:
@@ -105,31 +108,43 @@ def newest_in_loop(d: str) -> Optional[str]:
     return best
 
 
-@dataclass(frozen=True)
-class Placement:
-    """Where a role opens: path, used as it is (commit None), or first checked out at commit, or at a commit not
-    known yet (commit "", decided when it opens)."""
+def stage_counts(d: str) -> Dict[str, int]:
+    """How many records each stage has written in the loop, across its worktrees, each real directory once (design
+    D3): a stage's rounds and its round limit count these."""
+    seen, counts = set(), {}  # type: set, Dict[str, int]
+    for x in loop_dirs(d):
+        real = os.path.realpath(x)
+        if real in seen:
+            continue
+        seen.add(real)
+        try:
+            names = os.listdir(x)
+        except OSError:
+            continue
+        for name in names:
+            m = RECORD.fullmatch(name)
+            if m and os.path.exists(x + "/" + name):
+                counts[m.group(2)] = counts.get(m.group(2), 0) + 1
+    return counts
 
-    path: str
-    commit: Optional[str] = None
+
+def stage_worktree(loop: Loop, stage: str, mode: Optional[str] = None) -> str:
+    """The worktree a stage works in (design D6): <start worktree>-<stage> when its worktree mode is new (mode, else the
+    one loop.yaml records), else the start worktree. It never depends on the stage's name."""
+    mode = loop.stages[stage].worktree if mode is None else mode
+    start = loop.start_worktree
+    return start + "-" + stage if mode == "new" and stage != loop.start else start
 
 
-def placement(loop: Loop, role: Role, mode: str, record_state: str, record_head: str,
-              impl_head: Callable[[], str]) -> Placement:
-    """The worktree a role opens in, for template worktree mode (shared or new), given the newest record as
-    "<role>/<status>" and its head. A review or finish with mode new gets its own worktree beside the
-    implementer's, checked out at the record's head once it is the one the role continues from. A blocked finish
-    stays where it ran, except that a finish that ran in the implementer's worktree and now has mode new moves to
-    its own, from the implementer's HEAD (impl_head, read only then)."""
-    impl = loop.roles[Role.IMPLEMENT].worktree
-    if role is Role.REVIEW and mode == "new":
-        return Placement(impl + "-review", record_head if record_state == "implement/done" else "")
-    if role is Role.FINISH and record_state == "finish/blocked":
-        wt = loop.roles[Role.FINISH].worktree or impl
-        return Placement(impl + "-finish", impl_head()) if mode == "new" and wt == impl else Placement(wt)
-    if role is Role.FINISH and mode == "new":
-        return Placement(impl + "-finish", record_head if record_state == "review/done" else "")
-    return Placement(impl)
+def branch_holder(any_wt: str, branch: str) -> Optional[str]:
+    """The worktree git reports branch checked out in (design D6: it is never recorded); None when none has it."""
+    wt = None
+    for line in proc.run(["git", "-C", any_wt, "worktree", "list", "--porcelain"]).stdout.split("\n"):
+        if line.startswith("worktree "):
+            wt = line[9:]
+        elif line == "branch refs/heads/" + branch:
+            return wt
+    return None
 
 
 def remove(main: str, wt: str) -> bool:

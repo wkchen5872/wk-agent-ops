@@ -99,14 +99,18 @@ python3 scripts/notify/telegram/setup.py update types
 | `NOTIFY_USER_INPUT` | 等待回應 | 偵測到等待回應即通知；Codex 同步問題由按需檢查器偵測，預設開啟 |
 | `NOTIFY_FAILURE` | 異常停止 | 工具異常中斷或錯誤；預設開啟 |
 
-### 三大交接迴圈（Agent Handoff）進度開關
+### 交接迴圈（Agent Handoff）進度開關
+
+依交件單的結果分三種，不分階段；通知寫出寫交件單的階段與接手的階段。
 
 | 設定鍵 | 選單名稱 | 預設 | 說明 |
 |---|---|---|---|
-| `NOTIFY_HANDOFF_IMPLEMENT` | 實作交件 | 開啟 | 實作者完成實作並寫出交件單 |
-| `NOTIFY_HANDOFF_REVIEW` | 審查結果 | 開啟 | 審查者提出退回修正或通過結論 |
-| `NOTIFY_HANDOFF_FINISH` | 收尾完成 | 開啟 | 收尾角色完成封存、更新文件與 commit |
+| `NOTIFY_HANDOFF_NEXT` | 交件單交給下一階段 | 開啟 | `done` 交件單已交給該階段的 `next` |
+| `NOTIFY_HANDOFF_FAILURE` | 交件單退回 | 開啟 | `failure` 交件單已退回該階段的 `failure` |
+| `NOTIFY_HANDOFF_END` | 交件單迴圈完成 | 開啟 | `done` 交件單的階段 `next` 為 `end`（設計迴圈走到 `end` 改發「需要你處理」） |
 | （無開關） | 需要你處理 | 略過分類開關 | 迴圈停下等你介入（`blocked`、輪數上限等），須啟用 Telegram 並設定憑證 |
+
+舊的 `NOTIFY_HANDOFF_IMPLEMENT`、`_REVIEW`、`_FINISH` 已不再有作用；安裝、更新或修復通知 hook 時，設定檔仍有它們會印出警告並指出新名稱（不會自動修改）。
 
 > **授權延遲通知（預設 30 秒）**：持續等待達 `NOTIFY_AUTHORIZATION_DELAY_SECONDS` 才通知。設為 `0` 可取消延遲，仍依宿主可取得的等待訊號判斷。Claude Code 或 Codex 缺少確認等待狀態的證據時，可能發送「Approval Status Unknown」。授權通知只帶通用工具標籤等中繼資料。各工具的判斷與去重方式見 [授權等待檢查](architecture.md#4-授權等待檢查預設-30-秒)。
 
@@ -131,9 +135,9 @@ Process finished successfully {tag}
 
 ### 自訂範本
 
-將與內建檔同名的 Markdown 放入 `~/.config/ai-notify/templates/<name>.md` 即可覆寫（內建名稱：`completion`、`stopped`、`question`、`action-required`、`generic`、`authorization`、`authorization-unconfirmed`、`handoff-implement`、`handoff-review`、`handoff-finish`、`handoff-attention`）。
+將與內建檔同名的 Markdown 放入 `~/.config/ai-notify/templates/<name>.md` 即可覆寫（內建名稱：`completion`、`stopped`、`question`、`action-required`、`generic`、`authorization`、`authorization-unconfirmed`、`handoff-next`、`handoff-failure`、`handoff-end`、`handoff-attention`）。舊名稱 `handoff-implement.md`、`handoff-review.md`、`handoff-finish.md` 的自訂範本不再使用，請改名為 `handoff-next.md`、`handoff-failure.md`、`handoff-end.md`；安裝通知 hook 時會警告。
 
-可用佔位符：`{title_suffix} {tool} {model_suffix} {model_family_suffix} {project} {time} {tag} {message} {reason} {request_tool} {delay}`（交件單另支援 `{agent} {change} {round} {verdict} {commit} {next} {detail}`）。例如不想顯示小版本號時，可將工具行改為 `🤖 {tool}{model_family_suffix}`。
+可用佔位符：`{title_suffix} {tool} {model_suffix} {model_family_suffix} {project} {time} {tag} {message} {reason} {request_tool} {delay}`（交件單另支援 `{agent} {change} {round} {stage} {target} {commit} {next} {detail}`；`{target}` 在「迴圈完成」與「需要你處理」為空，舊的 `{verdict}` 不再填入）。例如不想顯示小版本號時，可將工具行改為 `🤖 {tool}{model_family_suffix}`。
 
 ---
 

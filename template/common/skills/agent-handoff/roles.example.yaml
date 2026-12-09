@@ -12,7 +12,7 @@
 # Placeholders ({change} {round} ...) are filled only in a loop; --role sends instructions as written.
 # Prompts and instructions are sent as written: name a skill in words ("use the change-impl-review skill"), not in one
 # tool's call syntax, so the role can use it whatever tool it runs.
-# Which role runs each step, the round limit and the review and finish worktrees are set by the workflow
+# Which role runs each stage, the round limits and the stage worktrees are set by the workflow
 # (workflows.example.yaml); a stage names its role by section, so a role section may have any name.
 # The example workflows name the role sections below.
 
@@ -62,7 +62,7 @@ closer:
   model: gpt-6.1-terra
   effort: medium
   name: "codex - finish - {change}"
-  instructions: "使用 openspec-commit Skill 收尾。封存時若有待同步的 delta spec，直接同步主規格後封存，不需詢問。未完成的 task 若都列在最新一份通過的審查報告的「尚待最後驗收」，照常封存並讓它們保持未勾選，在交件單的 note 註明，不需詢問；有其他未完成的 task 時停下來，交件單用 blocked 回報。"
+  instructions: "使用 openspec-commit Skill 收尾。封存時若有待同步的 delta spec，直接同步主規格後封存，不需詢問。未完成的 task 若都列在最新一份通過的審查報告的「尚待最後驗收」，照常封存並讓它們保持未勾選，在交件單的 note 註明，不需詢問；有其他未完成的 task 時停下來，交件單用 blocked 回報。若 change 已不在 openspec/changes/ 下（已封存），不要再封存，回報剩下的步驟。"
 
 # Task loop (handoff-start --name <loop-name> --prompt <text>, task-review-flow): the task is in
 # .agent-handoff/<loop-name>/task.md and there is no change to plan or archive. An existing roles.yaml is never

@@ -1,338 +1,26 @@
-"""handoff-finish: open the finish session for a loop whose newest record is a current passing review, or retry a
-blocked finish.
-
-The helpers print the way the bash runtime's did (reasons on stdout, host errors on stderr) and return an exit
-status; main reads them through captured, as bash read them through "$(... 2>&1)".
-"""
+"""handoff-finish: a shortcut that opens the closer role alone, outside the loop, in the worktree where git reports the
+loop's branch checked out (generalize-handoff-stages D7). It is handoff-start --role closer --prompt <change> run there:
+it checks no record or worktree, writes no record and sends no handoff notice."""
 from __future__ import annotations
 
-import contextlib
-import glob
-import io
 import os
 import sys
-from typing import Callable, List, Optional, Tuple
+from typing import List
 
-from agent_runtime import git, proc
+from agent_runtime import git
 
-from .. import HandoffError, change_from_arg, checks, cp, harness, is_id, kvfile, launch, model, os_error_text, worktree
-from ..hosts.delivery import Status, guard
-from ..model import Loop, Record, Role
-from ..worktree import loop_set
+from .. import HandoffError, change_from_arg, is_id, kvfile, worktree
+from .start import start_role
 
-HELP = """Open the finish session for a loop whose newest record is a current passing review.
+HELP = """Open the closer role alone for a change, in the worktree that has its branch checked out.
 Usage: handoff-finish <branch>
   <branch>  feature/<change-id>, or the change id alone; no other branch prefix
-Requirements: the newest record of the loop is review/done (a passing review), its head equals the
-implementer worktree's HEAD, that worktree is clean, and no finish record exists.
-Run again before the finish session writes a record, it reports that session instead of opening another.
-After a blocked finish, it retries if the Change is unarchived and the finish worktree is clean
-and builds on the passing review. The existing session retries, or a new one opens.
-With finish worktree "new", the implementer worktree is detached at the same commit
+The same as running handoff-start --role closer --prompt <change-id> in that worktree: its first message is the
+closer's instructions followed by the change id. No worktree is created and no branch is moved; the loop's records
+and worktrees are not checked, and the role is not part of the loop (it writes no record and sends no handoff notice).
 """
 USAGE = "Usage: handoff-finish <branch>"
-
-
-def captured(fn: Callable, *args) -> Tuple[object, str]:
-    """fn's result and everything it printed on stdout and stderr, without trailing newlines."""
-    buf = io.StringIO()
-    with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
-        result = fn(*args)
-    return result, buf.getvalue().rstrip("\n")
-
-
-def _err(text: str) -> None:
-    print(text, file=sys.stderr)
-
-
-def _last_line(text: str) -> str:
-    return text.rsplit("\n", 1)[-1]
-
-
-def _rmdir(d: str) -> None:
-    try:
-        os.rmdir(d)
-    except OSError as e:
-        _err(os_error_text("rmdir", e))
-
-
-def _pending(loop_dir: str, role: str) -> bool:
-    """An earlier open left the role waiting for its first prompt."""
-    return worktree.load_loop(loop_dir).value(role + ".pending_prompt") == "true"
-
-
-def _git(d: str, *args: str) -> bool:
-    """git -C d <args>, passing its stderr on."""
-    r = proc.run(["git", "-C", d] + list(args))
-    print(r.stderr, end="", file=sys.stderr)
-    return r.returncode == 0
-
-
-def finish_check(d: str) -> Tuple[bool, str]:
-    """(True, the passing head), or (False, the reason the loop cannot finish)."""
-    loop_path = worktree.loop_yaml(d)
-    impl = kvfile.load(loop_path).value("implementer.worktree")
-    if worktree.has_finish_record(d):
-        return False, "the loop already has a finish record (a blocked one is retried with handoff-finish)"
-    rec = worktree.newest_in_loop(d)
-    if rec is None:
-        return False, "the loop has no records"
-    r = kvfile.load(rec)
-    if r.value("role") != "review":
-        return False, "the newest record is %s, not a passing review" % os.path.basename(rec)
-    status = Record.from_kv(r).status
-    if status != "done":
-        return False, "the newest review is status %s, not done" % (status or "unreadable")
-    why = harness.record_check(loop_path, rec)
-    if why is not None:
-        return False, "the passing review %s does not match the Pi review template: %s" % (os.path.basename(rec), why)
-    head = r.value("head")
-    if git.head(impl) != head:
-        return False, "the passing review is for %s but the implementer worktree is at %s" % (head, git.head(impl))
-    if not git.clean(impl):
-        return False, "the implementer worktree has uncommitted changes"
-    return True, head
-
-
-def unarchived(change: str, wt: str) -> Optional[str]:
-    """Manual recovery guidance when the finish worktree wt no longer holds the unarchived Change; None while it does."""
-    if os.path.isdir("%s/openspec/changes/%s" % (wt, change)):
-        return None
-    return ("Change '%s' is already archived (openspec/changes/%s is absent from %s). Complete the remaining steps by hand, "
-            "then run handoff-cleanup %s --abandon once the worktrees are clean." % (change, change, wt, change))
-
-
-def finish_record(d: str, wt: str, change: str) -> bool:
-    """Give the finish worktree its own loop.yaml naming itself, then record it in every loop.yaml. Both are attempted;
-    either failing fails. The copy alone proves the loop prepared the worktree when the implementer's record cannot
-    be written."""
-    copy, ok = worktree.loop_yaml(worktree.change_dir(wt, change)), True
-    try:
-        try:
-            os.makedirs(os.path.dirname(copy), exist_ok=True)
-        except OSError as e:
-            _err(os_error_text("mkdir", e))
-            raise
-        try:
-            cp(worktree.loop_yaml(d), copy)
-        except OSError as e:
-            _err(os_error_text("cp", e))
-            raise
-        kvfile.write_key(copy, "finish.worktree", wt)
-    except OSError:
-        _err("cannot copy loop.yaml into the finish worktree " + wt)
-        ok = False
-    if not loop_set(d, "finish.worktree", wt):
-        _err("cannot record the finish worktree %s in loop.yaml" % wt)
-        ok = False
-    return ok
-
-
-def finish_prepared(loop_path: str, wt: str, change: str, impl: str) -> bool:
-    """This loop prepared wt: the implementer's loop.yaml records it, or (when that record could not be written, so it
-    still names no finish worktree or the implementer's) wt holds this loop's untracked loop.yaml naming it. A worktree
-    made by hand has neither and is never taken over."""
-    copy = worktree.loop_yaml(worktree.change_dir(wt, change))
-    recorded = kvfile.load(loop_path).value("finish.worktree")
-    if recorded == wt:
-        return True
-    if recorded not in ("", impl) or not os.path.isfile(copy) or git.tracked(wt, ".agent-handoff/%s/loop.yaml" % change):
-        return False
-    c = kvfile.load(copy)
-    return c.value("change") == change and c.value("implementer.worktree") == impl and c.value("finish.worktree") == wt
-
-
-def finish_worktree(d: str, wt: str, impl: str, change: str, head: str) -> Optional[str]:
-    """The finish worktree wt of a finish role with worktree new. A new one takes over feature/<change> while the
-    implementer worktree is detached at head. A retry after a failed open reuses only the clean finish worktree this
-    loop prepared on the feature branch at head; anything else is left untouched. The record and the copy are written
-    (again) either way. None when it cannot be used (stderr says why)."""
-    branch = "feature/" + change
-    if os.path.isdir(wt):
-        current = proc.run(["git", "-C", wt, "branch", "--show-current"]).stdout.rstrip("\n")
-        if not (finish_prepared(worktree.loop_yaml(d), wt, change, impl) and current == branch and git.head(wt) == head
-                and git.clean(wt)):
-            _err("cannot reuse the finish worktree " + wt)
-            return None
-    else:
-        # The new worktree checks out the branch: it must be at the commit the finish continues from.
-        tip = proc.run(["git", "-C", impl, "rev-parse", "-q", "--verify", "refs/heads/" + branch])
-        if tip.stdout.rstrip("\n") != head:
-            _err("%s is at %s, not %s; the finish worktree was not created"
-                 % (branch, tip.stdout.rstrip("\n") if tip.returncode == 0 else "nothing", head))
-            return None
-        if not _git(impl, "checkout", "-q", "--detach", head):
-            _err("cannot detach the implementer worktree")
-            return None
-        if proc.run(["git", "-C", impl, "worktree", "add", "-q", wt, branch]).returncode != 0:
-            _git(impl, "checkout", "-q", branch)
-            _err("cannot create the finish worktree " + wt)
-            return None
-        # The branch may have moved between the check and the checkout: open only at the expected commit.
-        if git.head(wt) != head:
-            _err("the finish worktree %s checked out %s, not %s; not opened. Remove that worktree, then run handoff-finish "
-                 "again" % (wt, git.head(wt), head))
-            return None
-    return wt if finish_record(d, wt, change) else None
-
-
-def open_finish(d: str) -> int:
-    """Check the loop, prepare the finish worktree and open the finish session; prints its session."""
-    ok, head = finish_check(d)
-    if not ok:
-        _err("cannot finish: " + head)
-        return 1
-    # No finish record yet, so a recorded session that still exists is the finish in progress.
-    # ponytail: an idle one that died without a record is reused too; delete it in Xirp for a new one.
-    kv = worktree.load_loop(d)
-    sid = kv.value("finish.session")
-    if sid and not _pending(d, "finish") and launch.exists(d, "finish", sid):
-        # An open finish whose first prompt was not confirmed is not taken as started until the user checks it.
-        refused = guard(d, "finish", sid)
-        if refused:
-            _err(refused)
-            return 1
-        print(sid)
-        return 0
-    impl, change = kv.value("implementer.worktree"), kv.value("change")
-    mode = kv.get("finish_template.worktree")
-    mode = "shared" if mode is None else mode
-    p = worktree.placement(Loop.from_kv(kv), Role.FINISH, mode, "review/done", head, lambda: git.head(impl))
-    wt = p.path
-    if p.commit is not None:
-        wt = finish_worktree(d, p.path, impl, change, p.commit)
-        if wt is None:
-            return 1
-    newest = worktree.newest_in_loop(d)
-    dv = launch.open_role(d, "finish_template", wt, head, kvfile.load(newest).value("round") if newest else "", "",
-                          newest or "")
-    if dv.status is not Status.CONFIRMED:
-        return 1
-    loop_set(d, "finish.session", dv.session)
-    if mode != "new":
-        loop_set(d, "finish.worktree", wt)
-    print(dv.session)
-    return 0
-
-
-def retry(d: str) -> int:
-    """Retry a finish whose newest record is finish/blocked; prints the finish session.
-
-    The finish worktree must be clean, build on the newest passing review and still hold the unarchived Change. Then
-    the existing finish session retries, or a new one opens. The retry for one blocked record is submitted once,
-    confirmed or not: running handoff-finish again for the same record, even at the same time, reports it (status 3)
-    and sends nothing. The gate is a claim directory, created atomically before anything is sent; it is removed only
-    when the host reports that nothing was sent, so that case can be retried. finish.retried_for records the result.
-    """
-    loop_path = worktree.loop_yaml(d)
-    rec = worktree.newest_in_loop(d)
-    if rec is None:
-        print("the loop has no records")
-        return 1
-    r = kvfile.load(rec)
-    if r.value("role") != "finish" or r.value("status") != "blocked":
-        print("the newest record is %s, not a blocked finish" % os.path.basename(rec))
-        return 1
-    passed, pn = "", -1
-    for x in worktree.loop_dirs(d):
-        for f in sorted(glob.glob(glob.escape(x) + "/[0-9][0-9]-review.yaml")):
-            fr = kvfile.load(f)
-            if Record.from_kv(fr).status != "done" or harness.record_check(loop_path, f) is not None:
-                continue
-            if int(os.path.basename(f)[:2]) > pn:
-                pn, passed = int(os.path.basename(f)[:2]), fr.value("head")
-    if not passed:
-        print("the loop has no passing review")
-        return 1
-    kv = kvfile.load(loop_path)
-    impl, change = kv.value("implementer.worktree"), kv.value("change")
-    wt = kv.value("finish.worktree") or impl
-    if not git.is_ancestor(wt, passed, "HEAD"):
-        print("%s is at %s, which does not build on the passing review %s" % (wt, git.head(wt), passed))
-        return 1
-    if not git.clean(wt):
-        print("%s has uncommitted changes" % wt)
-        return 1
-    why = unarchived(change, wt)
-    if why:
-        print(why)
-        return 1
-    sid, base = kv.value("finish.session"), os.path.basename(rec)
-    claim = "%s/.finish-retry-%s" % (d, base)
-    existing = bool(sid) and not _pending(d, "finish") and launch.exists(d, "finish", sid)
-    if existing:
-        refused = guard(d, "finish", sid)
-        if refused:
-            _err(refused)
-            return 1
-    retried = False
-    if kvfile.load(loop_path).value("finish.retried_for") != base:
-        try:
-            os.mkdir(claim)
-        except OSError as e:
-            # Only an existing claim means another run took it; any other failure sent nothing and stays retryable.
-            if not os.path.isdir(claim):
-                print("cannot claim the finish retry for %s (%s); nothing was sent" % (base, os_error_text("mkdir", e)))
-                return 1
-            retried = True
-    if retried or kvfile.load(loop_path).value("finish.retried_for") == base:
-        print("Finish retry already sent (or being sent) for %s%s; nothing was sent again. Wait for its new record"
-              % (base, " to session " + sid if sid else ""))
-        return 3
-    if existing:
-        # The finish stage's message, with the blocked record and its head: the role reads where it stopped from its
-        # note, though the checkout may have moved on since.
-        text = launch.stage_text(d, "finish_template", r.value("head"), r.value("round"), "", rec)
-        dv = launch.message(d, "finish", sid, text)
-        if dv.sent:
-            loop_set(d, "finish.retried_for", base)
-        else:
-            _rmdir(claim)
-        if dv.status is not Status.CONFIRMED:
-            print("could not message finish session " + sid)
-            return 1
-    else:
-        # A finish that ran in the implementer's worktree and now has worktree new moves there with the branch, from a
-        # commit that keeps the blocked finish's work (finish_worktree also completes a move cut short). After a move,
-        # the finish worktree keeps the usual requirements, and its records are written again in case one was cut short.
-        bh, mode = r.value("head"), kv.value("finish_template.worktree")
-        p = worktree.placement(Loop.from_kv(kv), Role.FINISH, mode, "finish/blocked", bh, lambda: git.head(impl))
-        if p.commit is not None:
-            if not git.is_ancestor(wt, bh, "HEAD"):
-                _rmdir(claim)
-                print("%s is at %s, which does not hold the blocked finish's commit %s; not moved" % (wt, git.head(wt), bh))
-                return 1
-            moved, out = captured(finish_worktree, d, p.path, impl, change, p.commit)
-            if moved is None:
-                _rmdir(claim)
-                print(_last_line(out))
-                return 1
-            wt = moved
-        elif mode == "new" and wt == impl + "-finish":
-            # Its own copy not naming it means a move into it was cut short: complete it only on the blocked finish's work.
-            if (worktree.load_loop(worktree.change_dir(wt, change)).value("finish.worktree") != wt
-                    and not git.is_ancestor(wt, bh, "HEAD")):
-                _rmdir(claim)
-                print("the move to %s was not completed and %s is at %s, which does not hold the blocked finish's commit %s; "
-                      "bring %s back to %s, then run handoff-finish again" % (wt, wt, git.head(wt), bh, wt, bh))
-                return 1
-            recorded, out = captured(finish_record, d, wt, change)
-            if not recorded:
-                _rmdir(claim)
-                print(_last_line(out))
-                return 1
-        dv = launch.open_role(d, "finish_template", wt, r.value("head"), r.value("round"), "", rec)
-        if dv.sent:
-            loop_set(d, "finish.retried_for", base)
-        else:
-            _rmdir(claim)
-        if dv.status is not Status.CONFIRMED:
-            print("could not open a finish session")
-            return 1
-        loop_set(d, "finish.session", dv.session)
-        sid = dv.session
-    print(sid)
-    return 0
+CLOSER = "closer"  # ponytail: fixed role name; the shortcut may go, so it is not configurable (design Open Questions)
 
 
 def main(args: List[str]) -> int:
@@ -341,36 +29,33 @@ def main(args: List[str]) -> int:
         sys.stdout.write(HELP)
         return 0
     if first == "":
-        _err(USAGE)
+        print(USAGE, file=sys.stderr)
         return 1
     change = change_from_arg(first)
     if not is_id(change):
         raise HandoffError("change must be a kebab-case id")
-    d = worktree.find_loop_dir(change)
+    d = worktree.find_any_loop(change)
     if d is None:
-        raise HandoffError("no loop for '%s' in this repository's worktrees" % change)
-    if worktree.load_loop(d).value("phase") == "design":
-        raise HandoffError("'%s' has a design loop, which has no finish role; after a pass run handoff-cleanup %s --yes"
+        raise HandoffError("no loop for '%s' in this repository's worktrees; to open the closer anyway, run: "
+                           "handoff-start --role %s --prompt %s" % (change, CLOSER, change))
+    phase = worktree.load_loop(d).value("phase")
+    if phase == "task":
+        raise HandoffError("'%s' is a task loop, which has no OpenSpec change to finish" % change)
+    if phase == "design":
+        raise HandoffError("'%s' has a design loop, which has no closer; after a pass run handoff-cleanup %s --yes"
                            % (change, change))
-    if "finish" not in model.Loop.from_kv(worktree.load_loop(d)).stages:
-        raise HandoffError("the workflow of '%s' has no finish stage; after a pass run handoff-cleanup %s --yes"
-                           % (change, change))
-    model.legacy_delivery_check(worktree.load_loop(d))
-    if not checks.preflight_or_refuse("handoff-finish", worktree.loop_yaml(d), ["finish_template"]):
-        return 1
-    rec = worktree.newest_in_loop(d)
-    if rec is not None and kvfile.load(rec).value("role") == "finish" and kvfile.load(rec).value("status") == "blocked":
-        rc, out = captured(retry, d)
-        if rc == 3:
-            print(out)
-            return 0
-        if rc != 0:
-            raise HandoffError("cannot retry: " + out)
-        print("Finish retried for %s: %s" % (change, out))
-        return 0
-    before = worktree.load_loop(d).value("finish.session")
-    rc, out = captured(open_finish, d)
-    if rc != 0:
-        raise HandoffError(out[len("cannot finish: "):] if out.startswith("cannot finish: ") else out)
-    print(("Finish session already open for %s: %s" if out == before else "Finish session opened for %s: %s") % (change, out))
-    return 0
+    main_wt = git.main_worktree()
+    roles = (main_wt or "") + "/.agent-handoff/roles.yaml"
+    if main_wt is None or not kvfile.load(roles).section(CLOSER):
+        raise HandoffError("roles.yaml has no %s role (%s); copy it from roles.example.yaml" % (CLOSER, roles))
+    branch = "feature/" + change
+    wt = worktree.branch_holder(d, branch)
+    if wt is None:
+        raise HandoffError("no worktree has %s checked out; check it out where the closer should work, then run "
+                           "handoff-finish %s again" % (branch, change))
+    here = os.getcwd()
+    os.chdir(wt)  # start_role without a branch opens the role in the current directory
+    try:
+        return start_role("", CLOSER, change)
+    finally:
+        os.chdir(here)

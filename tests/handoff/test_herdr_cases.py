@@ -28,7 +28,7 @@ class HerdrBase(unittest.TestCase):
         return project
 
     def preflight(self, env=None):
-        return self.box.pf(self.doctor, self.doctor / ROLES, "implement", "review", "finish", env=env)
+        return self.box.pf(self.doctor, self.doctor / ROLES, "implement", "review", env=env)
 
     def start(self, project, *args):
         return self.box.start_in(project, CHANGE, *args, stderr=subprocess.STDOUT)
@@ -70,9 +70,9 @@ class HerdrBase(unittest.TestCase):
             return self.box.run_entry("route", worktree, args, env=options, stdin=stdin, stderr=subprocess.STDOUT)
         return self.box.route_in(worktree, env=options, stdin=stdin, stderr=subprocess.STDOUT)
 
-    def launched(self, name, state):
+    def launched(self, name, state, *args):
         project = self.box.tmp / name
-        worktree = Path(self.box.herdr_loop(project, state))
+        worktree = Path(self.box.herdr_loop(project, state, *args))
         return project, worktree
 
     def finish_ready(self, name, state):
@@ -166,7 +166,7 @@ class HerdrStartCases(HerdrBase):
         (self.box.hs() / "no-integration-codex").touch()
         result = self.preflight()
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertTrue(grep(result.stdout, "^warn harness review, finish: .*herdr.*codex.*integration"), result.stdout)
+        self.assertTrue(grep(result.stdout, "^warn harness review: .*herdr.*codex.*integration"), result.stdout)
         self.assertFalse(grep(result.stdout, "^warn harness implement: .*integration"), result.stdout)
 
     def test_herdr_06(self):
@@ -197,7 +197,7 @@ class HerdrStartCases(HerdrBase):
     def test_herdr_09(self):
         """Claude Code starts with the template's model, effort and name"""
         calls = "\n".join(grep(self.box.herdr_calls(), "agent start"))
-        self.assertTrue(grep(calls, "agent start impl-[a-z0-9]+ --kind claude --pane w2:p1 -- "
+        self.assertTrue(grep(calls, "agent start implement-[a-z0-9]+ --kind claude --pane w2:p1 -- "
                              "--model opus --effort high --name claude - impl - add-export$", extended=True), calls)
 
     def test_herdr_10(self):
@@ -215,11 +215,11 @@ class HerdrStartCases(HerdrBase):
     def test_herdr_12(self):
         """loop.yaml records the pane, herdr session, native session ID, tab and the workspace the loop opened"""
         loop = self.loop(self.shared)
-        keys = ("implementer.session", "implementer.native_session", "implementer.herdr_session",
-                "implementer.herdr_tab", "herdr.workspaces")
+        keys = ("session_implement.session", "session_implement.native_session", "session_implement.herdr_session",
+                "session_implement.herdr_tab", "herdr.workspaces")
         self.assertEqual([loop.value(key) for key in keys], ["w2:p1", "native-w2:p1", "default", "w2:t1", "w2"],
                          read(self.loop_path(self.shared)))
-        self.assertNotEqual(loop.value("implementer.pending_prompt"), "true")
+        self.assertNotEqual(loop.value("session_implement.pending_prompt"), "true")
         self.assertEqual(self.box.created(), "0")
 
     def test_herdr_13(self):
@@ -228,7 +228,7 @@ class HerdrStartCases(HerdrBase):
         self.route(self.shared)
         calls = self.box.herdr_calls()
         loop = self.loop(self.shared)
-        self.assertEqual(loop.value("reviewer.session"), "w2:p2", calls)
+        self.assertEqual(loop.value("session_review.session"), "w2:p2", calls)
         self.assertIn(f"tab create --workspace w2 --cwd {self.shared} --label codex - review - add-export --no-focus", calls)
         self.assertTrue(grep("\n".join(grep(calls, "agent start")),
                              "review-[a-z0-9]+ --kind codex --pane w2:p2 -- -m gpt-6.2-sol -c "
@@ -250,7 +250,7 @@ class HerdrStartCases(HerdrBase):
     def test_herdr_15(self):
         """the routing log shows a herdr role's model from its template, marked as such"""
         log = self.log(self.shared)
-        self.assertTrue(grep(log, "02-review.yaml action=implementer:messaged:w2:p1 .*model=gpt-6.2-sol(template)"), log)
+        self.assertTrue(grep(log, "02-review.yaml action=implement:messaged:w2:p1 .*model=gpt-6.2-sol(template)"), log)
 
     def test_herdr_16(self):
         """a reviewer pane that now runs a shell gets no text and the record stays unprocessed"""
@@ -261,7 +261,7 @@ class HerdrStartCases(HerdrBase):
         self.assertEqual(self.prompt_count(), self.prompts, self.log(self.shared))
         self.assertEqual(self.box.ncount(), self.notices + 1, self.log(self.shared))
         self.assertFalse(self.box.routed(self.shared, "03-implement.yaml"), self.log(self.shared))
-        self.assertIn("reviewer:send-failed:w2:p2", self.log(self.shared))
+        self.assertIn("review:send-failed:w2:p2", self.log(self.shared))
 
     def test_herdr_17(self):
         """a reviewer waiting on a dialog gets no text and no second notice"""
@@ -275,14 +275,14 @@ class HerdrStartCases(HerdrBase):
     def test_herdr_18(self):
         """a pane whose agent has another native session is treated as gone"""
         (self.box.hs() / "blocked").unlink()
-        self.box.lset(self.loop_path(self.shared), "reviewer.native_session", "other-session")
+        self.box.lset(self.loop_path(self.shared), "session_review.native_session", "other-session")
         self.route(self.shared)
         self.assertEqual(self.prompt_count(), self.prompts, self.log(self.shared))
         self.assertFalse(self.box.routed(self.shared, "03-implement.yaml"), self.log(self.shared))
 
     def test_herdr_19(self):
         """a retry sends the review message to the recorded pane once"""
-        self.box.lset(self.loop_path(self.shared), "reviewer.native_session", "native-w2:p2")
+        self.box.lset(self.loop_path(self.shared), "session_review.native_session", "native-w2:p2")
         self.route(self.shared)
         prompts = self.box.herdr_prompts()
         self.assertTrue(grep(prompts.splitlines()[-1], "^w2:p2\t.*第 2 輪"), prompts)
@@ -301,8 +301,8 @@ class HerdrStartCases(HerdrBase):
         self.route(self.trust)
         self.assertEqual(self.box.kinds(), "attention", self.box.jl())
         loop = self.loop(self.trust)
-        self.assertEqual(loop.value("reviewer.session"), "w2:p2", self.log(self.trust))
-        self.assertEqual(loop.value("reviewer.pending_prompt"), "true", self.log(self.trust))
+        self.assertEqual(loop.value("session_review.session"), "w2:p2", self.log(self.trust))
+        self.assertEqual(loop.value("session_review.pending_prompt"), "true", self.log(self.trust))
         self.assertFalse(self.box.routed(self.trust, "01-implement.yaml"), self.log(self.trust))
         self.assertTrue(self.notice(detail=("w2:t2", "codex - review - add-export", "w2[^:]"),
                                     next_step=("handoff-route --foreground",)), self.box.jl())
@@ -322,7 +322,7 @@ class HerdrStartCases(HerdrBase):
         calls = self.box.herdr_calls()
         self.assertEqual(len(grep(calls, "tab create")), tabs, calls)
         self.assertEqual(len(grep(calls, "agent start")), 2, calls)
-        self.assertEqual(self.loop(self.trust).value("reviewer.pending_prompt"), "", calls)
+        self.assertEqual(self.loop(self.trust).value("session_review.pending_prompt"), "", calls)
         self.assertTrue(grep(self.box.herdr_prompts(), "^w2:p2\t.*--role review"), calls)
         self.assertTrue(self.box.routed(self.trust, "01-implement.yaml"), calls)
 
@@ -332,7 +332,7 @@ class HerdrStartCases(HerdrBase):
         (self.box.hs() / "not-ready").touch()
         result = self.start(self.trust_start)
         self.assertNotEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(self.loop(self.worktree(self.trust_start)).value("implementer.pending_prompt"), "true", result.stdout)
+        self.assertEqual(self.loop(self.worktree(self.trust_start)).value("session_implement.pending_prompt"), "true", result.stdout)
         self.assertIn("w2:t1", result.stdout)
         self.assertIn("handoff-start add-export", result.stdout)
 
@@ -342,7 +342,7 @@ class HerdrStartCases(HerdrBase):
         result = self.start(self.trust_start)
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual(len(grep(self.box.herdr_calls(), "worktree open")), 1, result.stdout)
-        self.assertEqual(self.loop(self.worktree(self.trust_start)).value("implementer.session"), "w2:p1", result.stdout)
+        self.assertEqual(self.loop(self.worktree(self.trust_start)).value("session_implement.session"), "w2:p1", result.stdout)
         self.assertTrue(grep(self.box.herdr_prompts(), "^w2:p1\t.*--role implement"), result.stdout)
 
     def test_herdr_25(self):
@@ -352,14 +352,14 @@ class HerdrStartCases(HerdrBase):
         self.box.use_project(self.mixed)
         self.box.fresh_state("h7")
         self.box.rpt(self.mixed)
-        self.box.lset(self.loop_path(self.mixed), "review_template.host", "herdr")
-        self.box.lset(self.loop_path(self.mixed), "reviewer.herdr_session", "default")
+        self.box.lset(self.loop_path(self.mixed), "template_review.host", "herdr")
+        self.box.lset(self.loop_path(self.mixed), "session_review.herdr_session", "default")
         self.box.hw(self.mixed, *IMPLEMENT)
         self.route(self.mixed)
         self.review(self.mixed, "failure")
         self.route(self.mixed)
         self.assertEqual(self.box.created(), "0", self.box.msgs())
-        self.assertEqual(self.loop(self.mixed).value("reviewer.session"), "w1:p2", self.box.herdr_calls())
+        self.assertEqual(self.loop(self.mixed).value("session_review.session"), "w1:p2", self.box.herdr_calls())
         self.assertTrue(grep(self.box.herdr_prompts(), "^w1:p2\t.*--role review"), self.box.herdr_calls())
         self.assertTrue(grep(self.box.msgs(), "^impl-1\t.*--role implement"), self.box.msgs())
 
@@ -449,12 +449,12 @@ class HerdrCleanupReuseCases(HerdrBase):
         """a reused herdr reviewer's native session ID is recorded (codex-herdr-r01/F-02)"""
         project = self.project("herdr-f2", "h13")
         (self.box.hs() / "pane-w9:p1").write_text("codex\n", encoding="utf-8")
-        result = self.start(project, "--reviewer-session", "w9:p1")
+        result = self.start(project, "--session", "review=w9:p1")
         type(self).reuse = self.worktree(project)
         self.assertEqual(result.returncode, 0, result.stdout)
         loop = self.loop(self.reuse)
-        self.assertEqual(loop.value("reviewer.session"), "w9:p1", result.stdout)
-        self.assertEqual(loop.value("reviewer.native_session"), "native-w9:p1", result.stdout)
+        self.assertEqual(loop.value("session_review.session"), "w9:p1", result.stdout)
+        self.assertEqual(loop.value("session_review.native_session"), "native-w9:p1", result.stdout)
 
     def test_herdr_35(self):
         """a reused pane now running another session of the same tool gets no prompt"""
@@ -475,7 +475,7 @@ class HerdrCleanupReuseCases(HerdrBase):
         self.assertEqual(self.box.ncount(), notices + 1, self.box.jl())
         self.assertTrue(self.box.routed(worktree, "02-review.yaml"), self.log(worktree))
         self.assertTrue(self.notice(kind="attention", detail=("w2:p1",)), self.box.jl())
-        self.assertIn("--role implement", read(self.unconfirmed(worktree, "implementer")))
+        self.assertIn("--role implement", read(self.unconfirmed(worktree, "implement")))
 
 class HerdrPromptCases(HerdrBase):
     """stalled prompts, dialogs, missing hosts and unconfirmed automatic finish prompts."""
@@ -491,8 +491,8 @@ class HerdrPromptCases(HerdrBase):
         self.assertIn("agent send-keys w2:p1 enter", calls)
         self.assertIn("agent wait w2:p1 --until working --until blocked --timeout", calls)
         self.assertTrue(self.box.routed(worktree, "02-review.yaml"), self.log(worktree))
-        self.assertFalse(self.unconfirmed(worktree, "implementer").exists())
-        self.assertTrue(self.notice(kind="review"), self.box.jl())
+        self.assertFalse(self.unconfirmed(worktree, "implement").exists())
+        self.assertTrue(self.notice(kind="failure"), self.box.jl())
 
     def test_herdr_38(self):
         """a prompt still not taken after the extra Enter is kept unconfirmed: one notice, never resent"""
@@ -506,7 +506,7 @@ class HerdrPromptCases(HerdrBase):
         self.assertEqual(self.box.ncount(), notices + 1, self.box.jl())
         self.assertEqual(len(grep(calls, "agent send-keys")), 1, calls)
         self.assertTrue(self.box.routed(worktree, "02-review.yaml"), self.log(worktree))
-        self.assertIn("--role implement", read(self.unconfirmed(worktree, "implementer")))
+        self.assertIn("--role implement", read(self.unconfirmed(worktree, "implement")))
         self.assertTrue(self.notice(kind="attention", detail=("w2:p1",)), self.box.jl())
 
     def test_herdr_39(self):
@@ -518,21 +518,6 @@ class HerdrPromptCases(HerdrBase):
         self.assertTrue(self.notice(kind="attention", detail=("workspace w2", "w2:t2", "codex - review - add-export")),
                         self.box.jl())
         self.assertFalse(self.box.routed(worktree, "03-implement.yaml"), self.log(worktree))
-
-    def test_herdr_40(self):
-        """a pass waiting for handoff-finish is notified when the finish host is not installed (codex-herdr-r01/F-04)"""
-        project = self.box.tmp / "herdr-f4"
-        self.box.new_loop(project)
-        self.box.use_project(project)
-        self.box.fresh_state("h16")
-        self.box.rpt(project)
-        self.box.lset(self.loop_path(project), "finish_template.host", "herdr")
-        self.box.hw(project, *IMPLEMENT)
-        self.review(project, "done")
-        self.route(project, env={"PATH": self.box.path_without("herdr"), "HANDOFF_CREATE_WAIT": None})
-        self.assertEqual(self.box.ncount(), 1, self.box.notes())
-        self.assertTrue(self.box.routed(project, "02-review.yaml"), self.box.notes())
-        self.assertTrue(self.notice(kind="attention", next_step=("handoff-finish add-export",)), self.box.notes())
 
     def test_herdr_41(self):
         """a host that is not exactly xirp or herdr fails doctor and start, and nothing is created (codex-herdr-r01/F-06)"""
@@ -553,9 +538,8 @@ class HerdrPromptCases(HerdrBase):
 
     def test_herdr_42(self):
         """an unconfirmed automatic finish prompt is shown, kept and not taken as opened on the next hook (codex-herdr-r03, r01/F-03)"""
-        _, worktree = self.launched("herdr-r3a", "h21")
+        _, worktree = self.launched("herdr-r3a", "h21", "--workflow", "coding-auto-flow")
         type(self).finish_unconfirmed = worktree
-        self.box.lset(self.loop_path(worktree), "stage_review.next", "finish")
         self.review(worktree, "done")
         (self.box.hs() / "prompt-timeout").touch()
         self.route(worktree)
@@ -563,35 +547,12 @@ class HerdrPromptCases(HerdrBase):
         self.route(worktree)
         self.assertEqual(self.prompt_count("^w2:p3"), 1, self.log(worktree))
         self.assertTrue(self.unconfirmed(worktree, "finish").is_file(), self.log(worktree))
-        self.assertFalse(self.box.routed(worktree, "02-review.yaml"), self.log(worktree))
+        self.assertTrue(self.box.routed(worktree, "02-review.yaml"), self.log(worktree))
         self.assertNotIn("finish:opened", self.log(worktree))
         self.assertTrue(self.notice(kind="attention", detail=("finish-unconfirmed.txt",)), self.box.jl())
 
-    def test_herdr_43(self):
-        """after the user removes the file, the finish counts as opened without sending the prompt again"""
-        worktree = self.finish_unconfirmed
-        self.unconfirmed(worktree, "finish").unlink()
-        self.route(worktree, foreground=True)
-        self.assertEqual(self.prompt_count("^w2:p3"), 1, self.log(worktree))
-        self.assertTrue(self.box.routed(worktree, "02-review.yaml"), self.log(worktree))
-        self.assertIn("finish:opened:w2:p3", self.log(worktree))
-
-class HerdrFinishRetryCases(HerdrBase):
-    """finish retries herdr did not confirm, reused reviewers' dialogs and stop logging."""
-
-    def test_herdr_44(self):
-        """a finish retry whose prompt herdr did not confirm is not sent again by the next handoff-finish (codex-herdr-r03, r01/F-03)"""
-        worktree = self.finish_ready("herdr-r3b", "h22")
-        (self.box.hs() / "prompt-timeout").touch()
-        first = self.finish(worktree)
-        (self.box.hs() / "prompt-timeout").unlink()
-        prompts = self.prompt_count("^w2:p3")
-        second = self.finish(worktree)
-        self.assertNotEqual(first.returncode, 0, first.stdout)
-        self.assertNotEqual(second.returncode, 0, second.stdout)
-        self.assertEqual(self.prompt_count("^w2:p3"), prompts, second.stdout)
-        self.assertIn("finish-unconfirmed.txt", first.stdout)
-        self.assertIn("finish-unconfirmed.txt", second.stdout)
+class HerdrReuseCases(HerdrBase):
+    """Reused reviewers' dialogs and stop logging."""
 
     def test_herdr_45(self):
         """a reused reviewer waiting on a dialog gets one notice naming its actual workspace and tab (codex-herdr-r03, r01/F-05)"""
@@ -599,7 +560,7 @@ class HerdrFinishRetryCases(HerdrBase):
         for path, value in (("pane-w9:p1", "codex\n"), ("panes", "w9:p1\tw9:t4\n"), ("tablabels", "w9:t4\tmy review\n")):
             with (self.box.hs() / path).open("a", encoding="utf-8") as stream:
                 stream.write(value)
-        self.start(self.dialog_reuse, "--reviewer-session", "w9:p1")
+        self.start(self.dialog_reuse, "--session", "review=w9:p1")
         worktree = self.worktree(self.dialog_reuse)
         self.advance(worktree, "impl")
         (self.box.hs() / "blocked").touch()
@@ -621,46 +582,9 @@ class HerdrFinishRetryCases(HerdrBase):
         self.route(worktree, stdin='{"session_id":"native-w2:p1"}',
                    env={"HERDR_ENV": "1", "HERDR_PANE_ID": "w2:p1", "CHIRP_SESSION_ID": "chirp-inherited"})
         log = self.log(worktree)
-        self.assertTrue(grep(log, "02-implement.yaml action=reviewer:messaged:w2:p2 session=herdr:w2:p1 "
+        self.assertTrue(grep(log, "02-implement.yaml action=review:messaged:w2:p2 session=herdr:w2:p1 "
                                   "native=native-w2:p1 model=opus(template)"), log)
         self.assertNotIn("chirp-inherited", log)
-
-    def test_herdr_48(self):
-        """after the user clears an unconfirmed finish retry, handoff-finish does not resend it for the same record (codex-herdr-r04, r01/F-03)"""
-        worktree = self.finish_ready("herdr-r4a", "h31")
-        (self.box.hs() / "prompt-timeout").touch()
-        self.finish(worktree)
-        (self.box.hs() / "prompt-timeout").unlink()
-        prompts = self.prompt_count("^w2:p3")
-        self.unconfirmed(worktree, "finish").unlink(missing_ok=True)
-        result = self.finish(worktree)
-        self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(self.prompt_count("^w2:p3"), prompts, result.stdout)
-        self.assertTrue(grep(result.stdout, "already sent.*03-finish.yaml"), result.stdout)
-
-class HerdrFinishOnceCases(HerdrBase):
-    """a finish retry is sent once per blocked record, also when runs overlap or a dialog waits."""
-
-    def test_herdr_49(self):
-        """a delivered finish retry is sent once per blocked record"""
-        worktree = self.finish_ready("herdr-r4b", "h32")
-        self.finish(worktree)
-        self.finish(worktree)
-        self.box.commit_in(worktree, "again")
-        self.blocked_finish(worktree, "push rejected again")
-        self.finish(worktree)
-        self.assertEqual(self.retry_count(), 2, self.box.herdr_prompts())
-
-    def test_herdr_51(self):
-        """a finish retry herdr did not send (a dialog) can be retried once the dialog is answered"""
-        worktree = self.finish_ready("herdr-r5b", "h42")
-        (self.box.hs() / "blocked").touch()
-        first = self.finish(worktree)
-        (self.box.hs() / "blocked").unlink()
-        second = self.finish(worktree)
-        self.assertNotEqual(first.returncode, 0, first.stdout)
-        self.assertEqual(second.returncode, 0, second.stdout)
-        self.assertEqual(self.retry_count(), 1, self.box.herdr_prompts())
 
 class HerdrReplaceCases(HerdrBase):
     """manual runs, repository workspaces, replacing herdr roles and names passed to herdr."""
@@ -672,7 +596,7 @@ class HerdrReplaceCases(HerdrBase):
         self.route(worktree, foreground=True,
                    env={"HERDR_ENV": "1", "HERDR_PANE_ID": "w1:p9", "CHIRP_SESSION_ID": "chirp-inherited"})
         log = self.log(worktree)
-        self.assertTrue(grep(log, "02-implement.yaml action=reviewer:messaged:w2:p2 session=unknown "
+        self.assertTrue(grep(log, "02-implement.yaml action=review:messaged:w2:p2 session=unknown "
                                   "trigger=herdr:w1:p9 model=opus(template)"), log)
 
     def test_herdr_53(self):
@@ -681,7 +605,7 @@ class HerdrReplaceCases(HerdrBase):
         (self.box.hs() / "busy").write_text("1\n", encoding="utf-8")
         workspace = {"workspace_id": "w9", "label": "repo", "worktree": {"checkout_path": str(project)}}
         (self.box.hs() / "workspaces").write_text(jq_c(workspace) + "\n", encoding="utf-8")
-        result = self.start(project, "--impl", "codex:gpt-x:low")
+        result = self.start(project, "--set", "implement=codex:gpt-x:low")
         calls = self.box.herdr_calls()
         starts = grep(calls, "agent start")
         self.assertEqual(result.returncode, 0, (result.stdout, calls))
@@ -699,8 +623,8 @@ class HerdrReplaceCases(HerdrBase):
         calls = self.box.herdr_calls()
         loop = self.loop(project)
         self.assertEqual(result.returncode, 0, (result.stdout, calls))
-        self.assertEqual(loop.value("implementer.session"), "w1:p2", calls)
-        self.assertEqual(loop.value("implementer.herdr_tab"), "w1:t2", calls)
+        self.assertEqual(loop.value("session_implement.session"), "w1:p2", calls)
+        self.assertEqual(loop.value("session_implement.herdr_tab"), "w1:t2", calls)
         self.assertEqual(loop.value("herdr.workspaces"), "", calls)
         self.assertNotIn("worktree open", calls)
         self.assertIn(f"tab create --workspace w1 --cwd {project} --label claude - impl - add-export --no-focus", calls)
@@ -736,7 +660,7 @@ class HerdrReplaceCases(HerdrBase):
         """a herdr reviewer without a recorded tab is not closed (codex-role-review-r01/F-02)"""
         (self.box.hs() / "native-w2:p2").unlink()
         path = self.loop_path(self.replace_other)
-        self.box.lset(path, "reviewer.herdr_tab", "")
+        self.box.lset(path, "session_review.herdr_tab", "")
         prior = path.read_bytes()
         result = self.replace(self.replace_other, "review")
         self.assertNotEqual(result.returncode, 0, result.stdout)
@@ -750,9 +674,9 @@ class HerdrReplaceCases(HerdrBase):
         (self.box.hs() / "prompt-timeout").touch()
         result = self.replace(worktree, "review")
         (self.box.hs() / "prompt-timeout").unlink()
-        pane = self.loop(worktree).value("reviewer.session")
+        pane = self.loop(worktree).value("session_review.session")
         processed = self.box.routed(worktree, "01-implement.yaml")
-        unconfirmed = self.unconfirmed(worktree, "reviewer")
+        unconfirmed = self.unconfirmed(worktree, "review")
         held = unconfirmed.is_file()
         unconfirmed.unlink(missing_ok=True)
         self.route(worktree, foreground=True, env={"CLAUDE_PROJECT_DIR": worktree, "HANDOFF_CREATE_WAIT": None})
@@ -764,16 +688,21 @@ class HerdrReplaceCases(HerdrBase):
         self.assertIn("unconfirmed", result.stdout)
 
     def test_herdr_59(self):
-        """replacing a finish role whose prompt herdr did not confirm opens the new one with one prompt (codex-role-review-r01/F-05)"""
-        worktree = self.opened("herdr-fin-replace", "h11")
+        """replacing a finish stage role whose prompt herdr did not confirm opens the new one with one prompt
+        (codex-role-review-r01/F-05)"""
+        project = self.project("herdr-fin-replace", "h11")
+        self.start(project, "--workflow", "coding-auto-flow")
+        worktree = self.worktree(project)
         self.box.wrpt(worktree)
+        self.advance(worktree, "impl")
+        self.route(worktree)
         self.review(worktree, "done")
         (self.box.hs() / "prompt-timeout").touch()
-        self.finish(worktree)
+        self.route(worktree)
         (self.box.hs() / "prompt-timeout").unlink()
-        prior = self.loop(worktree).value("finish.session")
+        prior = self.loop(worktree).value("session_finish.session")
         result = self.replace(worktree, "finish")
-        pane = self.loop(worktree).value("finish.session")
+        pane = self.loop(worktree).value("session_finish.session")
         self.assertTrue(prior, result.stdout)
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertTrue(pane, result.stdout)

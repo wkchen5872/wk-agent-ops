@@ -132,7 +132,7 @@ class SettingsTests(unittest.TestCase):
 
     def test_menu_lists_handoff_switches_and_always_on_attention(self):
         result = self.update("q\n")
-        for name in ["交件單實作完成", "交件單每輪審查", "交件單收尾"]:
+        for name in ["交件單交給下一階段", "交件單退回", "交件單迴圈完成"]:
             self.assertIn(name, result.stdout)
         self.assertIn("需要你處理", result.stdout)
         self.assertIn("一律送出", result.stdout)
@@ -143,17 +143,17 @@ class SettingsTests(unittest.TestCase):
         result = self.update("5\ns\ny\n")
         self.assertEqual(0, result.returncode, result.stderr)
         lines = self.config.read_text().replace('"', "").splitlines()
-        for line in ["NOTIFY_HANDOFF_IMPLEMENT=false", "NOTIFY_HANDOFF_REVIEW=true", "NOTIFY_HANDOFF_FINISH=true"]:
+        for line in ["NOTIFY_HANDOFF_NEXT=false", "NOTIFY_HANDOFF_FAILURE=true", "NOTIFY_HANDOFF_END=true"]:
             self.assertIn(line, lines)
         for line in before.splitlines():
             self.assertIn(line, self.config.read_text().splitlines())
         self.assertNotIn("secret-for-fixture", result.stdout + result.stderr)
 
     def test_handoff_switch_state_is_read_back(self):
-        self.config.write_text(self.base + "NOTIFY_HANDOFF_REVIEW=false\n")
+        self.config.write_text(self.base + "NOTIFY_HANDOFF_FAILURE=false\n")
         result = self.update("q\n")
-        self.assertRegex(result.stdout, r"\[關\] 交件單每輪審查")
-        self.assertRegex(result.stdout, r"\[開\] 交件單實作完成")
+        self.assertRegex(result.stdout, r"\[關\] 交件單退回")
+        self.assertRegex(result.stdout, r"\[開\] 交件單交給下一階段")
 
     def test_first_save_migrates_legacy_keys(self):
         legacy = ("NOTIFY_ACTION_REQUIRED=true\nNOTIFY_CODEX_HUMAN_APPROVAL=false\n"

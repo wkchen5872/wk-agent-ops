@@ -2,8 +2,8 @@
 project installer creates from the agent-handoff skill's example; the runtime defines none.
 
 The file has three levels (workflow, stage, key), read by _tree, which refuses any line it cannot place.
-Only the implement, review and optional finish shapes the routing supports are accepted. The implement stage may be
-held by the starter (role: starter), which makes the loop a design loop (move-design-review-to-workflow D1, D2).
+A workflow has two or more stages of any name; what a stage does follows only from its keys (generalize-handoff-stages
+D1, D2). The start stage may be held by the starter (role: starter), which makes the loop a design loop (D9).
 """
 from __future__ import annotations
 
@@ -15,31 +15,32 @@ from typing import Dict, List, Optional, Tuple
 from . import HandoffError
 from .kvfile import KV
 from .hosts import current
-from .model import HOST_NAMES, RoleTemplate, Stage, legacy_delivery_check, no_host_error, role_prompt_check
+from .model import HOST_NAMES, RoleTemplate, Stage, no_host_error, role_prompt_check
 from .prompts import compose
 
-STAGES = ("implement", "review", "finish")
 EXAMPLE = ".agents/skills/agent-handoff/workflows.example.yaml"
 _ROUND = "max_round"
 # A loop holds records 01 to 99 (two digits, agent-handoff-records); 40 rounds of implement and review fill 80 of them.
 MAX_ROUND = 40
 _TARGETS = ("starter", "user")  # who besides the user is told: a stage's blocked, a workflow's end
-# Per stage: each key it accepts and the values allowed (None: any; _ROUND: an integer from 1 to MAX_ROUND).
-_KEYS: Dict[str, Dict[str, object]] = {
-    "implement": {"role": None, "name": None, "next": ("review",), "max_round": _ROUND, "blocked": _TARGETS,
-                  "prompt": None},
-    "review": {"role": None, "name": None, "worktree": ("shared", "new"), "failure": ("implement",),
-               "next": ("finish", "end"), "max_round": _ROUND, "blocked": _TARGETS, "prompt": None},
-    "finish": {"role": None, "name": None, "worktree": ("shared", "new"), "next": ("end",), "blocked": _TARGETS,
-               "prompt": None},
-}
-_REQUIRED = {"implement": ("role", "next", "max_round", "prompt"), "review": ("role", "failure", "next", "prompt"),
-             "finish": ("role", "next", "prompt")}
+# Every stage accepts the same keys (design D1): each with the values allowed (None: any; _ROUND: an integer from 1 to
+# MAX_ROUND; "stage": a defined stage; "next": a defined stage or end).
+_KEYS: Dict[str, object] = {"role": None, "prompt": None, "next": "next", "failure": "stage", "max_round": _ROUND,
+                            "worktree": ("shared", "new"), "name": None, "blocked": _TARGETS}
+_REQUIRED = ("role", "prompt", "next")
 _SPACE = " \t\n\v\f\r"
-# The reserved implement role: the session running handoff-start holds the stage (a design loop), and the keys a
-# starter workflow must not set, per stage (design D1, D4).
+# The reserved role of a start stage: the session running handoff-start holds the stage, and the keys that start stage
+# must not set (design D9).
 STARTER = "starter"
-_NOT_WITH_STARTER = {"implement": ("name", "blocked"), "review": ("max_round",)}
+_NOT_WITH_STARTER = ("name", "blocked")
+# What a stage may not be called: the routing targets and the workflow's own keys (design D1).
+RESERVED = ("end", "starter", "user", "start", "host")
+STAGE_NAME = re.compile(r"[a-z0-9-]+")
+
+
+def stage_name_ok(name: str) -> bool:
+    """A stage name is lowercase letters, digits and hyphens, and not a reserved name."""
+    return STAGE_NAME.fullmatch(name) is not None and name not in RESERVED
 
 
 @dataclass(frozen=True)
@@ -52,8 +53,8 @@ class Workflow:
 
     @property
     def design(self) -> bool:
-        """The starter holds the implement stage: the loop is a design loop (design D1)."""
-        return self.stages["implement"].role == STARTER
+        """The starter holds the start stage: the loop is a design loop (design D9)."""
+        return self.stages[self.start].role == STARTER
 
 
 @dataclass(frozen=True)
@@ -139,24 +140,56 @@ def _tree(text: str, source: str) -> Tuple[Dict[str, str], Dict[str, Tuple[Dict[
     return settings, flows
 
 
-def _stage(source: str, flow: str, name: str, keys: Dict[str, str]) -> Stage:
+def _stage(source: str, flow: str, name: str, keys: Dict[str, str], names: List[str]) -> Stage:
     where = "%s: workflow '%s' stage '%s'" % (source, flow, name)
-    allowed = _KEYS[name]
+    if not stage_name_ok(name):
+        raise HandoffError("%s: a stage name is lowercase letters, digits and hyphens, and not %s"
+                           % (where, ", ".join(RESERVED)))
     for k, v in keys.items():
-        if k not in allowed:
-            raise HandoffError("%s: key '%s' is not supported (allowed: %s)" % (where, k, ", ".join(allowed)))
-        rule = allowed[k]
+        if k not in _KEYS:
+            raise HandoffError("%s: key '%s' is not supported (allowed: %s)" % (where, k, ", ".join(_KEYS)))
+        rule = _KEYS[k]
         if rule == _ROUND:
             if not max_round_ok(v):
                 raise HandoffError("%s: max_round must be an integer from 1 to %d, got '%s'" % (where, MAX_ROUND, v))
+        elif rule in ("next", "stage"):
+            if v not in names and not (rule == "next" and v == "end"):
+                raise HandoffError("%s: %s must be %s, got '%s'" % (where, k, "a stage of the workflow or end"
+                                                                 if rule == "next" else "a stage of the workflow", v))
         elif rule is not None and v not in rule:
             raise HandoffError("%s: %s must be %s, got '%s'" % (where, k, " or ".join(rule), v))
-    missing = [k for k in _REQUIRED[name] if not keys.get(k)]
+    missing = [k for k in _REQUIRED if not keys.get(k)]
     if missing:
         raise HandoffError("%s: missing %s%s" % (where, ", ".join(missing), " (every stage sets the prompt of its round; "
                                                  "see %s)" % EXAMPLE if "prompt" in missing else ""))
     return Stage(**{k: keys.get(k, "") for k in ("role", "name", "next", "failure", "max_round", "worktree", "blocked",
                                                   "prompt")})
+
+
+def _graph_error(stages: Dict[str, Stage], start: str) -> Optional[Tuple[str, str]]:
+    """(stage, why) for the first stage that breaks the routing rules (design D1, rules 4 to 6); None when none does."""
+    for s in stages:
+        seen, cur = [s], stages[s].next
+        while cur != "end":
+            if cur in seen:
+                return cur, ("following next from '%s' passes it twice and never reaches end (only failure may send "
+                             "work back)" % s)
+            seen.append(cur)
+            cur = stages[cur].next
+    reached, todo = {start}, [start]
+    while todo:
+        st = stages[todo.pop()]
+        for t in (st.next, st.failure):
+            if t in stages and t not in reached:
+                reached.add(t)
+                todo.append(t)
+    for s in stages:
+        if s not in reached:
+            return s, "it cannot be reached from start '%s' by next or failure" % start
+    for s, st in stages.items():
+        if st.failure and not stages[st.failure].max_round:
+            return st.failure, "it is the failure of '%s' and sets no max_round, so sending work back has no limit" % s
+    return None
 
 
 def _workflow(source: str, name: str, scalars: Dict[str, str], raw: Dict[str, Dict[str, str]]) -> Workflow:
@@ -171,34 +204,31 @@ def _workflow(source: str, name: str, scalars: Dict[str, str], raw: Dict[str, Di
     end = scalars.get("end", "")
     if "end" in scalars and end not in _TARGETS:
         raise HandoffError("%s: end must be %s, got '%s'" % (where, " or ".join(_TARGETS), end))
-    for k in raw:
-        if k not in STAGES:
-            raise HandoffError("%s: stage '%s' is not supported; only implement, review, and finish are supported"
-                               % (where, k))
+    if len(raw) < 2:
+        raise HandoffError("%s: a workflow needs at least two stages" % where)
     start = scalars.get("start", "")
-    if start != "implement":
-        raise HandoffError("%s: start must be implement, got '%s'" % (where, start))
-    for s in ("implement", "review"):
-        if s not in raw:
-            raise HandoffError("%s: missing stage '%s' (implement and review are required)" % (where, s))
-    stages = {s: _stage(source, name, s, raw[s]) for s in STAGES if s in raw}
-    if "finish" not in stages and stages["review"].next == "finish":
-        raise HandoffError("%s stage 'review': next is finish, but the workflow has no stage 'finish'" % where)
-    for s in ("review", "finish"):
-        if s in stages and stages[s].role == STARTER:
-            raise HandoffError("%s stage '%s': role '%s' is reserved for the implement stage" % (where, s, STARTER))
-    if stages["implement"].role == STARTER:
-        if "finish" in stages:
-            raise HandoffError("%s stage 'finish': a workflow whose implement role is starter has no finish stage"
-                               % where)
-        if stages["review"].worktree == "new":
-            raise HandoffError("%s stage 'review': worktree must be shared when the implement role is starter (the "
-                               "design reviewer works in the author's checkout)" % where)
-        for s, keys in _NOT_WITH_STARTER.items():
-            for k in keys:
-                if k in raw[s]:
-                    raise HandoffError("%s stage '%s': key '%s' is not supported when the implement role is starter"
-                                       % (where, s, k))
+    if start not in raw:
+        raise HandoffError("%s: start must be one of its stages (%s), got '%s'" % (where, ", ".join(raw), start))
+    names = list(raw)
+    stages = {s: _stage(source, name, s, raw[s], names) for s in names}
+    for k in ("worktree", "failure"):
+        if k in raw[start]:
+            raise HandoffError("%s stage '%s': key '%s' is not supported on the start stage" % (where, start, k))
+    bad = _graph_error(stages, start)
+    if bad:
+        raise HandoffError("%s stage '%s': %s" % (where, bad[0], bad[1]))
+    for s, st in stages.items():
+        if st.role == STARTER and s != start:
+            raise HandoffError("%s stage '%s': role '%s' is reserved for the start stage" % (where, s, STARTER))
+    if stages[start].role == STARTER:
+        for s, st in stages.items():
+            if st.worktree == "new":
+                raise HandoffError("%s stage '%s': worktree must be shared when the start role is starter (every stage "
+                                   "of a design loop works in the author's checkout)" % (where, s))
+        for k in _NOT_WITH_STARTER:
+            if k in raw[start]:
+                raise HandoffError("%s stage '%s': key '%s' is not supported when the start role is starter"
+                                   % (where, start, k))
     return Workflow(name, start, stages, end, host)
 
 
@@ -210,7 +240,7 @@ def parse(text: str, source: str) -> Workflows:
     if default not in flows:
         raise HandoffError("%s: default '%s' is not a defined workflow (defined: %s)" % (source, default, ", ".join(flows)))
     if flows[default].design:
-        raise HandoffError("%s: default '%s' is a design review workflow (implement role starter); default must name an "
+        raise HandoffError("%s: default '%s' is a design review workflow (start role starter); default must name an "
                            "implementation workflow, and a design loop is started with --workflow %s"
                            % (source, default, default))
     if "task_default" in settings:
@@ -240,7 +270,7 @@ def load(main: str) -> Workflows:
 def check_roles(wf: Workflow, source: str, roles: KV) -> None:
     """Every stage's role is a section of roles.yaml, except the starter."""
     for s, st in wf.stages.items():
-        if st.role == STARTER and s == "implement":
+        if st.role == STARTER and s == wf.start:
             continue
         if not roles.section(st.role):
             hint = (" (copy design_review from .agents/skills/agent-handoff/roles.example.yaml into "
@@ -251,7 +281,7 @@ def check_roles(wf: Workflow, source: str, roles: KV) -> None:
 
 def select(main: str, name: str, roles: Optional[KV], task: bool = False) -> Workflow:
     """The named workflow, or the default one; its roles are checked against roles.yaml when given. For a task loop
-    (task) the workflow is checked to suit one and its finish stage dropped first, so only the roles it uses count."""
+    (task) the workflow is checked to suit one first."""
     wfs = load(main)
     if task and not name and not wfs.task_default:
         raise HandoffError("%s sets no task_default; set task_default to the workflow of task loops, or choose one "
@@ -264,7 +294,6 @@ def select(main: str, name: str, roles: Optional[KV], task: bool = False) -> Wor
         why = task_error(wf)
         if why:
             raise HandoffError(why)
-        wf = for_task(wf)
     if roles is not None:
         check_roles(wf, wfs.source, roles)
     return wf
@@ -289,21 +318,24 @@ def _composed(roles: KV, sec: str, stage_prompt: str, forced: str = "") -> Dict[
 
 
 def task_error(wf: Workflow) -> Optional[str]:
-    """Why a task loop cannot use the workflow (add-handoff-task-loop D4); None when it can."""
+    """Why a task loop cannot use the workflow (design D9); None when it can. A task loop runs every stage."""
     if wf.design:
-        return "a task loop cannot use the workflow %s, whose implement role is starter" % wf.name
-    if wf.stages["review"].next == "finish":
-        return ("a task loop has no finish stage, and the review of the workflow %s leads to finish; choose a workflow "
-                "whose review leads to end" % wf.name)
-    if wf.stages["review"].worktree == "new":
-        return ("the review stage of the workflow %s sets worktree: new; a task loop's reviewer works in the loop's "
-                "checkout" % wf.name)
+        return "a task loop cannot use the workflow %s, whose start stage has role starter" % wf.name
+    for s, st in wf.stages.items():
+        if st.worktree == "new":
+            return ("the stage %s of the workflow %s sets worktree: new; a task loop works in one checkout"
+                    % (s, wf.name))
     return None
 
 
-def for_task(wf: Workflow) -> Workflow:
-    """The workflow as a task loop runs it: its implement and review stages only (add-handoff-task-loop D3)."""
-    return Workflow(wf.name, wf.start, {k: v for k, v in wf.stages.items() if k != "finish"}, wf.end, wf.host)
+def scratch_sec(wf: Workflow, stage: str) -> str:
+    """The section stage_roles writes a stage's role under: the stage's name, or a design loop's role name."""
+    return wf.stages[stage].role if wf.design else stage
+
+
+def opened_stages(wf: Workflow) -> List[str]:
+    """The stages the loop opens a role for: all, except a design loop's start stage, which the starter holds."""
+    return [s for s in wf.stages if not (wf.design and s == wf.start)]
 
 
 def forced_host(option: str, wf: Workflow) -> str:
@@ -312,25 +344,23 @@ def forced_host(option: str, wf: Workflow) -> str:
 
 
 def stage_roles(roles: KV, wf: Workflow, path: str, host: str = "") -> None:
-    """Write path with roles.yaml's top-level settings and one section per stage: the template of the role the stage
-    names, with the stage's worktree and name and its prompt followed by the role's instructions. A design loop's
-    workflow (wf.design) writes only its reviewer, under its role's name. The finish role's own template is checked for
-    the removed delivery setting first, before a stage name replaces its name, then every role written for a prompt of
-    its own. A task loop passes wf from for_task. Each section's host is decided here: host (the --host option), else
-    the workflow's, else the role's own, else the session's; NoHostError when none gives one."""
+    """Write path with roles.yaml's top-level settings and one section per stage the loop opens (opened_stages), under
+    scratch_sec: the template of the role the stage names, with the stage's worktree and name and its prompt followed by
+    the role's instructions; every role is checked first for a prompt of its own. Each section's host is decided here:
+    host (the --host option), else the workflow's, else the role's own, else the session's; NoHostError when none
+    gives one."""
     forced = forced_host(host, wf)
     lines = ['%s: "%s"' % (k, roles.value(k)) for k in roles.keys() if roles.value(k)]
-    stages = {"review": wf.stages["review"]} if wf.design else wf.stages
-    if "finish" in stages:
-        legacy_delivery_check(roles, stages["finish"].role, in_roles=True)
-    for st in stages.values():
-        role_prompt_check(roles, st.role)
-    for name, st in stages.items():
+    stages = opened_stages(wf)
+    for s in stages:
+        role_prompt_check(roles, wf.stages[s].role)
+    for s in stages:
+        st = wf.stages[s]
         t = _composed(roles, st.role, st.prompt, forced)
         if st.worktree:
             t["worktree"] = st.worktree
         if st.name:
             t["name"] = st.name
-        lines += [(st.role if wf.design else name) + ":"] + ['  %s: "%s"' % kv for kv in t.items()]
+        lines += [scratch_sec(wf, s) + ":"] + ['  %s: "%s"' % kv for kv in t.items()]
     with open(path, "w", encoding="utf-8", errors="surrogateescape") as f:
         f.write("\n".join(lines) + "\n")

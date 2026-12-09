@@ -35,24 +35,22 @@ def render(text: str, change: str, head: str, round: str, report: str,
     return text.replace("{record}", record).replace("{report}", report)
 
 
-def record_line(stage: str, change: str, head: str) -> str:
+def record_line(stage: str, gate: bool, change: str, head: str) -> str:
     """The text the runtime ends every message of a stage with (design D2): the writer command for the stage's record,
-    with only the status, the note and a review's report left to fill in, and that the hook takes the next step. A
-    review's --head is the commit handed over, so its record names the reviewed version even if the checkout moves."""
+    with only the status, the note and a gate's report left to fill in, and that the hook takes the next step. A gate
+    (a stage that sets failure) gives the commit handed over as --head, so its record names that version even if the
+    checkout moves; any other stage gives HEAD."""
     w = "%s --change %s --role %s" % (handoff_write(), change, stage)
-    if stage == "review":
+    if gate:
         cmd = '%s --status <done|failure|blocked> --head %s --report <報告路徑> --note "<一句話說明結論>"' % (w, head)
-        how = "：結論 pass 用 done，changes-required 用 failure，blocked 用 blocked；--report 指向這一輪的報告。"
-    elif stage == "finish":
-        cmd = '%s --status <done|blocked> --head HEAD --note "<一句話說明結果>"' % w
-        how = "：完成用 done，中斷用 blocked。"
+        how = "：通過用 done，需要修改用 failure，無法完成用 blocked；--report 指向這一輪的報告。"
     else:
         cmd = '%s --status done --head HEAD --note "<這一輪做了什麼>"' % w
         how = "；無法完成或需要使用者決定時改用 --status blocked。"
     return "結束這一輪時執行 `%s` 寫交件單%s下一步由 handoff hook 處理，不要自己傳訊給其他角色。" % (cmd, how)
 
 
-def message(text: str, stage: str, change: str, head: str, round: str, report: str, record: str,
+def message(text: str, stage: str, gate: bool, change: str, head: str, round: str, report: str, record: str,
             harness: str = "", model: str = "") -> str:
     """A stage's message for one round (design D1): its recorded prompt (the stage's prompt and the role's
     instructions) with the placeholders filled, then the record line. A stage held by a role (its template has a
@@ -60,7 +58,7 @@ def message(text: str, stage: str, change: str, head: str, round: str, report: s
     role = bool(model)
     body = render(text if role else text.replace("{author}", ""), change, head, round, report,
                   harness if role else None, model if role else None, record)
-    return body + " " + record_line(stage, change, head) + (author(harness, model) if role else "")
+    return body + " " + record_line(stage, gate, change, head) + (author(harness, model) if role else "")
 
 
 def retool(old: str, new: str, text: str) -> str:

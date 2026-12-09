@@ -37,23 +37,33 @@ class RenderTest(unittest.TestCase):
 
     def test_record_line_names_the_writer(self):
         """each stage's record line gives the runtime's writer with --change and --role, and no skill directory"""
-        for stage in ("implement", "review", "finish"):
-            line = prompts.record_line(stage, "add-export", "abc1234")
+        for stage in ("deployment", "log", "smoke-test"):
+            line = prompts.record_line(stage, stage == "log", "add-export", "abc1234")
             with self.subTest(stage):
                 self.assertIn(W + " --change add-export --role " + stage + " ", line)
                 self.assertNotIn(".agents/skills/", line)
-        self.assertIn("--head abc1234 ", prompts.record_line("review", "add-export", "abc1234"))
-        self.assertIn("--head HEAD ", prompts.record_line("implement", "add-export", "abc1234"))
+
+    def test_record_line_follows_failure(self):
+        """a gate (a stage that sets failure) names failure, --report and the commit handed over; any other stage
+        names done and blocked with --head HEAD, whatever its name (design D2)"""
+        gate = prompts.record_line("log", True, "add-export", "abc1234")
+        for part in ("--status <done|failure|blocked>", "--head abc1234 ", "--report"):
+            self.assertIn(part, gate)
+        plain = prompts.record_line("review", False, "add-export", "abc1234")
+        self.assertIn("--status done --head HEAD ", plain)
+        self.assertIn("blocked", plain)
+        self.assertNotIn("--report", plain)
+        self.assertNotIn("failure", plain)
 
     def test_message(self):
         """the recorded prompt filled, then the record line, then the launch line for a role; none for the starter"""
-        role = prompts.message("Do {change} round {round} {record}", "implement", "add-export", "abc", "2", "r", "/x.yaml",
-                               "codex", "gpt-6.1-sol")
-        self.assertTrue(role.startswith("Do add-export round 2 /x.yaml " + prompts.record_line("implement", "add-export",
-                                                                                               "abc")), role)
+        role = prompts.message("Do {change} round {round} {record}", "implement", False, "add-export", "abc", "2", "r",
+                               "/x.yaml", "codex", "gpt-6.1-sol")
+        self.assertTrue(role.startswith("Do add-export round 2 /x.yaml " + prompts.record_line("implement", False,
+                                                                                               "add-export", "abc")), role)
         self.assertTrue(role.endswith(prompts.author("codex", "gpt-6.1-sol")), role)
-        starter = prompts.message("Fix {change} {author}", "implement", "add-export", "abc", "2", "r", "", "claude")
-        self.assertEqual(starter, "Fix add-export  " + prompts.record_line("implement", "add-export", "abc"))
+        starter = prompts.message("Fix {change} {author}", "implement", False, "add-export", "abc", "2", "r", "", "claude")
+        self.assertEqual(starter, "Fix add-export  " + prompts.record_line("implement", False, "add-export", "abc"))
 
 
 class RetoolTest(unittest.TestCase):

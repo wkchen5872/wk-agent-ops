@@ -58,18 +58,21 @@ Stop hook 觸發 handoff-route
 依最新交件單決定下一步：
 ```
 
-| 最新交件單狀態 | Hook 自動執行的動作 |
+路由只看交件單的階段在 `loop.yaml` 記錄的 `next` 與 `failure`，不看階段名稱：
+
+| 最新交件單 | Hook 自動執行的動作 |
 |---|---|
-| `implement` / `done` | **第 1 輪**：開啟審查者 Session（review 階段設 `worktree: new` 時先開獨立 worktree）。<br>輪次超過 review 階段的 `max_round`（有設定時）則停止並通知你，通知列出提高上限的 `handoff-set … review --max-round` 指令。<br>**第 2 輪起**：更新審查 worktree 至新 commit，並傳訊給審查者。<br>**設計迴圈**：審查者一律在作者 checkout，訊息要求以 `change-design-review` 做設計審查。 |
-| `review` / `failure`（審查結論 `changes-required`） | 傳給實作者實作階段的訊息（輪次為下一輪，`{head}`、`{report}`、`{record}` 是受審 commit、報告與審查交件單的路徑）；下一輪超過 implement 階段的 `max_round`（範例 workflow 為 3）則停止並通知你，通知列出提高上限的 `handoff-set … implement --max-round` 指令。實作者已由 `handoff-set --replace` 換掉、沒有 Session 時，從實作範本開啟新的實作者並交給它下一輪。<br>**設計迴圈**：傳給作者實作階段的 `prompt`，接寫 `implement` 交件單的指令。 |
-| `review` / `done`（審查結論 `pass`） | review 階段 `next: end`（`coding-review-flow`，預設）：迴圈完成，通知你並附上 `handoff-finish` 與 `handoff-cleanup` 指令。<br>`next: finish`（`coding-auto-flow`）：直接開啟收尾 Session。<br>**設計迴圈（`phase: design`）**：只通知你，附上 `handoff-cleanup` 與 `--worktree here` 指令。 |
-| 任一角色 `blocked` | 停止迴圈，發通知請你介入處理。 |
-| `finish`（`done` 或 `blocked`） | 停止迴圈並通知你結果（可執行 `handoff-cleanup` 或依停點恢復）。 |
+| `done` | 交給該階段的 `next`。`next` 是 `end` 時迴圈完成，不開任何 Session，發「迴圈完成」通知（附 `handoff-cleanup`）；**設計迴圈**改發「需要你處理」，附上 `handoff-cleanup` 與 `--worktree here` 指令。 |
+| `failure`（只有設了 `failure` 的關卡階段，例如 `review`） | 退回該階段的 `failure`，訊息帶最新的關卡報告（`{report}`）。 |
+| `blocked`（任何階段） | 停止迴圈，發通知請你介入處理。 |
+| 階段不在迴圈中、狀態無法判讀，或 `loop.yaml` 沒有 `start`（舊版啟動） | 停下通知你；舊版迴圈的通知指出 `handoff-cleanup <change-id> --abandon`。 |
+
+交給某個階段之前：它設了 `max_round` 且已寫滿那麼多張交件單時停下，通知列出 `handoff-set <change-id> <階段> --max-round <n>`（範例 `implement` 上限 3：第三次審查退回時停下，與先前相同）。交付的步驟對每個階段相同：準備它的 worktree（沒設 `worktree` 的在起始 worktree，`worktree: new` 的在 `<起始 worktree>-<階段>`，第一次交給它時建立）；分支不在那裡時先確認兩邊乾淨，讓原 worktree 停在同一個 commit、改由接手的 worktree 取出分支（取出失敗時原 worktree 取回分支）；接手 worktree 的 `HEAD` 必須等於交件單的 `head`；接著沒有 Session（或上次開啟停在對話框）就開啟角色，否則傳訊給已開的 Session。任一步做不到就停下通知你，不重試；排除原因後，請寫那張交件單的階段再寫一張新的交件單。`routing.log` 的動作以階段名稱開頭，例如 `log:opened:<session>`、`review:messaged:<session>`。
 
 ### 審查者的交接細節
 
 - 每輪審查報告存放在該 worktree 的 `.agent-handoff/<change-id>/reviews/`（已設為 Git 忽略，清理時會一併歸檔），不讀取也不發布到 PR。
-- 第 2 輪起（或透過 `handoff-set --replace` 更換審查者時），hook 會將上一輪報告（最新一張附了 `report` 的審查交件單）的絕對路徑 `{report}` 傳給審查者，使其能逐項重驗 Finding ID。若上一輪報告已不存在，會告知審查者視同首輪重新審查。
+- 第 2 輪起（或透過 `handoff-set --replace` 更換審查者時），hook 會將上一輪報告（關卡階段寫的交件單中最新一張附了 `report` 的）的絕對路徑 `{report}` 傳給審查者，使其能逐項重驗 Finding ID。若上一輪報告已不存在，會告知審查者視同首輪重新審查。
 
 ### 三種派送結果
 
@@ -77,20 +80,20 @@ Stop hook 觸發 handoff-route
 
 | 結果 | 說明 | 通知 | 標記已處理（`.routed`） |
 |---|---|---|---|
-| **Delivered**（已送達） | 成功開啟或通知下一個角色，或收到 `finish/done` | 進度通知（若開關開啟） | 是 |
-| **Stops for you**（停下等你） | `blocked`、達輪數上限、設計審查通過、實作審查 `pass` 且 review 階段 `next: end`、worktree 不乾淨、記錄無法讀取、Pi 角色與範本不符，或審查者已開啟但 `loop.yaml` 寫入失敗（`opened-unrecorded`） | 一則「需要你處理」通知 | 是 |
-| **Retry**（待重試） | 宿主訊息未送達、無法開啟下一個 Session、審查 worktree 建立／移動失敗 | 一則「需要你處理」通知（記於 `.notified`） | **否** |
+| **Delivered**（已送達） | 成功開啟或通知下一個階段，或迴圈走到 `end` | 進度通知（若開關開啟） | 是 |
+| **Stops for you**（停下等你） | `blocked`、達輪數上限、設計審查通過、worktree 不乾淨或不在交件單的 commit、分支搬不過去、階段的 worktree 建立失敗、記錄無法讀取、Pi 角色與範本不符、送達無法確認，或角色已開啟但 `loop.yaml` 寫入失敗（`opened-unrecorded`） | 一則「需要你處理」通知 | 是 |
+| **Retry**（待重試） | 宿主訊息未送達、無法開啟下一個 Session | 一則「需要你處理」通知（記於 `.notified`） | **否** |
 
-Stops for you 與 Retry 依該交件單所屬階段的 `blocked`，迴圈完成（審查通過到 `end`、`finish/done`）依 workflow 的 `end`；值為 `starter` 且迴圈有 starter 時，通知你之後再傳一則報告給 starter，每份交件單一次（`.starter`），結果另記一行 `routing.log`，不影響上表。見 [starter 報告](README.md#starter-報告)。
+Stops for you 與 Retry 依該交件單所屬階段的 `blocked`，迴圈完成（`done` 且 `next` 為 `end`）依 workflow 的 `end`；值為 `starter` 且迴圈有 starter 時，通知你之後再傳一則報告給 starter，每份交件單一次（`.starter`），結果另記一行 `routing.log`，不影響上表。見 [starter 報告](README.md#starter-報告)。
 
 - **重試方式**：下次同一 worktree 觸發 hook 時會自動重試。也可以在該 worktree 執行 `python3 ~/.config/wk-workflow/handoff/handoff-route --foreground` 立即重試。同一筆待重試記錄最多嘗試發送一次注意通知，成功送達後才發進度通知。
-- **重試時重用 worktree**：只有當失敗嘗試所建立的 review／finish worktree 保持乾淨、位於 `feature/<change-id>` 且屬於本迴圈時才會重用；手動建立的同名目錄不會被接管。
+- **重試時重用 worktree**：失敗嘗試已建立的階段 worktree 會沿用；它不乾淨時停下等你，不在裡面開啟角色。
 
 ### `blocked` 後如何繼續
 
-- **`implement` 或 `review` blocked**：排除原因後，讓實作者在乾淨且已 commit 的 `HEAD` 重新寫入一筆 `implement/done` 交件單，hook 便會接手送給審查者（計入輪數上限）。
+- **任何階段 blocked**：沒有重送指令。到那個 Session 請它繼續，由它寫新的交件單（計入該階段的輪數），hook 便照常交接；Session 不在時用 `handoff-set <change-id> <階段> <override> --replace` 換人接手，新角色收到該階段的訊息，`{record}` 是那張 blocked 交件單。設計迴圈不能換人，改以 `handoff-cleanup <change-id> --abandon --yes` 放棄後重新啟動。
   - *補充*：排在最後的人工／真實環境驗收項目不阻擋審查 pass（`change-impl-review` 會列出供使用者最後驗收）；但若後續任務相依於某個人工步驟，須先完成該步驟並將證據記於 Work Item，再請實作者勾選任務並 commit 交件。
-- **`finish` blocked**：請參閱 [Hosts 與恢復手冊](hosts.md#2-handoff-finish-受阻恢復) 的步驟對照表。
+- **收尾階段 blocked**：依 [階段停下後怎麼繼續](hosts.md#2-階段停下後怎麼繼續) 的收尾停點對照表處理。
 
 ---
 
@@ -104,13 +107,13 @@ Handoff 以 runtime 的 Python 執行 `~/.config/ai-notify/hooks/telegram-notify
 
 | 通知類型 | 觸發時機 | 設定開關（`~/.config/ai-notify/config`） |
 |---|---|---|
-| ✅ 實作完成 | `implement` 交件單已送達審查者 | `NOTIFY_HANDOFF_IMPLEMENT` |
-| 🔁 審查退回／🟢 審查通過 | `review`／`failure` 送回實作者，或 `review`／`done` 且 review 階段 `next: finish` 開啟收尾 | `NOTIFY_HANDOFF_REVIEW` |
-| 📦 收尾完成 | `finish/done` 交件單 | `NOTIFY_HANDOFF_FINISH` |
-| 🔴 需要你處理 | 迴圈停下等你介入，或發生 Retry | **無獨立開關**，沿用 Telegram 啟用狀態與憑證設定 |
+| ➡️ 交給下一階段（`handoff:next`） | `done` 交件單已送達該階段的 `next` | `NOTIFY_HANDOFF_NEXT` |
+| 🔁 退回（`handoff:failure`） | `failure` 交件單已送回該階段的 `failure` | `NOTIFY_HANDOFF_FAILURE` |
+| 🟢 迴圈完成（`handoff:end`） | `done` 交件單的階段 `next` 為 `end`（設計迴圈除外） | `NOTIFY_HANDOFF_END` |
+| 🔴 需要你處理（`handoff:attention`） | 迴圈停下等你介入、發生 Retry，或設計迴圈走到 `end` | **無獨立開關**，沿用 Telegram 啟用狀態與憑證設定 |
 
 - 開關未設定時預設為開啟，可用 `python3 scripts/notify/telegram/setup.py update types` 調整（關閉開關不影響實際派送邏輯）。
-- review 階段 `next: end` 時，審查通過會發送「🔴 需要你處理」，說明迴圈完成並附上 `handoff-finish <change-id>` 與 `handoff-cleanup <change-id> --yes`（即使關閉審查通知仍會收到）。
+- 通知寫出寫交件單的階段與接手的階段（事件的 `stage`、`target`，範本的 `{stage}`、`{target}`）；「迴圈完成」與「需要你處理」沒有接手階段。開關不分階段。
 - 通知標題會在有角色資訊時加上 Agent 標籤。手動 `--foreground` 重試省略 Session 資訊。Pi 的 Agent 標籤來自交件單的 `agent` 區塊，手動重試時仍可顯示。
 
 [^handoff-notify]: [Handoff 通知派送實作](../../scripts/handoff/handoff_runtime/notify.py)

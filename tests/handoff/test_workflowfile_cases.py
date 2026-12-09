@@ -87,10 +87,29 @@ class WorkflowFile(unittest.TestCase):
     def test_starter_workflow_refused(self):
         path = self.project("wf-starter")
         wf = path / ".agent-handoff/workflows.yaml"
-        wf.write_text(read(wf).replace("    role: design_review\n", "    role: design_review\n    max_round: 2\n"),
+        wf.write_text(read(wf).replace("    role: design_review\n", "    role: design_review\n    worktree: new\n"),
                       encoding="utf-8")
         msg = self.same_verdict(path)
-        self.assertIn("max_round", msg)
+        self.assertIn("worktree", msg)
+
+    def test_next_cycle_behind_failure(self):
+        """a next cycle among stages reached only by failure is refused alike by handoff-start and handoff-doctor,
+        naming the workflow and the stage; with that stage's next set to end both accept the file"""
+        path = self.project("wf-cycle")
+        wf = path / ".agent-handoff/workflows.yaml"
+        flow = ("\ncycle:\n  start: a\n  a:\n    role: engineer\n    prompt: \"a\"\n    next: b\n"
+                "  b:\n    role: reviewer\n    prompt: \"b\"\n    next: end\n    failure: c\n"
+                "  c:\n    role: engineer\n    prompt: \"c\"\n    max_round: 1\n    next: d\n"
+                "  d:\n    role: engineer\n    prompt: \"d\"\n    next: d\n")
+        base = read(wf)
+        wf.write_text(base + flow, encoding="utf-8")
+        msg = self.same_verdict(path)
+        for part in ("'cycle'", "'d'"):
+            self.assertIn(part, msg)
+        head, _, tail = flow.rpartition("    next: d\n")
+        wf.write_text(base + head + "    next: end\n" + tail, encoding="utf-8")
+        doctor = self.box.doctor_in(path, stderr=subprocess.STDOUT)
+        self.assertEqual(doctor.returncode, 0, doctor.stdout)
 
     def test_project_design_workflow(self):
         """a project design workflow opens its reviewer from its own role with its review prompt"""
@@ -131,12 +150,12 @@ my-design:
         text = read(wf)
         wf.write_text(re.sub(r'(?m)^(  review:\n    role: reviewer\n(?:    [^\n]*\n)*?)    prompt: "[^"]*"',
                              r'\g<1>    prompt: "$change-impl-review {change}"', text, count=1), encoding="utf-8")
-        out = self.box.start_in(path, "add-export", "--review", "claude:opus:high", stderr=subprocess.STDOUT)
+        out = self.box.start_in(path, "add-export", "--set", "review=claude:opus:high", stderr=subprocess.STDOUT)
         self.assertEqual(out.returncode, 0, out.stdout)
         loop = kvfile.load(str(Path(f"{path}-add-export") / ".agent-handoff/add-export/loop.yaml"))
-        self.assertEqual(loop.value("review_template.name"), "claude - review - {change}")
-        self.assertTrue(loop.value("review_template.prompt").startswith("$change-impl-review {change}"),
-                        loop.value("review_template.prompt"))
+        self.assertEqual(loop.value("template_review.name"), "claude - review - {change}")
+        self.assertTrue(loop.value("template_review.prompt").startswith("$change-impl-review {change}"),
+                        loop.value("template_review.prompt"))
 
 
 if __name__ == "__main__":

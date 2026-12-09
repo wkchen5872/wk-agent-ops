@@ -228,13 +228,13 @@ class TemplateCheckTest(unittest.TestCase):
             ("a Pi model has no provider prefix",
              self.GOOD.replace("codex", "pi").replace("model: m", "model: p/m") + "  provider: p\n  billing: api\n",
              "review", "review template model must be the model ID without a provider/ prefix, got 'p/m'"),
-            ("roles.yaml finish.delivery was removed", self.GOOD.replace("review:", "finish:") + "  delivery: pr\n", "finish",
-             "finish.delivery was removed. In roles.yaml, delete the delivery key under finish, remove {delivery} from "
-             "finish.name and finish.prompt, and delete any 交付方式 sentence that used it. See roles.example.yaml."),
         ]
         for name, text, sec, want in rows:
             with self.subTest("template check: " + name):
                 self.assertEqual(self.check(text, sec), want)
+        with self.subTest("template check: a delivery key is no longer checked"):
+            t = harness.parse_template(kvfile.KV(self.GOOD.replace("review:", "finish:") + "  delivery: pr\n"), "finish")
+            self.assertEqual(t.harness, "codex")
         with self.subTest("template check: a good template parses, with host xirp by default"):
             t = harness.parse_template(kvfile.KV(self.GOOD), "review")
             self.assertEqual((t.harness, t.host, t.prompt), ("codex", "xirp", "p"))

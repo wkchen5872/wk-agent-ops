@@ -53,19 +53,20 @@ class NotifierChoice(unittest.TestCase):
 
     def send(self, kind):
         with mock.patch("sys.stdout"):
-            notify.notify(CTX, kind, "done", "review", "detail-" + kind)
+            notify.notify(CTX, kind, "review", "detail-" + kind)
 
     def assert_handoff_events(self, calls, hook):
         self.assertEqual([c["hook"] for c in calls], [hook, hook])
-        for c, kind in zip(calls, ("implement", "attention")):
+        for c, kind in zip(calls, ("next", "attention")):
             self.assertEqual(c["exe"], sys.executable)
             self.assertEqual(c["argv"], ["handoff"])
-            self.assertEqual(json.loads(c["stdin"]), dict(CTX, kind=kind, verdict="done", next="review", detail="detail-" + kind))
+            self.assertEqual(json.loads(c["stdin"]), dict(CTX, stage="", target="", kind=kind, next="review",
+                                                          detail="detail-" + kind))
 
     def test_only_py(self):
         """only telegram-notify.py: implement and attention run it with this Python as handoff events"""
         self.hook("telegram-notify.py", FAKE_PY)
-        self.send("implement")
+        self.send("next")
         self.send("attention")
         self.assert_handoff_events(self.calls(), "telegram-notify.py")
 
@@ -73,27 +74,27 @@ class NotifierChoice(unittest.TestCase):
         """both hooks installed: only telegram-notify.py runs"""
         self.hook("telegram-notify.py", FAKE_PY)
         self.hook("telegram-notify.sh", FAKE_SH)
-        self.send("implement")
+        self.send("next")
         self.send("attention")
         self.assert_handoff_events(self.calls(), "telegram-notify.py")
 
     def test_only_unmarked_sh(self):
         """only an old unmarked telegram-notify.sh: it is not run and nothing is sent"""
         self.hook("telegram-notify.sh", FAKE_SH)
-        self.send("implement")
+        self.send("next")
         self.send("attention")
         self.assertEqual(self.calls(), [])
 
     def test_only_marked_sh(self):
         """only a telegram-notify.sh that declares handoff events: it is not run and nothing is sent"""
         self.hook("telegram-notify.sh", MARKER + "\n" + FAKE_SH)
-        self.send("implement")
+        self.send("next")
         self.send("attention")
         self.assertEqual(self.calls(), [])
 
     def test_none(self):
         """no hook installed: nothing is sent"""
-        self.send("implement")
+        self.send("next")
         self.send("attention")
         self.assertEqual(os.listdir(self.hooks), [])
 
@@ -102,7 +103,7 @@ class NotifierChoice(unittest.TestCase):
         other = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, other)
         os.environ["HANDOFF_NOTIFY"] = self.hook("custom.py", FAKE_PY, other)
-        self.send("implement")
+        self.send("next")
         self.send("attention")
         self.assert_handoff_events(self.calls(other), "custom.py")
 
@@ -112,7 +113,7 @@ class NotifierChoice(unittest.TestCase):
         self.addCleanup(shutil.rmtree, other)
         self.hook("telegram-notify.py", FAKE_PY)
         os.environ["HANDOFF_NOTIFY"] = self.hook("custom.py", FAKE_PY, other)
-        self.send("implement")
+        self.send("next")
         self.assertEqual(self.calls(), [])
         self.assertEqual([(c["hook"], c["argv"]) for c in self.calls(other)], [("custom.py", ["handoff"])])
 

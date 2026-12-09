@@ -209,7 +209,9 @@ class Sandbox:
         auto = trig == "auto"
         loop.write_text(LOOP.format(directory=directory, mode=mode, max_rounds=max_rounds,
                                     workflow="coding-auto-flow" if auto else "coding-review-flow",
-                                    review_next="finish" if auto else "end"), encoding="utf-8")
+                                    review_next="finish" if auto else "end",
+                                    finish_stage=FINISH_STAGE if auto else "", finish_session=FINISH_SESSION if auto else "",
+                                    finish_template=FINISH_TEMPLATE if auto else ""), encoding="utf-8")
 
     def new_project(self, directory, host="xirp"):
         """A project whose roles.yaml is the example, each role on host (None: no host anywhere)."""
@@ -490,27 +492,23 @@ class Sandbox:
 
 LOOP = r"""change: add-export
 workflow: {workflow}
+start: implement
 stage_implement:
   next: review
   max_round: {max_rounds}
 stage_review:
   next: {review_next}
   failure: implement
-stage_finish:
-  next: end
-implementer:
+{finish_stage}session_implement:
   session: impl-1
   worktree: {directory}
-reviewer:
+session_review:
   session:
   worktree:
-finish:
-  session:
-  worktree:
-implement_template:
+{finish_session}template_implement:
   host: xirp
   prompt: "implement {{change}} round {{round}} at {{head}} report {{report}}"
-review_template:
+template_review:
   host: xirp
   worktree: {mode}
   harness: codex
@@ -518,14 +516,18 @@ review_template:
   effort: high
   name: "codex - review - {{change}}"
   prompt: "$change-impl-review {{change}} commit {{head}} round {{round}} reports .agent-handoff/{{change}}/reviews/ previous {{report}} {{author}}"
-finish_template:
+{finish_template}"""
+# The finish stage of a coding-auto-flow loop (LOOP's trig auto).
+FINISH_STAGE = "stage_finish:\n  next: end\n"
+FINISH_SESSION = "session_finish:\n  session:\n  worktree:\n"
+FINISH_TEMPLATE = r"""template_finish:
   host: xirp
   worktree: shared
   harness: codex
   model: gpt-5.6-terra
   effort: medium
-  name: "codex - finish - {{change}}"
-  prompt: "$openspec-commit {{change}}"
+  name: "codex - finish - {change}"
+  prompt: "$openspec-commit {change}"
 """
 
 

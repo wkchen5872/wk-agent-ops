@@ -16,11 +16,11 @@ from unittest import mock
 
 from handoffcases import FAKES
 from handoff_runtime import kvfile
-from handoff_runtime.commands import finish, route
+from handoff_runtime.commands import route
 from loopfixture import IMPLEMENT_DONE, Fixture, run_main
 
 def copy_failing(part):
-    """Patch the route's and the finish's cp to fail for a destination containing part (the fake cp's CP_FAIL_MATCH)."""
+    """Patch the route's cp to fail for a destination containing part (the fake cp's CP_FAIL_MATCH)."""
     real, hits = route.cp, []
 
     def fake(src, dst):
@@ -31,7 +31,7 @@ def copy_failing(part):
 
     @contextlib.contextmanager
     def patch():
-        with mock.patch.object(route, "cp", fake), mock.patch.object(finish, "cp", fake):
+        with mock.patch.object(route, "cp", fake):
             yield
 
     return patch(), hits
@@ -60,7 +60,7 @@ class StopPayloadTest(unittest.TestCase):
         self.fx.hw(self.root, *IMPLEMENT_DONE).check_returncode()
         self.directory = self.root + "/.agent-handoff/add-export"
         self.loop_path = self.directory + "/loop.yaml"
-        self.deliver = self.enter_patch("to_reviewer", return_value=route.Outcome("review:sent", "delivered"))
+        self.deliver = self.enter_patch("hand_over", return_value=route.Outcome("review:sent", "delivered"))
         self.notify = self.enter_patch("notify")
 
     def enter_patch(self, name, **kwargs):
@@ -70,9 +70,9 @@ class StopPayloadTest(unittest.TestCase):
 
     def template(self, host, harness="agy", native=""):
         for key, value in {
-            "implement_template.host": host, "implement_template.harness": harness,
-            "implement_template.model": "configured-model", "implementer.session": "t1",
-            "implementer.native_session": native,
+            "template_implement.host": host, "template_implement.harness": harness,
+            "template_implement.model": "configured-model", "session_implement.session": "t1",
+            "session_implement.native_session": native,
         }.items():
             kvfile.write_key(self.loop_path, key, value)
 
@@ -200,7 +200,6 @@ class RouteWriteFailureTest(unittest.TestCase):
         fx = self.fx
         if finish:
             directory, home = fx.pi_finish_loop()
-            fx.lset(directory / ".agent-handoff/add-export/loop.yaml", "stage_review.next", "finish")
             fx.pi_review_pass(directory)
         else:
             directory = fx.tmp / "pi-rn"
@@ -209,87 +208,76 @@ class RouteWriteFailureTest(unittest.TestCase):
             fx.fresh_state("pirn")
             fx.pi_state("rn")
             home = fx.pi_home("rn", directory)
-            fx.pi_template(directory, "review_template")
+            fx.pi_template(directory, "template_review")
             fx.hw(directory, *IMPLEMENT_DONE).check_returncode()
         return fx.values(home=home, LD=directory)
 
+    def again(self, v, role):
+        """The stage that wrote the stopped record writes a new one at the same commit (design D6)."""
+        args = IMPLEMENT_DONE if role == "implement" else ("--role", "review", "--status", "done", "--head", "HEAD",
+                                                           "--report", "r.md")
+        self.fx.hw(v["LD"], *args, env={"PATH": self.fx.fake_path}).check_returncode()
+
+    def stopped(self, v, base, action):
+        log = self.fx.read(v["LD"] + "/.agent-handoff/add-export/routing.log")
+        self.assertTrue(self.created(v) == "0" and self.kinds(v) == "attention" and self.routed(v, base)
+                        and "action=" + action in log, (self.created(v), self.kinds(v), log))
+
     def test_finish_copy_fails(self):
-        """a failed loop.yaml copy into a new finish worktree opens no session and leaves the review unprocessed"""
+        """a failed loop.yaml copy into a new finish worktree opens no session, stops for the user and is processed"""
         v = self.pi_loop(finish=True)
         ld = v["LD"]
         patch, hits = copy_failing("-finish/")
         self.croute(v, [patch])
         self.assertEqual(hits, [ld + "-finish/.agent-handoff/add-export/loop.yaml"])
-        self.assertTrue(self.created(v) == "0" and self.kinds(v) == "attention" and not self.routed(v, "02-review.yaml")
-                        and "finish:open-failed" in self.fx.read(ld + "/.agent-handoff/add-export/routing.log"),
-                        (self.created(v), self.kinds(v)))
+        self.stopped(v, "02-review.yaml", "user:worktree-failed")
 
     def test_finish_copy_retried(self):
-        """the retry completes the finish worktree's loop.yaml, opens one finish session and the trust check passes"""
+        """after the stop, a new review record completes the finish worktree's loop.yaml and opens one finish session
+        that the trust check accepts"""
         v = self.pi_loop(finish=True)
         ld = v["LD"]
         patch, hits = copy_failing("-finish/")
         self.croute(v, [patch])
+        self.fx.env.update(FAKE_PI_DIR=v["FAKE_PI_DIR"])
+        self.fx.pi_review_pass(ld)
         self.croute(v)
         fl = kvfile.load(ld + "-finish/.agent-handoff/add-export/loop.yaml")
         self.assertEqual(hits, [ld + "-finish/.agent-handoff/add-export/loop.yaml"])
-        self.assertTrue(self.created(v) == "1" and fl.value("change") == "add-export" and fl.value("implementer.worktree") == ld
-                        and fl.value("finish_template.harness") == "pi" and fl.value("finish.worktree") == ld + "-finish"
-                        and self.routed(v, "02-review.yaml") and self.trusted(v, ld + "-finish"), self.created(v))
+        self.assertTrue(self.created(v) == "1" and fl.value("change") == "add-export"
+                        and fl.value("session_implement.worktree") == ld and fl.value("template_finish.harness") == "pi"
+                        and fl.value("session_finish.worktree") == ld + "-finish" and self.routed(v, "03-review.yaml")
+                        and self.trusted(v, ld + "-finish"), self.created(v))
 
     def test_review_copy_fails(self):
-        """a failed loop.yaml copy into a new review worktree opens no reviewer and leaves the record unprocessed"""
+        """a failed loop.yaml copy into a new review worktree opens no reviewer, stops for the user and is processed"""
         v = self.pi_loop(finish=False)
         patch, hits = copy_failing("-review/")
         self.croute(v, [patch])
         self.assertEqual(hits, [v["LD"] + "-review/.agent-handoff/add-export/loop.yaml"])
-        self.assertTrue(self.created(v) == "0" and self.kinds(v) == "attention" and not self.routed(v, "01-implement.yaml"),
-                        (self.created(v), self.kinds(v)))
+        self.stopped(v, "01-implement.yaml", "user:worktree-failed")
 
     def test_review_copy_retried(self):
-        """the retry copies loop.yaml into the review worktree and opens the reviewer once"""
+        """after the stop, a new implement record copies loop.yaml into the review worktree and opens the reviewer once"""
         v = self.pi_loop(finish=False)
         ld = v["LD"]
         patch, hits = copy_failing("-review/")
         self.croute(v, [patch])
+        self.again(v, "implement")
         self.croute(v)
         self.assertEqual(hits, [ld + "-review/.agent-handoff/add-export/loop.yaml"])
-        self.assertTrue(self.created(v) == "1" and self.routed(v, "01-implement.yaml")
-                        and kvfile.load(ld + "-review/.agent-handoff/add-export/loop.yaml").value("reviewer.worktree") == ld + "-review",
+        self.assertTrue(self.created(v) == "1" and self.routed(v, "02-implement.yaml")
+                        and kvfile.load(ld + "-review/.agent-handoff/add-export/loop.yaml").value("session_review.worktree") == ld + "-review",
                         self.created(v))
 
-    def test_finish_pointer_fails(self):
-        """a failed write of finish.worktree into loop.yaml opens no finish session and leaves the review unprocessed"""
-        v = self.pi_loop(finish=True)
-        lf = v["LD"] + "/.agent-handoff/add-export/loop.yaml"
-        patch, hits = replace_failing(lf)
-        self.croute(v, [patch])
-        self.assertEqual(hits, [lf])
-        self.assertTrue(self.created(v) == "0" and self.kinds(v) == "attention" and not self.routed(v, "02-review.yaml"),
-                        (self.created(v), self.kinds(v)))
-
-    def test_finish_pointer_retried(self):
-        """after the write succeeds the prepared finish worktree is reused, trusted and opened once"""
-        v = self.pi_loop(finish=True)
-        ld = v["LD"]
-        lf = ld + "/.agent-handoff/add-export/loop.yaml"
-        patch, hits = replace_failing(lf)
-        self.croute(v, [patch])
-        self.croute(v)
-        self.assertEqual(hits, [lf])
-        self.assertTrue(self.created(v) == "1" and kvfile.load(lf).value("finish.worktree") == ld + "-finish"
-                        and kvfile.load(ld + "-finish/.agent-handoff/add-export/loop.yaml").value("finish.worktree") == ld + "-finish"
-                        and self.routed(v, "02-review.yaml") and self.trusted(v, ld + "-finish"), self.created(v))
-
     def test_review_pointer_fails(self):
-        """a failed write of reviewer.worktree into loop.yaml opens no reviewer and leaves the record unprocessed"""
+        """a failed write of session_review.worktree into loop.yaml opens no reviewer and stops for the user"""
         v = self.pi_loop(finish=False)
         lf = v["LD"] + "/.agent-handoff/add-export/loop.yaml"
         patch, hits = replace_failing(lf)
         self.croute(v, [patch])
         self.assertEqual(hits, [lf])
-        self.assertTrue(self.created(v) == "0" and self.kinds(v) == "attention" and not self.routed(v, "01-implement.yaml"),
-                        (self.created(v), self.kinds(v)))
+        self.stopped(v, "01-implement.yaml", "user:worktree-failed")
 
     def test_review_pointer_retried(self):
         """after the write succeeds the reviewer opens once in a trusted review worktree"""
@@ -298,10 +286,11 @@ class RouteWriteFailureTest(unittest.TestCase):
         lf = ld + "/.agent-handoff/add-export/loop.yaml"
         patch, hits = replace_failing(lf)
         self.croute(v, [patch])
+        self.again(v, "implement")
         self.croute(v)
         self.assertEqual(hits, [lf])
-        self.assertTrue(self.created(v) == "1" and self.routed(v, "01-implement.yaml")
-                        and kvfile.load(ld + "-review/.agent-handoff/add-export/loop.yaml").value("reviewer.worktree") == ld + "-review"
+        self.assertTrue(self.created(v) == "1" and self.routed(v, "02-implement.yaml")
+                        and kvfile.load(ld + "-review/.agent-handoff/add-export/loop.yaml").value("session_review.worktree") == ld + "-review"
                         and self.trusted(v, ld + "-review"), self.created(v))
 
 
@@ -310,7 +299,8 @@ if __name__ == "__main__":
 
 
 class PrevReportTest(unittest.TestCase):
-    """commands/route.py prev_report: the newest review record that has a report (unify-handoff-record-status D5)."""
+    """commands/route.py prev_report: the newest record of a gate stage (one that sets failure) that has a report
+    (generalize-handoff-stages D5)."""
 
     def loop(self, *records):
         holder = tempfile.TemporaryDirectory()
@@ -319,7 +309,8 @@ class PrevReportTest(unittest.TestCase):
         d = os.path.join(tmp, ".agent-handoff", "add-export")
         os.makedirs(d)
         with open(os.path.join(d, "loop.yaml"), "w") as f:
-            f.write("change: add-export\nimplementer:\n  worktree: %s\n" % tmp)
+            f.write("change: add-export\nstart: implement\nstage_implement:\n  next: review\nstage_review:\n  next: end\n"
+                    "  failure: implement\nsession_implement:\n  worktree: %s\n" % tmp)
         for name, report in records:
             with open(os.path.join(d, name), "w") as f:
                 f.write("role: %s\nstatus: done\n%s" % (name[3:-5], "report: %s\n" % report if report else ""))
@@ -340,3 +331,17 @@ class PrevReportTest(unittest.TestCase):
         """an implement record's report is not the previous review report"""
         _, d = self.loop(("01-implement.yaml", "impl.md"), ("02-review.yaml", ""), ("03-implement.yaml", "impl.md"))
         self.assertIsNone(route.prev_report(d))
+
+    def test_custom_gate(self):
+        """the report of a stage without failure is skipped; the newest gate report counts, whatever its name"""
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        d = os.path.join(holder.name, ".agent-handoff", "add-export")
+        os.makedirs(d)
+        with open(os.path.join(d, "loop.yaml"), "w") as f:
+            f.write("change: add-export\nstart: deployment\nstage_deployment:\n  next: log\nstage_log:\n  next: end\n"
+                    "  failure: deployment\nsession_deployment:\n  worktree: %s\n" % holder.name)
+        for name, report in (("01-deployment.yaml", ""), ("02-log.yaml", "l1.md"), ("03-deployment.yaml", "d2.md")):
+            with open(os.path.join(d, name), "w") as f:
+                f.write("role: %s\nstatus: done\n%s" % (name[3:-5], "report: %s\n" % report if report else ""))
+        self.assertEqual(route.prev_report(d), holder.name + "/l1.md")

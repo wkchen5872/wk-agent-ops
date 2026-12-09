@@ -15,7 +15,7 @@ from .. import HandoffError, kvfile
 from ..harness import HARNESSES, argv
 from ..jsonvalues import alt_empty, items, jq_text, json_values, raw, raw_field
 from ..kvfile import KV
-from ..model import Role, RoleTemplate, check_line
+from ..model import RoleTemplate, check_line, session_sec, stage_names, template_sec
 from ..worktree import load_loop, loop_set, loop_yaml
 from . import delivery
 from .delivery import Delivery, Failed, Status
@@ -82,7 +82,7 @@ def _last_line(text: str) -> str:
 def owned(kv: KV) -> List[str]:
     """The tabs and terminals the loop opened."""
     ids: List[str] = []
-    for r in ("implementer", "reviewer", "finish"):
+    for r in map(session_sec, stage_names(kv)):
         if not kv.value(r + ".happ_tab"):
             continue
         ids += [kv.value(r + ".happ_tab"), kv.value(r + ".session")]
@@ -108,10 +108,10 @@ def space_closable(kv: KV, space: str, ls: Optional[Layout]) -> bool:
 def close_target(kv: KV, role: str, ls: Optional[Layout] = None) -> Optional[str]:
     """"space <id>" when the loop opened the role's space and space_closable; else "tab <id>". None for a role the
     loop did not open (no recorded tab)."""
-    tab = kv.value(role + ".happ_tab")
+    tab = kv.value(session_sec(role) + ".happ_tab")
     if not tab:
         return None
-    sp = kv.value(role + ".happ_space")
+    sp = kv.value(session_sec(role) + ".happ_space")
     return ("space " + sp) if sp and space_closable(kv, sp, ls) else ("tab " + tab)
 
 
@@ -187,7 +187,7 @@ def close(loop_dir: str, role: str, session: str) -> bool:
     elif ident in [_field(s, "id") for s in items(_field(ls, "spaces"))] and not _close_space(ident):
         return False
     # Tabs the role had before it was reopened; the layout is read again, as closing a space removes them.
-    for tab in kv.value(role + ".happ_stale_tabs").split():
+    for tab in kv.value(session_sec(role) + ".happ_stale_tabs").split():
         ls = layout()
         if ls is None:
             print("the Herdr app stopped answering, so the %s's earlier tab %s was not closed; open the Herdr app and run "
@@ -198,7 +198,7 @@ def close(loop_dir: str, role: str, session: str) -> bool:
             continue
         if not (_close_tab(kv, role, tab, ls) if t.startswith("tab") else _close_space(t.split(" ", 1)[1])):
             return False
-    return all(_rm(x) for x in kv.value(role + ".session").split() + kv.value(role + ".happ_stale_terms").split())
+    return all(_rm(x) for x in kv.value(session_sec(role) + ".session").split() + kv.value(session_sec(role) + ".happ_stale_terms").split())
 
 
 def _hc(*args: str):
@@ -256,10 +256,10 @@ def _space_for(kv: KV, role: str, wt: str) -> Optional[str]:
     if not os.path.isdir(wt):
         return None
     want = os.path.realpath(wt)
-    for r in ("implementer", "reviewer", "finish"):
+    for r in map(session_sec, stage_names(kv)):
         w, sp = kv.value(r + ".worktree"), kv.value(r + ".happ_space")
         # A role with no session (replaced and not reopened) does not lend its space, which may be gone.
-        if r == role or not (kv.value(r + ".session") and w and sp and os.path.isdir(w) and os.path.realpath(w) == want):
+        if r == session_sec(role) or not (kv.value(r + ".session") and w and sp and os.path.isdir(w) and os.path.realpath(w) == want):
             continue
         if (" %s " % sp) in (" %s " % kv.value("herdr_app.spaces")):
             return sp
@@ -278,13 +278,13 @@ def open(loop_dir: str, role: str, wt: str, name: str, prompt: str, t: RoleTempl
     on a dialog by an earlier attempt (<role>.pending_prompt) is only checked again: its task is still with the app."""
     loop = loop_yaml(loop_dir)
     kv = kvfile.load(loop)
-    term = kv.value(role + ".session")
+    term = kv.value(session_sec(role) + ".session")
     try:
         refused = delivery.guard(loop_dir, role, term)
         if refused:
             raise Failed(refused)
         reopen = True
-        if term and kv.value(role + ".pending_prompt") == "true":
+        if term and kv.value(session_sec(role) + ".pending_prompt") == "true":
             # A new tab only when hc says the waiting one is gone; an unknown answer keeps it and its task.
             r = _hc("get", "--json", term)
             if r.returncode == 0:
@@ -300,10 +300,10 @@ def open(loop_dir: str, role: str, wt: str, name: str, prompt: str, t: RoleTempl
             except HandoffError as e:
                 raise Failed(str(e))
             # A tab and terminal the role had before stay the loop's, so cleanup still closes and removes them.
-            if kv.value(role + ".happ_tab"):
-                _append(loop_dir, role + ".happ_stale_tabs", kv.value(role + ".happ_tab"))
+            if kv.value(session_sec(role) + ".happ_tab"):
+                _append(loop_dir, session_sec(role) + ".happ_stale_tabs", kv.value(session_sec(role) + ".happ_tab"))
                 if term:
-                    _append(loop_dir, role + ".happ_stale_terms", term)
+                    _append(loop_dir, session_sec(role) + ".happ_stale_terms", term)
             sp = _space_for(kvfile.load(loop), role, wt)
             if sp:
                 out, ok = _do("tab.new", "--space", sp, "--name", name, "--argv", command, "--task", prompt, "--focus", "false")
@@ -311,7 +311,7 @@ def open(loop_dir: str, role: str, wt: str, name: str, prompt: str, t: RoleTempl
                     raise Failed("the Herdr app could not open a tab in space %s: %s" % (sp, _last_line(out)))
             else:
                 kv = kvfile.load(loop)
-                label = kv.value("change") + ("" if wt == kv.value("implementer.worktree") else " " + Role.of_key(role).value)
+                label = kv.value("change") + ("" if wt == kv.value(session_sec(kv.value("start")) + ".worktree") else " " + role)
                 out, ok = _do("space.new", "--name", label, "--folder", wt, "--tab", name, "--argv", command, "--task", prompt,
                               "--focus", "false")
                 if not ok:
@@ -321,9 +321,9 @@ def open(loop_dir: str, role: str, wt: str, name: str, prompt: str, t: RoleTempl
             term = raw_field(out, "terminal")
             if not term:
                 raise Failed("the Herdr app did not say which terminal it opened: " + out)
-            if not (loop_set(loop_dir, role + ".happ_space", raw_field(out, "space"))
-                    and loop_set(loop_dir, role + ".happ_tab", raw_field(out, "tab"))
-                    and loop_set(loop_dir, role + ".session", term) and loop_set(loop_dir, role + ".pending_prompt", "true")):
+            if not (loop_set(loop_dir, session_sec(role) + ".happ_space", raw_field(out, "space"))
+                    and loop_set(loop_dir, session_sec(role) + ".happ_tab", raw_field(out, "tab"))
+                    and loop_set(loop_dir, session_sec(role) + ".session", term) and loop_set(loop_dir, session_sec(role) + ".pending_prompt", "true")):
                 raise Failed("")
         # A new terminal starts at turn 0; working, or any finished turn, means the agent took the task.
         waited = 0
@@ -333,7 +333,7 @@ def open(loop_dir: str, role: str, wt: str, name: str, prompt: str, t: RoleTempl
                 if raw_field(r.stdout, "status", "state") == "blocked":
                     raise Failed(_dialog(role, term, r.stdout))
                 if _started(r.stdout):
-                    loop_set(loop_dir, role + ".pending_prompt", "")
+                    loop_set(loop_dir, session_sec(role) + ".pending_prompt", "")
                     return Delivery(Status.CONFIRMED, term)
             if waited >= delivery.create_wait():
                 break
@@ -341,7 +341,7 @@ def open(loop_dir: str, role: str, wt: str, name: str, prompt: str, t: RoleTempl
             waited += 1
     except Failed as e:
         return Delivery(Status.FAILED, reason=str(e))
-    loop_set(loop_dir, role + ".pending_prompt", "")
+    loop_set(loop_dir, session_sec(role) + ".pending_prompt", "")
     code = "no turn started within %ds" % delivery.create_wait()
     return Delivery(Status.UNCONFIRMED, term, delivery.keep(loop_dir, role, term, prompt, code))
 
@@ -350,7 +350,7 @@ def exists(loop_dir: str, role: str, term: str) -> bool:
     """The terminal is live and runs the role's harness."""
     r = _hc("get", "--json", term)
     return r.returncode == 0 and _runs(r.stdout, load_loop(loop_dir).value(
-        Role.of_key(role).template_section + ".harness"))
+        template_sec(role) + ".harness"))
 
 
 def _answer(term: str) -> str:
@@ -370,9 +370,9 @@ def message(loop_dir: str, role: str, term: str, text: str) -> Delivery:
         return Delivery(Status.FAILED, reason=refused)
     kv = load_loop(loop_dir)
     answer = _answer(term)
-    if not _runs(answer, kv.value(Role.of_key(role).template_section + ".harness")):
+    if not _runs(answer, kv.value(template_sec(role) + ".harness")):
         return Delivery(Status.FAILED, reason="terminal %s no longer runs the %s's agent (Herdr app tab %s); nothing was sent"
-                        % (term, role, kv.value(role + ".happ_tab")))
+                        % (term, role, kv.value(session_sec(role) + ".happ_tab")))
     st = raw_field(answer, "status", "state")
     # An agent that reports no status cannot be checked.
     if st == "blocked":
@@ -415,7 +415,7 @@ def close_role(loop_dir: str, role: str, session: str, harness: str) -> Optional
     share) and remove its terminal. A tab the app no longer shows and a terminal herdr-core no longer knows count as
     closed, so running the command again finishes an interrupted close. None once closed, else why not."""
     kv = load_loop(loop_dir)
-    tab = kv.value(role + ".happ_tab")
+    tab = kv.value(session_sec(role) + ".happ_tab")
     if not tab:
         return "the loop did not open terminal %s, so it is not closed" % session
     ls = layout()

@@ -40,8 +40,8 @@ pi-stop:*	none	-
 pi-question	user_input	question
 # Handoff loop events from handoff-route; the kind field selects the row.
 # Attention needs the user and is always sent, even without its row or template.
-handoff:implement	handoff_implement	handoff-implement
-handoff:review	handoff_review	handoff-review
-handoff:finish	handoff_finish	handoff-finish
+handoff:next	handoff_next	handoff-next
+handoff:failure	handoff_failure	handoff-failure
+handoff:end	handoff_end	handoff-end
 handoff:attention	attention	handoff-attention
 handoff:*	none	-

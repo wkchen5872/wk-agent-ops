@@ -11,12 +11,15 @@ from agent_runtime import git, proc
 
 from .. import HandoffError, is_id
 from ..harness import agent_block
-from ..worktree import RECORD, change_dir, loop_dirs
+from ..model import Loop
+from ..workflows import RESERVED, stage_name_ok
+from ..worktree import RECORD, change_dir, load_loop, loop_dirs, loop_yaml, stage_counts
 
 USAGE = """Write one agent-handoff record: .agent-handoff/<change>/<NN>-<role>.yaml in this worktree.
-Usage: handoff-write --change <id> --role implement|review|finish --status done|failure|blocked
+Usage: handoff-write --change <id> --role <stage> --status done|failure|blocked
                      --head <commit> --note <text> [--report <path>]
-  done: the round is finished; failure: finished but not passed (review only, needs --report);
+  --role: a stage of the loop's workflow (any stage name when the change directory has no loop.yaml).
+  done: the round is finished; failure: finished but not passed (only a stage that sets failure, needs --report);
   blocked: the round cannot go on and the user is needed.
 --note is one sentence on what the round did or why it stopped. --report names a file inside this worktree.
 Inside a Pi session the record also gets an agent section (provider, model, effort, billing, session)
@@ -38,12 +41,11 @@ def write(cwd: str, change: str, role: str, status: str, head: str, report: str 
     """Validate, write the record in the worktree holding cwd, and return its path."""
     if not is_id(change):
         raise HandoffError("change must be a kebab-case id, got '%s'" % change)
-    if role not in ("implement", "review", "finish"):
-        raise HandoffError("role must be implement, review or finish")
+    if not stage_name_ok(role):
+        raise HandoffError("--role must be a stage name: lowercase letters, digits and hyphens, and not %s, got '%s'"
+                           % (", ".join(RESERVED), role))
     if status not in ("done", "failure", "blocked"):
         raise HandoffError("--status must be done, failure or blocked")
-    if status == "failure" and role != "review":
-        raise HandoffError("only a review record can be --status failure")
     if status == "failure" and not report:
         raise HandoffError("a failure record needs --report")
     if not note.strip():
@@ -62,24 +64,26 @@ def write(cwd: str, change: str, role: str, status: str, head: str, report: str 
         report = _report_path(root, report)
 
     d = change_dir(root, change)
+    # The loop's own stages decide which roles and statuses it takes (design D3); with no loop.yaml there are none.
+    if os.path.isfile(loop_yaml(d)):
+        loop = Loop.from_kv(load_loop(d))
+        if loop.start and role not in loop.stages:
+            raise HandoffError("--role %s is not a stage of this loop; its stages are: %s" % (role, ", ".join(loop.stages)))
+        if loop.start and status == "failure" and not loop.stages[role].failure:
+            raise HandoffError("the %s stage has no failure route and can record only done or blocked" % role)
     try:
         os.makedirs(d, exist_ok=True)
     except OSError:
         raise HandoffError("cannot create " + d)
 
-    # Numbering and rounds count this directory plus the loop's other worktrees, each real directory once.
-    seen, top, implements = set(), 0, 0
-    for x in loop_dirs(d):
-        real = os.path.realpath(x)
-        if real in seen:
-            continue
-        seen.add(real)
+    # Numbering counts this directory plus the loop's other worktrees, each real directory once; a stage's round is
+    # its own records, this one included.
+    top = 0
+    for x in {os.path.realpath(x): x for x in loop_dirs(d)}.values():
         for name in os.listdir(x):
-            m = RECORD.fullmatch(name)
-            if m and os.path.exists(x + "/" + name):
-                top = max(top, int(m.group(1)))
-                implements += m.group(2) == "implement"
-    implements = max(implements + (role == "implement"), 1)
+            if RECORD.fullmatch(name) and os.path.exists(x + "/" + name):
+                top = max(top, int(name[:2]))
+    rounds = stage_counts(d).get(role, 0) + 1
     # Record numbers have two digits: a 100th record would be one the router never reads.
     if top >= 99:
         raise HandoffError("the loop already holds 99 records, the most it can hold; nothing was written. End it with "
@@ -89,7 +93,7 @@ def write(cwd: str, change: str, role: str, status: str, head: str, report: str 
         raise HandoffError("record %s already exists" % target)
 
     at = datetime.datetime.now().astimezone().strftime("%Y-%m-%dT%H:%M:%S%z")
-    lines = ["change: " + change, "round: %d" % implements, "role: " + role, "status: " + status, "head: " + sha]
+    lines = ["change: " + change, "round: %d" % rounds, "role: " + role, "status: " + status, "head: " + sha]
     lines += ["report: " + report] if report else []
     lines += ["note: " + note.replace("\n", " "), "at: %s:%s" % (at[:-2], at[-2:])]
     text = "\n".join(lines) + "\n" + agent_block()

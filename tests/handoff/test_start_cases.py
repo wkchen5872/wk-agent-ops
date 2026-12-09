@@ -61,18 +61,6 @@ class StartCases(unittest.TestCase):
         roles.write_text(role_hosts(read(SKILL / "roles.example.yaml"), "xirp"), encoding="utf-8")
         self.box.seed_workflows(path)
 
-    def legacy(self, field):
-        path = self.project(f"legacy-{field}", f"s-legacy-{field}")
-        roles = path / ROLES
-        key = f"closer.{field}"
-        expected = "finish.delivery" if field == "delivery" else "{delivery}"
-        value = "local" if field == "delivery" else kvfile.load(str(roles)).value(key) + " {delivery}"
-        self.box.lset(roles, key, value)
-        result = self.start(path)
-        self.reject(result)
-        self.assertIn(expected, result.stdout)
-        self.assertFalse(self.wt(path).is_dir())
-
     def workflows(self, path, text):
         (path / WORKFLOWS).write_text(text, encoding="utf-8")
 
@@ -165,17 +153,21 @@ class StartCases(unittest.TestCase):
         self.assertFalse(grep(goal, "handoff-author|SESSION-ID|## Author|author_file", extended=True), goal)
 
     def test_start_10(self):
-        """loop.yaml records the implementer, the default workflow's stages and the templates"""
+        """loop.yaml records the start stage's session, the default workflow's start and stages, and the templates,
+        each in sections named after the stage"""
         self.assertTrue((self.worktree / LOOP).is_file())
-        expected = {"change": "add-export", "workflow": "coding-review-flow", "stage_implement.next": "review",
-                    "stage_implement.max_round": "3", "stage_review.next": "end", "stage_review.failure": "implement",
-                    "stage_finish.next": "end", "implementer.session": "sess-1",
-                    "implementer.worktree": str(self.worktree), "reviewer.session": "",
-                    "review_template.model": "gpt-6.2-sol", "finish_template.harness": "codex",
-                    "review_template.worktree": "shared", "finish_template.worktree": "shared"}
+        expected = {"change": "add-export", "workflow": "coding-review-flow", "start": "implement",
+                    "stage_implement.next": "review", "stage_implement.max_round": "3", "stage_review.next": "end",
+                    "stage_review.failure": "implement", "session_implement.session": "sess-1",
+                    "session_implement.worktree": str(self.worktree), "session_review.session": "",
+                    "session_review.worktree": "", "template_review.model": "gpt-6.2-sol",
+                    "template_review.worktree": "shared"}
         self.assertEqual({key: self.config(self.worktree, key) for key in expected}, expected)
         kv = kvfile.load(str(self.worktree / LOOP))
         self.assertEqual([kv.get(k) for k in ("max_rounds", "finish.trigger", "stage_review.max_round")], [None] * 3)
+        for sec in ("implementer", "reviewer", "finish", "implement_template", "stage_finish", "template_finish",
+                    "session_finish"):
+            self.assertEqual(kv.section(sec), {}, sec)
 
     def test_start_11(self):
         """a new loop has no finish.delivery key"""
@@ -190,7 +182,7 @@ class StartCases(unittest.TestCase):
         path = self.project("here", "s2")
         self.box.git(path, "switch", "-q", "feature/add-export")
         out = self.start(path, "--worktree", "here")
-        self.assertEqual((out.returncode, self.config(path, "implementer.worktree")), (0, str(path)), out.stdout)
+        self.assertEqual((out.returncode, self.config(path, "session_implement.worktree")), (0, str(path)), out.stdout)
         self.assertFalse(grep(self.box.git(path, "worktree", "list"), "-add-export"))
 
     def test_start_14(self):
@@ -213,10 +205,6 @@ class StartCases(unittest.TestCase):
         self.reject(self.start(path), "0", "shared", "new")
         self.assertFalse(self.wt(path).is_dir())
 
-    def test_start_17(self):
-        """start refuses a legacy finish delivery before opening a session or worktree"""
-        self.legacy("delivery")
-
     def test_start_20(self):
         """a profile on a Claude template is refused"""
         path = self.project("claude-profile", "s5p")
@@ -229,20 +217,20 @@ class StartCases(unittest.TestCase):
         path = self.project("finish-profile", "s5q")
         roles = path / ROLES
         roles.write_text(read(roles).replace("\ncloser:\n", "\ncloser:\n  profile: handoff-net\n"))
-        out = self.start(path)
-        self.assertEqual((out.returncode, self.config(self.wt(path), "finish_template.profile")), (0, "handoff-net"), out.stdout)
+        out = self.start(path, "--workflow", "coding-auto-flow")
+        self.assertEqual((out.returncode, self.config(self.wt(path), "template_finish.profile")), (0, "handoff-net"), out.stdout)
 
     def test_start_22(self):
         """per-loop overrides are recorded in loop.yaml and roles.yaml is unchanged"""
         path = self.project("override", "s6")
         type(self).override_worktree = self.wt(path)
         before = read(path / ROLES)
-        out = self.start(path, "--impl", "codex:gpt-x:low", "--review", "claude:sonnet:max", "--workflow", "coding-auto-flow")
+        out = self.start(path, "--set", "implement=codex:gpt-x:low", "--set", "review=claude:sonnet:max", "--workflow", "coding-auto-flow")
         agent = self.created()["agent"]
         opts = agent["options"]
         self.assertEqual((out.returncode, agent.get("agentName"), opts.get("model"), opts.get("reasoning_effort")),
                          (0, "codex", "gpt-x", "low"), out.stdout)
-        keys = ("review_template.harness", "review_template.model", "review_template.effort", "workflow", "stage_review.next")
+        keys = ("template_review.harness", "template_review.model", "template_review.effort", "workflow", "stage_review.next")
         self.assertEqual([self.config(self.override_worktree, key) for key in keys],
                          ["claude", "sonnet", "max", "coding-auto-flow", "finish"])
         self.assertEqual(read(path / ROLES), before, out.stdout)
@@ -251,8 +239,8 @@ class StartCases(unittest.TestCase):
         """an override that changes the tool changes the session name and keeps the prompt"""
         path = self.override_worktree
         data = self.created()
-        self.assertEqual(self.config(path, "review_template.prompt"), self.review_prompt())
-        self.assertEqual(self.config(path, "review_template.name"), "claude - review - {change}")
+        self.assertEqual(self.config(path, "template_review.prompt"), self.review_prompt())
+        self.assertEqual(self.config(path, "template_review.name"), "claude - review - {change}")
         self.assertEqual(data.get("customName"), "codex - impl - add-export")
 
     @staticmethod
@@ -265,18 +253,18 @@ class StartCases(unittest.TestCase):
     def test_start_25(self):
         """an override that keeps the tool keeps the prompt and session name"""
         path = self.project("same-tool", "s6s")
-        self.start(path, "--review", "codex:gpt-6.1-terra:high")
+        self.start(path, "--set", "review=codex:gpt-6.1-terra:high")
         worktree = self.wt(path)
-        self.assertEqual(self.config(worktree, "review_template.model"), "gpt-6.1-terra")
-        self.assertEqual(self.config(worktree, "review_template.prompt"), self.review_prompt())
-        self.assertEqual(self.config(worktree, "review_template.name"), "codex - review - {change}")
+        self.assertEqual(self.config(worktree, "template_review.model"), "gpt-6.1-terra")
+        self.assertEqual(self.config(worktree, "template_review.prompt"), self.review_prompt())
+        self.assertEqual(self.config(worktree, "template_review.name"), "codex - review - {change}")
 
     def test_start_26(self):
         """an existing reviewer session is recorded and not reopened"""
         path = self.project("reuse", "s7")
         type(self).reuse = self.wt(path)
-        out = self.start(path, "--reviewer-session", "rev-9")
-        self.assertEqual((out.returncode, self.config(self.reuse, "reviewer.session"), self.box.created()),
+        out = self.start(path, "--session", "review=rev-9")
+        self.assertEqual((out.returncode, self.config(self.reuse, "session_review.session"), self.box.created()),
                          (0, "rev-9", "1"), out.stdout)
 
     def test_start_27(self):
@@ -319,12 +307,12 @@ class StartCases(unittest.TestCase):
     def test_start_30(self):
         """an unknown reviewer session is refused"""
         path = self.project("reuse-missing", "s8")
-        self.reject(self.start(path, "--reviewer-session", "missing-1"))
+        self.reject(self.start(path, "--session", "review=missing-1"))
 
     def test_start_31(self):
         """roles that each set host: xirp all record host xirp"""
-        for role in ("implement", "review", "finish"):
-            self.assertEqual(self.config(self.worktree, f"{role}_template.host"), "xirp")
+        for stage in ("implement", "review"):
+            self.assertEqual(self.config(self.worktree, f"template_{stage}.host"), "xirp")
 
     def test_start_32(self):
         """a role that sets host: herdr records it, and the implementer still opens through Xirp"""
@@ -333,27 +321,27 @@ class StartCases(unittest.TestCase):
         self.host_roles(path, "herdr", "work")
         out = self.start(path)
         self.assertEqual((out.returncode, self.box.created()), (0, "1"), out.stdout)
-        keys = ("implement_template.host", "review_template.host", "implementer.session")
+        keys = ("template_implement.host", "template_review.host", "session_implement.session")
         self.assertEqual([self.config(self.mixed_host, key) for key in keys], ["xirp", "herdr", "sess-1"], out.stdout)
         self.assertNotIn("agent start", self.box.herdr_calls(), out.stdout)
 
     def test_start_33(self):
         """outside herdr the herdr role uses herdr_session from roles.yaml"""
-        self.assertEqual(self.config(self.mixed_host, "reviewer.herdr_session"), "work")
+        self.assertEqual(self.config(self.mixed_host, "session_review.herdr_session"), "work")
 
     def test_start_34(self):
         """inside a herdr pane the herdr role uses the pane's session"""
         path = self.project("host-pane", "s10")
         self.host_roles(path, "herdr", "work")
         self.start(path, env={"HERDR_ENV": "1", "HERDR_SESSION": "dev"})
-        self.assertEqual(self.config(self.wt(path), "reviewer.herdr_session"), "dev")
+        self.assertEqual(self.config(self.wt(path), "session_review.herdr_session"), "dev")
 
     def test_start_35(self):
         """without herdr_session the herdr role uses the default session"""
         path = self.project("host-default", "s11")
         self.host_roles(path, "herdr")
         self.start(path)
-        self.assertEqual(self.config(self.wt(path), "reviewer.herdr_session"), "default")
+        self.assertEqual(self.config(self.wt(path), "session_review.herdr_session"), "default")
 
     def test_start_36(self):
         """an unknown host is refused, naming the role and the accepted hosts, and nothing opens"""
@@ -450,7 +438,7 @@ class WorkflowStartCases(unittest.TestCase):
         wt = self.wt(path)
         self.assertEqual(out.returncode, 0, out.stdout)
         loop = read(wt / LOOP)
-        self.assertNotIn("finish_template", loop)
+        self.assertNotIn("template_finish", loop)
         self.assertNotIn("stage_finish", loop)
         doctor = self.box.doctor_in(wt, "add-export", stderr=subprocess.STDOUT)
         self.assertEqual(doctor.returncode, 0, doctor.stdout)
@@ -465,16 +453,17 @@ class WorkflowStartCases(unittest.TestCase):
         notice = json.loads(self.box.last_notice_line())
         self.assertIn("handoff-cleanup add-export --yes", notice["next"])
         self.assertNotIn("handoff-finish", notice["next"])
-        for result in (self.box.finish_in(wt, "add-export", stderr=subprocess.STDOUT),
-                       self.box.role_in(wt, "add-export", "finish", "codex:gpt-6.2-sol:high", stderr=subprocess.STDOUT)):
-            self.assertNotEqual(result.returncode, 0, result.stdout)
-            self.assertIn("no finish stage", result.stdout)
+        result = self.box.role_in(wt, "add-export", "finish", "codex:gpt-6.2-sol:high", stderr=subprocess.STDOUT)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("'finish' is not a stage of the loop", result.stdout)
+        self.assertIn("implement, review", result.stdout)
 
     def test_unsupported_workflow(self):
-        """a stage the engine does not support is refused before anything opens"""
+        """a stage nothing leads to is refused before anything opens, naming the workflow and the stage"""
         path = self.project("wf-deploy", "w5")
-        self.workflows(path, self.example.replace("  finish:\n", "  deploy:\n    role: finish\n  finish:\n", 1))
-        self.reject(self.start(path), "0", "deploy", "implement, review, and finish")
+        self.workflows(path, self.example.replace("  review:\n", '  deploy:\n    role: closer\n    prompt: "d"\n'
+                                                  '    next: end\n  review:\n', 1))
+        self.reject(self.start(path), "0", "coding-review-flow", "deploy", "cannot be reached")
         self.assertFalse(self.wt(path).is_dir())
 
     def test_finish_option_removed(self):
@@ -491,9 +480,9 @@ class WorkflowStartCases(unittest.TestCase):
 
     def test_moved_settings_refused(self):
         """roles.yaml still setting max_rounds, a trigger or a role worktree is refused with the new place"""
-        cases = [("max_rounds", "max_rounds: 10\n", ("max_rounds", "max_round", "implement stage")),
+        cases = [("max_rounds", "max_rounds: 10\n", ("max_rounds", "max_round", "a stage")),
                  ("trigger", None, ("closer.trigger", "--workflow coding-auto-flow")),
-                 ("worktree", None, ("reviewer.worktree", "review or finish stage", "workflows.yaml"))]
+                 ("worktree", None, ("reviewer.worktree", "stages of workflows.yaml"))]
         for name, top, phrases in cases:
             with self.subTest(name):
                 path = self.project(f"wf-moved-{name}", f"w8{name}")
@@ -519,7 +508,7 @@ class WorkflowStartCases(unittest.TestCase):
             "    role: reviewer\n", '    role: reviewer\n    name: "codex - check - {change}"\n    worktree: new\n', 1))
         out = self.start(path)
         self.assertEqual((out.returncode, self.created().get("customName")), (0, "claude - eng - add-export"), out.stdout)
-        keys = ("implement_template.name", "review_template.name", "review_template.worktree")
+        keys = ("template_implement.name", "template_review.name", "template_review.worktree")
         self.assertEqual([self.config(self.wt(path), k) for k in keys],
                          ["claude - eng - {change}", "codex - check - {change}", "new"])
 
@@ -530,19 +519,7 @@ class WorkflowStartCases(unittest.TestCase):
         roles.write_text(read(roles).replace("\nengineer:\n", "\nclaude.impl:\n"))
         self.workflows(path, self.example.replace("    role: engineer\n", "    role: claude.impl\n", 1))
         out = self.start(path)
-        self.assertEqual((out.returncode, self.config(self.wt(path), "implement_template.model")), (0, "opus"), out.stdout)
-
-    def test_stage_name_keeps_delivery_check(self):
-        """a stage name override does not hide {delivery} in the finish role's name (codex-add-handoff-workflows-r01/F-04)"""
-        path = self.project("wf-delivery", "w12")
-        roles = path / ROLES
-        roles.write_text(read(roles).replace('"codex - finish - {change}"', '"codex - finish - {change} {delivery}"'))
-        self.workflows(path, self.example.replace("    role: closer\n", '    role: closer\n    name: "c - f - {change}"\n'))
-        self.reject(self.start(path), "0", "{delivery} from closer.name")
-        self.assertFalse(self.wt(path).is_dir())
-        doctor = self.box.doctor_in(path, stderr=subprocess.STDOUT)
-        self.assertNotEqual(doctor.returncode, 0, doctor.stdout)
-        self.assertTrue(grep(doctor.stdout, "^fail role finish: finish.delivery was removed"), doctor.stdout)
+        self.assertEqual((out.returncode, self.config(self.wt(path), "template_implement.model")), (0, "opus"), out.stdout)
 
     def test_role_prompt_refused(self):
         """a role that still sets prompt is refused before anything opens, and doctor fails with the same message"""
@@ -560,4 +537,4 @@ class WorkflowStartCases(unittest.TestCase):
         """a stage naming a role roles.yaml does not define is refused, naming the stage and the role"""
         path = self.project("wf-norole", "w10")
         self.workflows(path, self.example.replace("    role: closer\n", "    role: builder\n", 1))
-        self.reject(self.start(path), "0", "finish", "builder")
+        self.reject(self.start(path, "--workflow", "coding-auto-flow"), "0", "finish", "builder")

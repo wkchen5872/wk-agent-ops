@@ -197,15 +197,15 @@ class OpenRoleTrustTest(unittest.TestCase):
         fx.fresh_state("pitg")
         fx.pi_state("tg")
         home = fx.pi_home("tg", directory)
-        fx.pi_template(directory, "review_template")
-        fx.lset(directory / ".agent-handoff/add-export/loop.yaml", "reviewer.worktree", elsewhere)
+        fx.pi_template(directory, "template_review")
+        fx.lset(directory / ".agent-handoff/add-export/loop.yaml", "session_review.worktree", elsewhere)
         fx.git(directory, "worktree", "add", "-q", "--detach", elsewhere)
         v = fx.values(home=home, LD=directory, W=elsewhere, PI=fx.env["FAKE_PI_DIR"],
                       HEAD=fx.git(directory, "rev-parse", "HEAD"))
         buf = io.StringIO()
         with fx.entry_point(v["LD"], {"HOME": v["HOME"], "HANDOFF_CREATE_WAIT": "2", "FAKE_XIRP_DIR": v["STATE"],
                                    "FAKE_PROJECT_PATH": v["PROJECT"], "FAKE_PI_DIR": v["PI"]}), contextlib.redirect_stderr(buf):
-            d = launch.open_role(v["LD"] + "/.agent-handoff/add-export", "review_template", v["W"], v["HEAD"], "1", "")
+            d = launch.open_role(v["LD"] + "/.agent-handoff/add-export", "review", v["W"], v["HEAD"], "1", "")
         out = buf.getvalue()
         self.assertTrue(d.status is not Status.CONFIRMED and (fx.read(v["STATE"] + "/count").strip() or "0") == "0", out)
         self.assertIn("trust", out)

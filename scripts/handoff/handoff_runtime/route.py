@@ -1,21 +1,20 @@
-"""The routing decision (design D9): from a record, its loop.yaml and repository facts collected beforehand, the next
-step of the loop. A pure function: commands/route.py collects the facts and carries the step out."""
+"""The routing decision (generalize-handoff-stages D4): from a record, its loop.yaml and repository facts collected
+beforehand, the next step of the loop. A pure function: commands/route.py collects the facts and carries the step out.
+No stage name decides anything: the record's stage's next and failure do."""
 from __future__ import annotations
 
 import enum
 import re
 from dataclasses import dataclass
-from typing import Optional
+from typing import Dict, Optional
 
-from .model import Loop, Record, Role
+from .model import Loop, Record
 
 
 class Step(enum.Enum):
     STOP = "stop"  # the loop waits for the user
-    TO_REVIEWER = "to-reviewer"
-    TO_IMPLEMENTER = "to-implementer"
-    OPEN_FINISH = "open-finish"
-    FINISH_DONE = "finish-done"
+    HAND_OVER = "hand-over"  # the round goes to the target stage
+    END = "end"  # the loop is complete
 
 
 @dataclass(frozen=True)
@@ -24,14 +23,16 @@ class Facts:
     head: str  # its HEAD, "" when git cannot say
     clean: bool
     mismatch: Optional[str]  # how the record differs from the Pi template it answers to; None when it matches
+    counts: Optional[Dict[str, int]] = None  # the records each stage has written in the loop (worktree.stage_counts)
 
 
 @dataclass(frozen=True)
 class Decision:
     step: Step
-    action: str = ""  # STOP and FINISH_DONE: the routing log's action
+    action: str = ""  # STOP and END: the routing log's action
     detail: str = ""
     next: str = ""
+    target: str = ""  # HAND_OVER: the stage handed the round; a round-limit STOP: the stage at its limit
 
 
 # An integer constant as bash arithmetic reads one: blanks around it, an optional sign, then hex, octal or decimal.
@@ -51,82 +52,55 @@ def _number(text: str) -> Optional[int]:
     return -n if sign == "-" else n
 
 
-def _at_limit(round: str, max_round: str) -> Optional[bool]:
-    """(( round >= max )); None when either is not an integer constant."""
-    r, m = _number(round), _number(max_round)
-    return None if r is None or m is None else r >= m
-
-
 def decide(base: str, record: Record, loop: Loop, facts: Facts) -> Decision:
-    """The next step for record base (NN-<role>.yaml) of the loop, in the order the bash route checked."""
+    """The next step for record base (NN-<stage>.yaml) of the loop (design D4)."""
     r, change = record, loop.change
+    if not loop.start:
+        return Decision(Step.STOP, "user:old-loop",
+                        "%s：這個迴圈由舊版 runtime 啟動（loop.yaml 沒有 start），新版無法繼續，未交接。" % base,
+                        "執行 handoff-cleanup %s --abandon 清理後，以 handoff-start 重新啟動迴圈。" % change)
     if facts.head != r.head:
         return Decision(Step.STOP, "user:unclean-head",
                         "%s：worktree 的 HEAD %s 與交件單的 head %s 不同，未交接。" % (base, facts.head, r.head),
                         "把 worktree 移回交件單的 commit，或請 Agent 寫新的交件單。")
-    if (r.role, r.status) != ("finish", "blocked") and not facts.clean:
+    if r.status != "blocked" and not facts.clean:
         return Decision(Step.STOP, "user:unclean-worktree", "%s：%s 有未提交的變更，未交接。" % (base, facts.root),
                         "提交或清掉變更後，請 Agent 寫新的交件單。")
     if facts.mismatch is not None:
         return Decision(Step.STOP, "user:pi-mismatch", "%s：Pi 角色與 %s 範本不符（%s），未交接。" % (base, r.role, facts.mismatch),
                         "修正角色設定或 Session 的模型後，請 Agent 寫新的交件單。")
-    if r.role == "finish":
-        if r.status == "blocked":
-            return Decision(Step.STOP, "user:finish-blocked", "收尾停下（%s）：%s" % (base, r.note),
-                            "尚未封存：排除原因並讓工作區乾淨後執行 handoff-finish %s。已封存：手動補完剩餘步驟，確認各工作區乾淨後執行 "
-                            "handoff-cleanup %s --abandon。" % (change, change))
-        return Decision(Step.FINISH_DONE, "user:finish-" + r.status, "", "收尾結束（status %s），迴圈完成。" % r.status)
-    if r.status == "blocked":
+    st = loop.stages.get(r.role)
+    target = "" if st is None else st.failure if r.status == "failure" else st.next if r.status == "done" else None
+    if r.status == "blocked" and st is not None:
         return Decision(Step.STOP, "user:blocked", "%s 為 blocked：%s" % (base, r.note), "處理後請 Agent 寫新的交件單。")
-    if r.role == "implement":
-        limit = loop.stages["review"].max_round
-        if limit and _number(r.round) is not None and _number(limit) is not None and _number(r.round) > _number(limit):
-            return Decision(Step.STOP, "user:round-limit",
-                            "已達審查 %s 輪上限，第 %s 輪實作未交給審查者。" % (limit, r.round),
-                            "決定是否繼續：執行 handoff-set %s review --max-round <n> 提高上限，迴圈會接著交給審查者；或結束迴圈。"
-                            % change)
-        return Decision(Step.TO_REVIEWER)
-    if (r.role, r.status) == ("review", "failure"):
-        # The implement stage runs round + 1: past max_round when round >= max_round.
-        max_round = loop.stages["implement"].max_round
-        key = "stage_implement.max_round" if loop.workflow else "max_rounds"
-        limit = _at_limit(r.round, max_round)
-        if limit is None and _number(max_round) is None:
-            return Decision(Step.STOP, "user:invalid-max-rounds",
-                            "loop.yaml 的 %s「%s」不是整數，無法判斷第 %s 輪是否已達上限；不再自動退回。" % (key, max_round, r.round),
-                            "把 %s 改成整數後，請實作者修正，或結束迴圈。" % key)
-        if limit is None:
-            return Decision(Step.STOP, "user:invalid-round",
-                            "%s 的 round「%s」不是整數，無法判斷是否已達 %s 輪上限；不再自動退回。" % (base, r.round, max_round),
-                            "請 Agent 寫新的交件單。")
-        if not limit:
-            return Decision(Step.TO_IMPLEMENTER)
-        # A loop started before workflows (or a design loop started before design-review-flow) has no
-        # handoff-set --max-round: the key is edited by hand.
-        resume = ("執行 handoff-set %s implement --max-round <n> 提高上限，迴圈會接著退回實作者；" % change if loop.workflow
-                  else "提高 %s 後請實作者修正，" % key)
-        return Decision(Step.STOP, "user:round-limit",
-                        "已達 %s 輪上限，第 %s 輪審查仍為 changes-required；不再自動退回。" % (max_round, r.round),
-                        "決定是否繼續：%s或結束迴圈。" % resume)
-    if (r.role, r.status) == ("review", "done"):
+    if not target or (target != "end" and target not in loop.stages):
+        return Decision(Step.STOP, "user:unknown-record", "無法判讀交件單 %s（這個迴圈的階段：%s）。" % (base, ", ".join(loop.stages)),
+                        "請 Agent 依 agent-handoff Skill 寫新的交件單。")
+    if target == "end":
         if loop.phase == "design":
             return Decision(Step.STOP, "user:design-pass",
                             "第 %s 輪設計審查通過（commit %s）。實作需要你的指示。" % (r.round, r.head[:7]),
                             "handoff-cleanup %s --yes，再在 %s 執行 handoff-start %s --worktree here"
-                            % (change, loop.roles[Role.IMPLEMENT].worktree, change))
-        if loop.stages["review"].next == "finish":
-            return Decision(Step.OPEN_FINISH)
-        # Without a finish stage handoff-finish refuses the loop, so only the cleanup is named.
-        nxt = ("要收尾請執行：handoff-finish %s；不收尾時執行：handoff-cleanup %s --yes" % (change, change)
-               if "finish" in loop.stages else "要清理請執行：handoff-cleanup %s --yes" % change)
-        return Decision(Step.STOP, "user:pass-end", "第 %s 輪審查通過（commit %s），迴圈完成。" % (r.round, r.head[:7]), nxt)
-    return Decision(Step.STOP, "user:unknown-record", "無法判讀交件單 %s。" % base, "請 Agent 依 agent-handoff Skill 寫新的交件單。")
+                            % (change, loop.start_worktree, change))
+        return Decision(Step.END, "end", "", "%s 第 %s 輪完成（commit %s），迴圈完成。要清理請執行：handoff-cleanup %s --yes"
+                        % (r.role, r.round, r.head[:7], change))
+    limit = loop.stages[target].max_round
+    if limit:
+        n, written = _number(limit), (facts.counts or {}).get(target, 0)
+        if n is None:
+            key = "stage_%s.max_round" % target
+            return Decision(Step.STOP, "user:invalid-max-rounds",
+                            "loop.yaml 的 %s「%s」不是整數，無法判斷 %s 是否已達上限；未交接。" % (key, limit, target),
+                            "把 %s 改成整數後，請 Agent 寫新的交件單，或結束迴圈。" % key, target)
+        if written >= n:
+            return Decision(Step.STOP, "user:round-limit",
+                            "%s 已寫 %d 張交件單，達到 %s 輪上限；%s 未交給 %s。" % (target, written, limit, base, target),
+                            "決定是否繼續：執行 handoff-set %s %s --max-round <n> 提高上限，迴圈會接著交給 %s；或結束迴圈。"
+                            % (change, target, target), target)
+    return Decision(Step.HAND_OVER, target=target)
 
 
 def complete(record: Record, loop: Loop) -> bool:
-    """An implementation loop is complete when its newest record reaches end (agent-handoff-workflows): a passing review
-    whose review stage goes to end while no finish session is open, or a finish/done record."""
-    if (record.role, record.status) == ("finish", "done"):
-        return True
-    return ((record.role, record.status) == ("review", "done")
-            and loop.stages["review"].next == "end" and not loop.roles[Role.FINISH].session)
+    """A loop is complete when its newest record is done and its stage's next is end (agent-handoff-workflows)."""
+    st = loop.stages.get(record.role)
+    return record.status == "done" and st is not None and st.next == "end"

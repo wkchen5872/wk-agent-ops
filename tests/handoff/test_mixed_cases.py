@@ -43,9 +43,9 @@ class MixedCases(unittest.TestCase):
 
     def titles(self, home, tag):
         ask, blocked, impl = outputs = self.three_cases(home, tag)
-        self.assertTrue(grep(ask, "需要你處理") and grep(ask, "handoff-finish add-export")
+        self.assertTrue(grep(ask, "迴圈完成") and grep(ask, "handoff-cleanup add-export")
                         and grep(blocked, "需要你處理") and grep(blocked, f"needs-decision-{tag}")
-                        and grep(impl, "實作完成"), outputs)
+                        and grep(impl, "交給下一階段") and grep(impl, "implement → review"), outputs)
 
     def test_mixed_01(self):
         """both updated, notifier first: handoff events with their own titles"""
@@ -86,7 +86,7 @@ class MixedCases(unittest.TestCase):
         calls = read(curl / "calls")
         self.assertTrue(self.box.routed(repo, "01-implement.yaml") and self.box.created() == "1"
                         and len(grep(calls, "^argv ")) == 1 and grep(calls, "bot123:fake-token/sendMessage")
-                        and grep(calls, "實作完成"), calls)
+                        and grep(calls, "交給下一階段"), calls)
 
     def test_mixed_08(self):
         """Claude Code and Codex still register the Python Stop hook with the notifier installed"""

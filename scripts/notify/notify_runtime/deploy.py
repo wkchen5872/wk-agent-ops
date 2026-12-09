@@ -13,7 +13,7 @@ from subprocess import DEVNULL, PIPE
 import sys
 
 from . import NotifyError, proc
-from .config import Config
+from .config import RETIRED_HANDOFF_KEYS, RETIRED_HANDOFF_TEMPLATES, Config
 
 
 SOURCE = Path(__file__).resolve().parents[1]
@@ -94,6 +94,23 @@ def deploy_notify_files(root: Path | None = None) -> None:
     path = root / PYTHON_HOOK
     path.chmod(stat.S_IMODE(path.stat().st_mode) | (0o111 & ~mask))
     (root / DISABLED).unlink(missing_ok=True)
+    warn_retired_handoff(root)
+
+
+def warn_retired_handoff(root: Path) -> None:
+    """Warn about handoff switches and user templates whose names were retired; they are left unchanged
+    (generalize-handoff-stages D8)."""
+    try:
+        text = os.fsdecode((root / "config").read_bytes())
+    except OSError:
+        text = ""
+    names = {line.partition("=")[0].strip().removeprefix("export ").strip() for line in text.split("\n") if "=" in line}
+    for old, new in RETIRED_HANDOFF_KEYS.items():
+        if old in names:
+            print(f"  ⚠ {root / 'config'} 的 {old} 已不再使用（不會修改）；請改用 {new}。")
+    for old, new in RETIRED_HANDOFF_TEMPLATES.items():
+        if (root / "templates" / old).is_file():
+            print(f"  ⚠ {root / 'templates' / old} 已不再使用（不會修改）；自訂範本請改名為 {new}。")
 
 
 def remove_transition_files(root: Path, uses: list[tuple[Path, str]]) -> None:

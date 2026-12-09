@@ -1,9 +1,8 @@
 """The handoff data: roles, role templates, a loop (loop.yaml) and a handoff record, parsed once from kvfile."""
 from __future__ import annotations
 
-import enum
 from dataclasses import dataclass, field
-from typing import Dict, Optional
+from typing import Dict, List, Optional
 
 from . import HandoffError
 from .kvfile import KV
@@ -13,39 +12,28 @@ HOST_NAMES = ("xirp", "herdr", "herdr-app")
 
 
 def role_of(sec: str) -> str:
-    """The role a template section names: the section without its _template suffix."""
-    return sec[:-len("_template")] if sec.endswith("_template") else sec
+    """The stage or role a template section names: the section without its template_ prefix."""
+    return sec[len("template_"):] if sec.startswith("template_") else sec
 
 
-def loop_key_of(sec: str) -> str:
-    """The loop.yaml section of the role a template section (implement, review_template, ...) names, or ""."""
-    return next((r.loop_key for r in Role if sec.startswith(r.value)), "")
+def session_sec(stage: str) -> str:
+    """The loop.yaml section of a stage's session (agent-handoff-records)."""
+    return "session_" + stage
+
+
+def template_sec(stage: str) -> str:
+    """The loop.yaml section of a stage's role template."""
+    return "template_" + stage
+
+
+def stage_names(kv: KV) -> List[str]:
+    """The stages loop.yaml records (its stage_<stage> sections), in file order."""
+    return [k[len("stage_"):] for k in kv.keys() if k.startswith("stage_") and not kv.value(k)]
 
 
 def check_line(status: str, area: str, message: str) -> str:
     """One environment check line: "<ok|warn|fail> <base|host|harness|role|notify> <message>"."""
     return "%s %s %s" % (status, area, message)
-
-
-class Role(enum.Enum):
-    IMPLEMENT = "implement"
-    REVIEW = "review"
-    FINISH = "finish"
-
-    @property
-    def loop_key(self) -> str:
-        """The role's own section in loop.yaml."""
-        return {"implement": "implementer", "review": "reviewer", "finish": "finish"}[self.value]
-
-    @classmethod
-    def of_key(cls, key: str) -> Role:
-        """The role whose loop.yaml section is key (implementer, reviewer, finish)."""
-        return next(r for r in cls if r.loop_key == key)
-
-    @property
-    def template_section(self) -> str:
-        """The section loop.yaml keeps the role's template in (roles.yaml uses the role name itself)."""
-        return self.value + "_template"
 
 
 @dataclass(frozen=True)
@@ -125,33 +113,36 @@ class Starter:
 
 @dataclass(frozen=True)
 class Loop:
+    """A loop's loop.yaml (design D10): its stages by name, each with its settings, role template and session. A loop
+    started before stages were named records no start and no stages."""
+
     change: str
-    roles: Dict[Role, RoleState]
-    templates: Dict[Role, RoleTemplate]
-    stages: Dict[str, Stage] = field(default_factory=dict)  # implement, review, finish when the workflow has it
-    workflow: str = ""  # "" for a loop started before workflows (design D5)
-    phase: str = "implement"  # design: a design review loop (agent-handoff-design-loop)
+    start: str
+    stages: Dict[str, Stage]
+    sessions: Dict[str, RoleState]
+    templates: Dict[str, RoleTemplate]
+    workflow: str = ""
+    phase: str = ""  # design: a design review loop; task: a task loop; "" a loop for a change
     end: str = ""  # workflow_end: starter or user; "" is user
     starter: Optional[Starter] = None
 
+    @property
+    def start_worktree(self) -> str:
+        """The worktree handoff-start chose, where every stage without worktree: new works."""
+        s = self.sessions.get(self.start)
+        return s.worktree if s else ""
+
     @classmethod
     def from_kv(cls, kv: KV) -> Loop:
-        workflow = kv.value("workflow")
-        if workflow:
-            # A workflow without a finish stage records no stage_finish (move-design-review-to-workflow D2).
-            stages = {s: Stage(**{k: kv.value("stage_%s.%s" % (s, k)) for k in ("next", "failure", "max_round", "blocked")})
-                      for s in ("implement", "review", "finish") if s != "finish" or kv.get("stage_finish.next") is not None}
-        else:
-            # Before workflows: a missing max_rounds is 3 and finish.trigger auto finishes; a key written empty stays empty.
-            max_rounds = kv.get("max_rounds")
-            stages = {"implement": Stage(next="review", max_round="3" if max_rounds is None else max_rounds),
-                      "review": Stage(next="finish" if kv.value("finish.trigger") == "auto" else "end",
-                                      failure="implement"),
-                      "finish": Stage(next="end")}
-        return cls(change=kv.value("change"),
-                   roles={r: RoleState.from_kv(kv, r.loop_key) for r in Role},
-                   templates={r: RoleTemplate.from_kv(kv, r.template_section) for r in Role},
-                   stages=stages, workflow=workflow, phase=kv.value("phase") or "implement",
+        start = kv.value("start")
+        names = stage_names(kv) if start else []
+        stages = {s: Stage(**{k: kv.value("stage_%s.%s" % (s, k)) for k in ("next", "failure", "max_round", "blocked")},
+                           prompt=kv.value(template_sec(s) + ".prompt"), worktree=kv.value(template_sec(s) + ".worktree"))
+                  for s in names}
+        return cls(change=kv.value("change"), start=start, stages=stages,
+                   sessions={s: RoleState.from_kv(kv, session_sec(s)) for s in names},
+                   templates={s: RoleTemplate.from_kv(kv, template_sec(s)) for s in names},
+                   workflow=kv.value("workflow"), phase=kv.value("phase"),
                    end=kv.value("workflow_end"), starter=Starter.from_kv(kv))
 
 
@@ -186,24 +177,6 @@ def record_status(kv: KV) -> str:
     return {"changes-required": "failure", "pass": "done"}.get(verdict, "")
 
 
-def legacy_delivery_check(kv: KV, sec: str = "finish_template", in_roles: bool = False) -> None:
-    """ho_legacy_delivery_check: reject the removed finish.delivery setting and {delivery} placeholder.
-
-    in_roles: kv is roles.yaml and sec the finish role (finish, or the role a workflow's finish stage names), and only
-    that section is read. Otherwise kv is loop.yaml (sec finish_template by default), or a file whose finish section is
-    the finish template.
-    """
-    in_loop = not in_roles and sec != "finish"
-    source, sections = (None, "finish or finish_template") if in_loop else ("roles.yaml", sec)
-    if (kv.get(sec + ".delivery") is not None
-            or (in_loop and kv.get("finish.delivery") is not None)
-            or "{delivery}" in kv.value(sec + ".name") or "{delivery}" in kv.value(sec + ".prompt")):
-        raise HandoffError(
-            "finish.delivery was removed. In %s, delete the delivery key under %s, remove {delivery} from %s.name and "
-            "%s.prompt, and delete any 交付方式 sentence that used it. See roles.example.yaml."
-            % (source or kv.path, sections, sec, sec))
-
-
 def role_prompt_check(kv: KV, sec: str) -> None:
     """Reject a roles.yaml role that sets prompt (add-handoff-role-start D6): its task moved to the workflow stage."""
     if kv.get(sec + ".prompt") is None:
@@ -233,7 +206,7 @@ def moved_settings_check(kv: KV) -> None:
     trigger or worktree (design_review keeps its worktree rule); and the removed top-level host."""
     top_host_check(kv)
     if kv.get("max_rounds") is not None:
-        raise HandoffError("roles.yaml sets max_rounds, which moved to max_round of the implement stage in workflows.yaml; "
+        raise HandoffError("roles.yaml sets max_rounds, which moved to max_round of a stage in workflows.yaml; "
                            "delete it from roles.yaml (to change the limit, copy workflows.example.yaml to "
                            ".agent-handoff/workflows.yaml and set max_round there)")
     for sec in kv.keys():
@@ -244,7 +217,6 @@ def moved_settings_check(kv: KV) -> None:
                                "automatic finish use --workflow coding-auto-flow, or set default: coding-auto-flow in "
                                ".agent-handoff/workflows.yaml)" % sec)
         if kv.get(sec + ".worktree") is not None:
-            stage = "the %s stage" % sec if sec in ("review", "finish") else "the review or finish stage"
-            raise HandoffError("roles.yaml sets %s.worktree, which moved to %s of workflows.yaml; delete it from roles.yaml "
-                               "(for a separate worktree, copy workflows.example.yaml to .agent-handoff/workflows.yaml and "
-                               "set worktree: new on that stage)" % (sec, stage))
+            raise HandoffError("roles.yaml sets %s.worktree, which moved to the stages of workflows.yaml; delete it from "
+                               "roles.yaml (for a separate worktree, copy workflows.example.yaml to "
+                               ".agent-handoff/workflows.yaml and set worktree: new on that stage)" % sec)

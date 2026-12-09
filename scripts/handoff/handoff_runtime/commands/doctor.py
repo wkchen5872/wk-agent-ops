@@ -9,7 +9,7 @@ from typing import List
 from agent_runtime import git
 
 from .. import HandoffError, change_from_arg, checks, is_id, kvfile, workflows, worktree
-from ..model import HOST_NAMES, Loop, check_line, legacy_delivery_check, moved_settings_check, no_host_error
+from ..model import HOST_NAMES, Loop, check_line, moved_settings_check, no_host_error, template_sec
 
 HELP = """Check that this machine can run an agent handoff loop, before any session opens.
 Usage: handoff-doctor [branch]
@@ -20,7 +20,8 @@ Usage: handoff-doctor [branch]
                 file names it, on the hosts handoff-start would use from this session
   --host xirp|herdr|herdr-app
                 without a change id: check every role on that host, as handoff-start --host would use it
-  change id:    check the roles recorded in that loop's loop.yaml (a design loop: its review role only)
+  change id:    check the role recorded for every stage of that loop (a design loop: every stage but the start
+                stage, which the author holds)
 Prints one line per check: <ok|warn|fail> <base|host|harness|role|notify> <message>.
 Exits non-zero when any check fails. Changes no file and touches no session.
 handoff-start, handoff-set and handoff-finish run the same checks and refuse on a failure.
@@ -41,25 +42,19 @@ def _check_repo(main_wt: str, host: str = "") -> int:
     except HandoffError as e:
         print("\n".join(checks.check_base(roles) + [check_line("fail", "base", str(e))]))
         return 1
-    # The sections stage_roles writes: one per stage, or a design loop's reviewer alone (move-design-review-to-workflow).
-    secs = [wf.stages["review"].role] if wf.design else list(wf.stages)
+    # The sections stage_roles writes: one per stage the loop opens (a design loop's start stage is the author's).
+    secs = [workflows.scratch_sec(wf, s) for s in workflows.opened_stages(wf)]
     if not has:
         return checks.preflight(roles, secs)
     # design_review is checked as the file's design workflow would open it, when one names it.
     design = None
     if kvfile.load(roles).section("design_review") and not wf.design:
         design = next((w for w in workflows.load(main_wt).flows.values()
-                       if w.design and w.stages["review"].role == "design_review"), None)
+                       if w.design and any(st.role == "design_review" for st in w.stages.values())), None)
     fd, scratch = tempfile.mkstemp()
     os.close(fd)
     try:
         kv = kvfile.load(roles)
-        try:
-            if "finish" in wf.stages:
-                legacy_delivery_check(kv, wf.stages["finish"].role, in_roles=True)
-        except HandoffError as e:
-            print("\n".join(checks.check_base(roles) + [check_line("fail", "role", "finish: %s" % e)]))
-            return 1
         try:
             workflows.stage_roles(kv, wf, scratch, host=host)
         except workflows.NoHostError as e:
@@ -117,9 +112,9 @@ def main(args: List[str]) -> int:
     d = worktree.find_loop_dir(change)
     if d is None:
         raise HandoffError("no loop for '%s' in this repository's worktrees" % change)
-    kv = worktree.load_loop(d)
-    if kv.value("phase") == "design":
-        return checks.preflight(worktree.loop_yaml(d), ["review_template"])
-    # A workflow without a finish stage records no finish template.
-    finish = ["finish_template"] if "finish" in Loop.from_kv(kv).stages else []
-    return checks.preflight(worktree.loop_yaml(d), ["implement_template", "review_template"] + finish)
+    loop = Loop.from_kv(worktree.load_loop(d))
+    if not loop.start:
+        raise HandoffError("the loop of '%s' was started by an earlier runtime (its loop.yaml has no start); clean it up "
+                           "with handoff-cleanup %s --abandon and start it again" % (change, change))
+    stages = [s for s in loop.stages if not (loop.phase == "design" and s == loop.start)]
+    return checks.preflight(worktree.loop_yaml(d), [template_sec(s) for s in stages])

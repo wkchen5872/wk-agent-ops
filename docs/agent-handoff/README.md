@@ -1,7 +1,7 @@
 ---
 type: Playbook
 title: Agent Handoff 交接迴圈指南
-description: 使用 handoff-start、handoff-set、handoff-finish、handoff-cleanup 與 handoff-doctor 協調多 Agent 自動化實作、審查與收尾，以及建立 Change 後的設計審查迴圈。
+description: 使用 handoff-start、handoff-set、handoff-finish、handoff-cleanup 與 handoff-doctor 協調多 Agent 依 workflow 的階段自動接力（範例為實作、審查與收尾，也可自訂階段），以及建立 Change 後的設計審查迴圈。
 tags: [handoff, workflow, xirp, herdr, herdr-app, agents, notify]
 generated: { by: Codex/GPT-6, at: 2026-12-03T22:53:32+08:00 }
 sources:
@@ -15,7 +15,7 @@ sources:
 
 # Agent Handoff 交接迴圈指南
 
-實作（Implement）、審查（Review）與收尾（Finish）三個 Agent 透過本機交件單自動接力，不需人工轉貼訊息。每個 Agent 完成一輪後以 `agent-handoff` 寫入交件單，Stop hook 隨即讀取並透過工作階段宿主（`xirp`、`herdr` 或 `herdr-app`）通知下一棒，或在需要人工介入時透過 Telegram 提醒你。[^handoff-scripts]
+workflow 的各個階段由各自的 Agent 透過本機交件單自動接力，不需人工轉貼訊息。範例 workflow 是實作（`implement`）→ 審查（`review`），`coding-auto-flow` 再接收尾（`finish`）；階段的名稱與數量都由 `workflows.yaml` 決定，例如自訂 `deployment → log`。每個 Agent 完成一輪後以 `agent-handoff` 寫入交件單，Stop hook 隨即讀取，依該階段的 `next`／`failure` 透過工作階段宿主（`xirp`、`herdr` 或 `herdr-app`）交給下一個階段，或在需要人工介入時透過 Telegram 提醒你。[^handoff-scripts]
 
 - **單機範圍**：交件單與 hook 只存在於本機，預設不 `push`、不開 PR、不寫 GitHub。跨人協作請透過 GitHub PR（`repo-pr`、`change-impl-review`），詳見 [本機開發四階段流程](../workflow/local-development.md)。
 - **系統需求**：`git`、`python3` 版本 3.9 以上、`jq`（只有 `scripts/handoff/install.sh` 需要；寫交件單的 `handoff-write` 不需要）（macOS Command Line Tools 的 Python 3.9.6 即可），以及所用的宿主 CLI。支援 Claude Code、Codex、Pi（`pi`）與 Antigravity CLI（`agy`）。Antigravity 角色只能用 `herdr` 或 `herdr-app` + `hc`。其他角色也可用 `xirp`。
@@ -30,7 +30,7 @@ sources:
 |---|---|
 | [架構與運作原理](architecture.md) | 三軸架構（Host × Harness × Model）、Stop hook 派送流程與 Telegram 通知整合 |
 | [目錄結構與 `roles.yaml` 設定](configure.md) | `.agent-handoff/` 目錄、角色欄位與佔位符、舊版設定升級、Pi 與 Antigravity 角色 |
-| [Session Hosts 與疑難排解](hosts.md) | `xirp` / `herdr` / `herdr-app` 詳細行為、`handoff-finish` 受阻恢復表與常見問題排除 |
+| [Session Hosts 與疑難排解](hosts.md) | `xirp` / `herdr` / `herdr-app` 詳細行為、階段停下後怎麼繼續與常見問題排除 |
 | [`agent-handoff` Skill 參考](../skills/agent-handoff.md) | Agent 端如何透過 `handoff-write` 寫入交件單與 YAML 欄位規格[^handoff-skill] |
 
 ---
@@ -56,6 +56,20 @@ bash scripts/skills/install.sh --target /path/to/repo # 2. 每個專案執行一
 
 > [!NOTE]
 > 升級前請先完成或以 `handoff-cleanup` 結束進行中的迴圈，再依序重跑 `scripts/handoff/install.sh` 與 `scripts/skills/install.sh`。
+
+### 升級：階段名稱與數量由 workflow 決定
+
+這一版拿掉 `implement`／`review`／`finish` 三個固定階段：workflow 可以有兩個以上任意名稱的階段，`loop.yaml` 的區段改成 `stage_<階段>`、`template_<階段>`、`session_<階段>`。升級步驟：
+
+1. 完成或以 `handoff-cleanup <change-id> --abandon` 清理進行中的迴圈。舊版啟動的迴圈（`loop.yaml` 沒有 `start`）新版不會繼續，交件時只通知你清理後重新啟動。
+2. 一起升級 Runtime（`bash scripts/handoff/install.sh`）、通知 hook 與各專案的 Skill（`bash scripts/skills/install.sh`）。
+3. 各 repo 的 `.agent-handoff/workflows.yaml`：刪除 `coding-review-flow` 的 `finish` 階段（沒有任何階段走到它，新版會拒絕整份檔案）。其他既有 workflow 不用改。
+4. 通知：`NOTIFY_HANDOFF_IMPLEMENT`／`_REVIEW`／`_FINISH` 改成 `NOTIFY_HANDOFF_NEXT`（交給下一階段）／`_FAILURE`（退回）／`_END`（迴圈完成）；自訂範本 `handoff-implement.md`／`handoff-review.md`／`handoff-finish.md` 改名為 `handoff-next.md`／`handoff-failure.md`／`handoff-end.md`。安裝通知 hook 時遇到舊名稱只警告，不會自動改。
+5. 習慣用 `--impl`、`--review` 的指令改成 `--set <階段>=<override>`，`--reviewer-session` 改成 `--session <階段>=<session>`。
+6. `handoff-finish` 只單獨開啟 `closer` 角色，不再檢查或重試收尾；需要由迴圈派送收尾時用 `coding-auto-flow`。
+7. 執行 `handoff-doctor` 確認。
+
+回復：把 Runtime、通知 hook 與專案 Skill 一起裝回前一版，並還原步驟 3、4 的修改。
 
 ### 升級：任務文字移到設定檔
 
@@ -122,16 +136,16 @@ bash scripts/handoff/install.sh
 檢查本機工具、宿主、Stop hook、角色範本（`roles.yaml` 或指定迴圈的 `loop.yaml`）與通知設定是否就緒，不開啟 Session 也不修改檔案：
 
 ```bash
-handoff-doctor            # 檢查 roles.yaml 的三個角色（有 design_review 時一併檢查），宿主依 handoff-start 的順序決定
+handoff-doctor            # 檢查預設 workflow 每個階段的角色（有 design_review 時一併檢查），宿主依 handoff-start 的順序決定
 handoff-doctor --host xirp # 以指定宿主檢查，同 handoff-start --host
-handoff-doctor add-export # 檢查執行中迴圈記錄的設定與宿主（設計迴圈只檢查審查者；不接受 --host）
+handoff-doctor add-export # 檢查執行中迴圈每個階段記錄的設定與宿主（設計迴圈不檢查作者；不接受 --host）
 ```
 
 若 `handoff-doctor` 回報 `warn notify`，迴圈仍可派送給下一個 Agent。需要 Telegram 提醒時，請依[通知安裝與升級說明](architecture.md#3-telegram-通知整合)確認 Python hook，再重跑 `handoff-doctor`。
 
 ### 2. `handoff-start <branch>` — 啟動交接迴圈或單獨開啟角色
 
-確認 `feature/<change-id>` 存在後，準備實作者 worktree、寫入 `loop.yaml`，並只開啟實作者 Session（審查者會在實作者首次寫入交件單時由 hook 自動開啟）：
+確認 `feature/<change-id>` 存在後，準備迴圈的起始 worktree、寫入 `loop.yaml`，並只開啟 workflow 起始階段（`start`）的 Session；其他階段在第一次交給它時由 hook 開啟：
 
 ```bash
 handoff-start <branch> [選項]
@@ -139,15 +153,16 @@ handoff-start <branch> [選項]
 
 | 選項 | 說明 |
 |---|---|
-| `--worktree new` | **預設**。於 `../<repo>-<change-id>` 開啟實作者 worktree |
+| `--worktree new` | **預設**。於 `../<repo>-<change-id>` 建立起始 worktree（起始階段與沒設 `worktree: new` 的階段都在這裡工作） |
 | `--worktree here` | 使用當前目錄（必須已切至 `feature/<change-id>`） |
-| `--impl <override>` | 覆寫本次迴圈的實作者設定（格式：`claude\|codex\|agy:<model>:<effort>` 或 `pi:<provider>/<model>:<effort>:<billing>`） |
-| `--review <override>` | 覆寫本次迴圈的審查者設定 |
-| `--workflow <名稱>` | 本次迴圈使用的 workflow（省略時用 `default`）：範例的 `coding-review-flow` 審查通過即完成，`coding-auto-flow` 審查通過後自動收尾；見 [workflows.yaml](configure.md#3-流程設定agent-handoffworkflowsyaml)。已移除的 `--finish` 會被拒絕 |
-| `--reviewer-session <id>` | 重用審查宿主上既有的 Session（Xirp ID、herdr pane ID 或 Herdr App 終端機位址） |
+| `--set <階段>=<override>` | 覆寫本次迴圈某個階段的角色設定，可重複（格式：`claude\|codex\|agy:<model>:<effort>` 或 `pi:<provider>/<model>:<effort>:<billing>`）；階段不在 workflow 中時拒絕 |
+| `--session <階段>=<id>` | 讓起始階段以外的階段沿用宿主上既有的 Session（Xirp ID、herdr pane ID 或 Herdr App 終端機位址），可重複 |
+| `--workflow <名稱>` | 本次迴圈使用的 workflow（省略時用 `default`）：範例的 `coding-review-flow` 審查通過即完成，`coding-auto-flow` 審查通過後交給收尾階段；見 [workflows.yaml](configure.md#3-流程設定agent-handoffworkflowsyaml)。已移除的 `--finish` 會被拒絕 |
 | `--host <xirp\|herdr\|herdr-app>` | 本次啟動的所有角色都開在這個宿主，優先於 workflow 與角色的 `host`；任務迴圈、設計審查迴圈與 `--role` 也接受。省略時的決定順序見 [Session hosts](#session-hosts工作階段宿主) |
 
-每一輪交給角色的訊息是該階段在 `workflows.yaml` 的 `prompt`，接著角色的 `instructions`，最後是 runtime 加上的交件單指令與啟動資訊；之後各輪送同一段，只有輪次、commit、報告與交件單路徑不同。範例 workflow 依序以 `engineer`、`reviewer`、`closer` 開啟三個階段；舊的 `roles.yaml` 仍用 `implement`、`review`、`finish` 或設有 `prompt` 時會被拒絕，升級步驟見 [拆分 prompt 與角色改名](configure.md#拆分-prompt-與角色改名engineerreviewercloser)。
+已移除的 `--impl`、`--review` 會被拒絕並提示 `--set <階段>=<override>`，`--reviewer-session` 提示 `--session <階段>=<session>`。
+
+每一輪交給角色的訊息是該階段在 `workflows.yaml` 的 `prompt`，接著角色的 `instructions`，最後是 runtime 加上的交件單指令與啟動資訊；之後各輪送同一段，只有輪次、commit、報告與交件單路徑不同。設了 `failure` 的階段（關卡，例如 `review`）的指令要求附報告、`--head` 填交過來的 commit；其他階段只能記錄 `done` 或 `blocked`。範例 workflow 以 `engineer`、`reviewer`（`coding-auto-flow` 再加 `closer`）開啟各階段；舊的 `roles.yaml` 仍用 `implement`、`review`、`finish` 或設有 `prompt` 時會被拒絕，升級步驟見 [拆分 prompt 與角色改名](configure.md#拆分-prompt-與角色改名engineerreviewercloser)。
 
 #### 單獨開啟一個角色（`--role`）
 
@@ -168,44 +183,45 @@ handoff-start [<branch>] --role <role> [--prompt <text>] [--host <host>]
 ### 3. `handoff-set` — 改進行中迴圈的角色或輪數上限
 
 ```text
-handoff-set <branch> <implement|review|finish> [<override>] [--worktree new] [--replace]
-handoff-set <branch> <implement|review> --max-round <n>
+handoff-set <branch> <階段> [<override>] [--worktree new] [--replace]
+handoff-set <branch> <階段> --max-round <n>
 ```
 
-**換角色**：在迴圈進行中更換任一階段角色的工具／模型，或將審查者、收尾者移至獨立 worktree（`roles.yaml` 不會被更動）：
+`<階段>` 是迴圈 workflow 中的任何階段；不在其中時拒絕並列出迴圈的階段。
+
+**換角色**：在迴圈進行中更換任一階段角色的工具／模型，或讓起始階段以外的階段改用自己的 worktree（`roles.yaml` 不會被更動）：
 
 ```bash
 # 範例：將審查者替換為獨立 worktree 的 Pi 模型
 handoff-set add-export review pi:openai/gpt-6.2-sol:medium:api --worktree new --replace
 ```
 
-- `--worktree new`：將審查或收尾角色移至獨立 worktree（`<worktree>-review` 或 `<worktree>-finish`）。實作階段不接受，迴圈目錄就在實作者的 worktree。
-- `--replace`：若該角色已有紀錄中的 Session，先透過宿主關閉舊 Session，再以新設定接手待處理的交件單（若 Change 已封存且最新為 `finish/blocked`，會拒絕更動收尾角色）。
-- **換實作者**：實作者的 Session 一直開著，所以實作階段實際上都要加 `--replace`。新的實作者在實作者的 worktree 開啟：迴圈還沒有交件單時立刻以第 1 輪的任務開啟；最新是 `review`／`failure` 的審查交件單時，立刻以下一輪的修正任務開啟（實作階段的 prompt 後面接上審查結果與報告的絕對路徑，自訂 prompt 沒寫 `{report}` 也一樣；舊實作者留下的未提交變更或新 commit 不影響交接）；最新是 `implement` 交件單時，等審查退回才開啟。該審查已因輪數上限停下時不開啟，指令會提示用 `--max-round` 提高上限，提高後就開啟新的實作者。
-- 新的實作者開啟時停在對話框（herdr）：處理對話框後，不加 `--replace` 再執行同一個指令，會在同一個 pane 送出第一則訊息；重跑時的設定必須與該 pane 啟動時相同，不同（例如只改推理強度）又沒加 `--replace` 時，指令在變更前拒絕。要改用其他設定時加 `--replace`，會關閉該 pane 再開新的；關閉失敗時設定與待送狀態不變。開啟失敗時也一樣重跑同一個指令。
-- **已知缺口**：換實作者不檢查舊 Session 的狀態。正在工作的 Session 會被關閉，未提交的變更留在 worktree 給新的實作者，但新實作者只收到該輪的任務。最安全的時機是迴圈正在等實作者時。
+- `--worktree new`：讓該階段在 `<起始 worktree>-<階段>` 工作。起始階段不接受；設計迴圈與任務迴圈也不接受。
+- `--replace`：若該階段已有紀錄中的 Session，先透過宿主關閉舊 Session，再套用新設定。
+- **換人之後**：迴圈還沒有交件單且換的是起始階段時，新角色立刻以第 1 輪的任務開啟。最新的交件單已交給這個階段的舊角色（已處理，或送達失敗並已通知），或它就是這個階段自己的 `blocked` 交件單時，新角色立刻收到這個階段的訊息（`{record}` 是那張交件單）。該交件單因這個階段的輪數上限停下時不交，指令提示用 `--max-round` 提高上限。其他情況等輪到這個階段時才開啟。交接沿用路由的單一交付流程，舊角色留下的未提交變更或新 commit 不影響交接；交接失敗時交件單保持未處理並通知一次，之後以 `handoff-route --foreground` 重試。
+- 新角色開啟時停在對話框（herdr）：處理對話框後，不加 `--replace` 再執行同一個指令，會在同一個 pane 送出第一則訊息；重跑時的設定必須與該 pane 啟動時相同。
+- **已知缺口**：換人不檢查舊 Session 的狀態。正在工作的 Session 會被關閉，未提交的變更留在 worktree 給新角色。最安全的時機是迴圈正在等該階段時。
 
-**改輪數上限**：`--max-round <n>` 把實作或審查階段的輪數上限改成 `<n>`（1 到 40），寫入迴圈每一份 `loop.yaml`，不開啟也不傳訊給任何 Session。不能與 override、`--worktree` 或 `--replace` 同時使用，收尾階段沒有上限。
+**改輪數上限**：`--max-round <n>` 把任一階段的輪數上限改成 `<n>`（1 到 40），沒有上限的階段也可以設，寫入迴圈每一份 `loop.yaml`，不開啟也不傳訊給任何 Session。不能與 override、`--worktree` 或 `--replace` 同時使用。設計迴圈也適用（設計迴圈不能換角色）。
 
 ```bash
 # 範例：迴圈停在實作 3 輪上限，提高到 5 輪並接著退回實作者
 handoff-set add-export implement --max-round 5
 ```
 
-- 迴圈最新的交件單因輪數上限停下、而新上限允許下一輪時，指令會從該交件單所在的目錄重新派送一次，迴圈就接著走，不需請實作者再寫交件單。新上限仍不夠時說明並不派送。
+- 迴圈最新的交件單因輪數上限停下、而新上限允許下一輪時，指令會從該交件單所在的目錄重新派送一次，迴圈就接著走，不需請 Agent 再寫交件單。新上限仍不夠時說明並不派送。
 - 派送未送達時，交件單保持未處理、收到一則注意通知，之後以 `handoff-route --foreground` 重試；再執行同一個 `handoff-set --max-round` 不會重送。
 - 寫到一半失敗（某份 `loop.yaml` 無法寫入）時，修正後再執行同一個指令即可補完。
-- 啟動於 workflow 之前的舊迴圈與設計迴圈不支援，仍依通知手動修改 `loop.yaml`。
 
-### 4. `handoff-finish <branch>` — 啟動或重試收尾
+### 4. `handoff-finish <branch>` — 單獨開啟收尾角色
 
-當最新交件單為目前乾淨 `HEAD` 的 `review/pass` 時，開啟收尾 Session 執行 `openspec-commit`（workflow 的 finish 階段設 `worktree: new` 時，會建立 `../<repo>-<change-id>-finish`）。`coding-review-flow` 在審查通過時迴圈已完成，可用這個指令手動收尾，收尾完成後迴圈仍是完成狀態。
+捷徑：在 git 回報分支 `feature/<change-id>` 目前所在的 worktree，單獨開啟 `roles.yaml` 的 `closer` 角色並帶入 change 名稱，等同在那裡執行 `handoff-start --role closer --prompt <change-id>`。它不建立 worktree、不搬移分支，也不檢查交件單或工作區；開的角色不屬於迴圈，不寫交件單、不觸發交接通知。沒有任何 worktree 取出這個分支、`roles.yaml` 沒有 `closer`、找不到迴圈，或是任務迴圈與設計迴圈時拒絕。要讓收尾由迴圈派送、檢查並通知，改用 `coding-auto-flow`。
 
-- 若收尾因 `finish/blocked` 停下且 Change **尚未封存**、worktree 乾淨，修正原因後可再執行一次 `handoff-finish <change-id>` 重試（每筆 blocked 僅限重試一次）。若已封存，請依 [受阻恢復表](hosts.md#2-handoff-finish-受阻恢復) 手動補齊並以 `--abandon` 清理。
+任一階段寫 `blocked` 之後沒有重送指令：到那個 Session 請它繼續並寫新的交件單；Session 不在時用 `handoff-set <change-id> <階段> <override> --replace` 換人接手。封存相關的判斷寫在範例 `closer` 的 `instructions`。
 
 ### 5. `handoff-cleanup <branch> [--abandon] [--yes]` — 歸檔與清理
 
-迴圈完成且所有 worktree 乾淨後執行（加上 `--abandon` 可清理未走完的迴圈）。完成是指最新交件單為 `finish/done`，或 review 階段 `next: end` 的迴圈（`coding-review-flow`）審查通過且沒有開啟收尾。已用 `handoff-finish` 開啟收尾、收尾還沒寫交件單時，清理會拒絕，等收尾交件或改用 `--abandon`：
+迴圈完成且所有 worktree 乾淨後執行（加上 `--abandon` 可清理未走完的迴圈）。完成是指最新交件單是 `done`，且寫它的階段 `next` 是 `end`（`coding-review-flow` 是審查通過，`coding-auto-flow` 是收尾完成）。`handoff-finish` 開的 `closer` 不屬於迴圈，不影響完成與否，清理也不關閉它：
 
 ```bash
 handoff-cleanup <branch>        # 預覽將歸檔與刪除的項目
@@ -219,39 +235,39 @@ handoff-cleanup <branch> --yes  # 實際執行歸檔與清理
 建立 Change 並 commit planning artifacts 之後，在**作者自己的 Session** 內執行（Herdr App 終端機、herdr pane 或 Xirp Session）。執行指令的 Session 就是作者，工具以宿主回報的 agent 判斷，須為 Claude Code、Codex 或 Antigravity CLI。指令不建 worktree，也不開作者 Session：
 
 ```bash
-handoff-start add-export --workflow design-review-flow [--review <override>] [--reviewer-session <id>] [--host <host>]
+handoff-start add-export --workflow design-review-flow [--set review=<override>] [--session review=<id>] [--host <host>]
 ```
 
-實作階段設 `role: starter` 的 workflow 都會啟動設計迴圈，範例的是 `design-review-flow`（審查角色 `design_review`、輪數上限 3、`end: starter`、審查階段 `blocked: starter`）。舊的 `--design` 已移除，執行時會被拒絕並指向這個指令。`--impl` 與 `--worktree` 不能搭配設計迴圈。專案的 `.agent-handoff/workflows.yaml` 沒有 `design-review-flow` 時，要先從 `workflows.example.yaml` 複製進去，否則會被當成未知的 workflow 拒絕，並列出已定義的 workflow。
+起始階段設 `role: starter` 的 workflow 都會啟動設計迴圈，範例的是 `design-review-flow`（審查角色 `design_review`、輪數上限 3、`end: starter`、審查階段 `blocked: starter`）。這種 workflow 可以有兩個以上的階段，任何階段都不能設 `worktree: new`。舊的 `--design` 已移除，執行時會被拒絕並指向這個指令。`--worktree` 與起始階段的 `--set` 不能搭配設計迴圈。專案的 `.agent-handoff/workflows.yaml` 沒有 `design-review-flow` 時，要先從 `workflows.example.yaml` 複製進去，否則會被當成未知的 workflow 拒絕，並列出已定義的 workflow。
 
-1. **檢查**：目前 checkout 在 `feature/<change-id>`、乾淨、`HEAD` 含 `openspec/changes/<change-id>`；任何 worktree 都沒有該 Change 的迴圈；`roles.yaml` 有審查階段指定的角色（範例為 `design_review`）且 `worktree: shared`；該角色（套用 `--review` 後）的環境預檢通過；辨識得出作者。任一不符即停下，不寫任何檔案。
-2. **第 1 輪**：寫入 `phase: design` 的 `loop.yaml`（含 workflow 名稱、各階段設定，並把作者記為 starter），以 Runtime 本身的 `handoff-write` 替作者寫 `01-implement.yaml`（不需要 checkout 內有 Skill 腳本），再立即派送：審查者在作者的 checkout 開啟，收到審查階段的 `prompt` 與角色的 `instructions`（範例：以 `change-design-review` 審查該 commit）。
-3. **之後的輪次**：審查交 `failure`（`changes-required`）時，作者收到實作階段的 `prompt`（範例寫明報告、審查交件單與要修正 planning artifacts），接著寫 `implement` 交件單的指令；沒有角色的 `instructions` 與啟動資訊。作者交件後審查者收到審查階段下一輪的訊息。
-4. **通過**：審查交 `done`（`pass`）時不開任何 Session，也不傳訊給審查者。workflow 設 `end: starter` 時（範例如此），作者另收到一則審查通過的訊息。給你的通知附上後續指令：先 `handoff-cleanup <change-id> --yes`，再在作者 checkout 執行 `handoff-start <change-id> --worktree here`（作者 checkout 仍占用 `feature/<change-id>`，預設的 `--worktree new` 會被拒絕）。
+1. **檢查**：目前 checkout 在 `feature/<change-id>`、乾淨、`HEAD` 含 `openspec/changes/<change-id>`；任何 worktree 都沒有該 Change 的迴圈；`roles.yaml` 有其他各階段指定的角色（範例為 `design_review`）且 `worktree: shared`；這些角色（套用 `--set` 後）的環境預檢通過；辨識得出作者。任一不符即停下，不寫任何檔案。
+2. **第 1 輪**：寫入 `phase: design` 的 `loop.yaml`（含 workflow 名稱、各階段設定，並把作者記為 starter），以 Runtime 本身的 `handoff-write` 替作者寫起始階段的第 1 張交件單（範例為 `01-implement.yaml`，不需要 checkout 內有 Skill 腳本），再立即派送給起始階段的 `next`：審查者在作者的 checkout 開啟，收到審查階段的 `prompt` 與角色的 `instructions`（範例：以 `change-design-review` 審查該 commit）。
+3. **之後的輪次**：審查交 `failure`（`changes-required`）時，作者收到起始階段的 `prompt`（範例寫明報告、審查交件單與要修正 planning artifacts），接著寫 `implement` 交件單的指令；沒有角色的 `instructions` 與啟動資訊。作者交件後審查者收到審查階段下一輪的訊息。
+4. **通過**：`next` 為 `end` 的階段交 `done`（`pass`）時不開任何 Session，也不傳訊給審查者。workflow 設 `end: starter` 時（範例如此），作者另收到一則審查通過的訊息。給你的通知附上後續指令：先 `handoff-cleanup <change-id> --yes`，再在作者 checkout 執行 `handoff-start <change-id> --worktree here`（作者 checkout 仍占用 `feature/<change-id>`，預設的 `--worktree new` 會被拒絕）。
 
-- **輪次**：與實作迴圈相同。輪號是作者交件數，`blocked` 也占一輪；輪數上限是 workflow 實作階段的 `max_round`（範例 3），只限制審查 `failure` 的自動退回。停在上限時通知會列出 `handoff-set <change-id> implement --max-round <n>`；執行後作者會收到該次審查的修正要求。審查階段設 `blocked: starter` 時（範例如此），停在上限或審查 blocked 也會傳一則訊息給作者。升級前啟動、`loop.yaml` 沒有 `workflow` 的設計迴圈仍讀 `max_rounds`，只能手動修改。
+- **輪次**：與任何迴圈相同。每個階段的輪號是它自己寫過的交件單數量，`blocked` 也算；交給某個階段前，若它已寫滿自己的 `max_round`（範例的起始階段為 3），迴圈停下通知你。停在上限時通知會列出 `handoff-set <change-id> <階段> --max-round <n>`；執行後那張交件單只交付一次。審查階段設 `blocked: starter` 時（範例如此），停在上限或審查 blocked 也會傳一則訊息給作者。
 - **啟動到一半**：交件單寫入前失敗時，已寫的檔案會被移除，可直接重跑。交件單寫入後若開不了審查者，迴圈會保留。排除原因後，在作者 checkout 執行 `python3 ~/.config/wk-workflow/handoff/handoff-route --foreground` 重試。此時重跑啟動指令會拒絕，並列出重試指令與 `handoff-cleanup <change-id> --abandon`。
-- **`--reviewer-session <id>`**：只接受宿主回報為審查工具、工作目錄就是作者 checkout、且不是作者本人的 Session。herdr 不回報目錄時拒絕，改由迴圈開新的審查者。
-- **換審查者**：設計迴圈的 `handoff-set` 只接受 `implement --max-round`，不能換角色。要換審查者，執行 `handoff-cleanup <change-id> --abandon --yes` 後重新啟動。`handoff-finish` 也會拒絕設計迴圈。
-- **清理**：設計迴圈在最新交件單為 `review`/`done` 時可清理。作者 checkout 須乾淨。紀錄歸檔到新的 `.agent-handoff/archive/<change-id>/design-NN/`，不覆寫前一次；只關閉迴圈開的審查者，**作者 Session、`--reviewer-session` 接手的審查者與作者 checkout 都保留**。設計迴圈未清理前，實作迴圈的 `handoff-start` 會拒絕。
+- **`--session <階段>=<id>`**：只接受起始階段以外的階段，且宿主回報為該階段的工具、工作目錄就是作者 checkout、不是作者本人的 Session。herdr 不回報目錄時拒絕，改由迴圈開新的審查者。
+- **換審查者**：設計迴圈的 `handoff-set` 只接受 `--max-round`（任何階段），不能換角色。要換審查者，執行 `handoff-cleanup <change-id> --abandon --yes` 後重新啟動。`handoff-finish` 也會拒絕設計迴圈。
+- **清理**：設計迴圈在最新交件單是 `done` 且其階段 `next` 為 `end` 時可清理。作者 checkout 須乾淨。紀錄歸檔到新的 `.agent-handoff/archive/<change-id>/design-NN/`，不覆寫前一次；只關閉迴圈開的 Session，**作者 Session、`--session` 接手的 Session 與作者 checkout 都保留**。設計迴圈未清理前，實作迴圈的 `handoff-start` 會拒絕。
 - **之後的實作迴圈照實作規則清理**：以 `--worktree here` 在 linked worktree 啟動的實作迴圈，清理時會移除該 worktree（分支保留）。
 
 ### 7. `handoff-start --name <loop-name> --prompt <text>` — 任務迴圈
 
-沒有 OpenSpec Change、也不需要自己分支的工作（例如寫一份文件再請人審查），用任務迴圈跑實作與審查：
+沒有 OpenSpec Change、也不需要自己分支的工作（例如寫一份文件再請人審查），用任務迴圈跑 workflow 的全部階段：
 
 ```bash
-handoff-start --name fix-readme --prompt "整理 README" [--workflow <名稱>] [--impl <override>] [--review <override>] [--reviewer-session <id>] [--host <host>]
+handoff-start --name fix-readme --prompt "整理 README" [--workflow <名稱>] [--set <階段>=<override>] [--session <階段>=<id>] [--host <host>]
 ```
 
 - **在哪裡工作**：執行指令的那個 checkout，停在哪個分支就用哪個分支，不建分支也不建 worktree。checkout 必須乾淨，且 repo 的任何 worktree 都沒有同名迴圈。每一輪的 commit 會落在**目前的分支**上；不想這樣時，改用 `--role` 或 Change 迴圈。
 - **名稱與任務**：`--name` 必須是 kebab-case（`archive` 保留給歸檔目錄，會被拒絕），取代 change id：紀錄在 `.agent-handoff/<loop-name>/`，`handoff-set`、`handoff-doctor`、`handoff-cleanup` 都接受這個名稱。`--prompt` 為必填，原樣存成 `.agent-handoff/<loop-name>/task.md`。`--name` 不能與分支參數、`--worktree` 或 `--role` 同用。
-- **workflow**：用 `--workflow` 指定的，否則用 `workflows.yaml` 的 `task_default`（範例為 `task-review-flow`）；兩者都沒有時拒絕。審查階段 `next: finish`、`worktree: new`，或實作角色為 `starter` 的 workflow 會被拒絕。`loop.yaml` 記錄 `phase: task`、起點 commit `base`，以及實作與審查兩個階段，沒有收尾。
+- **workflow**：用 `--workflow` 指定的，否則用 `workflows.yaml` 的 `task_default`（範例為 `task-review-flow`）；兩者都沒有時拒絕。任何階段設 `worktree: new`，或起始階段角色為 `starter` 的 workflow 會被拒絕；其他 workflow 都可以用，例如 `coding-auto-flow` 的收尾階段會照常執行，適不適合由寫設定的人決定。`loop.yaml` 記錄 `phase: task`、起點 commit `base`，以及 workflow 的每個階段。
 - **每一輪**：與 Change 迴圈相同。交件時 checkout 須乾淨、`HEAD` 等於交件單的 head，所以每輪都要 commit。範例 `task-review-flow` 的 prompt 請兩個角色讀 `task.md`；`task_engineer` 的 `instructions` 要它 commit、不 push、不切分支，`task_reviewer` 的要它審查 `base` 之後的 commit、報告存到 `.agent-handoff/<loop-name>/reviews/`。都不使用 OpenSpec Skill。
 - **不要切換分支**：迴圈不記錄分支，只比對 commit。迴圈進行中把 checkout 切到別的分支不會被發現，之後的 commit 會落在那個分支上。
 - **實作者停在對話框**：處理對話框後再執行同一個 `handoff-start --name <loop-name> --prompt ...`，任務會送給保留的 pane（`task.md` 不變）；迴圈已開始後再執行則拒絕。
-- **結束**：審查通過即完成。`handoff-finish <loop-name>` 與 `handoff-set <loop-name> finish` 會拒絕；`handoff-set <loop-name> review --worktree new` 也會拒絕，審查者一律在迴圈的 checkout 工作。
-- **清理**：`handoff-cleanup <loop-name> --yes` 在審查通過（或加 `--abandon`）且 checkout 乾淨時，把交件單、報告與 `task.md` 歸檔到主 worktree 的 `.agent-handoff/archive/<loop-name>/task-NN/`（同名迴圈再用一次會是下一個編號），關閉迴圈開的 Session（`--reviewer-session` 接手的審查者保留），**保留 checkout 與分支**，即使它不是主 worktree。Xirp 刪不掉且仍列出某個 Session，或找不到 `xirp` 指令時，清理停下並保留迴圈，處理後重跑同一指令（已歸檔的紀錄會再歸檔到下一個編號）。
+- **結束**：`next` 為 `end` 的階段交 `done` 即完成（範例 `task-review-flow` 是審查通過）。`handoff-finish <loop-name>` 會拒絕（任務迴圈沒有 OpenSpec change 可收尾）；`handoff-set <loop-name> <階段> --worktree new` 也會拒絕，每個階段都在迴圈的 checkout 工作。
+- **清理**：`handoff-cleanup <loop-name> --yes` 在迴圈完成（或加 `--abandon`）且 checkout 乾淨時，把交件單、報告與 `task.md` 歸檔到主 worktree 的 `.agent-handoff/archive/<loop-name>/task-NN/`（同名迴圈再用一次會是下一個編號），關閉迴圈開的 Session（`--session` 接手的 Session 保留），**保留 checkout 與分支**，即使它不是主 worktree。Xirp 刪不掉且仍列出某個 Session，或找不到 `xirp` 指令時，清理停下並保留迴圈，處理後重跑同一指令（已歸檔的紀錄會再歸檔到下一個編號）。
 - **名稱衝突**：任務迴圈存在時，同名 Change 的 `handoff-start`（實作迴圈或設計迴圈）會拒絕，請先清理任務迴圈。
 
 ---

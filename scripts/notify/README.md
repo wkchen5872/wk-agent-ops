@@ -55,7 +55,7 @@ Hook 以第一個參數接收事件類型、第二個參數接收工具名稱，
 | `{PROVIDER}_<CREDENTIAL>` | Provider 專屬憑證（例如 `TELEGRAM_BOT_TOKEN`） |
 | `NOTIFY_LEVEL` | 共用預設：`all`（預設）或 `attention_required`（僅影響 `NOTIFY_COMPLETION` 的預設值） |
 
-共用分類開關（`NOTIFY_COMPLETION`、`NOTIFY_AUTHORIZATION`、`NOTIFY_USER_INPUT`、`NOTIFY_FAILURE`）、Handoff 進度開關（`NOTIFY_HANDOFF_IMPLEMENT`、`NOTIFY_HANDOFF_REVIEW`、`NOTIFY_HANDOFF_FINISH`）、延遲秒數與範本格式定義，請參閱 [docs/notify/architecture.md](../../docs/notify/architecture.md)。
+共用分類開關（`NOTIFY_COMPLETION`、`NOTIFY_AUTHORIZATION`、`NOTIFY_USER_INPUT`、`NOTIFY_FAILURE`）、Handoff 進度開關（`NOTIFY_HANDOFF_NEXT`、`NOTIFY_HANDOFF_FAILURE`、`NOTIFY_HANDOFF_END`）、延遲秒數與範本格式定義，請參閱 [docs/notify/architecture.md](../../docs/notify/architecture.md)。
 
 ### 4. 共用模組
 

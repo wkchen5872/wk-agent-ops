@@ -49,7 +49,7 @@ class StartArgvFailureTest(unittest.TestCase):
         return sum(1 for l in self.fx.read(self.v["STATE"] + "/herdr/calls").splitlines() if text in l)
 
     def pending(self):
-        return kvfile.load(self.loop).value("implementer.pending_prompt")
+        return kvfile.load(self.loop).value("session_implement.pending_prompt")
 
     def test_failed_decode_keeps_pane(self):
         """arguments that cannot be decoded in full start no agent and keep the pane for a retry (codex-extract-handoff-r01/F-02)"""
