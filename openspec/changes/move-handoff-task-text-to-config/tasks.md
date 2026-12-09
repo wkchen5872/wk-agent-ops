@@ -40,13 +40,13 @@
 
 ## 7. 最後驗收（合併並升級 runtime 後，用真的 Agent）
 
-- [ ] 7.1 更新本 repo 的本機設定 `.agent-handoff/workflows.yaml` 與 `roles.yaml`（不進版控，需使用者同意後才改），執行 `handoff-doctor` 無 `fail`。
-- [ ] 7.2 以範例的 `coding-auto-flow` 跑完一個小的 change，並讓第一輪審查不通過。驗收：實作者使用了 `openspec-apply-change` 並以 `git-commit-writer` 提交；審查者使用了 `change-impl-review`；收尾者使用了 `openspec-commit`；每個角色都寫出交件單；第 2 輪的訊息與第 1 輪是同一段 prompt。
-- [ ] 7.3 跑一次 `design-review-flow` 並讓第一輪審查不通過。驗收：審查者使用了 `change-design-review`；作者收到實作階段的 prompt 與寫交件單的指令，並照著寫出交件單。
-- [ ] 7.4 跑一次任務迴圈（`handoff-start --name … --prompt …`）。驗收：使用 `task-review-flow`；兩個角色都讀了任務檔，沒有呼叫 OpenSpec Skill。
-- [ ] 7.5 在沒有 `workflows.yaml` 的暫存 repo 執行 `handoff-start`，確認拒絕訊息指向範例檔與安裝程式；執行專案安裝程式後可以啟動。
+- [x] 7.1 更新本 repo 的本機設定 `.agent-handoff/workflows.yaml` 與 `roles.yaml`（不進版控，需使用者同意後才改），執行 `handoff-doctor` 無 `fail`。
+- [x] 7.2 以範例的 `coding-auto-flow` 跑完一個小的 change，並讓第一輪審查不通過。驗收：實作者使用了 `openspec-apply-change` 並以 `git-commit-writer` 提交；審查者使用了 `change-impl-review`；收尾者使用了 `openspec-commit`；每個角色都寫出交件單；第 2 輪的訊息與第 1 輪是同一段 prompt。
+- [x] 7.3 跑一次 `design-review-flow` 並讓第一輪審查不通過。驗收：審查者使用了 `change-design-review`；作者收到實作階段的 prompt 與寫交件單的指令，並照著寫出交件單。
+- [x] 7.4 跑一次任務迴圈（`handoff-start --name … --prompt …`）。驗收：使用 `task-review-flow`；兩個角色都讀了任務檔，沒有呼叫 OpenSpec Skill。
+- [x] 7.5 在沒有 `workflows.yaml` 的暫存 repo 執行 `handoff-start`，確認拒絕訊息指向範例檔與安裝程式；執行專案安裝程式後可以啟動。
 
 ## Workflow follow-up
 
-- 7.1 到 7.5 需要升級 runtime，不在實作迴圈內執行，保持未勾選並列在審查報告的「尚待最後驗收」。
+- 7.1 到 7.5 在合併與升級 runtime 後執行。依實際驗收結果更新勾選。
 - 使用者完成最後驗收後才以 `openspec-commit` 封存。
