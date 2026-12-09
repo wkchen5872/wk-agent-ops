@@ -13,17 +13,17 @@ This change edits the handoff loop's own runtime. Do not run `scripts/handoff/in
 
 ## 2. Explicit hosts
 
-- [x] 2.1 `handoff-start --host` for a loop, a task loop, and a design review loop; the starter stays the session running the command; `loop.yaml` records the loop's host.
+- [x] 2.1 `handoff-start --host` for a loop, a task loop, and a design review loop; the starter stays the session running the command.
   - 測試要求: Red first. Cases: the option over a role's `host`; an unknown value refused; the starter recorded on the session's host; a plain terminal with `--host xirp` starts.
-- [x] 2.2 A workflow's `host` in `workflows.yaml`, over a role's `host` and under `--host`; refused on a stage and for an unknown value; recorded as the loop's host.
+- [x] 2.2 A workflow's `host` in `workflows.yaml`, over a role's `host` and under `--host`; refused on a stage and for an unknown value.
   - 測試要求: Red first. Cases: workflow over role; `--host` over workflow; `host` on a stage refused; unknown value refused; doctor gives the same `fail` line.
 - [x] 2.3 `handoff-start --role` takes `--host`, then the role's `host`, then the session's host, and stops with none.
   - 測試要求: Red first. Cases: the three sources in order, and the stop in a plain terminal.
 
 ## 3. Later commands
 
-- [ ] 3.1 `handoff-set` gives a replaced role the loop's host, else the new role's `host`, else the stage's recorded host, and never the session's.
-  - 測試要求: Red first. Cases: the three sources, each run under another host's environment variables; a `loop.yaml` with no top-level `host` (a loop from before this change).
+- [ ] 3.1 `handoff-set` gives a replaced role the host its stage already has in `loop.yaml`, and never the session's. `loop.yaml` records no host for the loop as a whole.
+  - 測試要求: Red first. Cases: a replacement run under another host's environment variables, in a loop started with and without `--host`.
 - [x] 3.2 `handoff-doctor` checks the hosts a start would use, accepts `--host`, refuses it with a change ID, and prints `fail host` when no host can be decided. The Antigravity check uses the decided host.
   - 測試要求: Red first. Cases: doctor under Herdr app variables; `--host xirp`; a plain terminal; a change ID with recorded hosts; an `agy` role started under Xirp.
 

@@ -62,17 +62,13 @@ When none of the `--host` option, the workflow's `host`, the role's `host`, and 
 - **WHEN** `roles.yaml` has a top-level `host: herdr-app` and `handoff-start add-export` runs
 - **THEN** it exits non-zero, names the top-level `host`, and opens nothing
 
-### Requirement: A replaced role keeps the loop's host decision
-When `handoff-start` took the host from `--host` or the workflow, `loop.yaml` SHALL record that host for the loop. `handoff-set` SHALL give a replaced role the first of: the host recorded for the loop, the new role's own `host`, the host the stage already has in `loop.yaml`. It SHALL NOT take a host from the session it runs in.
+### Requirement: A replaced role keeps its stage's host
+`handoff-set` SHALL give a replaced role the host its stage already has in `loop.yaml`. It SHALL NOT take a host from the session it runs in or from `roles.yaml`.
 
-#### Scenario: Replacement in a loop with no forced host
-- **WHEN** a loop started in a Xirp session with no `host` in any file, and `handoff-set` replaces its reviewer from a Herdr app terminal with a role that sets no `host`
+#### Scenario: Replacement from another host's session
+- **WHEN** a loop started in a Xirp session with no `host` in any file, and `handoff-set` replaces its reviewer from a Herdr app terminal
 - **THEN** the new reviewer records `host: xirp`
 
-#### Scenario: Replacement with a role that sets a host
-- **WHEN** the same loop's reviewer is replaced with a role that sets `host: herdr`
-- **THEN** the new reviewer records `host: herdr`
-
 #### Scenario: Replacement in a loop started with the host option
-- **WHEN** a loop started with `--host herdr-app` and its reviewer is replaced with a role that sets `host: xirp`
+- **WHEN** a loop started with `--host herdr-app` in a Xirp session and its reviewer is replaced from that Xirp session
 - **THEN** the new reviewer records `host: herdr-app`

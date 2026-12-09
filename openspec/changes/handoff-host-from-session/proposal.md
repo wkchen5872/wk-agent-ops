@@ -12,7 +12,7 @@ A role's session host comes only from `roles.yaml`, and falls back to `xirp` whe
 - A role's own `host` in `roles.yaml` stays, as the role's default.
 - **BREAKING** `roles.yaml` no longer accepts a top-level `host`. A file that still has one is refused with a message that names the replacements.
 - **BREAKING** With no host from any setting and no host session (a plain terminal), `handoff-start` stops and asks for `--host`. It no longer falls back to `xirp`.
-- `handoff-set` keeps the host decision the loop started with and does not look at the session it runs in.
+- `handoff-set` keeps the host a stage already has and does not look at the session it runs in.
 - `handoff-doctor` checks the hosts `handoff-start` would use, and accepts `--host`.
 - The example `roles.yaml` and the handoff documents no longer set or recommend a `host` line.
 
@@ -36,7 +36,7 @@ None.
 
 ### Modified Capabilities
 
-- `agent-handoff-hosts`: how the host of each role is decided, the `--host` option, the removed top-level `host`, and the host a replaced role gets.
+- `agent-handoff-hosts`: how the host of each role is decided, the `--host` option, the removed top-level `host`, and the host a replaced role keeps.
 - `agent-handoff-workflows`: a workflow may set `host`.
 - `agent-handoff-role-start`: `--role` accepts `--host` and uses the same order without a workflow.
 - `agent-handoff-doctor`: the hosts doctor checks, and its `--host` option.

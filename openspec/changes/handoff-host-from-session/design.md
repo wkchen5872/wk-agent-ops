@@ -48,11 +48,13 @@ Layers 1, 2, and 4 cover "one host for every role". Keeping the top-level line w
 
 `--role` has no workflow. It uses layers 1, 3, 4, and 5 and passes the result to `agent-start --host`.
 
-### D4. `loop.yaml` records a forced host
+### D4. A replaced role keeps the stage's host
 
-When layer 1 or 2 decided the host, `loop.yaml` records it as a top-level `host`. `handoff-set` gives a replaced role, in order: the loop's `host`, the new role's own `host`, the host the stage already has in `loop.yaml`. It never calls `hosts.current()`, because it may run in a session on another host.
+`handoff-set` takes an override of tool, model, and effort. It names no `roles.yaml` role and carries no host, so a replaced role keeps the host its stage already has in `loop.yaml`. That host is the one decided at start, whichever layer gave it. `handoff-set` never calls `hosts.current()`, because it may run in a session on another host. `loop.yaml` records no host for the loop as a whole: each stage's recorded host is enough.
 
-A loop started before this change has no top-level `host` in `loop.yaml` and every stage has a recorded host, so the same order works for it.
+A loop started before this change has a recorded host for every stage, so nothing changes for it.
+
+Alternative considered: let `handoff-set` name a `roles.yaml` role, so the new role's own `host` could apply. Rejected: it is a new feature of `handoff-set`, outside this change.
 
 ### D5. Doctor uses the same decision
 
