@@ -104,6 +104,7 @@ class Sandbox:
                     if not key.startswith(("GIT_", "FAKE_", "HANDOFF_", "CHIRP_", "HERDR_", "HC_", "XDG_"))
                     and key not in ("BASH_ENV", "ENV", "CLAUDE_PROJECT_DIR", "PI_CODING_AGENT",
                                     "PI_PROVIDER", "PI_MODEL", "PI_REASONING_LEVEL", "PI_SESSION_ID")}
+        self.env["HANDOFF_ENTER_WAIT"] = "0"
         path = self.env.get("PATH", os.defpath)
         self.path = f"{self.tmp / 'python-bin'}{os.pathsep}{path}"
         self.env.update(HOME=str(self.home), PATH=self.path)

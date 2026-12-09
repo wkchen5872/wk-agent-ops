@@ -221,6 +221,13 @@ class ChangeLoop(unittest.TestCase):
         self.assertTrue(self.msg3.startswith(want), self.msg3)
         self.assertIn("Use my-impl.", self.msg3)
 
+    def test_enter_is_sent_after_the_text(self):
+        """a message to an open session is its text without Enter, then Enter as a send of its own (#35)"""
+        calls = read(self.box.state / "calls")
+        sent = [line for line in calls.split("\n") if line.startswith("session message sess-")]
+        self.assertTrue(sent and all(line.endswith(" --no-enter") for line in sent), sent)
+        self.assertEqual(read(self.box.state / "enters").split(), ["sess-1", "sess-2"])
+
     def test_second_review(self):
         """round 2 goes to the open reviewer with the new commit and round 1's report; the beginnings differ only in
         round and commit"""

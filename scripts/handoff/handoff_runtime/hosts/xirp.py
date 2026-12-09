@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 from typing import Dict, List, Optional
 
@@ -123,9 +124,22 @@ def open(loop_dir: str, role: str, wt: str, name: str, prompt: str, t: RoleTempl
         return Delivery(Status.FAILED, reason=str(e))
 
 
+def _send(session: str, text: str) -> int:
+    """Type text into a session, then Enter as a send of its own; the exit status of the first step that failed.
+    Codex reads an Enter that arrives with the text as part of a paste and leaves the message unsent, so Enter
+    follows after HANDOFF_ENTER_WAIT seconds (default 1)."""
+    code = proc.run(["xirp", "session", "message", session, text, "--no-enter"]).returncode
+    if code:
+        return code
+    try:
+        time.sleep(float(os.environ.get("HANDOFF_ENTER_WAIT") or 1))
+    except ValueError:
+        pass
+    return proc.run(["xirp", "session", "message", session, "\r", "--no-enter"]).returncode
+
+
 def message(loop_dir: str, role: str, session: str, text: str) -> Delivery:
-    ok = proc.run(["xirp", "session", "message", session, text]).returncode == 0
-    return Delivery(Status.CONFIRMED if ok else Status.FAILED)
+    return Delivery(Status.CONFIRMED if _send(session, text) == 0 else Status.FAILED)
 
 
 def report(session: str, harness: str, text: str, hs: str = "") -> Delivery:
@@ -134,8 +148,8 @@ def report(session: str, harness: str, text: str, hs: str = "") -> Delivery:
     agent = agent_of(session)
     if agent != harness:
         return Delivery(Status.FAILED, reason="runs " + (agent or "nothing"))
-    r = proc.run(["xirp", "session", "message", session, text])
-    return Delivery(Status.CONFIRMED) if r.returncode == 0 else Delivery(Status.FAILED, reason="message exit %d" % r.returncode)
+    code = _send(session, text)
+    return Delivery(Status.CONFIRMED) if code == 0 else Delivery(Status.FAILED, reason="message exit %d" % code)
 
 
 def exists(loop_dir: str, role: str, session: str) -> bool:
