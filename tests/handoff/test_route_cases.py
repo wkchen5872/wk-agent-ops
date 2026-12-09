@@ -565,6 +565,30 @@ class RouteCases(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertTrue(self.box.routed(path, "01-implement.yaml"), self.log(path))
 
+    def test_foreground_routes_working_directory_not_project_env(self):
+        """a manual run routes the worktree it is run in, whatever CLAUDE_PROJECT_DIR names"""
+        path = self.loop("route-fg-env", "r-fg-env")
+        self.box.hw(path, *IMPLEMENT)
+        result = self.box.run_entry("route", path, ("--foreground",), stderr=subprocess.STDOUT,
+                                    env={"HANDOFF_NOTIFY": FAKES / "notify.py", "CLAUDE_PROJECT_DIR": self.box.tmp})
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertTrue(self.box.routed(path, "01-implement.yaml"), self.log(path))
+
+    def test_foreground_does_not_wait_for_stdin(self):
+        """a manual run finishes while its stdin is a pipe that never closes"""
+        path = self.loop("route-fg-stdin", "r-fg-stdin")
+        self.box.hw(path, *IMPLEMENT)
+        env = {**self.box.env, "PATH": self.box.fake_path, "HANDOFF_NOTIFY": str(FAKES / "notify.py")}
+        proc = subprocess.Popen([sys.executable, str(entry("route")), "--foreground"], cwd=path, env=env,
+                                stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            self.assertEqual(proc.wait(timeout=30), 0)
+        finally:
+            proc.kill()
+            proc.stdin.close()
+            proc.wait()
+        self.assertTrue(self.box.routed(path, "01-implement.yaml"), self.log(path))
+
     def test_route_50(self):
         """with a slow git, a hook call that captures its output returns within 2 seconds"""
         shim = self.box.tmp / "slowgit"

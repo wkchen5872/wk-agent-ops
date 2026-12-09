@@ -78,7 +78,7 @@ class StopPayloadTest(unittest.TestCase):
 
     def stop(self, payload, env=None, manual=False):
         data = json.dumps(dict(cwd=self.root, **payload)).encode()
-        with self.fx.entry_point(self.fx.tmp, dict({"HERDR_ENV": "", "HERDR_PANE_ID": "", "CHIRP_SESSION_ID": ""}, **(env or {}))):
+        with self.fx.entry_point(self.root if manual else self.fx.tmp, dict({"HERDR_ENV": "", "HERDR_PANE_ID": "", "CHIRP_SESSION_ID": ""}, **(env or {}))):
             with mock.patch.object(route.sys, "stdin", mock.Mock(buffer=io.BytesIO(data))):
                 self.assertEqual(route.main(["--foreground"] if manual else []), 0)
 
