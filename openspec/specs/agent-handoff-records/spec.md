@@ -29,32 +29,6 @@ Each handoff SHALL be a new file named `<NN>-<role>.yaml`, where `NN` is the nex
 - **WHEN** worktree A holds `01-implement.yaml`, the review worktree B holds `02-review.yaml`, and the implementer in A records a new handoff
 - **THEN** the new record in A is `03-implement.yaml`
 
-### Requirement: Records carry a fixed set of fields
-A record SHALL contain `change`, `round`, `role`, `status` (`done` or `blocked`), `head` (the commit handed over or reviewed), `note`, and `at` (ISO 8601 with offset). A `review` record SHALL also contain `verdict` (`pass`, `changes-required`, or `blocked`) and `report` (a path to the review report relative to the root of the worktree that holds the record).
-
-#### Scenario: Review record is complete
-- **WHEN** a reviewer records a `changes-required` result
-- **THEN** the record includes `verdict: changes-required`, the reviewed `head`, and the `report` path
-
-#### Scenario: Blocked review keeps its technical verdict
-- **WHEN** a review's technical verdict is `changes-required` but its PR publication is unconfirmed
-- **THEN** the record has `status: blocked`, `verdict: changes-required`, and a `note` stating why it is blocked
-
-#### Scenario: Implement record has no verdict
-- **WHEN** an implementer records a finished round
-- **THEN** the record has `role: implement`, `status: done`, and `head`, and no `verdict`
-
-### Requirement: The writer validates before writing
-The `handoff-write` script SHALL reject a record with a missing required field, an unknown role, status, or verdict, a `head` that is not a commit in the current repository, or a `report` path that does not exist. A rejected record MUST NOT leave a partial file.
-
-#### Scenario: Unknown verdict is rejected
-- **WHEN** `handoff-write` is called with `--role review --verdict approve`
-- **THEN** it exits non-zero, names the allowed values, and writes nothing
-
-#### Scenario: Head must exist
-- **WHEN** `--head` names a commit that does not exist in the repository
-- **THEN** it exits non-zero and writes nothing
-
 ### Requirement: Loop configuration identifies the crew
 `loop.yaml` in the change directory SHALL record the change ID, each role's host, session, and worktree once known, and the templates in effect for this loop. A loop also records the workflow's name, each stage's `next`, `failure`, and `max_round`, and the templates of the roles its stages name. A design loop also records `phase: design`, adopted sessions, and the author's host and tool. A task loop also records `phase: task` and its starting commit as `base`. Neither holds finish settings.
 
@@ -179,20 +153,97 @@ The writer SHALL refuse a record whose two-digit sequence number would pass 99: 
 - **WHEN** the loop already holds `99-implement.yaml` and the reviewer records a handoff
 - **THEN** the writer exits non-zero, no `100-review.yaml` exists, and the message names `handoff-cleanup <change-id> --abandon`
 
-### Requirement: The writer is a command of the handoff runtime
-The handoff runtime SHALL provide `handoff-write`, installed by the runtime installer at `~/.config/wk-workflow/handoff/handoff-write`, and it SHALL be the only writer of handoff records. Its arguments, validation, messages, exit codes, and the record it writes SHALL be those of the writer the skill shipped before. The `agent-handoff` skill SHALL ship no script; it SHALL document the command's path, when each role writes a record, and what each field means.
+### Requirement: The project installer flags a runtime without a writer
+When the project installer runs while the handoff runtime is installed and has no `handoff-write` command, it SHALL print a warning that the runtime's prompts name a writer this project no longer ships and that names the runtime installer command, and SHALL still complete. With no runtime installed, or with a runtime that has the command, it SHALL print no such warning.
+
+#### Scenario: Runtime has no writer
+- **WHEN** the project installer runs while `~/.config/wk-workflow/handoff/handoff-route` is installed and `~/.config/wk-workflow/handoff/handoff-write` is not
+- **THEN** it warns that loops must not be started until the runtime is upgraded, names `bash scripts/handoff/install.sh`, and exits successfully
+
+#### Scenario: Runtime has the writer
+- **WHEN** the project installer runs while both entries are installed
+- **THEN** it prints no such warning
+
+#### Scenario: No runtime installed
+- **WHEN** the project installer runs on a machine with no handoff runtime
+- **THEN** it prints no such warning
+
+### Requirement: Records carry one status and their evidence
+A record SHALL contain `change`, `round`, `role`, `status` (`done`, `failure`, or `blocked`), `head` (the commit handed over or reviewed), `note` (one sentence, never empty), and `at` (ISO 8601 with offset). A record MAY contain `report` (a path to a file relative to the root of the worktree that holds the record), and a `failure` record SHALL contain it. A record SHALL NOT contain `verdict`.
+
+#### Scenario: Failure record is complete
+- **WHEN** a reviewer records that the round needs changes
+- **THEN** the record has `role: review`, `status: failure`, the reviewed `head`, the `report` path, a `note`, and no `verdict`
+
+#### Scenario: Passing review record
+- **WHEN** a reviewer records a passing round
+- **THEN** the record has `role: review`, `status: done`, the reviewed `head`, a `note`, and no `verdict`
+
+#### Scenario: Blocked review states the reason
+- **WHEN** a reviewer cannot finish its round and needs the user
+- **THEN** the record has `status: blocked`, a `note` stating why it is blocked, and no `verdict`
+
+#### Scenario: Implement record
+- **WHEN** an implementer records a finished round
+- **THEN** the record has `role: implement`, `status: done`, `head`, a `note`, and no `verdict`
+
+#### Scenario: Any role may attach a report
+- **WHEN** a finish role records `status: done` with `--report` naming a file in its worktree
+- **THEN** the record contains that `report` path
+
+### Requirement: The writer checks a record before writing it
+The `handoff-write` command SHALL reject a record with a missing required field, an empty `note`, an unknown role or status, a `--verdict` argument, `status: failure` from a role other than `review`, `status: failure` without a `report`, a `head` that is not a commit in the current repository, or a `report` that is not an existing file whose resolved path lies inside the worktree. A rejected record MUST NOT leave a partial file.
+
+#### Scenario: Unknown status is rejected
+- **WHEN** `handoff-write` is called with `--role review --status approve`
+- **THEN** it exits non-zero, names the allowed values, and writes nothing
+
+#### Scenario: Verdict argument is rejected
+- **WHEN** `handoff-write` is called with `--role review --status done --verdict pass`
+- **THEN** it exits non-zero and writes nothing; the message says that `--verdict` was removed, that a call whose status or verdict was `blocked` uses `--status blocked`, and that otherwise `pass` becomes `--status done` and `changes-required` becomes `--status failure`
+
+#### Scenario: Failure from a role with no failure route
+- **WHEN** `handoff-write` is called with `--role implement --status failure`
+- **THEN** it exits non-zero, says that only a review record can be `failure`, and writes nothing
+
+#### Scenario: Failure without a report
+- **WHEN** `handoff-write` is called with `--role review --status failure` and no `--report`
+- **THEN** it exits non-zero, says that a failure record needs `--report`, and writes nothing
+
+#### Scenario: Missing note
+- **WHEN** `handoff-write` is called with every other argument valid and no `--note`, or a `--note` that is blank
+- **THEN** it exits non-zero, says that `--note` is required, and writes nothing
+
+#### Scenario: Head must exist
+- **WHEN** `--head` names a commit that does not exist in the repository
+- **THEN** it exits non-zero and writes nothing
+
+#### Scenario: Report path leaves the worktree
+- **WHEN** `--report` is `../notes/r.md`, or names a symbolic link inside the worktree whose target is a file outside it
+- **THEN** it exits non-zero, says that the report must be inside this worktree, and writes nothing
+
+#### Scenario: Report inside the worktree
+- **WHEN** `--report` is the absolute path of an existing file inside the worktree
+- **THEN** the record is written with that file's path relative to the worktree root
+
+#### Scenario: Passing review without a report
+- **WHEN** `handoff-write` is called with `--role review --status done`, a note, and no `--report`
+- **THEN** the record is written without a `report` field
+
+### Requirement: The handoff runtime provides the only writer
+The handoff runtime SHALL provide `handoff-write`, installed by the runtime installer at `~/.config/wk-workflow/handoff/handoff-write`, and it SHALL be the only writer of handoff records. The `agent-handoff` skill SHALL ship no script; it SHALL document the command's path, when each role writes a record, and what each field means.
 
 #### Scenario: Runtime installer provides the writer
 - **WHEN** the runtime installer has run
 - **THEN** `~/.config/wk-workflow/handoff/handoff-write` exists and is executable
 
-#### Scenario: Record matches the earlier writer
+#### Scenario: Record of a first implement round
 - **WHEN** an implementer runs the runtime's `handoff-write --change add-export --role implement --status done --head HEAD --note "round one"` in a worktree with no records
 - **THEN** `.agent-handoff/add-export/01-implement.yaml` holds `change`, `round: 1`, `role`, `status`, the full `head`, `note`, and `at`, in that order, and the command prints the record's path
 
-#### Scenario: Rejection keeps the earlier message
-- **WHEN** the runtime's `handoff-write` is called with `--role review --verdict approve`
-- **THEN** it exits 1, prints `handoff-write: review verdict must be pass, changes-required or blocked` on stderr, and writes nothing
+#### Scenario: Rejection is reported on stderr
+- **WHEN** the runtime's `handoff-write` is called with `--role review --status approve`
+- **THEN** it exits 1, prints one line starting with `handoff-write:` on stderr, and writes nothing
 
 #### Scenario: Skill ships no script
 - **WHEN** the project installer has run on a repository with no earlier installation
@@ -208,17 +259,40 @@ The handoff runtime SHALL provide `handoff-write`, installed by the runtime inst
 
 #### Scenario: Design start needs no script in the checkout
 - **WHEN** design start runs in a checkout that holds no `handoff-write` under any skill directory
-- **THEN** `01-implement.yaml` is written at `HEAD` and the round is routed
+- **THEN** `01-implement.yaml` is written at `HEAD` with a note and the round is routed
 
-### Requirement: The project installer flags a runtime without a writer
-When the project installer runs while the handoff runtime is installed and has no `handoff-write` command, it SHALL print a warning that the runtime's prompts name a writer this project no longer ships and that names the runtime installer command, and SHALL still complete. With no runtime installed, or with a runtime that has the command, it SHALL print no such warning.
+### Requirement: Records written with a verdict are read by a fixed mapping
+A record that contains `verdict`, written before that field was removed, SHALL be read as one status: `blocked` when its `status` or `verdict` is `blocked`, otherwise `failure` for `changes-required`, otherwise `done` for `pass`. Any other verdict SHALL make the record unreadable. Routing, `handoff-finish`, `handoff-cleanup`, and `handoff-set` SHALL all read it this way, and the record SHALL NOT be rewritten.
 
-#### Scenario: Runtime has no writer
-- **WHEN** the project installer runs while `~/.config/wk-workflow/handoff/handoff-route` is installed and `~/.config/wk-workflow/handoff/handoff-write` is not
+#### Scenario: Earlier changes-required review
+- **WHEN** the newest record of a loop holds `role: review`, `status: done`, `verdict: changes-required` and the round limit is not reached
+- **THEN** routing hands the report to the implementer, as for a `review`/`failure` record
+
+#### Scenario: Earlier passing review
+- **WHEN** the newest record of a loop holds `role: review`, `status: done`, `verdict: pass` at the clean `HEAD`
+- **THEN** `handoff-finish` accepts it as a passing review, and the record file is unchanged
+
+#### Scenario: Earlier blocked verdict
+- **WHEN** a record holds `role: review`, `status: done`, `verdict: blocked`
+- **THEN** it is read as `blocked`: the user is notified and no role is messaged
+
+#### Scenario: Earlier blocked status with a passing verdict
+- **WHEN** a record holds `role: review`, `status: blocked`, `verdict: pass`
+- **THEN** it is read as `blocked`, and `handoff-finish` does not accept it as a passing review
+
+#### Scenario: Earlier record with an unknown verdict
+- **WHEN** the newest record of a loop whose review leads to finish holds `role: review`, `status: done`, `verdict: maybe`
+- **THEN** routing stops for the user and asks for a new record, no finish session is opened, and neither `handoff-finish` nor `handoff-cleanup` treats the loop as passed
+
+### Requirement: The project installer flags a runtime that still takes a verdict
+When the project installer runs while the installed handoff runtime's writer still accepts `--verdict`, it SHALL print a warning that the runtime predates the single-status record and that names the runtime installer command, and SHALL still complete. With no runtime installed, or with a runtime whose writer rejects `--verdict`, it SHALL print no such warning.
+
+#### Scenario: Project skills upgraded before the runtime
+- **WHEN** the project installer runs while the installed runtime's writer accepts `--verdict`
 - **THEN** it warns that loops must not be started until the runtime is upgraded, names `bash scripts/handoff/install.sh`, and exits successfully
 
-#### Scenario: Runtime has the writer
-- **WHEN** the project installer runs while both entries are installed
+#### Scenario: Runtime already upgraded
+- **WHEN** the project installer runs while the installed runtime's writer rejects `--verdict`
 - **THEN** it prints no such warning
 
 #### Scenario: No runtime installed
