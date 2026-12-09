@@ -46,11 +46,7 @@ def route(args):
 
     if args[:1] == ["--foreground"] or os.environ.get("HANDOFF_ROUTE_WAIT") == "1":
         try:
-            if sys.stdin.isatty():
-                with open(os.devnull) as sys.stdin:
-                    run("route", args)
-            else:
-                run("route", args)
+            run("route", args)
         except Exception:
             traceback.print_exc()
         return 0

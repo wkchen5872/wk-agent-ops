@@ -501,12 +501,18 @@ def run(cwd: str, manual: bool, stop: Stop) -> None:
 
 
 def main(args: List[str]) -> int:
-    """handoff-route [--foreground]: read the Stop payload on stdin; fall back to project env for cwd."""
+    """handoff-route [--foreground]: read the Stop payload on stdin; fall back to project env for cwd.
+
+    A --foreground run is a person's: it reads no stdin and routes the directory it is run in.
+    """
+    if args[:1] == ["--foreground"]:
+        run(os.getcwd(), True, Stop())
+        return 0
     payload = sys.stdin.buffer.read().decode("utf-8", "surrogateescape")
     values, _ = json_values(payload)
     if any(isinstance(v, dict) and "fullyIdle" in v and v["fullyIdle"] is not True for v in values):
         return 0
     cwd = raw_field(payload, "cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
-    run(cwd, args[:1] == ["--foreground"],
+    run(cwd, False,
         Stop(raw_field(payload, "session_id"), raw_field(payload, "conversationId"), raw_field(payload, "modelName")))
     return 0
