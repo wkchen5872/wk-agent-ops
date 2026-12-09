@@ -244,6 +244,8 @@ handoff-start --name fix-readme --prompt "整理 README" [--workflow <名稱>] [
 | **herdr（終端機 TUI）** | `host: herdr` | 依 `HERDR_SESSION`、`herdr_session`（`roles.yaml` 設定）或預設 session 開啟 Workspace 與 Tab |
 | **herdr-app（桌面 App）** | `host: herdr-app` | 透過 `herdr-core`（`hc`）於 Herdr 桌面 App 開啟 Space（`herdr-app do space.new`）與 Tab |
 
+> 規劃中：宿主改為依指令、flow、角色、目前 Session 的順序決定，見[宿主決定順序圖（SVG）](diagrams/agent-handoff-host-decision.svg)。上表仍是目前的行為。
+>
 > 備註：未來可能支援 `ghostty + tmux`（透過 `send-keys` 傳訊），目前尚未支援。各宿主的啟動、對話框處理與清理細節見 [Session Hosts 與疑難排解](hosts.md)。
 
 ### herdr-app（Herdr 桌面 App）
