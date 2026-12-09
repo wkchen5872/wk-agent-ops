@@ -431,9 +431,10 @@ class FinishRetry(unittest.TestCase):
 
     @classmethod
     def blocked(cls, name, gone):
-        """A loop whose finish recorded blocked; the text the retry sent, and what a second run sent."""
+        """A loop whose finish recorded blocked, then one more commit; the text the retry sent, the blocked record's
+        head, and whether a second run sent anything."""
         box = cls.box
-        p = project(box, name, name)
+        p = project(box, name, name, FLOW.replace(FINISH_PROMPT, FINISH_PROMPT + " from {head}"))
         box.start_in(p, "add-export", stderr=subprocess.STDOUT, check=True)
         wt = Path(f"{p}-add-export")
         box.wrpt(wt)
@@ -444,6 +445,9 @@ class FinishRetry(unittest.TestCase):
         box.route_in(wt)
         box.commit_in(wt, "before-archive")
         box.hw(wt, "--role", "finish", "--status", "blocked", "--head", "HEAD", "--note", "spec sync failed")
+        blocked_head = box.git(wt, "rev-parse", "HEAD")
+        # The user fixes the cause with a commit of their own before retrying.
+        box.commit_in(wt, "after-blocked")
         if gone:
             box.lset(wt / HANDOFF / "loop.yaml", "finish.session", "missing-7")
         before = box.created()
@@ -452,20 +456,30 @@ class FinishRetry(unittest.TestCase):
         sent = (box.created(), box.msgs())
         box.finish_in(wt, "add-export", stderr=subprocess.STDOUT)
         assert gone or before == box.created()
+        cls.heads = getattr(cls, "heads", {})
+        cls.heads[name] = blocked_head
         return wt, text, sent != (box.created(), box.msgs())
 
     def test_open_session(self):
         """the open finish session is sent the prompt with the blocked record, the instructions, the record line"""
         text = self.open_text
-        self.assertTrue(text.startswith("Finish add-export, see %s " % (self.open_wt / HANDOFF / "03-finish.yaml")), text)
+        self.assertTrue(text.startswith("Finish add-export, see %s from %s " % (self.open_wt / HANDOFF / "03-finish.yaml",
+                                                                            self.heads["retry-open"])), text)
         self.assertLess(text.index("Use my-finish."), text.index("--role finish"), text)
         self.assertNotIn("openspec-commit", text)
 
     def test_session_gone(self):
-        """a new finish session opens with the same text"""
-        def same(text, wt):
-            return text.replace(str(wt), "<wt>")
-        self.assertEqual(same(self.gone_text, self.gone_wt), same(self.open_text, self.open_wt))
+        """a new finish session opens with the same text, its {head} the blocked record's head"""
+        def same(text, wt, head):
+            return text.replace(str(wt), "<wt>").replace(head, "<head>")
+        self.assertIn("from %s " % self.heads["retry-gone"], self.gone_text)
+        self.assertEqual(same(self.gone_text, self.gone_wt, self.heads["retry-gone"]),
+                         same(self.open_text, self.open_wt, self.heads["retry-open"]))
+
+    def test_record_line_records_head(self):
+        """the record line still has the finish write the checkout's HEAD"""
+        for text in (self.open_text, self.gone_text):
+            self.assertIn("--role finish --status <done|blocked> --head HEAD ", command(text, "finish") + " ")
 
     def test_run_twice(self):
         self.assertFalse(self.again)

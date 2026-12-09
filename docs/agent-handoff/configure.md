@@ -109,7 +109,7 @@ handoff-start --role afk_orchestrator --prompt "add-export、fix-login"
 
 - **`{change}`**：change ID；任務迴圈中是迴圈名稱，任務檔在 `.agent-handoff/{change}/task.md`。
 - **`{round}`**：收到訊息的階段接下來要寫的交件單的輪次。審查與收尾是交過來那張交件單的輪次；實作階段收到退回的審查時是該輪次加一（第 1 輪審查退回時是 2）。
-- **`{head}`**：這次交過來的 commit。
+- **`{head}`**：這次交過來的 commit，即 `{record}` 那張交件單的 `head`（收尾重試時是停下的那張 `finish/blocked` 的 `head`，即使 checkout 之後又有新的 commit）。迴圈啟動時是實作 worktree 的 `HEAD`。
 - **`{record}`**：這次交過來的交件單的絕對路徑；迴圈啟動時交給實作者的第一輪沒有交件單，為空字串。角色自己讀它的 `note`。
 - **`{report}`**：實作階段是退回它的審查報告；審查階段是上一輪的報告（第 1 輪為空；檔案已不存在時說明無法取得）。
 - **`{author}`**：告知角色啟動時的工具與範本模型，並提醒其報告與回覆須依對應 skill 的規範附上署名 trailer。結尾已包含這句，範例不再使用；保留給既有的自訂 prompt。

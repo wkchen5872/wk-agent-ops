@@ -101,7 +101,7 @@ bash /path/to/wk-agent-ops/scripts/skills/install.sh python node
 | Tool | 簡易描述 | 說明文件 |
 |---|---|---|
 | `opsx-branch` | 建立或切換 `feature/<change-id>` 分支，並在分支已被其他 Worktree 占用時安全停止 | [Workflow 腳本手冊](scripts/workflow/README.md) |
-| `handoff-*` | `handoff-start`、`handoff-set`、`handoff-doctor`、`handoff-finish`、`handoff-cleanup` 交接迴圈指令集；`handoff-start --workflow <名稱>` 選擇流程（預設審查通過即完成，`coding-auto-flow` 自動收尾）；在 Agent Session 內啟動時，迴圈停下或完成會另外回報給該 Session（starter）；`handoff-start [<branch>] --role <role> [--prompt <text>]` 不建迴圈，單獨開啟一個角色。內建 workflow 的角色為 `engineer`、`reviewer`、`closer`，角色只寫固定職責 `instructions`，每輪任務屬於 workflow 階段的 `prompt`；既有 `roles.yaml` 須依[升級步驟](docs/agent-handoff/configure.md#拆分-prompt-與角色改名engineerreviewercloser)修改一次；`handoff-set`（原 `handoff-role`，無別名）換進行中迴圈任一階段的角色，或以 `--max-round` 改輪數上限 | [交接迴圈指南](docs/agent-handoff/README.md) |
+| `handoff-*` | `handoff-start`、`handoff-set`、`handoff-doctor`、`handoff-finish`、`handoff-cleanup` 交接迴圈指令集；`handoff-start --workflow <名稱>` 選擇流程（預設審查通過即完成，`coding-auto-flow` 自動收尾）；在 Agent Session 內啟動時，迴圈停下或完成會另外回報給該 Session（starter）；`handoff-start [<branch>] --role <role> [--prompt <text>]` 不建迴圈，單獨開啟一個角色。workflow 只來自專案的 `.agent-handoff/workflows.yaml`（安裝程式缺檔時從範例建立），每個階段必填 `prompt`，範例角色為 `engineer`、`reviewer`、`closer` 等，角色的 `instructions` 寫怎麼做與用哪個 Skill；既有 `roles.yaml` 須依[升級步驟](docs/agent-handoff/configure.md#拆分-prompt-與角色改名engineerreviewercloser)修改一次；`handoff-set`（原 `handoff-role`，無別名）換進行中迴圈任一階段的角色，或以 `--max-round` 改輪數上限 | [交接迴圈指南](docs/agent-handoff/README.md) |
 | Telegram 通知精靈 | 透過 `setup.py` 的 `install`、`update`、`uninstall` 管理各 AI 工具的完成與等待授權提醒 | [Telegram 設定](docs/notify/telegram.md) · [通知架構](docs/notify/architecture.md) · [Hooks 總覽](docs/hooks/index.md) |
 
 ### 專案規範與流程文件

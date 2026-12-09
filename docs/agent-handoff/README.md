@@ -52,7 +52,7 @@ bash scripts/skills/install.sh --target /path/to/repo # 2. 每個專案執行一
    - 安裝 Pi trigger（`~/.pi/agent/extensions/wk-handoff.ts`）；已開啟的 Pi 請執行 `/reload`，並於主 worktree 執行一次 `/trust`。
    - 若缺少 `~/.codex/handoff-net.config.toml`，會自動建立（供需要連網的 Codex 收尾角色使用）。
 2. **專案 Skill** (`scripts/skills/install.sh`)：
-   - 安裝 `agent-handoff` skill（只含規則與範本，不含腳本）、將 `/.agent-handoff/` 加入 `.gitignore`，並在主 worktree 缺少 `.agent-handoff/roles.yaml` 或 `.agent-handoff/afk-orchestrator.md` 時建立範本（不覆寫既有設定）。
+   - 安裝 `agent-handoff` skill（只含規則與範本，不含腳本）、將 `/.agent-handoff/` 加入 `.gitignore`，並在主 worktree 缺少 `.agent-handoff/roles.yaml`、`.agent-handoff/workflows.yaml` 或 `.agent-handoff/afk-orchestrator.md` 時從範例建立（不覆寫既有設定）。沒有 `workflows.yaml` 時不能啟動迴圈；既有的 `workflows.yaml` 有階段沒寫 `prompt`，或已安裝的 Runtime 仍內建 workflow 時，安裝程式會警告。
 
 > [!NOTE]
 > 升級前請先完成或以 `handoff-cleanup` 結束進行中的迴圈，再依序重跑 `scripts/handoff/install.sh` 與 `scripts/skills/install.sh`。
@@ -69,7 +69,7 @@ Runtime 與專案 Skill 要一起升級，既有的 `workflows.yaml` 與 `roles.
 
 交件單改用單一 `status`（`done`、`failure`、`blocked`），`--verdict` 移除，`--note` 改為必填。依序執行：
 
-1. `bash scripts/handoff/install.sh`：升級 Runtime（新的 `handoff-write`、內建任務與後續訊息）。
+1. `bash scripts/handoff/install.sh`：升級 Runtime（新的 `handoff-write`）。
 2. 在各專案執行 `bash scripts/skills/install.sh`：升級 `agent-handoff`、審查與 `openspec-commit` Skill 的交件說明。
 3. 自訂了 `workflows.yaml` 階段 `prompt` 的專案，若文字寫了 `--verdict`，改成對應的 `--status` 並加上 `--note`。
 

@@ -34,7 +34,7 @@ sources:
 
 角色的 Session Host 沒有預設值：`handoff-start` 依序取 `--host`、workflow 的 `host`、角色的 `host`、執行指令的 Session 所在的宿主，都沒有時停下並提示 `--host`。順序見 [Session hosts](README.md#session-hosts工作階段宿主)。
 
-- **角色與階段**：`roles.yaml` 的角色決定工具、模型、effort 與固定職責（`instructions`）；workflow 的階段決定每一輪的任務（`prompt`，未設時用內建任務）與交給誰。`handoff-start` 把兩者組成一份 prompt 記進 `loop.yaml`，之後各輪都讀這份紀錄。`handoff-start --role` 只用角色本身，經 `agent-start` 的啟動器開一個 Agent，不經過迴圈。
+- **角色與階段**：`roles.yaml` 的角色決定工具、模型、effort 與固定職責（`instructions`）；workflow 的階段決定每一輪做什麼（`prompt`，必填）與交給誰。workflow 只來自主 worktree 的 `.agent-handoff/workflows.yaml`：檔案不存在、或有階段沒寫 `prompt` 時，`handoff-start` 拒絕啟動、`handoff-doctor` 印出 `fail`；專案安裝程式在檔案不存在時從範例建立它。`handoff-start` 把階段的 `prompt` 與角色的 `instructions` 組成一份 prompt 記進 `loop.yaml`，之後各輪都送這份紀錄，再接 runtime 產生的交件單指令與啟動資訊。`handoff-start --role` 只用角色本身，經 `agent-start` 的啟動器開一個 Agent，不經過迴圈。
 - **單機範圍**：交件單（`.agent-handoff/`）與 Stop hook 僅存在於本機。預設不執行 `git push`、不開 PR、不寫 GitHub。跨人協作一律透過 GitHub PR（`repo-pr`、`change-impl-review`）。
 - **零模型開銷的派送**：Stop hook（`handoff-route`）由 Python 入口讀完 hook 輸入，再將輸入交給背景子行程派送，不呼叫任何 LLM、不輪詢，只在 Agent 回合結束停下時觸發。
 - **Antigravity 派送**：首次派送等到交件者完全閒置。宿主辨識條件見 [Session Hosts](hosts.md#antigravity-的-stop-hook)。
@@ -61,7 +61,7 @@ Stop hook 觸發 handoff-route
 | 最新交件單狀態 | Hook 自動執行的動作 |
 |---|---|
 | `implement` / `done` | **第 1 輪**：開啟審查者 Session（review 階段設 `worktree: new` 時先開獨立 worktree）。<br>輪次超過 review 階段的 `max_round`（有設定時）則停止並通知你，通知列出提高上限的 `handoff-set … review --max-round` 指令。<br>**第 2 輪起**：更新審查 worktree 至新 commit，並傳訊給審查者。<br>**設計迴圈**：審查者一律在作者 checkout，訊息要求以 `change-design-review` 做設計審查。 |
-| `review` / `failure`（審查結論 `changes-required`） | 將輪次、受審 commit 與報告絕對路徑傳給實作者；下一輪超過 implement 階段的 `max_round`（內建 workflow 為 3）則停止並通知你，通知列出提高上限的 `handoff-set … implement --max-round` 指令。實作者已由 `handoff-set --replace` 換掉、沒有 Session 時，從實作範本開啟新的實作者並交給它下一輪。<br>**設計迴圈**：傳給作者，另附 `implement`/`done` 與 `blocked --note` 兩行完整的 `handoff-write` 指令。 |
+| `review` / `failure`（審查結論 `changes-required`） | 傳給實作者實作階段的訊息（輪次為下一輪，`{head}`、`{report}`、`{record}` 是受審 commit、報告與審查交件單的路徑）；下一輪超過 implement 階段的 `max_round`（範例 workflow 為 3）則停止並通知你，通知列出提高上限的 `handoff-set … implement --max-round` 指令。實作者已由 `handoff-set --replace` 換掉、沒有 Session 時，從實作範本開啟新的實作者並交給它下一輪。<br>**設計迴圈**：傳給作者實作階段的 `prompt`，接寫 `implement` 交件單的指令。 |
 | `review` / `done`（審查結論 `pass`） | review 階段 `next: end`（`coding-review-flow`，預設）：迴圈完成，通知你並附上 `handoff-finish` 與 `handoff-cleanup` 指令。<br>`next: finish`（`coding-auto-flow`）：直接開啟收尾 Session。<br>**設計迴圈（`phase: design`）**：只通知你，附上 `handoff-cleanup` 與 `--worktree here` 指令。 |
 | 任一角色 `blocked` | 停止迴圈，發通知請你介入處理。 |
 | `finish`（`done` 或 `blocked`） | 停止迴圈並通知你結果（可執行 `handoff-cleanup` 或依停點恢復）。 |

@@ -280,8 +280,9 @@ def retry(d: str) -> int:
               % (base, " to session " + sid if sid else ""))
         return 3
     if existing:
-        # The finish stage's message, with the blocked record: the role reads where it stopped from its note.
-        text = launch.stage_text(d, "finish_template", git.head(wt), r.value("round"), "", rec)
+        # The finish stage's message, with the blocked record and its head: the role reads where it stopped from its
+        # note, though the checkout may have moved on since.
+        text = launch.stage_text(d, "finish_template", r.value("head"), r.value("round"), "", rec)
         dv = launch.message(d, "finish", sid, text)
         if dv.sent:
             loop_set(d, "finish.retried_for", base)
@@ -320,7 +321,7 @@ def retry(d: str) -> int:
                 _rmdir(claim)
                 print(_last_line(out))
                 return 1
-        dv = launch.open_role(d, "finish_template", wt, git.head(wt), r.value("round"), "", rec)
+        dv = launch.open_role(d, "finish_template", wt, r.value("head"), r.value("round"), "", rec)
         if dv.sent:
             loop_set(d, "finish.retried_for", base)
         else:

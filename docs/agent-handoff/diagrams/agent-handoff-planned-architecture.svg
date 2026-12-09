@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 1078" width="1240" height="1078" font-family='"PingFang TC","Noto Sans TC",system-ui,sans-serif'>
 <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#57606A"/></marker></defs>
-<title>Agent Handoff 重構後的架構（規劃，分階段實作）</title><desc>四層：agent-start 決定請誰與去哪、role 決定扮演什麼、workflow 以轉移表決定每種結果交給誰、orchestrator 角色啟動 workflow，也是 block 與輪數上限的去向，處理不了才記錄並通知使用者。</desc>
+<title>Agent Handoff 重構後的架構（規劃，分階段實作）</title><desc>四層：agent-start 決定請誰與去哪、role 決定扮演什麼、workflow 以轉移表決定每種結果交給誰、orchestrator 角色啟動 workflow，也是 block 與輪數上限的去向，處理不了才記錄並通知使用者。分階段實作清單是當時的里程碑；現行的 workflow 與每階段的 prompt 都來自專案的 workflows.yaml（範例檔由安裝程式建立），runtime 不內建。</desc>
 <rect width="1240" height="1078" fill="#FFFFFF"/>
 <text x="24" y="36" font-size="20" fill="#1F2328" font-weight="600" text-anchor="start">Agent Handoff 重構後的架構（規劃，分階段實作）</text>
 <rect x="20" y="60" width="340" height="76" rx="8" fill="#F3F4F6" stroke="#8A8F98" stroke-width="1.3"/>
@@ -75,13 +75,13 @@
 <text x="34" y="520" font-size="13" fill="#57606A" font-weight="600" text-anchor="start">Role 層：扮演什麼（.agent-handoff/roles.yaml）　orchestrator 是角色，不是階段</text>
 <rect x="36" y="530" width="110" height="52" rx="8" fill="#E6F6EE" stroke="#2E8B57" stroke-width="1.3"/>
 <text x="91.0" y="553.5" font-size="13" fill="#1F2328" font-weight="600" text-anchor="middle">engineer</text>
-<text x="91.0" y="570.5" font-size="11.5" fill="#57606A" text-anchor="middle">內建〔改名〕</text>
+<text x="91.0" y="570.5" font-size="11.5" fill="#57606A" text-anchor="middle">範例〔改名〕</text>
 <rect x="153" y="530" width="110" height="52" rx="8" fill="#E6F6EE" stroke="#2E8B57" stroke-width="1.3"/>
 <text x="208.0" y="553.5" font-size="13" fill="#1F2328" font-weight="600" text-anchor="middle">reviewer</text>
-<text x="208.0" y="570.5" font-size="11.5" fill="#57606A" text-anchor="middle">內建〔改名〕</text>
+<text x="208.0" y="570.5" font-size="11.5" fill="#57606A" text-anchor="middle">範例〔改名〕</text>
 <rect x="270" y="530" width="110" height="52" rx="8" fill="#E6F6EE" stroke="#2E8B57" stroke-width="1.3"/>
 <text x="325.0" y="553.5" font-size="13" fill="#1F2328" font-weight="600" text-anchor="middle">closer</text>
-<text x="325.0" y="570.5" font-size="11.5" fill="#57606A" text-anchor="middle">內建〔改名〕</text>
+<text x="325.0" y="570.5" font-size="11.5" fill="#57606A" text-anchor="middle">範例〔改名〕</text>
 <rect x="387" y="530" width="160" height="52" rx="8" fill="#E6F6EE" stroke="#2E8B57" stroke-width="1.3"/>
 <text x="467.0" y="553.5" font-size="13" fill="#1F2328" font-weight="600" text-anchor="middle">orchestrator_handoff</text>
 <text x="467.0" y="570.5" font-size="11.5" fill="#57606A" text-anchor="middle">自訂〔新〕</text>
@@ -141,7 +141,7 @@
 <rect x="945" y="356" width="260" height="262" rx="8" fill="#FFF4DB" stroke="#C98A00" stroke-width="1.3"/>
 <text x="961" y="380" font-size="14" fill="#1F2328" font-weight="600" text-anchor="start">分階段實作</text>
 <text x="961" y="406" font-size="12" fill="#1F2328" text-anchor="start">1. workflows.yaml、--workflow、</text>
-<text x="961" y="430" font-size="12" fill="#1F2328" text-anchor="start">    兩個內建 workflow〔已實作〕</text>
+<text x="961" y="430" font-size="12" fill="#1F2328" text-anchor="start">    兩個 workflow〔已實作，現為範例檔〕</text>
 <text x="961" y="454" font-size="12" fill="#1F2328" text-anchor="start">2. blocked 的去向與 starter 通知〔已實作〕</text>
 <text x="961" y="478" font-size="12" fill="#1F2328" text-anchor="start">3. --role、--prompt、選填 branch、</text>
 <text x="961" y="502" font-size="12" fill="#1F2328" text-anchor="start">    instructions 與角色改名〔已實作〕</text>
