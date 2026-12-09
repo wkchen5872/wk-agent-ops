@@ -20,8 +20,9 @@
   - 測試要求：同 3.1，逐檔驗證。
 - [x] 3.3 同 3.1 的方式拆分其餘基線中超過 30 秒的類別（預期包含 `test_happ_cases.py`、`test_finish_cases.py`、`test_cleanup_cases.py`、`test_install_cases.py`，以 1.1 的數據為準）。
   - 測試要求：同 3.1，逐檔驗證。接力鏈本身超過 30 秒而無法再拆的類別，在文件中寫明。
-- [ ] 3.4 依拆分後的量測更新 `test_all.py` 的 `SLOW` 清單，並與拆分前連續量測 `python3 -I -B tests/handoff/test_all.py`（預設並發數）；記入 `docs/test-suite-performance.md`。
-  - 測試要求：handoff 全部測試通過；牆鐘時間低於拆分前，數據與負載記錄在文件中。
+- [x] 3.4 依拆分後的量測更新 `test_all.py` 的 `SLOW` 清單，並以拆分前與拆分後的副本交替量測（A-B-B-A）最長區段 pi：`python3 -I -B tests/handoff/test_all.py pi`（預設並發數）；記入 `docs/test-suite-performance.md`。
+  - 測試要求：handoff 全部測試通過；pi 區段的牆鐘時間低於拆分前，數據與負載記錄在文件中。
+  - 條件變更：使用者 2026-12-09 決定保留拆分，並改為上述 pi 區段的條件。原條件是整組 `python3 -I -B tests/handoff/test_all.py` 的牆鐘低於拆分前，量測未達，數據保留在 `docs/test-suite-performance.md` 的 S-2。
 
 ## 4. runtime 的 git 查詢（D3）
 
