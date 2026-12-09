@@ -200,6 +200,21 @@ class HostOrderCases(unittest.TestCase):
         self.assertEqual(len(grep(self.box.herdr_calls(), "worktree open")), 1, result.stdout)
         self.assertTrue(grep(self.box.herdr_prompts(), "openspec-apply-change"), result.stdout)
 
+    def test_dialog_rerun_from_other_host(self):
+        """a loop waiting at a dialog on herdr resumes from a Xirp session whose Xirp does not know the project: the
+        recorded host and pane are used, not the session's (codex-handoff-host-from-session-r02/F-01, round 3)"""
+        path = self.project("dlg-other")
+        (self.box.hs() / "not-ready").touch()
+        first = self.start(path, "--host", "herdr")
+        self.assertNotEqual(first.returncode, 0, first.stdout)
+        (self.box.hs() / "not-ready").unlink()
+        result = self.start(path, env={**XIRP, "FAKE_PROJECT_PATH": str(self.box.tmp / "elsewhere")})
+        self.started(result)
+        self.assertEqual(len(grep(self.box.herdr_calls(), "worktree open")), 1, result.stdout)
+        self.assertTrue(grep(self.box.herdr_prompts(), "openspec-apply-change"), result.stdout)
+        self.assertEqual(self.box.created(), "0", result.stdout)
+        self.assertEqual(self.loop(path).value("implement_template.host"), "herdr")
+
     def test_dialog_rerun_task_loop(self):
         """the same for a task loop (codex-handoff-host-from-session-r02/F-01)"""
         path = self.project("dlg-task")

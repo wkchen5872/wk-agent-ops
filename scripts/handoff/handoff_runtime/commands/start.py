@@ -489,15 +489,13 @@ def main(args: List[str]) -> int:
             raise HandoffError("the workflow %s starts a design loop, which does not take %s (only --review and "
                                "--reviewer-session)" % (wf.name, ", ".join(refused)))
         review_sec = wf.stages["review"].role if wf.design else "review"
+        # A loop waiting at a dialog resumes on the host and pane loop.yaml recorded, before this run decides or checks
+        # any host (codex-handoff-host-from-session-r02/F-01).
+        waiting = None if wf.design else _waiting(change, main_wt, name is not None)
+        if waiting is not None:
+            return _resume(change, waiting)
         if has_roles:
-            try:
-                workflows.stage_roles(kvfile.load(roles), wf, scratch, name is not None, host)
-            except workflows.NoHostError:
-                # A loop waiting at a dialog resumes on the host loop.yaml recorded (codex-handoff-host-from-session-r02/F-01).
-                waiting = None if wf.design else _waiting(change, main_wt, name is not None)
-                if waiting is None:
-                    raise
-                return _resume(change, waiting)
+            workflows.stage_roles(kvfile.load(roles), wf, scratch, name is not None, host)
             tfile = scratch
             if impl_ov:
                 apply_override(scratch, "implement", impl_ov)

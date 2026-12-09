@@ -26,8 +26,8 @@ This change edits the handoff loop's own runtime. Do not run `scripts/handoff/in
   - 測試要求: Red first. Cases: a replacement run under another host's environment variables, in a loop started with and without `--host`.
 - [x] 3.2 `handoff-doctor` checks the hosts a start would use, accepts `--host`, refuses it with a change ID, and prints `fail host` when no host can be decided. The Antigravity check uses the decided host.
   - 測試要求: Red first. Cases: doctor under Herdr app variables; `--host xirp`; a plain terminal; a change ID with recorded hosts; an `agy` role started under Xirp.
-- [x] 3.3 Rerunning `handoff-start` for a loop or task loop whose implementer waits at a dialog resumes it on the host recorded in `loop.yaml`, also when no host can be decided now (codex-handoff-host-from-session-r02/F-01).
-  - 測試要求: Red first. Cases: a loop and a task loop started with `--host herdr` from a plain terminal, stopped at a dialog, rerun with the command they name: the prompt goes to the kept pane and no new pane opens.
+- [x] 3.3 Rerunning `handoff-start` for a loop or task loop whose implementer waits at a dialog resumes it on the host and pane recorded in `loop.yaml`, before any host of this run is decided or checked: from a plain terminal, or from a session on another host (codex-handoff-host-from-session-r02/F-01).
+  - 測試要求: Red first. Cases: a loop and a task loop started with `--host herdr` from a plain terminal, stopped at a dialog, rerun with the command they name: the prompt goes to the kept pane and no new pane opens; the loop rerun from a Xirp session whose Xirp has no project for the repository resumes the same way, with no Xirp session opened.
 - [x] 3.4 A `design_review` section no stage of the loop uses does not stop an implementation loop when it has no host; `handoff-doctor` still reports it as `fail host` (codex-handoff-host-from-session-r02/F-02).
   - 測試要求: Red first. Case: the three stage roles set `host: xirp`, `design_review` sets none, started from a plain terminal.
 
