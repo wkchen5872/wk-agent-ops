@@ -32,16 +32,22 @@ Skill 目錄裡的範例檔照舊保留：runtime 的錯誤訊息與文件都指
 
 ### D2：`handoff-doctor --config`
 
-新增一個不需要 change、不檢查宿主與工具的模式：
+新增一個不需要 change、不檢查宿主與工具的模式。它只做「看檔案內容就能判斷」的檢查，規則與 `handoff-start` 讀這兩個檔案時相同：
 
-- 讀主 worktree 的 `roles.yaml` 與 `workflows.yaml`。
-- 每個會讓 `handoff-start` 拒絕的問題印一行 `fail config <訊息>`：檔案不存在或讀不到、`workflows.yaml` 格式錯誤、階段指到 `roles.yaml` 沒有的角色、`roles.yaml` 仍有已移走的設定（`max_rounds`、角色的 `trigger`／`worktree`／`prompt`）。訊息沿用 runtime 現有的錯誤文字。
+1. `workflows.yaml`：存在、讀得到、`workflows.load` 接受。
+2. `roles.yaml`：存在、讀得到；沒有已移走或移除的設定（`max_rounds`、角色的 `trigger`、`design_review` 以外角色的 `worktree`、任何角色的 `prompt`）。
+3. `workflows.yaml` 通過後，對每個 workflow 的每個階段（`starter` 除外）：它指的角色已定義，必要欄位齊全（`harness`、`model`、`effort`、`name` 與該工具要求的欄位），欄位值是 runtime 接受的（`harness`、角色的 `host`、`worktree` 的值；`design_review.worktree` 只能是 `shared`）。這一項的問題算在 `roles.yaml`。
+
+不做的檢查：角色最後開在哪個宿主、宿主與工具的指令是否存在、通知。沒有任何 workflow 指到的角色不檢查；`handoff-start --role` 開啟它時自己檢查。
+
+輸出：
+
+- 每個有問題的檔案印一行 `fail config <訊息>`，內容是該檔案依上面順序找到的第一個問題，訊息沿用 runtime 現有的錯誤文字。所以最多兩行 `fail`；同一個檔案的第二個問題要修好第一個後重跑才看得到。不為此改寫解析器。
 - 每個「已不使用」的設定印一行 `warn config <訊息>`（D3）。
-- 沒有問題時印一行 `ok config`。有任何 `fail` 時結束碼 1，否則 0。
+- 兩者都沒有時印一行 `ok config`。
+- 結束碼：有 `fail config` 行為 1，否則 0。
 
-runtime 的驗證目前在第一個錯誤就停下。`--config` 依序執行各項驗證，每一項各回報自己的第一個錯誤；同一個檔案的多個格式錯誤要分次修正。不為此改寫解析器。
-
-與 `--host`、change 參數都不能合用。
+`--config` 與 change 參數或 `--host` 合用是用法錯誤：非零結束、印用法、不印任何 `config` 行。這個組合在目前的版本已經是用法錯誤，測試把它列為回歸，不是新行為。
 
 ### D3：「已不使用」的設定是一張表
 
@@ -54,27 +60,32 @@ runtime 的驗證目前在第一個錯誤就停下。`--config` 依序執行各�
 
 「下一個版本」由維護者在之後的 change 處理：表中每一列註明加入時的版本，runtime 不自行依版本號或日期切換。最上層的 `host` 已經被拒絕過一個版本，但使用者要它回到提醒，所以從這個版本重新起算。
 
-`warn` 出現在 `handoff-doctor --config` 與一般的 `handoff-doctor`。`handoff-start` 不印、不拒絕。
+`warn` 出現在 `handoff-doctor --config` 與一般的 `handoff-doctor`。`handoff-start` 不印、不拒絕。迴圈啟動與 `handoff-start --role` 兩個入口都改為忽略最上層的 `host`；目前兩處各自呼叫 `top_host_check`，既有測試（`test_rolestart_cases`、`test_hostorder_cases`）驗收的是拒絕，要改成驗收新行為。
 
-### D4：安裝程式轉述，設定需要修改時以非零結束
+### D4：安裝程式轉述，設定需要注意時以結束碼 2 結束
 
-安裝程式完成所有安裝（含 D1 的範例檔）後：
+安裝程式完成所有安裝（含 D1 的範例檔）後，依下表處理。判斷 runtime 是否支援 `--config`：已安裝的 `handoff_runtime/commands/doctor.py` 是否含有字串 `--config`，與安裝程式現有判斷 runtime 新舊的方式相同，不靠執行結果推測。
 
-1. 已安裝的 runtime 有 `handoff-doctor` 且支援 `--config` 時，在主 worktree 執行它，照錄 `fail` 與 `warn` 行。
-2. 有 `fail`：最後印出必須修改的檔案與對應的範例檔路徑，安裝程式以結束碼 2 結束。結束碼 1 保留給安裝本身失敗，兩者同時發生時為 1。
-3. 只有 `warn` 或沒有問題：結束碼 0。
-4. runtime 不存在或沒有 `--config`（舊版）：沿用現有的「請升級 runtime」提醒，不檢查設定檔，結束碼不受影響。
+| 情況 | 安裝程式的輸出 | 結束碼 |
+|---|---|---|
+| runtime 不存在或不支援 `--config` | 現有的「請升級 runtime」提醒，加一句「設定檔未檢查」；不執行檢查 | 不變 |
+| 檢查結束碼 0 | 照錄 `warn config` 行（沒有就不印） | 不變 |
+| 檢查非零且有 `fail config` 行 | 照錄 `fail` 與 `warn` 行，列出要修改的檔案與 `.agent-handoff/` 下對應的範例檔 | 2 |
+| 檢查非零但沒有 `fail config` 行（例如 Python 無法啟動） | 原樣印出檢查的輸出，說明設定檔未檢查、請自行執行 `handoff-doctor --config` | 2 |
 
-判斷 runtime 是否支援 `--config`：執行它；舊版會以用法錯誤結束且不印任何 `config` 行，視為不支援。
+結束碼 2 的意思是「已安裝，但 handoff 設定需要注意」。結束碼 1 保留給安裝本身失敗，兩者同時發生時為 1。
 
-移除安裝程式自己的三段比對（`workflows.yaml` 的 prompt 行數、`roles.yaml` 呼叫 `change-review`、review prompt 缺少必要內容）。保留提醒 `github-pr`／`github-issue` 舊名稱的那一段：那是文字內容的提醒，runtime 不判斷。
+`WK_AGENT_OPS_SKIP_HANDOFF_ROLE_SEED=1` 時（`tests/acceptance/drill-worktree` 建立驗收用 worktree 時設定，表示不要動主 worktree 的 `.agent-handoff/`），安裝程式不寫範例檔、也不執行檢查。否則空白的主 checkout 會因缺檔得到結束碼 2，`drill-worktree` 會把剛建好的 worktree 當成安裝失敗移除。
+
+移除安裝程式自己的三段比對（`workflows.yaml` 的 prompt 行數、`roles.yaml` 呼叫 `change-review`、review prompt 缺少必要內容）與它們的測試。保留提醒 `github-pr`／`github-issue` 舊名稱的那一段：那是文字內容的提醒，runtime 不判斷。
 
 ## Risks / Trade-offs
 
 - 安裝程式以結束碼 2 結束會讓串接它的腳本停下 → 這是使用者要的「卡住」；Skill 與範例檔在結束前已更新，改好設定後重跑即可。要分辨的腳本可以把 2 當成「已安裝」。
 - 「先提醒一版再拒絕」靠維護者記得在下一版處理 → 表中每一列註明加入的版本，審查移除設定的 change 時對照。
 - 舊 runtime 搭配新安裝程式時不檢查設定檔 → 既有的升級提醒已要求先升級 runtime。
-- `--config` 一次只回報每項驗證的第一個錯誤 → 多個格式錯誤要重跑幾次；常見情況是一次升級只有一兩項要改。
+- `--config` 每個檔案只回報第一個問題 → 同一個檔案有多個問題時要重跑幾次；常見情況是一次升級只有一兩項要改。
+- 檢查本身無法執行時也以結束碼 2 結束 → 原樣印出它的輸出，方便定位；這時 handoff 多半本來就不能用。
 - 最上層 `host` 改為忽略後，寫了它的 repo 會改用啟動 Session 的宿主，可能與原本寫的不同 → `warn` 訊息說明這一點與三種指定宿主的方式。
 
 ## Migration Plan
