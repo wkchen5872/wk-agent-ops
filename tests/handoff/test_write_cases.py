@@ -301,3 +301,21 @@ class AcceptCases(unittest.TestCase):
         record = self.write("--role", "finish", "--status", "done", "--head", "HEAD", "--note", "n",
                             "--report", "latest/../notes.md")
         self.assertEqual(read(self.repo / record.value("report")), "drafts\n")
+
+    def test_unopenable_path_refused(self):
+        """a path through a missing directory or a file, then .., cannot be opened and is refused
+        (codex-status-impl-r01/F-02)"""
+        (self.repo / "reports").mkdir(exist_ok=True)
+        (self.repo / "reports/evidence.md").write_text("e\n", encoding="utf-8")
+        with (self.repo / ".git/info/exclude").open("a", encoding="utf-8") as stream:
+            stream.write("/reports/\n")
+        for report in ("reports/renamed/../evidence.md", "reports/evidence.md/../evidence.md"):
+            with self.subTest(report):
+                before = sorted(p.name for p in self.directory.iterdir()) if self.directory.is_dir() else []
+                out = self.box.run_write(self.repo, ("--change", "add-export", "--role", "review", "--status",
+                                                     "failure", "--head", "HEAD", "--report", report, "--note", "n"),
+                                         stderr=subprocess.STDOUT)
+                self.assertNotEqual(out.returncode, 0, out.stdout)
+                self.assertIn("--report", out.stdout)
+                after = sorted(p.name for p in self.directory.iterdir()) if self.directory.is_dir() else []
+                self.assertEqual(after, before)

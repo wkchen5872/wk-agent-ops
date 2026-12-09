@@ -315,6 +315,27 @@ exec {git} "$@"
         self.assertTrue((path / ARCHIVE / wt.name / "02-review.yaml").is_file(), out.stdout)
         self.branch(path)
 
+    def test_cleanup_archives_linked_report_content(self):
+        """an earlier record whose report is a link in the loop directory to a file elsewhere in the worktree: the
+        archive keeps that file's content after the worktree is removed (codex-status-impl-r01/F-01)"""
+        path = self.project("linked-report", "c2l")
+        self.box.start_in(path, "add-export", stderr=subprocess.STDOUT)
+        wt = self.worktree(path)
+        self.box.commit_in(wt, "impl")
+        self.box.hw(wt, *IMPLEMENT)
+        (wt / ".agent-handoff/review-evidence.md").write_text("evidence\n")
+        (wt / HANDOFF / "reviews").mkdir(exist_ok=True)
+        (wt / HANDOFF / "reviews/current.md").symlink_to("../../review-evidence.md")
+        self.box.hw(wt, *REVIEW, "--report", ".agent-handoff/review-evidence.md")
+        rec = wt / HANDOFF / "02-review.yaml"
+        rec.write_text(read(rec).replace("report: .agent-handoff/review-evidence.md",
+                                         "report: .agent-handoff/add-export/reviews/current.md") + "verdict: pass\n")
+        out = self.clean(path, "--yes")
+        self.assertEqual(out.returncode, 0, out.stdout)
+        self.assertFalse(wt.is_dir(), out.stdout)
+        archived = path / ARCHIVE / wt.name / "worktree/.agent-handoff/add-export/reviews/current.md"
+        self.assertEqual(read(archived), "evidence\n", out.stdout)
+
     def test_cleanup_unknown_verdict_refused(self):
         """an earlier review record with an unknown verdict does not finish the loop"""
         path = self.project("review-flow-maybe", "c2m")

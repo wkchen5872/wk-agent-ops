@@ -260,13 +260,18 @@ def _archive(dirs: List[str], wis: List[str], arc: str) -> None:
             _copy_tree(x, to)
         except OSError:
             raise HandoffError("could not archive %s; nothing was removed" % x)
-        # A report inside the loop directory was copied with it. One elsewhere in the worktree goes under
-        # worktree/, which the loop directory never holds, so it cannot replace a loop file such as task.md
+        # A report that is a plain file inside the loop directory was copied with it. Any other report goes, as
+        # its content, under worktree/, which the loop directory never holds: it cannot replace a loop file such as
+        # task.md, and a link copied with the loop directory cannot leave the archive without the content
         # (codex-status-impl-r01/F-01).
-        loop_rel = os.path.relpath(x, wt) + "/"
+        loop_real = os.path.realpath(x) + "/"
         for f in sorted(glob.glob(glob.escape(x) + "/[0-9][0-9]-*.yaml")):
             r = os.path.normpath(kvfile.load(f).value("report") or ".")
-            if r == "." or (r + "/").startswith(loop_rel) or not os.path.isfile(wt + "/" + r):
+            src = wt + "/" + r
+            if r == "." or not os.path.isfile(src):
+                continue
+            real = os.path.realpath(src)
+            if real == os.path.join(os.path.realpath(wt), r) and real.startswith(loop_real):
                 continue
             dst = "%s/%s/%s" % (to, ARCHIVED_REPORTS, r)
             try:
