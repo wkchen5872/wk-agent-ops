@@ -33,7 +33,7 @@ engineer:
   model: opus
   effort: high
   name: "claude - impl - {change}"
-  instructions: "使用 openspec-apply-change Skill 實作。測試通過後以 git-commit-writer Skill 提交，傳入 subject：第一輪為 feat({change}): <摘要>，修正輪為 fix({change}): address <review-id>；不要 push。若必須改動 design.md 已核准的決策才能完成，不要自行修改設計，交件單改用 blocked 並在 note 說明需要使用者決定的事項。設計以常見路徑為準；罕見的競態與雙重失敗記為設計的 Risks，不以鎖或標記處理。"
+  instructions: "使用 openspec-apply-change Skill 實作。行為變更的任務先寫測試，每個任務的 Red 紀錄（命令、失敗的測試名稱、結束碼與輸出摘錄）存到 .agent-handoff/{change}/evidence/。測試通過後以 git-commit-writer Skill 提交，傳入 subject：第一輪為 feat({change}): <摘要>，修正輪為 fix({change}): address <review-id>；不要 push。若必須改動 design.md 已核准的決策才能完成，不要自行修改設計，交件單改用 blocked 並在 note 說明需要使用者決定的事項。設計以常見路徑為準；罕見的競態與雙重失敗記為設計的 Risks，不以鎖或標記處理。"
 
 reviewer:
   harness: codex

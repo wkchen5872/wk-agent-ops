@@ -56,7 +56,7 @@ workflow 的每個階段以 `role` 指定 `roles.yaml` 的一個區段；區段�
 
 在迴圈中，每一則交給角色的訊息都是階段的 `prompt`、角色的 `instructions`、runtime 的結尾，以一個空格相接；第一輪與之後各輪是同一段文字，只有佔位符的值不同。以 `--role` 單獨開啟時，是 `instructions` 接著 `--prompt`。角色不能設定 `prompt`：`handoff-start` 與 `handoff-doctor` 會拒絕，並指出文字應移到哪裡。
 
-prompt 與 instructions 照原文送出，runtime 不改寫其中的 Skill 呼叫，所以用文字寫出 Skill 名稱（例如「使用 change-impl-review Skill」），各種工具都看得懂。範例角色的 `instructions` 寫明各自使用的 Skill：`engineer` 用 `openspec-apply-change` 實作並以 `git-commit-writer` 提交（首輪 subject `feat({change}): <摘要>`，修正輪 `fix({change}): address <review-id>`，不 push），`reviewer` 用 `change-impl-review`，`closer` 用 `openspec-commit`，`design_review` 用 `change-design-review`；`task_engineer`、`task_reviewer` 依任務檔工作，不使用 OpenSpec Skill。
+prompt 與 instructions 照原文送出，runtime 不改寫其中的 Skill 呼叫，所以用文字寫出 Skill 名稱（例如「使用 change-impl-review Skill」），各種工具都看得懂。範例角色的 `instructions` 寫明各自使用的 Skill：`engineer` 用 `openspec-apply-change` 實作，行為變更的任務把 Red 紀錄存到 `.agent-handoff/{change}/evidence/`（不進 Git，清理迴圈時一併歸檔；既有的 `roles.yaml` 要自己補上這一句，否則實作審查可能因缺紀錄而 `blocked`），並以 `git-commit-writer` 提交（首輪 subject `feat({change}): <摘要>`，修正輪 `fix({change}): address <review-id>`，不 push），`reviewer` 用 `change-impl-review`，`closer` 用 `openspec-commit`，`design_review` 用 `change-design-review`；`task_engineer`、`task_reviewer` 依任務檔工作，不使用 OpenSpec Skill。
 
 ### 單獨開啟一個角色：`handoff-start --role`
 
