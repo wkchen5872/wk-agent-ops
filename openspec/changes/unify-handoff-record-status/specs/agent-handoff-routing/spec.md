@@ -20,7 +20,7 @@ A record whose outcome is a stop for the user — a `blocked` status, the round 
 ## ADDED Requirements
 
 ### Requirement: Records are routed by role and status
-The hook SHALL route an `implement`/`done` record to the reviewer, a `review`/`failure` record within the round limit to the implementer, a `review`/`done` record according to the review stage's `next` recorded in the loop, and every `finish` record to no role. A `blocked` record SHALL be handed to no role; the user is notified. In a design loop (`phase: design`), a `review`/`done` record SHALL be sent to the user only.
+The hook SHALL route an `implement`/`done` record to the reviewer, a `review`/`failure` record within the round limit to the implementer, a `review`/`done` record according to the review stage's `next` recorded in the loop, and every `finish` record to no role. A `blocked` record SHALL be handed to no role; the user is notified. In a design loop (`phase: design`), a `review`/`done` record SHALL be handed to no role: the user is notified, and the starter is told only as the workflow's `end` says.
 
 #### Scenario: Implementation is handed to review
 - **WHEN** the newest record is `role: implement`, `status: done`
@@ -48,7 +48,15 @@ The hook SHALL route an `implement`/`done` record to the reviewer, a `review`/`f
 
 #### Scenario: Design pass goes to the user
 - **WHEN** the newest record of a design loop is `role: review`, `status: done`
-- **THEN** the user is notified and no session is started or messaged
+- **THEN** the user is notified and no role is opened or asked to continue
+
+#### Scenario: Design pass with the built-in workflow
+- **WHEN** a design review of a loop started with `--workflow design-review-flow` records `status: done`
+- **THEN** the user receives the pass notice and the author session, as the loop's starter, receives one report
+
+#### Scenario: Design pass that tells only the user
+- **WHEN** a design loop whose workflow sets no `end` records a passing review
+- **THEN** only the user is notified
 
 ### Requirement: The previous report is the newest one a review recorded
 When a message or prompt names the previous round's report, it SHALL name the report of the newest `review` record that has a `report`. A `review` record without a `report` SHALL be skipped, and when no `review` record has one the message SHALL name no previous report.

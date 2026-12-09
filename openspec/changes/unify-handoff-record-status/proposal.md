@@ -16,7 +16,9 @@
 - `status: failure` 只有 workflow 設了 `failure` 去向的階段可以交；目前只有 `review`。其他階段交 `failure` 時拒絕。
 - **BREAKING** `note` 改為每張交件單必填：一句話說明這一輪做了什麼或為何停下。
 - `report` 任何階段都可以附；`status: failure` 時必填。審查通過的交件單不再強制附報告。
-- 升級前寫下的交件單（帶 `verdict`）照固定對應讀取，進行中的迴圈可以走完：`pass` 讀成 `done`，`changes-required` 讀成 `failure`，`status` 或 `verdict` 任一為 `blocked` 讀成 `blocked`。
+- `report` 必須是 worktree 內的檔案：以 `..` 離開 worktree 的路徑與指向 worktree 外的符號連結都拒絕。
+- `handoff-cleanup` 歸檔每一張交件單附的報告，不只審查的。
+- 升級前寫下的交件單（帶 `verdict`）照固定對應讀取，進行中的迴圈可以走完：`pass` 讀成 `done`，`changes-required` 讀成 `failure`，`status` 或 `verdict` 任一為 `blocked` 讀成 `blocked`。其他 `verdict` 值視為無法判讀，照現在的做法停下。
 - 路由、`handoff-finish`、`handoff-cleanup`、`handoff-set` 改讀 `status`；去向與現在相同。
 - 內建任務文字、後續輪次的訊息、`agent-handoff` Skill、審查 Skill 的交件說明與 `openspec-commit` 的收尾說明，改寫成新的參數並要求 `--note`。
 - 專案 installer 偵測到已安裝的 runtime 仍接受 `--verdict` 時警告，並列出升級指令。

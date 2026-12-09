@@ -26,7 +26,7 @@ A record SHALL contain `change`, `round`, `role`, `status` (`done`, `failure`, o
 - **THEN** the record contains that `report` path
 
 ### Requirement: The writer checks a record before writing it
-The `handoff-write` command SHALL reject a record with a missing required field, an empty `note`, an unknown role or status, a `--verdict` argument, `status: failure` from a role other than `review`, `status: failure` without a `report`, a `head` that is not a commit in the current repository, or a `report` path that does not exist in the worktree. A rejected record MUST NOT leave a partial file.
+The `handoff-write` command SHALL reject a record with a missing required field, an empty `note`, an unknown role or status, a `--verdict` argument, `status: failure` from a role other than `review`, `status: failure` without a `report`, a `head` that is not a commit in the current repository, or a `report` that is not an existing file whose resolved path lies inside the worktree. A rejected record MUST NOT leave a partial file.
 
 #### Scenario: Unknown status is rejected
 - **WHEN** `handoff-write` is called with `--role review --status approve`
@@ -34,7 +34,7 @@ The `handoff-write` command SHALL reject a record with a missing required field,
 
 #### Scenario: Verdict argument is rejected
 - **WHEN** `handoff-write` is called with `--role review --status done --verdict pass`
-- **THEN** it exits non-zero, says that `--verdict` was removed and which `--status` replaces each verdict, and writes nothing
+- **THEN** it exits non-zero and writes nothing; the message says that `--verdict` was removed, that a round recorded as blocked keeps `--status blocked` whatever its verdict was, and that otherwise `pass` becomes `--status done` and `changes-required` becomes `--status failure`
 
 #### Scenario: Failure from a role with no failure route
 - **WHEN** `handoff-write` is called with `--role implement --status failure`
@@ -51,6 +51,14 @@ The `handoff-write` command SHALL reject a record with a missing required field,
 #### Scenario: Head must exist
 - **WHEN** `--head` names a commit that does not exist in the repository
 - **THEN** it exits non-zero and writes nothing
+
+#### Scenario: Report path leaves the worktree
+- **WHEN** `--report` is `../notes/r.md`, or names a symbolic link inside the worktree whose target is a file outside it
+- **THEN** it exits non-zero, says that the report must be inside this worktree, and writes nothing
+
+#### Scenario: Report inside the worktree
+- **WHEN** `--report` is the absolute path of an existing file inside the worktree
+- **THEN** the record is written with that file's path relative to the worktree root
 
 #### Scenario: Passing review without a report
 - **WHEN** `handoff-write` is called with `--role review --status done`, a note, and no `--report`
@@ -88,7 +96,7 @@ The handoff runtime SHALL provide `handoff-write`, installed by the runtime inst
 - **THEN** `01-implement.yaml` is written at `HEAD` with a note and the round is routed
 
 ### Requirement: Records written with a verdict are read by a fixed mapping
-A record that contains `verdict`, written before that field was removed, SHALL be read as one status so that a loop in progress during the upgrade can run to its end: `blocked` when its `status` or its `verdict` is `blocked`, otherwise `failure` when its `verdict` is `changes-required`, otherwise `done`. Routing, `handoff-finish`, `handoff-cleanup`, and `handoff-set` SHALL all read it this way. Such a record SHALL NOT be rewritten.
+A record that contains `verdict`, written before that field was removed, SHALL be read as one status: `blocked` when its `status` or `verdict` is `blocked`, otherwise `failure` for `changes-required`, otherwise `done` for `pass`. Any other verdict SHALL make the record unreadable. Routing, `handoff-finish`, `handoff-cleanup`, and `handoff-set` SHALL all read it this way, and the record SHALL NOT be rewritten.
 
 #### Scenario: Earlier changes-required review
 - **WHEN** the newest record of a loop holds `role: review`, `status: done`, `verdict: changes-required` and the round limit is not reached
@@ -101,6 +109,14 @@ A record that contains `verdict`, written before that field was removed, SHALL b
 #### Scenario: Earlier blocked verdict
 - **WHEN** a record holds `role: review`, `status: done`, `verdict: blocked`
 - **THEN** it is read as `blocked`: the user is notified and no role is messaged
+
+#### Scenario: Earlier blocked status with a passing verdict
+- **WHEN** a record holds `role: review`, `status: blocked`, `verdict: pass`
+- **THEN** it is read as `blocked`, and `handoff-finish` does not accept it as a passing review
+
+#### Scenario: Earlier record with an unknown verdict
+- **WHEN** the newest record of a loop whose review leads to finish holds `role: review`, `status: done`, `verdict: maybe`
+- **THEN** routing stops for the user and asks for a new record, no finish session is opened, and neither `handoff-finish` nor `handoff-cleanup` treats the loop as passed
 
 ### Requirement: The project installer flags a runtime that still takes a verdict
 When the project installer runs while the installed handoff runtime's writer still accepts `--verdict`, it SHALL print a warning that the runtime predates the single-status record and that names the runtime installer command, and SHALL still complete. With no runtime installed, or with a runtime whose writer rejects `--verdict`, it SHALL print no such warning.

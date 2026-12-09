@@ -44,9 +44,10 @@
 |---|---|
 | `status: blocked`，或 `verdict: blocked` | `blocked` |
 | `verdict: changes-required` | `failure` |
-| 其他（`verdict: pass`） | `done` |
+| `verdict: pass` | `done` |
+| 其他 `verdict` 值 | 無法判讀 |
 
-這與現在 `decide()` 的判斷順序相同，所以舊迴圈的去向不變。舊檔不改寫。這個對應永久保留，因為歸檔的交件單也是舊格式；它只有幾行，不值得為了移除而訂日期。
+這與現在 `decide()` 的判斷順序相同，所以舊迴圈的去向不變：無法判讀的交件單照現在的做法停下，請角色寫新的交件單，`handoff-finish` 與 `handoff-cleanup` 也不把它當成通過。舊檔不改寫。這個對應永久保留，因為歸檔的交件單也是舊格式；它只有幾行，不值得為了移除而訂日期。
 
 ### D3 writer 的檢查
 
@@ -55,8 +56,8 @@
 - `--status` 接受 `done`、`failure`、`blocked`。
 - `--status failure` 只接受 `--role review`，其他角色拒絕。
 - `--note` 必填，去掉空白後不能是空的。
-- `--report` 任何角色都可以給；給了就必須是 worktree 內存在的檔案（沿用現有檢查）；`--status failure` 時必填。
-- 收到 `--verdict` 時拒絕，訊息列出對應：`pass` 改 `--status done`、`changes-required` 改 `--status failure`、`blocked` 改 `--status blocked`。
+- `--report` 任何角色都可以給；`--status failure` 時必填。給了就必須是存在的檔案，而且解析後的實際位置在這個 worktree 內：以 `..` 離開 worktree 的路徑，或指向 worktree 外的符號連結，都拒絕。現有檢查只比對絕對路徑的字首與檔案是否存在，這次補上解析後的比對，因為可附報告的角色變多，報告又會被歸檔。交件單存的仍是相對於 worktree 根目錄的路徑。
+- 收到 `--verdict` 時拒絕。訊息先說明這一輪若是 blocked，不論原本的 verdict 是什麼都用 `--status blocked`；否則 `pass` 改 `--status done`、`changes-required` 改 `--status failure`。舊 writer 接受 `status: blocked` 搭配 `pass` 或 `changes-required`，只照 verdict 改寫會讓該停的迴圈繼續走。
 
 交件單的欄位順序是 `change`、`round`、`role`、`status`、`head`、有給才寫的 `report`、`note`、`at`。
 
@@ -74,11 +75,19 @@
 
 `commands/route.py` 填通知事件的 `verdict` 的方式不變（依走了哪一步），所以通知內容與 `routing.log` 的動作名稱都和現在相同。
 
+「不交給任何角色」與「告知 starter」是兩件事，這次都不變：設計迴圈審查通過時不開啟也不通知任何角色，使用者收到通過通知；workflow 設 `end: starter` 時（內建的 `design-review-flow`），作者另外收到一則報告，沒設時只通知使用者。
+
 ### D5 沒有報告的審查交件單不算「上一輪報告」
 
 `report` 不再是審查交件單的必填欄位，所以找上一輪報告時跳過沒有 `report` 的審查交件單，取最新一張有報告的。現在的程式假設每張都有，遇到空值會組出一個不存在的路徑並告訴審查者「無法取得」。
 
+只看 `review` 交件單的報告；`implement` 或 `finish` 附的報告不算上一輪審查報告。
+
 內建的審查任務仍要求審查者存報告並附上，所以常見路徑下每張審查交件單都有報告。收尾任務讀「最新一份通過的審查報告」的行為不變。
+
+### D9 清理時歸檔每一張交件單附的報告
+
+`handoff-cleanup` 歸檔時先複製整個迴圈目錄，再補上放在迴圈目錄以外的報告。現在只看 `review` 交件單；改成看每一張交件單的 `report`，因為 `implement` 與 `finish` 也可以附了。既有規格已經要求歸檔「交件單引用的報告」，所以不需要改規格，只要讓程式做到。
 
 ### D6 文字與 Skill 一起改成新參數
 
@@ -100,12 +109,17 @@
 
 - **`decide()` 與 `Record`**（`tests/handoff/test_route.py`、`test_model.py`）：單元測試。新格式的三種 `status` 各一條去向；舊格式三列對應各一條。
 - **writer**（`tests/handoff/test_write_cases.py`）：黑箱執行 `handoff-write`，檢查結束碼與是否寫檔。拒絕的情境只斷言結束碼、沒有寫檔，以及訊息指出的參數名稱（`--status`、`--note`、`--report`），不比對整句文字。
-- **指令**（`test_finish_cases.py`、`test_cleanup_cases.py`、`test_set_cases.py`、`test_design_cases.py`、`test_task_cases.py`、`test_route_cases.py`）：共用的寫交件單輔助函式（`handoffcases.py`、`loopfixture.py`）改用新參數後，既有情境就是「去向不變」的回歸測試。另加用舊格式檔案直接放進迴圈目錄的情境，驗證 D2。
+- **指令**（`test_finish_cases.py`、`test_cleanup_cases.py`、`test_set_cases.py`、`test_design_cases.py`、`test_task_cases.py`、`test_route_cases.py`）：共用的寫交件單輔助函式（`handoffcases.py`、`loopfixture.py`）改用新參數後，既有情境就是「去向不變」的回歸測試。另加用舊格式檔案直接放進迴圈目錄的情境，驗證 D2。清理另加一例：`finish` 交件單附一份在迴圈目錄以外、worktree 以內的報告，清理後歸檔裡有內容相同的檔案（D9）。
 - **installer**（`tests/installer/`）：以假的家目錄放一份含 `verdict` 參數的 runtime，驗證警告與結束碼；放新 runtime 與沒有 runtime 時沒有警告。
 - **Skill 與文件的文字**不寫斷言測試；以 `installed_sync` 確認範本與安裝結果一致，並以實際迴圈驗收。
 - **實際迴圈驗收**（無法自動化的部分）：角色是否照新文字寫出正確的交件單，要用真的 Agent 跑一輪才知道。步驟與預期結果寫在 `tasks.md`，結果記在 Work Item 或 PR。
 
-實作順序讓每個 task 結束時測試都通過：先讓讀取端同時懂新舊格式（D1、D2、D4），再換 writer 與測試輔助函式（D3），最後改文字、Skill 與 installer。
+實作順序讓每個 task 結束時測試都通過。會一起壞的改動放在同一個 task：
+
+- 移除 `Record.verdict` 與所有讀它的程式（`decide()`、`commands/route.py`、`finish.py`、`cleanup.py`、`role.py`）是一個 task。Red 用直接放進迴圈目錄的新格式交件單取得：現在的讀取端找不到 `verdict`，會把通過的審查判成無法判讀。舊格式的案例現在就會通過，只當相容性回歸，不算 Red。
+- writer 改規則、`commands/design.py` 自動寫的交件單補 note、測試輔助函式改新參數是一個 task，否則 note 必填後設計迴圈啟動會失敗。
+
+文件、Skill 範本與安裝同步是非行為變更，不走 Red：以 `installed_sync`、文件範例實際執行與實際迴圈驗收來確認。
 
 ## Risks / Trade-offs
 
