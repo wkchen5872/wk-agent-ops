@@ -15,8 +15,15 @@
 - **WHEN** `roles.yaml` sets `max_rounds` and a stage of `workflows.yaml` has no `prompt`
 - **THEN** it prints two `fail config` lines, one for each file, and exits 1
 
-### Requirement: The configuration check covers the roles that workflows name
-`handoff-doctor --config` SHALL treat as a problem of `roles.yaml`, in any role, a setting that moved or was removed (`max_rounds`, `trigger`, `prompt`, and `worktree` outside `design_review`). Once `workflows.yaml` is valid, it SHALL also report, for each workflow, what starting that workflow would refuse from the two files alone: a role a stage names that is undefined, lacks a required field, or sets a refused value, and two Pi roles sharing one worktree. It SHALL NOT report missing fields of a role no workflow names.
+### Requirement: The configuration check refuses moved and removed settings in any role
+`handoff-doctor --config` SHALL treat as a problem of `roles.yaml` a setting that moved or was removed, in any role whether or not a workflow names it: `max_rounds`, a role's `trigger` or `prompt`, and `worktree` outside `design_review`.
+
+#### Scenario: Removed setting in a role no workflow names
+- **WHEN** a role that no workflow stage names sets `prompt`
+- **THEN** it prints a `fail config` line naming that role and `prompt`, and exits 1
+
+### Requirement: The configuration check covers what starting each workflow would refuse
+Once `workflows.yaml` is valid, `handoff-doctor --config` SHALL report as a problem of `roles.yaml`, for each workflow, what starting it would refuse from the two files alone: a role a stage names that is undefined, lacks a required field, or sets a refused value, and two Pi roles sharing one worktree. It SHALL NOT report missing fields of a role no workflow names.
 
 #### Scenario: Role a workflow names lacks a field
 - **WHEN** `engineer` has no `model` and a workflow stage names `engineer`
@@ -25,10 +32,6 @@
 #### Scenario: Role no workflow names
 - **WHEN** a role that no workflow stage names has no `model`
 - **THEN** it prints `ok config` and exits zero
-
-#### Scenario: Removed setting in a role no workflow names
-- **WHEN** a role that no workflow stage names sets `prompt`
-- **THEN** it prints a `fail config` line naming that role and `prompt`, and exits 1
 
 #### Scenario: Two Pi stages in one worktree
 - **WHEN** two stages of a workflow name Pi roles and neither sets `worktree: new`
