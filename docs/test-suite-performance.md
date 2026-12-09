@@ -193,7 +193,7 @@ handoff 測試增加到 1001 個測試方法、236 個執行單位，是全體�
 - **平行執行**：`python3 -I -B tests/handoff/test_all.py`（預設並發數，8 核機器為 8），只量牆鐘秒數。
 - **git 啟動次數**：在 PATH 最前面放一個 `git` 包裝程式，每次執行先在記錄檔附加一行再 `exec` 真正的 git，然後平行執行全部測試並數行數。自行組 PATH 的少數測試不經過包裝程式，前後量法相同，可以比較。這一輪不計時。
 - **比較**：前後兩組在同一段時間連續量測，並記錄開始與結束時的 1 分鐘負載（`os.getloadavg()[0]`）。機器上常有其他測試同時執行，負載會讓牆鐘秒數差到一倍以上，所以以子程序 CPU 秒數為主要指標。基線一律從 `bf03ea7` 匯出（`git archive`）的副本執行，與修改後的工作區交替量測。
-- **測試方法清單**：每個測試檔的方法名稱集合存在 `openspec/changes/speed-up-handoff-tests/baseline.txt`。每一項完成後以 `unittest` 探索 `tests/handoff/` 產生同格式的清單比對；類別名稱可以改變，方法名稱集合必須相同。
+- **測試方法清單**：每個測試檔的方法名稱集合存在 `openspec/changes/archive/2026-12-09-speed-up-handoff-tests/baseline.txt`。每一項完成後以 `unittest` 探索 `tests/handoff/` 產生同格式的清單比對；類別名稱可以改變，方法名稱集合必須相同。
 - 量測時不要讓任何程式在 `scripts/` 或 `tests/` 下產生 `__pycache__`：`test_hookinstall_cases` 會比對 runtime 目錄與安裝結果，多出的快取會讓它失敗。基線的第一次依序執行就因量測腳本未加 `-B` 而失敗一個單位，刪除快取後單獨重跑通過。
 
 ### 基線（`bf03ea7`）
@@ -317,7 +317,7 @@ start 的 693 次含 3 次在名稱有空格的目錄中的查詢。其餘重複
 
 ### S-4：刪除重複或只測罕見情況的測試（design D4）
 
-候選清單與理由在 `openspec/changes/speed-up-handoff-tests/test-review.md`。2026-12-09 使用者回覆「刪除候選照你的建議處理」：B2 保留，其餘各組刪除，共 67 個測試，依基線換算約 70 秒（依序執行）。
+候選清單與理由在 `openspec/changes/archive/2026-12-09-speed-up-handoff-tests/test-review.md`。2026-12-09 使用者回覆「刪除候選照你的建議處理」：B2 保留，其餘各組刪除，共 67 個測試，依基線換算約 70 秒（依序執行）。
 
 | 組別 | 刪除的測試 | 理由 |
 | --- | --- | --- |
@@ -352,4 +352,4 @@ start 的 693 次含 3 次在名稱有空格的目錄中的查詢。其餘重複
 [^handoff-lib]: 當時由 Bash 測試的共用工具建立 wrapper。現行 Python 對應實作在 [`handoffcases.py`](../tests/handoff/handoffcases.py)。
 [^retired-cleanup]: [simplify-retired-cleanup 設計](../openspec/changes/archive/2026-12-03-simplify-retired-cleanup/design.md)
 [^skill-tests]: [專案慣例 §7 Skill Design and Tests](conventions.md#7-skill-design-and-tests)
-[^speed-up]: [speed-up-handoff-tests proposal](../openspec/changes/speed-up-handoff-tests/proposal.md)、[design](../openspec/changes/speed-up-handoff-tests/design.md)
+[^speed-up]: [speed-up-handoff-tests proposal](../openspec/changes/archive/2026-12-09-speed-up-handoff-tests/proposal.md)、[design](../openspec/changes/archive/2026-12-09-speed-up-handoff-tests/design.md)
