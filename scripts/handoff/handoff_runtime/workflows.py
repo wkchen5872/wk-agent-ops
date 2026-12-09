@@ -329,10 +329,11 @@ def task_error(wf: Workflow) -> Optional[str]:
 
 
 def scratch_sec(wf: Workflow, stage: str) -> str:
-    """The section stage_roles writes a stage's role under: the stage's name; in a design loop the role's name, which
-    its checks report, unless another stage names the same role (each stage keeps its own prompt and override)."""
+    """The section stage_roles writes a stage's role under, unique per stage: the stage's name; in a design loop the
+    role's name, which its checks report, when no other stage names that role and no stage is called like it (each
+    stage keeps its own prompt and override)."""
     role = wf.stages[stage].role
-    if wf.design and [wf.stages[s].role for s in opened_stages(wf)].count(role) == 1:
+    if wf.design and [wf.stages[s].role for s in opened_stages(wf)].count(role) == 1 and role not in wf.stages:
         return role
     return stage
 

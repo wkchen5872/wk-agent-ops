@@ -207,6 +207,8 @@ class BranchMoveFailures(unittest.TestCase):
     def test_holder_lookup_fails(self):
         """git failing once to list the worktrees that hold the branch: the hand-over stops with one notice, the
         branch stays in the start worktree, and log is neither opened nor messaged (codex-stages-impl-r01/F-03)"""
+        # The log worktree is clean at the record's commit, so only the holder check can stop the hand-over.
+        self.box.git(self.log, "checkout", "-q", "--detach", self.y)
         marker = self.box.tmp / "list-fail"
         marker.touch()
         before = self.box.git(self.log, "rev-parse", "HEAD")

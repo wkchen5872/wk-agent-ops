@@ -83,19 +83,23 @@ def loop_set(d: str, key: str, value: str) -> bool:
 
 
 def find_loop_dir(change: str, d: Optional[str] = None) -> Optional[str]:
-    """The start worktree's change directory of <change>'s loop, found from any worktree of the repository."""
+    """The start worktree's change directory of <change>'s loop, found from any worktree of the repository. When the
+    start worktree is gone (a cleanup that removed it and then stopped), the first copy found stands in for it, so the
+    same cleanup can be run again."""
     out = proc.run(["git", "-C", d or os.getcwd(), "worktree", "list", "--porcelain"]).stdout
+    first = None
     for line in out.split("\n"):
         if not line.startswith("worktree "):
             continue
         if not os.path.isfile(loop_yaml(change_dir(line[9:], change))):
             continue
+        first = first or change_dir(line[9:], change)
         kv = load_loop(change_dir(line[9:], change))
         start = kv.value("start")
         impl = kv.value(session_sec(start) + ".worktree") if start else kv.value("implementer.worktree")
         if impl and os.path.isfile(loop_yaml(change_dir(impl, change))):
             return change_dir(impl, change)
-    return None
+    return first
 
 
 def find_any_loop(change: str, d: Optional[str] = None) -> Optional[str]:

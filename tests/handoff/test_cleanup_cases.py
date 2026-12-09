@@ -63,11 +63,45 @@ class LegacyLoopCleanup(unittest.TestCase):
         self.start = Path(f"{self.main}-add-export")
         self.box.git(self.main, "worktree", "add", "-q", str(self.start), "feature/add-export")
 
-    def old_loop(self, mode):
+    def refuse_second(self, review):
+        """Clean up with git refusing, once, to remove the second worktree; then rerun the same command."""
+        Path(f"{review}.refuse").touch()
+        env = {"PATH": f"{self.box.gitshim}:{self.box.fake_path}", "FAKE_GIT_REFUSE_REMOVE": str(review)}
+        first = self.box.hclean(self.main, "add-export", "--abandon", "--yes", env=env, stderr=subprocess.STDOUT)
+        self.assertNotEqual(first.returncode, 0, first.stdout)
+        self.assertFalse(self.start.exists(), first.stdout)
+        self.assertTrue(review.is_dir(), first.stdout)
+        again = self.box.hclean(self.main, "add-export", "--abandon", "--yes", env=env, stderr=subprocess.STDOUT)
+        self.assertEqual(again.returncode, 0, again.stdout)
+        self.assertFalse(review.exists(), again.stdout)
+        archive = self.main / ARCHIVE
+        self.assertTrue((archive / self.start.name / "01-implement.yaml").is_file(), again.stdout)
+        self.assertTrue((archive / review.name / "02-review.yaml").is_file(), again.stdout)
+        self.branch_kept()
+        started = self.box.start_in(self.main, "add-export", stderr=subprocess.STDOUT)
+        self.assertEqual(started.returncode, 0, started.stdout)
+
+    def branch_kept(self):
+        self.box.git(self.main, "show-ref", "--verify", "--quiet", "refs/heads/feature/add-export")
+
+    def test_rerun_after_second_removal_refused(self):
+        """only the second worktree's removal refused: rerunning the command finishes the old loop's cleanup
+        (codex-stages-impl-r02 F-01)"""
+        self.refuse_second(self.old_loop("new"))
+
+    def test_rerun_after_second_removal_refused_new_format(self):
+        """the same for a loop of the current format whose log stage has its own worktree"""
+        review = self.old_loop("new", new_format=True)
+        self.refuse_second(review)
+
+    def old_loop(self, mode, new_format=False):
         review = Path(f"{self.start}-review") if mode == "new" else self.start
         if mode == "new":
             self.box.git(self.main, "worktree", "add", "-q", "--detach", str(review), "feature/add-export")
         text = OLD_LOOP.format(start=self.start, review=review if mode == "new" else "", mode=mode)
+        if new_format:
+            from handoff_runtime import worktree as wt_mod
+            text = wt_mod.legacy_text(text)
         for wt in {self.start, review}:
             (wt / HANDOFF).mkdir(parents=True, exist_ok=True)
             (wt / HANDOFF / "loop.yaml").write_text(text, encoding="utf-8")

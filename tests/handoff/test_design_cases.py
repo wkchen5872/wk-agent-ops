@@ -499,6 +499,55 @@ class DesignStartCases(DesignBase):
 class DesignRoundsCases(DesignBase):
     """Round limits, cleanup, other commands on a design loop, doctor and repair messages."""
 
+    def test_stage_name_is_another_stages_role(self):
+        """a stage named like another stage's role keeps its own prompt and override: draft -> review -> verify ->
+        publish, review and verify on design_review, publish on a role named verify (codex-stages-impl-r02 F-02)"""
+        directory = self.box.tmp / "design-name-clash"
+        self.box.design_project(directory, 'verify:\n  host: herdr-app\n  harness: codex\n  model: gpt-6.2-sol\n'
+                                           '  effort: high\n  name: "codex - verify - {change}"\n')
+        wf = directory / ".agent-handoff/workflows.yaml"
+        wf.write_text(read(wf) + """
+four:
+  start: draft
+  draft:
+    role: starter
+    next: review
+    max_round: 3
+    prompt: "Fix {change}"
+  review:
+    role: design_review
+    next: verify
+    prompt: "Review {change}"
+  verify:
+    role: design_review
+    next: publish
+    prompt: "Verify {change}"
+  publish:
+    role: verify
+    next: end
+    prompt: "Publish {change}"
+""", encoding="utf-8")
+        self.box.fresh_state("d-clash")
+        self.box.author_term(AUTHOR, "claude", directory)
+        out = self.box.run_entry("start", directory, (CHANGE, "--workflow", "four", "--set", "publish=claude:opus:high"),
+                                 {"HANDOFF_NOTIFY": "/dev/null", "HANDOFF_CREATE_WAIT": "2", "HC_TERMINAL_ID": AUTHOR,
+                                  "CHIRP_SESSION_ID": ""}, stderr=subprocess.STDOUT)
+        self.assertEqual(out.returncode, 0, out.stdout)
+        kv = kvfile.load(str(directory / HANDOFF / "loop.yaml"))
+        prompts = {s: kv.value("template_%s.prompt" % s).split(" ")[0] for s in ("review", "verify", "publish")}
+        self.assertEqual(prompts, {"review": "Review", "verify": "Verify", "publish": "Publish"})
+        self.assertEqual([kv.value("template_%s.harness" % s) for s in ("review", "verify", "publish")],
+                         ["codex", "codex", "claude"])
+        self.box.wrpt(directory)
+        env = {"HANDOFF_NOTIFY": "/dev/null", "HANDOFF_CREATE_WAIT": "2"}
+        for stage in ("review", "verify"):
+            self.box.hw(directory, "--role", stage, "--status", "done", "--head", "HEAD", "--report", "r.md").check_returncode()
+            self.box.run_entry("route", directory, ("--foreground",), env)
+        opens = "\n".join(x for x in (self.box.happ_do("space.new"), self.box.happ_do("tab.new")) if x)
+        tasks = [t.split(" ")[0] for t in self.box.happ_opt(opens, "task").splitlines() if t[:1].isupper()]
+        self.assertEqual(tasks, ["Review", "Verify", "Publish"], opens)
+        self.assertTrue(self.box.happ_opt(opens, "argv").splitlines()[-1].startswith('["claude"'), opens)
+
     def test_two_stages_share_a_role(self):
         """two design stages that name the same role keep their own prompt and override in loop.yaml and in the
         messages they are given (codex-stages-impl-r01/F-02)"""
