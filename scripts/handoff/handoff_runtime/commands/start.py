@@ -188,12 +188,6 @@ def stage_lines(wf: workflows.Workflow) -> str:
     return out + ("workflow_end: %s\n" % wf.end if wf.end else "")
 
 
-def host_line(forced: str) -> str:
-    """The loop's host, when --host or the workflow decided it (handoff-host-from-session D4): handoff-set gives it to a
-    replaced role."""
-    return "host: %s\n" % forced if forced else ""
-
-
 def starter_lines() -> str:
     """The starter sections: the host session running this command, when its host reports a supported agent in it
     (add-handoff-blocked-routing D1). A plain shell, or no host session, is no starter."""
@@ -224,7 +218,7 @@ def _task_checkout(name: str, main: str) -> str:
 
 
 def _start(change: str, mode: str, main: str, scratch: str, tfile: str, wf: workflows.Workflow, reviewer: str,
-           task: Optional[str] = None, forced: str = "") -> int:
+           task: Optional[str] = None) -> int:
     """Start a loop for a change, or with task (its text) a task loop in the current checkout (add-handoff-task-loop)."""
     d = worktree.find_any_loop(change, main)
     if task is not None:
@@ -280,7 +274,7 @@ def _start(change: str, mode: str, main: str, scratch: str, tfile: str, wf: work
         os.makedirs(d, exist_ok=True)
         kind = "phase: task\nbase: %s\n" % git.head(wt) if task is not None else ""
         with open(loop, "w", encoding="utf-8") as f:
-            f.write("change: %s\n%sworkflow: %s\n" % (change, kind, wf.name) + host_line(forced) + stage_lines(wf)
+            f.write("change: %s\n%sworkflow: %s\n" % (change, kind, wf.name) + stage_lines(wf)
                     + starter_lines()
                     + "implementer:\n  session:\n  worktree: %s\n" % wt
                     + "reviewer:\n  session: %s\n  worktree:\n" % reviewer
@@ -484,9 +478,8 @@ def main(args: List[str]) -> int:
                 apply_override(scratch, "implement", impl_ov)
             if review_ov:
                 apply_override(scratch, review_sec, review_ov)
-        forced = workflows.forced_host(host, wf)
         if wf.design:
-            return design.start_design(change, main_wt, scratch, tfile, reviewer, has_roles, wf, forced)
-        return _start(change, mode, main_wt, scratch, tfile, wf, reviewer, prompt if name is not None else None, forced)
+            return design.start_design(change, main_wt, scratch, tfile, reviewer, has_roles, wf)
+        return _start(change, mode, main_wt, scratch, tfile, wf, reviewer, prompt if name is not None else None)
     finally:
         os.remove(scratch)

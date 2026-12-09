@@ -22,7 +22,7 @@ This change edits the handoff loop's own runtime. Do not run `scripts/handoff/in
 
 ## 3. Later commands
 
-- [ ] 3.1 `handoff-set` gives a replaced role the host its stage already has in `loop.yaml`, and never the session's. `loop.yaml` records no host for the loop as a whole.
+- [x] 3.1 `handoff-set` gives a replaced role the host its stage already has in `loop.yaml`, and never the session's. `loop.yaml` records no host for the loop as a whole.
   - 測試要求: Red first. Cases: a replacement run under another host's environment variables, in a loop started with and without `--host`.
 - [x] 3.2 `handoff-doctor` checks the hosts a start would use, accepts `--host`, refuses it with a change ID, and prints `fail host` when no host can be decided. The Antigravity check uses the decided host.
   - 測試要求: Red first. Cases: doctor under Herdr app variables; `--host xirp`; a plain terminal; a change ID with recorded hosts; an `agy` role started under Xirp.

@@ -85,18 +85,17 @@ def _checks(change: str, wt: str, roles: KV, has_roles: bool, rsec: str) -> None
         raise HandoffError("%s.worktree must be shared: the design reviewer works in the author's checkout" % rsec)
 
 
-def _write_loop(change: str, wt: str, roles: KV, a: Author, reviewer: str, reviewer_native: str, wf: Workflow,
-                forced: str = "") -> str:
+def _write_loop(change: str, wt: str, roles: KV, a: Author, reviewer: str, reviewer_native: str, wf: Workflow) -> str:
     """loop.yaml: phase design with the workflow's stages, and the author as the implementer and the starter
     (move-design-review-to-workflow D3, D6); its path."""
-    from .start import _copy_template, host_line, stage_lines  # start imports this module
+    from .start import _copy_template, stage_lines  # start imports this module
     rsec = wf.stages["review"].role
     d = worktree.change_dir(wt, change)
     loop = worktree.loop_yaml(d)
     os.makedirs(d, exist_ok=True)
     host = RoleTemplate.from_kv(roles, rsec).host
     with open(loop, "w", encoding="utf-8") as f:
-        f.write("change: %s\nphase: design\nworkflow: %s\n" % (change, wf.name) + host_line(forced) + stage_lines(wf)
+        f.write("change: %s\nphase: design\nworkflow: %s\n" % (change, wf.name) + stage_lines(wf)
                 + "starter:\n  session: %s\n" % a.session
                 + ("  herdr_session: %s\n" % a.herdr_session if a.herdr_session else "")
                 + "starter_template:\n  host: %s\n  harness: %s\n" % (a.host, a.harness)
@@ -118,8 +117,7 @@ def _write_loop(change: str, wt: str, roles: KV, a: Author, reviewer: str, revie
     return d
 
 
-def start_design(change: str, main: str, scratch: str, tfile: str, reviewer: str, has_roles: bool, wf: Workflow,
-                 forced: str = "") -> int:
+def start_design(change: str, main: str, scratch: str, tfile: str, reviewer: str, has_roles: bool, wf: Workflow) -> int:
     """handoff-start <change> --workflow <a starter workflow>: check, write loop.yaml and the author's round 1 record,
     then route it at once as the Stop hook would (design D5)."""
     from .route import Stop, route_dir
@@ -137,7 +135,7 @@ def start_design(change: str, main: str, scratch: str, tfile: str, reviewer: str
     d = worktree.change_dir(wt, change)
     before = set(os.listdir(d)) if os.path.isdir(d) else None
     try:
-        d = _write_loop(change, wt, roles, a, reviewer, reviewer_native, wf, forced)
+        d = _write_loop(change, wt, roles, a, reviewer, reviewer_native, wf)
         try:
             write.write(wt, change, "implement", "done", "HEAD")
         except (HandoffError, OSError) as e:

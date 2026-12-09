@@ -114,8 +114,8 @@ class HostOrderCases(unittest.TestCase):
         self.started(self.start(path, "--host", "herdr-app", env=XIRP))
         self.assertEqual(self.hosts(path), ["herdr-app"] * 3)
         kv = self.loop(path)
-        self.assertEqual((kv.value("host"), kv.value("starter_template.host"), kv.value("starter.session")),
-                         ("herdr-app", "xirp", "chirp-s"))
+        self.assertEqual((kv.get("host"), kv.value("starter_template.host"), kv.value("starter.session")),
+                         (None, "xirp", "chirp-s"))
         self.assertEqual(self.box.created(), "0")
 
     def test_host_option_unknown(self):
@@ -128,7 +128,7 @@ class HostOrderCases(unittest.TestCase):
         path = self.project("opt-plain")
         self.started(self.start(path, "--host", "xirp"))
         self.assertEqual(self.hosts(path), ["xirp"] * 3)
-        self.assertEqual(self.loop(path).value("host"), "xirp")
+        self.assertIsNone(self.loop(path).get("host"))
 
     def test_host_option_task_loop(self):
         """a task loop takes --host"""
@@ -137,7 +137,8 @@ class HostOrderCases(unittest.TestCase):
                                    env=XIRP, stderr=subprocess.STDOUT)
         self.started(result)
         kv = kvfile.load(str(path / ".agent-handoff/fix-readme/loop.yaml"))
-        self.assertEqual([kv.value(t + ".host") for t in TEMPLATES[:2]] + [kv.value("host")], ["herdr-app"] * 3)
+        self.assertEqual([kv.value(t + ".host") for t in TEMPLATES[:2]], ["herdr-app"] * 2)
+        self.assertIsNone(kv.get("host"))
 
     def test_host_option_design_loop(self):
         """a design review loop takes --host for its reviewer; the author stays the starter"""
@@ -148,8 +149,8 @@ class HostOrderCases(unittest.TestCase):
         result = self.box.dstart(path, "--host", "xirp", stderr=subprocess.STDOUT)
         self.assertEqual(result.returncode, 0, result.stdout)
         kv = kvfile.load(str(path / LOOP))
-        self.assertEqual((kv.value("review_template.host"), kv.value("host"), kv.value("starter_template.host")),
-                         ("xirp", "xirp", "herdr-app"))
+        self.assertEqual((kv.value("review_template.host"), kv.get("host"), kv.value("starter_template.host")),
+                         ("xirp", None, "herdr-app"))
 
     # 2.2 the workflow's host
 
@@ -159,7 +160,7 @@ class HostOrderCases(unittest.TestCase):
         self.workflow_host(path, "herdr")
         self.started(self.start(path, env=XIRP))
         self.assertEqual(self.hosts(path), ["herdr"] * 3)
-        self.assertEqual(self.loop(path).value("host"), "herdr")
+        self.assertIsNone(self.loop(path).get("host"))
 
     def test_option_over_workflow(self):
         """--host wins over the workflow's host"""
@@ -191,7 +192,7 @@ class HostOrderCases(unittest.TestCase):
         return self.box.role_in(self.wt(path), CHANGE, "review", "claude:opus:high", env=env, stderr=subprocess.STDOUT)
 
     def test_set_keeps_session_decision(self):
-        """a replaced role keeps the host the stage has, not the host of the session running handoff-set"""
+        """a replaced role keeps its stage's host, not the host of the session running handoff-set"""
         path = self.project("set-session")
         self.started(self.start(path, env=XIRP))
         result = self.set_review(path, HAPP)
@@ -199,12 +200,14 @@ class HostOrderCases(unittest.TestCase):
         self.assertEqual(self.loop(path).value("review_template.host"), "xirp")
 
     def test_set_keeps_forced_host(self):
-        """in a loop started with --host the replaced role keeps the loop's host"""
-        path = self.project("set-forced")
+        """in a loop started with --host the replaced role keeps its stage's host, run from a session on another host
+        and with the role's own host in roles.yaml ignored"""
+        path = self.project("set-forced", reviewer="herdr")
         self.started(self.start(path, "--host", "herdr-app", env=XIRP))
         result = self.set_review(path, XIRP)
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(self.loop(path).value("review_template.host"), "herdr-app")
+        kv = self.loop(path)
+        self.assertEqual((kv.value("review_template.host"), kv.get("host")), ("herdr-app", None))
 
     # 3.2 handoff-doctor
 
