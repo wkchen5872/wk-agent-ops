@@ -14,7 +14,8 @@ from typing import Dict, List, Optional, Tuple
 
 from . import HandoffError
 from .kvfile import KV
-from .model import RoleTemplate, Stage, legacy_delivery_check, role_prompt_check
+from .hosts import current
+from .model import HOST_NAMES, RoleTemplate, Stage, legacy_delivery_check, no_host_error, role_prompt_check
 from .prompts import compose
 
 # The same workflows as the agent-handoff skill's workflows.example.yaml (tests compare them).
@@ -98,6 +99,7 @@ class Workflow:
     start: str
     stages: Dict[str, Stage]
     end: str = ""  # starter or user; "" is user
+    host: str = ""  # the host of every stage, over each role's own; "" sets none (handoff-host-from-session D1)
 
     @property
     def design(self) -> bool:
@@ -207,8 +209,12 @@ def _stage(source: str, flow: str, name: str, keys: Dict[str, str]) -> Stage:
 def _workflow(source: str, name: str, scalars: Dict[str, str], raw: Dict[str, Dict[str, str]]) -> Workflow:
     where = "%s: workflow '%s'" % (source, name)
     for k in scalars:
-        if k not in ("start", "end"):
-            raise HandoffError("%s: key '%s' is not supported (a workflow sets start, end and its stages)" % (where, k))
+        if k not in ("start", "end", "host"):
+            raise HandoffError("%s: key '%s' is not supported (a workflow sets start, end, host and its stages)"
+                               % (where, k))
+    host = scalars.get("host", "")
+    if "host" in scalars and host not in HOST_NAMES:
+        raise HandoffError("%s: host must be %s, got '%s'" % (where, ", ".join(HOST_NAMES), host))
     end = scalars.get("end", "")
     if "end" in scalars and end not in _TARGETS:
         raise HandoffError("%s: end must be %s, got '%s'" % (where, " or ".join(_TARGETS), end))
@@ -240,7 +246,7 @@ def _workflow(source: str, name: str, scalars: Dict[str, str], raw: Dict[str, Di
                 if k in raw[s]:
                     raise HandoffError("%s stage '%s': key '%s' is not supported when the implement role is starter"
                                        % (where, s, k))
-    return Workflow(name, start, stages, end)
+    return Workflow(name, start, stages, end, host)
 
 
 def parse(text: str, source: str) -> Workflows:
@@ -298,11 +304,20 @@ def select(main: str, name: str, roles: Optional[KV], task: bool = False) -> Wor
     return wf
 
 
-def _composed(roles: KV, sec: str, stage: str, stage_prompt: str = "") -> Dict[str, str]:
-    """The role's template with prompt set to the stage's composed prompt and instructions dropped."""
+class NoHostError(HandoffError):
+    """No host decides where a role opens (handoff-host-from-session D1, layer 5)."""
+
+
+def _composed(roles: KV, sec: str, stage: str, stage_prompt: str = "", forced: str = "") -> Dict[str, str]:
+    """The role's template with prompt set to the stage's composed prompt and instructions dropped, and its host
+    decided: forced (--host, else the workflow's), else the role's own, else the session's (design D1, D3)."""
     t = {k: v for k, v in roles.section(sec).items() if k != "instructions"}
     r = RoleTemplate.from_kv(roles, sec)
     t["prompt"] = compose(stage, stage_prompt, r.harness, r.instructions)
+    here = current()
+    t["host"] = forced or r.host or (here[0] if here else "")
+    if not t["host"]:
+        raise NoHostError(no_host_error(sec))
     return t
 
 
@@ -321,21 +336,29 @@ def task_error(wf: Workflow) -> Optional[str]:
 
 def for_task(wf: Workflow) -> Workflow:
     """The workflow as a task loop runs it: its implement and review stages only (add-handoff-task-loop D3)."""
-    return Workflow(wf.name, wf.start, {k: v for k, v in wf.stages.items() if k != "finish"}, wf.end)
+    return Workflow(wf.name, wf.start, {k: v for k, v in wf.stages.items() if k != "finish"}, wf.end, wf.host)
 
 
-def stage_roles(roles: KV, wf: Workflow, path: str, task: bool = False) -> None:
+def forced_host(option: str, wf: Workflow) -> str:
+    """The host every role of a run gets: --host, else the workflow's; "" when neither sets one (design D1)."""
+    return option or wf.host
+
+
+def stage_roles(roles: KV, wf: Workflow, path: str, task: bool = False, host: str = "") -> None:
     """Write path with roles.yaml's top-level settings and one section per stage: the template of the role the stage
     names, with the stage's worktree and name and its composed prompt in it; then design_review, its prompt the
     built-in design review task. A design loop's workflow (wf.design) writes only its reviewer, under its role's name,
     with the built-in design review task (design D4). The finish role's own template is checked for the removed
     delivery setting first, before a stage name replaces its name, then every role written for a prompt of its own.
-    A task loop (task, with wf from for_task) gets the task loop's built-in prompts and no design_review."""
+    A task loop (task, with wf from for_task) gets the task loop's built-in prompts and no design_review.
+    Each section's host is decided here: host (the --host option), else the workflow's, else the role's own, else the
+    session's; NoHostError when none gives one."""
+    forced = forced_host(host, wf)
     lines = ['%s: "%s"' % (k, roles.value(k)) for k in roles.keys() if roles.value(k)]
     if wf.design:
         st = wf.stages["review"]
         role_prompt_check(roles, st.role)
-        t = _composed(roles, st.role, "design_review")
+        t = _composed(roles, st.role, "design_review", forced=forced)
         if st.worktree:
             t["worktree"] = st.worktree
         if st.name:
@@ -353,13 +376,14 @@ def stage_roles(roles: KV, wf: Workflow, path: str, task: bool = False) -> None:
     if design:
         role_prompt_check(roles, "design_review")
     for name, st in stages.items():
-        t = _composed(roles, st.role, "task_" + name if task else name, st.prompt)
+        t = _composed(roles, st.role, "task_" + name if task else name, st.prompt, forced)
         if st.worktree:
             t["worktree"] = st.worktree
         if st.name:
             t["name"] = st.name
         lines += [name + ":"] + ['  %s: "%s"' % kv for kv in t.items()]
     if design:
-        lines += ["design_review:"] + ['  %s: "%s"' % kv for kv in _composed(roles, "design_review", "design_review").items()]
+        lines += ["design_review:"] + ['  %s: "%s"' % kv for kv in _composed(roles, "design_review", "design_review",
+                                                                                  forced=forced).items()]
     with open(path, "w", encoding="utf-8", errors="surrogateescape") as f:
         f.write("\n".join(lines) + "\n")

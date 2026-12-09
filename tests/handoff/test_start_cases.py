@@ -1,10 +1,9 @@
 import json
-import shutil
 import subprocess
 import unittest
 from pathlib import Path
 
-from handoffcases import SKILL, WRITE_ARG, Sandbox, grep, read
+from handoffcases import SKILL, WRITE_ARG, Sandbox, grep, read, role_hosts
 from handoff_runtime import kvfile
 
 ROLES = ".agent-handoff/roles.yaml"
@@ -59,7 +58,7 @@ class StartCases(unittest.TestCase):
         self.box.git(path, "commit", "-qm", subject)
         roles = path / ROLES
         roles.parent.mkdir()
-        shutil.copy(SKILL / "roles.example.yaml", roles)
+        roles.write_text(role_hosts(read(SKILL / "roles.example.yaml"), "xirp"), encoding="utf-8")
 
     def legacy(self, field):
         path = self.project(f"legacy-{field}", f"s-legacy-{field}")
@@ -333,7 +332,7 @@ class StartCases(unittest.TestCase):
         self.reject(self.start(path, "--reviewer-session", "missing-1"))
 
     def test_start_31(self):
-        """without a host in roles.yaml every role records host xirp"""
+        """roles that each set host: xirp all record host xirp"""
         for role in ("implement", "review", "finish"):
             self.assertEqual(self.config(self.worktree, f"{role}_template.host"), "xirp")
 

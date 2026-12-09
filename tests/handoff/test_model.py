@@ -49,14 +49,14 @@ class ModelTest(unittest.TestCase):
             ("finish", "finish", "finish_template")])
 
     def test_loop(self):
-        """model: a loop.yaml parses into role states and templates, a template's host falling back to the file's"""
+        """model: a loop.yaml parses into role states and templates; a template's host is its own, never the loop's"""
         loop = Loop.from_kv(kvfile.KV(LOOP))
         impl, rev = loop.roles[Role.IMPLEMENT], loop.roles[Role.REVIEW]
         self.assertEqual((loop.change, loop.workflow), ("add-export", ""))
         self.assertEqual((impl.session, impl.worktree, impl.pending_prompt, impl.keys["herdr_tab"]), ("impl-1", "/w/impl", True, "t-1"))
         self.assertEqual((rev.session, rev.pending_prompt), ("", False))
         review = loop.templates[Role.REVIEW]
-        self.assertEqual((review.harness, review.worktree, review.name, review.host), ("codex", "new", "codex - review - {change}", "herdr"))
+        self.assertEqual((review.harness, review.worktree, review.name, review.host), ("codex", "new", "codex - review - {change}", ""))
         self.assertEqual(loop.templates[Role.FINISH].host, "xirp")
 
     def test_workflow_stages(self):

@@ -1,12 +1,11 @@
 """Task loops (agent-handoff-task-loop): handoff-start --name <loop-name> --prompt <text> runs an implement–review loop
 in the current checkout with no OpenSpec change, no new branch and no new worktree."""
 import json
-import shutil
 import subprocess
 import unittest
 from pathlib import Path
 
-from handoffcases import SKILL, WRITE_ARG, Sandbox, grep, read
+from handoffcases import SKILL, WRITE_ARG, Sandbox, grep, read, role_hosts
 from handoff_runtime import kvfile
 
 NAME = "fix-readme"
@@ -31,7 +30,8 @@ class Base(unittest.TestCase):
         cls.box.new_repo(path)
         if roles:
             (path / ".agent-handoff").mkdir()
-            shutil.copy(SKILL / "roles.example.yaml", path / ".agent-handoff/roles.yaml")
+            (path / ".agent-handoff/roles.yaml").write_text(role_hosts(read(SKILL / "roles.example.yaml"), "xirp"),
+                                                            encoding="utf-8")
         cls.box.use_project(path)
         cls.box.fresh_state(name)
         return path

@@ -13,31 +13,40 @@ agentcases = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(agentcases)
 Sandbox = agentcases.Sandbox
 
-ROLES = """host: herdr-app
-reviewer:
+ROLES = """reviewer:
+  host: herdr-app
   harness: codex
   model: gpt-6.2-sol
   effort: high
   name: "codex - review - {change}"
   instructions: "Review only; do not edit."
 helper:
+  host: herdr-app
   harness: claude
   model: opus
   effort: low
   name: "claude - help"
 profiled:
+  host: herdr-app
   harness: codex
   model: gpt-6.2-sol
   effort: high
   name: "codex - p"
   profile: handoff-net
 pirole:
+  host: herdr-app
   harness: pi
   provider: openai-codex
   model: gpt-6.2-sol
   effort: high
   billing: subscription
   name: "pi - p"
+  instructions: "Go."
+plain:
+  harness: claude
+  model: opus
+  effort: low
+  name: "claude - plain"
   instructions: "Go."
 """
 
@@ -116,7 +125,7 @@ class RoleStartCases(unittest.TestCase):
     def test_unknown_role(self):
         """an unknown role lists the defined roles and opens nothing"""
         out = self.refused(self.start("--role", "nobody", "--prompt", "x"), "nobody")
-        self.assertIn("reviewer, helper, profiled, pirole", out)
+        self.assertIn("reviewer, helper, profiled, pirole, plain", out)
 
     def test_nothing_to_send(self):
         """a role without instructions and no --prompt is refused, saying to add one"""
@@ -184,6 +193,34 @@ class RoleStartCases(unittest.TestCase):
         for auth, phrase in (("api_key", "billing"), ("fail", "credential check")):
             with self.subTest(auth):
                 self.refused(self.start("fix-typo", "--role", "pirole", env={"PI_AUTH": auth}), "pirole", phrase)
+
+    def test_role_opens_on_session_host(self):
+        """a role with no host opens on the host of the session running the command"""
+        code, out = self.start("--role", "plain", env={"HC_TERMINAL_ID": "tS"})
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.opened()[1], str(self.repo))
+
+    def test_role_host_over_session(self):
+        """the role's own host wins over the session's"""
+        code, out = self.start("--role", "reviewer", env={"HERDR_ENV": "1", "HERDR_PANE_ID": "p1"})
+        self.assertEqual(code, 0, out)
+        self.assertEqual(len(self.box.calls("herdr-app")), 1, out)
+
+    def test_role_host_option(self):
+        """--host wins over the role's own host"""
+        code, out = self.start("--role", "reviewer", "--host", "herdr", env={"HC_TERMINAL_ID": "tS"})
+        self.assertTrue(self.box.calls("herdr"), out)
+        self.assertEqual(self.box.calls("herdr-app"), [], out)
+
+    def test_role_without_host_in_plain_terminal(self):
+        """a role with no host outside any host session is refused naming --host"""
+        self.refused(self.start("--role", "plain"), "--host")
+
+    def test_role_top_level_host_refused(self):
+        """a top-level host in roles.yaml is refused"""
+        roles = self.repo / ".agent-handoff" / "roles.yaml"
+        roles.write_text("host: herdr-app\n" + ROLES, encoding="utf-8")
+        self.refused(self.start("--role", "plain", env={"HC_TERMINAL_ID": "tS"}), "top-level host")
 
 
 if __name__ == "__main__":

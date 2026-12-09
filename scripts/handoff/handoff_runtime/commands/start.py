@@ -6,6 +6,7 @@ The handoff-doctor checks run first for all three stages; any failure opens noth
 """
 from __future__ import annotations
 
+import dataclasses
 import os
 import shutil
 import sys
@@ -20,18 +21,19 @@ from ..harness import HARNESSES, OVERRIDE_FORMAT, Harness, parse_override, share
 from ..hosts import HOSTS, current, herdr
 from ..hosts.delivery import Status
 from ..kvfile import KV
-from ..model import Role, RoleTemplate, moved_settings_check, role_prompt_check
+from ..model import HOST_NAMES, Role, RoleTemplate, moved_settings_check, no_host_error, role_prompt_check, top_host_check
 from ..notify import notify
 from ..prompts import apply_override, render
 from . import design
 
 HELP = """Start an implement–review–finish loop for one OpenSpec change, a task loop, or open one role alone.
 Usage: handoff-start <branch> [--worktree new|here] [--impl <override>]
-                     [--review <override>] [--workflow <name>] [--reviewer-session <id>]
+                     [--review <override>] [--workflow <name>] [--reviewer-session <id>] [--host <host>]
        handoff-start <branch> --workflow design-review-flow [--review <override>] [--reviewer-session <id>]
+                     [--host <host>]
        handoff-start --name <loop-name> --prompt <text> [--workflow <name>] [--impl <override>]
-                     [--review <override>] [--reviewer-session <id>]
-       handoff-start [<branch>] --role <role> [--prompt <text>]
+                     [--review <override>] [--reviewer-session <id>] [--host <host>]
+       handoff-start [<branch>] --role <role> [--prompt <text>] [--host <host>]
   <branch>                    feature/<change-id>, or the change id alone; no other branch prefix
   --worktree new|here         new (default): open the implementer in ../<repo>-<change-id>;
                               here: use the current checkout, which must be on feature/<change-id>
@@ -44,6 +46,10 @@ Usage: handoff-start <branch> [--worktree new|here] [--impl <override>]
                               change committed, is the author; the reviewer opens from the review stage's role in
                               that checkout (--review overrides it; --impl and --worktree are refused)
   --reviewer-session <id>     reuse an existing session (Xirp ID, herdr pane or Herdr app terminal) as the reviewer
+  --host xirp|herdr|herdr-app open every role of this run on that host. Without it a role opens on the workflow's
+                              host, else its own host in roles.yaml, else the host of the session running this
+                              command; with none of them (a plain terminal) nothing starts. The session running this
+                              command stays the starter.
   --role <role>               open the roles.yaml section <role> alone, with no loop: its tool, model and effort on its
                               host, through agent-start. With <branch> (any branch agent-start resolves; a missing one
                               is created) it works in that branch's worktree, else in the current directory. The first
@@ -65,7 +71,7 @@ The handoff-doctor checks run first for all three roles; any failure opens nothi
 FIRST_REPORT = "（無）"
 # handoff-start's own options: a --role or --prompt value that is exactly one of them is read as a missing value.
 OPTIONS = ("--workflow", "--impl", "--review", "--worktree", "--reviewer-session", "--role", "--prompt", "--name",
-           "-h", "--help")
+           "--host", "-h", "--help")
 # Template keys copied into loop.yaml, in order; provider and billing only when set.
 TEMPLATE_KEYS = ("worktree", "harness", "model", "effort", "name", "prompt", "profile", "provider", "billing")
 
@@ -182,6 +188,12 @@ def stage_lines(wf: workflows.Workflow) -> str:
     return out + ("workflow_end: %s\n" % wf.end if wf.end else "")
 
 
+def host_line(forced: str) -> str:
+    """The loop's host, when --host or the workflow decided it (handoff-host-from-session D4): handoff-set gives it to a
+    replaced role."""
+    return "host: %s\n" % forced if forced else ""
+
+
 def starter_lines() -> str:
     """The starter sections: the host session running this command, when its host reports a supported agent in it
     (add-handoff-blocked-routing D1). A plain shell, or no host session, is no starter."""
@@ -212,7 +224,7 @@ def _task_checkout(name: str, main: str) -> str:
 
 
 def _start(change: str, mode: str, main: str, scratch: str, tfile: str, wf: workflows.Workflow, reviewer: str,
-           task: Optional[str] = None) -> int:
+           task: Optional[str] = None, forced: str = "") -> int:
     """Start a loop for a change, or with task (its text) a task loop in the current checkout (add-handoff-task-loop)."""
     d = worktree.find_any_loop(change, main)
     if task is not None:
@@ -268,7 +280,8 @@ def _start(change: str, mode: str, main: str, scratch: str, tfile: str, wf: work
         os.makedirs(d, exist_ok=True)
         kind = "phase: task\nbase: %s\n" % git.head(wt) if task is not None else ""
         with open(loop, "w", encoding="utf-8") as f:
-            f.write("change: %s\n%sworkflow: %s\n" % (change, kind, wf.name) + stage_lines(wf) + starter_lines()
+            f.write("change: %s\n%sworkflow: %s\n" % (change, kind, wf.name) + host_line(forced) + stage_lines(wf)
+                    + starter_lines()
                     + "implementer:\n  session:\n  worktree: %s\n" % wt
                     + "reviewer:\n  session: %s\n  worktree:\n" % reviewer
                     + ("finish:\n  session:\n  worktree:\n" if task is None else ""))
@@ -318,9 +331,10 @@ def _start(change: str, mode: str, main: str, scratch: str, tfile: str, wf: work
     return 0
 
 
-def start_role(branch: str, role: str, prompt: str) -> int:
-    """handoff-start [<branch>] --role <role> [--prompt <text>]: one agent from the role's template through agent-start,
-    with no loop (agent-handoff-role-start). Every refusal comes before agent-start creates a worktree or session."""
+def start_role(branch: str, role: str, prompt: str, host: str = "") -> int:
+    """handoff-start [<branch>] --role <role> [--prompt <text>] [--host <host>]: one agent from the role's template
+    through agent-start, with no loop (agent-handoff-role-start). Its host is --host, else the role's, else the
+    session's. Every refusal comes before agent-start creates a worktree or session."""
     main_wt = git.main_worktree()
     if main_wt is None:
         raise HandoffError("not inside a Git repository")
@@ -329,6 +343,7 @@ def start_role(branch: str, role: str, prompt: str) -> int:
         raise HandoffError("role templates not found: %s (run the wk-agent-ops installer, or copy roles.example.yaml "
                            "there)" % path)
     kv = kvfile.load(path)
+    top_host_check(kv)
     if not kv.section(role):
         raise HandoffError("role '%s' is not defined in %s; defined roles: %s"
                            % (role, path, ", ".join(k for k in kv.keys() if kv.section(k)) or "(none)"))
@@ -343,18 +358,22 @@ def start_role(branch: str, role: str, prompt: str) -> int:
     if t.profile:
         raise HandoffError("%s sets profile, which is not supported when a role is started alone (--role); remove it "
                            "or open the role in a loop" % role)
-    h.check_template(t, role)
+    here = current()
+    host = host or t.host or (here[0] if here else "")
+    if not host:
+        raise HandoffError(no_host_error(role))
+    h.check_template(dataclasses.replace(t, host=host), role)
     model = h.alone_model(t, role)
     text = " ".join(x for x in (t.instructions, prompt.strip()) if x)
     if not text:
         raise HandoffError("nothing to send to %s: add --prompt <text>, or instructions to the role in roles.yaml" % role)
     args = ([branch, "--worktree"] if branch else []) + ["--agent", t.harness, "--model", model, "--effort", t.effort,
-                                                         "--host", t.host, "--prompt=" + text]
+                                                         "--host", host, "--prompt=" + text]
     return agent_start.main(args)
 
 
 def main(args: List[str]) -> int:
-    change, mode, impl_ov, review_ov, workflow, reviewer = "", "new", "", "", "", ""
+    change, mode, impl_ov, review_ov, workflow, reviewer, host = "", "new", "", "", "", "", ""
     given: List[str] = []
     role = prompt = name = None
     i = 0
@@ -382,6 +401,12 @@ def main(args: List[str]) -> int:
         if a == "--finish":
             raise HandoffError("--finish was removed; choose the workflow instead: --workflow coding-auto-flow finishes "
                                "after a passing review, --workflow coding-review-flow (the built-in default) does not")
+        if a == "--host":
+            if v not in HOST_NAMES:
+                raise HandoffError("--host must be one of %s, got '%s'" % (", ".join(HOST_NAMES), v))
+            host = v
+            i += 2
+            continue
         if a in ("--worktree", "--impl", "--review", "--workflow", "--reviewer-session"):
             if a == "--worktree":
                 mode = v
@@ -407,7 +432,7 @@ def main(args: List[str]) -> int:
     if role is not None:
         if given:
             raise HandoffError("--role cannot be combined with %s: --role opens one role without a loop" % given[0])
-        return start_role(change, role, prompt or "")
+        return start_role(change, role, prompt or "", host)
     if name is not None:
         # A task loop (add-handoff-task-loop D1): the name stands in for the change id.
         if prompt is None:
@@ -453,14 +478,15 @@ def main(args: List[str]) -> int:
                                "--reviewer-session)" % (wf.name, ", ".join(refused)))
         review_sec = wf.stages["review"].role if wf.design else "review"
         if has_roles:
-            workflows.stage_roles(kvfile.load(roles), wf, scratch, name is not None)
+            workflows.stage_roles(kvfile.load(roles), wf, scratch, name is not None, host)
             tfile = scratch
             if impl_ov:
                 apply_override(scratch, "implement", impl_ov)
             if review_ov:
                 apply_override(scratch, review_sec, review_ov)
+        forced = workflows.forced_host(host, wf)
         if wf.design:
-            return design.start_design(change, main_wt, scratch, tfile, reviewer, has_roles, wf)
-        return _start(change, mode, main_wt, scratch, tfile, wf, reviewer, prompt if name is not None else None)
+            return design.start_design(change, main_wt, scratch, tfile, reviewer, has_roles, wf, forced)
+        return _start(change, mode, main_wt, scratch, tfile, wf, reviewer, prompt if name is not None else None, forced)
     finally:
         os.remove(scratch)

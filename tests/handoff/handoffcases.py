@@ -79,6 +79,11 @@ def grep(text: str, pattern: str, *, fixed=False, extended=False, line=False,
     return selected
 
 
+def role_hosts(text, host):
+    """A roles file with `host: <host>` as the first key of every section (the first value of a key is read)."""
+    return re.sub(r"(?m)^[^\s#][^:\n]*:[ \t]*\n", lambda m: f"{m.group()}  host: {host}\n", text)
+
+
 def jq_c(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
@@ -194,13 +199,15 @@ class Sandbox:
                                     workflow="coding-auto-flow" if auto else "coding-review-flow",
                                     review_next="finish" if auto else "end"), encoding="utf-8")
 
-    def new_project(self, directory):
+    def new_project(self, directory, host="xirp"):
+        """A project whose roles.yaml is the example, each role on host (None: no host anywhere)."""
         self.new_repo(directory)
         self.add_change(directory)
         self.git(directory, "branch", "feature/add-export")
         handoff = Path(directory) / ".agent-handoff"
         handoff.mkdir()
-        shutil.copy(SKILL / "roles.example.yaml", handoff / "roles.yaml")
+        text = read(SKILL / "roles.example.yaml")
+        (handoff / "roles.yaml").write_text(role_hosts(text, host) if host else text, encoding="utf-8")
 
     @staticmethod
     def stage_set(project, stage, key, value):
@@ -376,7 +383,7 @@ class Sandbox:
     def _host_roles(self, directory, host, lines):
         roles = Path(directory) / ".agent-handoff" / "roles.yaml"
         template = roles if roles.is_file() else SKILL / "roles.example.yaml"
-        roles.write_text("\n".join((f"host: {host}", *lines, read(template))), encoding="utf-8")
+        roles.write_text("\n".join((*lines, role_hosts(read(template), host))), encoding="utf-8")
 
     def herdr_project(self, directory, *lines):
         self.new_project(directory)
@@ -467,7 +474,10 @@ reviewer:
 finish:
   session:
   worktree:
+implement_template:
+  host: xirp
 review_template:
+  host: xirp
   worktree: {mode}
   harness: codex
   model: gpt-6.1-sol
@@ -475,6 +485,7 @@ review_template:
   name: "codex - review - {{change}}"
   prompt: "$change-impl-review {{change}} commit {{head}} round {{round}} reports .agent-handoff/{{change}}/reviews/ previous {{report}} {{author}}"
 finish_template:
+  host: xirp
   worktree: shared
   harness: codex
   model: gpt-5.6-terra

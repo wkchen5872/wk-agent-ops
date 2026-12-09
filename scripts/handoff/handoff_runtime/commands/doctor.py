@@ -9,13 +9,17 @@ from typing import List
 from agent_runtime import git
 
 from .. import HandoffError, change_from_arg, checks, is_id, kvfile, workflows, worktree
-from ..model import Loop, check_line, legacy_delivery_check, moved_settings_check
+from ..model import HOST_NAMES, Loop, check_line, legacy_delivery_check, moved_settings_check
 
 HELP = """Check that this machine can run an agent handoff loop, before any session opens.
 Usage: handoff-doctor [branch]
+       handoff-doctor --host <host>
   branch:       feature/<change-id>, or the change id alone; no other branch prefix
   no change id: check <main worktree>/.agent-handoff/workflows.yaml (or the built-in workflows), the roles.yaml
-                sections the default workflow's stages name, and design_review when it is there
+                sections the default workflow's stages name, and design_review when it is there, on the hosts
+                handoff-start would use from this session
+  --host xirp|herdr|herdr-app
+                without a change id: check every role on that host, as handoff-start --host would use it
   change id:    check the roles recorded in that loop's loop.yaml (a design loop: its review role only)
 Prints one line per check: <ok|warn|fail> <base|host|harness|role|notify> <message>.
 Exits non-zero when any check fails. Changes no file and touches no session.
@@ -23,7 +27,7 @@ handoff-start, handoff-set and handoff-finish run the same checks and refuse on 
 """
 
 
-def _check_repo(main_wt: str) -> int:
+def _check_repo(main_wt: str, host: str = "") -> int:
     roles = main_wt + "/.agent-handoff/roles.yaml"
     has = os.path.isfile(roles)
     try:
@@ -54,7 +58,10 @@ def _check_repo(main_wt: str) -> int:
             print("\n".join(checks.check_base(roles) + [check_line("fail", "role", "finish: %s" % e)]))
             return 1
         try:
-            workflows.stage_roles(kv, wf, scratch)
+            workflows.stage_roles(kv, wf, scratch, host=host)
+        except workflows.NoHostError as e:
+            print("\n".join(checks.check_base(roles) + [check_line("fail", "host", str(e))]))
+            return 1
         except HandoffError as e:
             print("\n".join(checks.check_base(roles) + [check_line("fail", "role", str(e))]))
             return 1
@@ -67,13 +74,23 @@ def main(args: List[str]) -> int:
     if args and args[0] in ("-h", "--help"):
         sys.stdout.write(HELP)
         return 0
+    host = None
+    if "--host" in args:
+        i = args.index("--host")
+        host = args[i + 1] if i + 1 < len(args) else ""
+        args = args[:i] + args[i + 2:]
+        if host not in HOST_NAMES:
+            raise HandoffError("--host must be one of %s, got '%s'" % (", ".join(HOST_NAMES), host))
     if len(args) > 1:
-        raise HandoffError("usage: handoff-doctor [branch]")
+        raise HandoffError("usage: handoff-doctor [branch] | handoff-doctor --host <host>")
     if not args or not args[0]:
         main_wt = git.main_worktree()
         if main_wt is None:
             raise HandoffError("not inside a Git repository")
-        return _check_repo(main_wt)
+        return _check_repo(main_wt, host or "")
+    if host is not None:
+        raise HandoffError("--host is not taken with a change id: a loop's hosts are the ones recorded in its "
+                           "loop.yaml")
     change = change_from_arg(args[0])
     if not is_id(change):
         raise HandoffError("change must be a kebab-case id")

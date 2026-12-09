@@ -17,6 +17,7 @@ from handoff_runtime.commands import role
 from loopfixture import IMPLEMENT_DONE, Fixture, run_main
 
 ROLES = """engineer:
+  host: xirp
   harness: codex
   model: gpt-6.1-sol
   effort: high
@@ -24,6 +25,7 @@ ROLES = """engineer:
   instructions: "do {{change}} {{author}}"
 
 reviewer:
+  host: xirp
   harness: codex
   model: gpt-6.1-sol
   effort: high
@@ -31,6 +33,7 @@ reviewer:
   instructions: "do {{change}} {{author}}"
 
 closer:
+  host: xirp
   harness: codex
   model: gpt-5.6-terra
   effort: medium

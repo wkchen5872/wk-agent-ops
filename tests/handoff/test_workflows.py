@@ -191,9 +191,9 @@ class ValidateTest(Files):
         self.write(FLOW.replace("role: implement", "role: codex.impl"))
         wf = workflows.select(self.main, "", roles)
         path = self.main + "/scratch.yaml"
-        workflows.stage_roles(roles, wf, path)
+        workflows.stage_roles(roles, wf, path, host="xirp")
         got = KV(open(path, encoding="utf-8").read()).section("implement")
-        self.assertEqual({k: v for k, v in got.items() if k != "prompt"}, {"harness": "codex", "model": "m"})
+        self.assertEqual({k: v for k, v in got.items() if k != "prompt"}, {"harness": "codex", "model": "m", "host": "xirp"})
 
     def test_stage_name_keeps_delivery_check(self):
         """a stage name override does not hide a {delivery} left in the finish role's own name
@@ -203,7 +203,7 @@ class ValidateTest(Files):
         self.write(FLOW.replace("    role: finish\n", '    role: closer\n    name: "codex - close - {change}"\n'))
         wf = workflows.select(self.main, "", roles)
         with self.assertRaises(HandoffError) as e:
-            workflows.stage_roles(roles, wf, self.main + "/scratch.yaml")
+            workflows.stage_roles(roles, wf, self.main + "/scratch.yaml", host="xirp")
         self.assertIn("{delivery} from closer.name", str(e.exception))
 
     def test_delivery_check_follows_the_selected_role(self):
@@ -213,11 +213,11 @@ class ValidateTest(Files):
         self.write(flow)
         clean = KV('implement:\n  harness: claude\nreview:\n  harness: codex\nfinish:\n  delivery: local\n'
                    'closer_template:\n  name: "c - {change}"\n')
-        workflows.stage_roles(clean, workflows.select(self.main, "", clean), self.main + "/scratch.yaml")
+        workflows.stage_roles(clean, workflows.select(self.main, "", clean), self.main + "/scratch.yaml", host="xirp")
         dirty = KV('implement:\n  harness: claude\nreview:\n  harness: codex\n'
                    'closer_template:\n  delivery: local\n')
         with self.assertRaises(HandoffError) as e:
-            workflows.stage_roles(dirty, workflows.select(self.main, "", dirty), self.main + "/scratch.yaml")
+            workflows.stage_roles(dirty, workflows.select(self.main, "", dirty), self.main + "/scratch.yaml", host="xirp")
         self.assertIn("In roles.yaml, delete the delivery key under closer_template", str(e.exception))
 
     def test_custom_role(self):
@@ -339,7 +339,7 @@ class ComposeTest(Files):
         if flow is not None:
             self.write(flow)
         path = self.main + "/scratch.yaml"
-        workflows.stage_roles(roles, workflows.select(self.main, "", roles), path)
+        workflows.stage_roles(roles, workflows.select(self.main, "", roles), path, host="xirp")
         return KV(open(path, encoding="utf-8").read())
 
     def test_example_files(self):

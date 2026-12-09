@@ -58,10 +58,10 @@ workflow 的每個階段以 `role` 指定 `roles.yaml` 的一個區段；區段�
 ### 單獨開啟一個角色：`handoff-start --role`
 
 ```bash
-handoff-start [<branch>] --role <role> [--prompt <text>]
+handoff-start [<branch>] --role <role> [--prompt <text>] [--host <host>]
 ```
 
-不建立迴圈，只用 `<role>` 的工具、模型與 effort，經該角色的宿主開啟一個 Agent，啟動方式與 `agent-start` 相同。
+不建立迴圈，只用 `<role>` 的工具、模型與 effort 開啟一個 Agent，啟動方式與 `agent-start` 相同。宿主依序取 `--host`、角色的 `host`、執行指令的 Session 所在的宿主；都沒有時（一般終端機）停下並提示 `--host`。
 
 - 有 `<branch>` 時在該分支的 worktree 工作。分支名稱照 `agent-start` 解析，可以是任何分支（例如 `fix/typo` 或可唯一對應到 `fix/typo` 的 `typo`），不存在且名稱含 `/` 時會建立。沒有 `<branch>` 時在目前目錄工作。
 - 不需要 OpenSpec change，不寫 `loop.yaml` 或交件單，不登記 starter，Agent 停下時也不派送，因此沒有要清理的東西。
@@ -89,7 +89,7 @@ handoff-start --role afk_orchestrator --prompt "add-export、fix-login"
 
 | 欄位 | 說明 |
 |---|---|
-| `host` / `<role>.host` | 指定 Session 宿主：`xirp`（預設）、`herdr` 或 `herdr-app`。角色層級的設定會覆蓋頂層設定。 |
+| `<role>.host` | 這個角色的 Session 宿主：`xirp`、`herdr` 或 `herdr-app`。不設時開在執行 `handoff-start` 的 Session 所在的宿主；`handoff-start --host` 與 workflow 的 `host` 優先於它。頂層 `host` 已移除，有的話會被拒絕。順序見 [Session hosts](README.md#session-hosts工作階段宿主)。 |
 | `herdr_session` | 在 herdr 外部啟動迴圈時，指定要使用的 herdr session 名稱（預設使用 herdr 預設 session）。 |
 | `<role>.profile` | **僅 Codex**：指定 Codex 設定檔 profile（例如需要連網的收尾角色可設 `handoff-net`）。 |
 | `<role>.provider` | **僅 Pi（必填）**：擁有該模型的 Pi provider，例如 `openai-codex`。 |
@@ -144,7 +144,7 @@ coding-review-flow:
     next: end
 ```
 
-每個 workflow 的 `start` 必須是 `implement`，可另設 `end`；階段必須有 `implement`、`review`，`finish` 可省略。沒有 `finish` 時 `review.next` 必須是 `end`，`handoff-finish` 與 `handoff-set <branch> finish` 會拒絕該迴圈。各階段只接受下列 key：
+每個 workflow 的 `start` 必須是 `implement`，可另設 `end` 與 `host`；階段必須有 `implement`、`review`，`finish` 可省略。沒有 `finish` 時 `review.next` 必須是 `end`，`handoff-finish` 與 `handoff-set <branch> finish` 會拒絕該迴圈。各階段只接受下列 key：
 
 | 階段 | 接受的 key |
 |---|---|
@@ -158,6 +158,7 @@ coding-review-flow:
 - **`worktree`**：`shared`（預設，與實作者共用）或 `new`（另開 `<worktree>-review` 或 `<worktree>-finish`）。
 - **`max_round`**：1 到 40 的整數（一個迴圈最多 99 份交件單）。審查回 `changes-required` 時，下一輪超過 `implement.max_round` 就停下通知你；實作交件的輪次超過 `review.max_round` 時不交給審查者並通知你。收尾沒有輪數上限。進行中的迴圈以 `handoff-set <branch> <implement|review> --max-round <n>` 修改，停在上限的迴圈會接著走（見 [handoff-set](README.md#3-handoff-set--改進行中迴圈的角色或輪數上限)）。
 - **`blocked`**（階段）與 **`end`**（workflow）：`starter` 或 `user`，未設時為 `user`。這個階段的交件單讓迴圈停下等你（blocked、輪數上限、交接未送達、HEAD 或工作區不符、Pi 不符）時看 `blocked`；迴圈完成（審查通過到 `end`、收尾 `finish/done`）時看 `end`。值為 `starter` 時，除了照舊通知你，也傳一則報告給執行 `handoff-start` 的 Session（starter），見 [starter 報告](README.md#starter-報告)。內建 workflow 全部設為 `starter`；不想收到時，在專案 `workflows.yaml` 改成 `user`。
+- **`host`**（workflow）：`xirp`、`herdr` 或 `herdr-app`。這個 workflow 的每個階段都開在這個宿主，優先於角色自己的 `host`；`handoff-start --host` 再優先於它。寫在階段上或用其他值會被拒絕。內建 workflow 與範例都不設，角色就開在執行 `handoff-start` 的 Session 所在的宿主；用 `--host` 或 workflow 的 `host` 決定時，`loop.yaml` 另記頂層 `host`，`handoff-set` 換角色時沿用它。順序見 [Session hosts](README.md#session-hosts工作階段宿主)。
 - 不支援的寫法（未知階段或 key、不允許的值、缺少冒號、同一個 key 寫兩次、縮排不在該層、`role` 不在 `roles.yaml`）會在開啟任何 Session 前被拒絕，訊息寫明 workflow、階段與 key；`handoff-doctor` 給出相同訊息。
 - 迴圈啟動時把 workflow 名稱與各階段設定寫進 `loop.yaml`，之後修改 `workflows.yaml` 只影響新啟動的迴圈。
 - 任務迴圈（`handoff-start --name`）只接受審查階段 `next: end`、沒有 `worktree: new`，且實作角色不是 `starter` 的 workflow；內建只有 `coding-review-flow`。workflow 有 `finish` 階段時不使用，`loop.yaml` 只記錄實作與審查，`roles.yaml` 也不需要收尾角色。
@@ -229,7 +230,7 @@ reviewer:
 
 ## 6. 設定 Antigravity 角色
 
-在 `.agent-handoff/roles.yaml` 選一個角色，設定 `harness: agy`，並在角色或頂層設定 `host: herdr` 或 `host: herdr-app`。未指定宿主時會用 `xirp`，角色檢查會拒絕啟動。從安裝的 `roles.example.yaml` 複製 Antigravity 範例時，移除行首的 `# ` 並保留縮排。
+在 `.agent-handoff/roles.yaml` 選一個角色，設定 `harness: agy`，並在角色設定 `host: herdr` 或 `host: herdr-app`（或在 herdr、Herdr App 裡執行 `handoff-start`，或加 `--host`）。宿主決定為 `xirp` 時（例如在 Xirp Session 裡啟動且沒有設定），角色檢查會拒絕啟動。從安裝的 `roles.example.yaml` 複製 Antigravity 範例時，移除行首的 `# ` 並保留縮排。
 
 `model` 與 `effort` 會原樣傳給 `agy`。若只換本輪角色，可在 `handoff-start` 用 `--impl agy:<model>:<effort>` 或 `--review agy:<model>:<effort>`。該角色的有效宿主仍須是 `herdr` 或 `herdr-app`。
 

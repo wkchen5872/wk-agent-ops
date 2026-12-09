@@ -57,7 +57,7 @@ class RoleTemplate:
     effort: str = ""
     name: str = ""
     prompt: str = ""
-    host: str = "xirp"
+    host: str = ""
     worktree: str = ""
     trigger: str = ""
     profile: str = ""
@@ -67,10 +67,10 @@ class RoleTemplate:
 
     @classmethod
     def from_kv(cls, kv: KV, sec: str) -> RoleTemplate:
-        """The section's fields; host is the section's, else the file's top-level host, else xirp."""
+        """The section's fields; host is the section's own, "" when it sets none (decided at start, design D3)."""
         v = {k: kv.value(sec + "." + k) for k in ("harness", "model", "effort", "name", "prompt", "worktree", "trigger",
                                                   "profile", "provider", "billing", "instructions")}
-        return cls(host=kv.value(sec + ".host") or kv.value("host") or "xirp", **v)
+        return cls(host=kv.value(sec + ".host"), **v)
 
 
 @dataclass(frozen=True)
@@ -205,9 +205,25 @@ def role_prompt_check(kv: KV, sec: str) -> None:
                        "(see roles.example.yaml and workflows.example.yaml)." % (sec, sec))
 
 
+def no_host_error(role: str) -> str:
+    """Why a role has no host: no --host, workflow host, role host or host session (handoff-host-from-session D1)."""
+    return ("no host for the %s role: run handoff-start in a Xirp session, a herdr pane or a Herdr app terminal, or "
+            "choose one with --host %s, the workflow's host in workflows.yaml, or the role's host in roles.yaml"
+            % (role, "|".join(HOST_NAMES)))
+
+
+def top_host_check(kv: KV) -> None:
+    """Reject a top-level host in roles.yaml (handoff-host-from-session D2)."""
+    if kv.get("host") is not None:
+        raise HandoffError("roles.yaml sets a top-level host, which was removed; delete it. A loop opens its roles on the "
+                           "host of the session running handoff-start; to choose another, use handoff-start --host <host>, "
+                           "the workflow's host in .agent-handoff/workflows.yaml, or a role's own host in roles.yaml")
+
+
 def moved_settings_check(kv: KV) -> None:
     """Reject the roles.yaml settings that moved to workflows.yaml (design D8): a top-level max_rounds, and a role's
-    trigger or worktree (design_review keeps its worktree rule)."""
+    trigger or worktree (design_review keeps its worktree rule); and the removed top-level host."""
+    top_host_check(kv)
     if kv.get("max_rounds") is not None:
         raise HandoffError("roles.yaml sets max_rounds, which moved to max_round of the implement stage in workflows.yaml; "
                            "delete it from roles.yaml (to change the limit, copy workflows.example.yaml to "

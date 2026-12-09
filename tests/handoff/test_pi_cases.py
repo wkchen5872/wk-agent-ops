@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from handoffcases import FAKES, ROOT, Sandbox, grep, jq_c, read
+from handoffcases import FAKES, ROOT, Sandbox, grep, jq_c, read, role_hosts
 from handoff_runtime import kvfile
 from loopfixture import IMPLEMENT_DONE, PI_ENV, REVIEW_PASS, Fixture
 
@@ -111,7 +111,7 @@ class PiCases(unittest.TestCase):
                 stage = {role: stage for stage, role in ROLE_OF.items()}[block.split(":", 1)[0]]
                 self.box.stage_set(s.project, stage, "worktree", m.group(1))
             blocks.append(block.rstrip("\n"))
-        roles.write_text("\n\n".join(blocks) + "\n\n", encoding="utf-8")
+        roles.write_text(role_hosts("\n\n".join(blocks) + "\n\n", "xirp"), encoding="utf-8")
         s.home = self.box.pi_home(f"p{n}", s.project)
 
     def launch(self, *args, stderr=subprocess.STDOUT):
@@ -1362,7 +1362,7 @@ class PiCases(unittest.TestCase):
         self.project(PI_IMPL)
         s = self.state
         roles = s.project / ".agent-handoff/roles.yaml"
-        roles.write_text("host: herdr-app\n" + read(roles), encoding="utf-8")
+        roles.write_text(role_hosts(read(roles), "herdr-app"), encoding="utf-8")
         result = self.launch()
         call = self.box.happ_do("space.new")
         self.assertEqual((result.returncode, self.box.created()), (0, "0"), (result.stdout, call))

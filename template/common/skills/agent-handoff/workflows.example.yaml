@@ -6,7 +6,7 @@
 # default must not name a design review workflow (implement role starter); start one with --workflow.
 # A loop keeps the stage settings it started with; edits apply to loops started afterwards.
 #
-# Each workflow sets start (implement), end (optional), the stages implement and review, and optionally finish
+# Each workflow sets start (implement), end and host (optional), the stages implement and review, and optionally finish
 # (without finish, review.next must be end, and handoff-finish refuses the loop):
 #   implement  role, name, next: review, max_round (required), blocked, prompt
 #   review     role, name, worktree, failure: implement, next: finish|end, max_round (optional), blocked, prompt
@@ -28,6 +28,9 @@
 # blocked   starter or user (default user): when this stage's record makes the loop wait for you, starter also
 #           sends one report to the agent session that ran handoff-start (none from a plain terminal)
 # end       starter or user (default user): the same report when the loop completes
+# host      xirp, herdr or herdr-app, beside start and end (not on a stage): every stage of the workflow opens there,
+#           over each role's own host; handoff-start --host overrides it. Without it a role opens on its own host,
+#           else on the host of the session running handoff-start (see roles.example.yaml).
 # A review with next: end completes the loop; run handoff-finish to finish it by hand (when there is a finish stage).
 # A project workflows.yaml that should start design loops must define design-review-flow itself (copy it from here).
 

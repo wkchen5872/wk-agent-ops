@@ -18,7 +18,7 @@ sources:
 實作（Implement）、審查（Review）與收尾（Finish）三個 Agent 透過本機交件單自動接力，不需人工轉貼訊息。每個 Agent 完成一輪後以 `agent-handoff` 寫入交件單，Stop hook 隨即讀取並透過工作階段宿主（`xirp`、`herdr` 或 `herdr-app`）通知下一棒，或在需要人工介入時透過 Telegram 提醒你。[^handoff-scripts]
 
 - **單機範圍**：交件單與 hook 只存在於本機，預設不 `push`、不開 PR、不寫 GitHub。跨人協作請透過 GitHub PR（`repo-pr`、`change-impl-review`），詳見 [本機開發四階段流程](../workflow/local-development.md)。
-- **系統需求**：`git`、`python3` 版本 3.9 以上、`jq`（只有 `scripts/handoff/install.sh` 需要；寫交件單的 `handoff-write` 不需要）（macOS Command Line Tools 的 Python 3.9.6 即可），以及所用的宿主 CLI。支援 Claude Code、Codex、Pi（`pi`）與 Antigravity CLI（`agy`）。Antigravity 角色只能用 `herdr` 或 `herdr-app` + `hc`。其他角色也可用預設的 `xirp`。
+- **系統需求**：`git`、`python3` 版本 3.9 以上、`jq`（只有 `scripts/handoff/install.sh` 需要；寫交件單的 `handoff-write` 不需要）（macOS Command Line Tools 的 Python 3.9.6 即可），以及所用的宿主 CLI。支援 Claude Code、Codex、Pi（`pi`）與 Antigravity CLI（`agy`）。Antigravity 角色只能用 `herdr` 或 `herdr-app` + `hc`。其他角色也可用 `xirp`。
 - **流程圖稿**：[啟動流程圖（SVG）](diagrams/agent-handoff-start.svg) · [交接迴圈圖（SVG）](diagrams/agent-handoff-loop.svg) · [收尾清理圖（SVG）](diagrams/agent-handoff-cleanup.svg) · [Runtime 分層圖（SVG）](diagrams/agent-handoff-runtime.svg)
 - **流程與規劃圖稿**：[流程總覽（SVG）](diagrams/agent-handoff-workflow.svg) · [規劃的架構（SVG）](diagrams/agent-handoff-planned-architecture.svg) · [blocked 通知對象的四種情境（SVG）](diagrams/agent-handoff-blocked-routing.svg)
 
@@ -97,13 +97,14 @@ bash scripts/handoff/install.sh
 
 以下指令的 `<branch>` 可寫完整 branch 名稱 `feature/add-export`，或省略前綴寫 `add-export`；去掉 `feature/` 後就是 change 名稱。其他前綴（例如 `fix/`、`session/`）會被拒絕。
 
-### 1. `handoff-doctor [branch]` — 環境預檢
+### 1. `handoff-doctor [branch] | --host <host>` — 環境預檢
 
 檢查本機工具、宿主、Stop hook、角色範本（`roles.yaml` 或指定迴圈的 `loop.yaml`）與通知設定是否就緒，不開啟 Session 也不修改檔案：
 
 ```bash
-handoff-doctor            # 檢查 roles.yaml 的三個角色（有 design_review 時一併檢查）
-handoff-doctor add-export # 檢查執行中迴圈的實際設定（設計迴圈只檢查審查者）
+handoff-doctor            # 檢查 roles.yaml 的三個角色（有 design_review 時一併檢查），宿主依 handoff-start 的順序決定
+handoff-doctor --host xirp # 以指定宿主檢查，同 handoff-start --host
+handoff-doctor add-export # 檢查執行中迴圈記錄的設定與宿主（設計迴圈只檢查審查者；不接受 --host）
 ```
 
 若 `handoff-doctor` 回報 `warn notify`，迴圈仍可派送給下一個 Agent。需要 Telegram 提醒時，請依[通知安裝與升級說明](architecture.md#3-telegram-通知整合)確認 Python hook，再重跑 `handoff-doctor`。
@@ -124,16 +125,17 @@ handoff-start <branch> [選項]
 | `--review <override>` | 覆寫本次迴圈的審查者設定 |
 | `--workflow <名稱>` | 本次迴圈使用的 workflow（省略時用 `default`）：內建 `coding-review-flow` 審查通過即完成，`coding-auto-flow` 審查通過後自動收尾；見 [workflows.yaml](configure.md#3-流程設定agent-handoffworkflowsyaml)。已移除的 `--finish` 會被拒絕 |
 | `--reviewer-session <id>` | 重用審查宿主上既有的 Session（Xirp ID、herdr pane ID 或 Herdr App 終端機位址） |
+| `--host <xirp\|herdr\|herdr-app>` | 本次啟動的所有角色都開在這個宿主，優先於 workflow 與角色的 `host`；任務迴圈、設計審查迴圈與 `--role` 也接受。省略時的決定順序見 [Session hosts](#session-hosts工作階段宿主) |
 
 實作者收到的第一則訊息是 implement 階段的任務（內建或 `workflows.yaml` 設定的 `prompt`），接著 `engineer` 的 `instructions`。內建 workflow 依序以 `engineer`、`reviewer`、`closer` 開啟三個階段；舊的 `roles.yaml` 仍用 `implement`、`review`、`finish` 或設有 `prompt` 時會被拒絕，升級步驟見 [拆分 prompt 與角色改名](configure.md#拆分-prompt-與角色改名engineerreviewercloser)。
 
 #### 單獨開啟一個角色（`--role`）
 
 ```bash
-handoff-start [<branch>] --role <role> [--prompt <text>]
+handoff-start [<branch>] --role <role> [--prompt <text>] [--host <host>]
 ```
 
-不建立迴圈，用 `roles.yaml` 中 `<role>` 的工具、模型與 effort 開啟一個 Agent，第一則訊息是該角色的 `instructions` 接著 `--prompt`。有 `<branch>` 時在該分支的 worktree 工作（任何 `agent-start` 能解析的分支，不限 `feature/`），沒有時在目前目錄。設定 `profile` 的角色會被拒絕；不能與迴圈選項合用。細節見 [單獨開啟一個角色](configure.md#單獨開啟一個角色handoff-start---role)。外出時可用範例角色 `afk_orchestrator` 代為啟動、合併與清理多個 Change，見 [外出時的 orchestrator](configure.md#外出時的-orchestratorafk_orchestrator)。
+不建立迴圈，用 `roles.yaml` 中 `<role>` 的工具、模型與 effort 開啟一個 Agent，第一則訊息是該角色的 `instructions` 接著 `--prompt`。有 `<branch>` 時在該分支的 worktree 工作（任何 `agent-start` 能解析的分支，不限 `feature/`），沒有時在目前目錄。宿主依序取 `--host`、角色的 `host`、目前 Session 的宿主，都沒有時停下。設定 `profile` 的角色會被拒絕；不能與迴圈選項合用。細節見 [單獨開啟一個角色](configure.md#單獨開啟一個角色handoff-start---role)。外出時可用範例角色 `afk_orchestrator` 代為啟動、合併與清理多個 Change，見 [外出時的 orchestrator](configure.md#外出時的-orchestratorafk_orchestrator)。
 
 #### starter 報告
 
@@ -197,7 +199,7 @@ handoff-cleanup <branch> --yes  # 實際執行歸檔與清理
 建立 Change 並 commit planning artifacts 之後，在**作者自己的 Session** 內執行（Herdr App 終端機、herdr pane 或 Xirp Session）。執行指令的 Session 就是作者，工具以宿主回報的 agent 判斷，須為 Claude Code、Codex 或 Antigravity CLI。指令不建 worktree，也不開作者 Session：
 
 ```bash
-handoff-start add-export --workflow design-review-flow [--review <override>] [--reviewer-session <id>]
+handoff-start add-export --workflow design-review-flow [--review <override>] [--reviewer-session <id>] [--host <host>]
 ```
 
 實作階段設 `role: starter` 的 workflow 都會啟動設計迴圈，內建的是 `design-review-flow`（審查角色 `design_review`、輪數上限 3、`end: starter`、審查階段 `blocked: starter`）。舊的 `--design` 已移除，執行時會被拒絕並指向這個指令。`--impl` 與 `--worktree` 不能搭配設計迴圈。專案有自己的 `.agent-handoff/workflows.yaml` 時，它會取代全部內建 workflow：要先從 `workflows.example.yaml` 複製 `design-review-flow` 進去，否則會被當成未知的 workflow 拒絕，並列出已定義的 workflow。
@@ -219,7 +221,7 @@ handoff-start add-export --workflow design-review-flow [--review <override>] [--
 沒有 OpenSpec Change、也不需要自己分支的工作（例如寫一份文件再請人審查），用任務迴圈跑實作與審查：
 
 ```bash
-handoff-start --name fix-readme --prompt "整理 README" [--workflow <名稱>] [--impl <override>] [--review <override>] [--reviewer-session <id>]
+handoff-start --name fix-readme --prompt "整理 README" [--workflow <名稱>] [--impl <override>] [--review <override>] [--reviewer-session <id>] [--host <host>]
 ```
 
 - **在哪裡工作**：執行指令的那個 checkout，停在哪個分支就用哪個分支，不建分支也不建 worktree。checkout 必須乾淨，且 repo 的任何 worktree 都沒有同名迴圈。每一輪的 commit 會落在**目前的分支**上；不想這樣時，改用 `--role` 或 Change 迴圈。
@@ -236,16 +238,21 @@ handoff-start --name fix-readme --prompt "整理 README" [--workflow <名稱>] [
 
 ## Session hosts（工作階段宿主）
 
-宿主決定角色在哪裡執行與顯示，設定於 `.agent-handoff/roles.yaml`（可為頂層預設或個別角色覆寫）：
+宿主決定角色在哪裡執行與顯示。不用設定任何 `host`：在哪個宿主的 Session 裡執行 `handoff-start`，迴圈的角色就開在哪裡。`handoff-start` 依下列順序決定每個角色的宿主，先有值的就用，並記在 `loop.yaml`：
+
+1. `handoff-start --host <xirp|herdr|herdr-app>`：這次啟動的所有角色。
+2. workflow 的 `host`（`.agent-handoff/workflows.yaml`，與 `start`、`end` 同層；階段不接受 `host`）。
+3. 角色自己的 `host`（`.agent-handoff/roles.yaml` 的角色區段）。
+4. 執行 `handoff-start` 的 Session 所在的宿主。
+
+都沒有時（一般終端機）`handoff-start` 停下、不開任何 Session，並提示加上 `--host`。`roles.yaml` 不接受頂層 `host`，有的話會被拒絕，請刪掉那一行，改用上面三種設定之一。執行 `handoff-start` 的 Session 仍是 starter，不受 `--host` 或 workflow 的 `host` 影響。順序圖見[宿主決定順序圖（SVG）](diagrams/agent-handoff-host-decision.svg)。
 
 | 宿主 | 設定值 | 說明 |
 |---|---|---|
-| **Xirp**（預設） | `xirp` | 省略 `host` 時預設使用 |
-| **herdr（終端機 TUI）** | `host: herdr` | 依 `HERDR_SESSION`、`herdr_session`（`roles.yaml` 設定）或預設 session 開啟 Workspace 與 Tab |
-| **herdr-app（桌面 App）** | `host: herdr-app` | 透過 `herdr-core`（`hc`）於 Herdr 桌面 App 開啟 Space（`herdr-app do space.new`）與 Tab |
+| **Xirp** | `xirp` | 透過 Xirp 開啟 Session |
+| **herdr（終端機 TUI）** | `herdr` | 依 `HERDR_SESSION`、`herdr_session`（`roles.yaml` 設定）或預設 session 開啟 Workspace 與 Tab |
+| **herdr-app（桌面 App）** | `herdr-app` | 透過 `herdr-core`（`hc`）於 Herdr 桌面 App 開啟 Space（`herdr-app do space.new`）與 Tab |
 
-> 規劃中：宿主改為依指令、flow、角色、目前 Session 的順序決定，見[宿主決定順序圖（SVG）](diagrams/agent-handoff-host-decision.svg)。上表仍是目前的行為。
->
 > 備註：未來可能支援 `ghostty + tmux`（透過 `send-keys` 傳訊），目前尚未支援。各宿主的啟動、對話框處理與清理細節見 [Session Hosts 與疑難排解](hosts.md)。
 
 ### herdr-app（Herdr 桌面 App）

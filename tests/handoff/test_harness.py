@@ -77,7 +77,7 @@ class HarnessLayerTest(unittest.TestCase):
         for host in ("herdr", "herdr-app"):
             for role in ("implement", "review", "finish"):
                 with self.subTest("%s on %s" % (role, host)):
-                    template = self.agy_template(role, "host: %s\n" % host)
+                    template = self.agy_template(role, "host: %s\n  " % host)
                     args = harness.argv(template, "role name", os.path.join(ROOT, "tests", ".."))
                     self.assertEqual(args[:6], ["agy", "--model", "m", "--effort", "e", "--settings"])
                     self.assertEqual(json.loads(args[6]), {"trustedWorkspaces": [os.path.realpath(ROOT)]})
@@ -86,23 +86,21 @@ class HarnessLayerTest(unittest.TestCase):
                     self.assertEqual(HARNESSES["agy"].tool, "Antigravity")
 
     @staticmethod
-    def agy_template(role, top="", extra=""):
-        kv = kvfile.KV(top + role + ":\n  harness: agy\n  model: m\n  effort: e\n  name: n\n  prompt: p\n" + extra)
+    def agy_template(role, host="", extra=""):
+        kv = kvfile.KV(role + ":\n  " + host + "harness: agy\n  model: m\n  effort: e\n  name: n\n  prompt: p\n" + extra)
         return harness.parse_template(kv, role)
 
     def test_antigravity_rejects_xirp(self):
-        """Antigravity refuses explicit and default Xirp hosts"""
-        for top in ("", "host: xirp\n"):
-            with self.subTest("Antigravity refuses %s Xirp" % ("explicit" if top else "default")):
-                with self.assertRaisesRegex(HandoffError, r"implement.*xirp.*herdr.*herdr-app"):
-                    self.agy_template("implement", top)
+        """Antigravity refuses a Xirp host"""
+        with self.assertRaisesRegex(HandoffError, r"implement.*xirp.*herdr.*herdr-app"):
+            self.agy_template("implement", "host: xirp\n  ")
 
     def test_antigravity_rejects_other_harness_fields(self):
         """Antigravity reports fields reserved for Pi and Codex"""
         for key in ("provider", "billing", "profile"):
             with self.subTest("Antigravity refuses %s" % key):
                 with self.assertRaisesRegex(HandoffError, key):
-                    self.agy_template("review", "host: herdr-app\n", "  %s: value\n" % key)
+                    self.agy_template("review", "host: herdr-app\n  ", "  %s: value\n" % key)
 
     def test_names(self):
         rows = [
@@ -174,11 +172,12 @@ def between(lines, start, end):
 
 
 def staged(body):
-    """The reviewer section of the lines as a loop's review template: its built-in review prompt composed in."""
+    """The reviewer section of the lines as a loop's review template: its built-in review prompt composed in, and
+    host xirp when it sets none (as handoff-start decides it in a Xirp session)."""
     kv = kvfile.KV("\n".join(body) + "\n")
     t = RoleTemplate.from_kv(kv, "reviewer")
     prompt = prompts.compose("review", "", t.harness, t.instructions)
-    return kvfile.KV("\n".join(body).replace("reviewer:", "review:", 1) + '\n  prompt: "%s"\n' % prompt)
+    return kvfile.KV("\n".join(body).replace("reviewer:", "review:", 1) + '\n  prompt: "%s"\n  host: xirp\n' % prompt)
 
 
 class ExampleTemplateTest(unittest.TestCase):
@@ -214,7 +213,7 @@ class TemplateCheckTest(unittest.TestCase):
             harness.parse_template(kvfile.KV(text), sec)
         return str(e.exception)
 
-    GOOD = 'review:\n  harness: codex\n  model: m\n  effort: high\n  name: "n"\n  prompt: "p"\n'
+    GOOD = 'review:\n  host: xirp\n  harness: codex\n  model: m\n  effort: high\n  name: "n"\n  prompt: "p"\n'
 
     def test_messages(self):
         rows = [
@@ -222,7 +221,7 @@ class TemplateCheckTest(unittest.TestCase):
              "review template is missing: effort name prompt provider billing"),
             ("an unknown harness is refused", self.GOOD.replace("codex", "gemini"), "review",
              "review template harness must be one of claude, codex, pi, agy, got 'gemini'"),
-            ("an unknown host is refused", "host: tmux\n" + self.GOOD, "review",
+            ("an unknown host is refused", self.GOOD.replace("xirp", "tmux"), "review",
              "review host must be one of xirp, herdr, herdr-app, got 'tmux'"),
             ("a review worktree is shared or new", self.GOOD + "  worktree: mine\n", "review",
              "review worktree must be shared or new, got 'mine'"),

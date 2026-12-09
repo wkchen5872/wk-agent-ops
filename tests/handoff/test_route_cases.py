@@ -259,11 +259,6 @@ class RouteCases(unittest.TestCase):
         self.assertEqual(self.box.created(), "1")
         self.assertTrue(grep(self.box.msgs(), f"^sess-1\t.*{head}"), self.box.msgs())
 
-    def test_route_14(self):
-        """a loop.yaml without host fields is routed through Xirp"""
-        self.assertFalse(grep(read(self.yaml(self.shared)), "host"))
-        self.assertTrue(grep(self.box.msgs(), "^sess-1\t"))
-
     def test_route_15(self):
         """a blocked review only notifies the user"""
         before = self.box.msgs()
