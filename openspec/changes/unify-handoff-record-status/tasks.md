@@ -30,9 +30,9 @@
 ## 6. 整合驗收
 
 - [x] 6.1 執行 `tests/run_all.sh`。測試要求：全部通過，輸出記入 Work Item 或 PR。
-- [ ] 6.2 實際迴圈驗收（無法自動化：要確認真的 Agent 照新文字寫出正確的交件單）。步驟：升級 runtime 與本 repo 的 Skill 後，在 drill worktree 以 `handoff-start <branch> --workflow coding-auto-flow` 跑一個小 change，從 Agent Session 啟動，並讓第一輪審查不通過。預期結果：`02-review.yaml` 為 `status: failure` 且有 `report` 與 `note`、沒有 `verdict`，實作者收到修正訊息；下一輪審查為 `status: done`，收尾自動開啟並寫出 `finish`/`done`；每張交件單都有 `note`；`routing.log` 的動作名稱與升級前相同。通知以「從有 starter 的 Agent Session 啟動、三個進度通知開關都開啟、兩輪都成功交付」為前提，逐張交件單核對：兩張 `implement`/`done` 各產生一則實作交件通知，`review`/`failure` 一則審查退回，`review`/`done` 一則審查通過，`finish`/`done` 一則收尾完成，都送給使用者；迴圈完成時 starter 另收到一則報告。測試要求：把實際結果與各交件單內容記入 Work Item 或 PR。
-- [ ] 6.3 設計迴圈驗收。步驟：以 `--workflow design-review-flow` 對一個小 change 跑到審查通過。預期結果：使用者收到通過通知，作者 Session 收到一則報告，沒有任何角色被要求繼續。測試要求：結果記入 Work Item 或 PR。
-- [ ] 6.4 舊迴圈驗收。步驟：在 drill worktree 放一個最新交件單為舊格式 `review`/`done`/`changes-required` 的迴圈，執行 `handoff-route --foreground`。預期結果：實作者收到修正訊息。測試要求：結果記入 Work Item 或 PR。
+- [x] 6.2 實際迴圈驗收（無法自動化：要確認真的 Agent 照新文字寫出正確的交件單）。步驟：升級 runtime 與本 repo 的 Skill 後，在 drill worktree 以 `handoff-start <branch> --workflow coding-auto-flow` 跑一個小 change，從 Agent Session 啟動，並讓第一輪審查不通過。預期結果：`02-review.yaml` 為 `status: failure` 且有 `report` 與 `note`、沒有 `verdict`，實作者收到修正訊息；下一輪審查為 `status: done`，收尾自動開啟並寫出 `finish`/`done`；每張交件單都有 `note`；`routing.log` 的動作名稱與升級前相同。通知以「從有 starter 的 Agent Session 啟動、三個進度通知開關都開啟、兩輪都成功交付」為前提，逐張交件單核對：兩張 `implement`/`done` 各產生一則實作交件通知，`review`/`failure` 一則審查退回，`review`/`done` 一則審查通過，`finish`/`done` 一則收尾完成，都送給使用者；迴圈完成時 starter 另收到一則報告。測試要求：把實際結果與各交件單內容記入 Work Item 或 PR。
+- [x] 6.3 設計迴圈驗收。步驟：以 `--workflow design-review-flow` 對一個小 change 跑到審查通過。預期結果：使用者收到通過通知，作者 Session 收到一則報告，沒有任何角色被要求繼續。測試要求：結果記入 Work Item 或 PR。
+- [x] 6.4 舊迴圈驗收。步驟：在 drill worktree 放一個最新交件單為舊格式 `review`/`done`/`changes-required` 的迴圈，執行 `handoff-route --foreground`。預期結果：實作者收到修正訊息。測試要求：結果記入 Work Item 或 PR。
 
 ## Workflow follow-up
 
