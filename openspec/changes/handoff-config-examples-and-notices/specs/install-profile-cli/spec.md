@@ -12,11 +12,11 @@ The installer SHALL write `roles.example.yaml`, `workflows.example.yaml`, and `a
 - **THEN** the three files are unchanged and the three example files are present beside them
 
 ### Requirement: The installer reports the runtime's check of the handoff configuration
-After installing, the installer SHALL run the installed runtime's `handoff-doctor --config` in the main worktree and print its `fail` and `warn` lines. With a `fail` line it SHALL name the example files and exit non-zero, after everything else is installed. With only `warn` lines or none it SHALL exit zero. When no installed runtime supports `--config`, it SHALL skip the check and keep its exit status.
+After installing, the installer SHALL run the installed runtime's `handoff-doctor --config` in the main worktree and print its `fail` and `warn` lines. With a `fail` line it SHALL name the example files and exit with status 2, after everything else is installed; status 1 stays the status of a failed installation. With only `warn` lines or none it SHALL exit zero. When no installed runtime supports `--config`, it SHALL skip the check and keep its exit status.
 
 #### Scenario: Configuration that must change
 - **WHEN** `roles.yaml` sets `max_rounds` and the installer runs with a current runtime
-- **THEN** the skills and example files are installed, the output names `max_rounds` and `.agent-handoff/roles.example.yaml`, and the installer exits non-zero
+- **THEN** the skills and example files are installed, the output names `max_rounds` and `.agent-handoff/roles.example.yaml`, and the installer exits with status 2
 
 #### Scenario: Setting no longer used
 - **WHEN** `roles.yaml` has a top-level `host` and is otherwise valid, and the installer runs

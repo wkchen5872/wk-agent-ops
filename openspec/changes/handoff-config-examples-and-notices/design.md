@@ -3,7 +3,8 @@
 - 專案安裝程式（`scripts/skills/install.sh`）在主 worktree 的 `.agent-handoff/` 建立 `roles.yaml`、`workflows.yaml`、`afk-orchestrator.md`，只在檔案不存在時建立。範例檔隨 Skill 安裝在 `.claude/skills/agent-handoff/` 與 `.agents/skills/agent-handoff/`，不在使用者編輯的檔案旁邊。
 - runtime 在 `handoff-start` 與 `handoff-doctor` 讀設定檔時驗證格式，錯誤以例外拒絕（`workflows.parse`、`model.moved_settings_check`、`model.role_prompt_check`）。
 - 安裝程式另有三段自己的文字比對（`workflows.yaml` 的 role／prompt 行數、`roles.yaml` 呼叫 `change-review`、review prompt 缺少必要內容），與 runtime 的驗證重複，而且角色的 `prompt` 現在一律被 runtime 拒絕。
-- 使用者的決定（2026-12-10）：設定需要修改時安裝照常完成、最後報錯；已不使用的設定只顯示訊息、不改使用者的檔案；範例覆寫時不比對新舊差異。
+- 使用者的決定（2026-12-10）：設定需要修改時安裝照常完成、最後報錯；已不使用的設定只顯示訊息、不改使用者的檔案；範例覆寫時不比對新舊差異；「設定要修改」用與安裝失敗不同的結束碼；可忽略的設定先提醒一個版本再拒絕。
+- 參考的慣例：套件管理工具不覆寫使用者的設定檔，把新版預設放在旁邊（pacman 的 `.pacnew`、RPM 的 `.rpmnew`、dpkg 的 `.dpkg-dist`）；安裝工具的失敗狀態只代表安裝本身失敗，設定是否可用由程式啟動時與診斷指令（`brew doctor` 一類）判斷；移除設定前先提醒一個版本。
 
 ## Goals / Non-Goals
 
@@ -46,7 +47,12 @@ runtime 的驗證目前在第一個錯誤就停下。`--config` 依序執行各�
 
 `model.py` 內一張表，每列是「檔案、設定的位置、訊息」。讀 `roles.yaml` 時符合的列不拒絕，只產生 `warn`。第一列是 `roles.yaml` 最上層的 `host`：目前被拒絕，改為忽略。它原本的用途（選宿主）已有後備：執行 `handoff-start` 的 Session 所在的宿主。
 
-判斷一個設定屬於哪一類的規則：忽略它之後迴圈仍能照預設運作的，放進這張表；需要使用者在別處補上值才能運作的（例如 `max_rounds` 要搬到階段的 `max_round`），維持 `fail`。
+移除設定的規則，之後的 change 都照這個做：
+
+- 忽略它之後迴圈仍能照預設運作的設定：移除的那個版本放進這張表（`warn`），下一個發布版本才從表中拿掉並改為拒絕（`fail`）。
+- 需要使用者在別處補上值才能運作的設定（例如 `max_rounds` 要搬到階段的 `max_round`）：直接 `fail`，因為忽略它會讓迴圈在使用者不知情時改變行為。
+
+「下一個版本」由維護者在之後的 change 處理：表中每一列註明加入時的版本，runtime 不自行依版本號或日期切換。最上層的 `host` 已經被拒絕過一個版本，但使用者要它回到提醒，所以從這個版本重新起算。
 
 `warn` 出現在 `handoff-doctor --config` 與一般的 `handoff-doctor`。`handoff-start` 不印、不拒絕。
 
@@ -55,7 +61,7 @@ runtime 的驗證目前在第一個錯誤就停下。`--config` 依序執行各�
 安裝程式完成所有安裝（含 D1 的範例檔）後：
 
 1. 已安裝的 runtime 有 `handoff-doctor` 且支援 `--config` 時，在主 worktree 執行它，照錄 `fail` 與 `warn` 行。
-2. 有 `fail`：最後印出必須修改的檔案與對應的範例檔路徑，安裝程式以結束碼 1 結束。
+2. 有 `fail`：最後印出必須修改的檔案與對應的範例檔路徑，安裝程式以結束碼 2 結束。結束碼 1 保留給安裝本身失敗，兩者同時發生時為 1。
 3. 只有 `warn` 或沒有問題：結束碼 0。
 4. runtime 不存在或沒有 `--config`（舊版）：沿用現有的「請升級 runtime」提醒，不檢查設定檔，結束碼不受影響。
 
@@ -65,7 +71,8 @@ runtime 的驗證目前在第一個錯誤就停下。`--config` 依序執行各�
 
 ## Risks / Trade-offs
 
-- 安裝程式以非零結束會讓串接它的腳本停下 → 這是使用者要的「卡住」；Skill 與範例檔在結束前已更新，改好設定後重跑即可。
+- 安裝程式以結束碼 2 結束會讓串接它的腳本停下 → 這是使用者要的「卡住」；Skill 與範例檔在結束前已更新，改好設定後重跑即可。要分辨的腳本可以把 2 當成「已安裝」。
+- 「先提醒一版再拒絕」靠維護者記得在下一版處理 → 表中每一列註明加入的版本，審查移除設定的 change 時對照。
 - 舊 runtime 搭配新安裝程式時不檢查設定檔 → 既有的升級提醒已要求先升級 runtime。
 - `--config` 一次只回報每項驗證的第一個錯誤 → 多個格式錯誤要重跑幾次；常見情況是一次升級只有一兩項要改。
 - 最上層 `host` 改為忽略後，寫了它的 repo 會改用啟動 Session 的宿主，可能與原本寫的不同 → `warn` 訊息說明這一點與三種指定宿主的方式。
@@ -73,5 +80,5 @@ runtime 的驗證目前在第一個錯誤就停下。`--config` 依序執行各�
 ## Migration Plan
 
 1. 升級 runtime（`bash scripts/handoff/install.sh`），再跑專案安裝程式。
-2. 安裝程式以非零結束時，依 `fail` 行與 `.agent-handoff/*.example.*` 修改設定檔後重跑。
+2. 安裝程式以結束碼 2 結束時，依 `fail` 行與 `.agent-handoff/*.example.*` 修改設定檔後重跑。
 3. 回復：重新安裝舊版 runtime 與舊版專案 Skill；多出來的範例檔可以留著或刪除，舊版不讀它們。
