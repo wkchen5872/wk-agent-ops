@@ -106,7 +106,7 @@ A loop SHALL have one start worktree, chosen by `handoff-start`. A stage without
 - **THEN** the records are numbered 01 to 04 across both worktrees
 
 ### Requirement: The branch follows the work between worktrees
-When a round is handed to a stage whose worktree does not hold the loop's branch, the hook SHALL find the worktree that has the branch from git, confirm that it and the stage's worktree have no uncommitted non-ignored changes, then leave the first at its current commit without the branch and check the branch out in the second. The branch then points at the record's `head`. When a worktree is not clean or git refuses a step, the hook SHALL stop for the user and leave the branch where it was.
+When a round is handed to a stage whose worktree does not have the loop's branch, the hook SHALL find the worktree that has it from git, confirm both worktrees are clean, leave the first at its commit without the branch, and check the branch out in the second. Before the stage is opened or messaged, its worktree's `HEAD` SHALL equal the record's `head`. When a check fails or git refuses a step, the hook SHALL stop for the user and leave the branch where it was.
 
 #### Scenario: Branch moves to the receiving stage
 - **WHEN** `deployment` in the start worktree hands over commit X on `feature/app-deploy` and `log` has its own worktree
@@ -131,6 +131,14 @@ When a round is handed to a stage whose worktree does not hold the loop's branch
 #### Scenario: Receiving checkout fails after the source let go
 - **WHEN** the worktree holding the branch has been left detached at X and git then refuses to check the branch out in the receiving worktree
 - **THEN** the hook checks the branch out again in the worktree that held it before it notifies the user, so that worktree is on the branch at X, the receiving worktree is unchanged, and the record is not handed over
+
+#### Scenario: Receiving checkout moved on while a delivery waited
+- **WHEN** the branch was moved to the `log` worktree at X, the message to `log` could not be delivered, the `log` worktree's `HEAD` has since become Y, and the record is routed again
+- **THEN** `log` is neither opened nor messaged, the user is notified naming the worktree, X and Y, and the `log` worktree stays at Y
+
+#### Scenario: Retry with the receiving checkout unchanged
+- **WHEN** the same delivery is retried while the `log` worktree is still at X and clean
+- **THEN** the record is handed to `log` once
 
 #### Scenario: Holder is read from git
 - **WHEN** a record is routed after the branch moved to the `log` worktree
