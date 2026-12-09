@@ -532,6 +532,7 @@ FINISH_TEMPLATE = r"""template_finish:
 
 
 GIT_SHIM = r"""#!/usr/bin/env bash
+if [[ -n "${FAKE_GIT_LIST_FAIL:-}" && -e "$FAKE_GIT_LIST_FAIL" && " $* " == *" worktree list "* ]]; then rm -f "$FAKE_GIT_LIST_FAIL"; exit 1; fi
 if [[ -n "${FAKE_GIT_MOVE_TO:-}" && "$1" == -C && " $* " == *" worktree add "* ]]; then @REAL_GIT@ -C "$2" update-ref refs/heads/feature/add-export "$FAKE_GIT_MOVE_TO"; fi
 exec @REAL_GIT@ "$@"
 """

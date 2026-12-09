@@ -73,10 +73,12 @@ def _check_repo(main_wt: str, host: str = "") -> int:
             except HandoffError as e:
                 print("\n".join(checks.check_base(roles) + [check_line("fail", "role", str(e))]))
                 return 1
-            with open(scratch + ".design", encoding="utf-8", errors="surrogateescape") as f:
-                text = f.read()
+            # The design_review role as the design workflow's first stage naming it stages it.
+            staged = kvfile.load(scratch + ".design")
+            sec = next(workflows.scratch_sec(design, s) for s in workflows.opened_stages(design)
+                       if design.stages[s].role == "design_review")
             with open(scratch, "a", encoding="utf-8", errors="surrogateescape") as f:
-                f.write(text[text.index("design_review:\n"):])
+                f.write("design_review:\n" + "".join('  %s: "%s"\n' % kv for kv in staged.section(sec).items()))
             secs.append("design_review")
         return checks.preflight(scratch, secs, roles)
     finally:

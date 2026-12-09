@@ -329,8 +329,12 @@ def task_error(wf: Workflow) -> Optional[str]:
 
 
 def scratch_sec(wf: Workflow, stage: str) -> str:
-    """The section stage_roles writes a stage's role under: the stage's name, or a design loop's role name."""
-    return wf.stages[stage].role if wf.design else stage
+    """The section stage_roles writes a stage's role under: the stage's name; in a design loop the role's name, which
+    its checks report, unless another stage names the same role (each stage keeps its own prompt and override)."""
+    role = wf.stages[stage].role
+    if wf.design and [wf.stages[s].role for s in opened_stages(wf)].count(role) == 1:
+        return role
+    return stage
 
 
 def opened_stages(wf: Workflow) -> List[str]:

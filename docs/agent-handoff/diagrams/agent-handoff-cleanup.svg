@@ -26,7 +26,7 @@
 
 <rect x="910" y="180" width="430" height="60" rx="8" fill="#fffaf0" stroke="#d2a14a" stroke-width="1.5"/>
 <text x="925" y="205" font-size="15" fill="#9a3412" font-weight="600" font-family="SF Mono, Menlo, monospace">handoff-cleanup &lt;change-id&gt; --abandon</text>
-<text x="925" y="228" font-size="13" fill="#78350f">放棄迴圈：不需 finish/done 紀錄即可執行清理與封存</text>
+<text x="925" y="228" font-size="13" fill="#78350f">放棄迴圈：不需完成的交件單即可執行清理與封存</text>
 
 <!-- 中間左側：安全驗證門檻 -->
 <rect x="40" y="280" width="450" height="540" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
@@ -36,14 +36,14 @@
 <!-- 門檻 1 -->
 <rect x="60" y="360" width="410" height="120" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
 <text x="75" y="390" font-size="17" fill="#19344c" font-weight="700">門檻 1：收尾紀錄判定</text>
-<text x="75" y="418" font-size="14" fill="#42556d">• 正常：最新為 finish / done，或 review-flow 通過且未開收尾</text>
+<text x="75" y="418" font-size="14" fill="#42556d">• 正常：最新交件單為 done，且其階段的 next 為 end</text>
 <text x="75" y="440" font-size="14" fill="#42556d">• 放棄流程（--abandon）：允許未完成紀錄</text>
 <text x="75" y="462" font-size="13" fill="#b42318">❌ 未完成且未帶 --abandon 則立即終止並報警</text>
 
 <!-- 門檻 2 -->
 <rect x="60" y="500" width="410" height="140" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
 <text x="75" y="530" font-size="17" fill="#19344c" font-weight="700">門檻 2：工作區乾淨檢查 (Cleanliness)</text>
-<text x="75" y="558" font-size="14" fill="#42556d">• 掃描所有涉及之 worktrees（impl / review / finish）</text>
+<text x="75" y="558" font-size="14" fill="#42556d">• 掃描所有涉及之 worktrees（起始與各階段的 worktree）</text>
 <text x="75" y="580" font-size="14" fill="#42556d">• 檢查 staged、unstaged 與 untracked 檔案</text>
 <text x="75" y="602" font-size="13" fill="#b42318">❌ 任一 worktree 有未提交代碼即中斷，拒絕刪除</text>
 <text x="75" y="624" font-size="12" fill="#5f7186">保護原則：絕不遺失開發者尚未 commit 的成果</text>
@@ -95,7 +95,7 @@
 <text x="60" y="945" font-size="15" fill="#42556d" font-weight="400">• <tspan font-weight="700" fill="#19344c">寧可報錯不冒險刪除：</tspan>任何 worktree 只要有未暫存修改（dirty state），腳本立即報錯退出，絕不強制重設（reset）或丟棄檔案。</text>
 <text x="60" y="975" font-size="15" fill="#42556d" font-weight="400">• <tspan font-weight="700" fill="#19344c">Git 生命週期與 Agent 迴圈解耦：</tspan>迴圈只管 Agent 之間的協作自動化。分支合併（merge）、PR 審查決策、遠端刪除分支等均保留在標準 Git 流程中。</text>
 <text x="60" y="1005" font-size="15" fill="#42556d" font-weight="400">• <tspan font-weight="700" fill="#19344c">乾跑驗證（Safe Dry Run）：</tspan>不帶 --yes 參數時僅作為唯讀查詢，詳細列出受影響的 Session 清單與路徑，方便人工檢核。</text>
-<text x="60" y="1035" font-size="15" fill="#42556d" font-weight="400">• <tspan font-weight="700" fill="#19344c">非破壞性放棄（Abandon）：</tspan>帶 --abandon 時即便未達最終 done / finish，也能安全打包中斷的探索工作，並完整釋放背景資源。</text>
+<text x="60" y="1035" font-size="15" fill="#42556d" font-weight="400">• <tspan font-weight="700" fill="#19344c">非破壞性放棄（Abandon）：</tspan>帶 --abandon 時即便迴圈未完成，也能安全打包中斷的探索工作，並完整釋放背景資源。</text>
 
 <line x1="60" y1="1065" x2="1340" y2="1065" stroke="#e2e8f0" stroke-width="1"/>
 <text x="60" y="1100" font-size="14" fill="#64748b" font-family="SF Mono, Menlo, monospace">相關指令：handoff-start &lt;change&gt;  |  handoff-finish &lt;change&gt;  |  handoff-cleanup &lt;change&gt; [--abandon] [--yes]</text>

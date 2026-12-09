@@ -8,7 +8,7 @@ from typing import Dict, List, Optional
 
 from agent_runtime import proc
 
-from . import kvfile
+from . import HandoffError, kvfile
 from .model import Loop, session_sec, stage_names
 
 # A record of any stage a workflow may define (agent-handoff-records): NN-<stage>.yaml.
@@ -30,10 +30,35 @@ def load_loop(d: str) -> kvfile.KV:
     return kvfile.load(loop_yaml(d))
 
 
+# The sections a loop.yaml written before stages were named keeps its sessions in (design D10). Read only to clean such
+# a loop up: routing never continues it.
+LEGACY_SESSIONS = {"implementer": "implement", "reviewer": "review", "finish": "finish"}
+
+
 def stage_worktrees(kv: kvfile.KV) -> List[str]:
-    """The worktree every stage of loop.yaml records, start stage first; "" for a stage with none yet."""
+    """The worktree every stage of loop.yaml records, start stage first; "" for a stage with none yet. A loop.yaml
+    without start lists the worktrees of its earlier fixed sections."""
     start, names = kv.value("start"), stage_names(kv)
+    if not start:
+        return [kv.value(k + ".worktree") for k in LEGACY_SESSIONS]
     return [kv.value(session_sec(s) + ".worktree") for s in [start] + [n for n in names if n != start] if s]
+
+
+def legacy_text(text: str) -> str:
+    """A loop.yaml written before stages were named, read as stage sections (implementer -> session_implement,
+    review_template -> template_review, ...) so that cleanup can close what it opened; text with a start is returned
+    as it is."""
+    if kvfile.KV(text).value("start"):
+        return text
+    lines = []
+    for line in text.split("\n"):
+        head = line.split(":", 1)[0] if line[:1] not in (" ", "\t", "") and line.rstrip().endswith(":") else None
+        if head in LEGACY_SESSIONS:
+            line = session_sec(LEGACY_SESSIONS[head]) + ":"
+        elif head and head.endswith("_template") and head[:-len("_template")] in LEGACY_SESSIONS.values():
+            line = "template_%s:" % head[:-len("_template")]
+        lines.append(line)
+    return "\n".join(lines) + "".join("\nstage_%s:\n  next: end" % s for s in LEGACY_SESSIONS.values()) + "\nstart: implement\n"
 
 
 def loop_dirs(d: str) -> List[str]:
@@ -66,10 +91,8 @@ def find_loop_dir(change: str, d: Optional[str] = None) -> Optional[str]:
         if not os.path.isfile(loop_yaml(change_dir(line[9:], change))):
             continue
         kv = load_loop(change_dir(line[9:], change))
-        if not kv.value("start"):
-            # A loop started before stages were named (design D10): only its own directory is found, to clean it up.
-            return change_dir(line[9:], change)
-        impl = kv.value(session_sec(kv.value("start")) + ".worktree")
+        start = kv.value("start")
+        impl = kv.value(session_sec(start) + ".worktree") if start else kv.value("implementer.worktree")
         if impl and os.path.isfile(loop_yaml(change_dir(impl, change))):
             return change_dir(impl, change)
     return None
@@ -137,9 +160,14 @@ def stage_worktree(loop: Loop, stage: str, mode: Optional[str] = None) -> str:
 
 
 def branch_holder(any_wt: str, branch: str) -> Optional[str]:
-    """The worktree git reports branch checked out in (design D6: it is never recorded); None when none has it."""
+    """The worktree git reports branch checked out in (design D6: it is never recorded); None when none has it.
+    Raises HandoffError when git cannot list the worktrees, so an unknown holder is never taken for none."""
+    r = proc.run(["git", "-C", any_wt, "worktree", "list", "--porcelain"])
+    if r.returncode != 0:
+        raise HandoffError("git could not list the worktrees of %s, so the worktree that has %s is unknown"
+                           % (any_wt, branch))
     wt = None
-    for line in proc.run(["git", "-C", any_wt, "worktree", "list", "--porcelain"]).stdout.split("\n"):
+    for line in r.stdout.split("\n"):
         if line.startswith("worktree "):
             wt = line[9:]
         elif line == "branch refs/heads/" + branch:

@@ -36,7 +36,7 @@
 <rect x="940" y="186" width="420" height="874" rx="18" fill="#eef3f9"/>
 <rect x="940" y="186" width="420" height="100" rx="18" fill="#19344c"/>
 <text x="962" y="222" font-size="21" fill="#ffffff" font-weight="700" text-anchor="start">審查者 · Codex（Sol）</text>
-<text x="962" y="250" font-size="17" fill="#d6e2ef" font-weight="400" text-anchor="start">預設共用 A；new：B 停在指定 commit</text>
+<text x="962" y="250" font-size="17" fill="#d6e2ef" font-weight="400" text-anchor="start">預設共用 A；new：分支移到 B</text>
 <text x="962" y="274" font-size="17" fill="#d6e2ef" font-weight="400" text-anchor="start">Session 跨輪保留</text>
 <rect x="60" y="310" width="380" height="96" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
 <text x="78" y="344" font-size="22" fill="#19344c" font-weight="650" text-anchor="start">① 實作或修正</text>
@@ -76,7 +76,7 @@
 <text x="925" y="982" font-size="14" fill="#4a4f66" font-weight="600" text-anchor="middle">停下</text>
 <rect x="520" y="860" width="360" height="176" rx="14" fill="#ffffff" stroke="#9a9db3" stroke-width="2"/>
 <text x="538" y="894" font-size="20" fill="#19344c" font-weight="650" text-anchor="start">審查者停下 → hook</text>
-<text x="538" y="926" font-size="17" fill="#1f7a4d" font-weight="600" text-anchor="start">done（pass）→ 通知你（auto：開收尾）</text>
+<text x="538" y="926" font-size="17" fill="#1f7a4d" font-weight="600" text-anchor="start">done（pass）→ next（end 或 finish）</text>
 <text x="538" y="953" font-size="17" fill="#b42318" font-weight="600" text-anchor="start">failure → 通知實作者</text>
 <text x="538" y="980" font-size="17" fill="#42556d" font-weight="400" text-anchor="start">blocked 或超過輪數上限 → 通知你</text>
 <text x="538" y="1007" font-size="15" fill="#5f7186" font-weight="400" text-anchor="start">停下與完成也回報 starter（有的話）</text>
@@ -87,8 +87,8 @@
 <rect x="660.0" y="1048.0" width="80" height="32" rx="16.0" fill="#ffffff" stroke="#1f7a4d" stroke-width="1.5"/>
 <text x="700" y="1069.6" font-size="16" fill="#1f7a4d" font-weight="700" text-anchor="middle">done</text>
 <rect x="40" y="1100" width="1320" height="296" rx="18" fill="#eef6f0"/>
-<text x="62" y="1136" font-size="21" fill="#19344c" font-weight="700" text-anchor="start">收尾 · 你執行 handoff-finish（auto-flow 時由 hook）開 Session：$openspec-commit {change}</text>
-<text x="62" y="1164" font-size="17" fill="#42556d" font-weight="400" text-anchor="start">先確認 done（pass）對應 A 目前乾淨的 HEAD；預設在 A 進行，new 時 A 分離在同一 commit、新 worktree 接手分支</text>
+<text x="62" y="1136" font-size="21" fill="#19344c" font-weight="700" text-anchor="start">收尾 · coding-auto-flow 的 finish 階段由 hook 開：$openspec-commit {change}（handoff-finish 另開的 closer 不屬於迴圈）</text>
+<text x="62" y="1164" font-size="17" fill="#42556d" font-weight="400" text-anchor="start">交接前確認 HEAD 等於交件單的 head；預設在 A 進行，worktree: new 時 A 分離在同一 commit、分支移到新 worktree</text>
 <rect x="60" y="1188" width="236" height="172" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
 <text x="78" y="1222" font-size="21" fill="#19344c" font-weight="650" text-anchor="start">⑥ 選定並檢查</text>
 <text x="78" y="1252" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">選定未封存的 Change</text>

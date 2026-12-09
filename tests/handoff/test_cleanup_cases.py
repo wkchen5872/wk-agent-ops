@@ -16,6 +16,92 @@ REVIEW = ("--role", "review", "--status", "done", "--head", "HEAD")
 FINISH = ("--role", "finish", "--status", "done", "--head", "HEAD")
 
 
+# A loop.yaml as the runtime before generalize-handoff-stages wrote it: fixed implementer, reviewer and finish sections.
+OLD_LOOP = """change: add-export
+workflow: coding-review-flow
+stage_implement:
+  next: review
+  max_round: 3
+stage_review:
+  next: end
+  failure: implement
+implementer:
+  session: impl-1
+  worktree: {start}
+reviewer:
+  session: rev-1
+  worktree: {review}
+implement_template:
+  host: xirp
+  harness: claude
+  model: opus
+  effort: high
+  name: "claude - impl - {{change}}"
+  prompt: "implement {{change}}"
+review_template:
+  host: xirp
+  worktree: {mode}
+  harness: codex
+  model: gpt-6.2-sol
+  effort: high
+  name: "codex - review - {{change}}"
+  prompt: "review {{change}}"
+"""
+
+
+class LegacyLoopCleanup(unittest.TestCase):
+    """A loop started by the runtime before stages were named is cleaned up whole with --abandon, then started again
+    (codex-stages-impl-r01/F-01)."""
+
+    def setUp(self):
+        self.box = Sandbox()
+        self.addCleanup(self.box.close)
+        self.main = self.box.tmp / "old"
+        self.box.new_project(self.main)
+        self.box.use_project(self.main)
+        self.box.fresh_state("old")
+        self.start = Path(f"{self.main}-add-export")
+        self.box.git(self.main, "worktree", "add", "-q", str(self.start), "feature/add-export")
+
+    def old_loop(self, mode):
+        review = Path(f"{self.start}-review") if mode == "new" else self.start
+        if mode == "new":
+            self.box.git(self.main, "worktree", "add", "-q", "--detach", str(review), "feature/add-export")
+        text = OLD_LOOP.format(start=self.start, review=review if mode == "new" else "", mode=mode)
+        for wt in {self.start, review}:
+            (wt / HANDOFF).mkdir(parents=True, exist_ok=True)
+            (wt / HANDOFF / "loop.yaml").write_text(text, encoding="utf-8")
+        (self.start / HANDOFF / "01-implement.yaml").write_text("change: add-export\nround: 1\nrole: implement\n"
+                                                                "status: done\nnote: n\n", encoding="utf-8")
+        (review / HANDOFF / "r1.md").write_text("finding\n", encoding="utf-8")
+        (review / HANDOFF / "02-review.yaml").write_text("change: add-export\nround: 1\nrole: review\nstatus: failure\n"
+                                                         f"report: {HANDOFF}/r1.md\nnote: n\n", encoding="utf-8")
+        return review
+
+    def test_separate_review_worktree(self):
+        review = self.old_loop("new")
+        preview = self.box.hclean(self.main, "add-export", "--abandon", stderr=subprocess.STDOUT)
+        for part in ("impl-1", "rev-1", str(self.start), str(review)):
+            self.assertIn(part, preview.stdout)
+        out = self.box.hclean(self.main, "add-export", "--abandon", "--yes", stderr=subprocess.STDOUT)
+        self.assertEqual(out.returncode, 0, out.stdout)
+        self.assertEqual(sorted(self.box.deleted().splitlines()), ["impl-1", "rev-1"], out.stdout)
+        self.assertFalse(self.start.exists() or review.exists(), out.stdout)
+        archive = self.main / ARCHIVE
+        for path in (archive / self.start.name / "01-implement.yaml", archive / review.name / "02-review.yaml",
+                     archive / review.name / "r1.md"):
+            self.assertTrue(path.is_file(), out.stdout)
+        started = self.box.start_in(self.main, "add-export", stderr=subprocess.STDOUT)
+        self.assertEqual(started.returncode, 0, started.stdout)
+
+    def test_shared_worktree(self):
+        self.old_loop("shared")
+        out = self.box.hclean(self.main, "add-export", "--abandon", "--yes", stderr=subprocess.STDOUT)
+        self.assertEqual(out.returncode, 0, out.stdout)
+        self.assertEqual(sorted(self.box.deleted().splitlines()), ["impl-1", "rev-1"], out.stdout)
+        self.assertFalse(self.start.exists(), out.stdout)
+
+
 class CleanupCases(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

@@ -10,7 +10,7 @@
 <rect width="1400" height="1790" fill="#f5f7fb"/>
 <g font-family="PingFang TC, Noto Sans CJK TC, sans-serif">
 <text x="40" y="70" font-size="34" fill="#19344c" font-weight="700" text-anchor="start">啟動一個交接迴圈：誰開什麼</text>
-<text x="40" y="108" font-size="19" fill="#42556d" font-weight="400" text-anchor="start">你下啟動指令；審查由 hook 依範本自動開；預設 coding-review-flow 審查通過即完成，coding-auto-flow 自動收尾</text>
+<text x="40" y="108" font-size="19" fill="#42556d" font-weight="400" text-anchor="start">你下啟動指令；之後的階段由 hook 依範本開；範例 coding-review-flow 審查通過即完成，coding-auto-flow 交給 finish 階段</text>
 <rect x="1202" y="40" width="158" height="42" rx="21" fill="#fde8d7"/>
 <text x="1281" y="68" font-size="19" fill="#9a3412" font-weight="600" text-anchor="middle">已實作 · 已演練</text>
 <rect x="40" y="140" width="426" height="196" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
@@ -30,8 +30,8 @@
 <text x="511" y="293" font-size="14" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">$change-impl-review {change} {round} {head}</text>
 <text x="505" y="324" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">最後：handoff-write --role review</text>
 <rect x="934" y="140" width="426" height="196" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
-<text x="952" y="174" font-size="20" fill="#19344c" font-weight="700" text-anchor="start">finish 階段 · closer</text>
-<text x="952" y="198" font-size="14" fill="#5f7186" font-weight="600" text-anchor="start">觸發：handoff-finish 或 hook（auto-flow）</text>
+<text x="952" y="174" font-size="20" fill="#19344c" font-weight="700" text-anchor="start">finish 階段（auto-flow）· closer</text>
+<text x="952" y="198" font-size="14" fill="#5f7186" font-weight="600" text-anchor="start">觸發：hook（審查通過後）</text>
 <text x="952" y="230" font-size="15" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">codex · gpt-6.1-terra · medium</text>
 <text x="952" y="258" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">名稱：codex - finish - {change}</text>
 <rect x="948" y="272" width="398" height="30" rx="6" fill="#f3f6fa"/>
@@ -48,7 +48,7 @@
 <text x="700" y="432" font-size="14" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">  --session review=&lt;id&gt;</text>
 <text x="1010" y="432" font-size="14" fill="#5f7186" font-weight="400" text-anchor="start">沿用該 host 的既有 Session</text>
 <text x="58" y="454" font-size="14" fill="#19344c" font-weight="400" text-anchor="start" font-family="SF Mono, Menlo, monospace" xml:space="preserve">  --workflow coding-auto-flow</text>
-<text x="330" y="454" font-size="14" fill="#5f7186" font-weight="400" text-anchor="start">審查通過後自動收尾；省略時用 default（範例 coding-review-flow：通過即完成，收尾由你執行 handoff-finish）</text>
+<text x="330" y="454" font-size="14" fill="#5f7186" font-weight="400" text-anchor="start">審查通過後交給 finish 階段；省略時用 default（範例 coding-review-flow：通過即完成，沒有 finish 階段）</text>
 <rect x="40" y="490" width="250" height="1030" rx="18" fill="#eef1f6"/>
 <rect x="40" y="490" width="250" height="50" rx="18" fill="#19344c"/>
 <text x="58" y="522" font-size="18" fill="#ffffff" font-weight="700" text-anchor="start">你</text>
@@ -71,13 +71,13 @@
 <text x="72" y="1336" font-size="19" fill="#19344c" font-weight="650" text-anchor="start">例外才找你</text>
 <text x="72" y="1364" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">卡住、超過輪數上限、格式錯</text>
 <rect x="54" y="1408" width="222" height="82" rx="14" fill="#fffaf0" stroke="#d2a14a" stroke-width="2" stroke-dasharray="8 5"/>
-<text x="72" y="1442" font-size="19" fill="#19344c" font-weight="650" text-anchor="start">執行 handoff-finish</text>
-<text x="72" y="1470" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">預設的 coding-review-flow</text>
+<text x="72" y="1442" font-size="19" fill="#19344c" font-weight="650" text-anchor="start">handoff-finish</text>
+<text x="72" y="1470" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">另開 closer，不屬於迴圈</text>
 <rect x="324" y="560" width="332" height="82" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
 <text x="342" y="594" font-size="19" fill="#19344c" font-weight="650" text-anchor="start">① 確認 Change 與分支</text>
 <text x="342" y="622" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">不存在就停下，不自己建規格</text>
 <rect x="324" y="666" width="332" height="82" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
-<text x="342" y="700" font-size="19" fill="#19344c" font-weight="650" text-anchor="start">② 準備實作者 worktree</text>
+<text x="342" y="700" font-size="19" fill="#19344c" font-weight="650" text-anchor="start">② 準備起始 worktree</text>
 <text x="342" y="728" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">new（預設）另開；here 用目前目錄</text>
 <rect x="324" y="772" width="332" height="82" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
 <text x="342" y="806" font-size="19" fill="#19344c" font-weight="650" text-anchor="start">③ 開實作者 Session</text>
@@ -98,8 +98,8 @@
 <text x="722" y="1336" font-size="19" fill="#19344c" font-weight="650" text-anchor="start">⑧ 之後每一輪</text>
 <text x="722" y="1364" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">通知審新 head，或退回修正</text>
 <rect x="704" y="1408" width="332" height="82" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
-<text x="722" y="1442" font-size="19" fill="#19344c" font-weight="650" text-anchor="start">⑨ done（pass）→ 收尾</text>
-<text x="722" y="1470" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">review-flow 通知你；auto-flow 開收尾</text>
+<text x="722" y="1442" font-size="19" fill="#19344c" font-weight="650" text-anchor="start">⑨ done（pass）→ next</text>
+<text x="722" y="1470" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">review-flow 到 end；auto-flow 交給 finish</text>
 <rect x="1084" y="666" width="262" height="82" rx="14" fill="#eef6f0" stroke="#7fb08f" stroke-width="2"/>
 <text x="1102" y="700" font-size="17" fill="#19344c" font-weight="650" text-anchor="start">worktree A</text>
 <text x="1102" y="728" font-size="15" fill="#42556d" font-weight="400" text-anchor="start">在 feature branch 上</text>
@@ -147,7 +147,7 @@
 <text x="40" y="1602" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">• 角色在主 worktree 的 .agent-handoff/roles.yaml，不進 Git；每輪任務屬於 workflow 階段；覆寫只寫進本次的 loop.yaml。</text>
 <text x="40" y="1630" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">• ③、⑦、⑨ 由同一個核心開 Session；prompt＝階段任務（依工具寫成 /skill 或 $skill）＋角色的 instructions。</text>
 <text x="40" y="1658" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">• 審查者不在啟動時開：開 Session 一定要給第一個任務，而那時還沒有東西可審。</text>
-<text x="40" y="1686" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">• 同一個分支不能同時被兩個 worktree 使用：收尾 new 時 A 先分離在同一 commit。</text>
-<text x="40" y="1714" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">• 任務迴圈 handoff-start --name &lt;名稱&gt; --prompt &lt;任務&gt;：略過 ① 的 Change 檢查與 ② 的新 worktree，在目前 checkout 與分支工作；沒有 ⑨ 的收尾。</text>
+<text x="40" y="1686" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">• 分支跟著工作走：交給 worktree: new 的階段時，原 worktree 分離在同一 commit，接手的 worktree 取出分支。</text>
+<text x="40" y="1714" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">• 任務迴圈 handoff-start --name &lt;名稱&gt; --prompt &lt;任務&gt;：略過 ① 的 Change 檢查與 ② 的新 worktree，在目前 checkout 與分支工作，執行 workflow 的全部階段。</text>
 <text x="40" y="1760" font-size="15" fill="#5f7186" font-weight="400" text-anchor="start">handoff-start、handoff-write、hook 與 handoff-finish 已實作並通過自動測試；真實多 Agent 演練尚待最後驗收。用法見 scripts/handoff/README.md。</text>
 </g></svg>

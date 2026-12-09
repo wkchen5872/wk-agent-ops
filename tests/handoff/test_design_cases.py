@@ -499,6 +499,50 @@ class DesignStartCases(DesignBase):
 class DesignRoundsCases(DesignBase):
     """Round limits, cleanup, other commands on a design loop, doctor and repair messages."""
 
+    def test_two_stages_share_a_role(self):
+        """two design stages that name the same role keep their own prompt and override in loop.yaml and in the
+        messages they are given (codex-stages-impl-r01/F-02)"""
+        directory = self.box.tmp / "design-shared-role"
+        self.box.design_project(directory)
+        wf = directory / ".agent-handoff/workflows.yaml"
+        wf.write_text(read(wf) + """
+three:
+  start: implement
+  implement:
+    role: starter
+    next: review
+    max_round: 3
+    prompt: "Fix {change}"
+  review:
+    role: design_review
+    next: verify
+    prompt: "Review {change} round {round}"
+  verify:
+    role: design_review
+    next: end
+    prompt: "Verify {change} round {round}"
+""", encoding="utf-8")
+        self.box.fresh_state("d-shared")
+        self.box.author_term(AUTHOR, "claude", directory)
+        out = self.box.run_entry("start", directory, (CHANGE, "--workflow", "three", "--set", "verify=claude:opus:high"),
+                                 {"HANDOFF_NOTIFY": "/dev/null", "HANDOFF_CREATE_WAIT": "2", "HC_TERMINAL_ID": AUTHOR,
+                                  "CHIRP_SESSION_ID": ""}, stderr=subprocess.STDOUT)
+        self.assertEqual(out.returncode, 0, out.stdout)
+        kv = kvfile.load(str(directory / HANDOFF / "loop.yaml"))
+        self.assertTrue(kv.value("template_review.prompt").startswith("Review {change}"), kv.value("template_review.prompt"))
+        self.assertTrue(kv.value("template_verify.prompt").startswith("Verify {change}"), kv.value("template_verify.prompt"))
+        self.assertEqual((kv.value("template_review.harness"), kv.value("template_verify.harness"),
+                          kv.value("template_verify.model")), ("codex", "claude", "opus"))
+        self.box.wrpt(directory)
+        self.box.hw(directory, "--role", "review", "--status", "done", "--head", "HEAD", "--report", "r.md").check_returncode()
+        self.box.run_entry("route", directory, ("--foreground",), {"HANDOFF_NOTIFY": "/dev/null", "HANDOFF_CREATE_WAIT": "2"})
+        opens = "\n".join(x for x in (self.box.happ_do("space.new"), self.box.happ_do("tab.new")) if x)
+        tasks = self.box.happ_opt(opens, "task").splitlines()
+        argvs = self.box.happ_opt(opens, "argv").splitlines()
+        starts = [t for t in tasks if t.startswith(("Review", "Verify"))]
+        self.assertEqual([t.split(" round")[0] for t in starts], ["Review add-export", "Verify add-export"], tasks)
+        self.assertTrue(argvs[0].startswith('["codex"') and argvs[-1].startswith('["claude"'), argvs)
+
     def test_design_review_stage_limit(self):
         """the review stage's own max_round stops the author's next record; raising it hands that record to the
         reviewer once and sends the author nothing (design D9)"""

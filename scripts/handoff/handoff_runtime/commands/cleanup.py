@@ -6,6 +6,7 @@ import glob
 import os
 import shutil
 import sys
+import tempfile
 from dataclasses import dataclass, field
 from typing import List, Optional, Tuple
 
@@ -33,6 +34,29 @@ outside the loop directory under <worktree>/worktree/<its path>), and so do
 the work-items/WI-* directories of every worktree that is removed.
 The main worktree and the feature branch are never removed; merging stays separate.
 """
+
+
+_LEGACY_COPIES: dict = {}
+
+
+def _hosts_dir(d: str) -> str:
+    """The change directory hosts and harness checks read loop.yaml from: d itself, or for a loop started before
+    stages were named a scratch copy of its loop.yaml read as stage sections (worktree.legacy_text)."""
+    path = worktree.loop_yaml(d)
+    try:
+        with open(path, encoding="utf-8", errors="surrogateescape") as f:
+            text = f.read()
+    except OSError:
+        return d
+    converted = worktree.legacy_text(text)
+    if converted == text:
+        return d
+    if d not in _LEGACY_COPIES:
+        holder = tempfile.TemporaryDirectory(prefix="handoff-legacy.")
+        with open(worktree.loop_yaml(holder.name), "w", encoding="utf-8", errors="surrogateescape") as f:
+            f.write(converted)
+        _LEGACY_COPIES[d] = holder
+    return _LEGACY_COPIES[d].name
 
 
 def _worktree_of(d: str) -> str:
@@ -152,6 +176,7 @@ def _plan(dirs: List[str], main_wt: str, in_place: bool) -> _Plan:
         wt = _worktree_of(x)
         if wt not in p.wts:
             p.wts.append(wt)
+        x = _hosts_dir(x)
         loop = worktree.load_loop(x)
         for k in stage_names(loop):
             s = loop.value(session_sec(k) + ".session")
@@ -226,7 +251,7 @@ def _print_plan(p: _Plan, change: str, phase: str, arc: str, abandoned_at: Optio
             print("    %s (%s: kept)" % (wt, whose) if wt in p.kept else "    " + wt)
     for wt in p.kept:
         if wt in p.wts:
-            owned = harness.owned_files(worktree.loop_yaml(worktree.change_dir(wt, change)), wt)
+            owned = harness.owned_files(worktree.loop_yaml(_hosts_dir(worktree.change_dir(wt, change))), wt)
             if owned:
                 print("  Pi settings to remove: " + owned)
     in_place = phase in ("design", "task")
@@ -329,7 +354,7 @@ def _remove(p: _Plan, main_wt: str, change: str) -> int:
     rc = 0
     for wt in p.wts:
         if wt in p.kept:
-            harness.cleanup_files(worktree.loop_yaml(worktree.change_dir(wt, change)), wt)
+            harness.cleanup_files(worktree.loop_yaml(_hosts_dir(worktree.change_dir(wt, change))), wt)
             shutil.rmtree(worktree.change_dir(wt, change), ignore_errors=True)
         elif worktree.remove(main_wt, wt):
             print("Removed worktree " + wt)

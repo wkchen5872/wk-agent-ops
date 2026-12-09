@@ -23,7 +23,7 @@ from typing import Callable, List, Optional, Tuple
 
 from agent_runtime import git, proc
 
-from .. import cp, harness, kvfile, launch, os_error_text, route, worktree
+from .. import HandoffError, cp, harness, kvfile, launch, os_error_text, route, worktree
 from ..hosts import HOSTS, xirp
 from ..hosts.delivery import Status
 from ..jsonvalues import field, json_values, raw_field, raw_text
@@ -177,7 +177,19 @@ def prepare_worktree(d: str, root: str, loop: Loop, stage: str, head: str,
     # The receiving worktree must be clean when it is not the record's own (checked by the route already).
     if check_head and os.path.realpath(wt) != os.path.realpath(root) and not git.clean(wt):
         return wt, _stopped("user:branch-unclean", "%s 有未提交的變更，未交給 %s。" % (wt, stage), "提交或清掉變更後，" + again)
-    holder = None if loop.phase in ("design", "task") else worktree.branch_holder(root, branch)
+    # A change loop's branch must be found in a worktree before any hand-over; design and task loops work in one
+    # checkout and never move it (design D6).
+    holder = None
+    if loop.phase not in ("design", "task"):
+        try:
+            holder = worktree.branch_holder(root, branch)
+        except HandoffError as e:
+            holder, why = None, str(e)
+        else:
+            why = "沒有任何 worktree 取出 %s" % branch
+        if holder is None:
+            return wt, _stopped("user:branch-unknown", "無法確認哪個 worktree 持有 %s（%s），未交給 %s。" % (branch, why, stage),
+                                "確認分支所在後，" + again)
     if holder is not None and os.path.realpath(holder) != os.path.realpath(wt):
         for x in (holder, wt):
             if not git.clean(x):

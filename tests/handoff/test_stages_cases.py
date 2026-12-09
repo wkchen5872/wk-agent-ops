@@ -204,6 +204,24 @@ class BranchMoveFailures(unittest.TestCase):
         self.assertEqual(self.box.msgs(), sends)
         self.assertIn("03-deployment.yaml action=user:branch-move-failed", read(self.start / HANDOFF / "routing.log"))
 
+    def test_holder_lookup_fails(self):
+        """git failing once to list the worktrees that hold the branch: the hand-over stops with one notice, the
+        branch stays in the start worktree, and log is neither opened nor messaged (codex-stages-impl-r01/F-03)"""
+        marker = self.box.tmp / "list-fail"
+        marker.touch()
+        before = self.box.git(self.log, "rev-parse", "HEAD")
+        sends, created = self.box.msgs(), self.box.created()
+        self.box.route_in(self.start, env={"PATH": f"{self.box.gitshim}:{self.box.fake_path}",
+                                           "FAKE_GIT_LIST_FAIL": marker})
+        self.assertFalse(marker.exists(), "the injected failure was not hit")
+        self.assertEqual((self.box.git(self.start, "branch", "--show-current"), self.box.git(self.start, "rev-parse", "HEAD")),
+                         ("feature/add-export", self.y))
+        self.assertEqual((self.box.git(self.log, "branch", "--show-current"), self.box.git(self.log, "rev-parse", "HEAD")),
+                         ("", before))
+        self.assertEqual((self.box.msgs(), self.box.created()), (sends, created))
+        self.assertTrue(self.box.jt(lambda e: e["kind"] == "attention"), self.box.jl())
+        self.assertIn("03-deployment.yaml action=user:branch-unknown", read(self.start / HANDOFF / "routing.log"))
+
     def test_receiving_checkout_moved_while_delivery_waited(self):
         """the branch moved to log, the message failed, then log's HEAD moved on: the retry stops naming both commits;
         a retry with log still at the record's commit hands it over once"""
