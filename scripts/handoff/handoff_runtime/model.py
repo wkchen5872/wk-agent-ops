@@ -157,11 +157,11 @@ class Loop:
 
 @dataclass(frozen=True)
 class Record:
-    """A handoff record (NN-<role>.yaml) written by handoff-write."""
+    """A handoff record (NN-<role>.yaml) written by handoff-write. status is done, failure or blocked; "" when the
+    record cannot be read."""
 
     role: str
     status: str
-    verdict: str
     head: str
     round: str
     report: str
@@ -170,8 +170,20 @@ class Record:
 
     @classmethod
     def from_kv(cls, kv: KV) -> Record:
-        return cls(role=kv.value("role"), status=kv.value("status"), verdict=kv.value("verdict"), head=kv.value("head"),
+        return cls(role=kv.value("role"), status=record_status(kv), head=kv.value("head"),
                    round=kv.value("round"), report=kv.value("report"), note=kv.value("note"), agent=kv.section("agent"))
+
+
+def record_status(kv: KV) -> str:
+    """The record's status. A record written with a verdict (before it was removed) is read by a fixed mapping
+    (unify-handoff-record-status D2): blocked when status or verdict is blocked, failure for changes-required, done
+    for pass; any other verdict is "" (unreadable)."""
+    status, verdict = kv.value("status"), kv.get("verdict")
+    if verdict is None:
+        return status
+    if "blocked" in (status, verdict):
+        return "blocked"
+    return {"changes-required": "failure", "pass": "done"}.get(verdict, "")
 
 
 def legacy_delivery_check(kv: KV, sec: str = "finish_template", in_roles: bool = False) -> None:

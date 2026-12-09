@@ -14,23 +14,40 @@ from ..harness import agent_block
 from ..worktree import RECORD, change_dir, loop_dirs
 
 USAGE = """Write one agent-handoff record: .agent-handoff/<change>/<NN>-<role>.yaml in this worktree.
-Usage: handoff-write --change <id> --role implement|review|finish --status done|blocked
-                     --head <commit> [--verdict pass|changes-required|blocked] [--report <path>] [--note <text>]
+Usage: handoff-write --change <id> --role implement|review|finish --status done|failure|blocked
+                     --head <commit> --note <text> [--report <path>]
+  done: the round is finished; failure: finished but not passed (review only, needs --report);
+  blocked: the round cannot go on and the user is needed.
+--note is one sentence on what the round did or why it stopped. --report names a file inside this worktree.
 Inside a Pi session the record also gets an agent section (provider, model, effort, billing, session)
 read from the Pi runtime and `pi auth check`; it cannot be set by arguments."""
 
-OPTIONS = ("change", "role", "status", "head", "verdict", "report", "note")
+OPTIONS = ("change", "role", "status", "head", "report", "note")
 
 
-def write(cwd: str, change: str, role: str, status: str, head: str, verdict: str = "", report: str = "",
-          note: str = "") -> str:
+def verdict_refusal(status: str, verdict: str) -> HandoffError:
+    """The refusal of a removed --verdict, naming the --status that replaces it (unify-handoff-record-status D3)."""
+    new = ("blocked" if "blocked" in (status, verdict)
+           else {"pass": "done", "changes-required": "failure"}.get(verdict, "done, failure or blocked"))
+    return HandoffError("--verdict was removed: rewrite this call with --status %s and --note <text>. When --status or "
+                        "--verdict was blocked, use --status blocked; otherwise --verdict pass becomes --status done and "
+                        "--verdict changes-required becomes --status failure" % new)
+
+
+def write(cwd: str, change: str, role: str, status: str, head: str, report: str = "", note: str = "") -> str:
     """Validate, write the record in the worktree holding cwd, and return its path."""
     if not is_id(change):
         raise HandoffError("change must be a kebab-case id, got '%s'" % change)
     if role not in ("implement", "review", "finish"):
         raise HandoffError("role must be implement, review or finish")
-    if status not in ("done", "blocked"):
-        raise HandoffError("status must be done or blocked")
+    if status not in ("done", "failure", "blocked"):
+        raise HandoffError("--status must be done, failure or blocked")
+    if status == "failure" and role != "review":
+        raise HandoffError("only a review record can be --status failure")
+    if status == "failure" and not report:
+        raise HandoffError("a failure record needs --report")
+    if not note.strip():
+        raise HandoffError("--note is required: one sentence on what this round did or why it stopped")
     if not head:
         raise HandoffError("--head is required")
     root = git.toplevel(cwd)
@@ -41,19 +58,8 @@ def write(cwd: str, change: str, role: str, status: str, head: str, verdict: str
         raise HandoffError("head '%s' is not a commit in this repository" % head)
     sha = r.stdout.rstrip("\n")
 
-    if role == "review":
-        if verdict not in ("pass", "changes-required", "blocked"):
-            raise HandoffError("review verdict must be pass, changes-required or blocked")
-        if not report:
-            raise HandoffError("a review record needs --report")
-        if report.startswith("/"):
-            if not report.startswith(root + "/"):
-                raise HandoffError("report must be inside this worktree")
-            report = report[len(root) + 1:]
-        if not os.path.isfile(root + "/" + report):
-            raise HandoffError("report '%s' does not exist in this worktree" % report)
-    elif verdict:
-        raise HandoffError("only review records carry a verdict")
+    if report:
+        report = _report_path(root, report)
 
     d = change_dir(root, change)
     try:
@@ -83,10 +89,8 @@ def write(cwd: str, change: str, role: str, status: str, head: str, verdict: str
         raise HandoffError("record %s already exists" % target)
 
     at = datetime.datetime.now().astimezone().strftime("%Y-%m-%dT%H:%M:%S%z")
-    lines = ["change: " + change, "round: %d" % implements, "role: " + role, "status: " + status]
-    lines += ["verdict: " + verdict] if role == "review" else []
-    lines += ["head: " + sha]
-    lines += ["report: " + report] if role == "review" else []
+    lines = ["change: " + change, "round: %d" % implements, "role: " + role, "status: " + status, "head: " + sha]
+    lines += ["report: " + report] if report else []
     lines += ["note: " + note.replace("\n", " "), "at: %s:%s" % (at[:-2], at[-2:])]
     text = "\n".join(lines) + "\n" + agent_block()
 
@@ -111,17 +115,39 @@ def write(cwd: str, change: str, role: str, status: str, head: str, verdict: str
     return target
 
 
+def _report_path(root: str, report: str) -> str:
+    """The path, relative to the worktree root, of the file the report argument opens; raises HandoffError unless it
+    is an existing file inside the worktree. Symbolic links are resolved before any "..", as opening the path does,
+    so the record names the very file that was checked (codex-status-impl-r01/F-02)."""
+    path = report if os.path.isabs(report) else os.path.join(root, report)
+    real, real_root = os.path.realpath(path), os.path.realpath(root)
+    if not real.startswith(real_root + os.sep):
+        raise HandoffError("--report '%s': the report must be inside this worktree" % report)
+    # The path as given must open: realpath also resolves a missing directory or a file followed by ..
+    # (codex-status-impl-r01/F-02).
+    if not os.path.isfile(path) or not os.path.isfile(real):
+        raise HandoffError("--report '%s' does not exist in this worktree" % report)
+    return os.path.relpath(real, real_root)
+
+
 def main(args: List[str]) -> int:
     values = dict.fromkeys(OPTIONS, "")
+    verdict = None
     i = 0
     while i < len(args):
         a = args[i]
         if a in ("-h", "--help"):
             print(USAGE)
             return 0
-        if not a.startswith("--") or a[2:] not in OPTIONS:
+        value = args[i + 1] if i + 1 < len(args) else ""
+        if a == "--verdict":
+            verdict = value
+        elif not a.startswith("--") or a[2:] not in OPTIONS:
             raise HandoffError("unknown argument: " + a)
-        values[a[2:]] = args[i + 1] if i + 1 < len(args) else ""
+        else:
+            values[a[2:]] = value
         i += 2
+    if verdict is not None:
+        raise verdict_refusal(values["status"], verdict)
     print(write(os.getcwd(), **values))
     return 0

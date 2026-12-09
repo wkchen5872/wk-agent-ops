@@ -59,9 +59,9 @@ class DesignCases(unittest.TestCase):
     def route(self, directory):
         self.box.route_in(directory)
 
-    def review(self, directory, verdict):
+    def review(self, directory, status):
         self.box.wrpt(directory)
-        self.box.hw(directory, "--role", "review", "--status", "done", "--verdict", verdict, "--head", "HEAD",
+        self.box.hw(directory, "--role", "review", "--status", status, "--head", "HEAD",
                     "--report", "r.md")
         self.route(directory)
 
@@ -173,11 +173,13 @@ class DesignCases(unittest.TestCase):
         self.assertEqual(self.box.happ_do("tab.new"), "", detail)
 
     def test_design_02a(self):
-        """design start writes 01-implement.yaml at HEAD in a checkout with no handoff-write under any skill directory"""
+        """design start writes 01-implement.yaml at HEAD, with a note, in a checkout with no handoff-write under any
+        skill directory"""
         for skills in (".agents/skills", ".claude/skills"):
             self.assertFalse((self.design / skills / "agent-handoff/scripts").exists())
         record = kvfile.load(str(self.design / HANDOFF / "01-implement.yaml"))
         self.assertEqual(record.value("head"), self.box.git(self.design, "rev-parse", "HEAD"))
+        self.assertTrue(record.value("note").strip())
 
     def test_design_03(self):
         """design start outside every host refuses"""
@@ -382,7 +384,7 @@ class DesignCases(unittest.TestCase):
     def test_design_25(self):
         """the reused reviewer's record in the author's checkout is routed to the author"""
         self.box.rpt(self.reuse)
-        self.box.hw(self.reuse, "--role", "review", "--status", "done", "--verdict", "changes-required",
+        self.box.hw(self.reuse, "--role", "review", "--status", "failure",
                     "--head", "HEAD", "--report", "r.md")
         self.route(self.reuse)
         sends = self.box.hc_sends()
@@ -392,7 +394,7 @@ class DesignCases(unittest.TestCase):
     def test_design_26(self):
         """changes-required gives the author the report's absolute path and both handoff-write commands"""
         type(self).messages = self.loop_at("design-msg", "d8")
-        self.review(self.messages, "changes-required")
+        self.review(self.messages, "failure")
         sends = "\n".join(self.sends(AUTHOR))
         self.assert_patterns(sends, str(self.messages / "r.md"), WRITE_ARG, fixed=True)
         self.assert_patterns(sends, "--role implement", "--status blocked")
@@ -406,7 +408,7 @@ class DesignCases(unittest.TestCase):
 
     def test_design_28(self):
         """a design pass notifies the user with the cleanup and --worktree here commands and the author once"""
-        self.review(self.messages, "pass")
+        self.review(self.messages, "done")
         actions = self.actions(self.messages)
         notice = self.box.last_notice_line()
         detail = f"{actions}\n{notice}"
@@ -431,11 +433,11 @@ class DesignCases(unittest.TestCase):
     def test_design_29(self):
         """rounds without blocked: reviews of rounds 1, 2, 3, then the limit stops for the user"""
         directory = self.loop_at("design-r1", "d9")
-        self.review(directory, "changes-required")
+        self.review(directory, "failure")
         self.author(directory, "done")
-        self.review(directory, "changes-required")
+        self.review(directory, "failure")
         self.author(directory, "done")
-        self.review(directory, "changes-required")
+        self.review(directory, "failure")
         reviewer = self.sends(REVIEWER)
         actions = self.actions(directory)
         detail = f"{actions}\n{self.box.hc_sends()}"
@@ -471,7 +473,7 @@ class DesignCases(unittest.TestCase):
     def test_design_30(self):
         """a blocked author notifies the user with the note and messages no reviewer"""
         type(self).blocked = self.loop_at("design-r2", "d10")
-        self.review(self.blocked, "changes-required")
+        self.review(self.blocked, "failure")
         self.author(self.blocked, "blocked", "need a decision")
         notice = self.box.last_notice_line()
         self.assertEqual(len(self.sends(REVIEWER)), 0, notice)
@@ -484,7 +486,7 @@ class DesignCases(unittest.TestCase):
 
     def test_design_32(self):
         """rounds with one blocked: two reviews, then the limit stops for the user"""
-        self.review(self.blocked, "changes-required")
+        self.review(self.blocked, "failure")
         actions = self.actions(self.blocked)
         self.assertEqual(len(self.sends(REVIEWER)), 1, actions)
         self.assertEqual(len(self.sends(AUTHOR)), 2, actions)
@@ -493,18 +495,18 @@ class DesignCases(unittest.TestCase):
     def test_design_33(self):
         """with max_rounds raised to 4 in loop.yaml the same sequence returns round 3 to the author"""
         directory = self.loop_at("design-r3", "d11", 4)
-        self.review(directory, "changes-required")
+        self.review(directory, "failure")
         self.author(directory, "blocked", "x")
         self.author(directory, "done")
-        self.review(directory, "changes-required")
+        self.review(directory, "failure")
         self.assertEqual(len(self.sends(AUTHOR)), 2, self.actions(directory))
 
     def test_design_34(self):
         """a blocked round 3 stops for the user"""
         type(self).fourth = self.loop_at("design-r4", "d12")
-        self.review(self.fourth, "changes-required")
+        self.review(self.fourth, "failure")
         self.author(self.fourth, "done")
-        self.review(self.fourth, "changes-required")
+        self.review(self.fourth, "failure")
         self.author(self.fourth, "blocked", "x")
         actions = self.actions(self.fourth)
         self.assertEqual(len(self.sends(REVIEWER)), 1, actions)
@@ -517,7 +519,7 @@ class DesignCases(unittest.TestCase):
 
     def test_design_36(self):
         """a changes-required review of round 4 stops for the user and the author gets only the limit report"""
-        self.review(self.fourth, "changes-required")
+        self.review(self.fourth, "failure")
         actions = self.actions(self.fourth)
         self.assertEqual(len(self.sends(AUTHOR)), 3, actions)
         self.assert_patterns(actions, "user:round-limit$")
@@ -526,17 +528,19 @@ class DesignCases(unittest.TestCase):
         """cleanup refuses a design loop whose newest review is changes-required"""
         cls = type(self)
         cls.clean_main, cls.clean_worktree = self.linked("design-clean", "d13")
-        self.review(self.clean_worktree, "changes-required")
+        self.review(self.clean_worktree, "failure")
         result = self.cleanup(self.clean_worktree, "--yes")
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertFalse(self.archive(self.clean_main).exists(), result.stdout)
         self.assert_patterns(result.stdout, "02-review.yaml")
 
     def test_design_38(self):
-        """cleanup refuses a design loop whose newest review is blocked with pass"""
+        """cleanup refuses a design loop whose newest review is an earlier record, blocked with pass"""
         self.box.wrpt(self.clean_worktree)
-        self.box.hw(self.clean_worktree, "--role", "review", "--status", "blocked", "--verdict", "pass",
+        self.box.hw(self.clean_worktree, "--role", "review", "--status", "blocked",
                     "--head", "HEAD", "--report", "r.md", "--note", "x")
+        record = self.clean_worktree / HANDOFF / "03-review.yaml"
+        record.write_text(read(record) + "verdict: pass\n")
         result = self.cleanup(self.clean_worktree, "--yes")
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertFalse(self.archive(self.clean_main).exists(), result.stdout)
@@ -545,7 +549,7 @@ class DesignCases(unittest.TestCase):
     def test_design_39(self):
         """cleanup refuses an unclean author checkout, archives nothing and closes nothing"""
         self.author(self.clean_worktree, "done")
-        self.review(self.clean_worktree, "pass")
+        self.review(self.clean_worktree, "done")
         (self.clean_worktree / "stray.txt").write_text("x\n", encoding="utf-8")
         result = self.cleanup(self.clean_worktree, "--yes")
         self.assertNotEqual(result.returncode, 0, result.stdout)
@@ -567,7 +571,7 @@ class DesignCases(unittest.TestCase):
         self.assert_patterns(self.box.git(self.clean_main, "worktree", "list"), str(worktree), fixed=True)
         self.assertFalse(self.removed(AUTHOR), result.stdout)
         self.assertTrue(self.removed(REVIEWER), result.stdout)
-        for name in ("01-implement.yaml", "05-review.yaml", "r.md"):
+        for name in ("01-implement.yaml", "05-review.yaml", "worktree/r.md"):
             self.assertTrue((archive / name).is_file(), f"{result.stdout}\n{archive / name}")
         self.assertFalse((worktree / HANDOFF).exists(), result.stdout)
 
@@ -577,7 +581,7 @@ class DesignCases(unittest.TestCase):
         before = self.box.tmp / "design-01.before"
         shutil.copytree(archive / "design-01", before)
         self.start(self.clean_worktree)
-        self.review(self.clean_worktree, "pass")
+        self.review(self.clean_worktree, "done")
         result = self.cleanup(self.clean_worktree, "--yes")
         second = archive / "design-02" / self.clean_worktree.name
         self.assertEqual(result.returncode, 0, result.stdout)
@@ -593,7 +597,7 @@ class DesignCases(unittest.TestCase):
         directory = self.project("design-reuse", "d14")
         self.box.author_term("tR", "codex", directory)
         self.start(directory, "--reviewer-session", "tR")
-        self.review(directory, "pass")
+        self.review(directory, "done")
         result = self.cleanup(directory, "--yes")
         self.assertEqual(result.returncode, 0, result.stdout)
         for terminal in ("tR", AUTHOR):
@@ -605,7 +609,7 @@ class DesignCases(unittest.TestCase):
     def test_design_43(self):
         """--abandon --yes closes only the reviewer the loop opened and keeps the checkout and branch"""
         main, worktree = self.linked("design-abandon", "d15")
-        self.review(worktree, "changes-required")
+        self.review(worktree, "failure")
         result = self.cleanup(worktree, "--abandon", "--yes")
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertTrue(worktree.is_dir(), result.stdout)
@@ -670,18 +674,20 @@ class DesignCases(unittest.TestCase):
         self.assertFalse(grep(read(directory / ROLES), "design_review"))
 
     def test_design_52(self):
-        """in a checkout with a space, the done command in the repair message writes the author's record (r01/F-01)"""
+        """in a checkout with a space, the full done command in the repair message writes the author's record with a
+        note (r01/F-01)"""
         cls = type(self)
         cls.space = self.loop_at("Author Checkout", "d18")
-        self.review(self.space, "changes-required")
+        self.review(self.space, "failure")
         cls.repair_sends = "\n".join(line.split("\t", 1)[1] for line in self.sends(AUTHOR))
         self.box.commit_in(self.space, "fix")
-        pattern = re.escape(WRITE_ARG) + " --change add-export --role implement --status done --head HEAD"
+        pattern = re.escape(WRITE_ARG) + """ --change add-export --role implement --status done --head HEAD --note "[^"]*\""""
         command = "\n".join(grep(self.repair_sends, pattern, only=True))
         self.box.run(["bash", "-c", command], cwd=self.space, stderr=subprocess.DEVNULL)
         self.assertTrue(command, self.repair_sends)
         record = kvfile.load(str(self.space / HANDOFF / "03-implement.yaml"))
         self.assertEqual(record.value("head"), self.box.git(self.space, "rev-parse", "HEAD"), self.repair_sends)
+        self.assertTrue(record.value("note").strip(), self.repair_sends)
 
     def test_design_53(self):
         """the blocked command writes a record with the full note, and the report path is absolute (r01/F-01)"""
@@ -704,7 +710,7 @@ class DesignCases(unittest.TestCase):
         item = worktree / "work-items/WI-unrelated/README.md"
         item.parent.mkdir(parents=True)
         item.write_text("x\n", encoding="utf-8")
-        self.review(worktree, "pass")
+        self.review(worktree, "done")
         plan = self.cleanup(worktree)
         result = self.cleanup(worktree, "--yes")
         detail = f"{plan.stdout}\n{result.stdout}"
@@ -820,12 +826,12 @@ class DesignWorkflowCases(unittest.TestCase):
         """with max_round 5 the second changes-required review goes back to the author; blocked user and no end tell
         the author nothing on a pass"""
         directory = self.arch
-        self.review(directory, "changes-required")
+        self.review(directory, "failure")
         self.author(directory, "done")
-        self.review(directory, "changes-required")
+        self.review(directory, "failure")
         self.assertEqual(len(self.sends(AUTHOR)), 2, self.actions(directory))
         self.author(directory, "done")
-        self.review(directory, "pass")
+        self.review(directory, "done")
         self.assertEqual(len(self.sends(AUTHOR)), 2, self.actions(directory))
         self.assert_patterns(self.actions(directory), "user:design-pass$")
 
@@ -836,7 +842,7 @@ class DesignWorkflowCases(unittest.TestCase):
         flow.write_text(read(flow).replace("arch-flow:\n  start: implement\n", "arch-flow:\n  start: implement\n"
                                            "  end: starter\n"), encoding="utf-8")
         self.assertEqual(self.start(directory).returncode, 0)
-        self.review(directory, "pass")
+        self.review(directory, "done")
         self.assert_patterns(self.actions(directory), "user:design-pass$")
         self.assertEqual(len(self.sends(AUTHOR)), 1, self.box.hc_sends())
 
@@ -846,7 +852,7 @@ class DesignWorkflowCases(unittest.TestCase):
         flow = directory / ".agent-handoff/workflows.yaml"
         flow.write_text(read(flow).replace("max_round: 5", "max_round: 1"), encoding="utf-8")
         self.start(directory)
-        self.review(directory, "changes-required")
+        self.review(directory, "failure")
         self.assert_patterns(self.actions(directory), "user:round-limit$")
         self.assertEqual(self.sends(AUTHOR), [], self.actions(directory))
 
@@ -858,7 +864,7 @@ class DesignWorkflowCases(unittest.TestCase):
         self.start(directory)
         loop = directory / LOOP
         loop.write_text(re.sub(r"^starter(_template)?:\n(?:  [^\n]+\n)*", "", read(loop), flags=re.M), encoding="utf-8")
-        self.review(directory, "changes-required")
+        self.review(directory, "failure")
         self.assert_patterns(self.actions(directory), "user:round-limit$")
         self.assertEqual(self.sends(AUTHOR), [], self.actions(directory))
 

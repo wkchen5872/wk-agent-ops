@@ -23,12 +23,13 @@ Usage: handoff-cleanup <branch> [--abandon] [--yes]
   --abandon   clean up a loop that will not finish (no completing record needed)
 Requirements: the loop is complete (unless --abandon): its newest record is finish/done, or a passing review
 whose workflow ends there while no finish session was opened (handoff-finish); and every loop worktree is clean.
-A design loop (--workflow design-review-flow) is finished at review/done/pass; it keeps the author's session and checkout
+A design loop (--workflow design-review-flow) is finished at review/done (a passing review); it keeps the author's session and checkout
 and a reviewer given with --reviewer-session, and is archived to a new archive/<change-id>/design-NN/.
 A task loop (handoff-start --name) takes its loop name; it is finished at a passing review, keeps its checkout, the
 checkout's branch and a reviewer given with --reviewer-session, and is archived with its task.md to a new
 archive/<loop-name>/task-NN/.
-Records and review reports move to <main worktree>/.agent-handoff/archive/<change-id>/, and so do
+Records and the reports they reference move to <main worktree>/.agent-handoff/archive/<change-id>/ (a report
+outside the loop directory under <worktree>/worktree/<its path>), and so do
 the work-items/WI-* directories of every worktree that is removed.
 The main worktree and the feature branch are never removed; merging stays separate.
 """
@@ -134,18 +135,17 @@ def _require_finished(d: str, rec: Optional[str], phase: str) -> None:
     design = phase == "design"
     if rec is None:
         raise HandoffError("the loop has no records yet (use --abandon to drop it)")
-    r = kvfile.load(rec)
-    if design and (r.value("role"), r.value("status"), r.value("verdict")) != ("review", "done", "pass"):
-        raise HandoffError("the design review has not passed: the newest record is %s (status %s, verdict %s); "
-                           "use --abandon to drop the loop" % (os.path.basename(rec), r.value("status"), r.value("verdict")))
-    loop, record = Loop.from_kv(worktree.load_loop(d)), Record.from_kv(r)
+    loop, record = Loop.from_kv(worktree.load_loop(d)), Record.from_kv(kvfile.load(rec))
+    if design and (record.role, record.status) != ("review", "done"):
+        raise HandoffError("the design review has not passed: the newest record is %s (status %s); "
+                           "use --abandon to drop the loop" % (os.path.basename(rec), record.status or "unreadable"))
     finish = loop.roles[Role.FINISH].session
     if not design and not route.complete(record, loop) and finish and record.role != "finish":
         raise HandoffError("the finish session %s is open and has not written a record yet (the newest record is "
                            "%s); wait for its record, or use --abandon to stop it" % (finish, os.path.basename(rec)))
     if not design and not route.complete(record, loop):
         raise HandoffError("the loop is not finished: the newest record is %s (status %s); %s, or use --abandon to "
-                           "drop it" % (os.path.basename(rec), r.value("status"),
+                           "drop it" % (os.path.basename(rec), record.status or "unreadable",
                                         "its review has not passed" if phase == "task" else "run handoff-finish first"))
 
 
@@ -246,8 +246,12 @@ def _print_plan(p: _Plan, change: str, phase: str, arc: str, abandoned_at: Optio
     print("  kept: " + ("the checkout's branch" if phase == "task" else "branch feature/" + change))
 
 
+# Where a worktree's archive keeps the reports that lay outside the loop directory, by their worktree path.
+ARCHIVED_REPORTS = "worktree"
+
+
 def _archive(dirs: List[str], wis: List[str], arc: str) -> None:
-    """Copy the records, the review reports they reference and the Work Items into arc."""
+    """Copy the records, the reports they reference and the Work Items into arc."""
     for x in dirs:
         wt = _worktree_of(x)
         to = arc + "/" + os.path.basename(wt)
@@ -256,13 +260,26 @@ def _archive(dirs: List[str], wis: List[str], arc: str) -> None:
             _copy_tree(x, to)
         except OSError:
             raise HandoffError("could not archive %s; nothing was removed" % x)
-        for f in sorted(glob.glob(glob.escape(x) + "/[0-9][0-9]-review.yaml")):
+        # A report that is a plain file inside the loop directory was copied with it. Any other report goes, as
+        # the content its recorded path opens, under worktree/<the file's real path in the worktree>, which the loop
+        # directory never holds: it cannot replace a loop file such as task.md, and neither a link nor a ".."
+        # through one is folded away before the file is found (codex-status-impl-r01/F-01).
+        real_wt, loop_real = os.path.realpath(wt), os.path.realpath(x) + "/"
+        for f in sorted(glob.glob(glob.escape(x) + "/[0-9][0-9]-*.yaml")):
             r = kvfile.load(f).value("report")
-            if not r or not os.path.isfile(wt + "/" + r):
+            src = wt + "/" + r
+            if not r or not os.path.isfile(src):
                 continue
+            real = os.path.realpath(src)
+            if real.startswith(loop_real) and real == os.path.normpath(os.path.join(real_wt, r)):
+                continue
+            rel = os.path.relpath(real, real_wt)
+            dst = "%s/%s/%s" % (to, ARCHIVED_REPORTS, rel)
             try:
-                _makedirs(os.path.dirname(to + "/" + r))
-                _copy(shutil.copy, wt + "/" + r, to + "/" + r)
+                if rel.startswith("../") or os.path.isabs(r):
+                    raise OSError("outside the worktree")
+                _makedirs(os.path.dirname(dst))
+                _copy(shutil.copy, src, dst)
             except OSError:
                 raise HandoffError("could not archive %s/%s; nothing was removed" % (wt, r))
     for w in wis:

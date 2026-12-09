@@ -28,7 +28,7 @@ class MixedCases(unittest.TestCase):
         return self.box.run([route, "--foreground"], cwd=repo, env=env, stderr=subprocess.DEVNULL).stdout
 
     def three_cases(self, home, tag):
-        cases = (("ask", "review", "done", ("--verdict", "pass", "--report", "r.md")),
+        cases = (("ask", "review", "done", ("--report", "r.md")),
                  ("blk", "implement", "blocked", ("--note", f"needs-decision-{tag}")),
                  ("impl", "implement", "done", ()))
         outputs = []

@@ -34,8 +34,8 @@ class HappCases(unittest.TestCase):
         env = {"HANDOFF_NOTIFY": FAKES / "notify.py"} if notify else None
         return self.box.start_in(project, CHANGE, *args, env=env, stderr=subprocess.STDOUT)
 
-    def review(self, worktree, verdict):
-        self.box.hw(worktree, "--role", "review", "--status", "done", "--verdict", verdict, "--head", "HEAD",
+    def review(self, worktree, status):
+        self.box.hw(worktree, "--role", "review", "--status", status, "--head", "HEAD",
                     "--report", "r.md")
 
     def advance(self, worktree, message):
@@ -242,7 +242,7 @@ class HappCases(unittest.TestCase):
 
     def test_happ_12(self):
         """changes-required is sent to the implementer's idle terminal and the record is processed"""
-        self.review(self.shared, "changes-required")
+        self.review(self.shared, "failure")
         self.box.route_in(self.shared)
         self.assertTrue(grep(self.box.hc_sends(), "^t1\t.*changes-required"), self.box.hc_sends())
         self.assertTrue(self.box.routed(self.shared, "02-review.yaml"), self.log(self.shared))
@@ -428,7 +428,7 @@ class HappCases(unittest.TestCase):
         self.box.lset(project / LOOP / "loop.yaml", "review_template.host", "herdr-app")
         self.box.hw(project, *IMPLEMENT)
         self.box.route_in(project)
-        self.review(project, "changes-required")
+        self.review(project, "failure")
         self.box.route_in(project)
         self.advance(project, "two")
         self.box.route_in(project)
@@ -443,7 +443,7 @@ class HappCases(unittest.TestCase):
         type(self).clean_project = self.box.tmp / "happ-clean"
         worktree, loop = self.box.happ_loop(self.clean_project, "a7")
         type(self).clean_worktree, type(self).clean_loop = worktree, loop
-        self.review(worktree, "pass")
+        self.review(worktree, "done")
         self.box.hw(worktree, *FINISH)
         result = self.clean(self.clean_project)
         self.assertEqual(result.returncode, 0, result.stdout)
@@ -623,7 +623,7 @@ class HappCases(unittest.TestCase):
 
     def test_happ_45(self):
         """the existing Antigravity reviewer passes the foreground check and receives the next round via hc send"""
-        self.review(self.agy_worktree, "changes-required")
+        self.review(self.agy_worktree, "failure")
         self.box.route_in(self.agy_worktree, env={"HC_TERMINAL_ID": "t2"})
         self.advance(self.agy_worktree, "repaired")
         self.box.route_in(self.agy_worktree, env={"HC_TERMINAL_ID": "t1"})

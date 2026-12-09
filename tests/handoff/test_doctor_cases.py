@@ -14,7 +14,7 @@ LOOP = HANDOFF / CHANGE / "loop.yaml"
 ROLES = HANDOFF / "roles.yaml"
 ROLE_NAMES = ("implement", "review", "finish")
 IMPLEMENT_DONE = ("--role", "implement", "--status", "done", "--head", "HEAD")
-REVIEW_PASS = ("--role", "review", "--status", "done", "--verdict", "pass", "--head", "HEAD", "--report", "r.md")
+REVIEW_PASS = ("--role", "review", "--status", "done", "--head", "HEAD", "--report", "r.md")
 
 
 class DoctorCases(unittest.TestCase):

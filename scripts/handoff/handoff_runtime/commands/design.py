@@ -137,7 +137,7 @@ def start_design(change: str, main: str, scratch: str, tfile: str, reviewer: str
     try:
         d = _write_loop(change, wt, roles, a, reviewer, reviewer_native, wf)
         try:
-            write.write(wt, change, "implement", "done", "HEAD")
+            write.write(wt, change, "implement", "done", "HEAD", note="design start: the author hands this commit to the design review")
         except (HandoffError, OSError) as e:
             # An OSError the writer did not turn into a reason of its own (reading the change directory, say).
             print("handoff-write: %s" % (e if isinstance(e, HandoffError) else e.strerror or e), file=sys.stderr)

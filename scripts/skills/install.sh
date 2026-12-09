@@ -822,6 +822,10 @@ elif [[ -n "${HOME:-}" && -f "$HANDOFF_RUNTIME_ROUTE" && ! -e "${HANDOFF_RUNTIME
   echo ""
   echo "⚠️  The installed handoff runtime has no handoff-write: its role prompts name a writer this project no longer ships."
   echo "   Do not start a handoff loop until it is upgraded: bash $SOURCE_REPO/scripts/handoff/install.sh"
+elif [[ -n "${HOME:-}" ]] && grep -qE '^OPTIONS = .*"verdict"' "${HANDOFF_RUNTIME_ROUTE%/*}/handoff_runtime/commands/write.py" 2>/dev/null; then
+  echo ""
+  echo "⚠️  The installed handoff runtime predates the single-status record: its handoff-write still takes --verdict, which these skills no longer pass."
+  echo "   Do not start a handoff loop until it is upgraded: bash $SOURCE_REPO/scripts/handoff/install.sh"
 fi
 # The project's own role prompts are never edited here; earlier entry names are only reported.
 if [[ -f "$HO_MAIN/.agent-handoff/roles.yaml" ]] && grep -qE 'github-(pr|issue)' "$HO_MAIN/.agent-handoff/roles.yaml" 2>/dev/null; then

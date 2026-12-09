@@ -10,6 +10,7 @@ import io
 import json
 import os
 import subprocess
+import tempfile
 import unittest
 from unittest import mock
 
@@ -333,3 +334,36 @@ class DesignTextTest(unittest.TestCase):
         """an implementation loop's messages come from the same functions as before the design phase"""
         self.assertIn("change-impl-review", route._review_text("implement", "add-export", "2", "abc", "/w/a", ""))
         self.assertIn("/w/a/r.md", route._repair_text("implement", "add-export", "2", "abc", "/w/a", "r.md"))
+
+
+class PrevReportTest(unittest.TestCase):
+    """commands/route.py prev_report: the newest review record that has a report (unify-handoff-record-status D5)."""
+
+    def loop(self, *records):
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        tmp = holder.name
+        d = os.path.join(tmp, ".agent-handoff", "add-export")
+        os.makedirs(d)
+        with open(os.path.join(d, "loop.yaml"), "w") as f:
+            f.write("change: add-export\nimplementer:\n  worktree: %s\n" % tmp)
+        for name, report in records:
+            with open(os.path.join(d, name), "w") as f:
+                f.write("role: %s\nstatus: done\n%s" % (name[3:-5], "report: %s\n" % report if report else ""))
+        return tmp, d
+
+    def test_skips_review_without_report(self):
+        """a newer review without a report: the older review's report is the previous one"""
+        tmp, d = self.loop(("02-review.yaml", "r1.md"), ("03-implement.yaml", ""), ("04-review.yaml", ""))
+        self.assertEqual(route.prev_report(d), tmp + "/r1.md")
+
+    def test_no_review_report(self):
+        """no review recorded a report: no previous report"""
+        _, d = self.loop(("01-implement.yaml", ""), ("02-review.yaml", ""))
+        self.assertIsNone(route.prev_report(d))
+        self.assertEqual(route.prev_text(d), "")
+
+    def test_implement_report_not_previous(self):
+        """an implement record's report is not the previous review report"""
+        _, d = self.loop(("01-implement.yaml", "impl.md"), ("02-review.yaml", ""), ("03-implement.yaml", "impl.md"))
+        self.assertIsNone(route.prev_report(d))

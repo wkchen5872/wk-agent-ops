@@ -9,7 +9,7 @@ from handoff_runtime import kvfile
 
 HANDOFF = Path(".agent-handoff/add-export")
 IMPLEMENT = ("--role", "implement", "--status", "done", "--head", "HEAD")
-PASS = ("--role", "review", "--status", "done", "--head", "HEAD", "--verdict", "pass", "--report", "r.md")
+PASS = ("--role", "review", "--status", "done", "--head", "HEAD", "--report", "r.md")
 STAGES = ("implement", "review", "finish")
 
 
@@ -147,7 +147,7 @@ class RouteCases(unittest.TestCase):
         path = self.loop("st-limit", rounds=1)
         self.box.hw(path, *IMPLEMENT)
         self.box.route_in(path)
-        self.box.hw(path, "--role", "review", "--status", "done", "--head", "HEAD", "--verdict", "changes-required",
+        self.box.hw(path, "--role", "review", "--status", "failure", "--head", "HEAD",
                     "--report", "r.md")
         self.box.route_in(path)
         self.assertIn("user:round-limit", self.log(path))

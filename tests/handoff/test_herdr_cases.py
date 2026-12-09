@@ -48,8 +48,8 @@ class HerdrCases(unittest.TestCase):
         self.box.commit_in(worktree, message)
         self.box.hw(worktree, *IMPLEMENT)
 
-    def review(self, worktree, verdict):
-        self.box.hw(worktree, "--role", "review", "--status", "done", "--verdict", verdict, "--head", "HEAD",
+    def review(self, worktree, status):
+        self.box.hw(worktree, "--role", "review", "--status", status, "--head", "HEAD",
                     "--report", "r.md")
 
     def blocked_finish(self, worktree, note="push rejected"):
@@ -79,7 +79,7 @@ class HerdrCases(unittest.TestCase):
 
     def finish_ready(self, name, state):
         _, worktree = self.launched(name, state)
-        self.review(worktree, "pass")
+        self.review(worktree, "done")
         self.finish(worktree)
         self.box.commit_in(worktree, "archive")
         self.blocked_finish(worktree)
@@ -114,7 +114,7 @@ class HerdrCases(unittest.TestCase):
     def reviewed(self, name, state, *flags):
         _, worktree = self.launched(name, state)
         self.box.commit_in(worktree, "two")
-        self.review(worktree, "changes-required")
+        self.review(worktree, "failure")
         for flag in flags:
             (self.box.hs() / flag).touch()
         return worktree, self.prompt_count(), self.box.ncount()
@@ -238,7 +238,7 @@ class HerdrCases(unittest.TestCase):
     def test_herdr_14(self):
         """changes-required is sent to the implementer's pane"""
         self.box.wrpt(self.shared)
-        self.review(self.shared, "changes-required")
+        self.review(self.shared, "failure")
         self.route(self.shared)
         self.assertTrue(grep(self.box.herdr_prompts(), "^w2:p1\t.*changes-required"), self.box.herdr_prompts())
         self.assertTrue(self.box.routed(self.shared, "02-review.yaml"), self.log(self.shared))
@@ -352,7 +352,7 @@ class HerdrCases(unittest.TestCase):
         self.box.lset(self.loop_path(self.mixed), "reviewer.herdr_session", "default")
         self.box.hw(self.mixed, *IMPLEMENT)
         self.route(self.mixed)
-        self.review(self.mixed, "changes-required")
+        self.review(self.mixed, "failure")
         self.route(self.mixed)
         self.assertEqual(self.box.created(), "0", self.box.msgs())
         self.assertEqual(self.loop(self.mixed).value("reviewer.session"), "w1:p2", self.box.herdr_calls())
@@ -372,7 +372,7 @@ class HerdrCases(unittest.TestCase):
     def test_herdr_27(self):
         """the cleanup preview lists the herdr workspace the loop opened and closes nothing"""
         self.box.wrpt(self.noxirp_wt)
-        self.review(self.noxirp_wt, "pass")
+        self.review(self.noxirp_wt, "done")
         self.box.hw(self.noxirp_wt, *FINISH)
         result = self.clean(self.noxirp)
         self.assertEqual(result.returncode, 0, result.stdout)
@@ -410,7 +410,7 @@ class HerdrCases(unittest.TestCase):
     def test_herdr_31(self):
         """cleanup keeps the worktrees and fails when herdr cannot close the loop's workspace (codex-herdr-r01/F-01)"""
         type(self).fail_project, type(self).fail_worktree = self.launched("herdr-f1", "h11")
-        self.review(self.fail_worktree, "pass")
+        self.review(self.fail_worktree, "done")
         self.box.hw(self.fail_worktree, *FINISH)
         (self.box.hs() / "server-down").touch()
         result = self.clean(self.fail_project, "--yes")
@@ -431,7 +431,7 @@ class HerdrCases(unittest.TestCase):
         """cleanup closes the herdr workspace of a loop whose path has spaces"""
         (self.box.tmp / "herdr sp").mkdir()
         project, worktree = self.launched("herdr sp/p", "h12")
-        self.review(worktree, "pass")
+        self.review(worktree, "done")
         self.box.hw(worktree, *FINISH)
         result = self.clean(project, "--yes")
         self.assertEqual(result.returncode, 0, result.stdout)
@@ -518,7 +518,7 @@ class HerdrCases(unittest.TestCase):
         self.box.rpt(project)
         self.box.lset(self.loop_path(project), "finish_template.host", "herdr")
         self.box.hw(project, *IMPLEMENT)
-        self.review(project, "pass")
+        self.review(project, "done")
         self.route(project, env={"PATH": self.box.path_without("herdr"), "HANDOFF_CREATE_WAIT": None})
         self.assertEqual(self.box.ncount(), 1, self.box.notes())
         self.assertTrue(self.box.routed(project, "02-review.yaml"), self.box.notes())
@@ -546,7 +546,7 @@ class HerdrCases(unittest.TestCase):
         _, worktree = self.launched("herdr-r3a", "h21")
         type(self).finish_unconfirmed = worktree
         self.box.lset(self.loop_path(worktree), "stage_review.next", "finish")
-        self.review(worktree, "pass")
+        self.review(worktree, "done")
         (self.box.hs() / "prompt-timeout").touch()
         self.route(worktree)
         (self.box.hs() / "prompt-timeout").unlink()
@@ -705,7 +705,7 @@ class HerdrCases(unittest.TestCase):
         """replacing a herdr reviewer closes only its tab and clears its session"""
         worktree = self.opened("herdr-replace", "h9")
         self.box.wrpt(worktree)
-        self.review(worktree, "changes-required")
+        self.review(worktree, "failure")
         result = self.replace(worktree, "review")
         loop = self.loop(worktree)
         self.assertEqual(result.returncode, 0, (result.stdout, self.closed()))
@@ -718,7 +718,7 @@ class HerdrCases(unittest.TestCase):
         """a herdr reviewer pane that now runs another session is not closed (codex-role-review-r01/F-02)"""
         type(self).replace_other = self.opened("herdr-replace-other", "h10")
         self.box.wrpt(self.replace_other)
-        self.review(self.replace_other, "changes-required")
+        self.review(self.replace_other, "failure")
         (self.box.hs() / "native-w2:p2").write_text("other-session\n", encoding="utf-8")
         path = self.loop_path(self.replace_other)
         prior = path.read_bytes()
@@ -763,7 +763,7 @@ class HerdrCases(unittest.TestCase):
         """replacing a finish role whose prompt herdr did not confirm opens the new one with one prompt (codex-role-review-r01/F-05)"""
         worktree = self.opened("herdr-fin-replace", "h11")
         self.box.wrpt(worktree)
-        self.review(worktree, "pass")
+        self.review(worktree, "done")
         (self.box.hs() / "prompt-timeout").touch()
         self.finish(worktree)
         (self.box.hs() / "prompt-timeout").unlink()

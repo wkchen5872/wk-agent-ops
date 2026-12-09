@@ -57,6 +57,18 @@ bash scripts/skills/install.sh --target /path/to/repo # 2. 每個專案執行一
 > [!NOTE]
 > 升級前請先完成或以 `handoff-cleanup` 結束進行中的迴圈，再依序重跑 `scripts/handoff/install.sh` 與 `scripts/skills/install.sh`。
 
+### 升級：交件單只用一個 `status`
+
+交件單改用單一 `status`（`done`、`failure`、`blocked`），`--verdict` 移除，`--note` 改為必填。依序執行：
+
+1. `bash scripts/handoff/install.sh`：升級 Runtime（新的 `handoff-write`、內建任務與後續訊息）。
+2. 在各專案執行 `bash scripts/skills/install.sh`：升級 `agent-handoff`、審查與 `openspec-commit` Skill 的交件說明。
+3. 自訂了 `workflows.yaml` 階段 `prompt` 的專案，若文字寫了 `--verdict`，改成對應的 `--status` 並加上 `--note`。
+
+進行中的迴圈可以走完：升級前寫下的交件單照固定對應讀取。但它的角色拿到的是啟動時存進 `loop.yaml` 的舊任務文字，第一次寫交件單會被拒絕；拒絕訊息寫明改用哪個 `--status`，角色依訊息重寫即可。只升級專案 Skill、Runtime 仍接受 `--verdict` 時，專案安裝程式會警告，在重跑 Runtime 安裝程式前不要啟動迴圈。
+
+回退時從前一版重裝兩層。升級期間寫下的新格式交件單（`status: failure`、沒有 `verdict`）舊 Runtime 讀不懂，回退前先以 `handoff-cleanup <change-id> --abandon` 清理進行中的迴圈。
+
 ### 升級：交件單寫入改由 Runtime 提供
 
 `handoff-write` 從 `agent-handoff` Skill 移到本機 Runtime。先結束進行中的迴圈（它的角色拿到的是舊路徑），再依序執行：
@@ -161,7 +173,7 @@ handoff-set add-export review pi:openai/gpt-6.2-sol:medium:api --worktree new --
 
 - `--worktree new`：將審查或收尾角色移至獨立 worktree（`<worktree>-review` 或 `<worktree>-finish`）。實作階段不接受，迴圈目錄就在實作者的 worktree。
 - `--replace`：若該角色已有紀錄中的 Session，先透過宿主關閉舊 Session，再以新設定接手待處理的交件單（若 Change 已封存且最新為 `finish/blocked`，會拒絕更動收尾角色）。
-- **換實作者**：實作者的 Session 一直開著，所以實作階段實際上都要加 `--replace`。新的實作者在實作者的 worktree 開啟：迴圈還沒有交件單時立刻以第 1 輪的任務開啟；最新是 `changes-required` 的審查時，立刻以下一輪的修正任務開啟（實作階段的 prompt 後面接上審查結果與報告的絕對路徑，自訂 prompt 沒寫 `{report}` 也一樣；舊實作者留下的未提交變更或新 commit 不影響交接）；最新是 `implement` 交件單時，等審查退回才開啟。該審查已因輪數上限停下時不開啟，指令會提示用 `--max-round` 提高上限，提高後就開啟新的實作者。
+- **換實作者**：實作者的 Session 一直開著，所以實作階段實際上都要加 `--replace`。新的實作者在實作者的 worktree 開啟：迴圈還沒有交件單時立刻以第 1 輪的任務開啟；最新是 `review`／`failure` 的審查交件單時，立刻以下一輪的修正任務開啟（實作階段的 prompt 後面接上審查結果與報告的絕對路徑，自訂 prompt 沒寫 `{report}` 也一樣；舊實作者留下的未提交變更或新 commit 不影響交接）；最新是 `implement` 交件單時，等審查退回才開啟。該審查已因輪數上限停下時不開啟，指令會提示用 `--max-round` 提高上限，提高後就開啟新的實作者。
 - 新的實作者開啟時停在對話框（herdr）：處理對話框後，不加 `--replace` 再執行同一個指令，會在同一個 pane 送出第一則訊息；重跑時的設定必須與該 pane 啟動時相同，不同（例如只改推理強度）又沒加 `--replace` 時，指令在變更前拒絕。要改用其他設定時加 `--replace`，會關閉該 pane 再開新的；關閉失敗時設定與待送狀態不變。開啟失敗時也一樣重跑同一個指令。
 - **已知缺口**：換實作者不檢查舊 Session 的狀態。正在工作的 Session 會被關閉，未提交的變更留在 worktree 給新的實作者，但新實作者只收到該輪的任務。最安全的時機是迴圈正在等實作者時。
 
@@ -206,10 +218,10 @@ handoff-start add-export --workflow design-review-flow [--review <override>] [--
 
 1. **檢查**：目前 checkout 在 `feature/<change-id>`、乾淨、`HEAD` 含 `openspec/changes/<change-id>`；任何 worktree 都沒有該 Change 的迴圈；`roles.yaml` 有審查階段指定的角色（內建為 `design_review`）且 `worktree: shared`；該角色（套用 `--review` 後）的環境預檢通過；辨識得出作者。任一不符即停下，不寫任何檔案。
 2. **第 1 輪**：寫入 `phase: design` 的 `loop.yaml`（含 workflow 名稱、各階段設定，並把作者記為 starter），以 Runtime 本身的 `handoff-write` 替作者寫 `01-implement.yaml`（不需要 checkout 內有 Skill 腳本），再立即派送：審查者在作者的 checkout 開啟，以 `change-design-review` 審查該 commit。
-3. **之後的輪次**：審查回 `changes-required` 時，作者收到報告絕對路徑與兩行完整指令（修正 artifacts、commit 後寫 `implement`/`done`；需要你決定時寫 `blocked` 並附 `--note`）。作者交件後審查者收到下一輪，含上一輪報告路徑。
+3. **之後的輪次**：審查交 `failure`（`changes-required`）時，作者收到報告絕對路徑與兩行完整指令（修正 artifacts、commit 後寫帶 `--note` 的 `implement`/`done`；需要你決定時寫 `blocked` 並附 `--note`）。作者交件後審查者收到下一輪，含上一輪報告路徑。
 4. **通過**：`pass` 不開任何 Session，也不傳訊給審查者。workflow 設 `end: starter` 時（內建如此），作者另收到一則審查通過的訊息。給你的通知附上後續指令：先 `handoff-cleanup <change-id> --yes`，再在作者 checkout 執行 `handoff-start <change-id> --worktree here`（作者 checkout 仍占用 `feature/<change-id>`，預設的 `--worktree new` 會被拒絕）。
 
-- **輪次**：與實作迴圈相同。輪號是作者交件數，`blocked` 也占一輪；輪數上限是 workflow 實作階段的 `max_round`（內建 3），只限制 `changes-required` 的自動退回。停在上限時通知會列出 `handoff-set <change-id> implement --max-round <n>`；執行後作者會收到該次審查的修正要求。審查階段設 `blocked: starter` 時（內建如此），停在上限或審查 blocked 也會傳一則訊息給作者。升級前啟動、`loop.yaml` 沒有 `workflow` 的設計迴圈仍讀 `max_rounds`，只能手動修改。
+- **輪次**：與實作迴圈相同。輪號是作者交件數，`blocked` 也占一輪；輪數上限是 workflow 實作階段的 `max_round`（內建 3），只限制審查 `failure` 的自動退回。停在上限時通知會列出 `handoff-set <change-id> implement --max-round <n>`；執行後作者會收到該次審查的修正要求。審查階段設 `blocked: starter` 時（內建如此），停在上限或審查 blocked 也會傳一則訊息給作者。升級前啟動、`loop.yaml` 沒有 `workflow` 的設計迴圈仍讀 `max_rounds`，只能手動修改。
 - **啟動到一半**：交件單寫入前失敗時，已寫的檔案會被移除，可直接重跑。交件單寫入後若開不了審查者，迴圈會保留。排除原因後，在作者 checkout 執行 `python3 ~/.config/wk-workflow/handoff/handoff-route --foreground` 重試。此時重跑啟動指令會拒絕，並列出重試指令與 `handoff-cleanup <change-id> --abandon`。
 - **`--reviewer-session <id>`**：只接受宿主回報為審查工具、工作目錄就是作者 checkout、且不是作者本人的 Session。herdr 不回報目錄時拒絕，改由迴圈開新的審查者。
 - **換審查者**：設計迴圈的 `handoff-set` 只接受 `implement --max-round`，不能換角色。要換審查者，執行 `handoff-cleanup <change-id> --abandon --yes` 後重新啟動。`handoff-finish` 也會拒絕設計迴圈。

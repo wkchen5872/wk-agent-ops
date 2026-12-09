@@ -28,11 +28,18 @@ sources:
 ~/.config/wk-workflow/handoff/handoff-write \
   --change <change-id> \
   --role implement|review|finish \
-  --status done|blocked \
-  [--verdict pass|changes-required|blocked] \
-  [--report <report-path>] \
-  [--note "<note>"]
+  --status done|failure|blocked \
+  --head <commit> \
+  --note "<一句話說明這一輪>" \
+  [--report <report-path>]
 ```
+
+- `--status`：`done` 做完、往下一階段走；`failure` 做完但不通過，只有 `review` 可以交，退回實作者；`blocked` 做不下去，迴圈停下通知你。審查的結論對應：`pass` → `done`、`changes-required` → `failure`、`blocked` → `blocked`；審查報告本身仍寫原本的結論。
+- `--note` 必填，去掉空白後不能是空的。
+- `--report` 任何角色都可以附，`failure` 時必填；必須是這個 worktree 內的檔案，以 `..` 離開或指向 worktree 外的符號連結都會被拒絕。交件單存相對於 worktree 根目錄的路徑。
+- `--verdict` 已移除，帶它呼叫會被拒絕，訊息寫明改用哪個 `--status`。被拒絕時不寫任何檔案。
+
+升級前寫下、帶 `verdict` 的交件單仍照固定對應讀取（任一為 `blocked` 讀成 `blocked`，`changes-required` 讀成 `failure`，`pass` 讀成 `done`，其他值無法判讀），檔案不會改寫。
 
 角色的 prompt 以 `{handoff_write}` 帶入這個指令的絕對路徑。機器上沒有 `~/.config/wk-workflow/handoff/handoff-write` 時，代表 handoff Runtime 尚未安裝：Agent 不寫交件單，並回報這件事。
 
@@ -41,16 +48,17 @@ sources:
 產生的紀錄存放於 `.agent-handoff/<change-id>/<NN>-<role>.yaml`，例如：
 
 ```yaml
-role: review
-status: done
-head: a1b2c3d4e5f6
+change: add-export
 round: 1
-verdict: changes-required
-report: work-items/WI-123/review-r1.md
-author:
-  tool: Codex
-  model: gpt-6.2-sol
+role: review
+status: failure
+head: a1b2c3d4e5f6…
+report: .agent-handoff/add-export/reviews/codex-add-export-r01.md
+note: 時區邊界沒有處理
+at: 2026-11-20T14:05:00+08:00
 ```
+
+`handoff-cleanup` 歸檔時，會一併複製每一張交件單附的 `report`：放在迴圈目錄內的報告隨迴圈目錄歸檔；迴圈目錄以外（或經符號連結指到別處）的報告，以內容放在歸檔的 `worktree/<該檔在 worktree 中的實際路徑>`，不會蓋掉 `task.md` 等迴圈檔案。
 
 ---
 

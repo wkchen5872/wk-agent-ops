@@ -18,7 +18,7 @@ class FinishCases(unittest.TestCase):
         cls.box = Sandbox()
         cls.addClassCleanup(cls.box.close)
 
-    def setup_loop(self, name, state, *, mode="shared", verdict="pass", status="done", retry=None, commit=True):
+    def setup_loop(self, name, state, *, mode="shared", status="done", retry=None, commit=True):
         path = self.box.tmp / f"fin-{name}"
         self.box.new_loop(path)
         if mode != "shared":
@@ -29,7 +29,7 @@ class FinishCases(unittest.TestCase):
                 stream.write("/l.tmp\n")
             self.box.commit_in(path, "impl")
         self.box.hw(path, *IMPLEMENT)
-        self.box.hw(path, *REVIEW, "--status", status, "--verdict", verdict, "--report", "r.md")
+        self.box.hw(path, *REVIEW, "--status", status, "--report", "r.md")
         if retry is not None:
             self.box.commit_in(path, "before-archive")
             self.box.lset(path / LOOP, "finish.session", retry)
@@ -115,6 +115,13 @@ class FinishCases(unittest.TestCase):
                           self.config(path, "finish.session")), (0, "1", {"kind": "directory", "path": str(path)}, "codex - finish - add-export", "sess-1"),
                          out.stdout)
 
+    def test_finish_unknown_verdict_refused(self):
+        """an earlier record with an unknown verdict is not a passing review"""
+        path = self.setup_loop("maybe", "f2m", commit=False)
+        rec = path / ".agent-handoff/add-export/02-review.yaml"
+        rec.write_text(read(rec) + "verdict: maybe\n")
+        self.refused(path, "unreadable")
+
     def test_finish_review_flow_complete(self):
         """in a coding-review-flow loop handoff-finish opens the finish stage's role, and its finish/done record leaves
         the loop complete for cleanup"""
@@ -158,7 +165,7 @@ class FinishCases(unittest.TestCase):
 
     def test_finish_06(self):
         """refuses a changes-required review"""
-        self.refused(self.setup_loop("cr", "f2", verdict="changes-required", commit=False), "changes-required")
+        self.refused(self.setup_loop("cr", "f2", status="failure", commit=False), "failure")
 
     def test_finish_07(self):
         """refuses a blocked pass"""
@@ -429,7 +436,7 @@ class FinishCases(unittest.TestCase):
         common = Path(self.box.git(review, "rev-parse", "--path-format=absolute", "--git-common-dir"))
         with (common / "info/exclude").open("a") as stream:
             stream.write("/rv/\n")
-        self.box.hw(review, *REVIEW, "--status", "done", "--verdict", "pass", "--report", "rv/r.md")
+        self.box.hw(review, *REVIEW, "--status", "done", "--report", "rv/r.md")
         out = self.finish(path)
         self.assertEqual((out.returncode, self.box.created()), (0, "2"), out.stdout)
 

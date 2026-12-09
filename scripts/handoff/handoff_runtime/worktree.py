@@ -117,18 +117,18 @@ class Placement:
 def placement(loop: Loop, role: Role, mode: str, record_state: str, record_head: str,
               impl_head: Callable[[], str]) -> Placement:
     """The worktree a role opens in, for template worktree mode (shared or new), given the newest record as
-    "<role>/<status>/<verdict>" and its head. A review or finish with mode new gets its own worktree beside the
+    "<role>/<status>" and its head. A review or finish with mode new gets its own worktree beside the
     implementer's, checked out at the record's head once it is the one the role continues from. A blocked finish
     stays where it ran, except that a finish that ran in the implementer's worktree and now has mode new moves to
     its own, from the implementer's HEAD (impl_head, read only then)."""
     impl = loop.roles[Role.IMPLEMENT].worktree
     if role is Role.REVIEW and mode == "new":
-        return Placement(impl + "-review", record_head if record_state.startswith("implement/done/") else "")
-    if role is Role.FINISH and record_state.startswith("finish/blocked/"):
+        return Placement(impl + "-review", record_head if record_state == "implement/done" else "")
+    if role is Role.FINISH and record_state == "finish/blocked":
         wt = loop.roles[Role.FINISH].worktree or impl
         return Placement(impl + "-finish", impl_head()) if mode == "new" and wt == impl else Placement(wt)
     if role is Role.FINISH and mode == "new":
-        return Placement(impl + "-finish", record_head if record_state == "review/done/pass" else "")
+        return Placement(impl + "-finish", record_head if record_state == "review/done" else "")
     return Placement(impl)
 
 

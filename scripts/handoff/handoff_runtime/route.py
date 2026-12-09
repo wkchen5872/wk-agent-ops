@@ -76,7 +76,7 @@ def decide(base: str, record: Record, loop: Loop, facts: Facts) -> Decision:
                             "尚未封存：排除原因並讓工作區乾淨後執行 handoff-finish %s。已封存：手動補完剩餘步驟，確認各工作區乾淨後執行 "
                             "handoff-cleanup %s --abandon。" % (change, change))
         return Decision(Step.FINISH_DONE, "user:finish-" + r.status, "", "收尾結束（status %s），迴圈完成。" % r.status)
-    if r.status == "blocked" or r.verdict == "blocked":
+    if r.status == "blocked":
         return Decision(Step.STOP, "user:blocked", "%s 為 blocked：%s" % (base, r.note), "處理後請 Agent 寫新的交件單。")
     if r.role == "implement":
         limit = loop.stages["review"].max_round
@@ -86,7 +86,7 @@ def decide(base: str, record: Record, loop: Loop, facts: Facts) -> Decision:
                             "決定是否繼續：執行 handoff-set %s review --max-round <n> 提高上限，迴圈會接著交給審查者；或結束迴圈。"
                             % change)
         return Decision(Step.TO_REVIEWER)
-    if r.verdict == "changes-required":
+    if (r.role, r.status) == ("review", "failure"):
         # The implement stage runs round + 1: past max_round when round >= max_round.
         max_round = loop.stages["implement"].max_round
         key = "stage_implement.max_round" if loop.workflow else "max_rounds"
@@ -108,7 +108,7 @@ def decide(base: str, record: Record, loop: Loop, facts: Facts) -> Decision:
         return Decision(Step.STOP, "user:round-limit",
                         "已達 %s 輪上限，第 %s 輪審查仍為 changes-required；不再自動退回。" % (max_round, r.round),
                         "決定是否繼續：%s或結束迴圈。" % resume)
-    if r.verdict == "pass":
+    if (r.role, r.status) == ("review", "done"):
         if loop.phase == "design":
             return Decision(Step.STOP, "user:design-pass",
                             "第 %s 輪設計審查通過（commit %s）。實作需要你的指示。" % (r.round, r.head[:7]),
@@ -128,5 +128,5 @@ def complete(record: Record, loop: Loop) -> bool:
     whose review stage goes to end while no finish session is open, or a finish/done record."""
     if (record.role, record.status) == ("finish", "done"):
         return True
-    return ((record.role, record.status, record.verdict) == ("review", "done", "pass")
+    return ((record.role, record.status) == ("review", "done")
             and loop.stages["review"].next == "end" and not loop.roles[Role.FINISH].session)

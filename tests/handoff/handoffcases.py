@@ -243,7 +243,9 @@ class Sandbox:
         return self.run_entry("route", directory, args, {**defaults, **env}, **options)
 
     def hw(self, directory, *args, env=None):
-        return self.run_write(directory, ("--change", "add-export", *args), env, stderr=subprocess.STDOUT)
+        """handoff-write for add-export; a call that sets no --note gets one, as every record needs a note."""
+        note = () if "--note" in args else ("--note", "test round")
+        return self.run_write(directory, ("--change", "add-export", *args, *note), env, stderr=subprocess.STDOUT)
 
     def commit_in(self, directory, message):
         (Path(directory) / "work.txt").write_text(message + "\n", encoding="utf-8")

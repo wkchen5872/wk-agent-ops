@@ -361,11 +361,11 @@ def _change(d: str, change: str, role: Role, override: str, new_worktree: bool, 
     rec = worktree.newest_in_loop(d)
     rstate, until = "", ""
     if rec is not None:
-        r = kvfile.load(rec)
-        rstate = "%s/%s/%s" % (r.value("role"), r.value("status"), r.value("verdict"))
+        r = Record.from_kv(kvfile.load(rec))
+        rstate = "%s/%s" % (r.role, r.status)
         # Records written so far answer to the template being replaced (harness.record_section).
         until = "%02d" % (int(os.path.basename(rec)[:2]) + 1)
-    if role is Role.FINISH and rstate.startswith("finish/blocked/"):
+    if role is Role.FINISH and rstate == "finish/blocked":
         why = finish.unarchived(change, kv.value("finish.worktree") or kv.value("implementer.worktree"))
         if why:
             raise HandoffError(why)
@@ -453,10 +453,10 @@ def _change(d: str, change: str, role: Role, override: str, new_worktree: bool, 
     if rec is None:
         return 0
     base, rdir = os.path.basename(rec), os.path.dirname(rec)
-    if (role is Role.REVIEW and rstate.startswith("implement/done/") and _has_line(rdir + "/.routed", base)
+    if (role is Role.REVIEW and rstate == "implement/done" and _has_line(rdir + "/.routed", base)
             and _received_by(rdir + "/routing.log", base, old)):
         return _hand_review(d, rec, base)
-    if role is Role.FINISH and (rstate.startswith("finish/blocked/") or rstate == "review/done/pass"):
+    if role is Role.FINISH and (rstate in ("finish/blocked", "review/done")):
         return _hand_finish(d, change, rec, base)
     return 0
 
@@ -519,13 +519,13 @@ def _hand_implement(d: str, change: str, rec: Optional[str]) -> int:
         raise HandoffError("the new implementer may have received the round 1 prompt, but it is not confirmed or not "
                            "recorded (%s); check its session and record it as implementer.session in %s/loop.yaml"
                            % (dv.session or out.rsplit("\n", 1)[-1], d))
-    r = kvfile.load(rec)
-    if (r.value("role"), r.value("status"), r.value("verdict")) != ("review", "done", "changes-required"):
+    r = Record.from_kv(kvfile.load(rec))
+    if (r.role, r.status) != ("review", "failure"):
         return 0
     action = _last_action(rec)
     if action == "user:round-limit":
         print("The round %s review was stopped at the round limit, so no implementer opened; to continue, raise the "
-              "limit with: handoff-set %s implement --max-round <n>" % (r.value("round"), change))
+              "limit with: handoff-set %s implement --max-round <n>" % (r.round, change))
         return 0
     if action.startswith("implementer:"):
         return _repair_now(rec, change)

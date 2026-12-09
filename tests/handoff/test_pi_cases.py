@@ -276,7 +276,7 @@ class PiCases(unittest.TestCase):
 
     def changes_record(self, directory):
         self.box.wrpt(directory)
-        self.box.hw(directory, "--role", "review", "--status", "done", "--verdict", "changes-required",
+        self.box.hw(directory, "--role", "review", "--status", "failure",
                     "--head", "HEAD", "--report", "r.md")
 
     def refused_role(self, result, before, pattern=None, *, fixed=False):

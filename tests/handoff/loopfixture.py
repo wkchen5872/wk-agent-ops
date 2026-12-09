@@ -15,7 +15,7 @@ MODELS = ["openai gpt-6.2-sol yes", "openai-codex gpt-6.2-sol yes", "openai-code
 PI_ENV = {"PI_CODING_AGENT": "true", "PI_PROVIDER": "openai-codex", "PI_MODEL": "gpt-6.2-sol",
           "PI_REASONING_LEVEL": "high", "PI_SESSION_ID": "pi-sess-1"}
 IMPLEMENT_DONE = ("--role", "implement", "--status", "done", "--head", "HEAD")
-REVIEW_PASS = ("--role", "review", "--status", "done", "--verdict", "pass", "--head", "HEAD", "--report", "r.md")
+REVIEW_PASS = ("--role", "review", "--status", "done", "--head", "HEAD", "--report", "r.md")
 
 
 class Fixture(Sandbox):

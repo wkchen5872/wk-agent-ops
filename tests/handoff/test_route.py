@@ -34,8 +34,25 @@ def stop(action, detail, next):
     return Decision(Step.STOP, action, detail, next)
 
 
-CHANGES = dict(role="review", status="done", verdict="changes-required", round="2")
+CHANGES = dict(role="review", status="failure", round="2")
+# Records written before the verdict was removed (design D2): routed as the new status they map to.
+OLD_CHANGES = dict(role="review", status="done", verdict="changes-required", round="2")
 CASES = [
+    ("a review failure below the round limit goes back to the implementer",
+     decide(rec(role="review", status="failure", round="2")), Decision(Step.TO_IMPLEMENTER)),
+    ("a review done in a review flow completes the loop",
+     decide(rec(role="review", status="done", round="2")).action, "user:pass-end"),
+    ("a review done in an auto flow opens the finish session",
+     decide(rec(role="review", status="done"), loop=AUTO), Decision(Step.OPEN_FINISH)),
+    ("a blocked review with a note only informs the user",
+     decide(rec(role="review", status="blocked", note="the review found problems")),
+     stop("user:blocked", "02-review.yaml 為 blocked：the review found problems", "處理後請 Agent 寫新的交件單。")),
+    ("a design review done stops for the user",
+     decide(rec(role="review", status="done"), loop=DESIGN).action, "user:design-pass"),
+    ("an earlier changes-required review goes back to the implementer",
+     decide(rec(**OLD_CHANGES)), Decision(Step.TO_IMPLEMENTER)),
+    ("an earlier changes-required review at the limit stops automatic repair",
+     decide(rec(**dict(OLD_CHANGES, round="3"))).action, "user:round-limit"),
     ("a record whose head is not the worktree's HEAD stops the loop",
      decide(rec(role="implement", status="done"), head="feed"),
      stop("user:unclean-head", "02-review.yaml：worktree 的 HEAD feed 與交件單的 head %s 不同，未交接。" % HEAD,
@@ -155,8 +172,10 @@ class CompleteTest(unittest.TestCase):
         """a loop is complete when its newest record reaches end: a pass whose review next is end, or finish/done"""
         def complete(loop, **fields):
             return route.complete(rec(**fields), Loop.from_kv(KV(loop)))
-        passed = dict(role="review", status="done", verdict="pass")
+        passed = dict(role="review", status="done")
         self.assertTrue(complete(LOOP, **passed))
+        self.assertTrue(complete(LOOP, role="review", status="done", verdict="pass"))
+        self.assertFalse(complete(LOOP, role="review", status="done", verdict="maybe"))
         self.assertFalse(complete(AUTO, **passed))
         self.assertTrue(complete(AUTO, role="finish", status="done"))
         self.assertTrue(complete(LOOP, role="finish", status="done"))
