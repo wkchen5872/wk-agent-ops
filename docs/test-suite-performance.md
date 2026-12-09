@@ -181,7 +181,48 @@ R10 的失敗沒有重現：之後單獨執行 3 次、完整執行 1 次都通�
 pi 232、herdr 133、route 92、happ 88、finish 76、notify 57、unit 40、start 36、cleanup 36、mixed 31、
 install 25、doctor 22、hookinstall 11、kv 5、write 3、skill 0。另單獨執行 `pi.sh`：184 秒；移除 pyenv 後 118 秒。
 
+## 2026-12-09：handoff 測試加速（speed-up-handoff-tests）
+
+handoff 測試增加到 1001 個測試方法、236 個執行單位，是全體測試中最慢的一組。這一節記錄 OpenSpec change `speed-up-handoff-tests` 的量測方法、基線與每一項處理後的數據。原因與決策見該 change 的 proposal 與 design。[^speed-up]
+
+### 量測方法
+
+量測腳本放在暫存目錄、不提交；照下列方式可以重做。
+
+- **依序執行**：`HANDOFF_TEST_JOBS=1 python3 -I -B tests/handoff/test_all.py`。由一個 Python 父程序啟動它，量牆鐘秒數，並以 `resource.getrusage(RUSAGE_CHILDREN)` 前後相減取得子程序 CPU 秒數（user + sys，含所有被等待的後代程序）。每個類別的秒數取自輸出中各單位的秒數，依 `<模組>.<類別>` 加總。
+- **平行執行**：`python3 -I -B tests/handoff/test_all.py`（預設並發數，8 核機器為 8），只量牆鐘秒數。
+- **git 啟動次數**：在 PATH 最前面放一個 `git` 包裝程式，每次執行先在記錄檔附加一行再 `exec` 真正的 git，然後平行執行全部測試並數行數。自行組 PATH 的少數測試不經過包裝程式，前後量法相同，可以比較。這一輪不計時。
+- **比較**：前後兩組在同一段時間連續量測，並記錄開始與結束時的 1 分鐘負載（`os.getloadavg()[0]`）。機器上常有其他測試同時執行，負載會讓牆鐘秒數差到一倍以上，所以以子程序 CPU 秒數為主要指標。基線一律從 `bf03ea7` 匯出（`git archive`）的副本執行，與修改後的工作區交替量測。
+- **測試方法清單**：每個測試檔的方法名稱集合存在 `openspec/changes/speed-up-handoff-tests/baseline.txt`。每一項完成後以 `unittest` 探索 `tests/handoff/` 產生同格式的清單比對；類別名稱可以改變，方法名稱集合必須相同。
+- 量測時不要讓任何程式在 `scripts/` 或 `tests/` 下產生 `__pycache__`：`test_hookinstall_cases` 會比對 runtime 目錄與安裝結果，多出的快取會讓它失敗。基線的第一次依序執行就因量測腳本未加 `-B` 而失敗一個單位，刪除快取後單獨重跑通過。
+
+### 基線（`bf03ea7`）
+
+| 項目 | 數值 | 1 分鐘負載（開始→結束） |
+| --- | --- | --- |
+| 依序執行牆鐘 | 884 秒 | 31 → 83 |
+| 依序執行子程序 CPU | 614 秒 | 同上 |
+| 平行執行牆鐘（8 jobs） | 354 秒 | 83 → 132 |
+| git 啟動次數 | 14,757 次 | 126 → 95 |
+| 測試方法 | 1001 個，236 個執行單位 | — |
+
+依序執行超過 30 秒的類別（秒）：
+
+| 類別 | 秒數 |
+| --- | --- |
+| `test_herdr_cases.HerdrCases` | 133.0 |
+| `test_pi_cases.PiCases` | 88.1 |
+| `test_starter_cases.RouteCases` | 68.5 |
+| `test_happ_cases.HappCases` | 53.6 |
+| `test_route_cases.RouteCases` | 52.9 |
+| `test_design_cases.DesignCases` | 41.1 |
+| `test_finish_cases.FinishCases` | 38.8 |
+| `test_install_cases.InstallCases` | 33.7 |
+
+接近 30 秒的還有 `test_set_cases.ReplaceImplementerCases`（29.7，用 `setUp`，本來就一個測試一個單位）、`test_task_cases.Cleanup`（29.3）、`test_notify_cases.NotifyCases`（27.6）與 `test_cleanup_cases.CleanupCases`（26.8）。
+
 [^run-all]: [`tests/run_all.sh`](../tests/run_all.sh)
 [^handoff-lib]: 當時由 Bash 測試的共用工具建立 wrapper。現行 Python 對應實作在 [`handoffcases.py`](../tests/handoff/handoffcases.py)。
 [^retired-cleanup]: [simplify-retired-cleanup 設計](../openspec/changes/archive/2026-12-03-simplify-retired-cleanup/design.md)
 [^skill-tests]: [專案慣例 §7 Skill Design and Tests](conventions.md#7-skill-design-and-tests)
+[^speed-up]: [speed-up-handoff-tests proposal](../openspec/changes/speed-up-handoff-tests/proposal.md)、[design](../openspec/changes/speed-up-handoff-tests/design.md)

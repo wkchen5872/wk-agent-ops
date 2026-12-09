@@ -2,7 +2,7 @@
 
 ## 1. 基線
 
-- [ ] 1.1 依 design D5 量測基線：依序執行全部 handoff 測試的牆鐘秒數、子程序 CPU 秒數、git 啟動次數與每個類別的秒數，以及 `python3 -I -B tests/handoff/test_all.py`（預設並發數）的牆鐘秒數與 1 分鐘負載；每個測試檔的方法名稱集合存成 `baseline.txt`。
+- [x] 1.1 依 design D5 量測基線：依序執行全部 handoff 測試的牆鐘秒數、子程序 CPU 秒數、git 啟動次數與每個類別的秒數，以及 `python3 -I -B tests/handoff/test_all.py`（預設並發數）的牆鐘秒數與 1 分鐘負載；每個測試檔的方法名稱集合存成 `baseline.txt`。
   - 測試要求：非行為變更。完成條件是 `baseline.txt` 存在、全部測試通過，且數據記入 `docs/test-suite-performance.md` 新的量測段落。
 
 ## 2. 共用 Git 專案範本（D1）
