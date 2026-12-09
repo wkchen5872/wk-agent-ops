@@ -30,6 +30,7 @@
 - `agent-handoff-routing`：每一輪交給角色的訊息都是該階段的訊息，不再有另一套後續訊息。
 - `agent-handoff-design-loop`：設計審查的任務文字來自 workflow 與角色；作者的修正請求來自實作階段的 `prompt`。
 - `agent-handoff-task-loop`：任務迴圈使用 `task_default` 指定的 workflow；任務文字來自該 workflow。
+- `agent-handoff-antigravity`：override 成 Antigravity 時不再改寫 prompt 的 Skill 呼叫。
 - `agent-crew-launcher`：換工具時只換 Session 名稱；範例角色的提交規則移到 `instructions`；角色不得設定 `prompt` 的訊息不再提內建任務。
 
 ## Impact

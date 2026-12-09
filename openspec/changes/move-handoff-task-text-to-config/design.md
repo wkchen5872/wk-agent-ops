@@ -55,8 +55,10 @@
 | 階段 | 結尾說明的指令 |
 |---|---|
 | `implement` | `<writer> --change <id> --role implement --status done --head HEAD --note "<…>"`；無法完成或需要使用者決定時用 `--status blocked` |
-| `review` | `<writer> --change <id> --role review --status <done\|failure\|blocked> --report <報告路徑> --note "<…>"`，並說明三種結論各對應哪個 status |
-| `finish` | `<writer> --change <id> --role finish --status <done\|blocked> --note "<…>"` |
+| `review` | `<writer> --change <id> --role review --status <done\|failure\|blocked> --head <受審 commit 的完整 SHA> --report <報告路徑> --note "<…>"`，並說明三種結論各對應哪個 status |
+| `finish` | `<writer> --change <id> --role finish --status <done\|blocked> --head HEAD --note "<…>"` |
+
+`--head` 是 writer 對每個角色的必填欄位。實作與收尾記錄自己做完後的版本，所以寫 `HEAD`。審查記錄的是受審版本，結尾直接填入這一輪交過來的 commit 的完整 SHA（與 `{head}` 同值），不寫 `HEAD`：審查期間 checkout 若被移動，交件單仍然指向實際受審的版本。角色只需要補上 status、報告路徑與 note。
 
 之後接一句「下一步由 handoff hook 處理，不要自己傳訊給其他角色」。由角色擔任的階段再接現有的啟動資訊句（`prompts.author()`：工具與範本 model）。
 
@@ -75,6 +77,8 @@
 刪除 prompt 的 Skill 呼叫轉換：`retool()` 只保留 Session 名稱的分支，`EMBEDDED_SKILLS`、`skill_prefix()`、`compose()` 的轉換步驟刪除。範例的 `instructions` 用文字寫「使用 `change-impl-review` Skill」，不寫任何一種工具的呼叫語法。
 
 理由：Skill 改寫在 `instructions` 之後，prompt 開頭不再是 Skill 呼叫，轉換沒有對象。`instructions` 從來不會被轉換，若只轉 prompt 不轉 instructions，行為更難預期。
+
+`agent-handoff-antigravity` 的條文原本要求 override 成 agy 後 Skill 呼叫使用斜線，一併修改：runtime 只儲存與傳送原文，角色實際用什麼語法呼叫 Skill 由 prompt 與 instructions 的文字決定。`harness.py` 中只為轉換存在的各工具語法定義一併刪除。
 
 替代方案：把轉換擴大到 `instructions`。這需要辨識文字中哪些字是 Skill 呼叫，比現在更容易誤判，不採用。
 
@@ -180,14 +184,22 @@ task 的順序以「每個 task 結束時 `tests/handoff` 全綠」為準：先�
 
 ## Migration Plan
 
-1. 完成或清理進行中的迴圈。
+1. 完成或清理進行中的迴圈，並備份 `.agent-handoff/workflows.yaml` 與 `roles.yaml`（它們不進版控）。
 2. 升級 runtime：`bash scripts/handoff/install.sh`。
 3. 在每個使用迴圈的 repo 重跑專案安裝程式。沒有 `workflows.yaml` 的 repo 會得到一份範例的複本。
 4. 已有 `workflows.yaml` 的 repo：依 `docs/agent-handoff/configure.md` 為每個階段補上 `prompt`，需要任務迴圈時加上 `task_default` 與 `task-review-flow`。
 5. 已有 `roles.yaml` 的 repo：把範例中各角色的 `instructions` 併入，並加上 `task_engineer`、`task_reviewer`。
 6. 執行 `handoff-doctor` 確認。
 
-回復：把 runtime 與專案 Skill 一起裝回前一版。新的 `workflows.yaml` 含有舊 runtime 不接受的 `task_default`，回復時要刪掉那一行。
+回復：把 runtime 與專案 Skill 一起裝回前一版，並把 `workflows.yaml`、`roles.yaml` 換回步驟 1 的備份。
+
+沒有備份時，舊 runtime 會因為以下三處拒絕整份 `workflows.yaml`（任一處不符，檔案中所有 workflow 都無法啟動），要手動刪除，其餘自訂內容可保留：
+
+- 頂層的 `task_default` 那一行。
+- 每個 `implement.role: starter` 的 workflow 中，implement 階段的 `prompt`。
+- 同一個 workflow 中，review 階段的 `prompt`。
+
+其他階段的 `prompt` 舊 runtime 本來就接受，`task-review-flow` 也可以留著。原本由安裝程式建立、沒有改過的檔案可以直接刪除，舊 runtime 會用內建的 workflow。`roles.yaml` 新增的 `instructions` 與角色舊 runtime 都接受，不必回復。
 
 ## Open Questions
 

@@ -93,7 +93,11 @@ Every message that hands a round to a stage SHALL consist of the stage's `prompt
 
 #### Scenario: Record line of a review
 - **WHEN** a review stage is handed a round
-- **THEN** the record line names the statuses `done`, `failure`, and `blocked` and the `--report` and `--note` options
+- **THEN** the record line names the statuses `done`, `failure`, and `blocked`, the `--report` and `--note` options, and `--head` with the full SHA of the commit handed over for review
+
+#### Scenario: Record line commands can be run as given
+- **WHEN** a role runs the command of its record line after filling in only the status, the note, and for a review the report path
+- **THEN** the writer accepts it for the implement, review, and finish stages; the review record's `head` is the reviewed commit even when the checkout's HEAD has moved since, and the implement and finish records' `head` is the checkout's HEAD
 
 #### Scenario: Skill call is not rewritten
 - **WHEN** a stage's prompt starts with `/change-impl-review {change}` and its role runs Codex
