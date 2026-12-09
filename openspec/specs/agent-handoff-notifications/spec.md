@@ -6,25 +6,6 @@ Let the user follow a handoff loop from their notifications: which step just fin
 
 ## Requirements
 
-### Requirement: Each handoff step produces a notification kind
-When the routing hook processes a handoff record, it SHALL notify the user with one of four kinds: implementation handed over, review result, finish completed, or attention needed. An `implement`/`done` record SHALL produce the first, a `review`/`failure` record (changes required) or a `review`/`done` record (pass) the second, and a `finish`/`done` record the third.
-
-#### Scenario: Implementer hands over
-- **WHEN** an `implement`/`done` record is routed to the reviewer
-- **THEN** the user receives an implementation notification naming the change and the round
-
-#### Scenario: Review asks for changes
-- **WHEN** a `review`/`failure` record is routed to the implementer
-- **THEN** the user receives a review notification saying round N needs changes
-
-#### Scenario: Review passes
-- **WHEN** a `review`/`done` record opens the finish session
-- **THEN** the user receives a review notification saying round N passed
-
-#### Scenario: Finish completes
-- **WHEN** a `finish`/`done` record is processed
-- **THEN** the user receives a finish notification
-
 ### Requirement: Each record is notified a bounded number of times
 Each record SHALL produce at most one progress notification and at most one attention notification, however many times the hook runs for it. One exception: a record whose retryable failure was already notified and whose retry then stops for the user for a different reason SHALL get one more attention notification for that stop.
 
@@ -33,7 +14,7 @@ Each record SHALL produce at most one progress notification and at most one atte
 - **THEN** no second notification is sent for the already processed record
 
 #### Scenario: Pass that waits for the user, hook runs twice
-- **WHEN** a passing review with the finish trigger `ask` has been notified and the hook runs again for the same record
+- **WHEN** a design loop that reached `end` has been notified and the hook runs again for the same record
 - **THEN** no second notification is sent
 
 #### Scenario: Blocked record, hook runs twice
@@ -41,53 +22,19 @@ Each record SHALL produce at most one progress notification and at most one atte
 - **THEN** no second notification is sent
 
 #### Scenario: Retry that turns into a stop
-- **WHEN** the reviewer could not be opened for an `implement`/`done` record, the user was notified, and the retry finds the review worktree not clean
+- **WHEN** the role of `log` could not be opened for a `deployment`/`done` record, the user was notified, and the retry finds the worktree of `log` not clean
 - **THEN** the user receives one more attention notification for the unclean worktree, the record is marked as processed, and later hook runs send nothing
 
-### Requirement: Progress notifications have switches
-`NOTIFY_HANDOFF_IMPLEMENT`, `NOTIFY_HANDOFF_REVIEW`, and `NOTIFY_HANDOFF_FINISH` SHALL enable or disable the implementation, review, and finish notifications. A missing key SHALL count as enabled. Disabling a switch MUST NOT change routing between agents.
-
-#### Scenario: Review notifications turned off
-- **WHEN** `NOTIFY_HANDOFF_REVIEW=false` and a `changes-required` review is routed
-- **THEN** the implementer is still asked to fix and the user receives no review notification
-
-#### Scenario: Keys absent
-- **WHEN** the config holds none of the three keys
-- **THEN** implementation, review, and finish notifications are all sent
-
-#### Scenario: Other switches unaffected
-- **WHEN** only `NOTIFY_HANDOFF_IMPLEMENT=false`
-- **THEN** review and finish notifications are still sent
-
-### Requirement: Notices that need the user cannot be switched off
-The hook SHALL send an attention notification, whatever the three switches say, when the loop cannot continue without the user: a `blocked` status, the round limit, a worktree that is not clean or not at the recorded head, a reviewer or review worktree that cannot be opened or moved, a handoff message that could not be delivered, an unreadable record, a refused or stopped finish, and a passing review that waits for the user to run `handoff-finish`.
-
-#### Scenario: Pass waits for the user
-- **WHEN** a review passes, the finish trigger is `ask`, and `NOTIFY_HANDOFF_REVIEW=false`
-- **THEN** the user still receives a notification telling them to run `handoff-finish <change-id>`
-
-#### Scenario: Review is blocked
-- **WHEN** a review record has `status: blocked` and all three switches are off
-- **THEN** the user receives an attention notification with the record's note
-
-#### Scenario: Round limit reached
-- **WHEN** the review that reaches `max_rounds` records `status: failure`
-- **THEN** the user receives an attention notification and the implementer receives no message
-
-#### Scenario: Pass with automatic finish
-- **WHEN** a review passes, the finish trigger is `auto`, and `NOTIFY_HANDOFF_REVIEW=false`
-- **THEN** the finish session is opened and no review notification is sent
-
 ### Requirement: An undelivered handoff is not announced as progress
-A progress notification SHALL be sent only after the routing action for the record succeeded. When the message to the reviewer or the implementer could not be delivered, the hook SHALL send no implementation or review notification for that record and SHALL send one attention notification that names the agent that could not be reached and how to retry. It SHALL send that attention notification at most once per record, however many retries fail.
+A progress notification SHALL be sent only after the routing action for the record succeeded. When the message to the target stage could not be delivered, the hook SHALL send no `handoff:next` or `handoff:failure` notification for that record and SHALL send one attention notification that names the stage that could not be reached and how to retry. It SHALL send that attention notification at most once per record, however many retries fail.
 
 #### Scenario: Reviewer cannot be messaged
-- **WHEN** an `implement`/`done` record is processed and the message to the existing reviewer fails
-- **THEN** no implementation notification is sent and the user receives an attention notification saying the reviewer was not reached
+- **WHEN** in an example coding loop an `implement`/`done` record is processed and the message to the existing `review` session fails
+- **THEN** no `handoff:next` notification is sent and the user receives an attention notification saying `review` was not reached
 
 #### Scenario: Implementer cannot be messaged
-- **WHEN** a `changes-required` review is processed and the message to the implementer fails
-- **THEN** no review notification is sent and the user receives an attention notification saying the implementer was not reached
+- **WHEN** in an example coding loop a `review`/`failure` record is processed and the message to the `implement` session fails
+- **THEN** no `handoff:failure` notification is sent and the user receives an attention notification saying `implement` was not reached
 
 #### Scenario: Retry fails again
 - **WHEN** a later hook run retries the same record and delivery fails again
@@ -101,12 +48,12 @@ A progress notification SHALL be sent only after the routing action for the reco
 When no notification hook is installed, the handoff hook SHALL send no notice of any kind, SHALL route records exactly as it does with notifications available, and SHALL exit successfully. This keeps the behavior of a machine where notifications were never installed.
 
 #### Scenario: Notification hook is not installed
-- **WHEN** no notification hook exists and a review passes with the finish trigger `ask`
+- **WHEN** no notification hook exists and a `done` record whose stage has `next: end` is processed
 - **THEN** no notice is sent, the record is marked as processed, and the hook exits successfully
 
 #### Scenario: Routing without a notification hook
-- **WHEN** no notification hook exists and an `implement`/`done` record is processed
-- **THEN** the reviewer is opened or messaged as usual and nothing else is sent
+- **WHEN** no notification hook exists and a `deployment`/`done` record is processed
+- **THEN** the role of `log` is opened or messaged as usual and nothing else is sent
 
 ### Requirement: Notifications name the agent that wrote the record
 A handoff notification SHALL show the tool, model, and effort of the session that wrote the record, as Xirp reports them when the record is processed, in the form `Agent Handoff (<tool> / <model> / <effort>)`. A part that Xirp does not report SHALL be omitted, and with no part known the label SHALL be `Agent Handoff`. A manual run or a retry after a failure SHALL omit the agent parts and the session label.
@@ -131,21 +78,6 @@ A handoff notification SHALL show the tool, model, and effort of the session tha
 - **WHEN** the reported model or effort contains `_` or `*`
 - **THEN** the notification shows those characters literally
 
-### Requirement: Notifications say what happened and what comes next
-A handoff notification SHALL have a title for its kind, the change, the round, the commit shortened to seven characters when the record has one, and one line saying what happens next or what the user must do. Its title SHALL carry the same session label as that session's ordinary notifications.
-
-#### Scenario: Implementation handed over
-- **WHEN** round 2 of `add-export` is handed to the reviewer at commit `3f2a91c0d4e5`
-- **THEN** the notification shows the change, round 2, commit `3f2a91c`, and that the reviewer was asked to review
-
-#### Scenario: Pass waits for the user
-- **WHEN** a review passes with the finish trigger `ask`
-- **THEN** the next-step line is the command `handoff-finish <change-id>`
-
-#### Scenario: Finish stopped
-- **WHEN** a `finish`/`blocked` record is processed
-- **THEN** the notification shows the record's note and that `handoff-finish <change-id>` retries after the cause is fixed
-
 ### Requirement: Handoff notifications never disturb routing
 Handoff notifications SHALL be sent after the routing action for the record, SHALL add no polling or model call, and MUST NOT write to GitHub. A failure to read agent information or to deliver the notification SHALL NOT change routing or the hook's success status. Ordinary completion notifications of the same session SHALL remain unchanged.
 
@@ -158,8 +90,8 @@ Handoff notifications SHALL be sent after the routing action for the record, SHA
 - **THEN** routing happens exactly as before and the hook exits successfully
 
 #### Scenario: Completion notice still sent
-- **WHEN** an implementer stops after writing its record and both completion and implementation notifications are enabled
-- **THEN** the user receives the ordinary completion notification and the implementation notification
+- **WHEN** a stage's session stops after writing a `done` record that is handed to the next stage, and both completion and `handoff:next` notifications are enabled
+- **THEN** the user receives the ordinary completion notification and the `handoff:next` notification
 
 ### Requirement: Notifications for Pi records show the provider and billing
 For a record that has an `agent` section with `harness: pi`, the handoff notification SHALL take the agent parts from that section instead of from Xirp, in the form `Agent Handoff (Pi / <provider>/<model> / <effort> / <billing>)`, where `<billing>` is shown as `訂閱` for `subscription` and `API` for `api`. The agent parts SHALL be shown for manual runs and retries as well, because they come from the record. A value recorded as `unknown` SHALL be shown as `unknown`.
@@ -180,12 +112,12 @@ For a record that has an `agent` section with `harness: pi`, the handoff notific
 The handoff hook SHALL send each notice as a handoff event to the notification hook named by a non-empty `HANDOFF_NOTIFY`, otherwise to `~/.config/ai-notify/hooks/telegram-notify.py`, running it with Python. It SHALL NOT run a shell notification hook.
 
 #### Scenario: Progress through the Python hook
-- **WHEN** `telegram-notify.py` is installed and an `implement`/`done` record is routed
-- **THEN** the user receives the implementation notice as a handoff event
+- **WHEN** `telegram-notify.py` is installed and a `deployment`/`done` record is handed to `log`
+- **THEN** the user receives the `handoff:next` notice as a handoff event
 
 #### Scenario: Attention through the Python hook
-- **WHEN** `telegram-notify.py` is installed and a review passes with the finish trigger `ask`
-- **THEN** the user receives the handoff attention notice telling them to run `handoff-finish <change-id>`
+- **WHEN** `telegram-notify.py` is installed and a `blocked` record is processed
+- **THEN** the user receives the handoff attention notice with the record's note
 
 #### Scenario: Only a leftover shell hook
 - **WHEN** `telegram-notify.py` is absent and an old `telegram-notify.sh` remains
@@ -194,3 +126,99 @@ The handoff hook SHALL send each notice as a handoff event to the notification h
 #### Scenario: Override wins
 - **WHEN** `HANDOFF_NOTIFY` names a Python file and `telegram-notify.py` is also installed
 - **THEN** only the file named by `HANDOFF_NOTIFY` is run
+
+### Requirement: Each routed record produces a notification kind by its outcome
+When the routing hook processes a handoff record, it SHALL notify the user with one of four kinds, chosen by the outcome and never by a stage's name: `handoff:next` when a `done` record was handed to its stage's `next` stage, `handoff:failure` when a `failure` record was handed to its stage's `failure` stage, `handoff:end` when a `done` record's `next` is `end`, and `handoff:attention` when the loop waits for the user. A design loop that reaches `end` SHALL produce `handoff:attention`.
+
+#### Scenario: Stage hands over to the next stage
+- **WHEN** in the workflow `deployment → log → end` a `deployment`/`done` record is handed to `log`
+- **THEN** the user receives one `handoff:next` notification naming the change and the record's round
+
+#### Scenario: Gate sends the work back
+- **WHEN** `log` sets `failure: deployment` and a `log`/`failure` record is handed to `deployment`
+- **THEN** the user receives one `handoff:failure` notification
+
+#### Scenario: Loop completes
+- **WHEN** a `log`/`done` record is processed and `log` has `next: end`
+- **THEN** the user receives one `handoff:end` notification and no `handoff:attention` notification
+
+#### Scenario: Example review that leads to end
+- **WHEN** a `review`/`done` record of the example `coding-review-flow` is processed
+- **THEN** the user receives `handoff:end`, not `handoff:attention`
+
+#### Scenario: Example workflow with three stages
+- **WHEN** a loop of the example `coding-auto-flow` passes its first review and finishes
+- **THEN** the user receives `handoff:next` for the `implement` record, `handoff:next` for the `review` record, and `handoff:end` for the `finish` record
+
+#### Scenario: Design loop reaches end
+- **WHEN** a `done` record whose stage has `next: end` is processed in a design loop
+- **THEN** the user receives `handoff:attention` and no `handoff:end` notification
+
+### Requirement: Progress notifications have outcome switches
+`NOTIFY_HANDOFF_NEXT`, `NOTIFY_HANDOFF_FAILURE`, and `NOTIFY_HANDOFF_END` SHALL enable or disable the `handoff:next`, `handoff:failure`, and `handoff:end` notifications of every stage. A missing key SHALL count as enabled. Disabling a switch MUST NOT change routing between agents. There SHALL be no switch per stage, and the keys `NOTIFY_HANDOFF_IMPLEMENT`, `NOTIFY_HANDOFF_REVIEW`, and `NOTIFY_HANDOFF_FINISH` SHALL have no effect.
+
+#### Scenario: Failure notifications turned off
+- **WHEN** `NOTIFY_HANDOFF_FAILURE=false` and a `log`/`failure` record is routed
+- **THEN** `deployment` is still given the work and the user receives no `handoff:failure` notification
+
+#### Scenario: Keys absent
+- **WHEN** the config holds none of the three keys
+- **THEN** `handoff:next`, `handoff:failure`, and `handoff:end` notifications are all sent
+
+#### Scenario: Other switches unaffected
+- **WHEN** only `NOTIFY_HANDOFF_NEXT=false`
+- **THEN** `handoff:failure` and `handoff:end` notifications are still sent
+
+#### Scenario: End notifications turned off
+- **WHEN** `NOTIFY_HANDOFF_END=false` and a `done` record whose stage has `next: end` is processed
+- **THEN** the loop completes as usual and the user receives no notification for that record
+
+#### Scenario: Old key has no effect
+- **WHEN** the config holds `NOTIFY_HANDOFF_REVIEW=false` and none of the three new keys, and a `log`/`failure` record is routed
+- **THEN** the user receives the `handoff:failure` notification
+
+### Requirement: Attention notices cannot be switched off
+The hook SHALL send `handoff:attention`, whatever the three switches say, when the loop cannot continue without the user: a `blocked` record of any stage, a target stage that reached its `max_round`, a worktree that is not clean or not at the recorded head, a role or worktree that cannot be opened, a branch that cannot be moved, an undelivered message, an unreadable record or one of an unknown stage, a `loop.yaml` without `start`, and a design loop that reached `end`.
+
+#### Scenario: Stage is blocked
+- **WHEN** a `log` record has `status: blocked` and all three switches are off
+- **THEN** the user receives an attention notification with the record's note
+
+#### Scenario: Round limit reached
+- **WHEN** `deployment` has `max_round: 3`, has written three records, and a `log`/`failure` record is processed
+- **THEN** the user receives an attention notification and `deployment` receives no message
+
+#### Scenario: Design loop waits for the user
+- **WHEN** a design loop reaches `end` and `NOTIFY_HANDOFF_END=false`
+- **THEN** the user still receives the attention notification saying implementation needs their instruction
+
+#### Scenario: Branch cannot be moved
+- **WHEN** a record is handed to a stage with `worktree: new` and the source worktree has uncommitted changes
+- **THEN** the user receives an attention notification, no progress notification is sent, and the branch stays where it was
+
+#### Scenario: Loop started before stages were generalized
+- **WHEN** a record is processed in a loop whose `loop.yaml` has no `start`
+- **THEN** the user receives an attention notification naming `handoff-cleanup <change-id> --abandon`
+
+### Requirement: Notifications name the stages and say what comes next
+A handoff notification SHALL have a title for its kind, the stage that wrote the record, the stage that receives the work when there is one, the change, the record's round, the commit shortened to seven characters when the record has one, and one line saying what happens next or what the user must do. Its title SHALL carry the same session label as that session's ordinary notifications. The event SHALL carry the two stage names as `stage` and `target`, and no `verdict`.
+
+#### Scenario: Handed to the next stage
+- **WHEN** round 2 of `deployment` for `add-export` is handed to `log` at commit `3f2a91c0d4e5`
+- **THEN** the notification shows the change, round 2, commit `3f2a91c`, the stage `deployment`, and the target `log`
+
+#### Scenario: Sent back
+- **WHEN** a `log`/`failure` record is handed to `deployment`
+- **THEN** the notification shows the stage `log` and the target `deployment`
+
+#### Scenario: Loop complete
+- **WHEN** a `log`/`done` record completes the loop
+- **THEN** the notification shows the stage `log`, has no target stage, and says the loop is complete
+
+#### Scenario: Stage blocked
+- **WHEN** a `log`/`blocked` record is processed
+- **THEN** the notification shows the stage `log` and the record's note, and names no retry command of `handoff-finish`
+
+#### Scenario: Round limit
+- **WHEN** a `log`/`failure` record finds `deployment` at its `max_round`
+- **THEN** the next-step line is the command `handoff-set <change-id> deployment --max-round <n>`

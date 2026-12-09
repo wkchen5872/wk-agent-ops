@@ -49,7 +49,7 @@ The first message SHALL be the role's `instructions` followed by the `--prompt` 
 - **THEN** the command exits non-zero saying to add `--prompt` or instructions, and opens nothing
 
 ### Requirement: --role cannot be combined with loop options
-`--role` SHALL be refused together with `--workflow`, `--impl`, `--review`, `--worktree`, `--reviewer-session`, or `--name`, each before anything opens and naming the two options. `--prompt` SHALL be refused when neither `--role` nor `--name` is given, naming both.
+`--role` SHALL be refused together with `--workflow`, `--set`, `--session`, `--worktree`, or `--name`, each before anything opens and naming the two options. The removed options `--impl`, `--review`, and `--reviewer-session` SHALL be refused with `--role` as they are without it, naming their replacement. `--prompt` SHALL be refused when neither `--role` nor `--name` is given, naming both.
 
 #### Scenario: Role and workflow
 - **WHEN** `handoff-start add-export --role reviewer --workflow coding-auto-flow` runs
@@ -62,6 +62,10 @@ The first message SHALL be the role's `instructions` followed by the `--prompt` 
 #### Scenario: Role and name
 - **WHEN** `handoff-start --role reviewer --name fix-readme --prompt "review"` runs
 - **THEN** it exits non-zero naming `--role` and `--name` and opens nothing
+
+#### Scenario: Role and a stage override
+- **WHEN** `handoff-start --role reviewer --set review=codex:gpt-6.2-sol:high` or `handoff-start --role reviewer --session review=abc` runs
+- **THEN** it exits non-zero naming `--role` and the other option, and opens nothing
 
 ### Requirement: A role started alone keeps or refuses its launch settings
 Before a worktree or session is created, `handoff-start --role` SHALL refuse a role that sets `profile`, saying a profile is not supported when a role is started alone, and SHALL check a Pi role's provider, model, and declared `billing` against the actual credential as `agent-handoff-pi` specifies, refusing when they do not match or cannot be checked.

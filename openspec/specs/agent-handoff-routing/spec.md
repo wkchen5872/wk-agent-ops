@@ -29,69 +29,28 @@ A Stop hook SHALL run when a Claude Code, Codex, or Antigravity agent stops, and
 - **WHEN** an Antigravity role stops with `fullyIdle: true`, a new handoff record it wrote exists in the worktree named by the hook input's `cwd`, and the stop is identified as that role's session as defined by `agent-handoff-antigravity`
 - **THEN** the record is routed exactly once, as for Claude Code and Codex
 
-### Requirement: The round limit stops automatic repair
-Before handing a record to the `implement` or `review` stage, the hook SHALL compare that stage's `max_round` recorded in the loop with the round the stage would run: the record's round plus one for `implement`, the record's round for `review`. When that round exceeds `max_round`, the hook SHALL notify the user instead of handing over. A review stage without `max_round` has no limit of its own. The finish stage has no round limit.
-
-#### Scenario: Fourth repair round is not started automatically
-- **WHEN** the third review in a loop whose implement stage has `max_round: 3` returns `changes-required`
-- **THEN** the user is notified that the round limit was reached and the implementer receives no message
-
-#### Scenario: Repair within the limit
-- **WHEN** the second review in that loop returns `changes-required`
-- **THEN** the implementer is asked to fix
-
-#### Scenario: Review stage limit
-- **WHEN** the review stage has `max_round: 5` and the implementer writes its round 6 record
-- **THEN** the user is notified that the review round limit was reached and the reviewer receives no message
-
 ### Requirement: Handoffs require a clean worktree at the recorded head
-Before routing, the hook SHALL check that the `HEAD` of the worktree holding the record equals the record's `head` and that this worktree has no uncommitted changes to tracked or untracked non-ignored files. If either check fails, it SHALL notify the user and MUST NOT route the record.
+Before routing, the hook SHALL check that the `HEAD` of the worktree holding the record equals the record's `head` and, unless the record is `blocked`, that this worktree has no uncommitted changes to tracked or untracked non-ignored files. If a check fails, it SHALL notify the user and MUST NOT hand the record over. A `blocked` record of any stage is exempt from the clean check, since it stops for the user anyway.
 
 #### Scenario: Implementer left changes uncommitted
-- **WHEN** an implement record names `head` X but the worktree has uncommitted changes
-- **THEN** the user is notified of the unclean handoff and the reviewer is not asked to review
+- **WHEN** an `implement`/`done` record of a `coding-review-flow` loop names `head` X but the worktree has uncommitted changes
+- **THEN** the user is notified of the unclean handoff and the `review` stage is not handed the round
 
 #### Scenario: Reviewer modified files
-- **WHEN** a review record is written but the shared worktree has new uncommitted changes
-- **THEN** the user is notified and the implementer is not asked to continue
+- **WHEN** a `review` record that is not `blocked` is written but the shared worktree has new uncommitted changes
+- **THEN** the user is notified and the `implement` stage is not handed the round
 
-### Requirement: The first review opens the reviewer
-On the first `implement`/`done` record, the hook SHALL start the reviewer from the recorded review template unless a reviewer session is recorded, and record it in `loop.yaml`. With `worktree: shared` it works in the implementer's worktree; with `worktree: new` the hook first creates a detached review worktree at `head`. Later rounds SHALL message the same reviewer. In a design loop (`phase: design`) the reviewer always works in the author's checkout.
+#### Scenario: Blocked record in a dirty worktree
+- **WHEN** the `deployment` stage records `status: blocked` at its `HEAD` while its worktree has uncommitted changes
+- **THEN** the record is handled as a `blocked` record: the user receives the blocked notice with its note, not the unclean notice
 
-#### Scenario: Separate review worktree is prepared
-- **WHEN** the review template sets `worktree: new` and the implementer hands over commit X
-- **THEN** a review worktree is created detached at X, both copies of `loop.yaml` list it, and the reviewer session opens there
+#### Scenario: Gate stage committed
+- **WHEN** the `log` stage, which has `failure`, commits Y and then records the commit X that was handed to it
+- **THEN** the user is notified that `HEAD` differs from the recorded `head` and no stage is handed the round
 
-#### Scenario: Reviewer session is created once
-- **WHEN** the implementer hands over round 1 and no reviewer is recorded
-- **THEN** one reviewer session is started from the review template and recorded in `loop.yaml`
-- **AND** the next implement handoff is sent to that same session
-
-#### Scenario: Design reviewer shares the author's checkout
-- **WHEN** a design loop opens its reviewer for round 1
-- **THEN** the reviewer session opens in the author's checkout and no review worktree is created
-
-### Requirement: A separate review worktree is moved to each new handoff
-In a loop with a separate review worktree, before asking the reviewer to review a later implement record, the hook SHALL confirm that the review worktree has no uncommitted non-ignored changes and then check it out detached at the record's `head`. If the review worktree is not clean, the hook SHALL notify the user and MUST NOT move it or message the reviewer.
-
-#### Scenario: Two rounds across two worktrees
-- **WHEN** the implementer in A hands over X, the reviewer in B returns `changes-required` with a report saved under B, the implementer reads that report by its absolute path, commits Y in A, and hands over again
-- **THEN** B is moved to Y before the reviewer is messaged, the second review is bound to Y, the records are numbered 01 to 04 across A and B, and a final `pass` in B lets `handoff-finish` run from A
-
-#### Scenario: Reviewer left changes in its worktree
-- **WHEN** a new implement record arrives and the review worktree has uncommitted changes
-- **THEN** the user is notified and the review worktree is not moved
-
-### Requirement: Finish follows the configured trigger
-On a `review`/`pass` record, the hook SHALL start the finish session from the finish template when the loop's review stage has `next: finish`, and SHALL start no finish session and notify the user that the review passed and the loop is complete when it has `next: end`. The notice for `next: end` SHALL give the `handoff-finish` and `handoff-cleanup` commands. This applies to an implementation loop; a design loop (`phase: design`) has no finish stage.
-
-#### Scenario: Default waits for the user
-- **WHEN** a review passes in a `coding-review-flow` loop
-- **THEN** the user is notified that the loop is complete, with the `handoff-finish` and `handoff-cleanup` commands, and no finish session is started
-
-#### Scenario: Automatic finish
-- **WHEN** a review passes in a `coding-auto-flow` loop
-- **THEN** a finish session is started from the finish template
+#### Scenario: Blocked record at another head
+- **WHEN** a `blocked` record names a `head` that is not the `HEAD` of its worktree
+- **THEN** the user is notified of the head mismatch
 
 ### Requirement: Routing never writes to GitHub
 The hook MUST NOT create, edit, reply to, or close any GitHub Issue or pull request, and MUST NOT push. GitHub writes remain inside the skills that own them.
@@ -188,15 +147,15 @@ Adding a Codex handoff display name SHALL leave the Claude Code Stop registratio
 - **AND** the Claude Code handler retains its existing configuration fields and behavior
 
 ### Requirement: An undelivered handoff stays unprocessed
-When the hook cannot deliver the message that hands a record to the reviewer or the implementer, it SHALL NOT mark the record as processed and SHALL NOT report the handoff as delivered in the routing log. A later hook run in that worktree, or a manual foreground run of the hook, SHALL retry the delivery. The hook SHALL still exit successfully.
+When the hook cannot deliver the message that hands a record to a stage, it SHALL NOT mark the record as processed and SHALL NOT report the handoff as delivered in the routing log. This holds for every stage alike, whether it was reached by `next` or by `failure`. A later hook run in that worktree, or a manual foreground run of the hook, SHALL retry the delivery. The hook SHALL still exit successfully.
 
 #### Scenario: Message to the reviewer fails
-- **WHEN** an `implement`/`done` record is processed and Xirp fails to deliver the message to the existing reviewer
+- **WHEN** an `implement`/`done` record of a `coding-review-flow` loop is processed and Xirp fails to deliver the message to the open session of `review`
 - **THEN** the record is not marked as processed, the routing log records a failed delivery, and the hook exits successfully
 
 #### Scenario: Message to the implementer fails
-- **WHEN** a `changes-required` review is processed and Xirp fails to deliver the message to the implementer
-- **THEN** the record is not marked as processed and the implementer is not reported as asked
+- **WHEN** a `review`/`failure` record is processed and Xirp fails to deliver the message to the session of `implement`
+- **THEN** the record is not marked as processed and the stage is not reported as asked
 
 #### Scenario: Later run retries
 - **WHEN** the hook runs again for a record whose delivery failed and Xirp now delivers the message
@@ -206,20 +165,9 @@ When the hook cannot deliver the message that hands a record to the reviewer or 
 - **WHEN** the user runs the hook in the foreground from the worktree that holds the undelivered record
 - **THEN** the delivery is retried without waiting for an agent to stop
 
-### Requirement: A record that stops for the user is processed once
-A record whose outcome is a stop for the user — a `blocked` status, the round limit, any `finish` record, a passing review that waits for `handoff-finish`, a worktree that is not clean or not at the recorded head, or an unreadable record — SHALL be marked as processed after the user was notified. Later hook runs MUST NOT notify or route it again. Only a failed delivery or a failed attempt to open a session or prepare the review worktree SHALL leave a record unprocessed for retry.
-
-#### Scenario: Pass that waits for the user
-- **WHEN** a passing review with the finish trigger `ask` is processed and the agent later stops again without a new record
-- **THEN** the record is already marked as processed and nothing is sent
-
-#### Scenario: Blocked record
-- **WHEN** a `blocked` record is processed twice
-- **THEN** the second run does nothing
-
-#### Scenario: Reviewer session cannot be opened
-- **WHEN** the first review session cannot be opened for an `implement`/`done` record
-- **THEN** the record stays unprocessed and a later run tries to open the reviewer again
+#### Scenario: Custom stage
+- **WHEN** a `deployment`/`done` record is processed and the host fails to deliver the message to `log`
+- **THEN** the record is not marked as processed and a later run retries
 
 ### Requirement: A Pi record must match its role template before it is routed
 Before routing a record whose role template in `loop.yaml` has `harness: pi`, the hook SHALL compare the record's `agent` section with that template. When the section is missing, any value is `unknown`, or the provider, model, effort, or billing differs, the hook SHALL notify the user naming each mismatch, MUST NOT hand the record to any role or open any session, and SHALL mark the record as processed. Records of Claude Code and Codex roles SHALL be routed as before.
@@ -241,15 +189,15 @@ Before routing a record whose role template in `loop.yaml` has `harness: pi`, th
 - **THEN** the record is routed as usual
 
 ### Requirement: The hook verifies a Pi role before opening it
-Before the hook opens a Pi reviewer or finish session, it SHALL repeat the model, credential, and billing verification, the trigger and trust check, and the settings file step of `agent-handoff-pi` for that role's worktree. When any of them fails, it SHALL open no session, notify the user naming the failed check, and leave the record unprocessed so that a later hook run, after the user fixes the cause, retries the opening.
+Before the hook opens a Pi session for any stage, it SHALL repeat the model, credential, and billing verification, the trigger and trust check, and the settings file step of `agent-handoff-pi` for that stage's worktree. When any of them fails, it SHALL open no session, notify the user naming the failed check, and leave the record unprocessed so that a later hook run, after the user fixes the cause, retries the opening.
 
 #### Scenario: Credential changed after start
-- **WHEN** the review template declares `billing: subscription` and, by the first implement handoff, the provider's credential has become an API key
-- **THEN** no reviewer session opens, the user is notified, and the record stays unprocessed
+- **WHEN** the template recorded for the `log` stage declares `billing: subscription` and, by the first hand-over to `log`, the provider's credential has become an API key
+- **THEN** no session opens for `log`, the user is notified, and the record stays unprocessed
 
 #### Scenario: Retry after the fix
 - **WHEN** the user restores the subscription credential and the hook runs again for that record
-- **THEN** the reviewer session opens and the record is marked as processed
+- **THEN** the session of `log` opens and the record is marked as processed
 
 ### Requirement: The installer requires Python 3.9
 The installer SHALL check `python3` before changing anything. When `python3` is missing or reports a version older than 3.9, it SHALL exit non-zero with a message that Python 3.9 or later is required, and MUST NOT install any file or change any hook registration.
@@ -273,46 +221,35 @@ When Claude Code, Codex, or Antigravity has the handoff Stop hook registered as 
 - **WHEN** the old Codex handoff handler has a non-blank custom `statusMessage`
 - **THEN** the new handler keeps that name
 
-### Requirement: A loop started before workflows keeps its settings
-A `loop.yaml` that records no workflow SHALL be routed as before: its `max_rounds` (default 3) is the implement stage's round limit, and its `finish.trigger` `auto` means the review stage's `next` is `finish`, otherwise `end`.
-
-#### Scenario: Old loop with automatic finish
-- **WHEN** a review passes in a loop whose `loop.yaml` has `finish.trigger: auto` and no workflow
-- **THEN** a finish session is started from the finish template
-
-#### Scenario: Old loop round limit
-- **WHEN** the third review returns `changes-required` in a loop whose `loop.yaml` has `max_rounds: 3` and no workflow
-- **THEN** the user is notified that the round limit was reached
-
 ### Requirement: Routing tells the starter when a stage says so
-When a record makes the loop wait for the user (a stop, or a handoff that could not be delivered), the stage of the record's role has `blocked: starter`, and the loop has a starter, routing SHALL send one message to the starter session through its host. Routing SHALL send it where it sends the user's notice, at most once per record. A handoff delivered to the next role SHALL NOT message the starter. A design loop's starter is its author (`agent-handoff-design-loop`).
+When a record makes the loop wait for the user (a stop, or a handoff that could not be delivered), the stage that wrote the record has `blocked: starter`, and the loop has a starter, routing SHALL send one message to the starter session through its host. Routing SHALL send it where it sends the user's notice, at most once per record. A handoff delivered to the next stage SHALL NOT message the starter. A design loop's starter is its author (`agent-handoff-design-loop`).
 
 #### Scenario: Blocked implementer
-- **WHEN** the implementer writes a `blocked` record, the implement stage has `blocked: starter`, and the loop's starter is terminal `t2f`
+- **WHEN** the `implement` stage of a `coding-review-flow` loop writes a `blocked` record, that stage has `blocked: starter`, and the loop's starter is terminal `t2f`
 - **THEN** `t2f` receives one message naming the change and the note, and the routing log records the starter delivery
 
 #### Scenario: Round limit
-- **WHEN** a review returns `changes-required` at the implement stage's round limit and the review stage has `blocked: starter`
+- **WHEN** a `review`/`failure` record arrives when `implement` has reached its round limit, and the `review` stage has `blocked: starter`
 - **THEN** the starter receives one message that the round limit was reached
 
 #### Scenario: Undelivered handoff
-- **WHEN** an implement record cannot be delivered to the reviewer and the implement stage has `blocked: starter`
+- **WHEN** an `implement` record cannot be delivered to `review` and the `implement` stage has `blocked: starter`
 - **THEN** the starter receives one message with the first notice the user gets for that record
 
 #### Scenario: Pi record does not match its template
-- **WHEN** a Pi implement record fails the template comparison and the implement stage has `blocked: starter`
-- **THEN** the user is notified, no role is messaged, and the starter receives one message
+- **WHEN** a Pi `implement` record fails the template comparison and the `implement` stage has `blocked: starter`
+- **THEN** the user is notified, no stage is messaged, and the starter receives one message
 
 #### Scenario: Passing review in a dirty worktree
-- **WHEN** a passing review that would end the loop is stopped because the worktree has uncommitted changes, the review stage has `blocked: starter`, and the workflow has `end: user`
+- **WHEN** a `review`/`done` record that would end the loop is stopped because the worktree has uncommitted changes, the `review` stage has `blocked: starter`, and the workflow has `end: user`
 - **THEN** the starter receives one message about the stop
 
 #### Scenario: Retry then stop
-- **WHEN** an implement record first cannot be delivered and messages the starter, and a later run stops the same record for another reason
+- **WHEN** an `implement` record first cannot be delivered and messages the starter, and a later run stops the same record for another reason
 - **THEN** the starter receives no second message for that record
 
 #### Scenario: Handoff delivered
-- **WHEN** an implement record is handed to the reviewer
+- **WHEN** a `deployment` record is handed to `log`
 - **THEN** the starter receives nothing
 
 #### Scenario: Stage says user
@@ -320,14 +257,18 @@ When a record makes the loop wait for the user (a stop, or a handoff that could 
 - **THEN** the starter receives nothing
 
 #### Scenario: Design loop started before it had a workflow
-- **WHEN** a design loop whose `loop.yaml` records no workflow and no starter stops at its round limit
-- **THEN** only the user is notified
+- **WHEN** a design loop whose `loop.yaml` records no `start` and no starter writes a record
+- **THEN** only the user is notified, with the notice for a loop started by an earlier version
+
+#### Scenario: Custom stage is blocked
+- **WHEN** the `log` stage has `blocked: starter` and writes a `blocked` record
+- **THEN** the starter receives one message naming the change and the note
 
 ### Requirement: Routing tells the starter when the loop completes
-When routing a record ends in the loop-complete notice (a passing review that goes to `end`, or a finish record that ends the loop), the workflow has `end: starter`, and the loop has a starter, routing SHALL send one message to the starter session, where it sends the user's notice and at most once per record. Stage `blocked` values SHALL NOT affect it.
+When routing a record ends in the loop reaching `end` (a `done` record whose stage has `next: end`), the workflow has `end: starter`, and the loop has a starter, routing SHALL send one message to the starter session, where it sends the user's notice and at most once per record. Stage `blocked` values SHALL NOT affect it.
 
 #### Scenario: Loop completes
-- **WHEN** a passing review ends a `coding-review-flow` loop, or a `finish`/`done` record ends a `coding-auto-flow` loop, and the workflow has `end: starter`
+- **WHEN** a `review`/`done` record ends a `coding-review-flow` loop, a `finish`/`done` record ends a `coding-auto-flow` loop, or a `log`/`done` record ends an `auto-deployment` loop, and the workflow has `end: starter`
 - **THEN** the starter receives one message that the loop is complete
 
 #### Scenario: Completion with end set to user
@@ -375,56 +316,6 @@ Routing SHALL make one attempt per record and record its result in the routing l
 - **WHEN** the starter session's host reports a different agent, or a shell, in it
 - **THEN** nothing is sent and the routing log says so
 
-### Requirement: Records are routed by role and status
-The hook SHALL route an `implement`/`done` record to the reviewer, a `review`/`failure` record within the round limit to the implementer, a `review`/`done` record according to the review stage's `next` recorded in the loop, and every `finish` record to no role. A `blocked` record SHALL be handed to no role; the user is notified. In a design loop (`phase: design`), a `review`/`done` record SHALL be handed to no role: the user is notified, and the starter is told only as the workflow's `end` says.
-
-#### Scenario: Implementation is handed to review
-- **WHEN** the newest record is `role: implement`, `status: done`
-- **THEN** the reviewer is asked to review the recorded `head`
-
-#### Scenario: Review asks for changes
-- **WHEN** the newest record is `role: review`, `status: failure` and the round limit is not exceeded
-- **THEN** the implementer is asked to fix according to the record's `report` path
-
-#### Scenario: Review passes
-- **WHEN** the newest record is `role: review`, `status: done` in a loop whose review stage has `next: finish`
-- **THEN** the finish session is opened
-
-#### Scenario: Work is blocked
-- **WHEN** the newest record has `status: blocked`
-- **THEN** the user is notified and no agent is asked to continue
-
-#### Scenario: Blocked review hands nothing back
-- **WHEN** the newest record is `role: review`, `status: blocked` and its note says the review found problems
-- **THEN** the user is notified and the implementer receives no message
-
-#### Scenario: Finish records only inform the user
-- **WHEN** the newest record is `role: finish` with `status: done` or `status: blocked`
-- **THEN** the user is notified of the outcome, no role's session is started or messaged, and the starter receives a report only as the workflow's `end` (done) or the finish stage's `blocked` (blocked) says
-
-#### Scenario: Design pass goes to the user
-- **WHEN** the newest record of a design loop is `role: review`, `status: done`
-- **THEN** the user is notified and no role is opened or asked to continue
-
-#### Scenario: Design pass with the built-in workflow
-- **WHEN** a design review of a loop started with `--workflow design-review-flow` records `status: done`
-- **THEN** the user receives the pass notice and the author session, as the loop's starter, receives one report
-
-#### Scenario: Design pass that tells only the user
-- **WHEN** a design loop whose workflow sets no `end` records a passing review
-- **THEN** only the user is notified
-
-### Requirement: The previous report is the newest one a review recorded
-When a message or prompt names the previous round's report, it SHALL name the report of the newest `review` record that has a `report`. A `review` record without a `report` SHALL be skipped, and when no `review` record has one the message SHALL name no previous report.
-
-#### Scenario: Passing review recorded no report
-- **WHEN** round 1's review recorded `status: failure` with a report, round 2's review recorded `status: done` without one, and a reviewer is asked for round 3
-- **THEN** the request names the round 1 report as the previous report
-
-#### Scenario: No review recorded a report
-- **WHEN** the only review record of a loop has no `report` and the reviewer is asked for the next round
-- **THEN** the request names no previous report
-
 ### Requirement: Every handoff sends the stage's message
 A message that hands a round to a role, or to the starter of a design loop, SHALL be the message of the stage that receives it, as `agent-handoff-workflows` composes it from the loop's recorded settings, with the placeholders filled for that round. Routing SHALL add no other task text, MUST NOT restate a report, and SHALL send the same kind of message whether it opens a session or messages an open one.
 
@@ -464,21 +355,233 @@ A message that hands a round to a role, or to the starter of a design loop, SHAL
 - **WHEN** a reviewer is asked for round 3 and the report file the newest review with a report recorded no longer exists
 - **THEN** `{report}` says that the previous report is unavailable, naming its path
 
-### Requirement: A stage without a recorded prompt is not handed a round
-When the loop's recorded settings hold no prompt for the stage that should receive a round, the hook SHALL send no task to that stage. The record SHALL stop for the user with one attention notice that names the stage and says the loop was started before stages recorded their prompts. Like any stop, it is reported to the starter when the stage that wrote the record sets `blocked: starter`; that report states the stop and is not a repair task.
+### Requirement: Records are routed by the stage's next and failure
+The hook SHALL find the stage named by the record's `role` in the loop's recorded settings and take its target from them: a `done` record goes to the stage's `next`, a `failure` record to the stage's `failure`. A target that is a stage SHALL be handed the round. The target `end` SHALL complete the loop: no stage is handed anything and the loop-complete notice is sent. A `blocked` record, and a record whose stage the loop does not record, SHALL be handed to no stage; the user is notified.
 
-#### Scenario: Design loop started before this change, review tells the starter
-- **WHEN** a design loop whose `loop.yaml` holds no prompt for the implement stage and sets `blocked: starter` on its review stage records a `review`/`failure`
-- **THEN** the user is notified once naming the implement stage, the author, who is the starter, receives one report of the stop that holds no writer command, and the record is marked processed
+#### Scenario: Done goes to the next stage
+- **WHEN** the newest record of an `auto-deployment` loop (`deployment` → `log` → `end`) is `role: deployment`, `status: done`
+- **THEN** the `log` stage is handed the round at the recorded `head`
 
-#### Scenario: Design loop started before this change, review tells the user
-- **WHEN** the same loop sets `blocked: user` on its review stage
-- **THEN** the user is notified once and the author receives no message
+#### Scenario: Failure goes to the failure stage
+- **WHEN** the `log` stage has `failure: deployment`, the newest record is `role: log`, `status: failure`, and `deployment` has not reached its round limit
+- **THEN** the `deployment` stage is handed the round with the record's `report`
+
+#### Scenario: Done at the last stage completes the loop
+- **WHEN** the newest record is `role: log`, `status: done` and the `log` stage has `next: end`
+- **THEN** the loop-complete notice is sent and no stage's session is opened or messaged
+
+#### Scenario: Work is blocked
+- **WHEN** the newest record of any stage has `status: blocked`
+- **THEN** the user is notified and no stage is handed the round, whatever the record's note says
+
+#### Scenario: Record of a stage the loop does not have
+- **WHEN** the newest record is `07-verify.yaml` and the loop records no `verify` stage
+- **THEN** the user is notified that the record names an unknown stage and no stage is handed the round
+
+#### Scenario: Three stages run in order
+- **WHEN** a `coding-auto-flow` loop records `implement`/`done`, then `review`/`done`, then `finish`/`done`
+- **THEN** the round is handed to `review`, then to `finish` like any other stage, and the third record completes the loop
+
+#### Scenario: Design loop reaches end
+- **WHEN** the gate stage of a design loop records `status: done` and its `next` is `end`
+- **THEN** no stage is handed anything; who is told, and with which notice, is defined by `agent-handoff-design-loop` and `agent-handoff-notifications`
+
+### Requirement: A stage's round limit stops the hand-over
+Before handing a round to a stage that has `max_round`, the hook SHALL count the records that stage has already written in the loop, across the loop's worktrees. When the count has reached `max_round`, the hook SHALL hand nothing over and SHALL notify the user that the stage's round limit was reached, naming `handoff-set <change> <stage> --max-round <n>`. A stage without `max_round` has no limit. The limit applies whether the stage is reached by `next` or by `failure`.
+
+#### Scenario: Limit reached on a failure
+- **WHEN** `deployment` has `max_round: 3` and has written three records, and `log` records `status: failure`
+- **THEN** the user is notified that the round limit of `deployment` was reached, with the `handoff-set` command, and `deployment` receives no message
+
+#### Scenario: Failure within the limit
+- **WHEN** `deployment` has `max_round: 3` and has written two records, and `log` records `status: failure`
+- **THEN** `deployment` is handed the round
+
+#### Scenario: Limit reached on a next
+- **WHEN** the `review` stage of a `coding-review-flow` loop has `max_round: 5` and has written five records, and `implement` records `status: done`
+- **THEN** the user is notified that the round limit of `review` was reached and the reviewer receives no message
+
+#### Scenario: Stage without a limit
+- **WHEN** the `log` stage sets no `max_round` and has written eight records, and `deployment` records `status: done`
+- **THEN** `log` is handed the round
+
+#### Scenario: Example workflow stops where it did
+- **WHEN** the third review of a `coding-review-flow` loop whose `implement` stage has `max_round: 3` records `status: failure`
+- **THEN** the user is notified of the round limit and the implementer receives no message, while the second such review is handed back
+
+### Requirement: One procedure hands a round to any stage
+Every hand-over SHALL follow the same steps, whatever the stage's name and whether it was reached by `next` or by `failure`: prepare the stage's worktree, then open the stage's role from its recorded template when the stage has no recorded session or its last opening still waits for its first prompt, and otherwise message the recorded session. A newly opened session SHALL be recorded in `loop.yaml`. A delivery that cannot be confirmed SHALL stop for the user and MUST NOT be sent again.
+
+#### Scenario: Session is opened once
+- **WHEN** `deployment` hands over its first record and the `log` stage has no recorded session
+- **THEN** one session is opened from the `log` stage's recorded template and recorded for `log` in `loop.yaml`
+- **AND** the next record handed to `log` is sent to that same session
+
+#### Scenario: Failure messages the open session
+- **WHEN** `log` records `status: failure` and the `deployment` stage has a recorded session
+- **THEN** that session is messaged and no session is opened
+
+#### Scenario: Session supplied at start
+- **WHEN** the loop was started with an existing session for the `log` stage and `deployment` hands over its first record
+- **THEN** that session is messaged and no session is opened
+
+#### Scenario: Replaced role is opened
+- **WHEN** the role of `deployment` was replaced, so the stage has no recorded session, and `log` records `status: failure`
+- **THEN** a session is opened for `deployment` from its recorded template with the same message an open session would have been sent
+
+#### Scenario: Opening stopped at a dialog
+- **WHEN** the session recorded for `log` still waits for its first prompt because its opening stopped at a dialog, and a record is handed to `log`
+- **THEN** the stage is opened again instead of being messaged
+
+#### Scenario: Delivery cannot be confirmed
+- **WHEN** the host cannot confirm that the message reached the stage's session
+- **THEN** the user is notified, the routing log marks the delivery as unconfirmed, and no later hook run sends the message again
+
+#### Scenario: Stage of a design loop played by the starter
+- **WHEN** the gate stage of a design loop records `status: failure` and its `failure` stage has `role: starter`
+- **THEN** the round is handed by message to the author's session as `agent-handoff-design-loop` defines, with the same stage message
+
+### Requirement: A stage works in the start worktree or in its own
+A loop SHALL have one start worktree, chosen by `handoff-start`. A stage without `worktree`, or with `worktree: shared`, SHALL work there. A stage with `worktree: new` SHALL work in `<start worktree>-<stage>`, which the hook creates the first time a round is handed to that stage and records in every copy of `loop.yaml`. The worktree a stage uses SHALL NOT depend on the stage's name.
+
+#### Scenario: Own worktree is created at the first hand-over
+- **WHEN** the `log` stage sets `worktree: new`, the start worktree is `/w/app-deploy`, and `deployment` hands over its first record
+- **THEN** `/w/app-deploy-log` is created, every copy of `loop.yaml` lists it, and the `log` session opens there
+
+#### Scenario: Shared stage
+- **WHEN** the `log` stage sets no `worktree`
+- **THEN** the `log` session opens in the start worktree and no worktree is created
+
+#### Scenario: Own worktree is reused
+- **WHEN** a second record is handed to `log`
+- **THEN** no worktree is created and `/w/app-deploy-log` is used again
+
+#### Scenario: Records are numbered across the worktrees
+- **WHEN** `deployment` in the start worktree and `log` in `/w/app-deploy-log` each write two records in turn, and `log` reads nothing but absolute paths from its messages
+- **THEN** the records are numbered 01 to 04 across both worktrees
+
+### Requirement: The branch follows the work between worktrees
+When a round is handed to a stage whose worktree does not have the loop's branch, the hook SHALL find the worktree that has it from git, confirm both worktrees are clean, leave the first at its commit without the branch, and check the branch out in the second. Before the stage is opened or messaged, its worktree's `HEAD` SHALL equal the record's `head`. When a check fails or git refuses a step, the hook SHALL stop for the user and leave the branch where it was.
+
+#### Scenario: Branch moves to the receiving stage
+- **WHEN** `deployment` in the start worktree hands over commit X on `feature/app-deploy` and `log` has its own worktree
+- **THEN** the start worktree stays at X detached, the `log` worktree has `feature/app-deploy` checked out at X, and only then is `log` opened or messaged
+
+#### Scenario: Branch moves back
+- **WHEN** `log`, a gate that did not commit, records `status: failure` at X and `deployment` works in the start worktree
+- **THEN** the `log` worktree is left detached at X and the start worktree has the branch checked out again before `deployment` is messaged
+
+#### Scenario: Stages share one worktree
+- **WHEN** the writing stage and the receiving stage both work in the start worktree
+- **THEN** no checkout is made
+
+#### Scenario: Receiving worktree is not clean
+- **WHEN** a record is handed to `log` and the `log` worktree has uncommitted changes
+- **THEN** the user is notified naming that worktree, the branch stays in the start worktree, and `log` receives no message
+
+#### Scenario: Git refuses the move
+- **WHEN** git refuses to check the branch out in the receiving worktree
+- **THEN** the user is notified, the branch stays in the worktree that held it, and the receiving stage receives no message
+
+#### Scenario: Receiving checkout fails after the source let go
+- **WHEN** the worktree holding the branch has been left detached at X and git then refuses to check the branch out in the receiving worktree
+- **THEN** the hook checks the branch out again in the worktree that held it before it notifies the user, so that worktree is on the branch at X, the receiving worktree is unchanged, and the record is not handed over
+
+#### Scenario: Receiving checkout moved on while a delivery waited
+- **WHEN** the branch was moved to the `log` worktree at X, the message to `log` could not be delivered, the `log` worktree's `HEAD` has since become Y, and the record is routed again
+- **THEN** `log` is neither opened nor messaged, the user is notified naming the worktree, X and Y, and the `log` worktree stays at Y
+
+#### Scenario: Retry with the receiving checkout unchanged
+- **WHEN** the same delivery is retried while the `log` worktree is still at X and clean
+- **THEN** the record is handed to `log` once
+
+#### Scenario: Holder is read from git
+- **WHEN** a record is routed after the branch moved to the `log` worktree
+- **THEN** the hook takes the `log` worktree as the one that has the branch because git reports it, whatever any copy of `loop.yaml` says
+
+#### Scenario: Loop continues after the user clears the cause
+- **WHEN** the user has cleaned the worktree that blocked the move and the stage that wrote the record writes a new record
+- **THEN** the new record is routed like any record and the branch is moved then
+
+#### Scenario: Design and task loops never move the branch
+- **WHEN** a design loop or a task loop hands a round to any stage
+- **THEN** no worktree is created and no checkout is made, since neither accepts `worktree: new`
+
+### Requirement: The previous report is the newest one a gate stage recorded
+When a message or prompt names the previous report, it SHALL name the report of the newest record that has a `report` and was written by a stage that has `failure`. A record without a `report`, and a record of a stage without `failure`, SHALL be skipped. When no such record exists the message SHALL name no previous report.
+
+#### Scenario: Passing gate recorded no report
+- **WHEN** the first `log` record is `status: failure` with a report, the second is `status: done` without one, and `log` is handed a third round
+- **THEN** the message names the first record's report as the previous report
+
+#### Scenario: No gate recorded a report
+- **WHEN** no record of a stage that has `failure` holds a `report`
+- **THEN** the message names no previous report
+
+#### Scenario: Report of a stage without failure is skipped
+- **WHEN** `deployment`, which has no `failure`, attached a report to its newest record, and an older `log` record holds a report
+- **THEN** the previous report is the one of the `log` record
+
+#### Scenario: Example workflow keeps its previous report
+- **WHEN** round 1's review of a `coding-review-flow` loop recorded `failure` with a report, round 2's review recorded `done` without one, and the reviewer is asked for round 3
+- **THEN** the request names the round 1 report
+
+### Requirement: A record that ends or stops the loop is processed once
+A record whose outcome is not a hand-over — a `blocked` status, a stage's round limit, the loop reaching `end`, an unknown stage, a worktree that is not clean or not at the recorded head, a branch that cannot be moved, a delivery that cannot be confirmed, or an unreadable record — SHALL be marked as processed after the user was notified. Later hook runs MUST NOT notify or route it again. Only a failed delivery or a failed attempt to open a session SHALL leave a record unprocessed for retry.
+
+#### Scenario: Loop reached end
+- **WHEN** a `done` record whose stage has `next: end` is processed and the agent later stops again without a new record
+- **THEN** the record is already marked as processed and nothing is sent
+
+#### Scenario: Blocked record
+- **WHEN** a `blocked` record is processed twice
+- **THEN** the second run does nothing
+
+#### Scenario: Branch could not be moved
+- **WHEN** a record stopped because the receiving worktree was not clean, and the hook runs again
+- **THEN** no second notice is sent and the branch is not moved
+
+#### Scenario: Session cannot be opened
+- **WHEN** the session of the receiving stage cannot be opened for a `done` record
+- **THEN** the record stays unprocessed and a later run tries to open that stage again
+
+### Requirement: A loop recorded without a start stage stops for the user
+A `loop.yaml` that records no `start` was written before stages were named by the workflow. The hook SHALL NOT route its records by any earlier rule: it SHALL hand nothing over, open no session, and stop for the user with one attention notice per record that says the loop was started by an earlier version and names `handoff-cleanup <change> --abandon` followed by a new `handoff-start`.
+
+#### Scenario: Loop started before the upgrade
+- **WHEN** a record is written in a loop whose `loop.yaml` has `implementer` and `reviewer` sections and no `start`
+- **THEN** the user is notified once that the loop must be abandoned with `handoff-cleanup <change> --abandon` and started again, and no role is opened or messaged
+
+#### Scenario: Loop from before workflows
+- **WHEN** a record is written in a loop whose `loop.yaml` has `max_rounds: 3`, `finish.trigger: auto`, and no workflow
+- **THEN** the same notice is sent; no finish session is started and no round limit is applied
 
 #### Scenario: Record routed again
-- **WHEN** the hook runs again after either of those records was processed
+- **WHEN** the hook runs again after that record was processed
+- **THEN** no notice is sent
+
+### Requirement: A stage with no recorded prompt receives no round
+When the loop's recorded settings hold no prompt for the stage that should receive a round, the hook SHALL send no task to that stage. The record SHALL stop for the user with one attention notice that names the stage. Like any stop, it is reported to the starter when the stage that wrote the record sets `blocked: starter`; that report states the stop and is not a task.
+
+#### Scenario: Prompt is missing
+- **WHEN** `deployment` records `status: done` and `loop.yaml` holds no prompt for `log`
+- **THEN** the user is notified once naming `log`, no session is opened or messaged, and the record is marked processed
+
+#### Scenario: Writing stage tells the starter
+- **WHEN** the same record is routed and `deployment` sets `blocked: starter`
+- **THEN** the starter also receives one report of the stop that holds no writer command
+
+#### Scenario: Record routed again
+- **WHEN** the hook runs again after that record was processed
 - **THEN** no notice and no message is sent
 
-#### Scenario: Loop with recorded role prompts
-- **WHEN** a loop started before this change holds a prompt for its implement, review, and finish roles and a `review`/`failure` is routed
-- **THEN** the implementer receives that recorded prompt followed by the record line
+### Requirement: Routing log actions name the stage
+An action in the routing log that concerns a stage's session SHALL start with the stage's name as the workflow spells it, as in `<stage>:opened` and `<stage>:messaged`. The log SHALL NOT use a fixed role word in place of the stage name.
+
+#### Scenario: Custom stage is opened
+- **WHEN** a record is handed to `log` and its session is opened
+- **THEN** the routing log entry's action starts with `log:opened`
+
+#### Scenario: Example workflow
+- **WHEN** a record of a `coding-review-flow` loop is handed to the open session of `review`
+- **THEN** the action starts with `review:messaged`, not `reviewer:messaged`
