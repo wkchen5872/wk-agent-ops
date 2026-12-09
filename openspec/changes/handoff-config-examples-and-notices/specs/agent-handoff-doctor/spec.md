@@ -16,7 +16,7 @@
 - **THEN** it prints two `fail config` lines, one for each file, and exits 1
 
 ### Requirement: The configuration check covers the roles that workflows name
-Once `workflows.yaml` is valid, `handoff-doctor --config` SHALL treat as a problem of `roles.yaml` a role that a stage of any workflow names and that is undefined, lacks a required field, or sets a value the runtime refuses. It SHALL NOT check roles that no workflow names.
+`handoff-doctor --config` SHALL treat as a problem of `roles.yaml`, in any role, a setting that moved or was removed (`max_rounds`, `trigger`, `prompt`, and `worktree` outside `design_review`). Once `workflows.yaml` is valid, it SHALL also report, for each workflow, what starting that workflow would refuse from the two files alone: a role a stage names that is undefined, lacks a required field, or sets a refused value, and two Pi roles sharing one worktree. It SHALL NOT report missing fields of a role no workflow names.
 
 #### Scenario: Role a workflow names lacks a field
 - **WHEN** `engineer` has no `model` and a workflow stage names `engineer`
@@ -26,16 +26,28 @@ Once `workflows.yaml` is valid, `handoff-doctor --config` SHALL treat as a probl
 - **WHEN** a role that no workflow stage names has no `model`
 - **THEN** it prints `ok config` and exits zero
 
+#### Scenario: Removed setting in a role no workflow names
+- **WHEN** a role that no workflow stage names sets `prompt`
+- **THEN** it prints a `fail config` line naming that role and `prompt`, and exits 1
+
+#### Scenario: Two Pi stages in one worktree
+- **WHEN** two stages of a workflow name Pi roles and neither sets `worktree: new`
+- **THEN** it prints a `fail config` line naming the workflow; with `worktree: new` on the later stage it prints no line about it
+
 #### Scenario: Worktree of the design review role
 - **WHEN** `design_review` sets `worktree: shared`, as the example does
 - **THEN** it prints no line about it; with `worktree: new` it prints a `fail config` line naming `design_review`
 
 ### Requirement: Doctor refuses --config with another selection
-`handoff-doctor` SHALL refuse `--config` given with a change id or `--host`, exiting non-zero with a usage message and printing no `config` line.
+`handoff-doctor` SHALL refuse `--config` given with a change id or `--host`, exiting non-zero with a message that names `--config` and printing no `config` line.
 
 #### Scenario: With a change id
 - **WHEN** `handoff-doctor add-export --config` runs
-- **THEN** it exits non-zero with a usage message and prints no `config` line
+- **THEN** it exits non-zero, its message names `--config`, and it prints no `config` line
+
+#### Scenario: With a host
+- **WHEN** `handoff-doctor --config --host xirp` runs
+- **THEN** it exits non-zero, its message names `--config` and does not call it a change id, and it prints no `config` line
 
 ### Requirement: Doctor reports settings that are no longer used
 `handoff-doctor`, with or without `--config`, SHALL print a `warn` line for each setting in `roles.yaml` that the runtime no longer uses, naming the setting and saying it can be deleted. Such a setting SHALL NOT make any check fail.

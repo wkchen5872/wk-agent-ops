@@ -35,10 +35,21 @@ Skill 目錄裡的範例檔照舊保留：runtime 的錯誤訊息與文件都指
 新增一個不需要 change、不檢查宿主與工具的模式。它只做「看檔案內容就能判斷」的檢查，規則與 `handoff-start` 讀這兩個檔案時相同：
 
 1. `workflows.yaml`：存在、讀得到、`workflows.load` 接受。
-2. `roles.yaml`：存在、讀得到；沒有已移走或移除的設定（`max_rounds`、角色的 `trigger`、`design_review` 以外角色的 `worktree`、任何角色的 `prompt`）。
-3. `workflows.yaml` 通過後，對每個 workflow 的每個階段（`starter` 除外）：它指的角色已定義，必要欄位齊全（`harness`、`model`、`effort`、`name` 與該工具要求的欄位），欄位值是 runtime 接受的（`harness`、角色的 `host`、`worktree` 的值；`design_review.worktree` 只能是 `shared`）。這一項的問題算在 `roles.yaml`。
+2. `roles.yaml` 全檔規則，不論角色有沒有被 workflow 指到：存在、讀得到；沒有 `max_rounds`；任何角色都沒有 `trigger` 與 `prompt`；`design_review` 以外的角色沒有 `worktree`。
+3. `workflows.yaml` 通過後的 workflow 規則，逐一對每個 workflow 檢查 `handoff-start --workflow <名稱>` 只憑這兩個檔案就會拒絕的事，問題算在 `roles.yaml`：
+   - 每個階段（`starter` 除外）指的角色已定義，必要欄位齊全（`harness`、`model`、`effort`、`name` 與該工具要求的欄位），欄位值是 runtime 接受的（`harness`、角色的 `host`、`design_review.worktree` 只能是 `shared`）。
+   - 階段之間的組合：同一個 worktree 不能有兩個 Pi 角色（既有規則，`harness.shared_worktree_error`）。兩個 Pi 階段共用 worktree 時報錯；後一個階段設 `worktree: new` 時不報。
 
-不做的檢查：角色最後開在哪個宿主、宿主與工具的指令是否存在、通知。沒有任何 workflow 指到的角色不檢查；`handoff-start --role` 開啟它時自己檢查。
+各種情況的唯一結果：
+
+| 情況 | 結果 |
+|---|---|
+| 沒被任何 workflow 指到的角色有 `prompt` 或 `trigger`，或非 `design_review` 的角色有 `worktree` | `fail`（全檔規則） |
+| 沒被任何 workflow 指到的角色缺 `model` 或其他必要欄位 | 不報（`handoff-start --role` 開啟它時自己檢查） |
+| 被指到的角色缺 `model` | `fail` |
+| 兩個 Pi 階段共用 worktree | `fail` |
+
+不做的檢查：角色最後開在哪個宿主（第 3 步不解析宿主）、宿主與工具的指令是否存在、通知。
 
 輸出：
 
@@ -47,7 +58,7 @@ Skill 目錄裡的範例檔照舊保留：runtime 的錯誤訊息與文件都指
 - 兩者都沒有時印一行 `ok config`。
 - 結束碼：有 `fail config` 行為 1，否則 0。
 
-`--config` 與 change 參數或 `--host` 合用是用法錯誤：非零結束、印用法、不印任何 `config` 行。這個組合在目前的版本已經是用法錯誤，測試把它列為回歸，不是新行為。
+`--config` 與 change 參數或 `--host` 合用是用法錯誤：非零結束、訊息指出 `--config` 不能與它們合用、不印任何 `config` 行。目前的版本這兩個組合已經非零結束且不印 `config` 行（回歸），但訊息沒有提到 `--config`：`add-export --config` 只印舊的用法，`--config --host xirp` 把 `--config` 當成 change id。訊息指出 `--config` 是新行為，需要 Red。
 
 ### D3：「已不使用」的設定是一張表
 
