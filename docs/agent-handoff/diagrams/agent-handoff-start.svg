@@ -145,7 +145,7 @@
 <rect x="630" y="1545" width="34" height="22" rx="5" fill="#fffaf0" stroke="#d2a14a" stroke-width="2" stroke-dasharray="6 4"/>
 <text x="674" y="1562" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">視決定而定</text>
 <text x="40" y="1602" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">• 角色在主 worktree 的 .agent-handoff/roles.yaml，不進 Git；每輪任務屬於 workflow 階段；覆寫只寫進本次的 loop.yaml。</text>
-<text x="40" y="1630" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">• ③、⑦、⑨ 由同一個核心開 Session；prompt＝階段任務（依工具寫成 /skill 或 $skill）＋角色的 instructions。</text>
+<text x="40" y="1630" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">• ③、⑦、⑨ 由同一個核心開 Session；prompt＝階段的 prompt＋角色的 instructions＋runtime 結尾（依原文送出，不改寫 Skill 呼叫）。</text>
 <text x="40" y="1658" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">• 審查者不在啟動時開：開 Session 一定要給第一個任務，而那時還沒有東西可審。</text>
 <text x="40" y="1686" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">• 分支跟著工作走：交給 worktree: new 的階段時，原 worktree 分離在同一 commit，接手的 worktree 取出分支。</text>
 <text x="40" y="1714" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">• 任務迴圈 handoff-start --name &lt;名稱&gt; --prompt &lt;任務&gt;：略過 ① 的 Change 檢查與 ② 的新 worktree，在目前 checkout 與分支工作，執行 workflow 的全部階段。</text>

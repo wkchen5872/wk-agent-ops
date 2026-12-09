@@ -46,7 +46,7 @@ sources:
 當實作者、審查者或收尾角色完成一輪並透過 `agent-handoff` 寫入交件單後，AI 工具的 Stop hook 會自動執行 `handoff-route`：
 
 ```text
-Agent 寫入交件單 (NN-<role>.yaml) 並停下
+Agent 寫入交件單 (NN-<stage>.yaml) 並停下
         │
         ▼
 Stop hook 觸發 handoff-route

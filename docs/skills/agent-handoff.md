@@ -12,7 +12,7 @@ sources:
 
 # `agent-handoff` Skill 參考
 
-`agent-handoff` 是安裝至各專案（`.claude/skills/agent-handoff/`、`.agents/skills/agent-handoff/`）的 Skill，專責讓迴圈中的實作、審查與收尾 Agent 在回合結束時寫入標準化的交件單。Skill 只說明規則，不附腳本；寫入交件單的 `handoff-write` 由本機 handoff Runtime（`scripts/handoff/install.sh`）安裝在 `~/.config/wk-workflow/handoff/`。
+`agent-handoff` 是安裝至各專案（`.claude/skills/agent-handoff/`、`.agents/skills/agent-handoff/`）的 Skill，專責讓迴圈中各階段的 Agent 在回合結束時寫入標準化的交件單。Skill 只說明規則，不附腳本；寫入交件單的 `handoff-write` 由本機 handoff Runtime（`scripts/handoff/install.sh`）安裝在 `~/.config/wk-workflow/handoff/`。
 
 > [!TIP]
 > 本頁只說明 **`agent-handoff` Skill（`handoff-write`）本身**。
@@ -27,14 +27,15 @@ sources:
 ```bash
 ~/.config/wk-workflow/handoff/handoff-write \
   --change <change-id> \
-  --role implement|review|finish \
+  --role <stage> \
   --status done|failure|blocked \
   --head <commit> \
   --note "<一句話說明這一輪>" \
   [--report <report-path>]
 ```
 
-- `--status`：`done` 做完、往下一階段走；`failure` 做完但不通過，只有 `review` 可以交，退回實作者；`blocked` 做不下去，迴圈停下通知你。審查的結論對應：`pass` → `done`、`changes-required` → `failure`、`blocked` → `blocked`；審查報告本身仍寫原本的結論。
+- `--role`：你在迴圈 workflow 中所屬的階段名稱（例如 `implement`、`review`、`deployment`、`log`）。
+- `--status`：`done` 做完、往該階段的 `next` 走；`failure` 做完但不通過，只有 workflow 中設了 `failure` 去向的階段可以交，工作退回 `failure` 指定的階段（沒設的階段交 `failure` 會被拒絕）；`blocked` 做不下去，迴圈停下通知你。審查的結論對應：`pass` → `done`、`changes-required` → `failure`、`blocked` → `blocked`；審查報告本身仍寫原本的結論。
 - `--note` 必填，去掉空白後不能是空的。
 - `--report` 任何角色都可以附，`failure` 時必填；必須是這個 worktree 內的檔案，以 `..` 離開或指向 worktree 外的符號連結都會被拒絕。交件單存相對於 worktree 根目錄的路徑。
 - `--verdict` 已移除，帶它呼叫會被拒絕，訊息寫明改用哪個 `--status`。被拒絕時不寫任何檔案。
@@ -45,7 +46,7 @@ sources:
 
 任務迴圈（`handoff-start --name <loop-name>`）沒有 OpenSpec Change，`--change` 填迴圈名稱，交件單照樣寫入；任務文字在 `.agent-handoff/<loop-name>/task.md`，見 [任務迴圈](../agent-handoff/README.md#7-handoff-start---name-loop-name---prompt-text--任務迴圈)。
 
-產生的紀錄存放於 `.agent-handoff/<change-id>/<NN>-<role>.yaml`，例如：
+產生的紀錄存放於 `.agent-handoff/<change-id>/<NN>-<stage>.yaml`，例如：
 
 ```yaml
 change: add-export

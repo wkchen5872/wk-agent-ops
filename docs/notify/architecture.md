@@ -128,7 +128,7 @@ python3 ~/.config/ai-notify/hooks/telegram-notify.py <event-type> [tool-name]
 - **擁有標記保護**：`ai-notify.ts` 首行帶有 `// managed by wk-agent-ops ai-notify`；若與使用者自訂檔案或 symlink 衝突會自動退避不覆寫。細節見 [Pi Hooks](/docs/hooks/pi-hooks.md)。
 
 ### Agent Handoff（交接迴圈）
-- `scripts/handoff/handoff-route` 傳入結構化 `handoff` 事件（`implement`、`review`、`finish`、`attention`）。`attention`（「需要你處理」）略過分類開關，仍須啟用 Telegram 並設定憑證。[^notify-hook]
+- `scripts/handoff/handoff-route` 傳入結構化 `handoff` 事件（`next`、`failure`、`end`、`attention`）。`attention`（「需要你處理」）略過分類開關，仍須啟用 Telegram 並設定憑證。[^notify-hook]
 - **選擇通知 hook**：`HANDOFF_NOTIFY` 有值時用它指定的 hook，否則用 `~/.config/ai-notify/hooks/telegram-notify.py`；一律以執行 handoff runtime 的同一個 Python 執行 `<hook> handoff`。不執行 shell hook：只剩舊的 `telegram-notify.sh` 時不送通知、路由照常，`handoff-doctor` 印出「沒有 notifier」的 `warn notify`（指向 `/notify-setup`）。
 
 ---

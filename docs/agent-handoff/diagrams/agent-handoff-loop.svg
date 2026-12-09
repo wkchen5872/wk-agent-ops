@@ -82,7 +82,7 @@
 <text x="538" y="1007" font-size="15" fill="#5f7186" font-weight="400" text-anchor="start">停下與完成也回報 starter（有的話）</text>
 <path d="M 520 948 H 22 V 358 H 50" fill="none" stroke="#b42318" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#arrow-red)"/>
 <rect x="96.0" y="930.0" width="308" height="36" rx="18.0" fill="#ffffff" stroke="#b42318" stroke-width="1.5"/>
-<text x="250" y="953.6" font-size="16" fill="#b42318" font-weight="700" text-anchor="middle">hook 通知實作者：只轉交報告路徑</text>
+<text x="250" y="953.6" font-size="16" fill="#b42318" font-weight="700" text-anchor="middle">hook 通知實作者：階段 prompt＋報告路徑</text>
 <path d="M 700 1036 V 1092" fill="none" stroke="#1f7a4d" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#arrow-green)"/>
 <rect x="660.0" y="1048.0" width="80" height="32" rx="16.0" fill="#ffffff" stroke="#1f7a4d" stroke-width="1.5"/>
 <text x="700" y="1069.6" font-size="16" fill="#1f7a4d" font-weight="700" text-anchor="middle">done</text>

@@ -75,11 +75,10 @@ sources:
 5. 用 `doc-updater --branch <目前分支>` 更新文件，並提供封存路徑。
 6. 有文件變更時，用第二個 commit 提交。[^commit-skill]
 
-迴圈審查通過後，依通知執行 `handoff-finish`。它會檢查 pass 對應目前乾淨的 HEAD，再開啟收尾 Session。
-走完六步後寫 `finish/done`。中途停下時寫 `finish/blocked` 並記錄停點。
+迴圈審查通過後，若使用預設的 `coding-review-flow`，可執行 `handoff-finish <change-id>` 在分支目前所在的 worktree 單獨開啟 `closer` 角色收尾（不屬於迴圈，不寫交件單也不觸發通知）；若使用 `coding-auto-flow`，則由 Stop hook 自動開啟 `finish` 階段，走完六步後寫 `finish` / `done`（中途停下時寫 `blocked` 並記錄停點）。
 
 收尾停在封存前時，處理原因並恢復乾淨工作區後可重試。封存已搬移時，依現有 commit 與工作區狀態手動補完。
-文件步驟停下時，保留封存 commit，再限定範圍更新及提交文件。完整步驟見[交接迴圈收尾](../skills/agent-handoff.md#3-handoff-finish-change-id)。
+文件步驟停下時，保留封存 commit，再限定範圍更新及提交文件。完整說明見[交接迴圈收尾](../agent-handoff/README.md#4-handoff-finish-branch--單獨開啟收尾角色)。
 
 ## GitHub 操作
 

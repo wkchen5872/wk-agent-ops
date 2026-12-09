@@ -56,8 +56,8 @@
 <text x="72" y="720">寫 loop.yaml、開實作者</text>
 <rect x="213" y="652" width="145" height="90" rx="8" fill="#f3f6fa" stroke="#b4c6d8"/>
 <text x="225" y="676" font-size="15" fill="#19344c" font-weight="700" font-family="SF Mono, Menlo, monospace">finish</text>
-<text x="225" y="700">確認 review done</text>
-<text x="225" y="720">開收尾 session 或重試</text>
+<text x="225" y="700">在分支 worktree</text>
+<text x="225" y="720">單獨開啟 closer</text>
 <rect x="366" y="652" width="145" height="90" rx="8" fill="#f3f6fa" stroke="#b4c6d8"/>
 <text x="378" y="676" font-size="15" fill="#19344c" font-weight="700" font-family="SF Mono, Menlo, monospace">cleanup</text>
 <text x="378" y="700">封存交件單與報告</text>
@@ -135,7 +135,7 @@
 <rect x="480" y="1222" width="390" height="110" rx="10" fill="#ffffff" stroke="#9cc7ad"/>
 <text x="496" y="1248" font-size="16" fill="#19344c" font-weight="700">② 寫交件單</text>
 <text x="496" y="1274" font-size="14" fill="#42556d">Runtime 的 handoff-write（規則見 agent-handoff skill）</text>
-<text x="496" y="1296" font-size="14" fill="#42556d" font-family="SF Mono, Menlo, monospace">.agent-handoff/&lt;change&gt;/NN-&lt;role&gt;.yaml</text>
+<text x="496" y="1296" font-size="14" fill="#42556d" font-family="SF Mono, Menlo, monospace">.agent-handoff/&lt;change&gt;/NN-&lt;stage&gt;.yaml</text>
 <text x="496" y="1318" font-size="14" fill="#42556d">記錄 status、head 等</text>
 <line x1="870" y1="1277" x2="918" y2="1277" stroke="#647a94" stroke-width="2.5" marker-end="url(#arrow)"/>
 <rect x="920" y="1222" width="360" height="110" rx="10" fill="#ffffff" stroke="#9cc7ad"/>
@@ -154,7 +154,7 @@
 <g font-size="14" fill="#42556d">
 <text x="60" y="1456"><tspan font-family="SF Mono, Menlo, monospace" fill="#19344c">&lt;main&gt;/.agent-handoff/roles.yaml</tspan>　角色範本；handoff-start 複製進 loop.yaml</text>
 <text x="60" y="1482"><tspan font-family="SF Mono, Menlo, monospace" fill="#19344c">.agent-handoff/&lt;change&gt;/loop.yaml</tspan>　這個迴圈的角色、session、worktree</text>
-<text x="60" y="1508"><tspan font-family="SF Mono, Menlo, monospace" fill="#19344c">.agent-handoff/&lt;change&gt;/NN-&lt;role&gt;.yaml</tspan>　交件單；route 據此決定下一步</text>
+<text x="60" y="1508"><tspan font-family="SF Mono, Menlo, monospace" fill="#19344c">.agent-handoff/&lt;change&gt;/NN-&lt;stage&gt;.yaml</tspan>　交件單；route 據此決定下一步</text>
 <text x="60" y="1534"><tspan font-family="SF Mono, Menlo, monospace" fill="#19344c">&lt;main&gt;/.agent-handoff/archive/&lt;change&gt;/</tspan>　cleanup 的封存處</text>
 </g>
 
