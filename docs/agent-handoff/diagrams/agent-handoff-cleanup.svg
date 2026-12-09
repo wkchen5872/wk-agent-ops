@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1200" viewBox="0 0 1400 1200" role="img" aria-labelledby="title desc">
 <title id="title">交接迴圈收尾與清理：安全歸檔與資源回收</title>
-<desc id="desc">展示 handoff-cleanup 指令的執行邏輯與安全防護：分為正常完成（finish/done，或 coding-review-flow 審查通過且未開收尾）與中途放棄（--abandon）兩種入口；必須通過所有 worktree clean 檢查；執行歸檔交件單、審查報告與被移除 worktree 的 work-items/WI-* 至主 worktree 的 .agent-handoff/archive/，刪除 Xirp sessions、關閉迴圈在 herdr 開的 workspace 或在 Herdr app 開的 space／tab，最後才移除臨時 worktrees，並嚴格保留主 worktree 與 feature 分支。</desc>
+<desc id="desc">展示 handoff-cleanup 指令的執行邏輯與安全防護：分為正常完成（finish/done，或 coding-review-flow 審查通過且未開收尾）與中途放棄（--abandon）兩種入口；必須通過所有 worktree clean 檢查；執行歸檔交件單、各交件單附帶的報告與被移除 worktree 的 work-items/WI-* 至主 worktree 的 .agent-handoff/archive/，刪除 Xirp sessions、關閉迴圈在 herdr 開的 workspace 或在 Herdr app 開的 space／tab，最後才移除臨時 worktrees，並嚴格保留主 worktree 與 feature 分支。</desc>
 <defs>
 <marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0 0 L14 7 L0 14 Z" fill="#647a94"/></marker>
 <marker id="arrow-green" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0 0 L14 7 L0 14 Z" fill="#1f7a4d"/></marker>
@@ -9,7 +9,7 @@
 <rect width="1400" height="1200" fill="#f5f7fb"/>
 <g font-family="PingFang TC, Noto Sans CJK TC, sans-serif">
 <text x="40" y="65" font-size="32" fill="#19344c" font-weight="700" text-anchor="start">交接迴圈收尾與清理：安全歸檔與資源回收</text>
-<text x="40" y="100" font-size="18" fill="#42556d" font-weight="400" text-anchor="start">handoff-cleanup 嚴格防護未提交代碼，封存審查歷史證據，並釋放 Session 與 Worktree</text>
+<text x="40" y="100" font-size="18" fill="#42556d" font-weight="400" text-anchor="start">handoff-cleanup 嚴格防護未提交代碼，封存交接歷史證據，並釋放 Session 與 Worktree</text>
 <rect x="1202" y="38" width="158" height="40" rx="20" fill="#e2f5ea"/>
 <text x="1281" y="64" font-size="18" fill="#1f7a4d" font-weight="600" text-anchor="middle">已實作 · 安全防護</text>
 
@@ -67,7 +67,7 @@
 <rect x="560" y="360" width="780" height="96" rx="10" fill="#f0fdf4" stroke="#86efac" stroke-width="1.5"/>
 <text x="580" y="390" font-size="17" fill="#19344c" font-weight="700">步驟 ①：歷史紀錄歸檔 (Evidence Archival)</text>
 <text x="580" y="416" font-size="14" fill="#42556d">• 將各 worktree 的 .agent-handoff/ 完整複製至主工作區 .agent-handoff/archive/&lt;change&gt;/&lt;worktree&gt;/</text>
-<text x="580" y="438" font-size="14" fill="#1f7a4d">• 連同 Review Reports 與被移除 worktree 的 work-items/WI-* 一併封存（受 .gitignore 保護）</text>
+<text x="580" y="438" font-size="14" fill="#1f7a4d">• 連同各交件單附帶的報告（含 worktree/ 下）與被移除 worktree 的 work-items/WI-* 一併封存（受 .gitignore 保護）</text>
 
 <!-- 步驟 2 -->
 <rect x="560" y="470" width="780" height="96" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
@@ -91,11 +91,11 @@
 <rect x="40" y="840" width="1320" height="320" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
 <text x="60" y="878" font-size="20" fill="#19344c" font-weight="700" text-anchor="start">交接迴圈收尾的核心設計原則</text>
 
-<text x="60" y="915" font-size="15" fill="#42556d" font-weight="400">• <tspan font-weight="700" fill="#19344c">無損歸檔優先：</tspan>交件單與審查報告在刪除 worktree 前必先存入主 repo 歸檔區，事後隨時可回溯每輪審查結果與 commit 快照。</text>
+<text x="60" y="915" font-size="15" fill="#42556d" font-weight="400">• <tspan font-weight="700" fill="#19344c">無損歸檔優先：</tspan>交件單與附帶報告在刪除 worktree 前必先存入主 repo 歸檔區，事後隨時可回溯每輪結果與 commit 快照。</text>
 <text x="60" y="945" font-size="15" fill="#42556d" font-weight="400">• <tspan font-weight="700" fill="#19344c">寧可報錯不冒險刪除：</tspan>任何 worktree 只要有未暫存修改（dirty state），腳本立即報錯退出，絕不強制重設（reset）或丟棄檔案。</text>
 <text x="60" y="975" font-size="15" fill="#42556d" font-weight="400">• <tspan font-weight="700" fill="#19344c">Git 生命週期與 Agent 迴圈解耦：</tspan>迴圈只管 Agent 之間的協作自動化。分支合併（merge）、PR 審查決策、遠端刪除分支等均保留在標準 Git 流程中。</text>
 <text x="60" y="1005" font-size="15" fill="#42556d" font-weight="400">• <tspan font-weight="700" fill="#19344c">乾跑驗證（Safe Dry Run）：</tspan>不帶 --yes 參數時僅作為唯讀查詢，詳細列出受影響的 Session 清單與路徑，方便人工檢核。</text>
-<text x="60" y="1035" font-size="15" fill="#42556d" font-weight="400">• <tspan font-weight="700" fill="#19344c">非破壞性放棄（Abandon）：</tspan>帶 --abandon 時即便未達最終 pass / finish，也能安全打包中斷的探索工作，並完整釋放背景資源。</text>
+<text x="60" y="1035" font-size="15" fill="#42556d" font-weight="400">• <tspan font-weight="700" fill="#19344c">非破壞性放棄（Abandon）：</tspan>帶 --abandon 時即便未達最終 done / finish，也能安全打包中斷的探索工作，並完整釋放背景資源。</text>
 
 <line x1="60" y1="1065" x2="1340" y2="1065" stroke="#e2e8f0" stroke-width="1"/>
 <text x="60" y="1100" font-size="14" fill="#64748b" font-family="SF Mono, Menlo, monospace">相關指令：handoff-start &lt;change&gt;  |  handoff-finish &lt;change&gt;  |  handoff-cleanup &lt;change&gt; [--abandon] [--yes]</text>
