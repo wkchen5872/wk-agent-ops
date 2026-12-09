@@ -215,14 +215,6 @@ class StartCases(unittest.TestCase):
         """start refuses a legacy finish delivery before opening a session or worktree"""
         self.legacy("delivery")
 
-    def test_start_18(self):
-        """start refuses a legacy finish prompt before opening a session or worktree"""
-        self.legacy("prompt")
-
-    def test_start_19(self):
-        """start refuses a legacy finish name before opening a session or worktree"""
-        self.legacy("name")
-
     def test_start_20(self):
         """a profile on a Claude template is refused"""
         path = self.project("claude-profile", "s5p")

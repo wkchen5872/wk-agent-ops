@@ -479,18 +479,6 @@ exec {git} "$@"
         """rerun-records: the symlink stays a symlink with its target in the archive"""
         self.assert_link("latest", "01-implement.yaml")
 
-    def test_cleanup_18(self):
-        """rerun-work-item: a refused worktree removal fails cleanup and leaves the worktree and its symlink"""
-        self.link_start("rerun-work-item", f"{LINK_ITEM}/readme-link", "README.md")
-
-    def test_cleanup_19(self):
-        """rerun-work-item: the rerun completes, removes the worktree and keeps the branch"""
-        self.retry_success()
-
-    def test_cleanup_20(self):
-        """rerun-work-item: the symlink stays a symlink with its target in the archive"""
-        self.assert_link(f"{LINK_ITEM}/readme-link", "README.md")
-
     def test_cleanup_21(self):
         """relink-records: the failed run archived the file"""
         self.file_to_link("relink-records", f"{HANDOFF}/latest", "01-implement.yaml", "latest")
@@ -502,18 +490,6 @@ exec {git} "$@"
     def test_cleanup_23(self):
         """relink-records: the archive holds the symlink with its target"""
         self.assert_link("latest", "01-implement.yaml")
-
-    def test_cleanup_24(self):
-        """relink-work-item: the failed run archived the file"""
-        self.file_to_link("relink-work-item", f"{LINK_ITEM}/readme-link", "README.md", f"{LINK_ITEM}/readme-link")
-
-    def test_cleanup_25(self):
-        """relink-work-item: the rerun completes, removes the worktree and keeps the branch"""
-        self.retry_file_to_link()
-
-    def test_cleanup_26(self):
-        """relink-work-item: the archive holds the symlink with its target"""
-        self.assert_link(f"{LINK_ITEM}/readme-link", "README.md")
 
     def test_cleanup_27(self):
         """unlink-records: the failed run archived the symlink"""
@@ -531,23 +507,6 @@ exec {git} "$@"
         """unlink-records: the former link target in the archive is untouched"""
         self.assertEqual(read(self.retry_archive / "01-implement.yaml"), self.target_before)
 
-    def test_cleanup_31(self):
-        """unlink-work-item: the failed run archived the symlink"""
-        self.link_to_file("unlink-work-item", f"{LINK_ITEM}/readme-link", "README.md",
-                          f"{LINK_ITEM}/readme-link", f"{LINK_ITEM}/README.md")
-
-    def test_cleanup_32(self):
-        """unlink-work-item: the rerun completes, removes the worktree and keeps the branch"""
-        self.retry_link_to_file()
-
-    def test_cleanup_33(self):
-        """unlink-work-item: the archive holds a regular file with the new content"""
-        self.assert_file(f"{LINK_ITEM}/readme-link")
-
-    def test_cleanup_34(self):
-        """unlink-work-item: the former link target in the archive is untouched"""
-        self.assertEqual(read(self.retry_archive / LINK_ITEM / "README.md"), self.target_before)
-
     def test_cleanup_35(self):
         """dirlink-records: the failed run archived the directory and its symlink"""
         self.dir_link_start("dirlink-records", HANDOFF, "")
@@ -558,18 +517,6 @@ exec {git} "$@"
 
     def test_cleanup_37(self):
         """dirlink-records: the archive is unchanged and the link target was not written through"""
-        self.assert_dir_link()
-
-    def test_cleanup_38(self):
-        """dirlink-work-item: the failed run archived the directory and its symlink"""
-        self.dir_link_start("dirlink-work-item", LINK_ITEM, LINK_ITEM)
-
-    def test_cleanup_39(self):
-        """dirlink-work-item: the rerun is refused, naming the archive failure, and keeps the worktree and branch"""
-        self.retry_dir_link()
-
-    def test_cleanup_40(self):
-        """dirlink-work-item: the archive is unchanged and the link target was not written through"""
         self.assert_dir_link()
 
     def test_cleanup_41(self):

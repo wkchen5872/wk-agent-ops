@@ -13,7 +13,7 @@ AFK_FILE = ".agent-handoff/afk-orchestrator.md"
 LOOP_FILE = ".agent-handoff/add-export/loop.yaml"
 
 
-class InstallCases(unittest.TestCase):
+class InstallBase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.box = Sandbox()
@@ -83,6 +83,10 @@ fi"""
     def get(self, key):
         return kvfile.load(str(EXAMPLE)).get(key)
 
+
+class InstallWarningCases(InstallBase):
+    """Ignore rules, seeded files and the runtime, writer, loop and roles warnings."""
+
     def test_install_01(self):
         """adds /.agent-handoff/ to .gitignore exactly once"""
         self.assertEqual(len(grep(read(self.target / ".gitignore"), "/.agent-handoff/", line=True)), 1)
@@ -111,29 +115,6 @@ fi"""
         self.install(self.target)
         self.assertTrue(edited)
         self.assertEqual(read(roles).rstrip("\n"), edited)
-
-    def test_install_afk_seed(self):
-        """seeds afk-orchestrator.md from the example when missing, beside an existing roles.yaml too"""
-        target = self.repo("install-afk-seed")
-        (target / ".agent-handoff").mkdir()
-        (target / ROLE_FILE).write_text("# mine\n")
-        self.expect(self.install(target))
-        self.assertEqual((target / AFK_FILE).read_bytes(), AFK_EXAMPLE.read_bytes())
-        self.assertEqual(read(target / ROLE_FILE), "# mine\n")
-        self.assertEqual(self.box.run(["git", "-C", target, "check-ignore", "-q", AFK_FILE]).returncode, 0)
-
-    def test_install_afk_keep(self):
-        """never overwrites an existing afk-orchestrator.md"""
-        target = self.repo("install-afk-keep")
-        (target / ".agent-handoff").mkdir()
-        (target / AFK_FILE).write_text("my rules\n")
-        self.expect(self.install(target))
-        self.assertEqual(read(target / AFK_FILE), "my rules\n")
-
-    def test_install_afk_role(self):
-        """the example defines afk_orchestrator, whose instructions name the seeded file"""
-        self.assertEqual(self.get("afk_orchestrator.harness"), "claude")
-        self.assertIn(AFK_FILE, self.get("afk_orchestrator.instructions"))
 
     def test_install_06(self):
         """installs no script under the .agents/ and .claude/ agent-handoff skills"""
@@ -306,13 +287,31 @@ fi"""
         """a runtime still naming github-pr warns and names the upgrade command"""
         self.expect(self.install(self.empty_repo, self.old_name), "handoff runtime", "github-pr", "scripts/handoff/install.sh")
 
-    def test_install_30(self):
-        """a current runtime gives no runtime warning"""
-        self.expect(self.install(self.empty_repo, self.current), absent=("handoff runtime",))
+class InstallUpgradeCases(InstallBase):
+    """Upgrading runtime and skills, example templates and the afk-orchestrator seed."""
 
-    def test_install_31(self):
-        """no installed runtime still gives no runtime warning"""
-        self.expect(self.install(self.empty_repo, self.none), absent=("handoff runtime",))
+    def test_install_afk_seed(self):
+        """seeds afk-orchestrator.md from the example when missing, beside an existing roles.yaml too"""
+        target = self.repo("install-afk-seed")
+        (target / ".agent-handoff").mkdir()
+        (target / ROLE_FILE).write_text("# mine\n")
+        self.expect(self.install(target))
+        self.assertEqual((target / AFK_FILE).read_bytes(), AFK_EXAMPLE.read_bytes())
+        self.assertEqual(read(target / ROLE_FILE), "# mine\n")
+        self.assertEqual(self.box.run(["git", "-C", target, "check-ignore", "-q", AFK_FILE]).returncode, 0)
+
+    def test_install_afk_keep(self):
+        """never overwrites an existing afk-orchestrator.md"""
+        target = self.repo("install-afk-keep")
+        (target / ".agent-handoff").mkdir()
+        (target / AFK_FILE).write_text("my rules\n")
+        self.expect(self.install(target))
+        self.assertEqual(read(target / AFK_FILE), "my rules\n")
+
+    def test_install_afk_role(self):
+        """the example defines afk_orchestrator, whose instructions name the seeded file"""
+        self.assertEqual(self.get("afk_orchestrator.harness"), "claude")
+        self.assertIn(AFK_FILE, self.get("afk_orchestrator.instructions"))
 
     def test_install_32(self):
         """upgrading the runtime and then the skills gives no warning, renders the new prompt and installs the agents"""

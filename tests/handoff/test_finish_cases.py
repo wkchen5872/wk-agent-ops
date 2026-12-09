@@ -12,7 +12,7 @@ REVIEW = ("--role", "review", "--head", "HEAD")
 FINISH = ("--role", "finish", "--status", "done", "--head", "HEAD")
 
 
-class FinishCases(unittest.TestCase):
+class FinishBase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.box = Sandbox()
@@ -80,18 +80,6 @@ class FinishCases(unittest.TestCase):
         self.box.lset(loop, "finish_template.delivery" if field == "template" else "finish.delivery", "local")
         return "finish.delivery"
 
-    def legacy_replace(self, field):
-        path = self.setup_loop(f"replace-legacy-{field}", f"f-replace-legacy-{field}")
-        self.finish(path)
-        loop = path / LOOP
-        expected = self.add_legacy(loop, field)
-        before = read(loop)
-        out = self.replace(path, "--worktree", "new", "--replace")
-        self.assertNotEqual(out.returncode, 0, out.stdout)
-        self.assertEqual((self.box.created(), self.box.deleted(), self.box.msgs(),
-                          Path(f"{path}-finish").is_dir(), read(loop)), ("1", "", "", False, before), out.stdout)
-        self.assertIn(expected, out.stdout)
-
     def archive_files(self):
         return tuple((path / LOOP).read_bytes() for path in (self.archived, self.archive_worktree))
 
@@ -106,6 +94,10 @@ class FinishCases(unittest.TestCase):
         self.assertFalse(Path(f"{path}-finish").is_dir(), out.stdout)
         self.assertTrue(grep(out.stdout, pattern), out.stdout)
 
+
+class FinishOpenCases(FinishBase):
+    """Opening finish, its refusals, retries, archived finishes and legacy settings."""
+
     def test_finish_01(self):
         """a current passing review opens one finish session"""
         path = self.setup_loop("ok", "f1")
@@ -114,24 +106,6 @@ class FinishCases(unittest.TestCase):
         self.assertEqual((out.returncode, self.box.created(), data.get("placement"), data.get("customName"),
                           self.config(path, "finish.session")), (0, "1", {"kind": "directory", "path": str(path)}, "codex - finish - add-export", "sess-1"),
                          out.stdout)
-
-    def test_finish_unknown_verdict_refused(self):
-        """an earlier record with an unknown verdict is not a passing review"""
-        path = self.setup_loop("maybe", "f2m", commit=False)
-        rec = path / ".agent-handoff/add-export/02-review.yaml"
-        rec.write_text(read(rec) + "verdict: maybe\n")
-        self.refused(path, "unreadable")
-
-    def test_finish_review_flow_complete(self):
-        """in a coding-review-flow loop handoff-finish opens the finish stage's role, and its finish/done record leaves
-        the loop complete for cleanup"""
-        path = self.setup_loop("review-flow", "f1w")
-        self.assertEqual(self.config(path, "workflow"), "coding-review-flow")
-        out = self.finish(path)
-        self.assertEqual((out.returncode, self.box.created()), (0, "1"), out.stdout)
-        self.box.hw(path, *FINISH)
-        plan = self.box.hclean(path, "add-export", stderr=subprocess.STDOUT)
-        self.assertEqual(plan.returncode, 0, plan.stdout)
 
     def test_finish_02(self):
         """a template without profile sends no Codex profile"""
@@ -298,22 +272,6 @@ class FinishCases(unittest.TestCase):
         """an archived finish with no recorded session leaves both loop copies unchanged"""
         self.assertEqual(self.archive_files(), self.archive_snapshot)
 
-    def test_finish_27(self):
-        """first finish refuses legacy delivery before touching the session, loop or worktree"""
-        self.legacy("first", "delivery")
-
-    def test_finish_28(self):
-        """first finish refuses legacy prompt before touching the session, loop or worktree"""
-        self.legacy("first", "prompt")
-
-    def test_finish_29(self):
-        """retry finish refuses legacy delivery before touching the session, loop or worktree"""
-        self.legacy("retry", "delivery")
-
-    def test_finish_30(self):
-        """retry finish refuses legacy prompt before touching the session, loop or worktree"""
-        self.legacy("retry", "prompt")
-
     def test_finish_31(self):
         """a blocked finish is not retried with uncommitted changes"""
         path = self.setup_loop("retry-dirty", "f13", retry="fin-9")
@@ -334,17 +292,26 @@ class FinishCases(unittest.TestCase):
         self.box.hw(path, "--role", "finish", "--status", "blocked", "--head", "HEAD", "--note", "again")
         self.refused(path, "pass")
 
-    def test_finish_34(self):
-        """finish replacement refuses legacy template without closing the old session or rewriting loop.yaml"""
-        self.legacy_replace("template")
+class FinishReplaceCases(FinishBase):
+    """Replacing the finish role, moved finish worktrees and coding-review-flow finishes."""
 
-    def test_finish_35(self):
-        """finish replacement refuses legacy delivery without closing the old session or rewriting loop.yaml"""
-        self.legacy_replace("delivery")
+    def test_finish_unknown_verdict_refused(self):
+        """an earlier record with an unknown verdict is not a passing review"""
+        path = self.setup_loop("maybe", "f2m", commit=False)
+        rec = path / ".agent-handoff/add-export/02-review.yaml"
+        rec.write_text(read(rec) + "verdict: maybe\n")
+        self.refused(path, "unreadable")
 
-    def test_finish_36(self):
-        """finish replacement refuses legacy prompt without closing the old session or rewriting loop.yaml"""
-        self.legacy_replace("prompt")
+    def test_finish_review_flow_complete(self):
+        """in a coding-review-flow loop handoff-finish opens the finish stage's role, and its finish/done record leaves
+        the loop complete for cleanup"""
+        path = self.setup_loop("review-flow", "f1w")
+        self.assertEqual(self.config(path, "workflow"), "coding-review-flow")
+        out = self.finish(path)
+        self.assertEqual((out.returncode, self.box.created()), (0, "1"), out.stdout)
+        self.box.hw(path, *FINISH)
+        plan = self.box.hclean(path, "add-export", stderr=subprocess.STDOUT)
+        self.assertEqual(plan.returncode, 0, plan.stdout)
 
     def test_finish_37(self):
         """a blocked finish whose role is replaced opens a new finish session with the finish prompt"""

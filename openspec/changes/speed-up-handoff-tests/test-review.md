@@ -4,7 +4,7 @@
 
 - **秒數**：依序執行一個測試的秒數。有 `setUpClass` 的類別只量得到整個類別的時間，所以每個測試另外單獨追蹤計時，再依該類別的基線總秒數等比例換算。「0.0」表示不到 0.05 秒，通常是只檢查前一個測試留下結果的測試。
 - **基線**：`bf03ea7` 依序執行全部 handoff 測試，牆鐘 884 秒、子程序 CPU 614 秒（見 `docs/test-suite-performance.md`）。下列 73 個候選合計約 72 秒。
-- 「決定」欄請填「刪除」或「保留」。同一組可以整組決定。
+- 「決定」欄是使用者的決定：2026-12-09 使用者回覆「刪除候選照你的建議處理」，即 B2 保留，其餘各組刪除（orchestrator 記錄於主 worktree 的 `.agent-handoff/speed-up-handoff-tests-test-decisions.md`）。刪除結果見 `docs/test-suite-performance.md` 的 S-4。
 
 ## A. 與其他測試重複
 
@@ -14,13 +14,13 @@
 
 | 測試 ID | 驗證內容 | 秒數 | 決定 |
 | --- | --- | --- | --- |
-| `test_route_cases.RouteCases.test_route_66` | max_rounds 前有兩個空白：round 2 停止 | 1.0 | |
-| `test_route_cases.RouteCases.test_route_67` | 同上：round 1 送回實作者 | 0.6 | |
-| `test_route_cases.RouteCases.test_route_68` | max_rounds 後有空白：round 2 停止 | 1.1 | |
-| `test_route_cases.RouteCases.test_route_69` | `010`（八進位 8）：round 7 送回實作者 | 2.8 | |
-| `test_route_cases.RouteCases.test_route_70` | `010`：round 8 停止 | 3.0 | |
-| `test_route_cases.RouteCases.test_route_72` | `2#10` 視為無效 | 0.6 | |
-| `test_route_cases.RouteCases.test_route_73` | `abc` 視為無效 | 0.6 | |
+| `test_route_cases.RouteCases.test_route_66` | max_rounds 前有兩個空白：round 2 停止 | 1.0 || 刪除 |
+| `test_route_cases.RouteCases.test_route_67` | 同上：round 1 送回實作者 | 0.6 || 刪除 |
+| `test_route_cases.RouteCases.test_route_68` | max_rounds 後有空白：round 2 停止 | 1.1 || 刪除 |
+| `test_route_cases.RouteCases.test_route_69` | `010`（八進位 8）：round 7 送回實作者 | 2.8 || 刪除 |
+| `test_route_cases.RouteCases.test_route_70` | `010`：round 8 停止 | 3.0 || 刪除 |
+| `test_route_cases.RouteCases.test_route_72` | `2#10` 視為無效 | 0.6 || 刪除 |
+| `test_route_cases.RouteCases.test_route_73` | `abc` 視為無效 | 0.6 || 刪除 |
 
 ### A2. Stop payload 的各種無效形狀：都走同一個退回分支
 
@@ -28,23 +28,23 @@
 
 | 測試 ID | 驗證內容 | 秒數 | 決定 |
 | --- | --- | --- | --- |
-| `test_route_cases.RouteCases.test_route_39` | `not json {`，有 `CLAUDE_PROJECT_DIR` | 0.8 | |
-| `test_route_cases.RouteCases.test_route_40` | `not json {`，沒有 `CLAUDE_PROJECT_DIR` | 0.7 | |
-| `test_route_cases.RouteCases.test_route_41` | `{"hook_event_name":"Stop"}`，有 | 0.6 | |
-| `test_route_cases.RouteCases.test_route_42` | 同上，沒有 | 0.5 | |
-| `test_route_cases.RouteCases.test_route_43` | `{"cwd":""}`，有 | 0.6 | |
-| `test_route_cases.RouteCases.test_route_44` | 同上，沒有 | 0.5 | |
-| `test_route_cases.RouteCases.test_route_45` | `{"cwd":null}`，有 | 0.5 | |
-| `test_route_cases.RouteCases.test_route_46` | 同上，沒有 | 0.5 | |
-| `test_route_cases.RouteCases.test_route_47` | `{"cwd":false}`，有 | 0.6 | |
-| `test_route_cases.RouteCases.test_route_48` | 同上，沒有 | 0.5 | |
+| `test_route_cases.RouteCases.test_route_39` | `not json {`，有 `CLAUDE_PROJECT_DIR` | 0.8 || 刪除 |
+| `test_route_cases.RouteCases.test_route_40` | `not json {`，沒有 `CLAUDE_PROJECT_DIR` | 0.7 || 刪除 |
+| `test_route_cases.RouteCases.test_route_41` | `{"hook_event_name":"Stop"}`，有 | 0.6 || 刪除 |
+| `test_route_cases.RouteCases.test_route_42` | 同上，沒有 | 0.5 || 刪除 |
+| `test_route_cases.RouteCases.test_route_43` | `{"cwd":""}`，有 | 0.6 || 刪除 |
+| `test_route_cases.RouteCases.test_route_44` | 同上，沒有 | 0.5 || 刪除 |
+| `test_route_cases.RouteCases.test_route_45` | `{"cwd":null}`，有 | 0.5 || 刪除 |
+| `test_route_cases.RouteCases.test_route_46` | 同上，沒有 | 0.5 || 刪除 |
+| `test_route_cases.RouteCases.test_route_47` | `{"cwd":false}`，有 | 0.6 || 刪除 |
+| `test_route_cases.RouteCases.test_route_48` | 同上，沒有 | 0.5 || 刪除 |
 
 ### A3. installer 的「沒有警告」：同一句檢查做了兩次
 
 | 測試 ID | 驗證內容 | 與哪個重複 | 秒數 | 決定 |
 | --- | --- | --- | --- | --- |
-| `test_install_cases.InstallCases.test_install_30` | 目前版本的 runtime 不出現 runtime 警告 | `test_install_10` 已在另一個 repo 檢查同一句不出現 | 0.9 | |
-| `test_install_cases.InstallCases.test_install_31` | 沒有安裝 runtime 不出現 runtime 警告 | `test_install_14` 檢查完全相同的條件 | 0.9 | |
+| `test_install_cases.InstallCases.test_install_30` | 目前版本的 runtime 不出現 runtime 警告 | `test_install_10` 已在另一個 repo 檢查同一句不出現 | 0.9 || 刪除 |
+| `test_install_cases.InstallCases.test_install_31` | 沒有安裝 runtime 不出現 runtime 警告 | `test_install_14` 檢查完全相同的條件 | 0.9 || 刪除 |
 
 ### A4. 通知 hook 的選擇：與單元測試 `test_notify.NotifierChoice` 重複
 
@@ -52,16 +52,16 @@
 
 | 測試 ID | 驗證內容 | 秒數 | 決定 |
 | --- | --- | --- | --- |
-| `test_mixed_cases.MixedCases.test_mixed_05` | 從未安裝 notifier：不送出、路由不變 | 2.4 | |
-| `test_mixed_cases.MixedCases.test_mixed_06` | 只有未標記的舊 `telegram-notify.sh`：不執行 | 2.2 | |
-| `test_mixed_cases.MixedCases.test_mixed_07` | 只有已標記的舊 `telegram-notify.sh`：不執行 | 1.9 | |
+| `test_mixed_cases.MixedCases.test_mixed_05` | 從未安裝 notifier：不送出、路由不變 | 2.4 || 刪除 |
+| `test_mixed_cases.MixedCases.test_mixed_06` | 只有未標記的舊 `telegram-notify.sh`：不執行 | 2.2 || 刪除 |
+| `test_mixed_cases.MixedCases.test_mixed_07` | 只有已標記的舊 `telegram-notify.sh`：不執行 | 1.9 || 刪除 |
 
 ### A5. Antigravity hooks 的參數變化
 
 | 測試 ID | 驗證內容 | 與哪個重複 | 秒數 | 決定 |
 | --- | --- | --- | --- | --- |
-| `test_hookinstall_cases.HookinstallCases.test_hookinstall_22` | 自訂群組中 2 個註冊兩次安裝後都保留 | `test_hookinstall_21` 以 1 個註冊走同一段程式 | 1.1 | |
-| `test_hookinstall_cases.HookinstallCases.test_hookinstall_24` | `{"Stop":{}}` 的格式錯誤被拒且不修改 | `test_hookinstall_23` 以 `null` 走同一個拒絕分支 | 0.7 | |
+| `test_hookinstall_cases.HookinstallCases.test_hookinstall_22` | 自訂群組中 2 個註冊兩次安裝後都保留 | `test_hookinstall_21` 以 1 個註冊走同一段程式 | 1.1 || 刪除 |
+| `test_hookinstall_cases.HookinstallCases.test_hookinstall_24` | `{"Stop":{}}` 的格式錯誤被拒且不修改 | `test_hookinstall_23` 以 `null` 走同一個拒絕分支 | 0.7 || 刪除 |
 
 ### A6. Pi 紀錄與範本不符：每個欄位各一個測試
 
@@ -69,9 +69,9 @@
 
 | 測試 ID | 驗證內容 | 秒數 | 決定 |
 | --- | --- | --- | --- |
-| `test_pi_cases.PiCases.test_pi_045` | model 不符：一則通知並寫出 model | 0.7 | |
-| `test_pi_cases.PiCases.test_pi_046` | effort 不符 | 0.7 | |
-| `test_pi_cases.PiCases.test_pi_047` | billing 不符 | 0.6 | |
+| `test_pi_cases.PiCases.test_pi_045` | model 不符：一則通知並寫出 model | 0.7 || 刪除 |
+| `test_pi_cases.PiCases.test_pi_046` | effort 不符 | 0.7 || 刪除 |
+| `test_pi_cases.PiCases.test_pi_047` | billing 不符 | 0.6 || 刪除 |
 
 ### A7. cleanup 重跑：同一情境的 Work Item 版本
 
@@ -79,19 +79,19 @@ cleanup 失敗後重跑的 symlink 情境，每一種都有「紀錄目錄」與
 
 | 測試 ID | 驗證內容 | 秒數 | 決定 |
 | --- | --- | --- | --- |
-| `test_cleanup_cases.CleanupCases.test_cleanup_18` | rerun-work-item：移除被拒，保留 worktree 與 symlink | 1.0 | |
-| `test_cleanup_cases.CleanupCases.test_cleanup_19` | rerun-work-item：重跑完成 | 1.1 | |
-| `test_cleanup_cases.CleanupCases.test_cleanup_20` | rerun-work-item：封存中仍是 symlink | 0.0 | |
-| `test_cleanup_cases.CleanupCases.test_cleanup_24` | relink-work-item：失敗那次已封存檔案 | 0.8 | |
-| `test_cleanup_cases.CleanupCases.test_cleanup_25` | relink-work-item：重跑完成 | 0.2 | |
-| `test_cleanup_cases.CleanupCases.test_cleanup_26` | relink-work-item：封存保有 symlink 與目標 | 0.0 | |
-| `test_cleanup_cases.CleanupCases.test_cleanup_31` | unlink-work-item：失敗那次封存了 symlink | 0.9 | |
-| `test_cleanup_cases.CleanupCases.test_cleanup_32` | unlink-work-item：重跑完成 | 0.2 | |
-| `test_cleanup_cases.CleanupCases.test_cleanup_33` | unlink-work-item：封存為新內容的一般檔案 | 0.0 | |
-| `test_cleanup_cases.CleanupCases.test_cleanup_34` | unlink-work-item：原連結目標未被改動 | 0.0 | |
-| `test_cleanup_cases.CleanupCases.test_cleanup_38` | dirlink-work-item：失敗那次封存目錄與 symlink | 0.9 | |
-| `test_cleanup_cases.CleanupCases.test_cleanup_39` | dirlink-work-item：重跑被拒並保留 worktree | 0.2 | |
-| `test_cleanup_cases.CleanupCases.test_cleanup_40` | dirlink-work-item：封存未變、未穿過連結寫入 | 0.0 | |
+| `test_cleanup_cases.CleanupCases.test_cleanup_18` | rerun-work-item：移除被拒，保留 worktree 與 symlink | 1.0 || 刪除 |
+| `test_cleanup_cases.CleanupCases.test_cleanup_19` | rerun-work-item：重跑完成 | 1.1 || 刪除 |
+| `test_cleanup_cases.CleanupCases.test_cleanup_20` | rerun-work-item：封存中仍是 symlink | 0.0 || 刪除 |
+| `test_cleanup_cases.CleanupCases.test_cleanup_24` | relink-work-item：失敗那次已封存檔案 | 0.8 || 刪除 |
+| `test_cleanup_cases.CleanupCases.test_cleanup_25` | relink-work-item：重跑完成 | 0.2 || 刪除 |
+| `test_cleanup_cases.CleanupCases.test_cleanup_26` | relink-work-item：封存保有 symlink 與目標 | 0.0 || 刪除 |
+| `test_cleanup_cases.CleanupCases.test_cleanup_31` | unlink-work-item：失敗那次封存了 symlink | 0.9 || 刪除 |
+| `test_cleanup_cases.CleanupCases.test_cleanup_32` | unlink-work-item：重跑完成 | 0.2 || 刪除 |
+| `test_cleanup_cases.CleanupCases.test_cleanup_33` | unlink-work-item：封存為新內容的一般檔案 | 0.0 || 刪除 |
+| `test_cleanup_cases.CleanupCases.test_cleanup_34` | unlink-work-item：原連結目標未被改動 | 0.0 || 刪除 |
+| `test_cleanup_cases.CleanupCases.test_cleanup_38` | dirlink-work-item：失敗那次封存目錄與 symlink | 0.9 || 刪除 |
+| `test_cleanup_cases.CleanupCases.test_cleanup_39` | dirlink-work-item：重跑被拒並保留 worktree | 0.2 || 刪除 |
+| `test_cleanup_cases.CleanupCases.test_cleanup_40` | dirlink-work-item：封存未變、未穿過連結寫入 | 0.0 || 刪除 |
 
 ## B. 只測罕見情況
 
@@ -101,20 +101,20 @@ cleanup 失敗後重跑的 symlink 情境，每一種都有「紀錄目錄」與
 
 | 測試 ID | 驗證內容 | 秒數 | 決定 |
 | --- | --- | --- | --- |
-| `test_start_cases.StartCases.test_start_18` | start 拒絕舊 finish prompt | 0.3 | |
-| `test_start_cases.StartCases.test_start_19` | start 拒絕舊 finish name | 0.3 | |
-| `test_finish_cases.FinishCases.test_finish_27` | 第一次 finish 拒絕舊 delivery | 0.4 | |
-| `test_finish_cases.FinishCases.test_finish_28` | 第一次 finish 拒絕舊 prompt | 0.4 | |
-| `test_finish_cases.FinishCases.test_finish_29` | finish 重試拒絕舊 delivery | 0.7 | |
-| `test_finish_cases.FinishCases.test_finish_30` | finish 重試拒絕舊 prompt | 1.4 | |
-| `test_finish_cases.FinishCases.test_finish_34` | finish 換角色拒絕舊範本 | 1.1 | |
-| `test_finish_cases.FinishCases.test_finish_35` | finish 換角色拒絕舊 delivery | 1.4 | |
-| `test_finish_cases.FinishCases.test_finish_36` | finish 換角色拒絕舊 prompt | 1.3 | |
-| `test_route_cases.RouteCases.test_route_23` | 自動 finish 拒絕舊 delivery | 0.6 | |
-| `test_route_cases.RouteCases.test_route_24` | 自動 finish 拒絕舊 prompt | 0.6 | |
-| `test_route_cases.RouteCases.test_route_25` | 自動 finish 拒絕缺 host 的舊 delivery | 0.6 | |
-| `test_doctor_cases.DoctorCases.test_doctor_14` | doctor 對舊 delivery 判 fail | 0.2 | |
-| `test_doctor_cases.DoctorCases.test_doctor_15` | doctor 對舊 prompt 判 fail | 0.1 | |
+| `test_start_cases.StartCases.test_start_18` | start 拒絕舊 finish prompt | 0.3 || 刪除 |
+| `test_start_cases.StartCases.test_start_19` | start 拒絕舊 finish name | 0.3 || 刪除 |
+| `test_finish_cases.FinishCases.test_finish_27` | 第一次 finish 拒絕舊 delivery | 0.4 || 刪除 |
+| `test_finish_cases.FinishCases.test_finish_28` | 第一次 finish 拒絕舊 prompt | 0.4 || 刪除 |
+| `test_finish_cases.FinishCases.test_finish_29` | finish 重試拒絕舊 delivery | 0.7 || 刪除 |
+| `test_finish_cases.FinishCases.test_finish_30` | finish 重試拒絕舊 prompt | 1.4 || 刪除 |
+| `test_finish_cases.FinishCases.test_finish_34` | finish 換角色拒絕舊範本 | 1.1 || 刪除 |
+| `test_finish_cases.FinishCases.test_finish_35` | finish 換角色拒絕舊 delivery | 1.4 || 刪除 |
+| `test_finish_cases.FinishCases.test_finish_36` | finish 換角色拒絕舊 prompt | 1.3 || 刪除 |
+| `test_route_cases.RouteCases.test_route_23` | 自動 finish 拒絕舊 delivery | 0.6 || 刪除 |
+| `test_route_cases.RouteCases.test_route_24` | 自動 finish 拒絕舊 prompt | 0.6 || 刪除 |
+| `test_route_cases.RouteCases.test_route_25` | 自動 finish 拒絕缺 host 的舊 delivery | 0.6 || 刪除 |
+| `test_doctor_cases.DoctorCases.test_doctor_14` | doctor 對舊 delivery 判 fail | 0.2 || 刪除 |
+| `test_doctor_cases.DoctorCases.test_doctor_15` | doctor 對舊 prompt 判 fail | 0.1 || 刪除 |
 
 ### B2. 以 Python 3.8 執行各入口
 
@@ -122,12 +122,12 @@ cleanup 失敗後重跑的 symlink 情境，每一種都有「紀錄目錄」與
 
 | 測試 ID | 驗證內容 | 秒數 | 決定 |
 | --- | --- | --- | --- |
-| `test_doctor_cases.DoctorCases.test_doctor_33` | pi-trust 以 3.8 執行 exit 1 | 0.0 | |
-| `test_doctor_cases.DoctorCases.test_doctor_37` | cleanup 以 3.8 執行，stderr 說明需求 | 0.0 | |
-| `test_doctor_cases.DoctorCases.test_doctor_41` | finish 以 3.8 執行，fail base 行 | 0.0 | |
-| `test_doctor_cases.DoctorCases.test_doctor_45` | start 以 3.8 執行，fail base 行 | 0.0 | |
-| `test_doctor_cases.DoctorCases.test_doctor_49` | set 以 3.8 執行，fail base 行 | 0.0 | |
-| `test_doctor_cases.DoctorCases.test_doctor_57` | route（wait 模式）以 3.8 執行 exit 0 | 0.0 | |
+| `test_doctor_cases.DoctorCases.test_doctor_33` | pi-trust 以 3.8 執行 exit 1 | 0.0 || 保留 |
+| `test_doctor_cases.DoctorCases.test_doctor_37` | cleanup 以 3.8 執行，stderr 說明需求 | 0.0 || 保留 |
+| `test_doctor_cases.DoctorCases.test_doctor_41` | finish 以 3.8 執行，fail base 行 | 0.0 || 保留 |
+| `test_doctor_cases.DoctorCases.test_doctor_45` | start 以 3.8 執行，fail base 行 | 0.0 || 保留 |
+| `test_doctor_cases.DoctorCases.test_doctor_49` | set 以 3.8 執行，fail base 行 | 0.0 || 保留 |
+| `test_doctor_cases.DoctorCases.test_doctor_57` | route（wait 模式）以 3.8 執行 exit 0 | 0.0 || 保留 |
 
 ### B3. 競態與雙重失敗
 
@@ -135,14 +135,14 @@ cleanup 失敗後重跑的 symlink 情境，每一種都有「紀錄目錄」與
 
 | 測試 ID | 驗證內容 | 秒數 | 決定 |
 | --- | --- | --- | --- |
-| `test_herdr_cases.HerdrCases.test_herdr_50` | 兩個重疊的 handoff-finish 只送出一次重試 | 5.4 | |
-| `test_pi_cases.PiCases.test_pi_093` | Xirp 既不刪除也不確認舊 session 已消失時保留 loop.yaml | 1.3 | |
-| `test_pi_cases.PiCases.test_pi_094` | Xirp 查詢失敗時仍嘗試刪除舊 session | 1.5 | |
-| `test_pi_cases.PiCases.test_pi_106` | 無法讀取的 Xirp session 清單不能證明舊 session 已消失 | 1.5 | |
-| `test_pi_cases.PiCases.test_pi_108` | Xirp 清單後接無法解析的輸出，同上 | 1.4 | |
-| `test_pi_cases.PiCases.test_pi_099` | 刪除舊 session 後 loop.yaml 寫入失敗：exit 非零並指出重跑 | 1.5 | |
-| `test_pi_cases.PiCases.test_pi_100` | 上一項之後重跑，把這一輪交給新審查者 | 1.0 | |
-| `test_pi_cases.PiCases.test_pi_101` | 另一份 loop.yaml 寫入失敗時保留舊 session 供重跑 | 1.6 | |
+| `test_herdr_cases.HerdrCases.test_herdr_50` | 兩個重疊的 handoff-finish 只送出一次重試 | 5.4 || 刪除 |
+| `test_pi_cases.PiCases.test_pi_093` | Xirp 既不刪除也不確認舊 session 已消失時保留 loop.yaml | 1.3 || 刪除 |
+| `test_pi_cases.PiCases.test_pi_094` | Xirp 查詢失敗時仍嘗試刪除舊 session | 1.5 || 刪除 |
+| `test_pi_cases.PiCases.test_pi_106` | 無法讀取的 Xirp session 清單不能證明舊 session 已消失 | 1.5 || 刪除 |
+| `test_pi_cases.PiCases.test_pi_108` | Xirp 清單後接無法解析的輸出，同上 | 1.4 || 刪除 |
+| `test_pi_cases.PiCases.test_pi_099` | 刪除舊 session 後 loop.yaml 寫入失敗：exit 非零並指出重跑 | 1.5 || 刪除 |
+| `test_pi_cases.PiCases.test_pi_100` | 上一項之後重跑，把這一輪交給新審查者 | 1.0 || 刪除 |
+| `test_pi_cases.PiCases.test_pi_101` | 另一份 loop.yaml 寫入失敗時保留舊 session 供重跑 | 1.6 || 刪除 |
 
 ### B4. Herdr app 中審查者重開過後的 cleanup
 
@@ -150,11 +150,11 @@ cleanup 失敗後重跑的 symlink 情境，每一種都有「紀錄目錄」與
 
 | 測試 ID | 驗證內容 | 秒數 | 決定 |
 | --- | --- | --- | --- |
-| `test_happ_cases.HappCases.test_happ_33` | 重開後的 cleanup 關閉含舊分頁的空間並移除舊 terminal | 2.9 | |
-| `test_happ_cases.HappCases.test_happ_34` | app 已不顯示的舊 terminal 仍從 herdr-core 移除 | 2.9 | |
-| `test_happ_cases.HappCases.test_happ_35` | 空間中有使用者分頁：舊分頁一併關閉、使用者分頁保留 | 3.2 | |
-| `test_happ_cases.HappCases.test_happ_36` | 另一個空間的舊分頁加使用者分頁：只關舊分頁 | 3.1 | |
-| `test_happ_cases.HappCases.test_happ_37` | 只有 loop 資源的舊空間被預覽並關閉 | 3.0 | |
+| `test_happ_cases.HappCases.test_happ_33` | 重開後的 cleanup 關閉含舊分頁的空間並移除舊 terminal | 2.9 || 刪除 |
+| `test_happ_cases.HappCases.test_happ_34` | app 已不顯示的舊 terminal 仍從 herdr-core 移除 | 2.9 || 刪除 |
+| `test_happ_cases.HappCases.test_happ_35` | 空間中有使用者分頁：舊分頁一併關閉、使用者分頁保留 | 3.2 || 刪除 |
+| `test_happ_cases.HappCases.test_happ_36` | 另一個空間的舊分頁加使用者分頁：只關舊分頁 | 3.1 || 刪除 |
+| `test_happ_cases.HappCases.test_happ_37` | 只有 loop 資源的舊空間被預覽並關閉 | 3.0 || 刪除 |
 
 ## 未列入
 

@@ -58,7 +58,7 @@ class StartCases(unittest.TestCase):
         self.assertEqual([loop.get("stage_%s.blocked" % s) for s in STAGES] + [loop.get("workflow_end")], [None] * 4)
 
 
-class RouteCases(unittest.TestCase):
+class RouteBase(unittest.TestCase):
     """Routing messages the starter once per record, beside the user's notice."""
 
     @classmethod
@@ -112,6 +112,10 @@ class RouteCases(unittest.TestCase):
         self.assertEqual(self.sends(), "", self.log(path))
         self.assertNotIn("starter:messaged", self.log(path))
 
+
+class RouteBlockedCases(RouteBase):
+    """Blocked records, delivered hand-offs and stopped completions."""
+
     def test_blocked_record(self):
         """a blocked implement record messages the starter once with change, round, commit, note, next and loop dir;
         the user is notified"""
@@ -124,16 +128,6 @@ class RouteCases(unittest.TestCase):
         self.box.route_in(path)
         self.assert_once(path)
 
-    def test_stage_says_user(self):
-        """blocked: user, no blocked key, or no starter: only the user is notified"""
-        for name, kw in (("st-user", {"blocked": "user"}), ("st-nokey", {"blocked": "", "end": ""}),
-                         ("st-nostarter", {"host": ""})):
-            with self.subTest(name):
-                path = self.loop(name, **kw)
-                self.blocked_record(path)
-                self.assert_none(path)
-                self.assertEqual(self.box.kinds(), "attention")
-
     def test_delivered_handoff(self):
         """an implement record handed to the reviewer sends the starter nothing"""
         path = self.loop("st-delivered")
@@ -141,6 +135,37 @@ class RouteCases(unittest.TestCase):
         self.box.route_in(path)
         self.assertEqual(self.box.created(), "1")
         self.assert_none(path)
+
+    def test_stopped_completion_follows_blocked(self):
+        """a pass or finish/done stopped by a dirty worktree, a HEAD mismatch or a Pi mismatch follows blocked"""
+        for why in ("dirty", "head", "pi", "finish-dirty"):
+            for blocked, end, want in (("starter", "user", 1), ("user", "starter", 0)):
+                name = "st-stop-%s-%s" % (why, blocked)
+                with self.subTest(name):
+                    path = self.loop(name, blocked=blocked, end=end)
+                    if why == "pi":
+                        y = path / HANDOFF / "loop.yaml"
+                        for k, v in (("harness", "pi"), ("provider", "openai-codex"), ("model", "gpt-6.2-sol"),
+                                     ("effort", "high"), ("billing", "subscription")):
+                            self.box.lset(y, "review_template." + k, v)
+                    if why == "finish-dirty":
+                        self.box.hw(path, "--role", "finish", "--status", "done", "--head", "HEAD")
+                    else:
+                        self.box.hw(path, *IMPLEMENT)
+                        self.box.hw(path, *PASS)
+                    if why.endswith("dirty"):
+                        (path / "dirty.txt").write_text("x\n")
+                    elif why == "head":
+                        self.box.commit_in(path, "moved")
+                    self.box.route_in(path)
+                    self.assertRegex(self.log(path), "action=user:(unclean-worktree|unclean-head|pi-mismatch)")
+                    if want:
+                        self.assert_once(path)
+                    else:
+                        self.assert_none(path)
+
+class RouteCompletionCases(RouteBase):
+    """Completion, the round limit and retried deliveries."""
 
     def test_round_limit(self):
         """changes-required at the round limit messages the starter with the report's absolute path"""
@@ -192,33 +217,18 @@ class RouteCases(unittest.TestCase):
                 else:
                     self.assert_none(path)
 
-    def test_stopped_completion_follows_blocked(self):
-        """a pass or finish/done stopped by a dirty worktree, a HEAD mismatch or a Pi mismatch follows blocked"""
-        for why in ("dirty", "head", "pi", "finish-dirty"):
-            for blocked, end, want in (("starter", "user", 1), ("user", "starter", 0)):
-                name = "st-stop-%s-%s" % (why, blocked)
-                with self.subTest(name):
-                    path = self.loop(name, blocked=blocked, end=end)
-                    if why == "pi":
-                        y = path / HANDOFF / "loop.yaml"
-                        for k, v in (("harness", "pi"), ("provider", "openai-codex"), ("model", "gpt-6.2-sol"),
-                                     ("effort", "high"), ("billing", "subscription")):
-                            self.box.lset(y, "review_template." + k, v)
-                    if why == "finish-dirty":
-                        self.box.hw(path, "--role", "finish", "--status", "done", "--head", "HEAD")
-                    else:
-                        self.box.hw(path, *IMPLEMENT)
-                        self.box.hw(path, *PASS)
-                    if why.endswith("dirty"):
-                        (path / "dirty.txt").write_text("x\n")
-                    elif why == "head":
-                        self.box.commit_in(path, "moved")
-                    self.box.route_in(path)
-                    self.assertRegex(self.log(path), "action=user:(unclean-worktree|unclean-head|pi-mismatch)")
-                    if want:
-                        self.assert_once(path)
-                    else:
-                        self.assert_none(path)
+class RouteHostCases(RouteBase):
+    """Which starters are messaged on each host, and stages that name the user."""
+
+    def test_stage_says_user(self):
+        """blocked: user, no blocked key, or no starter: only the user is notified"""
+        for name, kw in (("st-user", {"blocked": "user"}), ("st-nokey", {"blocked": "", "end": ""}),
+                         ("st-nostarter", {"host": ""})):
+            with self.subTest(name):
+                path = self.loop(name, **kw)
+                self.blocked_record(path)
+                self.assert_none(path)
+                self.assertEqual(self.box.kinds(), "attention")
 
     def test_working_herdr_app(self):
         """a working Herdr app starter gets the one attempt: the user is notified and the record is routed once"""

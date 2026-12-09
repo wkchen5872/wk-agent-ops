@@ -20,7 +20,7 @@ PASS = (*REVIEW, "--report", "r.md")
 CHANGES = (*REVIEW_ROLE, "--status", "failure", "--report", "r.md")
 
 
-class RouteCases(unittest.TestCase):
+class RouteBase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.box = Sandbox()
@@ -174,6 +174,10 @@ class RouteCases(unittest.TestCase):
         self.assertTrue(self.box.routed(path, "02-review.yaml"))
         self.assertIn(f"stage_implement.max_round「{maximum}」", self.box.notes())
 
+
+class RouteFlowCases(RouteBase):
+    """Routing each record of a loop: reviewer, implementer, finish, stops, the review worktree and which directory the hook routes."""
+
     def test_route_01(self):
         """no record: nothing is sent"""
         type(self).shared = self.loop("route-a", "r1")
@@ -305,19 +309,6 @@ class RouteCases(unittest.TestCase):
                           self.config(self.auto, "finish.session")),
                          ("1", "codex - finish - add-export", "gpt-5.6-terra", "sess-1"))
 
-    def test_route_old_loop_auto(self):
-        """a loop.yaml started before workflows with finish.trigger auto still opens the finish session"""
-        path = self.loop("route-old-auto", "r4o")
-        loop = self.yaml(path)
-        text = re.sub(r"^workflow: .*\n|^stage_\w+:\n(  .*\n)*", "", read(loop), flags=re.M)
-        loop.write_text(text.replace("change: add-export\n", "change: add-export\nmax_rounds: 3\n")
-                        , encoding="utf-8")
-        self.box.lset(loop, "finish.trigger", "auto")
-        self.assertIsNone(kvfile.load(str(loop)).get("workflow"))
-        self.pending_pass(path)
-        self.box.route_in(path)
-        self.assertEqual((self.box.created(), self.config(path, "finish.session")), ("1", "sess-1"), self.log(path))
-
     def test_route_20(self):
         """a finish record only notifies the user"""
         self.box.hw(self.auto, "--role", "finish", "--status", "done", "--head", "HEAD")
@@ -333,18 +324,6 @@ class RouteCases(unittest.TestCase):
     def test_route_22(self):
         """a blocked finish notice in a dirty worktree gives the reason and both next steps"""
         self.blocked("dirty")
-
-    def test_route_23(self):
-        """auto finish refuses a legacy delivery and records the stop while the hook exits 0"""
-        self.legacy("delivery")
-
-    def test_route_24(self):
-        """auto finish refuses a legacy prompt and records the stop while the hook exits 0"""
-        self.legacy("prompt")
-
-    def test_route_25(self):
-        """auto finish refuses a legacy delivery-with-missing-host and records the stop while the hook exits 0"""
-        self.legacy("delivery-with-missing-host")
 
     def test_route_26(self):
         """auto finish from a separate review worktree refuses the legacy key in the implementer loop without changing either copy"""
@@ -478,46 +457,6 @@ class RouteCases(unittest.TestCase):
         """with an empty payload and no CLAUDE_PROJECT_DIR the hook routes the working directory"""
         self.payload("", 1, "pwd")
 
-    def test_route_39(self):
-        """with not json { the hook routes CLAUDE_PROJECT_DIR before the working directory"""
-        self.payload("not json {", 2, "env")
-
-    def test_route_40(self):
-        """with not json { and no CLAUDE_PROJECT_DIR the hook routes the working directory"""
-        self.payload("not json {", 2, "pwd")
-
-    def test_route_41(self):
-        """with {"hook_event_name":"Stop"} the hook routes CLAUDE_PROJECT_DIR before the working directory"""
-        self.payload('{"hook_event_name":"Stop"}', 3, "env")
-
-    def test_route_42(self):
-        """with {"hook_event_name":"Stop"} and no CLAUDE_PROJECT_DIR the hook routes the working directory"""
-        self.payload('{"hook_event_name":"Stop"}', 3, "pwd")
-
-    def test_route_43(self):
-        """with {"cwd":""} the hook routes CLAUDE_PROJECT_DIR before the working directory"""
-        self.payload('{"cwd":""}', 4, "env")
-
-    def test_route_44(self):
-        """with {"cwd":""} and no CLAUDE_PROJECT_DIR the hook routes the working directory"""
-        self.payload('{"cwd":""}', 4, "pwd")
-
-    def test_route_45(self):
-        """with {"cwd":null} the hook routes CLAUDE_PROJECT_DIR before the working directory"""
-        self.payload('{"cwd":null}', 5, "env")
-
-    def test_route_46(self):
-        """with {"cwd":null} and no CLAUDE_PROJECT_DIR the hook routes the working directory"""
-        self.payload('{"cwd":null}', 5, "pwd")
-
-    def test_route_47(self):
-        """with {"cwd":false} the hook routes CLAUDE_PROJECT_DIR before the working directory"""
-        self.payload('{"cwd":false}', 6, "env")
-
-    def test_route_48(self):
-        """with {"cwd":false} and no CLAUDE_PROJECT_DIR the hook routes the working directory"""
-        self.payload('{"cwd":false}', 6, "pwd")
-
     def test_route_49(self):
         """a valid cwd in the payload is routed before CLAUDE_PROJECT_DIR and the working directory"""
         path = self.loop("route-payload-cwd", "rp-cwd")
@@ -589,15 +528,36 @@ class RouteCases(unittest.TestCase):
             proc.wait()
         self.assertTrue(self.box.routed(path, "01-implement.yaml"), self.log(path))
 
+class RouteReportCases(RouteBase):
+    """Slow git, report paths in messages, 0600 loop copies, round limits, symlinked copies, no gh and loops started before workflows."""
+
+    def test_route_old_loop_auto(self):
+        """a loop.yaml started before workflows with finish.trigger auto still opens the finish session"""
+        path = self.loop("route-old-auto", "r4o")
+        loop = self.yaml(path)
+        text = re.sub(r"^workflow: .*\n|^stage_\w+:\n(  .*\n)*", "", read(loop), flags=re.M)
+        loop.write_text(text.replace("change: add-export\n", "change: add-export\nmax_rounds: 3\n")
+                        , encoding="utf-8")
+        self.box.lset(loop, "finish.trigger", "auto")
+        self.assertIsNone(kvfile.load(str(loop)).get("workflow"))
+        self.pending_pass(path)
+        self.box.route_in(path)
+        self.assertEqual((self.box.created(), self.config(path, "finish.session")), ("1", "sess-1"), self.log(path))
+
     def test_route_50(self):
         """with a slow git, a hook call that captures its output returns within 2 seconds"""
         shim = self.box.tmp / "slowgit"
         git = shlex.quote(shutil.which("git"))
-        self.box._executable(shim / "git", f'#!/usr/bin/env bash\nsleep 5\nexec {git} "$@"\n')
+        slow = shim / "slow"
+        self.box._executable(shim / "git", f'#!/usr/bin/env bash\n[[ -e {shlex.quote(str(slow))} ]] && sleep 5\n'
+                                           f'exec {git} "$@"\n')
+        slow.touch()
         path = self.loop("route-slow-git", "r-slowgit")
         self.box.hw(path, *IMPLEMENT)
         self.timed_hook(path, json.dumps({"cwd": str(path)}), 2,
                         PATH=f"{shim}:{self.box.fake_path}", HANDOFF_CREATE_WAIT="2")
+        # The hook's background route is still running: let it finish before the sandbox is removed.
+        slow.unlink()
 
     def test_route_52(self):
         """round 2 to the open reviewer names the report directory of round 1, the writer and the round 1 report's absolute path"""
@@ -718,37 +678,9 @@ class RouteCases(unittest.TestCase):
         """max_rounds 3: round 3 stops with no message to the implementer"""
         self.limited(self.limit("3-3", 3, 3))
 
-    def test_route_66(self):
-        """max_rounds with two spaces before 2 stops at round 2"""
-        self.limited(self.limit("sp-2", " 2", 2))
-
-    def test_route_67(self):
-        """max_rounds with two spaces before 2: round 1 goes back to the implementer"""
-        self.repaired(self.limit("sp-1", " 2", 1))
-
-    def test_route_68(self):
-        """max_rounds 2 with a trailing space stops at round 2"""
-        self.limited(self.limit("tr-2", "2 ", 2))
-
-    def test_route_69(self):
-        """max_rounds 010 (octal 8): round 7 goes back to the implementer"""
-        self.repaired(self.limit("oct-7", "010", 7))
-
-    def test_route_70(self):
-        """max_rounds 010 (octal 8): round 8 stops with no message to the implementer"""
-        self.limited(self.limit("oct-8", "010", 8))
-
     def test_route_71(self):
         """max_rounds 1+1 is reported invalid: no message to the implementer, the stop is recorded once"""
         self.invalid_limit("1+1")
-
-    def test_route_72(self):
-        """max_rounds 2#10 is reported invalid: no message to the implementer, the stop is recorded once"""
-        self.invalid_limit("2#10")
-
-    def test_route_73(self):
-        """max_rounds abc is reported invalid: no message to the implementer, the stop is recorded once"""
-        self.invalid_limit("abc")
 
     def test_route_74(self):
         """a review loop.yaml symlinked to the implementer's leaves it whole and 0600, opens no reviewer and leaves the record unprocessed"""

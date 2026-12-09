@@ -1,8 +1,6 @@
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import re
 import subprocess
-import time
 import unittest
 
 from handoffcases import FAKES, grep, jq_c, read
@@ -17,7 +15,7 @@ IMPLEMENT = ("--role", "implement", "--status", "done", "--head", "HEAD")
 FINISH = ("--role", "finish", "--status", "done", "--head", "HEAD")
 
 
-class HerdrCases(unittest.TestCase):
+class HerdrBase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.box = Fixture()
@@ -121,6 +119,10 @@ class HerdrCases(unittest.TestCase):
 
     def retry_count(self):
         return len(grep("\n".join(grep(self.box.herdr_prompts(), "^w2:p3")), "重試收尾"))
+
+
+class HerdrStartCases(HerdrBase):
+    """herdr host checks, opening roles, delivering messages, dialogs and the first cleanup cases."""
 
     def test_herdr_01(self):
         """a herdr loop checks herdr and the server of herdr_session, and not Xirp"""
@@ -407,6 +409,9 @@ class HerdrCases(unittest.TestCase):
         self.assertIn("impl-1", self.box.deleted().splitlines(), result.stdout)
         self.assertIn("tab close w1:t2", self.closed(), result.stdout)
 
+class HerdrCleanupReuseCases(HerdrBase):
+    """cleanup failures and paths with spaces, reused reviewers and unconfirmed submissions."""
+
     def test_herdr_31(self):
         """cleanup keeps the worktrees and fails when herdr cannot close the loop's workspace (codex-herdr-r01/F-01)"""
         type(self).fail_project, type(self).fail_worktree = self.launched("herdr-f1", "h11")
@@ -469,6 +474,9 @@ class HerdrCases(unittest.TestCase):
         self.assertTrue(self.box.routed(worktree, "02-review.yaml"), self.log(worktree))
         self.assertTrue(self.notice(kind="attention", detail=("w2:p1",)), self.box.jl())
         self.assertIn("changes-required", read(self.unconfirmed(worktree, "implementer")))
+
+class HerdrPromptCases(HerdrBase):
+    """stalled prompts, dialogs, missing hosts and unconfirmed automatic finish prompts."""
 
     def test_herdr_37(self):
         """a stalled prompt gets one more Enter and counts as delivered once the agent starts working"""
@@ -566,6 +574,9 @@ class HerdrCases(unittest.TestCase):
         self.assertTrue(self.box.routed(worktree, "02-review.yaml"), self.log(worktree))
         self.assertIn("finish:opened:w2:p3", self.log(worktree))
 
+class HerdrFinishRetryCases(HerdrBase):
+    """finish retries herdr did not confirm, reused reviewers' dialogs and stop logging."""
+
     def test_herdr_44(self):
         """a finish retry whose prompt herdr did not confirm is not sent again by the next handoff-finish (codex-herdr-r03, r01/F-03)"""
         worktree = self.finish_ready("herdr-r3b", "h22")
@@ -625,6 +636,9 @@ class HerdrCases(unittest.TestCase):
         self.assertEqual(self.prompt_count("^w2:p3"), prompts, result.stdout)
         self.assertTrue(grep(result.stdout, "already sent.*03-finish.yaml"), result.stdout)
 
+class HerdrFinishOnceCases(HerdrBase):
+    """a finish retry is sent once per blocked record, also when runs overlap or a dialog waits."""
+
     def test_herdr_49(self):
         """a delivered finish retry is sent once per blocked record"""
         worktree = self.finish_ready("herdr-r4b", "h32")
@@ -634,21 +648,6 @@ class HerdrCases(unittest.TestCase):
         self.blocked_finish(worktree, "push rejected again")
         self.finish(worktree)
         self.assertEqual(self.retry_count(), 2, self.box.herdr_prompts())
-
-    def test_herdr_50(self):
-        """two overlapping handoff-finish runs submit the retry for one blocked record once (codex-herdr-r05, r01/F-03)"""
-        worktree = self.finish_ready("herdr-r5a", "h41")
-        marker = self.box.hs() / "prompt-delay"
-        marker.write_text("2\n", encoding="utf-8")
-        with ThreadPoolExecutor(max_workers=2) as jobs:
-            first = jobs.submit(self.finish, worktree)
-            time.sleep(0.5)
-            second = jobs.submit(self.finish, worktree)
-            first, second = first.result(), second.result()
-        marker.unlink()
-        self.assertEqual(self.retry_count(), 1, (first.stdout, second.stdout))
-        self.assertEqual((first.returncode, second.returncode), (0, 0), (first.stdout, second.stdout))
-        self.assertIn("already sent", second.stdout)
 
     def test_herdr_51(self):
         """a finish retry herdr did not send (a dialog) can be retried once the dialog is answered"""
@@ -660,6 +659,9 @@ class HerdrCases(unittest.TestCase):
         self.assertNotEqual(first.returncode, 0, first.stdout)
         self.assertEqual(second.returncode, 0, second.stdout)
         self.assertEqual(self.retry_count(), 1, self.box.herdr_prompts())
+
+class HerdrReplaceCases(HerdrBase):
+    """manual runs, repository workspaces, replacing herdr roles and names passed to herdr."""
 
     def test_herdr_52(self):
         """a manual run logs the stopping session as unknown and names who ran it separately (codex-herdr-r04, r03/F-01)"""

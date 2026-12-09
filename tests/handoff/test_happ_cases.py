@@ -15,7 +15,7 @@ IMPLEMENT = ("--role", "implement", "--status", "done", "--head", "HEAD")
 FINISH = ("--role", "finish", "--status", "done", "--head", "HEAD")
 
 
-class HappCases(unittest.TestCase):
+class HappBase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.box = Sandbox()
@@ -88,22 +88,6 @@ class HappCases(unittest.TestCase):
     def new_review_worktree(self, project):
         self.box.stage_set(project, "review", "worktree", "new")
 
-    def stale_loop(self, name, state, new=False):
-        project = self.box.tmp / name
-        self.box.happ_project(project)
-        self.box.fresh_state(state)
-        if new:
-            self.new_review_worktree(project)
-        self.start(project)
-        worktree = self.worktree(project)
-        self.advance(worktree, "impl")
-        (self.box.hc() / "blocked").touch()
-        self.box.route_in(worktree)
-        (self.box.hc() / "blocked").unlink()
-        (self.box.hc() / "finished-t2").touch()
-        self.fore(worktree)
-        return project, worktree
-
     def tab(self, space):
         self.box.run(("herdr-app", "do", "tab.new", "--space", space, "--name", "mine", "--argv", '["zsh"]'),
                      cwd=self.box.tmp, env={"PATH": self.box.fake_path})
@@ -128,12 +112,12 @@ class HappCases(unittest.TestCase):
     def removed(self):
         return read(self.box.hc() / "removed")
 
-    def previews(self, preview):
-        return sorted(re.sub(r"^    herdr-app ([a-z]*) ", r"\1.close ", row)
-                      for row in grep(preview, "^    herdr-app "))
-
     def terminal(self, terminal):
         return json.loads(read(self.box.hc() / f"term-{terminal}"))
+
+
+class HappStartCases(HappBase):
+    """Herdr app host checks, opening roles, delivery and unconfirmed or waiting prompts."""
 
     def test_happ_01(self):
         """a herdr-app loop checks the Herdr app and herdr-core, shows the core version, and not Xirp or herdr"""
@@ -404,6 +388,9 @@ class HappCases(unittest.TestCase):
         self.assertEqual(read(self.box.hc() / "sends"), "", self.log(self.dialog))
         self.assertTrue(self.box.routed(self.dialog, "01-implement.yaml"), self.log(self.dialog))
 
+class HappCleanupCases(HappBase):
+    """own-space reviewers, mixed hosts and cleanup of the loop's spaces, tabs and terminals."""
+
     def test_happ_27(self):
         """a reviewer with worktree new opens a space of its own"""
         project = self.new_project("happ-new", "a5")
@@ -486,66 +473,8 @@ class HappCases(unittest.TestCase):
                          result.stdout)
         self.assertTrue(grep(read(self.box.ha() / "spaces"), "^spU\t"), result.stdout)
 
-    def test_happ_33(self):
-        """cleanup after a reviewer was reopened closes the loop's space with the old tab and removes the old terminal (codex-herdr-app-r02/F-01)"""
-        project, worktree = self.stale_loop("happ-stale", "a12")
-        session = self.loop(worktree).value("reviewer.session")
-        result = self.clean(project, "--abandon", "--yes")
-        self.assertEqual(session, "t3", result.stdout)
-        self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(self.closed(), "space.close sp1 exists=yes", result.stdout)
-        self.assertEqual(sorted(self.removed().splitlines()), ["t1", "t2", "t3"], result.stdout)
-        self.assertFalse(worktree.exists(), result.stdout)
-
-    def test_happ_34(self):
-        """an old reviewer terminal the app no longer shows is still removed from herdr-core (codex-herdr-app-r02/F-01)"""
-        project, worktree = self.stale_loop("happ-stale2", "a13")
-        self.edit_tabs()
-        result = self.clean(project, "--abandon", "--yes")
-        self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertFalse((self.box.hc() / "term-t2").is_file(), result.stdout)
-        self.assertFalse(worktree.exists(), result.stdout)
-        self.assertIn("t2", self.removed().splitlines(), result.stdout)
-
-    def test_happ_35(self):
-        """with a user tab in the loop's space, the reopened reviewer's old tab is listed and closed too, and the user's tab stays (codex-herdr-app-r02/F-01)"""
-        project, _ = self.stale_loop("happ-stale3", "a14")
-        self.tab("sp1")
-        preview = self.clean(project, "--abandon")
-        result = self.clean(project, "--abandon", "--yes")
-        self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(sorted(self.closed().splitlines()),
-                         ["tab.close tb1 exists=yes", "tab.close tb2 exists=yes", "tab.close tb3 exists=yes"], result.stdout)
-        self.assertEqual(self.terminal("t4").get("state"), "live", result.stdout)
-        self.assertIn("herdr-app tab tb2", preview.stdout)
-        self.assertIn("t2", self.removed().splitlines(), result.stdout)
-
-    def test_happ_36(self):
-        """an old reviewer tab in another space with a user tab is previewed and closed alone (codex-herdr-app-r03/F-01)"""
-        project, worktree = self.stale_loop("happ-stale4", "a15", new=True)
-        session = self.loop(worktree).value("reviewer.session")
-        self.tab("sp2")
-        preview = self.clean(project, "--abandon")
-        result = self.clean(project, "--abandon", "--yes")
-        want = ["space.close sp1", "space.close sp3", "tab.close tb2"]
-        self.assertEqual(session, "t3", result.stdout)
-        self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(sorted(line.split(" exists=", 1)[0] for line in self.closed().splitlines()), want, result.stdout)
-        self.assertEqual(self.previews(preview.stdout), want, preview.stdout)
-        self.assertEqual(self.terminal("t4").get("state"), "live", result.stdout)
-        self.assertTrue(grep(read(self.box.ha() / "spaces"), "^sp2\t"), result.stdout)
-        self.assertIn("t2", self.removed().splitlines(), result.stdout)
-
-    def test_happ_37(self):
-        """an old reviewer space holding only loop resources is previewed and closed, leaving no space behind (codex-herdr-app-r03/F-01)"""
-        project, _ = self.stale_loop("happ-stale5", "a16", new=True)
-        preview = self.clean(project, "--abandon")
-        result = self.clean(project, "--abandon", "--yes")
-        want = ["space.close sp1", "space.close sp2", "space.close sp3"]
-        self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(sorted(line.split(" exists=", 1)[0] for line in self.closed().splitlines()), want, result.stdout)
-        self.assertEqual(self.previews(preview.stdout), want, preview.stdout)
-        self.assertEqual(read(self.box.ha() / "spaces"), "", result.stdout)
+class HappReuseCases(HappBase):
+    """cleanup with user tabs and foreign terminals, reused terminals and Antigravity on the Herdr app."""
 
     def test_happ_38(self):
         """a space holding a tab the user added keeps that tab: only the loop's tabs close (codex-herdr-app-r01/F-01)"""

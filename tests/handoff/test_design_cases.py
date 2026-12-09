@@ -18,7 +18,7 @@ AUTHOR = "tA"
 REVIEWER = "t1"
 
 
-class DesignCases(unittest.TestCase):
+class DesignBase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.box = Sandbox()
@@ -119,6 +119,10 @@ class DesignCases(unittest.TestCase):
     def assert_patterns(self, text, *patterns, fixed=False):
         for pattern in patterns:
             self.assertTrue(grep(text, pattern, fixed=fixed), f"{pattern!r} missing from:\n{text}")
+
+
+class DesignStartCases(DesignBase):
+    """Starting a design loop, its refusals, reviewer checks and the first review rounds."""
 
     def test_design_01(self):
         """design start records phase design, the adopted Claude author in its checkout, the design review template and no finish"""
@@ -492,6 +496,9 @@ class DesignCases(unittest.TestCase):
         self.assertEqual(len(self.sends(AUTHOR)), 2, actions)
         self.assert_patterns(actions, "user:round-limit$")
 
+class DesignRoundsCases(DesignBase):
+    """Round limits, cleanup, other commands on a design loop, doctor and repair messages."""
+
     def test_design_33(self):
         """with max_rounds raised to 4 in loop.yaml the same sequence returns round 3 to the author"""
         directory = self.loop_at("design-r3", "d11", 4)
@@ -776,8 +783,8 @@ class DesignWorkflowCases(unittest.TestCase):
     """design loops from project workflows (move-design-review-to-workflow D1, D4, D6, D8)"""
 
     project, nothing_written, review, author, sends, actions, route, assert_patterns = (
-        DesignCases.project, DesignCases.nothing_written, DesignCases.review, DesignCases.author, DesignCases.sends,
-        DesignCases.actions, DesignCases.route, DesignCases.assert_patterns)
+        DesignBase.project, DesignBase.nothing_written, DesignBase.review, DesignBase.author, DesignBase.sends,
+        DesignBase.actions, DesignBase.route, DesignBase.assert_patterns)
 
     @classmethod
     def setUpClass(cls):

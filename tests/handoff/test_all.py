@@ -13,9 +13,10 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-# Start the longest sections first, based on the section runs during migration.
-SLOW = ("test_pi_cases", "test_herdr_cases", "test_happ_cases", "test_notify_cases",
-        "test_design_cases", "test_finish_cases", "test_route_cases",
+# Start the modules holding the longest units first, from the runs after the long classes were split.
+SLOW = ("test_install_cases", "test_cleanup_cases", "test_route_cases", "test_pi_cases", "test_notify_cases",
+        "test_hookinstall_cases", "test_design_cases", "test_mixed_cases", "test_finish_cases",
+        "test_herdr_cases", "test_happ_cases", "test_hostorder_cases", "test_task_cases",
         "test_role", "test_finish", "test_route_cmd", "test_start")
 CHILD = ("import sys, unittest; sys.path.insert(0, sys.argv[1]); "
          "result = unittest.main(module=None, argv=['test_all.py', '-v', sys.argv[2]], exit=False).result; "
