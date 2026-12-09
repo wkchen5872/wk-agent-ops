@@ -106,11 +106,11 @@ A loop SHALL have one start worktree, chosen by `handoff-start`. A stage without
 - **THEN** the records are numbered 01 to 04 across both worktrees
 
 ### Requirement: The branch follows the work between worktrees
-When a round is handed to a stage whose worktree does not hold the loop's branch, the hook SHALL first confirm that the worktree holding the branch and the stage's worktree have no uncommitted non-ignored changes, then leave the first at its current commit without the branch and check the branch out in the second. The branch then points at the record's `head`. When a worktree is not clean or git refuses a step, the hook SHALL stop for the user and leave the branch where it was.
+When a round is handed to a stage whose worktree does not hold the loop's branch, the hook SHALL find the worktree that has the branch from git, confirm that it and the stage's worktree have no uncommitted non-ignored changes, then leave the first at its current commit without the branch and check the branch out in the second. The branch then points at the record's `head`. When a worktree is not clean or git refuses a step, the hook SHALL stop for the user and leave the branch where it was.
 
 #### Scenario: Branch moves to the receiving stage
 - **WHEN** `deployment` in the start worktree hands over commit X on `feature/app-deploy` and `log` has its own worktree
-- **THEN** the start worktree stays at X detached, the `log` worktree has `feature/app-deploy` checked out at X, `loop.yaml` records the `log` worktree as the one holding the branch, and only then is `log` opened or messaged
+- **THEN** the start worktree stays at X detached, the `log` worktree has `feature/app-deploy` checked out at X, and only then is `log` opened or messaged
 
 #### Scenario: Branch moves back
 - **WHEN** `log`, a gate that did not commit, records `status: failure` at X and `deployment` works in the start worktree
@@ -130,11 +130,11 @@ When a round is handed to a stage whose worktree does not hold the loop's branch
 
 #### Scenario: Receiving checkout fails after the source let go
 - **WHEN** the worktree holding the branch has been left detached at X and git then refuses to check the branch out in the receiving worktree
-- **THEN** the hook checks the branch out again in the worktree that held it before it notifies the user, so that worktree is on the branch at X, the receiving worktree is unchanged, `loop.yaml` still names the first worktree as the one holding the branch, and the record is not handed over
+- **THEN** the hook checks the branch out again in the worktree that held it before it notifies the user, so that worktree is on the branch at X, the receiving worktree is unchanged, and the record is not handed over
 
-#### Scenario: Holder is recorded after the move
-- **WHEN** the receiving worktree has checked the branch out
-- **THEN** only then does `loop.yaml` name it as the worktree holding the branch
+#### Scenario: Holder is read from git
+- **WHEN** a record is routed after the branch moved to the `log` worktree
+- **THEN** the hook takes the `log` worktree as the one that has the branch because git reports it, whatever any copy of `loop.yaml` says
 
 #### Scenario: Loop continues after the user clears the cause
 - **WHEN** the user has cleaned the worktree that blocked the move and the stage that wrote the record writes a new record

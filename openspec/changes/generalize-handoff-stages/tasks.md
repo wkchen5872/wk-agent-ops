@@ -2,7 +2,7 @@
 
 ## 1. `loop.yaml` 與資料模型（D10）
 
-- [ ] 1.1 `tests/handoff/handoffcases.py` 與 `loopfixture.py` 的共用工具改成以階段名稱產生 `loop.yaml`（`stage_<階段>`、`template_<階段>`、`session_<階段>`、`start`、持有分支的 worktree），測試檔跟著改用新工具
+- [ ] 1.1 `tests/handoff/handoffcases.py` 與 `loopfixture.py` 的共用工具改成以階段名稱產生 `loop.yaml`（`stage_<階段>`、`template_<階段>`、`session_<階段>`、`start`），測試檔跟著改用新工具
 - [ ] 1.2 `model.py` 移除 `Role` enum 與它到區段名稱的對應，`Loop` 以階段名稱為鍵；移除為 workflow 出現前的迴圈合成三個階段的分支
 - [ ] 1.3 `commands/start.py` 寫出新的區段；`launch.py`、`harness.py`、`pi.py`、`hosts/herdr.py`、`hosts/herdr_app.py`、`commands/cleanup.py` 改為迭代迴圈的階段，herdr 的 agent 名稱與 `<階段>-unconfirmed.txt` 直接使用階段名稱
 - [ ] 1.4 沒有 `start` 的 `loop.yaml`：路由以「需要你處理」停下，指出 `handoff-cleanup <change> --abandon`
@@ -33,14 +33,14 @@
 - [ ] 5.1 `commands/route.py` 的三個交付函式合併為 `hand_over(stage)`；送不出去一律是 `retry`；`routing.log` 的動作名稱為 `<階段>:opened`、`<階段>:messaged`
 - [ ] 5.2 上一輪報告改為「設了 `failure` 的階段寫的交件單中，最新一張有報告的」
 - [ ] 5.3 `worktree: new` 的階段在 `<起始 worktree>-<階段>` 工作，第一次交給它時建立；`worktree.placement()` 不再依角色分支
-- [ ] 5.4 分支跟著工作走：交接前確認兩邊乾淨，來源留在原 commit，目標取出分支，成功後 `loop.yaml` 才記錄分支所在；做不到時停下通知，分支留在原處，不重試
-- [ ] 5.5 目標取出分支被 git 拒絕（來源已離開分支之後）：來源取回分支。測試核對兩邊的 `HEAD`、來源確實持有分支、`loop.yaml` 未改、交件單未派送
+- [ ] 5.4 分支跟著工作走：交接前確認兩邊乾淨，來源留在原 commit，目標取出分支；分支所在一律向 git 查詢，不寫進 `loop.yaml`；做不到時停下通知，分支留在原處，不重試
+- [ ] 5.5 目標取出分支被 git 拒絕（來源已離開分支之後）：來源取回分支。測試核對兩邊的 `HEAD`、來源確實持有分支、交件單未派送
 - [ ] 5.6 以假 host 的迴圈測試跑完 `auto-deployment`：兩個階段各有 worktree、一次退回、到達 `end`
 
 ## 6. 指令（D7、D11）
 
 - [ ] 6.1 `handoff-start`：`--set <階段>=<override>`（可重複）與 `--session <階段>=<session>`；`--impl`、`--review`、`--reviewer-session` 拒絕並指出新寫法；`--set review=agy:<model>:<effort>` 套用 Antigravity 的 override；`--role` 搭配 `--set` 或 `--session` 時拒絕
-- [ ] 6.2 `handoff-finish` 改成在分支所在的 worktree 開啟 `closer` 角色的捷徑，測試核對三種情況下實際的目錄、分支與第一則訊息的順序（分支在起始 worktree、分支在最後階段自己的 worktree、迴圈以 `--worktree here` 在非預設路徑啟動）；`commands/finish.py` 移除收尾檢查、分支接管、重試、封存檢查與 delivery 設定的檢查；任務迴圈維持拒絕
+- [ ] 6.2 `handoff-finish` 改成在分支所在的 worktree 開啟 `closer` 角色的捷徑，測試核對三種情況下實際的目錄、分支與第一則訊息的順序（分支在起始 worktree、分支在最後階段自己的 worktree、迴圈以 `--worktree here` 在非預設路徑啟動），以及沒有 worktree 取出分支時拒絕；`commands/finish.py` 移除收尾檢查、分支接管、重試、封存檢查與 delivery 設定的檢查；任務迴圈維持拒絕
 - [ ] 6.3 `handoff-set` 接受任何階段；`--max-round` 適用任何階段；`--worktree new` 適用任何非起始階段；換人後以 `hand_over()` 交付等待中的交件單，不再解析 `routing.log`
 - [ ] 6.4 `handoff-cleanup` 的完成條件改為「最新的交件單是 `done` 且它的階段的 `next` 是 `end`」
 - [ ] 6.5 `handoff-doctor` 檢查預設 workflow 每個階段的角色，以及進行中迴圈記錄的每個階段

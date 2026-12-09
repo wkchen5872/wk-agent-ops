@@ -140,7 +140,8 @@ auto-deployment:
 - 迴圈有一個起始 worktree，由 `handoff-start` 決定（現有的 `--worktree` 選項不變）。沒設 `worktree` 或設 `shared` 的階段都在這裡工作。
 - 設 `worktree: new` 的階段在 `<起始 worktree>-<階段名稱>` 工作，第一次交給它時建立。
 - **分支跟著工作走**：交給某個階段時，若分支目前不在它的 worktree，系統先確認來源與目標 worktree 都乾淨，把來源留在它目前的 commit（不再持有分支），再讓目標取出分支。分支此時指向交件單的 `head`。
-- 搬移的順序：確認兩邊乾淨 → 來源離開分支 → 目標取出分支 → 在 `loop.yaml` 記下新的持有位置。目標取出分支失敗時，先讓來源取回分支再停下，所以停下時分支仍在原處，`loop.yaml` 也還沒改。
+- 分支在哪個 worktree 不記在 `loop.yaml`，需要時向 git 查詢（`git worktree list`）。這樣沒有第二份狀態要和 git 保持一致，也就沒有「git 搬完了、紀錄只寫了一半」的情況。
+- 搬移的順序：向 git 查出分支所在 → 確認兩邊乾淨 → 來源離開分支 → 目標取出分支。目標取出分支失敗時，先讓來源取回分支再停下，所以停下時分支仍在原處。
 - 任一步做不到（worktree 不乾淨、git 拒絕、無法建立 worktree）→ 停下通知使用者，分支留在原處。不嘗試其他做法，也不自動重試。使用者排除原因後，請寫那張交件單的階段再寫一張新的交件單，迴圈由此繼續。
 
 這條規則取代現在的兩種特例：審查的「不持有分支的複本」與收尾的「接管分支並讓實作者離開分支」。`worktree.placement()` 不再依角色分支。
@@ -151,7 +152,7 @@ Pi 的限制「一個 worktree 最多一個 Pi 角色」不變，改以階段表
 
 ### D7 `handoff-finish` 與收尾專用機制
 
-`handoff-finish <change>` 改為捷徑：在 `loop.yaml` 記錄的「分支目前所在的 worktree」裡，執行等同 `handoff-start --role closer --prompt <change>` 的動作。不帶分支參數，所以不建立 worktree、不搬移分支；分支留在最後一個階段自己的 worktree，或迴圈以 `--worktree here` 在非預設路徑啟動時，closer 都開在分支實際所在的地方。第一則訊息依單獨開啟角色的既有規則：角色的 `instructions` 在前，change 名稱在後。角色名稱 `closer` 寫在這個捷徑裡；`roles.yaml` 沒有這個角色時拒絕並說明。找不到迴圈時拒絕。它不檢查交件單與工作區的狀態，開的角色不屬於迴圈。
+`handoff-finish <change>` 改為捷徑：在 git 回報「分支目前取出於」的那個 worktree 裡，執行等同 `handoff-start --role closer --prompt <change>` 的動作。不帶分支參數，所以不建立 worktree、不搬移分支；分支留在最後一個階段自己的 worktree，或迴圈以 `--worktree here` 在非預設路徑啟動時，closer 都開在分支實際所在的地方。第一則訊息依單獨開啟角色的既有規則：角色的 `instructions` 在前，change 名稱在後。角色名稱 `closer` 寫在這個捷徑裡；`roles.yaml` 沒有這個角色時拒絕並說明。找不到迴圈、或沒有任何 worktree 取出這個分支時拒絕。它不檢查交件單與工作區的狀態，開的角色不屬於迴圈。
 
 `commands/finish.py` 只剩這個捷徑。移除：`finish_check()`、`open_finish()`、`finish_worktree()` 的分支接管、`retry()` 與 claim 目錄、`finish.retried_for`、封存檢查、`legacy_delivery_check()`。
 
@@ -194,7 +195,7 @@ Pi 的限制「一個 worktree 最多一個 Pi 角色」不變，改以階段表
 | 角色範本 | `implement_template` 等 | `template_<階段>` |
 | Session 狀態 | `implementer`、`reviewer`、`finish` | `session_<階段>` |
 
-另記錄 `start` 與分支目前所在的 worktree。設計迴圈的 `phase: design` 保留，清理與歸檔的命名仍用它。交件單 `verdict` 欄位的舊讀法保留不動。
+另記錄 `start`。分支所在的 worktree 不記錄（D6）。設計迴圈的 `phase: design` 保留，清理與歸檔的命名仍用它。交件單 `verdict` 欄位的舊讀法保留不動。
 
 讀 `loop.yaml` 區段的其他程式要一起改，包括 Pi 的信任設定（`pi.py`）；它的規格條文不變。
 

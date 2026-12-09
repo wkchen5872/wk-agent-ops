@@ -24,7 +24,7 @@ The `round` of a record SHALL be the number of records its stage has written in 
 - **THEN** that record has `round: 1`
 
 ### Requirement: loop.yaml names its sections after the stages
-`loop.yaml` in the change directory SHALL record the change ID, the workflow's name, its `start` stage, and the worktree that currently holds the loop's branch. For each stage of the workflow it SHALL hold `stage_<stage>` (the stage's `next`, `failure`, `max_round`, and `blocked`), `template_<stage>` (the role template and the stage's prompt and worktree setting), and `session_<stage>` (host, session, and worktree once known). It SHALL hold no section named after a fixed role.
+`loop.yaml` in the change directory SHALL record the change ID, the workflow's name, and its `start` stage. For each stage of the workflow it SHALL hold `stage_<stage>` (the stage's `next`, `failure`, `max_round`, and `blocked`), `template_<stage>` (the role template and the stage's prompt and worktree setting), and `session_<stage>` (host, session, and worktree once known). It SHALL hold no section named after a fixed role, and SHALL NOT record which worktree has the branch: git is asked.
 
 #### Scenario: Custom workflow
 - **WHEN** `handoff-start` starts an `auto-deployment` loop (`start: deployment`, then `log`)
@@ -42,9 +42,9 @@ The `round` of a record SHALL be the number of records its stage has written in 
 - **WHEN** the `log` stage sets `worktree: new`
 - **THEN** `template_log` has `worktree: new`, and `session_log.worktree` is filled when that worktree is created
 
-#### Scenario: Branch holder is updated
+#### Scenario: Branch holder is not recorded
 - **WHEN** the branch is moved from the start worktree to the worktree of `log`
-- **THEN** every copy of `loop.yaml` names the `log` worktree as the one holding the branch
+- **THEN** no copy of `loop.yaml` changes because of the move, and the worktree that has the branch is the one git reports
 
 #### Scenario: Example workflow
 - **WHEN** `handoff-start` starts a `coding-review-flow` loop

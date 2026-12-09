@@ -20,7 +20,7 @@ By default `handoff-start` SHALL prepare a new worktree checked out on `feature/
 - **THEN** no worktree is created and the loop's start worktree is that checkout
 
 ### Requirement: Start opens only the start stage and records the loop
-`handoff-start` SHALL open only the session of the workflow's start stage, with that stage's prompt followed by its role's instructions, and write `loop.yaml` with the workflow, its `start`, every stage's settings and role template, the start stage's host and session, the start worktree, and the worktree that holds the branch, in the sections `agent-handoff-records` defines. A design loop starts as `agent-handoff-design-loop` specifies and opens no session for its start stage.
+`handoff-start` SHALL open only the session of the workflow's start stage, with that stage's prompt followed by its role's instructions, and write `loop.yaml` with the workflow, its `start`, every stage's settings and role template, the start stage's host and session, and the start worktree, in the sections `agent-handoff-records` defines. A design loop starts as `agent-handoff-design-loop` specifies and opens no session for its start stage.
 
 #### Scenario: Loop is recorded after start
 - **WHEN** `handoff-start add-export --workflow auto-deployment` succeeds
@@ -85,14 +85,14 @@ By default `handoff-start` SHALL prepare a new worktree checked out on `feature/
 - **THEN** it exits non-zero naming `--session <stage>=<session>`, and creates nothing
 
 ### Requirement: handoff-finish opens the closer role as a shortcut
-`handoff-finish <change-id>` SHALL open the `closer` role in the worktree `loop.yaml` records as holding the loop's branch, as `handoff-start --role closer --prompt <change-id>` run there opens a role; it creates no worktree and moves no branch. It SHALL NOT check the loop's records or worktrees, and the role it opens is not part of the loop. When `roles.yaml` has no `closer` section it SHALL exit non-zero saying so and open nothing.
+`handoff-finish <change-id>` SHALL open the `closer` role in the worktree where git reports the loop's branch checked out, as `handoff-start --role closer --prompt <change-id>` run there opens a role; it creates no worktree and moves no branch, and refuses when no worktree has the branch. It SHALL NOT check the loop's records or worktrees, and the role it opens is not part of the loop. When `roles.yaml` has no `closer` section it SHALL exit non-zero saying so and open nothing.
 
 #### Scenario: Finish after the loop completed
 - **WHEN** the newest record of a `coding-review-flow` loop for `add-export` is `review`/`done` and `handoff-finish add-export` runs
 - **THEN** one agent opens from the `closer` template in the loop's start worktree, which is on `feature/add-export`, its first message is the `closer` instructions followed by `add-export`, and `loop.yaml` is unchanged
 
 #### Scenario: Branch is in the last stage's worktree
-- **WHEN** the last stage of the loop set `worktree: new`, so `loop.yaml` records `<start worktree>-<stage>` as holding the branch, and `handoff-finish add-export` runs
+- **WHEN** the last stage of the loop set `worktree: new`, so git reports `feature/add-export` checked out in `<start worktree>-<stage>`, and `handoff-finish add-export` runs
 - **THEN** the `closer` role opens in that worktree, on `feature/add-export`, and the start worktree stays detached
 
 #### Scenario: Loop started in a checkout of the user's choice
@@ -106,6 +106,10 @@ By default `handoff-start` SHALL prepare a new worktree checked out on `feature/
 #### Scenario: Closer stops
 - **WHEN** the agent opened by `handoff-finish` ends its turn
 - **THEN** no handoff record is required of it, nothing is routed, and no handoff notification is sent
+
+#### Scenario: No worktree has the branch
+- **WHEN** `feature/add-export` is checked out in no worktree and `handoff-finish add-export` runs
+- **THEN** it exits non-zero saying so and naming the branch, and opens nothing
 
 #### Scenario: No closer role
 - **WHEN** `roles.yaml` defines no `closer` section and `handoff-finish add-export` runs
@@ -549,11 +553,15 @@ For `handoff-set --replace` on the `herdr-app` host, the old session SHALL be cl
 - **THEN** the command exits non-zero saying the loop did not open that session; nothing is closed
 
 ### Requirement: A design loop's round limit can be changed
-On a design loop, `handoff-set <branch> <stage> --max-round <n>` SHALL behave as on any other loop, although every role change is refused there: it writes the stage's limit in `loop.yaml` and, when the loop was stopped at that limit and the new limit allows another round, routes the stopped record again so the author is asked to continue.
+On a design loop, `handoff-set <branch> <stage> --max-round <n>` SHALL behave as on any other loop, although every role change is refused there: it writes the stage's limit in `loop.yaml` and, when the loop was stopped at that limit and the new limit allows another round, routes the stopped record again, once, to the stage that was waiting to receive it.
 
 #### Scenario: Design loop stopped at its limit
 - **WHEN** the third review of an example `design-review-flow` loop with `implement` limit 3 recorded `failure`, the limit notice was sent, and `handoff-set add-export implement --max-round 5` runs
 - **THEN** `loop.yaml` holds limit 5 and the author receives the repair request for that review once
+
+#### Scenario: Reviewing stage of a design loop stopped at its limit
+- **WHEN** the `review` stage has limit 1, the author's second `done` record stopped at that limit, and `handoff-set add-export review --max-round 2` runs
+- **THEN** `loop.yaml` holds limit 2 for `review`, that record is handed to `review` once, and the author receives nothing
 
 ### Requirement: An override that changes the tool also changes the session name
 When an override from `handoff-start` or `handoff-set` sets a different tool, a session name that starts with the old tool's name SHALL start with the new tool's name. The role's prompt SHALL NOT be changed: a prompt and instructions are sent as written, so text that must work across tools names a skill in words rather than in one tool's call syntax.
@@ -590,7 +598,7 @@ When an override from `handoff-start` or `handoff-set` sets a different tool, a 
 
 ### Requirement: Separate finish worktree takes over the branch
 **Reason**: The finish-only branch takeover is replaced by the general rule that the branch follows the work to any stage with `worktree: new`.
-**Migration**: Set `worktree: new` on the stage in `workflows.yaml`; the move is specified by `agent-handoff-routing`. `handoff-finish` opens the `closer` role in the loop's start worktree.
+**Migration**: Set `worktree: new` on the stage in `workflows.yaml`; the move is specified by `agent-handoff-routing`. `handoff-finish` opens the `closer` role in the worktree that has the branch checked out, which is that stage's own worktree when it was the last to work.
 
 ### Requirement: Cleanup acts only on a finished, clean loop
 **Reason**: "Finished" was defined per loop kind with fixed stage names and verdicts, and one scenario depended on a finish session recorded in `loop.yaml`, which no longer exists.
