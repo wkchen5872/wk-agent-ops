@@ -329,7 +329,7 @@ def _change(d: str, change: str, loop: Loop, stage: str, override: str, new_work
     # session, so running the same command again finishes the job.
     clear: List[str] = []
     if old:
-        clear = ["session", "native_session", "herdr_tab", "pending_prompt", "pi_settings", "adopted"]
+        clear = ["session", "native_session", "herdr_tab", "happ_tab", "pending_prompt", "pi_settings", "adopted"]
     deleted = "the old %s session %s was deleted, but " % (stage, old) if old else ""
     dirs = worktree.loop_dirs(d)
     # Each copy is replaced whole (written to a temporary file, then renamed), so a failure leaves it as it was.

@@ -528,6 +528,8 @@ class HappReplaceCases(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual((self.tabs(), self.removed(), self.box.happ_do("space.close")), (["tb1"], ["t2"], ""))
         self.assertEqual((self.value("template_review.model"), self.value("session_review.session")), ("gpt-6.2-sol", ""))
+        # The closed tab is no longer the role's (#31).
+        self.assertEqual(self.value("session_review.happ_tab"), "")
 
     def test_implementer_replaced(self):
         """with a changes-required review waiting, the implementer's tab is closed and a new tab opens with the repair task"""
@@ -538,6 +540,8 @@ class HappReplaceCases(unittest.TestCase):
         opened = self.box.happ_do("tab.new").splitlines()[-1]
         self.assertEqual((self.box.happ_opt(opened, "space"), self.value("session_implement.session")), ("sp1", "t3"))
         self.assertIn("第 2 輪", self.box.happ_opt(opened, "task"))
+        # The new tab is the role's, and the closed one is not kept as a tab to close later (#31).
+        self.assertEqual((self.value("session_implement.happ_tab"), self.value("session_implement.happ_stale_tabs")), ("tb3", ""))
 
     def test_both_roles_of_one_space(self):
         """the reviewer replaced and not reopened, then the implementer replaced as the space's last tab: the new
