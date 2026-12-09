@@ -10,9 +10,8 @@
 
 ## 2. writer 與 runtime 內的文字
 
-- [ ] 2.1 `commands/write.py` 套用 design D3 的規則並更新 `USAGE`；同一個 task 內讓 `commands/design.py` 替作者寫第 1 輪交件單時帶 note，並把 `tests/handoff/handoffcases.py`、`loopfixture.py` 及各 case 檔寫交件單的呼叫改成新參數。測試要求：`test_write_cases.py` 涵蓋 `specs/agent-handoff-records` 中 writer 的每個情境，包含以 `..` 離開 worktree 的路徑與指向 worktree 外的符號連結都被拒絕且不寫檔、worktree 內的絕對路徑被接受並存成相對路徑（拒絕的情境斷言結束碼、未寫檔與訊息中的參數名稱）；`test_design_cases.py` 斷言 `01-implement.yaml` 有非空的 `note`；全部 handoff 測試通過。
-- [ ] 2.2 `prompts.py` 的內建任務與 `commands/route.py` 的後續訊息改成新參數（design D6）：範例帶 `--note`，審查相關文字說明結論對應的 `--status`，移除 `--verdict`。這是文字變更，不走 Red。測試要求：`test_prompts.py`、`test_route_cmd.py` 既有案例通過，不新增比對文字的斷言；實際效果由 6.2 的迴圈驗收確認。
-- [ ] 2.3 更新 `scripts/handoff/README.md` 中交件單寫入、歸檔與 `handoff-set` 的段落。非行為變更。測試要求：`tests/test_python_lint.sh` 通過，文件中的指令與 `handoff-write --help` 一致。
+- [ ] 2.1 `commands/write.py` 套用 design D3 的規則並更新 `USAGE`。同一個 task 內改掉 runtime 自己會產生或要求角色執行的 `handoff-write` 呼叫：`commands/design.py` 替作者寫第 1 輪交件單時帶 note；`prompts.py` 的內建任務與 `commands/route.py` 的後續訊息（含設計退回訊息的 done 與 blocked 兩條指令）改成新參數，範例帶 `--note`，審查相關文字說明結論對應的 `--status`，移除 `--verdict`（design D6）。並把 `tests/handoff/handoffcases.py`、`loopfixture.py` 及各 case 檔寫交件單的呼叫改成新參數。測試要求：`test_write_cases.py` 涵蓋 `specs/agent-handoff-records` 中 writer 的每個情境，包含以 `..` 離開 worktree 的路徑與指向 worktree 外的符號連結都被拒絕且不寫檔、worktree 內的絕對路徑被接受並存成相對路徑、舊呼叫 `--status blocked --verdict pass` 與 `--status done --verdict blocked` 的拒絕訊息都指向 `--status blocked`（拒絕的情境斷言結束碼、未寫檔與訊息中的參數名稱）。`test_design_cases.py` 斷言 `01-implement.yaml` 有非空的 `note`；`test_design_52`、`test_design_53` 改成從真實的設計退回訊息擷取完整指令並在含空格的 checkout 執行，不由 fixture 補參數：done 指令寫出帶 note 的第三張交件單，blocked 指令寫出第四張。全部 handoff 測試通過。
+- [ ] 2.2 更新 `scripts/handoff/README.md` 中交件單寫入、歸檔與 `handoff-set` 的段落。非行為變更。測試要求：`tests/test_python_lint.sh` 通過，文件中的指令與 `handoff-write --help` 一致。
 
 ## 3. Skill 範本
 
@@ -31,7 +30,7 @@
 ## 6. 整合驗收
 
 - [ ] 6.1 執行 `tests/run_all.sh`。測試要求：全部通過，輸出記入 Work Item 或 PR。
-- [ ] 6.2 實際迴圈驗收（無法自動化：要確認真的 Agent 照新文字寫出正確的交件單）。步驟：升級 runtime 與本 repo 的 Skill 後，在 drill worktree 以 `handoff-start <branch> --workflow coding-auto-flow` 跑一個小 change，並讓第一輪審查不通過。預期結果：`02-review.yaml` 為 `status: failure` 且有 `report` 與 `note`、沒有 `verdict`，實作者收到修正訊息；下一輪審查為 `status: done`，收尾自動開啟並寫出 `finish`/`done`；每張交件單都有 `note`；`routing.log` 的動作名稱與升級前相同；通知的種類與對象也相同：實作交件、審查退回、審查通過、收尾完成各一則給使用者，迴圈完成時 starter 收到一則報告。測試要求：把實際結果與各交件單內容記入 Work Item 或 PR。
+- [ ] 6.2 實際迴圈驗收（無法自動化：要確認真的 Agent 照新文字寫出正確的交件單）。步驟：升級 runtime 與本 repo 的 Skill 後，在 drill worktree 以 `handoff-start <branch> --workflow coding-auto-flow` 跑一個小 change，從 Agent Session 啟動，並讓第一輪審查不通過。預期結果：`02-review.yaml` 為 `status: failure` 且有 `report` 與 `note`、沒有 `verdict`，實作者收到修正訊息；下一輪審查為 `status: done`，收尾自動開啟並寫出 `finish`/`done`；每張交件單都有 `note`；`routing.log` 的動作名稱與升級前相同。通知以「從有 starter 的 Agent Session 啟動、三個進度通知開關都開啟、兩輪都成功交付」為前提，逐張交件單核對：兩張 `implement`/`done` 各產生一則實作交件通知，`review`/`failure` 一則審查退回，`review`/`done` 一則審查通過，`finish`/`done` 一則收尾完成，都送給使用者；迴圈完成時 starter 另收到一則報告。測試要求：把實際結果與各交件單內容記入 Work Item 或 PR。
 - [ ] 6.3 設計迴圈驗收。步驟：以 `--workflow design-review-flow` 對一個小 change 跑到審查通過。預期結果：使用者收到通過通知，作者 Session 收到一則報告，沒有任何角色被要求繼續。測試要求：結果記入 Work Item 或 PR。
 - [ ] 6.4 舊迴圈驗收。步驟：在 drill worktree 放一個最新交件單為舊格式 `review`/`done`/`changes-required` 的迴圈，執行 `handoff-route --foreground`。預期結果：實作者收到修正訊息。測試要求：結果記入 Work Item 或 PR。
 

@@ -57,7 +57,7 @@
 - `--status failure` 只接受 `--role review`，其他角色拒絕。
 - `--note` 必填，去掉空白後不能是空的。
 - `--report` 任何角色都可以給；`--status failure` 時必填。給了就必須是存在的檔案，而且解析後的實際位置在這個 worktree 內：以 `..` 離開 worktree 的路徑，或指向 worktree 外的符號連結，都拒絕。現有檢查只比對絕對路徑的字首與檔案是否存在，這次補上解析後的比對，因為可附報告的角色變多，報告又會被歸檔。交件單存的仍是相對於 worktree 根目錄的路徑。
-- 收到 `--verdict` 時拒絕。訊息先說明這一輪若是 blocked，不論原本的 verdict 是什麼都用 `--status blocked`；否則 `pass` 改 `--status done`、`changes-required` 改 `--status failure`。舊 writer 接受 `status: blocked` 搭配 `pass` 或 `changes-required`，只照 verdict 改寫會讓該停的迴圈繼續走。
+- 收到 `--verdict` 時拒絕。訊息、規格的遷移說明與 D2 的讀法用同一條規則：原本的 `--status` 或 `--verdict` 任一是 `blocked`，就用 `--status blocked`；否則 `pass` 改 `--status done`、`changes-required` 改 `--status failure`。舊 writer 接受 `status: blocked` 搭配 `pass` 或 `changes-required`，只照 verdict 改寫會讓該停的迴圈繼續走。
 
 交件單的欄位順序是 `change`、`round`、`role`、`status`、`head`、有給才寫的 `report`、`note`、`at`。
 
@@ -117,7 +117,7 @@
 實作順序讓每個 task 結束時測試都通過。會一起壞的改動放在同一個 task：
 
 - 移除 `Record.verdict` 與所有讀它的程式（`decide()`、`commands/route.py`、`finish.py`、`cleanup.py`、`role.py`）是一個 task。Red 用直接放進迴圈目錄的新格式交件單取得：現在的讀取端找不到 `verdict`，會把通過的審查判成無法判讀。舊格式的案例現在就會通過，只當相容性回歸，不算 Red。
-- writer 改規則、`commands/design.py` 自動寫的交件單補 note、測試輔助函式改新參數是一個 task，否則 note 必填後設計迴圈啟動會失敗。
+- writer 改規則、runtime 自己會產生或要求角色執行的 `handoff-write` 呼叫（`commands/design.py` 自動寫的第 1 輪交件單、`prompts.py` 的內建任務、`commands/route.py` 的後續訊息）、測試輔助函式改新參數是一個 task。既有測試會從設計退回訊息擷取指令並實際執行（`test_design_cases.py` 的 `test_design_52`、`test_design_53`），note 必填後訊息裡的指令若沒有 `--note` 就寫不出交件單。測試的擷取方式一併改成取出完整指令，仍從真實訊息執行，不由 fixture 補參數。
 
 文件、Skill 範本與安裝同步是非行為變更，不走 Red：以 `installed_sync`、文件範例實際執行與實際迴圈驗收來確認。
 

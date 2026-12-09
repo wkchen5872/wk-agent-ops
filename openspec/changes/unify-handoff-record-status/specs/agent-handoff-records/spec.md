@@ -34,7 +34,7 @@ The `handoff-write` command SHALL reject a record with a missing required field,
 
 #### Scenario: Verdict argument is rejected
 - **WHEN** `handoff-write` is called with `--role review --status done --verdict pass`
-- **THEN** it exits non-zero and writes nothing; the message says that `--verdict` was removed, that a round recorded as blocked keeps `--status blocked` whatever its verdict was, and that otherwise `pass` becomes `--status done` and `changes-required` becomes `--status failure`
+- **THEN** it exits non-zero and writes nothing; the message says that `--verdict` was removed, that a call whose status or verdict was `blocked` uses `--status blocked`, and that otherwise `pass` becomes `--status done` and `changes-required` becomes `--status failure`
 
 #### Scenario: Failure from a role with no failure route
 - **WHEN** `handoff-write` is called with `--role implement --status failure`
@@ -141,7 +141,7 @@ When the project installer runs while the installed handoff runtime's writer sti
 
 ### Requirement: The writer validates before writing
 **Reason**: Its rules named the verdict, which the writer no longer accepts.
-**Migration**: See "The writer checks a record before writing it". Replace `--verdict pass` with `--status done`, `--verdict changes-required` with `--status failure`, and `--verdict blocked` with `--status blocked`, and pass `--note` on every call.
+**Migration**: See "The writer checks a record before writing it". Rewrite an earlier call by one rule: when its `--status` or its `--verdict` was `blocked`, use `--status blocked`; otherwise `--verdict pass` becomes `--status done` and `--verdict changes-required` becomes `--status failure`. So `--status blocked --verdict pass` and `--status blocked --verdict changes-required` both become `--status blocked`, as does `--status done --verdict blocked`. Pass `--note` on every call.
 
 ### Requirement: The writer is a command of the handoff runtime
 **Reason**: It required the arguments, validation and messages of the writer the skill shipped before, which this change replaces.
