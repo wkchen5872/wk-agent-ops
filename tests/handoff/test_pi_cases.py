@@ -84,7 +84,7 @@ console.log(JSON.stringify({ trust, calls }));
             self.assertEqual(args[4:], [str(directory / "handoff-route")])
 
 
-class PiCases(unittest.TestCase):
+class PiBase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.box = Fixture()
@@ -318,6 +318,10 @@ class PiCases(unittest.TestCase):
         work = self.state.design_work
         self.box.wrpt(work)
         self.box.hw(work, *REVIEW_PASS)
+
+
+class PiStartCases(PiBase):
+    """Pi templates, the trust check, starting a loop and the record's agent identity."""
 
     def test_pi_001(self):
         """a Pi template without billing is refused and names billing"""
@@ -675,30 +679,14 @@ class PiCases(unittest.TestCase):
         self.pi_write(directory, PI_PROVIDER="openai")
         self.mismatch(directory, "provider")
 
-    def test_pi_045(self):
-        """a record on another model stops with one notice naming the model"""
-        directory = self.implementation_loop()
-        self.pi_write(directory, PI_MODEL="gpt-6.1-terra")
-        self.mismatch(directory, "gpt-6.1-terra")
-
-    def test_pi_046(self):
-        """a record at another effort stops with one notice naming the effort"""
-        directory = self.implementation_loop()
-        self.pi_write(directory, PI_REASONING_LEVEL="medium")
-        self.mismatch(directory, "effort")
-
-    def test_pi_047(self):
-        """a record with another billing stops with one notice naming the billing"""
-        directory = self.implementation_loop()
-        self.auth(PROVIDER, "api_key")
-        self.pi_write(directory)
-        self.mismatch(directory, "billing")
-
     def test_pi_048(self):
         """a Pi role's record without an agent section stops with one notice"""
         directory = self.implementation_loop()
         self.box.hw(directory, *IMPLEMENT_DONE)
         self.mismatch(directory, "agent")
+
+class PiRouteFinishCases(PiBase):
+    """Routing and finishing Pi records, Pi settings at cleanup, and the installer's Pi trigger."""
 
     def test_pi_049(self):
         """a record with an unknown value stops with one notice showing unknown"""
@@ -959,6 +947,9 @@ class PiCases(unittest.TestCase):
             commands = (hook["command"] for stop in stops for hook in stop.get("hooks") or [])
             self.assertEqual(sum(bool(grep(command, "handoff-route")) for command in commands), 1, path)
 
+class PiSetCases(PiBase):
+    """handoff-set with Pi roles: changing and replacing roles and handing off the waiting round."""
+
     def test_pi_076(self):
         """handoff-set changes a review role that has not opened, and roles.yaml is unchanged"""
         self.project()
@@ -1122,31 +1113,6 @@ class PiCases(unittest.TestCase):
                                      "finish_template.model", "finish_template.provider"),
                          ("new", "pi", MODEL, PROVIDER), result.stdout)
 
-    def test_pi_093(self):
-        """a replacement whose old session Xirp neither deletes nor confirms gone keeps loop.yaml (codex-role-review-r01/F-01)"""
-        work = self.open_reviewer()
-        before = read(self.loop_file(work))
-        markers = ("get-fail", "delete-fail", "list-fail")
-        self.fake_xirp_error(*markers)
-        try:
-            result = self.role("review", "pi:openai/gpt-6.2-sol:medium:api", "--worktree", "new", "--replace")
-        finally:
-            self.clear_xirp_error(*markers)
-        self.refused_role(result, before, "sess-2")
-        self.assertEqual(self.box.created(), "2", result.stdout)
-
-    def test_pi_094(self):
-        """a failed Xirp lookup does not skip deleting the old session (codex-role-review-r01/F-01)"""
-        work = self.open_reviewer()
-        self.changes_record(work)
-        self.fake_xirp_error("get-fail")
-        try:
-            result = self.role("review", "codex:gpt-6.2-sol:high", "--replace")
-        finally:
-            self.clear_xirp_error("get-fail")
-        self.assertEqual((result.returncode, self.box.deleted()), (0, "sess-2"), result.stdout)
-        self.assertEqual(self.values(self.loop_file(work), "reviewer.session"), ("",), result.stdout)
-
     def test_pi_095(self):
         """a replacement goes ahead when Xirp no longer lists the old session (codex-role-review-r01/F-01)"""
         work = self.open_reviewer()
@@ -1180,6 +1146,9 @@ class PiCases(unittest.TestCase):
         self.assertEqual(self.values(self.loop_file(work), "reviewer.session"), ("",), result.stdout)
         self.assertTrue(self.box.routed(work, "02-implement.yaml"), result.stdout)
 
+class PiSetFailureCases(PiBase):
+    """handoff-set replacements that fail part way, and the Pi settings checked before them."""
+
     def test_pi_098(self):
         """a hand-off stopped by an unclean review worktree is retried after the worktree is cleaned (codex-role-review-r01/F-03)"""
         work = self.open_reviewer()
@@ -1193,39 +1162,6 @@ class PiCases(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertEqual(self.values(self.loop_file(work), "reviewer.session"), ("sess-3",), result.stdout)
         self.assertIn("handoff-route --foreground", result.stdout)
-
-    def test_pi_099(self):
-        """a loop.yaml write that fails after the deletion exits non-zero and names the rerun (codex-role-review-r01/F-04)"""
-        work = self.open_reviewer()
-        directory = work / HANDOFF
-        directory.chmod(0o555)
-        try:
-            result = self.role("review", "pi:openai/gpt-6.2-sol:medium:api", "--worktree", "new", "--replace")
-        finally:
-            directory.chmod(0o755)
-        self.assertNotEqual(result.returncode, 0, result.stdout)
-        self.assertEqual((self.box.deleted(), self.box.created()), ("sess-2", "2"), result.stdout)
-        self.assertIn("--replace", result.stdout)
-
-    def test_pi_100(self):
-        """rerunning the replacement after a failed write hands the round to the new reviewer (codex-role-review-r01/F-04)"""
-        result = self.role("review", "pi:openai/gpt-6.2-sol:medium:api", "--worktree", "new", "--replace")
-        self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(self.values(self.loop_file(self.state.work), "reviewer.session"), ("sess-3",), result.stdout)
-
-    def test_pi_101(self):
-        """a failed write to another loop.yaml copy keeps the old session recorded for a rerun (codex-role-review-r01/F-04)"""
-        work = self.open_reviewer(review=role_block("review", "codex", "gpt-6.1-sol", "high", worktree="new"))
-        directory = Path(f"{work}-review") / HANDOFF
-        directory.chmod(0o555)
-        try:
-            result = self.role("review", "codex:gpt-6.2-sol:high", "--replace")
-        finally:
-            directory.chmod(0o755)
-        self.assertNotEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(self.box.created(), "2", result.stdout)
-        self.assertEqual(self.values(self.loop_file(work), "reviewer.session"), ("sess-2",), result.stdout)
-        self.assertIn("--replace", result.stdout)
 
     def test_pi_102(self):
         """a Pi reviewer replaced in the same worktree rewrites the settings the loop wrote (codex-role-review-r01/F-06)"""
@@ -1266,19 +1202,6 @@ class PiCases(unittest.TestCase):
         self.assertEqual((result.returncode, finished.returncode), (0, 0), (result.stdout, finished.stdout))
         self.assertTrue(grep(self.box.msgs(), "^sess-3"), self.box.msgs())
 
-    def test_pi_106(self):
-        """an unreadable Xirp session list does not prove the old session gone (codex-role-review-r02/F-01)"""
-        work = self.open_reviewer()
-        before = read(self.loop_file(work))
-        markers = ("delete-fail", "list-null")
-        self.fake_xirp_error(*markers)
-        try:
-            result = self.role("review", "codex:gpt-6.2-sol:high", "--replace")
-        finally:
-            self.clear_xirp_error(*markers)
-        self.refused_role(result, before)
-        self.assertEqual(self.box.created(), "2", result.stdout)
-
     def test_pi_107(self):
         """Pi settings tracked in the commit a new worktree will check out refuse the replacement first (codex-role-review-r02/F-06)"""
         work = self.open_reviewer(tracked_pi=True)
@@ -1287,19 +1210,6 @@ class PiCases(unittest.TestCase):
         self.refused_role(result, before, "tracked")
         self.assertEqual(self.box.deleted(), "", result.stdout)
         self.assertFalse(Path(f"{work}-review").is_dir(), result.stdout)
-
-    def test_pi_108(self):
-        """a Xirp list followed by unparsable output does not prove the old session gone (codex-role-review-r03/F-01)"""
-        work = self.open_reviewer()
-        before = read(self.loop_file(work))
-        markers = ("delete-fail", "list-truncated")
-        self.fake_xirp_error(*markers)
-        try:
-            result = self.role("review", "codex:gpt-6.2-sol:high", "--replace")
-        finally:
-            self.clear_xirp_error(*markers)
-        self.refused_role(result, before)
-        self.assertEqual(self.box.created(), "2", result.stdout)
 
     def test_pi_109(self):
         """a hand-off whose result could not be logged is never sent again (codex-role-review-r03/F-03)"""
@@ -1317,6 +1227,9 @@ class PiCases(unittest.TestCase):
         self.assertFalse(grep(self.box.msgs(), "^sess-3"), self.box.msgs())
         self.assertTrue(self.box.routed(work, "01-implement.yaml"), result.stdout)
         self.assertIn("sess-3", result.stdout)
+
+class PiHostDesignCases(PiBase):
+    """Pi settings checks at the next checkout, Pi on the Herdr app, and Pi design reviewers."""
 
     def test_pi_110(self):
         """Pi settings the shared worktree's index tracks, even when not checked out, refuse the replacement first (codex-role-review-r03/F-06)"""

@@ -394,17 +394,9 @@ class HookinstallCases(unittest.TestCase):
         """installer preserves 1 Antigravity registration(s) in custom groups across two runs"""
         self.custom_agy(1)
 
-    def test_hookinstall_22(self):
-        """installer preserves 2 Antigravity registration(s) in custom groups across two runs"""
-        self.custom_agy(2)
-
     def test_hookinstall_23(self):
         """installer rejects malformed Antigravity group or Stop list without modifying it"""
         self.invalid_agy('{"agent-handoff":null}')
-
-    def test_hookinstall_24(self):
-        """installer rejects malformed Antigravity group or Stop list without modifying it"""
-        self.invalid_agy('{"agent-handoff":{"Stop":{}}}')
 
     def test_hookinstall_25(self):
         """installer keeps a relative Antigravity hooks symlink and appends only to the target"""

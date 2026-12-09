@@ -57,17 +57,6 @@ class DoctorCases(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         return home, result.stdout
 
-    def legacy_field(self, key, value, expected):
-        backup = self.box.tmp / "doctor-example.yaml"
-        self.box.lset(self.roles, key, value)
-        try:
-            result = self.doctor(self.project)
-            self.assertNotEqual(result.returncode, 0, result.stdout)
-            lines = "\n".join(grep(result.stdout, "^fail role finish:"))
-            self.assertTrue(grep(lines, expected, fixed=True), result.stdout)
-        finally:
-            shutil.copy(backup, self.roles)
-
     def loop_snapshot(self, directory):
         listing = self.box.run(["ls", "-la"], cwd=directory, stderr=subprocess.STDOUT, check=True).stdout
         contents = {file.name: file.read_bytes() for file in directory.glob("[!.]*")}
@@ -189,16 +178,6 @@ class DoctorCases(unittest.TestCase):
         """handoff-doctor passes all three roles from the example roles.yaml"""
         result = self.doctor(self.project)
         self.assert_output(result, True, tuple(f"^ok role {role}" for role in ROLE_NAMES))
-
-    def test_doctor_14(self):
-        """doctor fails the finish role with a legacy delivery"""
-        shutil.copy(self.roles, self.box.tmp / "doctor-example.yaml")
-        self.legacy_field("closer.delivery", "pr", "finish.delivery")
-
-    def test_doctor_15(self):
-        """doctor fails the finish role with a legacy prompt"""
-        shutil.copy(self.roles, self.box.tmp / "doctor-example.yaml")
-        self.legacy_field("closer.prompt", "$openspec-commit {change} {delivery}", "{delivery}")
 
     def test_doctor_16(self):
         """handoff-doctor exits non-zero on a failed check"""

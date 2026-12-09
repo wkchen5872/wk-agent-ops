@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import os
 import subprocess
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from . import AgentError, proc
 
@@ -14,13 +14,28 @@ def _out(d: Optional[str], *args: str) -> Optional[str]:
     return r.stdout.rstrip("\n") if r.returncode == 0 else None
 
 
+_answers: Dict[Tuple[str, ...], str] = {}
+
+
+def _fixed(d: Optional[str], *args: str) -> Optional[str]:
+    """_out for an answer that cannot change during one command once git gives it, asked once per directory.
+    A failure is not kept: the directory may become a worktree later in the same command."""
+    key = (d or os.getcwd(),) + args
+    if key not in _answers:
+        answer = _out(d, *args)
+        if answer is None:
+            return None
+        _answers[key] = answer
+    return _answers[key]
+
+
 def toplevel(d: Optional[str] = None) -> Optional[str]:
-    return _out(d, "rev-parse", "--show-toplevel")
+    return _fixed(d, "rev-parse", "--show-toplevel")
 
 
 def main_worktree(d: Optional[str] = None) -> Optional[str]:
     """The repository's main worktree, seen from any of its worktrees."""
-    common = _out(d, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    common = _fixed(d, "rev-parse", "--path-format=absolute", "--git-common-dir")
     if common is None:
         return None
     return os.path.dirname(common) if os.path.basename(common) == ".git" else toplevel(d)

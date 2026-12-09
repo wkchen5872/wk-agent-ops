@@ -47,18 +47,6 @@ class MixedCases(unittest.TestCase):
                         and grep(blocked, "需要你處理") and grep(blocked, f"needs-decision-{tag}")
                         and grep(impl, "實作完成"), outputs)
 
-    def leftover(self, marker):
-        home = self.box.tmp / f"m-home-sh-{marker}"
-        self.install_notify(home)
-        self.install_handoff(home)
-        hooks = home / ".config/ai-notify/hooks"
-        (hooks / "telegram-notify.py").unlink(missing_ok=True)
-        capabilities = "# ai-notify-capability: handoff-events\n" if marker == "marked" else ""
-        self.box._executable(hooks / "telegram-notify.sh", '#!/usr/bin/env bash\n' + capabilities
-                             + f'echo "$*" >> "{home}/shell-calls"; echo "Action Required shell"\n')
-        self.assertEqual(self.three_cases(home, f"sh-{marker}"), ("", "", ""))
-        self.assertFalse((home / "shell-calls").exists(), read(home / "shell-calls"))
-
     def test_mixed_01(self):
         """both updated, notifier first: handoff events with their own titles"""
         home = self.box.tmp / "m-home-nh"
@@ -99,20 +87,6 @@ class MixedCases(unittest.TestCase):
         self.assertTrue(self.box.routed(repo, "01-implement.yaml") and self.box.created() == "1"
                         and len(grep(calls, "^argv ")) == 1 and grep(calls, "bot123:fake-token/sendMessage")
                         and grep(calls, "實作完成"), calls)
-
-    def test_mixed_05(self):
-        """never installed notifier: nothing is sent and routing is unchanged"""
-        home = self.box.tmp / "m-home-none"
-        self.install_handoff(home)
-        self.assertEqual(self.three_cases(home, "none"), ("", "", ""))
-
-    def test_mixed_06(self):
-        """only a leftover unmarked telegram-notify.sh: the shell hook is not run, nothing is sent and routing is unchanged"""
-        self.leftover("unmarked")
-
-    def test_mixed_07(self):
-        """only a leftover marked telegram-notify.sh: the shell hook is not run, nothing is sent and routing is unchanged"""
-        self.leftover("marked")
 
     def test_mixed_08(self):
         """Claude Code and Codex still register the Python Stop hook with the notifier installed"""

@@ -169,16 +169,29 @@ class Sandbox:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(payload, encoding="utf-8")
 
+    def _template(self, name):
+        """The seed repo ("seed") or the seed repo with the add-export change ("change"), built once per Sandbox."""
+        template = self.tmp / "templates" / name
+        if not template.is_dir():
+            if name == "change":
+                self._copy("seed", template)
+                self.add_change(template)
+            else:
+                self.run(["git", "init", "-q", "-b", "main", template], stderr=subprocess.STDOUT, check=True)
+                with (template / ".git" / "config").open("a", encoding="utf-8") as stream:
+                    stream.write("[user]\n\temail = test@example.com\n\tname = Handoff Test\n"
+                                 "[commit]\n\tgpgsign = false\n")
+                (template / ".gitignore").write_text("/.agent-handoff/\n", encoding="utf-8")
+                (template / "README.md").write_text("seed\n", encoding="utf-8")
+                self.git(template, "add", ".gitignore", "README.md")
+                self.git(template, "commit", "-qm", "seed")
+        return template
+
+    def _copy(self, name, directory):
+        shutil.copytree(self._template(name), directory, symlinks=True, dirs_exist_ok=True)
+
     def new_repo(self, directory):
-        directory = Path(directory)
-        self.run(["git", "init", "-q", "-b", "main", directory], stderr=subprocess.STDOUT, check=True)
-        self.git(directory, "config", "user.email", "test@example.com")
-        self.git(directory, "config", "user.name", "Handoff Test")
-        self.git(directory, "config", "commit.gpgsign", "false")
-        (directory / ".gitignore").write_text("/.agent-handoff/\n", encoding="utf-8")
-        (directory / "README.md").write_text("seed\n", encoding="utf-8")
-        self.git(directory, "add", ".gitignore", "README.md")
-        self.git(directory, "commit", "-qm", "seed")
+        self._copy("seed", directory)
 
     def add_change(self, directory):
         change = Path(directory) / "openspec" / "changes" / "add-export"
@@ -188,8 +201,7 @@ class Sandbox:
         self.git(directory, "commit", "-qm", "change")
 
     def new_loop(self, directory, mode="shared", trig="ask", max_rounds=3):
-        self.new_repo(directory)
-        self.add_change(directory)
+        self._copy("change", directory)
         self.git(directory, "switch", "-q", "-c", "feature/add-export")
         loop = Path(directory) / ".agent-handoff" / "add-export" / "loop.yaml"
         loop.parent.mkdir(parents=True)
@@ -201,8 +213,7 @@ class Sandbox:
 
     def new_project(self, directory, host="xirp"):
         """A project whose roles.yaml is the example, each role on host (None: no host anywhere)."""
-        self.new_repo(directory)
-        self.add_change(directory)
+        self._copy("change", directory)
         self.git(directory, "branch", "feature/add-export")
         handoff = Path(directory) / ".agent-handoff"
         handoff.mkdir()
