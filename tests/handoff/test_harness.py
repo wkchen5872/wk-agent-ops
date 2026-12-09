@@ -82,7 +82,6 @@ class HarnessLayerTest(unittest.TestCase):
                     self.assertEqual(args[:6], ["agy", "--model", "m", "--effort", "e", "--settings"])
                     self.assertEqual(json.loads(args[6]), {"trustedWorkspaces": [os.path.realpath(ROOT)]})
                     self.assertEqual(args[7:], ["-i"] if host == "herdr-app" else [])
-                    self.assertEqual(HARNESSES["agy"].skill("change-impl-review"), "/change-impl-review")
                     self.assertEqual(HARNESSES["agy"].tool, "Antigravity")
 
     @staticmethod
@@ -107,9 +106,6 @@ class HarnessLayerTest(unittest.TestCase):
             ("claude shows as Claude Code", HARNESSES["claude"].tool, "Claude Code"),
             ("codex shows as Codex", HARNESSES["codex"].tool, "Codex"),
             ("pi shows as Pi", HARNESSES["pi"].tool, "Pi"),
-            ("a Claude Code skill call is /skill", HARNESSES["claude"].skill("change-impl-review"), "/change-impl-review"),
-            ("a Codex skill call is $skill", HARNESSES["codex"].skill("change-impl-review"), "$change-impl-review"),
-            ("a Pi skill call is /skill:skill", HARNESSES["pi"].skill("change-impl-review"), "/skill:change-impl-review"),
             ("xirp gets claude's effort as effort", HARNESSES["claude"].xirp_effort_key, "effort"),
             ("xirp gets codex's effort as reasoning_effort", HARNESSES["codex"].xirp_effort_key, "reasoning_effort"),
             ("xirp gets pi's effort as thinking", HARNESSES["pi"].xirp_effort_key, "thinking"),
@@ -172,30 +168,26 @@ def between(lines, start, end):
 
 
 def staged(body):
-    """The reviewer section of the lines as a loop's review template: its built-in review prompt composed in, and
-    host xirp when it sets none (as handoff-start decides it in a Xirp session)."""
+    """The reviewer section of the lines as a loop's review template: a stage prompt and its instructions composed
+    in, and host xirp when it sets none (as handoff-start decides it in a Xirp session)."""
     kv = kvfile.KV("\n".join(body) + "\n")
     t = RoleTemplate.from_kv(kv, "reviewer")
-    prompt = prompts.compose("review", "", t.harness, t.instructions)
+    prompt = prompts.compose("review {change}", t.instructions)
     return kvfile.KV("\n".join(body).replace("reviewer:", "review:", 1) + '\n  prompt: "%s"\n  host: xirp\n' % prompt)
 
 
 class ExampleTemplateTest(unittest.TestCase):
     def test_antigravity_example_block(self):
-        """the commented Antigravity reviewer, with the built-in review prompt, passes the template check"""
+        """the commented Antigravity reviewer, with a review prompt, passes the template check"""
         block = between(example_lines(), r"^# --- Antigravity role example ---$", r"^# --- end of Antigravity role example ---$")
         body = [line[2:] for line in block if line.startswith(("# reviewer:", "#   "))]
         template = harness.parse_template(staged(body), "review")
         self.assertEqual((template.harness, template.host), ("agy", "herdr-app"))
-        self.assertTrue(template.prompt.startswith("/change-impl-review {change}"))
-        self.assertIn("{handoff_write}", template.prompt)
 
     def test_pi_review_example_uncommented(self):
         """the Pi reviewer example, uncommented with its two-space indent kept, passes the template check"""
         body = [l[2:] for l in between(example_lines(), r"^# reviewer:", r"^# --- end") if l.startswith("#   ")]
-        kv = staged(["reviewer:"] + body)
-        harness.parse_template(kv, "review")
-        self.assertTrue(kv.value("review.prompt").startswith("/skill:change-impl-review {change}"))
+        harness.parse_template(staged(["reviewer:"] + body), "review")
 
     def test_pi_example_block(self):
         """the commented Pi example in roles.example.yaml passes the template check"""

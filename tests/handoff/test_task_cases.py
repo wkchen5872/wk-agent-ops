@@ -32,6 +32,7 @@ class Base(unittest.TestCase):
             (path / ".agent-handoff").mkdir()
             (path / ".agent-handoff/roles.yaml").write_text(role_hosts(read(SKILL / "roles.example.yaml"), "xirp"),
                                                             encoding="utf-8")
+            cls.box.seed_workflows(path)
         cls.box.use_project(path)
         cls.box.fresh_state(name)
         return path
@@ -96,7 +97,7 @@ class StartTask(Base):
     def test_loop_yaml(self):
         """phase task, base, the workflow and its implement and review stages; nothing of finish"""
         kv = self.loop(self.main)
-        expected = {"change": NAME, "phase": "task", "base": self.head, "workflow": "coding-review-flow",
+        expected = {"change": NAME, "phase": "task", "base": self.head, "workflow": "task-review-flow",
                     "stage_implement.next": "review", "stage_review.next": "end",
                     "implementer.worktree": str(self.main), "implementer.session": "sess-1"}
         self.assertEqual({k: kv.value(k) for k in expected}, expected)
@@ -112,8 +113,28 @@ class StartTask(Base):
         goal = self.created_start["goal"]
         self.assertIn(".agent-handoff/fix-readme/task.md", goal)
         self.assertIn(WRITE_ARG + " --change fix-readme --role implement", goal)
-        self.assertIn("/git-commit-writer", goal)
         self.assertNotIn("openspec", goal)
+
+    def test_no_task_default(self):
+        """a workflows file without task_default refuses a task loop without --workflow, naming both"""
+        path = self.project("task-no-default")
+        text = read(SKILL / "workflows.example.yaml")
+        (path / ".agent-handoff/workflows.yaml").write_text(text.replace("task_default: task-review-flow\n", ""),
+                                                           encoding="utf-8")
+        self.reject(self.task(path), path, "task_default", "--workflow")
+
+    def test_task_default_refused_by_doctor(self):
+        """a task_default naming a workflow that finishes is refused by handoff-start and handoff-doctor alike"""
+        path = self.project("task-default-auto")
+        text = read(SKILL / "workflows.example.yaml")
+        (path / ".agent-handoff/workflows.yaml").write_text(
+            text.replace("task_default: task-review-flow", "task_default: coding-auto-flow"), encoding="utf-8")
+        out = self.task(path)
+        self.reject(out, path, "task_default", "end")
+        doctor = self.box.doctor_in(path, stderr=subprocess.STDOUT)
+        self.assertNotEqual(doctor.returncode, 0, doctor.stdout)
+        line = [l for l in doctor.stdout.splitlines() if l.startswith("fail ")]
+        self.assertTrue(line and line[0].split(" ", 2)[2] in out.stdout, (doctor.stdout, out.stdout))
 
     def test_prompt_without_role_or_name(self):
         """--prompt alone names --role and --name"""
@@ -166,7 +187,7 @@ class StartTask(Base):
     def test_review_worktree_new_refused(self):
         """a workflow whose review sets worktree: new is refused"""
         path = self.project("task-refuse-new")
-        self.box.stage_set(path, "review", "worktree", "new")
+        self.box.stage_set(path, "review", "worktree", "new", tasks=True)
         self.reject(self.task(path), path, "worktree")
 
     def test_unclean_checkout(self):
@@ -484,6 +505,7 @@ class DialogResume(Base):
         self.box.new_repo(p)
         (p / ".agent-handoff").mkdir()
         self.box._host_roles(p, "herdr", [])
+        self.box.seed_workflows(p)
         self.box.use_project(p)
         self.box.fresh_state("task-dialog")
         (self.box.hs() / "not-ready").touch()

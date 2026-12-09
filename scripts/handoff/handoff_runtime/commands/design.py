@@ -1,6 +1,6 @@
 """handoff-start <change-id> --workflow <name>, when the workflow's implement role is starter: a design review loop
 between the session running the command (the author) and a design reviewer opened from the role of the workflow's
-review stage, design_review in the built-in design-review-flow (agent-handoff-design-loop)."""
+review stage, design_review in the example design-review-flow (agent-handoff-design-loop)."""
 from __future__ import annotations
 
 import os
@@ -114,6 +114,9 @@ def _write_loop(change: str, wt: str, roles: KV, a: Author, reviewer: str, revie
         kvfile.write_key(loop, "reviewer.herdr_session", herdr.session_choice(roles))
     _copy_template(roles, rsec, loop, "review_template")
     kvfile.write_key(loop, "review_template.host", host)
+    # The author's message after a failed review is the implement stage's prompt (design D7).
+    if wf.stages["implement"].prompt:
+        kvfile.write_key(loop, "implement_template.prompt", '"%s"' % wf.stages["implement"].prompt)
     return d
 
 

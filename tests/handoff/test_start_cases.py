@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 from handoffcases import SKILL, WRITE_ARG, Sandbox, grep, read, role_hosts
-from handoff_runtime import kvfile
+from handoff_runtime import kvfile, workflows
 
 ROLES = ".agent-handoff/roles.yaml"
 WORKFLOWS = ".agent-handoff/workflows.yaml"
@@ -59,6 +59,7 @@ class StartCases(unittest.TestCase):
         roles = path / ROLES
         roles.parent.mkdir()
         roles.write_text(role_hosts(read(SKILL / "roles.example.yaml"), "xirp"), encoding="utf-8")
+        self.box.seed_workflows(path)
 
     def legacy(self, field):
         path = self.project(f"legacy-{field}", f"s-legacy-{field}")
@@ -149,11 +150,12 @@ class StartCases(unittest.TestCase):
                          ("1", str(self.worktree), "claude - impl - add-export", "claude", "opus", "high"))
 
     def test_start_08(self):
-        """implementer prompt is the built-in implement prompt followed by the engineer's instructions"""
+        """the implementer's message holds the engineer's instructions before the record line"""
         goal = self.created()["goal"]
-        self.assertTrue(goal.startswith("/openspec-apply-change add-export。"), goal)
-        self.assertTrue(goal.endswith(" " + kvfile.load(str(SKILL / "roles.example.yaml")).value("engineer.instructions")), goal)
-        self.assertTrue(WRITE_ARG in goal)
+        instructions = kvfile.load(str(SKILL / "roles.example.yaml")).value("engineer.instructions").replace(
+            "{change}", "add-export")
+        self.assertIn(instructions, goal)
+        self.assertLess(goal.index(instructions), goal.index(WRITE_ARG), goal)
 
     def test_start_09(self):
         """implementer prompt names its launch tool and template model and points to the skill's trailer rules"""
@@ -254,21 +256,19 @@ class StartCases(unittest.TestCase):
         self.assertEqual(read(path / ROLES), before, out.stdout)
 
     def test_start_23(self):
-        """an override that changes the tool rewrites the skill call and session name"""
+        """an override that changes the tool changes the session name and keeps the prompt"""
         path = self.override_worktree
         data = self.created()
-        self.assertTrue(self.config(path, "review_template.prompt").startswith("/change-impl-review {change}"))
+        self.assertEqual(self.config(path, "review_template.prompt"), self.review_prompt())
         self.assertEqual(self.config(path, "review_template.name"), "claude - review - {change}")
         self.assertEqual(data.get("customName"), "codex - impl - add-export")
-        self.assertTrue(data["goal"].startswith("$openspec-apply-change add-export"))
 
-    def test_start_24(self):
-        """a Codex implement override opens with $git-commit-writer and the change's subject"""
-        goal = self.created()["goal"]
-        self.assertIsInstance(goal, str)
-        self.assertIn(" $git-commit-writer ", goal)
-        self.assertNotIn(" /git-commit-writer ", goal)
-        self.assertIn("subject=feat(add-export): <摘要>", goal)
+    @staticmethod
+    def review_prompt():
+        """The review prompt the example files record: the stage's prompt, then the reviewer's instructions."""
+        stage = workflows.parse(read(SKILL / "workflows.example.yaml"), "example").flows["coding-review-flow"]
+        return stage.stages["review"].prompt + " " + kvfile.load(str(SKILL / "roles.example.yaml")).value(
+            "reviewer.instructions")
 
     def test_start_25(self):
         """an override that keeps the tool keeps the prompt and session name"""
@@ -276,7 +276,7 @@ class StartCases(unittest.TestCase):
         self.start(path, "--review", "codex:gpt-6.1-terra:high")
         worktree = self.wt(path)
         self.assertEqual(self.config(worktree, "review_template.model"), "gpt-6.1-terra")
-        self.assertTrue(self.config(worktree, "review_template.prompt").startswith("$change-impl-review {change}"))
+        self.assertEqual(self.config(worktree, "review_template.prompt"), self.review_prompt())
         self.assertEqual(self.config(worktree, "review_template.name"), "codex - review - {change}")
 
     def test_start_26(self):
@@ -288,16 +288,15 @@ class StartCases(unittest.TestCase):
                          (0, "rev-9", "1"), out.stdout)
 
     def test_start_27(self):
-        """a reused reviewer's round 1 message names the loop round, the report directory and the handoff writer"""
+        """a reused reviewer's round 1 message is the review stage's message, with the writer's review record line"""
         self.route_record(self.reuse)
         message = "\n".join(grep(self.box.msgs(), "^rev-9\t"))
-        for part in ("第 1 輪", f"{self.reuse}/.agent-handoff/add-export/reviews/",
-                     WRITE_ARG, "交接迴圈"):
+        for part in (WRITE_ARG, "--change add-export --role review"):
             self.assertIn(part, message)
         self.assertNotIn("PR", message)
 
     def test_start_28(self):
-        """a Claude Code reviewer with the built-in review prompt opens with /change-impl-review, the report directory and --report"""
+        """a Claude Code reviewer opens with the report directory and --report"""
         path = self.project("claude-review", "s7c")
         roles = path / ROLES
         text = read(roles)
@@ -310,7 +309,6 @@ class StartCases(unittest.TestCase):
         self.route_record(self.wt(path))
         data = self.created(2)
         goal = data["goal"]
-        self.assertTrue(goal.startswith("/change-impl-review add-export"), goal)
         self.assertIn(".agent-handoff/add-export/reviews/", goal)
         self.assertIn("--report", goal)
         self.assertEqual(data["agent"].get("agentName"), "claude", goal)
@@ -323,7 +321,7 @@ class StartCases(unittest.TestCase):
         goal = self.created(2)["goal"]
         for part in (".agent-handoff/add-export/reviews/",
                      WRITE_ARG + " --change add-export --role review",
-                     "--report", f"commit {head}", "$change-impl-review add-export"):
+                     "--report", f"commit {head}"):
             self.assertIn(part, goal)
 
     def test_start_30(self):
@@ -446,7 +444,7 @@ class WorkflowStartCases(unittest.TestCase):
     def test_file_replaces_builtin(self):
         """with a project file, a built-in workflow it does not define is unknown"""
         path = self.project("wf-replace", "w4")
-        self.workflows(path, self.example.split("\ncoding-auto-flow:")[0])
+        self.workflows(path, self.example.split("\ncoding-auto-flow:")[0].replace("task_default: task-review-flow\n", ""))
         self.reject(self.start(path, "--workflow", "coding-auto-flow"), "0", "coding-auto-flow")
         self.assertFalse(self.wt(path).is_dir())
 
@@ -454,7 +452,8 @@ class WorkflowStartCases(unittest.TestCase):
         """a loop from a workflow without finish: no finish template, doctor checks only the recorded roles, the pass
         notice gives only the cleanup command, and handoff-finish and handoff-set finish refuse it"""
         path = self.project("wf-two", "w8")
-        self.workflows(path, self.example.split("\ncoding-auto-flow:")[0].split("  finish:\n")[0])
+        self.workflows(path, self.example.split("\ncoding-auto-flow:")[0].split("  finish:\n")[0]
+                       .replace("task_default: task-review-flow\n", ""))
         out = self.start(path)
         wt = self.wt(path)
         self.assertEqual(out.returncode, 0, out.stdout)

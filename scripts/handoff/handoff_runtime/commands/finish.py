@@ -18,7 +18,6 @@ from agent_runtime import git, proc
 from .. import HandoffError, change_from_arg, checks, cp, harness, is_id, kvfile, launch, model, os_error_text, worktree
 from ..hosts.delivery import Status, guard
 from ..model import Loop, Record, Role
-from ..prompts import handoff_write
 from ..worktree import loop_set
 
 HELP = """Open the finish session for a loop whose newest record is a current passing review.
@@ -205,7 +204,8 @@ def open_finish(d: str) -> int:
         if wt is None:
             return 1
     newest = worktree.newest_in_loop(d)
-    dv = launch.open_role(d, "finish_template", wt, head, kvfile.load(newest).value("round") if newest else "", "")
+    dv = launch.open_role(d, "finish_template", wt, head, kvfile.load(newest).value("round") if newest else "", "",
+                          newest or "")
     if dv.status is not Status.CONFIRMED:
         return 1
     loop_set(d, "finish.session", dv.session)
@@ -280,11 +280,8 @@ def retry(d: str) -> int:
               % (base, " to session " + sid if sid else ""))
         return 3
     if existing:
-        text = ("[%s] 重試收尾。上次停在：%s。使用者已處理並要求重試：請重新執行 openspec-commit %s。" % (change, r.value("note"), change)
-                + "未完成的 task 若都列在最新一份通過的審查報告的「尚待最後驗收」，照常封存並讓它們保持未勾選，在交件單的 note 註明，"
-                "不需詢問；有其他未完成的 task 時停下來回報。"
-                + "結束時以 %s --change %s --role finish 寫新的交件單（--status done 或 blocked，--note 用一句話說明結果），"
-                  "不要改舊的交件單。" % (handoff_write(), change))
+        # The finish stage's message, with the blocked record: the role reads where it stopped from its note.
+        text = launch.stage_text(d, "finish_template", git.head(wt), r.value("round"), "", rec)
         dv = launch.message(d, "finish", sid, text)
         if dv.sent:
             loop_set(d, "finish.retried_for", base)
@@ -323,7 +320,7 @@ def retry(d: str) -> int:
                 _rmdir(claim)
                 print(_last_line(out))
                 return 1
-        dv = launch.open_role(d, "finish_template", wt, git.head(wt), r.value("round"), "")
+        dv = launch.open_role(d, "finish_template", wt, git.head(wt), r.value("round"), "", rec)
         if dv.sent:
             loop_set(d, "finish.retried_for", base)
         else:

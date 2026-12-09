@@ -1,6 +1,6 @@
 """handoff-start: start an implement–review–finish loop for one OpenSpec change, or a task loop (--name).
 
-The workflow comes from <main worktree>/.agent-handoff/workflows.yaml (or the built-in ones), and the roles its stages
+The workflow comes from <main worktree>/.agent-handoff/workflows.yaml (refused when missing), and the roles its stages
 name from roles.yaml. Both are read into a scratch file with one section per stage, so overrides never touch them.
 The handoff-doctor checks run first for all three stages; any failure opens nothing.
 """
@@ -23,7 +23,7 @@ from ..hosts.delivery import Status
 from ..kvfile import KV
 from ..model import HOST_NAMES, Role, RoleTemplate, moved_settings_check, no_host_error, role_prompt_check, top_host_check
 from ..notify import notify
-from ..prompts import apply_override, render
+from ..prompts import apply_override, message, render
 from . import design
 
 HELP = """Start an implement–review–finish loop for one OpenSpec change, a task loop, or open one role alone.
@@ -40,8 +40,9 @@ Usage: handoff-start <branch> [--worktree new|here] [--impl <override>]
   --impl <override>           override the implement template for this loop
   --review <override>         override the review template for this loop
                               <override>: %s
-  --workflow <name>           the workflow of this loop (default: the default of workflows.yaml). A workflow whose
-                              implement role is starter (built in: design-review-flow) starts a design review loop:
+  --workflow <name>           the workflow of this loop (default: the default of workflows.yaml, or its
+                              task_default with --name). A workflow whose
+                              implement role is starter (example: design-review-flow) starts a design review loop:
                               the session running this command, in a clean checkout on feature/<change-id> with the
                               change committed, is the author; the reviewer opens from the review stage's role in
                               that checkout (--review overrides it; --impl and --worktree are refused)
@@ -63,9 +64,9 @@ Usage: handoff-start <branch> [--worktree new|here] [--impl <override>]
   --prompt <text>             with --role: the task for this one use; with --name: the task of the loop, saved in
                               .agent-handoff/<loop-name>/task.md
 Role templates: <main worktree>/.agent-handoff/roles.yaml (not tracked by Git).
-Workflows: <main worktree>/.agent-handoff/workflows.yaml (not tracked by Git), else the built-in coding-review-flow
-(default: a passing review ends the loop), coding-auto-flow (a passing review opens the finish session) and
-design-review-flow (a design review loop).
+Workflows: <main worktree>/.agent-handoff/workflows.yaml (not tracked by Git), created from the agent-handoff skill's
+workflows.example.yaml by the project installer; without it no loop starts. Each stage's prompt, then its role's
+instructions, then the handoff-write command for the stage's record make up every round's message.
 The handoff-doctor checks run first for all three roles; any failure opens nothing.
 """ % OVERRIDE_FORMAT
 FIRST_REPORT = "（無）"
@@ -325,7 +326,7 @@ def _start(change: str, mode: str, main: str, scratch: str, tfile: str, wf: work
         raise HandoffError(why + "; the implementer was not opened")
     head = git.head(wt)
     name = render(impl.name, change, head, "1", FIRST_REPORT)
-    prompt = render(impl.prompt, change, head, "1", FIRST_REPORT, impl.harness, impl.model)
+    prompt = message(impl.prompt, "implement", change, head, "1", FIRST_REPORT, "", impl.harness, impl.model)
     dv = launch.open_host(d, "implementer", wt, name, prompt, impl)
     sid = dv.session
     if dv.status is Status.UNCONFIRMED:
@@ -412,7 +413,7 @@ def main(args: List[str]) -> int:
             continue
         if a == "--finish":
             raise HandoffError("--finish was removed; choose the workflow instead: --workflow coding-auto-flow finishes "
-                               "after a passing review, --workflow coding-review-flow (the built-in default) does not")
+                               "after a passing review, --workflow coding-review-flow (the example's default) does not")
         if a == "--host":
             if v not in HOST_NAMES:
                 raise HandoffError("--host must be one of %s, got '%s'" % (", ".join(HOST_NAMES), v))
@@ -495,7 +496,7 @@ def main(args: List[str]) -> int:
         if waiting is not None:
             return _resume(change, waiting)
         if has_roles:
-            workflows.stage_roles(kvfile.load(roles), wf, scratch, name is not None, host)
+            workflows.stage_roles(kvfile.load(roles), wf, scratch, host)
             tfile = scratch
             if impl_ov:
                 apply_override(scratch, "implement", impl_ov)

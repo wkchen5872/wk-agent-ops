@@ -181,6 +181,7 @@ class DoctorCases(unittest.TestCase):
         roles = self.box.tmp / "doc-tmux" / ".agent-handoff" / "roles.yaml"
         roles.parent.mkdir(parents=True)
         roles.write_text(read(self.roles).replace("\nreviewer:\n", "\nreviewer:\n  host: tmux\n"), encoding="utf-8")
+        self.box.seed_workflows(roles.parent.parent)
         result = self.preflight(path=roles)
         self.assert_output(result, False, ("^fail role review.*xirp, herdr, herdr-app",))
 

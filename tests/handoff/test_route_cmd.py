@@ -14,7 +14,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from handoffcases import FAKES, WRITE_ARG
+from handoffcases import FAKES
 from handoff_runtime import kvfile
 from handoff_runtime.commands import finish, route
 from loopfixture import IMPLEMENT_DONE, Fixture, run_main
@@ -307,33 +307,6 @@ class RouteWriteFailureTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
-
-class DesignTextTest(unittest.TestCase):
-    """commands/route.py: what a design loop's reviewer and author are told (design D6); fields only, not wording."""
-
-    def test_review_text(self):
-        """design review request names change-design-review, change, round, commit, reports, handoff-write and the previous report"""
-        first = route._review_text("design", "add-export", "3", "abc123", "/w/a", "")
-        later = route._review_text("design", "add-export", "3", "abc123", "/w/a", "/w/a/r1.md")
-        for t in (first, later):
-            for want in ("change-design-review", "add-export", "3", "abc123", "/w/a/.agent-handoff/add-export/reviews/",
-                         "handoff-write"):
-                self.assertIn(want, t)
-        self.assertNotIn("change-impl-review", first)
-        self.assertIn("/w/a/r1.md", later)
-
-    def test_repair_text(self):
-        """design repair request names the report's absolute path and both full handoff-write commands"""
-        t = route._repair_text("design", "add-export", "2", "abc123", "/w/a", ".agent-handoff/add-export/reviews/r.md")
-        for want in ("/w/a/.agent-handoff/add-export/reviews/r.md", "abc123", WRITE_ARG,
-                     "--change add-export --role implement --status done --head HEAD", "--status blocked", "--note"):
-            self.assertIn(want, t)
-
-    def test_implement_text_unchanged(self):
-        """an implementation loop's messages come from the same functions as before the design phase"""
-        self.assertIn("change-impl-review", route._review_text("implement", "add-export", "2", "abc", "/w/a", ""))
-        self.assertIn("/w/a/r.md", route._repair_text("implement", "add-export", "2", "abc", "/w/a", "r.md"))
 
 
 class PrevReportTest(unittest.TestCase):

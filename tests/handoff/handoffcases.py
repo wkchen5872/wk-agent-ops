@@ -208,17 +208,36 @@ class Sandbox:
         handoff.mkdir()
         text = read(SKILL / "roles.example.yaml")
         (handoff / "roles.yaml").write_text(role_hosts(text, host) if host else text, encoding="utf-8")
+        self.seed_workflows(directory)
 
     @staticmethod
-    def stage_set(project, stage, key, value):
+    def seed_workflows(directory):
+        """The project's workflows.yaml, a copy of the example as the installer makes it, when missing."""
+        path = Path(directory) / ".agent-handoff" / "workflows.yaml"
+        if not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(read(SKILL / "workflows.example.yaml"), encoding="utf-8")
+
+    @staticmethod
+    def stage_set(project, stage, key, value, tasks=False):
         """Set key on the stage of every workflow in the project's workflows.yaml (copied from the example when
-        missing), right after the stage's role line; workflows whose implement role is starter are left as they are."""
+        missing), right after the stage's role line; workflows whose implement role is starter are left as they are,
+        and so is a worktree of a task workflow (task_default refuses one) unless tasks."""
         path = Path(project) / ".agent-handoff" / "workflows.yaml"
         text = read(path) if path.is_file() else read(SKILL / "workflows.example.yaml")
         blocks = re.split(r"(?m)^(?=\S[^\n]*:\n)", text)
-        text = "".join(block if "    role: starter\n" in block else
-                       re.sub(r"^(  %s:\n    role: [^\n]*\n)(    %s: [^\n]*\n)?" % (stage, key),
-                              r"\g<1>    %s: %s\n" % (key, value), block, flags=re.M) for block in blocks)
+
+        def edit(block):
+            # The stage's own lines lose any earlier value of key; the new one follows its role line.
+            m = re.search(r"(?m)^  %s:\n(?:    [^\n]*\n)*" % stage, block)
+            if m is None:
+                return block
+            lines = re.sub(r"(?m)^    %s: [^\n]*\n" % key, "", m.group())
+            lines = re.sub(r"(?m)^(    role: [^\n]*\n)", r"\g<1>    %s: %s\n" % (key, value.replace("\\", "\\\\")),
+                           lines, count=1)
+            return block[:m.start()] + lines + block[m.end():]
+        skip = ("    role: starter\n",) + (() if tasks or key != "worktree" else ("    role: task_",))
+        text = "".join(block if any(m in block for m in skip) else edit(block) for block in blocks)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
 
@@ -443,6 +462,7 @@ class Sandbox:
         self.add_change(directory)
         (directory / ".agent-handoff").mkdir()
         self._host_roles(directory, "herdr-app", lines)
+        self.seed_workflows(directory)
         self.use_project(directory)
 
     def author_term(self, terminal, program, cwd):
@@ -478,6 +498,7 @@ finish:
   worktree:
 implement_template:
   host: xirp
+  prompt: "implement {{change}} round {{round}} at {{head}} report {{report}}"
 review_template:
   host: xirp
   worktree: {mode}

@@ -44,7 +44,6 @@ def hook_registered(path: str) -> bool:
 class Harness:
     name = ""
     tool = ""            # the tool name a role's prompt names as its launch tool
-    skill_prefix = ""    # how a prompt calls a skill: prefix + skill name
     xirp_effort_key = ""  # the option Xirp's session:create takes the effort as
     fields: Tuple[str, ...] = ()  # template fields it needs besides harness, model, effort, name and prompt
     takes_profile = False  # a Codex configuration profile (~/.codex/<profile>.config.toml)
@@ -55,9 +54,6 @@ class Harness:
     @property
     def herdr_integration(self) -> str:
         return self.name
-
-    def skill(self, skill: str) -> str:
-        return self.skill_prefix + skill
 
     def argv(self, t: RoleTemplate, name: str, worktree: str) -> List[str]:
         """The agent's command line, program first."""
@@ -132,14 +128,14 @@ def _stop_hook_lines(roles: str, tool: str, settings: str,
 
 
 class Claude(Harness):
-    name, tool, skill_prefix, xirp_effort_key = "claude", "Claude Code", "/", "effort"
+    name, tool, xirp_effort_key = "claude", "Claude Code", "effort"
 
     def check_trigger(self, roles: str) -> List[str]:
         return _stop_hook_lines(roles, self.tool, ".claude/settings.json")
 
 
 class Codex(Harness):
-    name, tool, skill_prefix, xirp_effort_key = "codex", "Codex", "$", "reasoning_effort"
+    name, tool, xirp_effort_key = "codex", "Codex", "reasoning_effort"
     takes_profile = True
 
     def check_trigger(self, roles: str) -> List[str]:
@@ -149,7 +145,7 @@ class Codex(Harness):
 
 
 class Pi(Harness):
-    name, tool, skill_prefix, xirp_effort_key = "pi", "Pi", "/skill:", "thinking"
+    name, tool, xirp_effort_key = "pi", "Pi", "thinking"
     fields = ("provider", "billing")
     can_author = False
 
@@ -241,7 +237,7 @@ def _agy_hook_registered(path: str) -> bool:
 
 
 class Agy(Harness):
-    name, tool, skill_prefix = "agy", "Antigravity", "/"
+    name, tool = "agy", "Antigravity"
     waits_until_idle = True
 
     @property

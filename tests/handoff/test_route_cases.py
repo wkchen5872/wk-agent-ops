@@ -608,8 +608,7 @@ class RouteCases(unittest.TestCase):
         report, head = self.reported_round(self.rr, "r1.md", "R1-FINDING\n")
         cls.second_message = grep(self.box.msgs(), "^sess-1\t")[-1]
         self.assertIn(".agent-handoff/add-export/reviews/", first)
-        for part in ("第 2 輪", head, str(report.parent) + "/", str(report),
-                     WRITE_ARG, "交接迴圈"):
+        for part in (head, str(report.parent) + "/", str(report), WRITE_ARG):
             self.assertIn(part, self.second_message)
 
     def test_route_53(self):

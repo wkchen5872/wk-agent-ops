@@ -104,7 +104,7 @@ class Stage:
     max_round: str = ""
     worktree: str = ""
     blocked: str = ""  # starter or user; "" is user
-    prompt: str = ""  # the task for one round; "" is the stage's built-in prompt
+    prompt: str = ""  # what the stage does in a round, the same text every round (required)
 
 
 @dataclass(frozen=True)
@@ -208,10 +208,6 @@ def role_prompt_check(kv: KV, sec: str) -> None:
     """Reject a roles.yaml role that sets prompt (add-handoff-role-start D6): its task moved to the workflow stage."""
     if kv.get(sec + ".prompt") is None:
         return
-    if sec == "design_review":
-        raise HandoffError("roles.yaml sets design_review.prompt, which is no longer read: the design review task is built "
-                           "in and cannot be replaced. Delete design_review.prompt; keep any standing text (scope, what "
-                           "to pay attention to) as design_review.instructions. See roles.example.yaml.")
     raise HandoffError("roles.yaml sets %s.prompt, which is no longer read. Delete it: move the role's standing duties to "
                        "%s.instructions, and the task for one round to the stage's prompt in .agent-handoff/workflows.yaml "
                        "(see roles.example.yaml and workflows.example.yaml)." % (sec, sec))

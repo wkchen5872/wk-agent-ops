@@ -4,16 +4,17 @@
 #
 # Format: "key: value" lines, at most two levels (role -> field). Values are one line.
 # Every role must set harness, model, effort and name; instructions is optional.
-# instructions: the role's standing duties, sent every time the role is opened. In a loop the role is given its
-# stage's prompt (the task for one round, built in or set in workflows.yaml) followed by these instructions; with
+# instructions: how the role works and which skill it uses, sent with every round. In a loop the role is given its
+# stage's prompt (what to do this round, set in workflows.yaml), then these instructions, then the record line the
+# runtime adds (the handoff-write command and the tool and model the role was launched with); with
 # handoff-start [<branch>] --role <role> --prompt <text>, the instructions followed by --prompt.
 # A role does not set prompt (refused): a round's task goes to the stage's prompt in workflows.yaml.
 # Placeholders ({change} {round} ...) are filled only in a loop; --role sends instructions as written.
-# The built-in stage prompts call their skill in the role's tool: Claude Code and Antigravity use /<skill>,
-# Codex uses $<skill>, and Pi uses /skill:<name>.
+# Prompts and instructions are sent as written: name a skill in words ("use the change-impl-review skill"), not in one
+# tool's call syntax, so the role can use it whatever tool it runs.
 # Which role runs each step, the round limit and the review and finish worktrees are set by the workflow
 # (workflows.example.yaml); a stage names its role by section, so a role section may have any name.
-# The built-in workflows name engineer, reviewer and closer.
+# The example workflows name the role sections below.
 
 # Session host: where a role's session runs: xirp, herdr (the herdr terminal UI) or herdr-app (the Herdr desktop
 # app, which must be open; its sessions run in herdr-core, hc). Set none to open every role where you run
@@ -32,26 +33,26 @@ engineer:
   model: opus
   effort: high
   name: "claude - impl - {change}"
-  instructions: "設計以常見路徑為準；罕見的競態與雙重失敗記為設計的 Risks，不以鎖或標記處理。"
+  instructions: "使用 openspec-apply-change Skill 實作。測試通過後以 git-commit-writer Skill 提交，傳入 subject：第一輪為 feat({change}): <摘要>，修正輪為 fix({change}): address <review-id>；不要 push。若必須改動 design.md 已核准的決策才能完成，不要自行修改設計，交件單改用 blocked 並在 note 說明需要使用者決定的事項。設計以常見路徑為準；罕見的競態與雙重失敗記為設計的 Risks，不以鎖或標記處理。"
 
 reviewer:
   harness: codex
   model: gpt-6.2-sol
   effort: high
   name: "codex - review - {change}"
-  instructions: "審查以常見路徑為準；罕見的競態與雙重失敗只要求記為設計的 Risks，不要求以鎖或標記處理。"
+  instructions: "使用 change-impl-review Skill 審查，報告存到 .agent-handoff/{change}/reviews/。審查以常見路徑為準；罕見的競態與雙重失敗只要求記為設計的 Risks，不要求以鎖或標記處理。"
 
 # Design review loop (handoff-start <change-id> --workflow design-review-flow): the session running the command is
 # the author, and this
-# reviewer works in the author's checkout, so worktree must be shared. Its task (the change-design-review call) is
-# built in and cannot be replaced; instructions, when set, follow it. An existing roles.yaml is never overwritten:
-# copy this section into it by hand.
+# reviewer works in the author's checkout, so worktree must be shared. Its instructions follow the review stage's
+# prompt of design-review-flow. An existing roles.yaml is never overwritten: copy this section into it by hand.
 design_review:
   worktree: shared
   harness: codex
   model: gpt-6.2-astra
   effort: high
   name: "codex - design-review - {change}"
+  instructions: "使用 change-design-review Skill 審查設計，報告存到 .agent-handoff/{change}/reviews/。"
 
 # A Codex role that needs network access can use the profile created by scripts/handoff/install.sh:
 #   profile: handoff-net
@@ -61,6 +62,24 @@ closer:
   model: gpt-6.1-terra
   effort: medium
   name: "codex - finish - {change}"
+  instructions: "使用 openspec-commit Skill 收尾。封存時若有待同步的 delta spec，直接同步主規格後封存，不需詢問。未完成的 task 若都列在最新一份通過的審查報告的「尚待最後驗收」，照常封存並讓它們保持未勾選，在交件單的 note 註明，不需詢問；有其他未完成的 task 時停下來，交件單用 blocked 回報。"
+
+# Task loop (handoff-start --name <loop-name> --prompt <text>, task-review-flow): the task is in
+# .agent-handoff/<loop-name>/task.md and there is no change to plan or archive. An existing roles.yaml is never
+# overwritten: copy these two sections into it by hand.
+task_engineer:
+  harness: claude
+  model: opus
+  effort: high
+  name: "claude - task-impl - {change}"
+  instructions: "依任務檔實作。完成後以 git-commit-writer Skill 提交；不要 push，也不要切換分支。"
+
+task_reviewer:
+  harness: codex
+  model: gpt-6.2-sol
+  effort: high
+  name: "codex - task-review - {change}"
+  instructions: "依任務檔審查 .agent-handoff/{change}/loop.yaml 的 base 之後到受審 commit 的變更，報告存到 .agent-handoff/{change}/reviews/。"
 
 # AFK orchestrator: a session that runs Changes while you are away. It is not a stage of any workflow; open it
 # alone in the main worktree, naming the Changes in --prompt, or without --prompt and name them in the session:

@@ -8,7 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from handoffcases import FAKES, ROOT, Sandbox, grep, jq_c, read, role_hosts
-from handoff_runtime import kvfile
+from handoff_runtime import kvfile, workflows
 from loopfixture import IMPLEMENT_DONE, PI_ENV, REVIEW_PASS, Fixture
 
 HANDOFF = ".agent-handoff/add-export"
@@ -489,7 +489,8 @@ class PiCases(unittest.TestCase):
         self.box.git(project, "add", ".pi")
         self.box.git(project, "commit", "-qm", "pi")
         self.box.git(project, "switch", "-q", "main")
-        result = self.box.start_in(project, "--name", "add-export", "--prompt", "tidy", env={"HOME": self.state.home},
+        result = self.box.start_in(project, "--name", "add-export", "--prompt", "tidy", "--workflow", "coding-review-flow",
+                                   env={"HOME": self.state.home},
                                    stderr=subprocess.STDOUT)
         self.assertEqual((result.returncode, self.box.created()), (0, "1"), result.stdout)
 
@@ -561,12 +562,12 @@ class PiCases(unittest.TestCase):
         self.assertEqual(read(roles), before)
 
     def test_pi_033(self):
-        """a Pi override renames the session and switches the built-in review prompt's skill call to Pi"""
+        """a Pi override renames the session and keeps the review prompt as the stage and role give it"""
         loop = self.loop_file(self.state.work)
         name, prompt = self.values(loop, "review_template.name", "review_template.prompt")
         self.assertEqual(name, "pi - review - {change}")
-        self.assertTrue(prompt.startswith("/skill:change-impl-review {change}") and prompt.endswith(" do {change} {author}"),
-                        prompt)
+        stage = workflows.load(str(self.state.project)).flows["coding-review-flow"].stages["review"].prompt
+        self.assertEqual(prompt, stage + " do {change} {author}")
 
     def test_pi_034(self):
         """a Codex override replaces a Pi template without its provider and billing"""

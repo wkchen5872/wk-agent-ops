@@ -204,16 +204,6 @@ class FinishCases(unittest.TestCase):
         self.assertTrue(grep(self.box.msgs(), "^fin-9"), out.stdout)
         self.assertTrue(grep("\n".join(grep(self.box.msgs(), "fin-9")), "--role finish"), out.stdout)
 
-    def test_finish_13(self):
-        """the finish retry message keeps tasks pending final acceptance unticked without asking"""
-        message = "\n".join(grep(self.box.msgs(), "fin-9"))
-        self.assertIn("尚待最後驗收", message)
-        self.assertIn("保持未勾選", message)
-
-    def test_finish_14(self):
-        """an unarchived blocked finish asks to run openspec-commit again"""
-        self.assertIn("重新執行 openspec-commit add-export", "\n".join(grep(self.box.msgs(), "^fin-9")))
-
     def test_finish_15(self):
         """a blocked finish whose session is gone opens a new finish session"""
         path = self.setup_loop("retry-gone", "f12", retry="missing-7")

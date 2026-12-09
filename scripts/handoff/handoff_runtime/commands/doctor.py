@@ -15,9 +15,9 @@ HELP = """Check that this machine can run an agent handoff loop, before any sess
 Usage: handoff-doctor [branch]
        handoff-doctor --host <host>
   branch:       feature/<change-id>, or the change id alone; no other branch prefix
-  no change id: check <main worktree>/.agent-handoff/workflows.yaml (or the built-in workflows), the roles.yaml
-                sections the default workflow's stages name, and design_review when it is there, on the hosts
-                handoff-start would use from this session
+  no change id: check <main worktree>/.agent-handoff/workflows.yaml (a missing file fails), the roles.yaml
+                sections the default workflow's stages name, and design_review when a design workflow of the
+                file names it, on the hosts handoff-start would use from this session
   --host xirp|herdr|herdr-app
                 without a change id: check every role on that host, as handoff-start --host would use it
   change id:    check the roles recorded in that loop's loop.yaml (a design loop: its review role only)
@@ -45,8 +45,11 @@ def _check_repo(main_wt: str, host: str = "") -> int:
     secs = [wf.stages["review"].role] if wf.design else list(wf.stages)
     if not has:
         return checks.preflight(roles, secs)
+    # design_review is checked as the file's design workflow would open it, when one names it.
+    design = None
     if kvfile.load(roles).section("design_review") and not wf.design:
-        secs.append("design_review")
+        design = next((w for w in workflows.load(main_wt).flows.values()
+                       if w.design and w.stages["review"].role == "design_review"), None)
     fd, scratch = tempfile.mkstemp()
     os.close(fd)
     try:
@@ -65,15 +68,26 @@ def _check_repo(main_wt: str, host: str = "") -> int:
         except HandoffError as e:
             print("\n".join(checks.check_base(roles) + [check_line("fail", "role", str(e))]))
             return 1
-        # A design_review no stage uses has its host left empty when none is decided (codex-handoff-host-from-session-r02/F-02).
-        if "design_review" in secs and not kvfile.load(scratch).value("design_review.host"):
-            secs.remove("design_review")
-            checks.preflight(scratch, secs, roles)
-            print(check_line("fail", "host", no_host_error("design_review")))
-            return 1
+        if design is not None:
+            try:
+                workflows.stage_roles(kv, design, scratch + ".design", host=host)
+            except workflows.NoHostError:
+                checks.preflight(scratch, secs, roles)
+                print(check_line("fail", "host", no_host_error("design_review")))
+                return 1
+            except HandoffError as e:
+                print("\n".join(checks.check_base(roles) + [check_line("fail", "role", str(e))]))
+                return 1
+            with open(scratch + ".design", encoding="utf-8", errors="surrogateescape") as f:
+                text = f.read()
+            with open(scratch, "a", encoding="utf-8", errors="surrogateescape") as f:
+                f.write(text[text.index("design_review:\n"):])
+            secs.append("design_review")
         return checks.preflight(scratch, secs, roles)
     finally:
         os.remove(scratch)
+        if os.path.exists(scratch + ".design"):
+            os.remove(scratch + ".design")
 
 
 def main(args: List[str]) -> int:

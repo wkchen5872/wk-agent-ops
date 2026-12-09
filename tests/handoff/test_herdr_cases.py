@@ -120,7 +120,8 @@ class HerdrCases(unittest.TestCase):
         return worktree, self.prompt_count(), self.box.ncount()
 
     def retry_count(self):
-        return len(grep("\n".join(grep(self.box.herdr_prompts(), "^w2:p3")), "重試收尾"))
+        # The finish pane's messages with the finish record line, less the one that opened it.
+        return len(grep("\n".join(grep(self.box.herdr_prompts(), "^w2:p3")), "--role finish", fixed=True)) - 1
 
     def test_herdr_01(self):
         """a herdr loop checks herdr and the server of herdr_session, and not Xirp"""
@@ -200,7 +201,7 @@ class HerdrCases(unittest.TestCase):
     def test_herdr_10(self):
         """the implement prompt is sent separately and waits only until the agent starts working"""
         prompts = self.box.herdr_prompts()
-        self.assertTrue(grep(prompts, "^w2:p1\t.*openspec-apply-change add-export"), prompts)
+        self.assertTrue(grep(prompts, "^w2:p1\t.*--role implement"), prompts)
         calls = "\n".join(grep(self.box.herdr_calls(), "agent prompt"))
         self.assertTrue(grep(calls, "--wait --until working --until blocked --timeout [0-9]"), calls)
 
@@ -230,7 +231,7 @@ class HerdrCases(unittest.TestCase):
         self.assertTrue(grep("\n".join(grep(calls, "agent start")),
                              "review-[a-z0-9]+ --kind codex --pane w2:p2 -- -m gpt-6.2-sol -c "
                              "model_reasoning_effort=high$", extended=True), calls)
-        self.assertTrue(grep(self.box.herdr_prompts(), "^w2:p2\t.*change-impl-review add-export"), calls)
+        self.assertTrue(grep(self.box.herdr_prompts(), "^w2:p2\t.*--role review"), calls)
         self.assertEqual(loop.value("herdr.workspaces"), "w2", calls)
         self.assertEqual(len(grep(calls, f"worktree open --workspace w1 --path {self.shared} --label add-export --no-focus")),
                          2, calls)
@@ -240,7 +241,8 @@ class HerdrCases(unittest.TestCase):
         self.box.wrpt(self.shared)
         self.review(self.shared, "failure")
         self.route(self.shared)
-        self.assertTrue(grep(self.box.herdr_prompts(), "^w2:p1\t.*changes-required"), self.box.herdr_prompts())
+        # The pane holds its opening prompt and the repair message, each with the implement record line.
+        self.assertEqual(len(grep(self.box.herdr_prompts(), "^w2:p1\t.*--role implement")), 2, self.box.herdr_prompts())
         self.assertTrue(self.box.routed(self.shared, "02-review.yaml"), self.log(self.shared))
 
     def test_herdr_15(self):
@@ -319,7 +321,7 @@ class HerdrCases(unittest.TestCase):
         self.assertEqual(len(grep(calls, "tab create")), tabs, calls)
         self.assertEqual(len(grep(calls, "agent start")), 2, calls)
         self.assertEqual(self.loop(self.trust).value("reviewer.pending_prompt"), "", calls)
-        self.assertTrue(grep(self.box.herdr_prompts(), "^w2:p2\t.*change-impl-review add-export"), calls)
+        self.assertTrue(grep(self.box.herdr_prompts(), "^w2:p2\t.*--role review"), calls)
         self.assertTrue(self.box.routed(self.trust, "01-implement.yaml"), calls)
 
     def test_herdr_23(self):
@@ -339,7 +341,7 @@ class HerdrCases(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual(len(grep(self.box.herdr_calls(), "worktree open")), 1, result.stdout)
         self.assertEqual(self.loop(self.worktree(self.trust_start)).value("implementer.session"), "w2:p1", result.stdout)
-        self.assertTrue(grep(self.box.herdr_prompts(), "^w2:p1\t.*openspec-apply-change"), result.stdout)
+        self.assertTrue(grep(self.box.herdr_prompts(), "^w2:p1\t.*--role implement"), result.stdout)
 
     def test_herdr_25(self):
         """with the implementer on Xirp and the reviewer on herdr, each message goes through its receiver's host"""
@@ -356,8 +358,8 @@ class HerdrCases(unittest.TestCase):
         self.route(self.mixed)
         self.assertEqual(self.box.created(), "0", self.box.msgs())
         self.assertEqual(self.loop(self.mixed).value("reviewer.session"), "w1:p2", self.box.herdr_calls())
-        self.assertTrue(grep(self.box.herdr_prompts(), "^w1:p2\t.*change-impl-review"), self.box.herdr_calls())
-        self.assertTrue(grep(self.box.msgs(), "^impl-1\t.*changes-required"), self.box.msgs())
+        self.assertTrue(grep(self.box.herdr_prompts(), "^w1:p2\t.*--role review"), self.box.herdr_calls())
+        self.assertTrue(grep(self.box.msgs(), "^impl-1\t.*--role implement"), self.box.msgs())
 
     def test_herdr_26(self):
         """a herdr loop is routed on a machine without xirp"""
@@ -367,7 +369,7 @@ class HerdrCases(unittest.TestCase):
         self.advance(self.noxirp_wt, "impl")
         self.route(self.noxirp_wt, env={"PATH": self.box.path_without("xirp"), "CHIRP_SESSION_ID": None})
         self.assertTrue(self.box.routed(self.noxirp_wt, "01-implement.yaml"), self.log(self.noxirp_wt))
-        self.assertTrue(grep(self.box.herdr_prompts(), "^w2:p2\t.*change-impl-review"), self.log(self.noxirp_wt))
+        self.assertTrue(grep(self.box.herdr_prompts(), "^w2:p2\t.*--role review"), self.log(self.noxirp_wt))
 
     def test_herdr_27(self):
         """the cleanup preview lists the herdr workspace the loop opened and closes nothing"""
@@ -468,7 +470,7 @@ class HerdrCases(unittest.TestCase):
         self.assertEqual(self.box.ncount(), notices + 1, self.box.jl())
         self.assertTrue(self.box.routed(worktree, "02-review.yaml"), self.log(worktree))
         self.assertTrue(self.notice(kind="attention", detail=("w2:p1",)), self.box.jl())
-        self.assertIn("changes-required", read(self.unconfirmed(worktree, "implementer")))
+        self.assertIn("--role implement", read(self.unconfirmed(worktree, "implementer")))
 
     def test_herdr_37(self):
         """a stalled prompt gets one more Enter and counts as delivered once the agent starts working"""
@@ -496,7 +498,7 @@ class HerdrCases(unittest.TestCase):
         self.assertEqual(self.box.ncount(), notices + 1, self.box.jl())
         self.assertEqual(len(grep(calls, "agent send-keys")), 1, calls)
         self.assertTrue(self.box.routed(worktree, "02-review.yaml"), self.log(worktree))
-        self.assertIn("changes-required", read(self.unconfirmed(worktree, "implementer")))
+        self.assertIn("--role implement", read(self.unconfirmed(worktree, "implementer")))
         self.assertTrue(self.notice(kind="attention", detail=("w2:p1",)), self.box.jl())
 
     def test_herdr_39(self):

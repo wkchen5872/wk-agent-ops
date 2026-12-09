@@ -7,7 +7,7 @@ import subprocess
 import unittest
 
 from handoffcases import FAKES, LINK_FAULT, WRITE_ARG, Sandbox, grep, read
-from handoff_runtime import kvfile
+from handoff_runtime import kvfile, workflows
 
 CHANGE = "add-export"
 BRANCH = "feature/add-export"
@@ -168,7 +168,7 @@ class DesignCases(unittest.TestCase):
         self.assertEqual(delivery.value("round"), "1", detail)
         self.assertEqual(self.box.happ_opt(opened, "folder"), str(self.design), detail)
         self.assertEqual(kvfile.load(str(self.design / LOOP)).value("reviewer.session"), REVIEWER, detail)
-        self.assert_patterns(self.box.happ_opt(opened, "task"), f"change-design-review add-export.*{head}.*reviews/")
+        self.assert_patterns(self.box.happ_opt(opened, "task"), f"{head}.*--role review")
         self.assertTrue(self.box.routed(self.design, "01-implement.yaml"), detail)
         self.assertEqual(self.box.happ_do("tab.new"), "", detail)
 
@@ -206,12 +206,12 @@ class DesignCases(unittest.TestCase):
         artifact.unlink()
 
     def test_design_06a(self):
-        """design start refuses a design_review that sets prompt: its task is built in, standing text is instructions"""
+        """design start refuses a design_review that sets prompt, naming instructions and workflows.yaml"""
         roles = self.refusal / ROLES
         before = read(roles)
         self.box.lset(roles, "design_review.prompt", "$change-design-review {change}")
         try:
-            self.refuses(self.refusal, "design_review.prompt.*built in.*design_review.instructions")
+            self.refuses(self.refusal, "design_review.prompt.*design_review.instructions.*workflows.yaml")
         finally:
             roles.write_text(before, encoding="utf-8")
 
@@ -258,6 +258,7 @@ class DesignCases(unittest.TestCase):
         self.box.git(directory, "switch", "-q", "-c", BRANCH)
         (directory / ROLES).parent.mkdir()
         shutil.copy(self.refusal / ROLES, directory / ROLES)
+        self.box.seed_workflows(directory)
         self.box.author_term(AUTHOR, "claude", directory)
         self.refuses(directory, "openspec/changes/add-export")
 
@@ -388,7 +389,7 @@ class DesignCases(unittest.TestCase):
                     "--head", "HEAD", "--report", "r.md")
         self.route(self.reuse)
         sends = self.box.hc_sends()
-        self.assert_patterns(sends, "^tA\t.*changes-required")
+        self.assert_patterns(sends, "^tA\t.*--role implement")
         self.assertTrue(self.box.routed(self.reuse, "02-review.yaml"), sends)
 
     def test_design_26(self):
@@ -458,7 +459,7 @@ class DesignCases(unittest.TestCase):
         self.assertEqual(result.returncode, 0, detail)
         self.assertEqual(kvfile.load(str(directory / LOOP)).value("stage_implement.max_round"), "5", detail)
         self.assertEqual(len(self.sends(AUTHOR)), 4, detail)
-        self.assert_patterns(self.sends(AUTHOR)[-1], "changes-required", "r.md")
+        self.assert_patterns(self.sends(AUTHOR)[-1], "--role implement", "r.md")
         again = self.box.role_in(directory, CHANGE, "implement", "--max-round", "5", stderr=subprocess.STDOUT)
         self.assertEqual((again.returncode, len(self.sends(AUTHOR))), (0, 4), again.stdout)
 
@@ -690,9 +691,10 @@ class DesignCases(unittest.TestCase):
         self.assertTrue(record.value("note").strip(), self.repair_sends)
 
     def test_design_53(self):
-        """the blocked command writes a record with the full note, and the report path is absolute (r01/F-01)"""
-        pattern = re.escape(WRITE_ARG) + """ --change add-export --role implement --status blocked --head HEAD --note "[^"]*\""""
-        command = "\n".join(grep(self.repair_sends, pattern, only=True))
+        """the record line's command with --status blocked writes a record with the full note, and the report path is
+        absolute (r01/F-01)"""
+        pattern = re.escape(WRITE_ARG) + """ --change add-export --role implement --status done --head HEAD --note "[^"]*\""""
+        command = "\n".join(grep(self.repair_sends, pattern, only=True)).replace("--status done", "--status blocked")
         command = re.sub(r'--note "[^"]*"', '--note "pick option B or C"', command, count=1)
         self.box.run(["bash", "-c", command], cwd=self.space, stderr=subprocess.DEVNULL)
         self.assertTrue(command, self.repair_sends)
@@ -726,7 +728,7 @@ class DesignCases(unittest.TestCase):
         self.refuses(directory, "design_review.*roles.example.yaml", "--review", "claude:opus:high")
 
     def test_design_56(self):
-        """--review overrides design_review for this loop only, switching the skill call"""
+        """--review overrides design_review for this loop only; its prompt is the one the stage and role give"""
         directory = self.project("design-ow", "d21")
         before = (directory / ROLES).read_bytes()
         result = self.start(directory, "--review", "claude:opus:high")
@@ -735,7 +737,9 @@ class DesignCases(unittest.TestCase):
         self.assertEqual(loop.value("review_template.harness"), "claude", result.stdout)
         self.assertEqual(loop.value("review_template.model"), "opus", result.stdout)
         self.assertEqual((directory / ROLES).read_bytes(), before, result.stdout)
-        self.assert_patterns(loop.value("review_template.prompt"), "^/change-design-review")
+        flow = workflows.load(str(directory)).flows["design-review-flow"]
+        want = flow.stages["review"].prompt + " " + kvfile.load(str(directory / ROLES)).value("design_review.instructions")
+        self.assertEqual(loop.value("review_template.prompt"), want)
 
     def test_design_by_branch(self):
         """the full feature branch name starts the design loop of its change"""
@@ -753,10 +757,12 @@ plain:
     role: engineer
     next: review
     max_round: 3
+    prompt: "Implement {{change}}"
   review:
     role: reviewer
     failure: implement
     next: end
+    prompt: "Review {{change}}"
 
 arch-flow:
   start: implement
@@ -764,8 +770,10 @@ arch-flow:
     role: starter
     next: review
     max_round: 5
+    prompt: "Revise {{change}} per {{report}}"
   review:
     role: architect
+    prompt: "Review the design of {{change}}"
     failure: implement
     blocked: {blocked}
     next: end
@@ -807,7 +815,7 @@ class DesignWorkflowCases(unittest.TestCase):
         self.assertEqual((loop.value("phase"), loop.value("workflow"), loop.value("stage_implement.max_round")),
                          ("design", "arch-flow", "5"), result.stdout)
         self.assertEqual(loop.value("review_template.harness"), "claude", result.stdout)
-        self.assert_patterns(loop.value("review_template.prompt"), "^/change-design-review", "Check the risks.$")
+        self.assert_patterns(loop.value("review_template.prompt"), "^Review the design of {change}", "Check the risks.$")
         self.assertEqual(loop.value("review_template.name"), "arch - {change}", result.stdout)
         type(self).arch = directory
 

@@ -118,7 +118,7 @@
 <rect x="40" y="1412" width="1320" height="52" rx="14" fill="#f1f2f6" stroke="#9a9db3" stroke-width="2" stroke-dasharray="8 5"/>
 <text x="58" y="1446" font-size="17" fill="#19344c" font-weight="650" text-anchor="start">不在本流程，各自另行授權：PR 交付、merge、關 Issue、刪 worktree 與分支</text>
 <text x="40" y="1504" font-size="17" fill="#42556d" font-weight="400" text-anchor="start">• worktree 決定看到哪些檔案，Session 決定記得什麼：每輪只換 commit，不換 Agent。</text>
-<text x="40" y="1532" font-size="17" fill="#42556d" font-weight="400" text-anchor="start">• 達輪數上限（內建 3）時 hook 停止自動修正並通知你；新 Session 靠交件單與報告路徑接手。</text>
+<text x="40" y="1532" font-size="17" fill="#42556d" font-weight="400" text-anchor="start">• 達輪數上限（範例 3）時 hook 停止自動修正並通知你；新 Session 靠交件單與報告路徑接手。</text>
 <text x="40" y="1560" font-size="17" fill="#42556d" font-weight="400" text-anchor="start">• 交件單由 handoff-write 寫入 .agent-handoff/&lt;change&gt;/，每輪一個檔案；hook 在 Agent 自己的工作目錄執行，直接讀得到。</text>
 <text x="40" y="1588" font-size="17" fill="#42556d" font-weight="400" text-anchor="start">• hook 只在新開的 Session 生效；Codex 的新 hook 要你信任一次。所有 GitHub 寫入都在有回讀規則的 Skill 裡。</text>
 <text x="40" y="1616" font-size="17" fill="#42556d" font-weight="400" text-anchor="start">• hook 具備獨立進度通知；傳訊或開 Session 失敗時發送不可關閉的 attention 通知並保留交件單供重試。</text>

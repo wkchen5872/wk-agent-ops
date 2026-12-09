@@ -695,6 +695,13 @@ if [[ "${WK_AGENT_OPS_SKIP_HANDOFF_ROLE_SEED:-}" != 1 \
   cp "$COMMON/skills/agent-handoff/roles.example.yaml" "$HO_MAIN/.agent-handoff/roles.yaml"
   echo ">f+++++++ .agent-handoff/roles.yaml (example role templates; edit freely, not tracked)"
 fi
+# The loop's workflows and each stage's prompt; handoff-start refuses to start a loop without this file.
+if [[ "${WK_AGENT_OPS_SKIP_HANDOFF_ROLE_SEED:-}" != 1 \
+  && -f "$COMMON/skills/agent-handoff/workflows.example.yaml" && ! -e "$HO_MAIN/.agent-handoff/workflows.yaml" ]]; then
+  mkdir -p "$HO_MAIN/.agent-handoff"
+  cp "$COMMON/skills/agent-handoff/workflows.example.yaml" "$HO_MAIN/.agent-handoff/workflows.yaml"
+  echo ">f+++++++ .agent-handoff/workflows.yaml (example workflows and stage prompts; edit freely, not tracked)"
+fi
 # The AFK orchestrator's rules, named by the afk_orchestrator role; seeded on its own so an existing roles.yaml gets it too.
 if [[ "${WK_AGENT_OPS_SKIP_HANDOFF_ROLE_SEED:-}" != 1 \
   && -f "$COMMON/skills/agent-handoff/afk-orchestrator.example.md" && ! -e "$HO_MAIN/.agent-handoff/afk-orchestrator.md" ]]; then
@@ -826,6 +833,21 @@ elif [[ -n "${HOME:-}" ]] && grep -qE '^OPTIONS = .*"verdict"' "${HANDOFF_RUNTIM
   echo ""
   echo "⚠️  The installed handoff runtime predates the single-status record: its handoff-write still takes --verdict, which these skills no longer pass."
   echo "   Do not start a handoff loop until it is upgraded: bash $SOURCE_REPO/scripts/handoff/install.sh"
+elif [[ -n "${HOME:-}" ]] && grep -q '^BUILTIN = ' "${HANDOFF_RUNTIME_ROUTE%/*}/handoff_runtime/workflows.py" 2>/dev/null; then
+  echo ""
+  echo "⚠️  The installed handoff runtime predates stage prompts: its handoff_runtime/workflows.py still defines built-in workflows,"
+  echo "   and it refuses the task_default of the example workflows.yaml."
+  echo "   Do not start a handoff loop until it is upgraded: bash $SOURCE_REPO/scripts/handoff/install.sh"
+fi
+# Every stage of a workflow sets its prompt; a rough count of role and prompt lines only reminds, handoff-doctor decides.
+HO_WORKFLOWS="$HO_MAIN/.agent-handoff/workflows.yaml"
+if [[ -f "$HO_WORKFLOWS" ]]; then
+  ho_counts="$(awk '/^[[:space:]]*#/ { next } /^[[:space:]]+role:/ { r++ } /^[[:space:]]+prompt:/ { p++ } END { print r + 0, p + 0 }' "$HO_WORKFLOWS" 2>/dev/null || true)"
+  if [[ -n "$ho_counts" ]] && (( ${ho_counts% *} > ${ho_counts#* } )); then
+    echo ""
+    echo "⚠️  .agent-handoff/workflows.yaml has stages without a prompt: every stage now sets the prompt of its round."
+    echo "   The installer does not edit this file; add them as docs/agent-handoff/configure.md shows, then run handoff-doctor."
+  fi
 fi
 # The project's own role prompts are never edited here; earlier entry names are only reported.
 if [[ -f "$HO_MAIN/.agent-handoff/roles.yaml" ]] && grep -qE 'github-(pr|issue)' "$HO_MAIN/.agent-handoff/roles.yaml" 2>/dev/null; then

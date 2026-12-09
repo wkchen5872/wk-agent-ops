@@ -11,7 +11,7 @@ from .harness import HARNESSES, Harness
 from .hosts import HOSTS
 from .hosts.delivery import Delivery, Status
 from .model import Role, RoleTemplate, loop_key_of, role_of
-from .prompts import render
+from .prompts import message as stage_message, render
 from .worktree import load_loop, loop_set
 
 
@@ -25,9 +25,17 @@ def _template(loop_dir: str, role: str) -> RoleTemplate:
     return RoleTemplate.from_kv(load_loop(loop_dir), Role.of_key(role).template_section)
 
 
-def open_role(loop_dir: str, sec: str, wt: str, head: str, round: str, report: str, extra: str = "") -> Delivery:
-    """Open the role of template section sec in wt, with extra after the template's prompt when given; the delivery's
-    session is its session."""
+def stage_text(loop_dir: str, sec: str, head: str, round: str, report: str, record: str) -> str:
+    """The message of the stage whose template section is sec, for one round (design D1): the prompt loop.yaml
+    records, filled, then the record line."""
+    kv = load_loop(loop_dir)
+    t = RoleTemplate.from_kv(kv, sec)
+    return stage_message(t.prompt, role_of(sec), kv.value("change"), head, round, report, record, t.harness, t.model)
+
+
+def open_role(loop_dir: str, sec: str, wt: str, head: str, round: str, report: str, record: str = "") -> Delivery:
+    """Open the role of template section sec in wt with the stage's message for the round; the delivery's session is
+    its session."""
     kv = load_loop(loop_dir)
     role, t, main = loop_key_of(sec), RoleTemplate.from_kv(kv, sec), git.main_worktree(wt) or ""
     h = HARNESSES.get(t.harness) or Harness()
@@ -43,10 +51,7 @@ def open_role(loop_dir: str, sec: str, wt: str, head: str, round: str, report: s
     if owned:
         loop_set(loop_dir, role + ".pi_settings", owned)
     name = render(t.name, kv.value("change"), head, round, report)
-    prompt = render(t.prompt, kv.value("change"), head, round, report, t.harness, t.model)
-    if extra:
-        prompt += " " + extra
-    return open_host(loop_dir, role, wt, name, prompt, t)
+    return open_host(loop_dir, role, wt, name, stage_text(loop_dir, sec, head, round, report, record), t)
 
 
 def open_host(loop_dir: str, role: str, wt: str, name: str, prompt: str, t: RoleTemplate) -> Delivery:

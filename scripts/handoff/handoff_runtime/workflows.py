@@ -1,5 +1,5 @@
-"""The named workflows of a loop (agent-handoff-workflows): <main worktree>/.agent-handoff/workflows.yaml, or the
-built-in ones when that file is missing (design D1-D3).
+"""The named workflows of a loop (agent-handoff-workflows): <main worktree>/.agent-handoff/workflows.yaml, which the
+project installer creates from the agent-handoff skill's example; the runtime defines none.
 
 The file has three levels (workflow, stage, key), read by _tree, which refuses any line it cannot place.
 Only the implement, review and optional finish shapes the routing supports are accepted. The implement stage may be
@@ -18,60 +18,8 @@ from .hosts import current
 from .model import HOST_NAMES, RoleTemplate, Stage, legacy_delivery_check, no_host_error, role_prompt_check
 from .prompts import compose
 
-# The same workflows as the agent-handoff skill's workflows.example.yaml (tests compare them).
-BUILTIN = """default: coding-review-flow
-
-coding-review-flow:
-  start: implement
-  end: starter
-  implement:
-    role: engineer
-    next: review
-    max_round: 3
-    blocked: starter
-  review:
-    role: reviewer
-    failure: implement
-    blocked: starter
-    next: end
-  finish:
-    role: closer
-    blocked: starter
-    next: end
-
-coding-auto-flow:
-  start: implement
-  end: starter
-  implement:
-    role: engineer
-    next: review
-    max_round: 3
-    blocked: starter
-  review:
-    role: reviewer
-    failure: implement
-    blocked: starter
-    next: finish
-  finish:
-    role: closer
-    blocked: starter
-    next: end
-
-design-review-flow:
-  start: implement
-  end: starter
-  implement:
-    role: starter
-    next: review
-    max_round: 3
-  review:
-    role: design_review
-    failure: implement
-    blocked: starter
-    next: end
-"""
-BUILTIN_SOURCE = "built-in workflows"
 STAGES = ("implement", "review", "finish")
+EXAMPLE = ".agents/skills/agent-handoff/workflows.example.yaml"
 _ROUND = "max_round"
 # A loop holds records 01 to 99 (two digits, agent-handoff-records); 40 rounds of implement and review fill 80 of them.
 MAX_ROUND = 40
@@ -85,12 +33,13 @@ _KEYS: Dict[str, Dict[str, object]] = {
     "finish": {"role": None, "name": None, "worktree": ("shared", "new"), "next": ("end",), "blocked": _TARGETS,
                "prompt": None},
 }
-_REQUIRED = {"implement": ("role", "next", "max_round"), "review": ("role", "failure", "next"), "finish": ("role", "next")}
+_REQUIRED = {"implement": ("role", "next", "max_round", "prompt"), "review": ("role", "failure", "next", "prompt"),
+             "finish": ("role", "next", "prompt")}
 _SPACE = " \t\n\v\f\r"
 # The reserved implement role: the session running handoff-start holds the stage (a design loop), and the keys a
 # starter workflow must not set, per stage (design D1, D4).
 STARTER = "starter"
-_NOT_WITH_STARTER = {"implement": ("name", "prompt", "blocked"), "review": ("prompt", "max_round")}
+_NOT_WITH_STARTER = {"implement": ("name", "blocked"), "review": ("max_round",)}
 
 
 @dataclass(frozen=True)
@@ -112,6 +61,7 @@ class Workflows:
     source: str
     default: str
     flows: Dict[str, Workflow] = field(default_factory=dict)
+    task_default: str = ""  # the workflow of task loops; "" when the file sets none (design D8)
 
 
 def max_round_ok(v: str) -> bool:
@@ -127,12 +77,13 @@ def _unquote(v: str) -> str:
     return v[1:-1] if len(v) >= 2 and v[0] == v[-1] == '"' else v
 
 
-def _tree(text: str, source: str) -> Tuple[str, Dict[str, Tuple[Dict[str, str], Dict[str, Dict[str, str]]]]]:
-    """(the default, {workflow: ({key: value}, {stage: {key: value}})}) from three levels of "key: value" lines.
+def _tree(text: str, source: str) -> Tuple[Dict[str, str], Dict[str, Tuple[Dict[str, str], Dict[str, Dict[str, str]]]]]:
+    """({setting: value}, {workflow: ({key: value}, {stage: {key: value}})}) from three levels of "key: value" lines;
+    the settings are default and task_default.
 
     A line that is not "key: value", a key given twice, and an indentation that is not its level's are refused, so
     nothing in the file is dropped or merged before the checks."""
-    default: Optional[str] = None
+    settings: Dict[str, str] = {}
     flows: Dict[str, Tuple[Dict[str, str], Dict[str, Dict[str, str]]]] = {}
     flow: Optional[str] = None
     stage: Optional[str] = None
@@ -152,12 +103,13 @@ def _tree(text: str, source: str) -> Tuple[str, Dict[str, Tuple[Dict[str, str], 
             raise HandoffError("%s: not a 'key: value' line: %s" % (where(), line))
         if width == 0:
             flow, stage, levels = None, None, []
-            if k == "default":
-                if default is not None:
-                    raise HandoffError("%s: default is set twice" % source)
-                default = v
+            if k in ("default", "task_default"):
+                if k in settings:
+                    raise HandoffError("%s: %s is set twice" % (source, k))
+                settings[k] = v
             elif v:
-                raise HandoffError("%s: top-level key '%s' is not supported; only default and workflows" % (source, k))
+                raise HandoffError("%s: top-level key '%s' is not supported; only default, task_default and workflows"
+                                   % (source, k))
             elif k in flows:
                 raise HandoffError("%s: workflow '%s' is defined twice" % (source, k))
             else:
@@ -182,9 +134,9 @@ def _tree(text: str, source: str) -> Tuple[str, Dict[str, Tuple[Dict[str, str], 
             stages[stage][k] = v
         else:
             raise HandoffError("%s: key '%s' is not indented as its level" % (where(), k))
-    if not default:
+    if not settings.get("default"):
         raise HandoffError("%s: default is not set" % source)
-    return default, flows
+    return settings, flows
 
 
 def _stage(source: str, flow: str, name: str, keys: Dict[str, str]) -> Stage:
@@ -201,7 +153,8 @@ def _stage(source: str, flow: str, name: str, keys: Dict[str, str]) -> Stage:
             raise HandoffError("%s: %s must be %s, got '%s'" % (where, k, " or ".join(rule), v))
     missing = [k for k in _REQUIRED[name] if not keys.get(k)]
     if missing:
-        raise HandoffError("%s: missing %s" % (where, ", ".join(missing)))
+        raise HandoffError("%s: missing %s%s" % (where, ", ".join(missing), " (every stage sets the prompt of its round; "
+                                                 "see %s)" % EXAMPLE if "prompt" in missing else ""))
     return Stage(**{k: keys.get(k, "") for k in ("role", "name", "next", "failure", "max_round", "worktree", "blocked",
                                                   "prompt")})
 
@@ -251,7 +204,8 @@ def _workflow(source: str, name: str, scalars: Dict[str, str], raw: Dict[str, Di
 
 def parse(text: str, source: str) -> Workflows:
     """The workflows in text, each checked to be a shape the routing supports; HandoffError names what is not."""
-    default, tree = _tree(text, source)
+    settings, tree = _tree(text, source)
+    default, task_default = settings["default"], settings.get("task_default", "")
     flows = {n: _workflow(source, n, scalars, stages) for n, (scalars, stages) in tree.items()}
     if default not in flows:
         raise HandoffError("%s: default '%s' is not a defined workflow (defined: %s)" % (source, default, ", ".join(flows)))
@@ -259,14 +213,23 @@ def parse(text: str, source: str) -> Workflows:
         raise HandoffError("%s: default '%s' is a design review workflow (implement role starter); default must name an "
                            "implementation workflow, and a design loop is started with --workflow %s"
                            % (source, default, default))
-    return Workflows(source, default, flows)
+    if "task_default" in settings:
+        if task_default not in flows:
+            raise HandoffError("%s: task_default '%s' is not a defined workflow (defined: %s)"
+                               % (source, task_default, ", ".join(flows)))
+        why = task_error(flows[task_default])
+        if why:
+            raise HandoffError("%s: task_default '%s': %s" % (source, task_default, why))
+    return Workflows(source, default, flows, task_default)
 
 
 def load(main: str) -> Workflows:
-    """The project's workflows.yaml when it exists (it replaces the built-in ones), else the built-in workflows."""
+    """The project's workflows.yaml; the runtime defines no workflow of its own (move-handoff-task-text-to-config D5)."""
     path = path_of(main)
     if not os.path.isfile(path):
-        return parse(BUILTIN, BUILTIN_SOURCE)
+        raise HandoffError("workflows not found: %s. Rerun the project installer (scripts/skills/install.sh of "
+                           "wk-agent-ops), which creates it from %s, or copy that example file there"
+                           % (path, EXAMPLE))
     try:
         with open(path, encoding="utf-8", errors="surrogateescape") as f:
             return parse(f.read(), path)
@@ -290,7 +253,10 @@ def select(main: str, name: str, roles: Optional[KV], task: bool = False) -> Wor
     """The named workflow, or the default one; its roles are checked against roles.yaml when given. For a task loop
     (task) the workflow is checked to suit one and its finish stage dropped first, so only the roles it uses count."""
     wfs = load(main)
-    n = name or wfs.default
+    if task and not name and not wfs.task_default:
+        raise HandoffError("%s sets no task_default; set task_default to the workflow of task loops, or choose one "
+                           "with --workflow" % wfs.source)
+    n = name or (wfs.task_default if task else wfs.default)
     wf = wfs.flows.get(n)
     if wf is None:
         raise HandoffError("unknown workflow '%s'; %s defines: %s" % (n, wfs.source, ", ".join(wfs.flows)))
@@ -308,17 +274,16 @@ class NoHostError(HandoffError):
     """No host decides where a role opens (handoff-host-from-session D1, layer 5)."""
 
 
-def _composed(roles: KV, sec: str, stage: str, stage_prompt: str = "", forced: str = "",
-              need_host: bool = True) -> Dict[str, str]:
-    """The role's template with prompt set to the stage's composed prompt and instructions dropped, and its host
-    decided: forced (--host, else the workflow's), else the role's own, else the session's (design D1, D3). Without
-    need_host (a section no stage of the loop uses) an undecided host is left empty instead of refused."""
+def _composed(roles: KV, sec: str, stage_prompt: str, forced: str = "") -> Dict[str, str]:
+    """The role's template with prompt set to the stage's prompt followed by the role's instructions, instructions
+    dropped, and its host decided: forced (--host, else the workflow's), else the role's own, else the session's
+    (design D1, D3)."""
     t = {k: v for k, v in roles.section(sec).items() if k != "instructions"}
     r = RoleTemplate.from_kv(roles, sec)
-    t["prompt"] = compose(stage, stage_prompt, r.harness, r.instructions)
+    t["prompt"] = compose(stage_prompt, r.instructions)
     here = current()
     t["host"] = forced or r.host or (here[0] if here else "")
-    if not t["host"] and need_host:
+    if not t["host"]:
         raise NoHostError(no_host_error(sec))
     return t
 
@@ -329,7 +294,7 @@ def task_error(wf: Workflow) -> Optional[str]:
         return "a task loop cannot use the workflow %s, whose implement role is starter" % wf.name
     if wf.stages["review"].next == "finish":
         return ("a task loop has no finish stage, and the review of the workflow %s leads to finish; choose a workflow "
-                "whose review leads to end (built in: coding-review-flow)" % wf.name)
+                "whose review leads to end" % wf.name)
     if wf.stages["review"].worktree == "new":
         return ("the review stage of the workflow %s sets worktree: new; a task loop's reviewer works in the loop's "
                 "checkout" % wf.name)
@@ -346,46 +311,26 @@ def forced_host(option: str, wf: Workflow) -> str:
     return option or wf.host
 
 
-def stage_roles(roles: KV, wf: Workflow, path: str, task: bool = False, host: str = "") -> None:
+def stage_roles(roles: KV, wf: Workflow, path: str, host: str = "") -> None:
     """Write path with roles.yaml's top-level settings and one section per stage: the template of the role the stage
-    names, with the stage's worktree and name and its composed prompt in it; then design_review, its prompt the
-    built-in design review task. A design loop's workflow (wf.design) writes only its reviewer, under its role's name,
-    with the built-in design review task (design D4). The finish role's own template is checked for the removed
-    delivery setting first, before a stage name replaces its name, then every role written for a prompt of its own.
-    A task loop (task, with wf from for_task) gets the task loop's built-in prompts and no design_review.
-    Each section's host is decided here: host (the --host option), else the workflow's, else the role's own, else the
-    session's; NoHostError when none gives one."""
+    names, with the stage's worktree and name and its prompt followed by the role's instructions. A design loop's
+    workflow (wf.design) writes only its reviewer, under its role's name. The finish role's own template is checked for
+    the removed delivery setting first, before a stage name replaces its name, then every role written for a prompt of
+    its own. A task loop passes wf from for_task. Each section's host is decided here: host (the --host option), else
+    the workflow's, else the role's own, else the session's; NoHostError when none gives one."""
     forced = forced_host(host, wf)
     lines = ['%s: "%s"' % (k, roles.value(k)) for k in roles.keys() if roles.value(k)]
-    if wf.design:
-        st = wf.stages["review"]
-        role_prompt_check(roles, st.role)
-        t = _composed(roles, st.role, "design_review", forced=forced)
-        if st.worktree:
-            t["worktree"] = st.worktree
-        if st.name:
-            t["name"] = st.name
-        lines += [st.role + ":"] + ['  %s: "%s"' % kv for kv in t.items()]
-        with open(path, "w", encoding="utf-8", errors="surrogateescape") as f:
-            f.write("\n".join(lines) + "\n")
-        return
-    stages = wf.stages
+    stages = {"review": wf.stages["review"]} if wf.design else wf.stages
     if "finish" in stages:
         legacy_delivery_check(roles, stages["finish"].role, in_roles=True)
     for st in stages.values():
         role_prompt_check(roles, st.role)
-    design = not task and bool(roles.section("design_review"))
-    if design:
-        role_prompt_check(roles, "design_review")
     for name, st in stages.items():
-        t = _composed(roles, st.role, "task_" + name if task else name, st.prompt, forced)
+        t = _composed(roles, st.role, st.prompt, forced)
         if st.worktree:
             t["worktree"] = st.worktree
         if st.name:
             t["name"] = st.name
-        lines += [name + ":"] + ['  %s: "%s"' % kv for kv in t.items()]
-    if design:
-        lines += ["design_review:"] + ['  %s: "%s"' % kv for kv in _composed(roles, "design_review", "design_review",
-                                                                                  forced=forced, need_host=False).items()]
+        lines += [(st.role if wf.design else name) + ":"] + ['  %s: "%s"' % kv for kv in t.items()]
     with open(path, "w", encoding="utf-8", errors="surrogateescape") as f:
         f.write("\n".join(lines) + "\n")

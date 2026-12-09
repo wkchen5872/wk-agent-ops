@@ -75,8 +75,9 @@ class FinishWriteFailureTest(unittest.TestCase):
               "--note", "push rejected").check_returncode()
         v = fx.values(HL=worktree)
         hl = v["HL"]
+        # The finish pane's messages that carry the finish record line; the first opened it.
         retries = lambda: sum(1 for l in self.fx.read(v["STATE"] + "/herdr/prompts").splitlines()
-                              if l.startswith("w2:p3") and "重試收尾" in l)
+                              if l.startswith("w2:p3") and "--role finish" in l) - 1
         patch, hits = failing("mkdir", "*.finish-retry-*")
         rc, out = self.finish(hl, v, [patch])
         n1 = retries()

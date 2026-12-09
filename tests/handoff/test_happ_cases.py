@@ -213,7 +213,7 @@ class HappCases(unittest.TestCase):
         self.assertEqual([self.box.happ_opt(call, key) for key in options],
                          [CHANGE, str(self.shared), "claude - impl - add-export", "false",
                           '["claude","--model","opus","--effort","high","--name","claude - impl - add-export"]'], call)
-        self.assertTrue(grep(self.box.happ_opt(call, "task"), "openspec-apply-change add-export"), call)
+        self.assertTrue(grep(self.box.happ_opt(call, "task"), "--role implement"), call)
 
     def test_happ_10(self):
         """loop.yaml records the terminal, space, tab and the space the loop opened"""
@@ -237,14 +237,14 @@ class HappCases(unittest.TestCase):
         self.assertEqual(loop.value("reviewer.session"), "t2", self.log(self.shared))
         self.assertEqual(loop.value("herdr_app.spaces"), "sp1", self.log(self.shared))
         self.assertEqual(self.count("space.new"), 1, call)
-        self.assertTrue(grep(self.box.happ_opt(call, "task"), "change-impl-review add-export"), call)
+        self.assertTrue(grep(self.box.happ_opt(call, "task"), "--role review"), call)
         self.assertTrue(self.box.routed(self.shared, "01-implement.yaml"), self.log(self.shared))
 
     def test_happ_12(self):
         """changes-required is sent to the implementer's idle terminal and the record is processed"""
         self.review(self.shared, "failure")
         self.box.route_in(self.shared)
-        self.assertTrue(grep(self.box.hc_sends(), "^t1\t.*changes-required"), self.box.hc_sends())
+        self.assertTrue(grep(self.box.hc_sends(), "^t1\t.*--role implement"), self.box.hc_sends())
         self.assertTrue(self.box.routed(self.shared, "02-review.yaml"), self.log(self.shared))
 
     def test_happ_13(self):
@@ -332,7 +332,7 @@ class HappCases(unittest.TestCase):
         self.assertEqual(self.count("tab.new"), 1, self.log(worktree))
         self.assertEqual(self.box.ncount(), notices + 1, self.box.jl())
         self.assertEqual(self.loop(worktree).value("reviewer.session"), "t2", self.log(worktree))
-        self.assertIn("change-impl-review add-export", read(self.unconfirmed(worktree, "reviewer")))
+        self.assertIn("--role review", read(self.unconfirmed(worktree, "reviewer")))
         self.assertTrue(self.box.routed(worktree, "01-implement.yaml"), self.log(worktree))
         self.assertTrue(self.notice(), self.box.jl())
 
@@ -434,8 +434,8 @@ class HappCases(unittest.TestCase):
         self.box.route_in(project)
         self.assertEqual(self.box.created(), "0", self.box.msgs())
         self.assertEqual(self.loop(project).value("reviewer.session"), "t1", self.box.hc_sends())
-        self.assertTrue(grep(self.box.msgs(), "^impl-1\t.*changes-required"), self.box.msgs())
-        self.assertTrue(grep(self.box.hc_sends(), "^t1\t.*第 2 輪"), self.box.hc_sends())
+        self.assertTrue(grep(self.box.msgs(), "^impl-1\t.*--role implement"), self.box.msgs())
+        self.assertTrue(grep(self.box.hc_sends(), "^t1\t.*--role review"), self.box.hc_sends())
         self.assertEqual(self.box.happ_opt(self.box.happ_do("space.new"), "name"), CHANGE)
 
     def test_happ_29(self):
@@ -618,7 +618,7 @@ class HappCases(unittest.TestCase):
         self.box.route_in(self.agy_worktree, env={"HC_TERMINAL_ID": "t1"})
         call = self.box.happ_do("tab.new")
         self.assertEqual(self.box.happ_opt(call, "argv"), self.agy_argv, call)
-        self.assertTrue(grep(self.box.happ_opt(call, "task"), "^/change-impl-review add-export"), call)
+        self.assertTrue(grep(self.box.happ_opt(call, "task"), "--role review"), call)
         self.assertTrue(self.box.routed(self.agy_worktree, "01-implement.yaml"), self.log(self.agy_worktree))
 
     def test_happ_45(self):
@@ -627,5 +627,5 @@ class HappCases(unittest.TestCase):
         self.box.route_in(self.agy_worktree, env={"HC_TERMINAL_ID": "t2"})
         self.advance(self.agy_worktree, "repaired")
         self.box.route_in(self.agy_worktree, env={"HC_TERMINAL_ID": "t1"})
-        self.assertTrue(grep(self.box.hc_sends(), "^t2\t.*第 2 輪.*change-impl-review"), self.box.hc_sends())
+        self.assertTrue(grep(self.box.hc_sends(), "^t2\t.*--role review"), self.box.hc_sends())
         self.assertTrue(self.box.routed(self.agy_worktree, "03-implement.yaml"), self.log(self.agy_worktree))

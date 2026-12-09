@@ -26,7 +26,9 @@ run the handoff runtime's writer, which checks every field and numbers the file.
   --head <commit> --note "<one sentence>" [--report <path>]
 ```
 
-When your prompt names the writer by another path, use that path. Run it from inside the
+In a loop, every message a role is given ends with this command for its stage, with the change, the role and
+(for a review) the reviewed commit already filled in: fill in the status, the note and a review's report, and run
+it. When your prompt names the writer by another path, use that path. Run it from inside the
 worktree you worked in. It prints the path of the record it wrote; a non-zero exit means
 nothing was written — read the message, fix the input, and run it again. A writer that still
 asks for `--verdict` is an older runtime: follow its `--help` and tell the user to upgrade it.
@@ -40,7 +42,7 @@ installed: write no record and report that to the user. Do not write the file by
 | --- | --- | --- |
 | `implement` | After the round's changes pass their tests and are committed locally | `done`; `blocked` when you cannot finish and need the user, including when finishing needs a decision that differs from the approved `design.md`: leave the design unchanged and name the decision in `--note`, because the review checks the code against the design and cannot tell an approved change from your own |
 | `review` | After the verdict is decided and the report is saved in the directory the instruction names (`.agent-handoff/<change-id>/reviews/`); a loop review reads and posts to no PR | The verdict decides it: `pass` is `done`, `changes-required` is `failure`, `blocked` is `blocked`. Pass the saved report with `--report` (a `failure` record needs it). When the report cannot be saved, write no record |
-| `finish` | After `openspec-commit` completes or stops | Use `done` when the six-step local workflow completes, including when step 6 is skipped as prescribed. If it stops, use `blocked` and name the step and reason in `--note`. |
+| `finish` | After the finish work your instructions name (in the example roles, `openspec-commit`) completes or stops | Use `done` when the six-step local workflow completes, including when step 6 is skipped as prescribed. If it stops, use `blocked` and name the step and reason in `--note`. |
 
 ## Fields
 
@@ -49,7 +51,7 @@ installed: write no record and report that to the user. Do not write the file by
 | `change` | The OpenSpec change ID, or in a task loop (`handoff-start --name`) the loop's name (kebab-case). |
 | `round` | Set by the writer: the number of implementation rounds so far. |
 | `role` | `implement`, `review`, or `finish`. |
-| `status` | `done`: the round is finished and the loop moves on. `failure`: the round is finished but did not pass; only a `review` record can be `failure`, and the implementer gets the report. `blocked`: the round cannot go on. A `blocked` record stops automatic routing and no role continues. The user is notified; when the stage has `blocked: starter` (the built-in workflows do) and the loop has a starter, the session that ran `handoff-start` also gets one report with the note. |
+| `status` | `done`: the round is finished and the loop moves on. `failure`: the round is finished but did not pass; only a `review` record can be `failure`, and the implementer gets the report. `blocked`: the round cannot go on. A `blocked` record stops automatic routing and no role continues. The user is notified; when the stage has `blocked: starter` (the example workflows do) and the loop has a starter, the session that ran `handoff-start` also gets one report with the note. |
 | `head` | The commit handed over (`implement`), reviewed (`review`), or produced (`finish`). The writer stores the full SHA. |
 | `report` | Optional for any role, required for `failure`: a file inside this worktree. The writer stores its path relative to the worktree root and refuses a path that leaves the worktree. |
 | `note` | Required: one sentence for a human on what the round did, or why it is blocked. |

@@ -27,7 +27,6 @@ from ..hosts.delivery import Status
 from ..jsonvalues import field, json_values, raw_field, raw_text
 from ..model import Loop, Record, Role, RoleTemplate, legacy_delivery_check, loop_key_of
 from ..notify import log, notify
-from ..prompts import handoff_write
 from ..route import Facts, Step
 from .finish import captured, finish_check, open_finish
 
@@ -129,49 +128,27 @@ def _write(path: str, key: str, value: str) -> bool:
     return True
 
 
-def _review_text(phase: str, change: str, round: str, head: str, wt: str, prev: str) -> str:
-    """What the open reviewer is asked for a round: an implementation review, or a design review in a design loop."""
-    if phase == "design":
-        text = ("[agent-handoff] {c} 第 {r} 輪：這是交接迴圈第 {r} 輪的設計審查，請以 change-design-review 審查 commit {h}（worktree {w}）。"
-                "報告存到 {w}/.agent-handoff/{c}/reviews/，完成後依 agent-handoff Skill 以 {hw} --change {c} --role review "
-                "記錄結果：結論 pass 用 --status done，changes-required 用 --status failure，"
-                "blocked 用 --status blocked；--report 指向該報告，--note 用一句話說明結論；作者由 handoff hook 通知，你不要自己傳訊。")
-    elif phase == "task":
-        text = ("[agent-handoff] {c} 第 {r} 輪：這是交接迴圈第 {r} 輪的審查，請依 {w}/.agent-handoff/{c}/task.md 的任務審查 "
-                "commit {h}（worktree {w}）。報告存到 {w}/.agent-handoff/{c}/reviews/，完成後依 agent-handoff Skill 以 {hw} "
-                "--change {c} --role review 記錄結果：結論 pass 用 --status done，changes-required 用 --status failure，"
-                "blocked 用 --status blocked；--report 指向該報告，--note 用一句話說明結論；實作者由 handoff hook 通知，你不要自己傳訊。")
-    else:
-        text = ("[agent-handoff] {c} 第 {r} 輪：這是交接迴圈第 {r} 輪的實作審查，請以 change-impl-review 審查 commit {h}（worktree {w}）。"
-                "報告存到 {w}/.agent-handoff/{c}/reviews/，完成後依 agent-handoff Skill 以 {hw} --change {c} --role review "
-                "記錄結果：結論 pass 用 --status done，changes-required 用 --status failure，"
-                "blocked 用 --status blocked；--report 指向該報告，--note 用一句話說明結論；實作者由 handoff hook 通知，你不要自己傳訊。")
-    text = text.format(c=change, r=round, h=head, w=wt, hw=handoff_write())
-    return text + ("上一輪報告：%s。" % prev if prev else "")
+def no_stage_prompt(loop_path: str, sec: str, stage: str, round: str) -> Optional[Outcome]:
+    """A loop started before stages recorded their prompts holds none for this stage (design D11): no task is sent,
+    and the loop stops for the user; None when the prompt is there."""
+    if kvfile.load(loop_path).value(sec + ".prompt"):
+        return None
+    o = Outcome("user:no-stage-prompt")
+    o.detail = ("loop.yaml 沒有 %s 階段的 prompt（這個迴圈在階段記錄 prompt 之前啟動），第 %s 輪未交給 %s 階段，迴圈已停住。"
+                % (stage, round, stage))
+    o.next = "依 workflows.yaml 的 %s 階段 prompt 手動交代這一輪，或清理後以新的 runtime 重新啟動迴圈。" % stage
+    return o
 
 
-def _repair_text(phase: str, change: str, round: str, head: str, root: str, report: str) -> str:
-    """What the implementer, or a design loop's author, is told after changes-required. The author never had a role
-    prompt, so the design text gives both handoff-write commands in full. A task loop's text names its task file."""
-    if phase == "task":
-        return ("[agent-handoff] %s 第 %s 輪審查結果為 changes-required。受審 commit：%s。報告：%s/%s。任務：%s/.agent-handoff/%s/task.md。"
-                "請依報告修正，本機 commit（不要 push，也不要切換分支），再執行：%s --change %s --role implement --status done "
-                "--head HEAD --note \"<這一輪修正了什麼>\"。" % (change, round, head, root, report, root, change, handoff_write(), change))
-    if phase != "design":
-        return ("[agent-handoff] %s 第 %s 輪審查結果為 changes-required。受審 commit：%s。報告：%s/%s。請依報告修正，測試通過後本機 "
-                "commit，再寫 implement 交件單。" % (change, round, head, root, report))
-    hw = "%s --change %s --role implement" % (handoff_write(), change)
-    return ("[agent-handoff] %s 第 %s 輪設計審查結果為 changes-required。受審 commit：%s。報告：%s/%s。請依報告修正 planning artifacts，"
-            "本機 commit（不要 push），再執行：%s --status done --head HEAD --note \"<這一輪修正了什麼>\"。"
-            "需要使用者決定時改執行：%s --status blocked --head HEAD "
-            '--note "<需要使用者決定的事>"。' % (change, round, head, root, report, hw, hw))
-
-
-def to_reviewer(d: str, root: str, change: str, head: str, round: str) -> Optional[Outcome]:
-    """Open the reviewer with the round, or message the open one; None when its host is not installed."""
+def to_reviewer(d: str, root: str, change: str, head: str, round: str, record: str) -> Optional[Outcome]:
+    """Open the reviewer with the review stage's message for the round, or message the open one the same (design D1);
+    record is the implement record handed over. None when its host is not installed."""
     loop_path = worktree.loop_yaml(d)
     if host_missing(loop_path, "reviewer"):
         return None
+    stop = no_stage_prompt(loop_path, "review_template", "review", round)
+    if stop is not None:
+        return stop
     prev = prev_text(d)
     o = Outcome(outcome="retry", next=retry_next(root))
     kv = kvfile.load(loop_path)
@@ -218,7 +195,7 @@ def to_reviewer(d: str, root: str, change: str, head: str, round: str) -> Option
             if not _write(loop_path, "reviewer.worktree", wt):
                 o.action, o.detail = "reviewer:open-failed", "無法把審查 worktree 記入 loop.yaml，第 %s 輪未交給審查者，迴圈已停住。" % round
                 return o
-        dv, out = captured(launch.open_role, d, "review_template", wt, head, round, prev)
+        dv, out = captured(launch.open_role, d, "review_template", wt, head, round, prev, record)
         if dv.status is Status.CONFIRMED:
             sid = dv.session
             if worktree.loop_set(d, "reviewer.session", sid):
@@ -246,7 +223,7 @@ def to_reviewer(d: str, root: str, change: str, head: str, round: str) -> Option
             o.action = "user:review-move-failed"
             o.detail = "無法把審查 worktree %s 移到 %s，第 %s 輪未交給審查者，迴圈已停住。" % (wt, head[:7], round)
             return o
-    text = _review_text(kv.value("phase"), change, round, head, wt, prev)
+    text = launch.stage_text(d, "review_template", head, round, prev, record)
     dv, out = captured(launch.message, d, "reviewer", sess, text)
     if dv.status is Status.CONFIRMED:
         o.action, o.outcome, o.kind = "reviewer:messaged:" + sess, "delivered", "implement"
@@ -259,22 +236,27 @@ def to_reviewer(d: str, root: str, change: str, head: str, round: str) -> Option
     return o
 
 
-def to_implementer(d: str, root: str, change: str, head: str, round: str, report: str) -> Optional[Outcome]:
-    """Message the implementer the review report; None when its host is not installed."""
+def to_implementer(d: str, root: str, change: str, head: str, round: str, report: str,
+                   record: str) -> Optional[Outcome]:
+    """Hand the implementer, or a design loop's author, the implement stage's message for the next round (design D1,
+    D3, D7); record is the review record handed back. None when its host is not installed."""
     loop_path = worktree.loop_yaml(d)
     if host_missing(loop_path, "implementer"):
         return None
+    # The round the implementer will write: the reviewed round plus one, on every path (design D3).
+    nxt = str(int(round) + 1) if round.isdigit() else round
+    stop = no_stage_prompt(loop_path, "implement_template", "implement", nxt)
+    if stop is not None:
+        return stop
     o = Outcome()
     kv = kvfile.load(loop_path)
     sess = kv.value("implementer.session")
-    text = _repair_text(kv.value("phase"), change, round, head, root, report)
-    # Replaced by handoff-set, or its pane still waits for the first prompt (it stopped at a dialog): the new implementer
-    # opens with its template's prompt for the next round, followed by the repair message, which names the report
-    # even when a custom stage prompt does not.
+    report = "%s/%s" % (root, report)
+    # Replaced by handoff-set, or its pane still waits for the first prompt (it stopped at a dialog): the new
+    # implementer opens with the same message the open one would get.
     if not sess or kv.value("implementer.pending_prompt") == "true":
-        nxt = str(int(round) + 1) if round.isdigit() else round
         dv, out = captured(launch.open_role, d, "implement_template", kv.value("implementer.worktree") or root, head, nxt,
-                           "%s/%s" % (root, report), text)
+                           report, record)
         if dv.status is Status.CONFIRMED:
             if worktree.loop_set(d, "implementer.session", dv.session):
                 o.action, o.outcome, o.kind, o.verdict = ("implementer:opened:" + dv.session, "delivered", "review",
@@ -291,6 +273,7 @@ def to_implementer(d: str, root: str, change: str, head: str, round: str, report
             o.detail = "無法開啟實作者的 Session（%s），第 %s 輪的審查報告未交給實作者，迴圈已停住。" % (_last(out), round)
             o.next = retry_next(root)
         return o
+    text = launch.stage_text(d, "implement_template", head, nxt, report, record)
     dv, out = captured(launch.message, d, "implementer", sess, text)
     if dv.status is Status.CONFIRMED:
         o.action, o.outcome, o.kind, o.verdict = "implementer:messaged:" + sess, "delivered", "review", "changes-required"
@@ -432,9 +415,9 @@ def route_dir(d: str, root: str, manual: bool, stop: Stop) -> None:
     change = loop.change
     dec = route.decide(base, r, loop, Facts(root, git.head(root), git.clean(root), harness.record_check(loop_path, rec)))
     if dec.step is Step.TO_REVIEWER:
-        o = to_reviewer(d, root, change, r.head, r.round)
+        o = to_reviewer(d, root, change, r.head, r.round, rec)
     elif dec.step is Step.TO_IMPLEMENTER:
-        o = to_implementer(d, root, change, r.head, r.round, r.report)
+        o = to_implementer(d, root, change, r.head, r.round, r.report, rec)
     elif dec.step is Step.OPEN_FINISH:
         o = to_finish(d, root, loop, r.round)
     elif dec.step is Step.FINISH_DONE:

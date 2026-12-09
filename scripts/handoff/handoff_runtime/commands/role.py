@@ -540,7 +540,7 @@ def _repair_now(rec: str, change: str) -> int:
     base, rdir = os.path.basename(rec), os.path.dirname(rec)
     wt = os.path.normpath(os.path.join(rdir, "..", ".."))
     r = Record.from_kv(kvfile.load(rec))
-    o = route_cmd.to_implementer(rdir, wt, change, r.head, r.round, r.report)
+    o = route_cmd.to_implementer(rdir, wt, change, r.head, r.round, r.report, rec)
     if o is None:
         raise HandoffError("the implementer was replaced, but its host is not installed, so %s was not handed to it"
                            % base)

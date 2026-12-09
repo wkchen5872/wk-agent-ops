@@ -136,7 +136,6 @@ class SetCases(unittest.TestCase):
         result = self.set(path, "implement", "--max-round", "2")
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual(len(self.to_impl()), 1, self.box.msgs())
-        self.assertIn("changes-required", self.to_impl()[0])
         self.assertEqual(self.actions(path, "02-review.yaml"), ["user:round-limit", "implementer:messaged:impl-1"])
         again = self.set(path, "implement", "--max-round", "2")
         self.assertEqual((again.returncode, len(self.to_impl())), (0, 1), again.stdout)
@@ -231,7 +230,7 @@ class ReplaceImplementerCases(unittest.TestCase):
     OVERRIDE = "codex:gpt-6.2-sol:high"
 
     # Cases that start their own loop (a custom prompt, a reviewer worktree or the herdr host) call begin themselves.
-    CUSTOM = ("test_custom_prompt_gets_report", "test_report_in_review_worktree", "test_herdr_dialog_first_round",
+    CUSTOM = ("test_report_in_review_worktree", "test_herdr_dialog_first_round",
               "test_herdr_dialog_repair", "test_herdr_dialog_other_model",
               "test_herdr_dialog_rerun_other_settings", "test_herdr_dialog_close_fails")
 
@@ -356,20 +355,6 @@ class ReplaceImplementerCases(unittest.TestCase):
         result = self.set("implement", self.OVERRIDE, "--replace")
         self.assertEqual((result.returncode, self.box.created()), (0, "3"), result.stdout)
         self.assertEqual(self.box.git(self.work, "rev-parse", "HEAD"), head)
-
-    def test_custom_prompt_gets_report(self):
-        """a custom implement prompt without {report}: the new implementer still gets the verdict and the report
-        (codex-handoff-set-impl-r01/F-02)"""
-        self.begin(prompt='"$openspec-apply-change {change}。請完成第 {round} 輪的任務。"')
-        self.assertNotIn("r.md", self.opened(1))
-        self.implement()
-        self.changes()
-        result = self.set("implement", self.OVERRIDE, "--replace")
-        self.assertEqual((result.returncode, self.box.created()), (0, "3"), result.stdout)
-        goal = self.opened(3)
-        self.assertIn("請完成第 2 輪的任務", goal)
-        self.assertIn("changes-required", goal)
-        self.assertIn(str(self.work / "r.md"), goal)
 
     def test_report_in_review_worktree(self):
         """with the reviewer in its own worktree the new implementer gets the report's absolute path there"""
