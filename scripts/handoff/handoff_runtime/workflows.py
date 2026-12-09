@@ -308,15 +308,17 @@ class NoHostError(HandoffError):
     """No host decides where a role opens (handoff-host-from-session D1, layer 5)."""
 
 
-def _composed(roles: KV, sec: str, stage: str, stage_prompt: str = "", forced: str = "") -> Dict[str, str]:
+def _composed(roles: KV, sec: str, stage: str, stage_prompt: str = "", forced: str = "",
+              need_host: bool = True) -> Dict[str, str]:
     """The role's template with prompt set to the stage's composed prompt and instructions dropped, and its host
-    decided: forced (--host, else the workflow's), else the role's own, else the session's (design D1, D3)."""
+    decided: forced (--host, else the workflow's), else the role's own, else the session's (design D1, D3). Without
+    need_host (a section no stage of the loop uses) an undecided host is left empty instead of refused."""
     t = {k: v for k, v in roles.section(sec).items() if k != "instructions"}
     r = RoleTemplate.from_kv(roles, sec)
     t["prompt"] = compose(stage, stage_prompt, r.harness, r.instructions)
     here = current()
     t["host"] = forced or r.host or (here[0] if here else "")
-    if not t["host"]:
+    if not t["host"] and need_host:
         raise NoHostError(no_host_error(sec))
     return t
 
@@ -384,6 +386,6 @@ def stage_roles(roles: KV, wf: Workflow, path: str, task: bool = False, host: st
         lines += [name + ":"] + ['  %s: "%s"' % kv for kv in t.items()]
     if design:
         lines += ["design_review:"] + ['  %s: "%s"' % kv for kv in _composed(roles, "design_review", "design_review",
-                                                                                  forced=forced).items()]
+                                                                                  forced=forced, need_host=False).items()]
     with open(path, "w", encoding="utf-8", errors="surrogateescape") as f:
         f.write("\n".join(lines) + "\n")

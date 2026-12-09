@@ -25,12 +25,14 @@ sources:
 │   Session Host    │  ×  │     Harness       │  ×  │       Model       │
 │  (開在哪裡/誰管理) │     │  (跑哪個 AI CLI)   │     │   (使用什麼模型)   │
 ├───────────────────┤     ├───────────────────┤     ├───────────────────┤
-│ • xirp (預設)      │     │ • claude          │     │ • opus / sonnet   │
+│ • xirp            │     │ • claude          │     │ • opus / sonnet   │
 │ • herdr (TUI)     │     │ • codex           │     │ • gpt-6.2-sol     │
 │ • herdr-app (桌面) │     │ • pi              │     │ • provider/model  │
 │                   │     │ • agy             │     │ • Gemini           │
 └───────────────────┘     └───────────────────┘     └───────────────────┘
 ```
+
+角色的 Session Host 沒有預設值：`handoff-start` 依序取 `--host`、workflow 的 `host`、角色的 `host`、執行指令的 Session 所在的宿主，都沒有時停下並提示 `--host`。順序見 [Session hosts](README.md#session-hosts工作階段宿主)。
 
 - **角色與階段**：`roles.yaml` 的角色決定工具、模型、effort 與固定職責（`instructions`）；workflow 的階段決定每一輪的任務（`prompt`，未設時用內建任務）與交給誰。`handoff-start` 把兩者組成一份 prompt 記進 `loop.yaml`，之後各輪都讀這份紀錄。`handoff-start --role` 只用角色本身，經 `agent-start` 的啟動器開一個 Agent，不經過迴圈。
 - **單機範圍**：交件單（`.agent-handoff/`）與 Stop hook 僅存在於本機。預設不執行 `git push`、不開 PR、不寫 GitHub。跨人協作一律透過 GitHub PR（`repo-pr`、`change-impl-review`）。

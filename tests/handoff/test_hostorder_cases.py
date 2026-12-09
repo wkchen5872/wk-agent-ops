@@ -186,6 +186,44 @@ class HostOrderCases(unittest.TestCase):
         message = result.stdout.strip().split("\n")[-1].split("handoff-start: ", 1)[-1]
         self.assertTrue([l for l in doctor.stdout.split("\n") if l.startswith("fail ") and message in l], doctor.stdout)
 
+    def test_dialog_rerun_uses_recorded_host(self):
+        """a loop started with --host whose implementer stopped at a dialog resumes from a plain terminal with the
+        command it names, on the recorded host and pane (codex-handoff-host-from-session-r02/F-01)"""
+        path = self.project("dlg-loop")
+        (self.box.hs() / "not-ready").touch()
+        first = self.start(path, "--host", "herdr")
+        self.assertNotEqual(first.returncode, 0, first.stdout)
+        self.assertEqual(self.loop(path).value("implementer.pending_prompt"), "true", first.stdout)
+        (self.box.hs() / "not-ready").unlink()
+        result = self.start(path)
+        self.started(result)
+        self.assertEqual(len(grep(self.box.herdr_calls(), "worktree open")), 1, result.stdout)
+        self.assertTrue(grep(self.box.herdr_prompts(), "openspec-apply-change"), result.stdout)
+
+    def test_dialog_rerun_task_loop(self):
+        """the same for a task loop (codex-handoff-host-from-session-r02/F-01)"""
+        path = self.project("dlg-task")
+        (self.box.hs() / "not-ready").touch()
+        task = ("--name", "fix-readme", "--prompt", "fix it")
+        first = self.box.start_in(path, *task, "--host", "herdr", stderr=subprocess.STDOUT)
+        self.assertNotEqual(first.returncode, 0, first.stdout)
+        (self.box.hs() / "not-ready").unlink()
+        result = self.box.start_in(path, *task, stderr=subprocess.STDOUT)
+        self.started(result)
+        self.assertTrue(grep(self.box.herdr_prompts(), "task.md"), result.stdout)
+
+    def test_unused_design_review_without_host(self):
+        """a design_review section with no host does not stop an implementation loop whose roles all have one, and
+        doctor still reports it (codex-handoff-host-from-session-r02/F-02)"""
+        path = self.project("unused-dr")
+        for role in ("engineer", "reviewer", "closer"):
+            self.role_host(path, role, "xirp")
+        self.started(self.start(path))
+        self.assertEqual(self.hosts(path), ["xirp"] * 3)
+        doctor = self.doctor(path)
+        self.assertNotEqual(doctor.returncode, 0, doctor.stdout)
+        self.assertTrue(grep(doctor.stdout, "^fail host .*design_review"), doctor.stdout)
+
     # 3.1 handoff-set
 
     def set_review(self, path, env):

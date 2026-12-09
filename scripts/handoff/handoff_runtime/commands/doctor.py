@@ -9,7 +9,7 @@ from typing import List
 from agent_runtime import git
 
 from .. import HandoffError, change_from_arg, checks, is_id, kvfile, workflows, worktree
-from ..model import HOST_NAMES, Loop, check_line, legacy_delivery_check, moved_settings_check
+from ..model import HOST_NAMES, Loop, check_line, legacy_delivery_check, moved_settings_check, no_host_error
 
 HELP = """Check that this machine can run an agent handoff loop, before any session opens.
 Usage: handoff-doctor [branch]
@@ -64,6 +64,12 @@ def _check_repo(main_wt: str, host: str = "") -> int:
             return 1
         except HandoffError as e:
             print("\n".join(checks.check_base(roles) + [check_line("fail", "role", str(e))]))
+            return 1
+        # A design_review no stage uses has its host left empty when none is decided (codex-handoff-host-from-session-r02/F-02).
+        if "design_review" in secs and not kvfile.load(scratch).value("design_review.host"):
+            secs.remove("design_review")
+            checks.preflight(scratch, secs, roles)
+            print(check_line("fail", "host", no_host_error("design_review")))
             return 1
         return checks.preflight(scratch, secs, roles)
     finally:

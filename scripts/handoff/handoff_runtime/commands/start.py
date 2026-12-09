@@ -153,6 +153,25 @@ def _resume(change: str, loop_dir: str) -> int:
     return 0
 
 
+def _waiting_task(name: str, main: str) -> Optional[str]:
+    """The task loop of that name whose implementer waits at a dialog, when this checkout holds it; else None."""
+    d, top = worktree.find_any_loop(name, main), git.toplevel()
+    if (d is not None and top is not None and worktree.load_loop(d).value("phase") == "task" and _pending(d)
+            and os.path.realpath(os.path.dirname(os.path.dirname(d))) == os.path.realpath(top)):
+        return d
+    return None
+
+
+def _waiting(change: str, main: str, task: bool) -> Optional[str]:
+    """The loop whose implementer waits at a dialog, which a rerun resumes from its recorded host; else None."""
+    if task:
+        return _waiting_task(change, main)
+    d = worktree.find_loop_dir(change, main)
+    if d is None or worktree.load_loop(d).value("phase") in ("design", "task") or not _pending(d):
+        return None
+    return d
+
+
 def _create_worktree(main: str, change: str, mode: str) -> str:
     branch = "feature/" + change
     if mode == "here":
@@ -224,10 +243,9 @@ def _start(change: str, mode: str, main: str, scratch: str, tfile: str, wf: work
     if task is not None:
         # The task loop's implementer waits at a dialog: the same command, in the loop's own checkout, sends it its first
         # prompt; from any other checkout the name is in use (codex-handoff-task-loop-impl-r02/F-03).
-        top = git.toplevel()
-        if (d is not None and top is not None and worktree.load_loop(d).value("phase") == "task" and _pending(d)
-                and os.path.realpath(os.path.dirname(os.path.dirname(d))) == os.path.realpath(top)):
-            return _resume(change, d)
+        waiting = _waiting_task(change, main)
+        if waiting is not None:
+            return _resume(change, waiting)
         here = _task_checkout(change, main)
         mode = "here"  # the checkout in use is checked, never feature/<name> (codex-handoff-task-loop-impl-r01/F-04)
     elif d is not None and worktree.load_loop(d).value("phase") in ("design", "task"):
@@ -472,7 +490,14 @@ def main(args: List[str]) -> int:
                                "--reviewer-session)" % (wf.name, ", ".join(refused)))
         review_sec = wf.stages["review"].role if wf.design else "review"
         if has_roles:
-            workflows.stage_roles(kvfile.load(roles), wf, scratch, name is not None, host)
+            try:
+                workflows.stage_roles(kvfile.load(roles), wf, scratch, name is not None, host)
+            except workflows.NoHostError:
+                # A loop waiting at a dialog resumes on the host loop.yaml recorded (codex-handoff-host-from-session-r02/F-01).
+                waiting = None if wf.design else _waiting(change, main_wt, name is not None)
+                if waiting is None:
+                    raise
+                return _resume(change, waiting)
             tfile = scratch
             if impl_ov:
                 apply_override(scratch, "implement", impl_ov)
