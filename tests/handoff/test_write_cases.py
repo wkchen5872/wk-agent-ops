@@ -301,4 +301,3 @@ class AcceptCases(unittest.TestCase):
         record = self.write("--role", "finish", "--status", "done", "--head", "HEAD", "--note", "n",
                             "--report", "latest/../notes.md")
         self.assertEqual(read(self.repo / record.value("report")), "drafts\n")
-
