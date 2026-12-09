@@ -288,3 +288,17 @@ class AcceptCases(unittest.TestCase):
         """a passing review without --report has no report field"""
         record = self.write("--role", "review", "--status", "done", "--head", "HEAD", "--note", "passed")
         self.assertEqual((record.value("status"), record.get("report"), record.get("verdict")), ("done", None, None))
+
+    def test_link_then_parent_names_the_file_read(self):
+        """a path through a linked directory and then .. records the file that path opens, not its lexical twin
+        (codex-status-impl-r01/F-02)"""
+        (self.repo / "drafts/out").mkdir(parents=True)
+        (self.repo / "drafts/notes.md").write_text("drafts\n", encoding="utf-8")
+        (self.repo / "notes.md").write_text("root\n", encoding="utf-8")
+        (self.repo / "latest").symlink_to("drafts/out")
+        with (self.repo / ".git/info/exclude").open("a", encoding="utf-8") as stream:
+            stream.write("/drafts/\n/notes.md\n/latest\n")
+        record = self.write("--role", "finish", "--status", "done", "--head", "HEAD", "--note", "n",
+                            "--report", "latest/../notes.md")
+        self.assertEqual(read(self.repo / record.value("report")), "drafts\n")
+

@@ -571,7 +571,7 @@ class DesignCases(unittest.TestCase):
         self.assert_patterns(self.box.git(self.clean_main, "worktree", "list"), str(worktree), fixed=True)
         self.assertFalse(self.removed(AUTHOR), result.stdout)
         self.assertTrue(self.removed(REVIEWER), result.stdout)
-        for name in ("01-implement.yaml", "05-review.yaml", "r.md"):
+        for name in ("01-implement.yaml", "05-review.yaml", "worktree/r.md"):
             self.assertTrue((archive / name).is_file(), f"{result.stdout}\n{archive / name}")
         self.assertFalse((worktree / HANDOFF).exists(), result.stdout)
 

@@ -24,7 +24,7 @@ from ..worktree import loop_set
 HELP = """Open the finish session for a loop whose newest record is a current passing review.
 Usage: handoff-finish <branch>
   <branch>  feature/<change-id>, or the change id alone; no other branch prefix
-Requirements: the newest record of the loop is review/done/pass, its head equals the
+Requirements: the newest record of the loop is review/done (a passing review), its head equals the
 implementer worktree's HEAD, that worktree is clean, and no finish record exists.
 Run again before the finish session writes a record, it reports that session instead of opening another.
 After a blocked finish, it retries if the Change is unarchived and the finish worktree is clean

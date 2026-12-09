@@ -21,7 +21,7 @@ generated: { by: Codex/GPT-6, at: 2026-12-03T22:53:32+08:00 }
 ├── roles.yaml                  ← 專案的角色範本（安裝時缺少才建立，不覆寫）
 ├── afk-orchestrator.md         ← `afk_orchestrator` 角色的規則（安裝時缺少才建立，不覆寫）
 ├── workflows.yaml              ← 選用：專案的 workflow（安裝程式不建立；沒有時用內建 workflow）
-└── archive/<change-id>/        ← handoff-cleanup 歸檔的歷史交件單、報告與 Work Items
+└── archive/<change-id>/        ← handoff-cleanup 歸檔的歷史交件單、報告與 Work Items（迴圈目錄以外的報告在各 worktree 歸檔的 worktree/ 下）
     └── design-NN/              ← 每次設計迴圈各自的歸檔（01 起取第一個未用的編號）
 
 <loop-worktree>/.agent-handoff/<change-id>/

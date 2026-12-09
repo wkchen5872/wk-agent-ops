@@ -366,6 +366,26 @@ class Cleanup(Base):
         self.assertTrue((p / ".agent-handoff/archive" / NAME / "task-02" / p.name / "task.md").is_file(), out.stdout)
         self.assertEqual(sorted(x.name for x in arc.iterdir()), before)
 
+    def test_report_named_like_a_loop_file(self):
+        """an implement report at the checkout's task.md is archived beside, not over, the loop's task.md
+        (codex-status-impl-r01/F-01)"""
+        p = self.project("task-clean-collide")
+        out = self.task(p)
+        self.assertEqual(out.returncode, 0, out.stdout)
+        self.box.commit_in(p, "work")
+        (p / "task.md").write_text("implementation evidence\n", encoding="utf-8")
+        with (p / ".git/info/exclude").open("a", encoding="utf-8") as stream:
+            stream.write("/task.md\n")
+        self.assertEqual(self.hw(p, *IMPLEMENT, "--report", "task.md").returncode, 0)
+        self.box.route_in(p)
+        self.report(p, 1, "done")
+        self.box.route_in(p)
+        out = self.clean(p, "--yes")
+        self.assertEqual(out.returncode, 0, out.stdout)
+        arc = p / ".agent-handoff/archive" / NAME / "task-01" / p.name
+        self.assertEqual(read(arc / "task.md"), TASK, out.stdout)
+        self.assertEqual(read(arc / "worktree/task.md"), "implementation evidence\n", out.stdout)
+
     def test_linked_worktree_kept(self):
         main = self.project("task-clean-linked")
         other = self.box.tmp / "task-clean-linked-other"

@@ -23,12 +23,13 @@ Usage: handoff-cleanup <branch> [--abandon] [--yes]
   --abandon   clean up a loop that will not finish (no completing record needed)
 Requirements: the loop is complete (unless --abandon): its newest record is finish/done, or a passing review
 whose workflow ends there while no finish session was opened (handoff-finish); and every loop worktree is clean.
-A design loop (--workflow design-review-flow) is finished at review/done/pass; it keeps the author's session and checkout
+A design loop (--workflow design-review-flow) is finished at review/done (a passing review); it keeps the author's session and checkout
 and a reviewer given with --reviewer-session, and is archived to a new archive/<change-id>/design-NN/.
 A task loop (handoff-start --name) takes its loop name; it is finished at a passing review, keeps its checkout, the
 checkout's branch and a reviewer given with --reviewer-session, and is archived with its task.md to a new
 archive/<loop-name>/task-NN/.
-Records and the reports they reference move to <main worktree>/.agent-handoff/archive/<change-id>/, and so do
+Records and the reports they reference move to <main worktree>/.agent-handoff/archive/<change-id>/ (a report
+outside the loop directory under <worktree>/worktree/<its path>), and so do
 the work-items/WI-* directories of every worktree that is removed.
 The main worktree and the feature branch are never removed; merging stays separate.
 """
@@ -245,6 +246,10 @@ def _print_plan(p: _Plan, change: str, phase: str, arc: str, abandoned_at: Optio
     print("  kept: " + ("the checkout's branch" if phase == "task" else "branch feature/" + change))
 
 
+# Where a worktree's archive keeps the reports that lay outside the loop directory, by their worktree path.
+ARCHIVED_REPORTS = "worktree"
+
+
 def _archive(dirs: List[str], wis: List[str], arc: str) -> None:
     """Copy the records, the reports they reference and the Work Items into arc."""
     for x in dirs:
@@ -255,13 +260,20 @@ def _archive(dirs: List[str], wis: List[str], arc: str) -> None:
             _copy_tree(x, to)
         except OSError:
             raise HandoffError("could not archive %s; nothing was removed" % x)
+        # A report inside the loop directory was copied with it. One elsewhere in the worktree goes under
+        # worktree/, which the loop directory never holds, so it cannot replace a loop file such as task.md
+        # (codex-status-impl-r01/F-01).
+        loop_rel = os.path.relpath(x, wt) + "/"
         for f in sorted(glob.glob(glob.escape(x) + "/[0-9][0-9]-*.yaml")):
-            r = kvfile.load(f).value("report")
-            if not r or not os.path.isfile(wt + "/" + r):
+            r = os.path.normpath(kvfile.load(f).value("report") or ".")
+            if r == "." or (r + "/").startswith(loop_rel) or not os.path.isfile(wt + "/" + r):
                 continue
+            dst = "%s/%s/%s" % (to, ARCHIVED_REPORTS, r)
             try:
-                _makedirs(os.path.dirname(to + "/" + r))
-                _copy(shutil.copy, wt + "/" + r, to + "/" + r)
+                if r.startswith("../") or os.path.isabs(r):
+                    raise OSError("outside the worktree")
+                _makedirs(os.path.dirname(dst))
+                _copy(shutil.copy, wt + "/" + r, dst)
             except OSError:
                 raise HandoffError("could not archive %s/%s; nothing was removed" % (wt, r))
     for w in wis:

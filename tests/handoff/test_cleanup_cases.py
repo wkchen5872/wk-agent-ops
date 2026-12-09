@@ -253,7 +253,7 @@ exec {git} "$@"
         self.assertEqual(out.returncode, 0, out.stdout)
         for path in (self.archive / self.impl.name / "01-implement.yaml",
                      self.archive / self.review.name / "02-review.yaml",
-                     self.archive / self.review.name / "rv/r01.md"):
+                     self.archive / self.review.name / "worktree/rv/r01.md"):
             self.assertTrue(path.is_file(), out.stdout)
         finish_files = (self.archive / self.finish.name).glob("*-finish.yaml")
         self.assertTrue(any(not path.name.startswith(".") for path in finish_files), out.stdout)
@@ -344,7 +344,7 @@ exec {git} "$@"
         self.box.hw(wt, *FINISH, "--report", ".agent-handoff/finish-notes.md")
         out = self.clean(path, "--yes")
         self.assertEqual(out.returncode, 0, out.stdout)
-        archived = path / ARCHIVE / wt.name / ".agent-handoff/finish-notes.md"
+        archived = path / ARCHIVE / wt.name / "worktree/.agent-handoff/finish-notes.md"
         self.assertTrue(archived.is_file(), out.stdout)
         self.assertEqual(read(archived), "finish notes\n")
 

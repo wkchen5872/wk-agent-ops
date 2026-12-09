@@ -116,15 +116,16 @@ def write(cwd: str, change: str, role: str, status: str, head: str, report: str 
 
 
 def _report_path(root: str, report: str) -> str:
-    """The report's path relative to the worktree root; raises HandoffError unless it is an existing file whose
-    resolved path, symbolic links followed, lies inside the worktree."""
-    path = os.path.normpath(report if os.path.isabs(report) else os.path.join(root, report))
-    real, real_root = os.path.realpath(path), os.path.realpath(root)
+    """The path, relative to the worktree root, of the file the report argument opens; raises HandoffError unless it
+    is an existing file inside the worktree. Symbolic links are resolved before any "..", as opening the path does,
+    so the record names the very file that was checked (codex-status-impl-r01/F-02)."""
+    real = os.path.realpath(report if os.path.isabs(report) else os.path.join(root, report))
+    real_root = os.path.realpath(root)
     if not real.startswith(real_root + os.sep):
         raise HandoffError("--report '%s': the report must be inside this worktree" % report)
     if not os.path.isfile(real):
         raise HandoffError("--report '%s' does not exist in this worktree" % report)
-    return path[len(root) + 1:] if path.startswith(root + os.sep) else os.path.relpath(real, real_root)
+    return os.path.relpath(real, real_root)
 
 
 def main(args: List[str]) -> int:
