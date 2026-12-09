@@ -117,7 +117,7 @@ handoff-start --role afk_orchestrator --prompt "add-export、fix-login"
 
 | Workflow | 流程 |
 |---|---|
-| `coding-review-flow`（預設） | 實作 → 審查；`changes-required` 退回實作；`pass` 時迴圈完成，通知你，附上 `handoff-finish` 與 `handoff-cleanup` 指令。 |
+| `coding-review-flow`（預設） | 實作 → 審查；審查交 `failure`（`changes-required`）退回實作；交 `done`（`pass`）時迴圈完成，通知你，附上 `handoff-finish` 與 `handoff-cleanup` 指令。 |
 | `coding-auto-flow` | 同上，但 `pass` 時由 hook 自動開啟收尾 Session，收尾 `finish/done` 時迴圈完成。 |
 
 `handoff-start <branch> --workflow <名稱>` 選擇 workflow，省略時用檔案的 `default`。`default` 不能指向設計審查 workflow（`implement.role: starter`），否則讀檔時拒絕；設計審查一律以 `--workflow` 指定。要修改時，把 `.agents/skills/agent-handoff/workflows.example.yaml`（內容就是內建 workflow）複製成主 worktree 的 `.agent-handoff/workflows.yaml` 再修改；它不進 Git，**有檔案時整份取代內建 workflow**，不合併。
@@ -156,7 +156,7 @@ coding-review-flow:
 - **`name`**：覆寫該角色的 Session 名稱。
 - **`prompt`**：這個階段每一輪交給角色的任務，後面接角色的 `instructions`。未設時用內建任務：實作呼叫 `openspec-apply-change`、審查呼叫 `change-impl-review`、收尾呼叫 `openspec-commit`，並告知輪次、要讀的報告與結束時用 `{handoff_write}` 寫交件單。任務迴圈另有內建任務：實作與審查都改讀 `.agent-handoff/<loop-name>/task.md`，不呼叫 OpenSpec Skill。設了 `prompt` 的階段在任務迴圈中照原樣使用（`{change}` 為迴圈名稱），要讓角色讀任務就得自己寫出 `task.md` 的路徑。
 - **`worktree`**：`shared`（預設，與實作者共用）或 `new`（另開 `<worktree>-review` 或 `<worktree>-finish`）。
-- **`max_round`**：1 到 40 的整數（一個迴圈最多 99 份交件單）。審查回 `changes-required` 時，下一輪超過 `implement.max_round` 就停下通知你；實作交件的輪次超過 `review.max_round` 時不交給審查者並通知你。收尾沒有輪數上限。進行中的迴圈以 `handoff-set <branch> <implement|review> --max-round <n>` 修改，停在上限的迴圈會接著走（見 [handoff-set](README.md#3-handoff-set--改進行中迴圈的角色或輪數上限)）。
+- **`max_round`**：1 到 40 的整數（一個迴圈最多 99 份交件單）。審查交 `failure` 時，下一輪超過 `implement.max_round` 就停下通知你；實作交件的輪次超過 `review.max_round` 時不交給審查者並通知你。收尾沒有輪數上限。進行中的迴圈以 `handoff-set <branch> <implement|review> --max-round <n>` 修改，停在上限的迴圈會接著走（見 [handoff-set](README.md#3-handoff-set--改進行中迴圈的角色或輪數上限)）。
 - **`blocked`**（階段）與 **`end`**（workflow）：`starter` 或 `user`，未設時為 `user`。這個階段的交件單讓迴圈停下等你（blocked、輪數上限、交接未送達、HEAD 或工作區不符、Pi 不符）時看 `blocked`；迴圈完成（審查通過到 `end`、收尾 `finish/done`）時看 `end`。值為 `starter` 時，除了照舊通知你，也傳一則報告給執行 `handoff-start` 的 Session（starter），見 [starter 報告](README.md#starter-報告)。內建 workflow 全部設為 `starter`；不想收到時，在專案 `workflows.yaml` 改成 `user`。
 - 不支援的寫法（未知階段或 key、不允許的值、缺少冒號、同一個 key 寫兩次、縮排不在該層、`role` 不在 `roles.yaml`）會在開啟任何 Session 前被拒絕，訊息寫明 workflow、階段與 key；`handoff-doctor` 給出相同訊息。
 - 迴圈啟動時把 workflow 名稱與各階段設定寫進 `loop.yaml`，之後修改 `workflows.yaml` 只影響新啟動的迴圈。

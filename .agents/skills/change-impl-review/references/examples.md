@@ -43,7 +43,7 @@ AI-Assisted-By: GPT-6.2 Sol
 
 指令：交接迴圈第 2 輪，受審 commit `c4d5e6f`，報告存到 `.agent-handoff/add-export/reviews/`，上一輪報告
 `/work/app/.agent-handoff/add-export/reviews/codex-add-export-r01.md`。報告存檔後以 `handoff-write` 寫
-`verdict: pass` 的 review 紀錄；不讀取、不發布到 PR，也不傳訊給任何人。
+review 紀錄：報告仍標 `result: pass`，交件單用 `--status done`、`--report` 指向該報告並以 `--note` 一句話說明結論；不讀取、不發布到 PR，也不傳訊給任何人。
 
 ```markdown
 ## Review

@@ -17,7 +17,7 @@ from agent_runtime import git, proc
 
 from .. import HandoffError, change_from_arg, checks, cp, harness, is_id, kvfile, launch, model, os_error_text, worktree
 from ..hosts.delivery import Status, guard
-from ..model import Loop, Role
+from ..model import Loop, Record, Role
 from ..prompts import handoff_write
 from ..worktree import loop_set
 
@@ -81,8 +81,9 @@ def finish_check(d: str) -> Tuple[bool, str]:
     r = kvfile.load(rec)
     if r.value("role") != "review":
         return False, "the newest record is %s, not a passing review" % os.path.basename(rec)
-    if r.value("status") != "done" or r.value("verdict") != "pass":
-        return False, "the newest review is status %s, verdict %s" % (r.value("status"), r.value("verdict"))
+    status = Record.from_kv(r).status
+    if status != "done":
+        return False, "the newest review is status %s, not done" % (status or "unreadable")
     why = harness.record_check(loop_path, rec)
     if why is not None:
         return False, "the passing review %s does not match the Pi review template: %s" % (os.path.basename(rec), why)
@@ -197,7 +198,7 @@ def open_finish(d: str) -> int:
     impl, change = kv.value("implementer.worktree"), kv.value("change")
     mode = kv.get("finish_template.worktree")
     mode = "shared" if mode is None else mode
-    p = worktree.placement(Loop.from_kv(kv), Role.FINISH, mode, "review/done/pass", head, lambda: git.head(impl))
+    p = worktree.placement(Loop.from_kv(kv), Role.FINISH, mode, "review/done", head, lambda: git.head(impl))
     wt = p.path
     if p.commit is not None:
         wt = finish_worktree(d, p.path, impl, change, p.commit)
@@ -236,7 +237,7 @@ def retry(d: str) -> int:
     for x in worktree.loop_dirs(d):
         for f in sorted(glob.glob(glob.escape(x) + "/[0-9][0-9]-review.yaml")):
             fr = kvfile.load(f)
-            if fr.value("status") != "done" or fr.value("verdict") != "pass" or harness.record_check(loop_path, f) is not None:
+            if Record.from_kv(fr).status != "done" or harness.record_check(loop_path, f) is not None:
                 continue
             if int(os.path.basename(f)[:2]) > pn:
                 pn, passed = int(os.path.basename(f)[:2]), fr.value("head")
@@ -282,7 +283,8 @@ def retry(d: str) -> int:
         text = ("[%s] 重試收尾。上次停在：%s。使用者已處理並要求重試：請重新執行 openspec-commit %s。" % (change, r.value("note"), change)
                 + "未完成的 task 若都列在最新一份通過的審查報告的「尚待最後驗收」，照常封存並讓它們保持未勾選，在交件單的 note 註明，"
                 "不需詢問；有其他未完成的 task 時停下來回報。"
-                + "結束時以 %s --change %s --role finish 寫新的交件單，不要改舊的交件單。" % (handoff_write(), change))
+                + "結束時以 %s --change %s --role finish 寫新的交件單（--status done 或 blocked，--note 用一句話說明結果），"
+                  "不要改舊的交件單。" % (handoff_write(), change))
         dv = launch.message(d, "finish", sid, text)
         if dv.sent:
             loop_set(d, "finish.retried_for", base)
@@ -296,7 +298,7 @@ def retry(d: str) -> int:
         # commit that keeps the blocked finish's work (finish_worktree also completes a move cut short). After a move,
         # the finish worktree keeps the usual requirements, and its records are written again in case one was cut short.
         bh, mode = r.value("head"), kv.value("finish_template.worktree")
-        p = worktree.placement(Loop.from_kv(kv), Role.FINISH, mode, "finish/blocked/", bh, lambda: git.head(impl))
+        p = worktree.placement(Loop.from_kv(kv), Role.FINISH, mode, "finish/blocked", bh, lambda: git.head(impl))
         if p.commit is not None:
             if not git.is_ancestor(wt, bh, "HEAD"):
                 _rmdir(claim)

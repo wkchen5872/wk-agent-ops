@@ -5,7 +5,8 @@ from types import SimpleNamespace
 from handoffcases import LINK_FAULT, Sandbox, kvfile, read
 
 IMPLEMENT = ("--role", "implement", "--status", "done", "--head", "HEAD")
-REVIEW = ("--role", "review", "--status", "done", "--head", "HEAD")
+REVIEW_ROLE = ("--role", "review", "--head", "HEAD")
+REVIEW = (*REVIEW_ROLE, "--status", "done")
 
 
 class WriteCases(unittest.TestCase):
@@ -26,11 +27,14 @@ class WriteCases(unittest.TestCase):
         value = kvfile.load(str(path)).get(key)
         return SimpleNamespace(stdout=value or "", returncode=0 if value is not None else 1)
 
-    def reject(self, *args):
+    def reject(self, *args, names=()):
         result = self.write(self.repo, *args)
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertEqual(len([path for path in self.directory.iterdir() if not path.name.startswith(".")]),
                          self.count, "left a file")
+        for name in names:
+            self.assertIn(name, result.stdout)
+        return result
 
     def test_write_01(self):
         """writes the first record as 01-implement.yaml"""
@@ -38,10 +42,12 @@ class WriteCases(unittest.TestCase):
         self.assertTrue(out.returncode == 0 and self.first.is_file(), out.stdout)
 
     def test_write_02(self):
-        """records change, role, status, full head, round and note"""
+        """records change, round, role, status, full head, note and at, in that order"""
         expected = {"change": "add-export", "role": "implement", "status": "done",
                     "head": self.head, "round": "1", "note": "round one"}
         self.assertEqual({key: self.get(self.first, key).stdout for key in expected}, expected)
+        keys = [line.split(":", 1)[0] for line in read(self.first).splitlines() if line and line[0] != " "]
+        self.assertEqual(keys[:7], ["change", "round", "role", "status", "head", "note", "at"])
 
     def test_write_03(self):
         """implement record has no verdict"""
@@ -57,21 +63,23 @@ class WriteCases(unittest.TestCase):
         self.assertEqual(self.box.git(self.repo, "status", "--porcelain"), "")
 
     def test_write_06(self):
-        """review record is 02-review.yaml with verdict, report and round 1"""
+        """a failure review is 02-review.yaml with status failure, report, note, round 1 and no verdict"""
         (self.repo / "reports").mkdir()
         (self.repo / "reports/r01.md").write_text("report\n", encoding="utf-8")
         with (self.repo / ".git/info/exclude").open("a", encoding="utf-8") as stream:
             stream.write("/reports/\n")
-        out = self.write(self.repo, *REVIEW, "--verdict", "changes-required", "--report", "reports/r01.md")
+        out = self.write(self.repo, *REVIEW_ROLE, "--status", "failure", "--report", "reports/r01.md",
+                         "--note", "two findings")
         path = self.directory / "02-review.yaml"
         self.assertTrue(out.returncode == 0 and path.is_file(), out.stdout)
-        self.assertEqual([self.get(path, key).stdout for key in ("verdict", "report", "round")],
-                         ["changes-required", "reports/r01.md", "1"])
+        self.assertEqual([self.get(path, key).stdout for key in ("status", "report", "note", "round")],
+                         ["failure", "reports/r01.md", "two findings", "1"])
+        self.assertNotEqual(self.get(path, "verdict").returncode, 0)
 
     def test_write_07(self):
         """next implement record is 03 in round 2 and earlier files are unchanged"""
         before = read(self.first)
-        self.write(self.repo, *IMPLEMENT)
+        self.write(self.repo, *IMPLEMENT, "--note", "round two")
         path = self.directory / "03-implement.yaml"
         self.assertTrue(path.is_file())
         self.assertEqual(self.get(path, "round").stdout, "2")
@@ -79,40 +87,76 @@ class WriteCases(unittest.TestCase):
         type(self).count = len([path for path in self.directory.iterdir() if not path.name.startswith(".")])
 
     def test_write_08(self):
-        """rejects an unknown verdict"""
-        self.reject(*REVIEW, "--verdict", "approve", "--report", "reports/r01.md")
+        """rejects an unknown status and names the allowed values"""
+        out = self.reject(*REVIEW_ROLE, "--status", "approve", "--report", "reports/r01.md", "--note", "n",
+                          names=("--status",))
+        for value in ("done", "failure", "blocked"):
+            self.assertIn(value, out.stdout)
 
     def test_write_09(self):
         """rejects an unknown role"""
-        self.reject("--role", "planner", "--status", "done", "--head", "HEAD")
+        self.reject("--role", "planner", "--status", "done", "--head", "HEAD", "--note", "n")
 
     def test_write_10(self):
-        """rejects an unknown status"""
-        self.reject("--role", "implement", "--status", "ok", "--head", "HEAD")
+        """rejects an unknown status with one handoff-write line on stderr and exit 1"""
+        out = self.box.run_write(self.repo, ("--change", "add-export", *REVIEW_ROLE, "--status", "approve",
+                                             "--note", "n"), stderr=subprocess.PIPE)
+        self.assertEqual(out.returncode, 1)
+        lines = out.stderr.splitlines()
+        self.assertEqual(len(lines), 1, out.stderr)
+        self.assertTrue(lines[0].startswith("handoff-write:"), out.stderr)
 
     def test_write_11(self):
         """rejects a head that is not a commit"""
-        self.reject("--role", "implement", "--status", "done", "--head", "deadbeefdeadbeef")
+        self.reject("--role", "implement", "--status", "done", "--head", "deadbeefdeadbeef", "--note", "n")
 
     def test_write_12(self):
-        """rejects a review without a report"""
-        self.reject(*REVIEW, "--verdict", "pass")
+        """rejects a failure without a report"""
+        self.reject(*REVIEW_ROLE, "--status", "failure", "--note", "n", names=("--report",))
 
     def test_write_13(self):
         """rejects a report that does not exist"""
-        self.reject(*REVIEW, "--verdict", "pass", "--report", "reports/none.md")
+        self.reject(*REVIEW_ROLE, "--status", "done", "--report", "reports/none.md", "--note", "n",
+                    names=("--report",))
 
     def test_write_14(self):
-        """rejects a verdict on an implement record"""
-        self.reject(*IMPLEMENT, "--verdict", "pass")
+        """rejects a failure from a role other than review"""
+        for role in ("implement", "finish"):
+            self.reject("--role", role, "--status", "failure", "--head", "HEAD", "--report", "reports/r01.md",
+                        "--note", "n", names=("--status", "review"))
 
     def test_write_15(self):
-        """rejects a review without a verdict"""
-        self.reject(*REVIEW, "--report", "reports/r01.md")
+        """rejects --verdict and names the --status that replaces the call"""
+        cases = ((("--status", "done", "--verdict", "pass"), "--status done"),
+                 (("--status", "done", "--verdict", "changes-required"), "--status failure"),
+                 (("--status", "blocked", "--verdict", "pass"), "--status blocked"),
+                 (("--status", "blocked", "--verdict", "changes-required"), "--status blocked"),
+                 (("--status", "done", "--verdict", "blocked"), "--status blocked"))
+        for args, replacement in cases:
+            with self.subTest(args):
+                self.reject(*REVIEW_ROLE, *args, "--report", "reports/r01.md", "--note", "n",
+                            names=("--verdict", "with " + replacement))
+
+    def test_write_15a(self):
+        """rejects a missing or blank note"""
+        self.reject(*IMPLEMENT, names=("--note",))
+        self.reject(*IMPLEMENT, "--note", "  ", names=("--note",))
+
+    def test_write_15b(self):
+        """rejects a report that leaves the worktree by .. or by a symbolic link"""
+        outside = self.box.tmp / "notes"
+        outside.mkdir(exist_ok=True)
+        (outside / "r.md").write_text("r\n", encoding="utf-8")
+        link = self.repo / "reports/link.md"
+        link.symlink_to(outside / "r.md")
+        for report in ("../notes/r.md", "reports/link.md"):
+            with self.subTest(report):
+                self.reject(*REVIEW_ROLE, "--status", "failure", "--report", report, "--note", "n",
+                            names=("--report", "inside this worktree"))
 
     def test_write_16(self):
         """rejects a change id that leaves .agent-handoff/"""
-        self.assertNotEqual(self.write(self.repo, *IMPLEMENT, change="../escape").returncode, 0)
+        self.assertNotEqual(self.write(self.repo, *IMPLEMENT, "--note", "n", change="../escape").returncode, 0)
         self.assertFalse((self.repo / ".agent-handoff/escape").exists())
         self.assertFalse((self.repo / "escape").exists())
 
@@ -127,11 +171,11 @@ class WriteCases(unittest.TestCase):
             loop.parent.mkdir(parents=True)
             loop.write_text(f"change: add-export\nmax_rounds: 3\nimplementer:\n  worktree: {wa}\n"
                             f"reviewer:\n  worktree: {wb}\n", encoding="utf-8")
-        self.write(wa, *IMPLEMENT)
+        self.write(wa, *IMPLEMENT, "--note", "n")
         (wb / "reports").mkdir()
         (wb / "reports/r.md").write_text("r\n", encoding="utf-8")
-        self.write(wb, *REVIEW, "--verdict", "changes-required", "--report", "reports/r.md")
-        self.write(wa, *IMPLEMENT)
+        self.write(wb, *REVIEW_ROLE, "--status", "failure", "--report", "reports/r.md", "--note", "n")
+        self.write(wa, *IMPLEMENT, "--note", "n")
         for directory, filename in ((wa, "01-implement.yaml"), (wb, "02-review.yaml"), (wa, "03-implement.yaml")):
             self.assertTrue((directory / loopdir / filename).is_file(), filename)
 
@@ -147,8 +191,8 @@ class WriteCases(unittest.TestCase):
             stream.write("/r/\n")
         loop.write_text(f"change: add-export\nimplementer:\n  worktree: {project}\nreviewer:\n  worktree: {project}\n",
                         encoding="utf-8")
-        self.write(project, *IMPLEMENT)
-        self.write(project, *REVIEW, "--verdict", "pass", "--report", "r/x.md")
+        self.write(project, *IMPLEMENT, "--note", "n")
+        self.write(project, *REVIEW, "--report", "r/x.md", "--note", "n")
         self.assertEqual(self.get(loop.with_name("02-review.yaml"), "round").stdout, "1")
 
 
@@ -165,10 +209,10 @@ class FullLoopCases(unittest.TestCase):
         (repo / "r.md").write_text("r\n")
         for n in range(1, 99):
             (directory / ("%02d-%s.yaml" % (n, "implement" if n % 2 else "review"))).write_text("role: x\n")
-        last = box.run_write(repo, ("--change", "add-export", *IMPLEMENT), stderr=subprocess.STDOUT)
+        last = box.run_write(repo, ("--change", "add-export", *IMPLEMENT, "--note", "n"), stderr=subprocess.STDOUT)
         self.assertEqual(last.returncode, 0, last.stdout)
         self.assertTrue((directory / "99-implement.yaml").is_file(), last.stdout)
-        out = box.run_write(repo, ("--change", "add-export", *REVIEW, "--verdict", "pass", "--report", "r.md"),
+        out = box.run_write(repo, ("--change", "add-export", *REVIEW, "--report", "r.md", "--note", "n"),
                             stderr=subprocess.STDOUT)
         self.assertNotEqual(out.returncode, 0, out.stdout)
         self.assertIn("99", out.stdout)
@@ -186,10 +230,10 @@ class PublishFaultCases(unittest.TestCase):
         cls.repo = cls.box.tmp / "publish-repo"
         cls.box.new_repo(cls.repo)
         cls.directory = cls.repo / ".agent-handoff/add-export"
-        assert cls.box.run_write(cls.repo, ("--change", "add-export", *IMPLEMENT)).returncode == 0
+        assert cls.box.run_write(cls.repo, ("--change", "add-export", *IMPLEMENT, "--note", "n")).returncode == 0
 
     def faulty_write(self, mode):
-        return self.box.run_write(self.repo, ("--change", "add-export", *IMPLEMENT),
+        return self.box.run_write(self.repo, ("--change", "add-export", *IMPLEMENT, "--note", "n"),
                                   env={"PYTHONPATH": LINK_FAULT, "PYTHONDONTWRITEBYTECODE": "1", "HANDOFF_TEST_LINK": mode}, stderr=subprocess.STDOUT)
 
     def listing(self):
@@ -212,3 +256,35 @@ class PublishFaultCases(unittest.TestCase):
         self.assertIn("appeared while writing", result.stdout)
         self.assertEqual(read(self.directory / "02-implement.yaml"), "someone else\n")
         self.assertEqual(self.listing(), ["01-implement.yaml", "02-implement.yaml"], result.stdout)
+
+
+class AcceptCases(unittest.TestCase):
+    """records the writer accepts besides the round of WriteCases (agent-handoff-records)"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.box = Sandbox()
+        cls.addClassCleanup(cls.box.close)
+        cls.repo = cls.box.tmp / "accept-repo"
+        cls.box.new_repo(cls.repo)
+        cls.directory = cls.repo / ".agent-handoff/add-export"
+        (cls.repo / "out").mkdir()
+        (cls.repo / "out/notes.md").write_text("n\n", encoding="utf-8")
+        with (cls.repo / ".git/info/exclude").open("a", encoding="utf-8") as stream:
+            stream.write("/out/\n")
+
+    def write(self, *args):
+        out = self.box.run_write(self.repo, ("--change", "add-export", *args), stderr=subprocess.STDOUT)
+        self.assertEqual(out.returncode, 0, out.stdout)
+        return kvfile.load(out.stdout.strip().splitlines()[-1])
+
+    def test_absolute_report_inside(self):
+        """an absolute report path inside the worktree is stored relative to its root"""
+        record = self.write("--role", "finish", "--status", "done", "--head", "HEAD", "--note", "archived",
+                            "--report", str(self.repo / "out/notes.md"))
+        self.assertEqual(record.value("report"), "out/notes.md")
+
+    def test_review_done_without_report(self):
+        """a passing review without --report has no report field"""
+        record = self.write("--role", "review", "--status", "done", "--head", "HEAD", "--note", "passed")
+        self.assertEqual((record.value("status"), record.get("report"), record.get("verdict")), ("done", None, None))

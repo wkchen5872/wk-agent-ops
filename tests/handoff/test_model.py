@@ -99,8 +99,24 @@ class ModelTest(unittest.TestCase):
     def test_record(self):
         """model: a handoff record parses with its agent block"""
         rec = Record.from_kv(kvfile.KV(RECORD))
-        self.assertEqual((rec.role, rec.status, rec.verdict, rec.round, rec.note), ("review", "done", "changes-required", "2", ""))
+        self.assertEqual((rec.role, rec.status, rec.round, rec.note), ("review", "failure", "2", ""))
         self.assertEqual(rec.agent, {"harness": "pi", "provider": "openai-codex"})
+        self.assertFalse(hasattr(rec, "verdict"))
+
+    def test_record_status(self):
+        """model: a new record's status is read as written (agent-handoff-records)"""
+        for status in ("done", "failure", "blocked"):
+            rec = Record.from_kv(kvfile.KV("role: review\nstatus: %s\nhead: abc\nnote: n\n" % status))
+            self.assertEqual(rec.status, status)
+
+    def test_record_with_verdict(self):
+        """model: a record written with a verdict is read by the fixed mapping (design D2)"""
+        cases = [("done", "pass", "done"), ("done", "changes-required", "failure"), ("done", "blocked", "blocked"),
+                 ("blocked", "pass", "blocked"), ("blocked", "changes-required", "blocked"), ("done", "maybe", ""),
+                 ("done", "", "")]
+        for status, verdict, want in cases:
+            rec = Record.from_kv(kvfile.KV("role: review\nstatus: %s\nverdict: %s\n" % (status, verdict)))
+            self.assertEqual(rec.status, want, (status, verdict))
 
     def test_legacy_delivery_in_loop(self):
         """model: a loop.yaml still using {delivery} is refused, naming the file"""

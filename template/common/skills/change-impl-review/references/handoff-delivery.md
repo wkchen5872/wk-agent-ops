@@ -6,8 +6,11 @@ instruction. Write the report directly to a new file there, for example
 part of the report elsewhere, including to a temporary file.
 
 After saving, use `agent-handoff` to run `handoff-write --role review` with
-the verdict, reviewed `--head`, and saved `--report`. Use `verdict: pass`
-when the report passes and lists tasks pending final acceptance. If directory
+the reviewed `--head`, the saved `--report`, a one-sentence `--note`, and the
+verdict as `--status`: `pass` is `--status done`, `changes-required` is
+`--status failure`, `blocked` is `--status blocked`. The report keeps the
+verdict itself. Use `--status done` when the report passes and lists tasks
+pending final acceptance. If directory
 preparation or saving fails, write no review record. Give the concrete error
 and the complete report in the reply only.
 

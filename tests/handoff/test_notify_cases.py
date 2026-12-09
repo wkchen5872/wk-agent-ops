@@ -7,9 +7,10 @@ from handoffcases import FAKES, Sandbox, grep, read
 
 HANDOFF = ".agent-handoff/add-export"
 IMPLEMENT = ("--role", "implement", "--status", "done", "--head", "HEAD")
-REVIEW = ("--role", "review", "--status", "done", "--head", "HEAD", "--report", "r.md")
-PASS = (*REVIEW, "--verdict", "pass")
-CHANGES = (*REVIEW, "--verdict", "changes-required")
+REVIEW_ROLE = ("--role", "review", "--head", "HEAD", "--report", "r.md")
+REVIEW = (*REVIEW_ROLE, "--status", "done")
+PASS = REVIEW
+CHANGES = (*REVIEW_ROLE, "--status", "failure")
 FINISH = ("--role", "finish", "--status", "done", "--head", "HEAD")
 NATIVE_PAYLOAD = '{"session_id":"native-1"}'
 

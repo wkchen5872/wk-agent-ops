@@ -105,7 +105,7 @@ class RoleWriteFailureTest(unittest.TestCase):
         v = self.open_reviewer("new")
         review = v["PW"] + "-review"
         self.fx.wrpt(review)
-        self.fx.hw(review, "--role", "review", "--status", "done", "--verdict", "changes-required", "--head",
+        self.fx.hw(review, "--role", "review", "--status", "failure", "--head",
                    "HEAD", "--report", "r.md").check_returncode()
         return v
 

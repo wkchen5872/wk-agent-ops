@@ -92,16 +92,15 @@ def unconfirmed(o: Outcome, who: str, session: str, message: str) -> None:
 
 
 def prev_report(d: str) -> Optional[str]:
-    """The absolute path of the report named by the newest review record of the loop, in whichever loop worktree it
-    was written; None when the loop has no review record yet."""
+    """The absolute path of the report named by the newest review record of the loop that has one, in whichever loop
+    worktree it was written; None when no review record has a report."""
     best, bn = None, -1
     for x in worktree.loop_dirs(d):
         for f in sorted(glob.glob(glob.escape(x) + "/[0-9][0-9]-review.yaml")):
-            if int(os.path.basename(f)[:2]) > bn:
-                best, bn = f, int(os.path.basename(f)[:2])
-    if best is None:
-        return None
-    return "%s/%s" % (best.rsplit("/.agent-handoff/", 1)[0], kvfile.load(best).value("report"))
+            report = kvfile.load(f).value("report")
+            if report and int(os.path.basename(f)[:2]) > bn:
+                best, bn = "%s/%s" % (f.rsplit("/.agent-handoff/", 1)[0], report), int(os.path.basename(f)[:2])
+    return best
 
 
 def prev_text(d: str) -> str:
@@ -134,16 +133,19 @@ def _review_text(phase: str, change: str, round: str, head: str, wt: str, prev: 
     """What the open reviewer is asked for a round: an implementation review, or a design review in a design loop."""
     if phase == "design":
         text = ("[agent-handoff] {c} 第 {r} 輪：這是交接迴圈第 {r} 輪的設計審查，請以 change-design-review 審查 commit {h}（worktree {w}）。"
-                "報告存到 {w}/.agent-handoff/{c}/reviews/，完成後依 agent-handoff Skill 以 {hw} --change {c} --role review 記錄結果"
-                "（--report 指向該報告）；作者由 handoff hook 通知，你不要自己傳訊。")
+                "報告存到 {w}/.agent-handoff/{c}/reviews/，完成後依 agent-handoff Skill 以 {hw} --change {c} --role review "
+                "記錄結果：結論 pass 用 --status done，changes-required 用 --status failure，"
+                "blocked 用 --status blocked；--report 指向該報告，--note 用一句話說明結論；作者由 handoff hook 通知，你不要自己傳訊。")
     elif phase == "task":
         text = ("[agent-handoff] {c} 第 {r} 輪：這是交接迴圈第 {r} 輪的審查，請依 {w}/.agent-handoff/{c}/task.md 的任務審查 "
                 "commit {h}（worktree {w}）。報告存到 {w}/.agent-handoff/{c}/reviews/，完成後依 agent-handoff Skill 以 {hw} "
-                "--change {c} --role review 記錄結果（--report 指向該報告）；實作者由 handoff hook 通知，你不要自己傳訊。")
+                "--change {c} --role review 記錄結果：結論 pass 用 --status done，changes-required 用 --status failure，"
+                "blocked 用 --status blocked；--report 指向該報告，--note 用一句話說明結論；實作者由 handoff hook 通知，你不要自己傳訊。")
     else:
         text = ("[agent-handoff] {c} 第 {r} 輪：這是交接迴圈第 {r} 輪的實作審查，請以 change-impl-review 審查 commit {h}（worktree {w}）。"
-                "報告存到 {w}/.agent-handoff/{c}/reviews/，完成後依 agent-handoff Skill 以 {hw} --change {c} --role review 記錄結果"
-                "（--report 指向該報告）；實作者由 handoff hook 通知，你不要自己傳訊。")
+                "報告存到 {w}/.agent-handoff/{c}/reviews/，完成後依 agent-handoff Skill 以 {hw} --change {c} --role review "
+                "記錄結果：結論 pass 用 --status done，changes-required 用 --status failure，"
+                "blocked 用 --status blocked；--report 指向該報告，--note 用一句話說明結論；實作者由 handoff hook 通知，你不要自己傳訊。")
     text = text.format(c=change, r=round, h=head, w=wt, hw=handoff_write())
     return text + ("上一輪報告：%s。" % prev if prev else "")
 
@@ -154,13 +156,14 @@ def _repair_text(phase: str, change: str, round: str, head: str, root: str, repo
     if phase == "task":
         return ("[agent-handoff] %s 第 %s 輪審查結果為 changes-required。受審 commit：%s。報告：%s/%s。任務：%s/.agent-handoff/%s/task.md。"
                 "請依報告修正，本機 commit（不要 push，也不要切換分支），再執行：%s --change %s --role implement --status done "
-                "--head HEAD。" % (change, round, head, root, report, root, change, handoff_write(), change))
+                "--head HEAD --note \"<這一輪修正了什麼>\"。" % (change, round, head, root, report, root, change, handoff_write(), change))
     if phase != "design":
         return ("[agent-handoff] %s 第 %s 輪審查結果為 changes-required。受審 commit：%s。報告：%s/%s。請依報告修正，測試通過後本機 "
                 "commit，再寫 implement 交件單。" % (change, round, head, root, report))
     hw = "%s --change %s --role implement" % (handoff_write(), change)
     return ("[agent-handoff] %s 第 %s 輪設計審查結果為 changes-required。受審 commit：%s。報告：%s/%s。請依報告修正 planning artifacts，"
-            "本機 commit（不要 push），再執行：%s --status done --head HEAD。需要使用者決定時改執行：%s --status blocked --head HEAD "
+            "本機 commit（不要 push），再執行：%s --status done --head HEAD --note \"<這一輪修正了什麼>\"。"
+            "需要使用者決定時改執行：%s --status blocked --head HEAD "
             '--note "<需要使用者決定的事>"。' % (change, round, head, root, report, hw, hw))
 
 

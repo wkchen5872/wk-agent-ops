@@ -28,7 +28,7 @@ and a reviewer given with --reviewer-session, and is archived to a new archive/<
 A task loop (handoff-start --name) takes its loop name; it is finished at a passing review, keeps its checkout, the
 checkout's branch and a reviewer given with --reviewer-session, and is archived with its task.md to a new
 archive/<loop-name>/task-NN/.
-Records and review reports move to <main worktree>/.agent-handoff/archive/<change-id>/, and so do
+Records and the reports they reference move to <main worktree>/.agent-handoff/archive/<change-id>/, and so do
 the work-items/WI-* directories of every worktree that is removed.
 The main worktree and the feature branch are never removed; merging stays separate.
 """
@@ -134,18 +134,17 @@ def _require_finished(d: str, rec: Optional[str], phase: str) -> None:
     design = phase == "design"
     if rec is None:
         raise HandoffError("the loop has no records yet (use --abandon to drop it)")
-    r = kvfile.load(rec)
-    if design and (r.value("role"), r.value("status"), r.value("verdict")) != ("review", "done", "pass"):
-        raise HandoffError("the design review has not passed: the newest record is %s (status %s, verdict %s); "
-                           "use --abandon to drop the loop" % (os.path.basename(rec), r.value("status"), r.value("verdict")))
-    loop, record = Loop.from_kv(worktree.load_loop(d)), Record.from_kv(r)
+    loop, record = Loop.from_kv(worktree.load_loop(d)), Record.from_kv(kvfile.load(rec))
+    if design and (record.role, record.status) != ("review", "done"):
+        raise HandoffError("the design review has not passed: the newest record is %s (status %s); "
+                           "use --abandon to drop the loop" % (os.path.basename(rec), record.status or "unreadable"))
     finish = loop.roles[Role.FINISH].session
     if not design and not route.complete(record, loop) and finish and record.role != "finish":
         raise HandoffError("the finish session %s is open and has not written a record yet (the newest record is "
                            "%s); wait for its record, or use --abandon to stop it" % (finish, os.path.basename(rec)))
     if not design and not route.complete(record, loop):
         raise HandoffError("the loop is not finished: the newest record is %s (status %s); %s, or use --abandon to "
-                           "drop it" % (os.path.basename(rec), r.value("status"),
+                           "drop it" % (os.path.basename(rec), record.status or "unreadable",
                                         "its review has not passed" if phase == "task" else "run handoff-finish first"))
 
 
@@ -247,7 +246,7 @@ def _print_plan(p: _Plan, change: str, phase: str, arc: str, abandoned_at: Optio
 
 
 def _archive(dirs: List[str], wis: List[str], arc: str) -> None:
-    """Copy the records, the review reports they reference and the Work Items into arc."""
+    """Copy the records, the reports they reference and the Work Items into arc."""
     for x in dirs:
         wt = _worktree_of(x)
         to = arc + "/" + os.path.basename(wt)
@@ -256,7 +255,7 @@ def _archive(dirs: List[str], wis: List[str], arc: str) -> None:
             _copy_tree(x, to)
         except OSError:
             raise HandoffError("could not archive %s; nothing was removed" % x)
-        for f in sorted(glob.glob(glob.escape(x) + "/[0-9][0-9]-review.yaml")):
+        for f in sorted(glob.glob(glob.escape(x) + "/[0-9][0-9]-*.yaml")):
             r = kvfile.load(f).value("report")
             if not r or not os.path.isfile(wt + "/" + r):
                 continue

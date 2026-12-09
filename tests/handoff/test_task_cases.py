@@ -15,8 +15,8 @@ TASK = 'tidy the "README"\nkeep the seed line\n'
 IMPLEMENT = ("--role", "implement", "--status", "done", "--head", "HEAD")
 
 
-def review(verdict, report):
-    return ("--role", "review", "--status", "done", "--head", "HEAD", "--verdict", verdict, "--report", report)
+def review(status, report):
+    return ("--role", "review", "--status", status, "--head", "HEAD", "--report", report)
 
 
 class Base(unittest.TestCase):
@@ -46,14 +46,15 @@ class Base(unittest.TestCase):
 
     @classmethod
     def hw(cls, path, *args):
-        return cls.box.run_write(path, ("--change", NAME, *args), stderr=subprocess.STDOUT)
+        note = () if "--note" in args else ("--note", "test round")
+        return cls.box.run_write(path, ("--change", NAME, *args, *note), stderr=subprocess.STDOUT)
 
     @classmethod
-    def report(cls, path, n, verdict):
+    def report(cls, path, n, status):
         rel = "%s/reviews/r%d.md" % (D, n)
         (path / rel).parent.mkdir(parents=True, exist_ok=True)
         (path / rel).write_text("findings %d\n" % n, encoding="utf-8")
-        out = cls.hw(path, *review(verdict, rel))
+        out = cls.hw(path, *review(status, rel))
         assert out.returncode == 0, out.stdout
         return rel
 
@@ -237,7 +238,7 @@ class Rounds(Base):
         cls.hw(p, *IMPLEMENT)
         cls.box.route_in(p)
         cls.reviewer = cls.goal(2)
-        cls.r1 = cls.report(p, 1, "changes-required")
+        cls.r1 = cls.report(p, 1, "failure")
         cls.box.route_in(p)
         cls.repair = "\n".join(grep(cls.box.msgs(), "^sess-1\t"))
         cls.box.commit_in(p, "round 2")
@@ -245,7 +246,7 @@ class Rounds(Base):
         cls.hw(p, *IMPLEMENT)
         cls.box.route_in(p)
         cls.second = "\n".join(grep(cls.box.msgs(), "^sess-2\t"))
-        cls.report(p, 2, "pass")
+        cls.report(p, 2, "done")
         cls.box.route_in(p)
 
     def test_reviewer_opened_in_the_checkout(self):
@@ -333,7 +334,7 @@ class Cleanup(Base):
         self.box.commit_in(path, work)
         self.hw(path, *IMPLEMENT)
         self.box.route_in(path)
-        rel = self.report(path, 1, "pass")
+        rel = self.report(path, 1, "done")
         self.box.route_in(path)
         return rel
 
@@ -383,7 +384,7 @@ class Cleanup(Base):
         self.box.commit_in(p, "work")
         self.hw(p, *IMPLEMENT)
         self.box.route_in(p)
-        self.report(p, 1, "pass")
+        self.report(p, 1, "done")
         out = self.clean(p, "--yes")
         self.assertEqual(out.returncode, 0, out.stdout)
         self.assertEqual(self.box.deleted().splitlines(), ["sess-1"])
@@ -398,7 +399,7 @@ class Cleanup(Base):
         out = self.box.role_in(p, NAME, "review", "codex:gpt-6.2-sol:high", "--replace", stderr=subprocess.STDOUT)
         self.assertEqual(out.returncode, 0, out.stdout)
         self.assertEqual(self.loop(p).value("reviewer.session"), "sess-2", out.stdout)
-        self.report(p, 1, "pass")
+        self.report(p, 1, "done")
         out = self.clean(p, "--yes")
         self.assertEqual(out.returncode, 0, out.stdout)
         self.assertEqual(sorted(self.box.deleted().splitlines()), ["rev-9", "sess-1", "sess-2"])
@@ -433,7 +434,7 @@ class Cleanup(Base):
         self.box.commit_in(p, "work")
         self.hw(p, *IMPLEMENT)
         self.box.route_in(p)
-        self.report(p, 1, "changes-required")
+        self.report(p, 1, "failure")
         out = self.clean(p, "--yes")
         self.assertNotEqual(out.returncode, 0, out.stdout)
         self.assertIn("02-review.yaml", out.stdout)

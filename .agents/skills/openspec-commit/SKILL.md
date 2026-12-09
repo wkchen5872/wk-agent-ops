@@ -38,6 +38,8 @@ finish by following the `agent-handoff` skill. Once the outcome is known, run
   `--note`.
 - `--head` set to the last commit created in this run, or the current `HEAD`
   when the run created none.
+- `--note` on every record: one sentence on what the run did, or the step and
+  reason it stopped.
 
 ---
 

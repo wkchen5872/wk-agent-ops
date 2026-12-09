@@ -14,9 +14,10 @@ from handoff_runtime import kvfile
 
 HANDOFF = ".agent-handoff/add-export"
 IMPLEMENT = ("--role", "implement", "--status", "done", "--head", "HEAD")
-REVIEW = ("--role", "review", "--status", "done", "--head", "HEAD")
-PASS = (*REVIEW, "--verdict", "pass", "--report", "r.md")
-CHANGES = (*REVIEW, "--verdict", "changes-required", "--report", "r.md")
+REVIEW_ROLE = ("--role", "review", "--head", "HEAD")
+REVIEW = (*REVIEW_ROLE, "--status", "done")
+PASS = (*REVIEW, "--report", "r.md")
+CHANGES = (*REVIEW_ROLE, "--status", "failure", "--report", "r.md")
 
 
 class RouteCases(unittest.TestCase):
@@ -52,8 +53,8 @@ class RouteCases(unittest.TestCase):
         self.box.route_in(path)
         return head
 
-    def review(self, path, verdict, report):
-        self.box.hw(path, *REVIEW, "--verdict", verdict, "--report", report)
+    def review(self, path, status, report):
+        self.box.hw(path, *REVIEW_ROLE, "--status", status, "--report", report)
         self.box.route_in(path)
 
     def pending_pass(self, path):
@@ -129,7 +130,7 @@ class RouteCases(unittest.TestCase):
         report = path / HANDOFF / "reviews" / filename
         report.parent.mkdir(parents=True, exist_ok=True)
         report.write_text(content)
-        self.review(path, "changes-required", str(report.relative_to(path)))
+        self.review(path, "failure", str(report.relative_to(path)))
         return report, self.impl(path, message)
 
     def replace_reviewer(self, path, *args, umask=None):
@@ -248,7 +249,7 @@ class RouteCases(unittest.TestCase):
         report.write_text("SECRET-FINDING detail\n")
         with (self.shared / ".git/info/exclude").open("a") as exclude:
             exclude.write("/report-*.md\n")
-        self.review(self.shared, "changes-required", report.name)
+        self.review(self.shared, "failure", report.name)
         msgs = self.box.msgs()
         self.assertTrue(grep(msgs, "^impl-1\t") and grep(msgs, str(report)) and grep(msgs, self.first_head)
                         and not grep(msgs, "SECRET-FINDING"), msgs)
@@ -268,7 +269,7 @@ class RouteCases(unittest.TestCase):
         """a blocked review only notifies the user"""
         before = self.box.msgs()
         self.box.hw(self.shared, "--role", "review", "--status", "blocked", "--head", "HEAD",
-                    "--verdict", "changes-required", "--report", "report-r1.md", "--note", "reply timed out")
+                    "--report", "report-r1.md", "--note", "reply timed out")
         self.box.route_in(self.shared)
         self.assertEqual(len(self.box.msgs().split("\n")), len(before.split("\n")))
         self.assertIn("reply timed out", self.box.notes())
@@ -432,7 +433,7 @@ class RouteCases(unittest.TestCase):
         (common / "info").mkdir(exist_ok=True)
         with (common / "info/exclude").open("a") as stream:
             stream.write("/reviews/\n")
-        self.review(self.wb, "changes-required", "reviews/r1.md")
+        self.review(self.wb, "failure", "reviews/r1.md")
         self.assertTrue((self.wb / HANDOFF / "02-review.yaml").is_file())
         self.assertTrue(grep(self.box.msgs(), f"^impl-1\t.*{report}"))
 
@@ -445,7 +446,7 @@ class RouteCases(unittest.TestCase):
 
     def test_route_34(self):
         """pass in B is numbered 04 and notifies the user"""
-        self.review(self.wb, "pass", "reviews/r1.md")
+        self.review(self.wb, "done", "reviews/r1.md")
         self.assertTrue((self.wb / HANDOFF / "04-review.yaml").is_file())
         self.assertIn("handoff-finish add-export", self.box.notes())
 
@@ -647,7 +648,7 @@ class RouteCases(unittest.TestCase):
         type(self).unreadable_report = report
         report.parent.mkdir()
         report.write_text("r1\n")
-        self.review(self.unreadable, "changes-required", str(report.relative_to(self.unreadable)))
+        self.review(self.unreadable, "failure", str(report.relative_to(self.unreadable)))
         report.chmod(0)
         self.addClassCleanup(report.chmod, 0o644)
         self.impl(self.unreadable, "two")

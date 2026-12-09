@@ -12,7 +12,7 @@ ARCHIVE = ".agent-handoff/archive/add-export"
 WI = "work-items/WI-20261119-x"
 LINK_ITEM = "work-items/WI-20261203-l"
 IMPLEMENT = ("--role", "implement", "--status", "done", "--head", "HEAD")
-REVIEW = ("--role", "review", "--status", "done", "--verdict", "pass", "--head", "HEAD")
+REVIEW = ("--role", "review", "--status", "done", "--head", "HEAD")
 FINISH = ("--role", "finish", "--status", "done", "--head", "HEAD")
 
 
@@ -314,6 +314,39 @@ exec {git} "$@"
         self.assertFalse(wt.is_dir(), out.stdout)
         self.assertTrue((path / ARCHIVE / wt.name / "02-review.yaml").is_file(), out.stdout)
         self.branch(path)
+
+    def test_cleanup_unknown_verdict_refused(self):
+        """an earlier review record with an unknown verdict does not finish the loop"""
+        path = self.project("review-flow-maybe", "c2m")
+        self.box.start_in(path, "add-export", stderr=subprocess.STDOUT)
+        wt = self.worktree(path)
+        self.box.commit_in(wt, "impl")
+        self.box.hw(wt, *IMPLEMENT)
+        (wt / ".agent-handoff/r.md").write_text("r\n")
+        self.box.hw(wt, *REVIEW, "--report", ".agent-handoff/r.md")
+        rec = wt / HANDOFF / "02-review.yaml"
+        rec.write_text(read(rec) + "verdict: maybe\n")
+        out = self.clean(path, "--yes")
+        self.assertNotEqual(out.returncode, 0, out.stdout)
+        self.assertTrue(wt.is_dir(), out.stdout)
+
+    def test_cleanup_archives_finish_report(self):
+        """a report a finish record references, outside the loop directory, is archived with the records"""
+        path = self.project("finish-report", "c2x")
+        self.box.start_in(path, "add-export", stderr=subprocess.STDOUT)
+        wt = self.worktree(path)
+        self.box.commit_in(wt, "impl")
+        self.box.hw(wt, *IMPLEMENT)
+        (wt / ".agent-handoff/r.md").write_text("r\n")
+        self.box.hw(wt, *REVIEW, "--report", ".agent-handoff/r.md")
+        self.assertEqual(self.box.finish_in(wt, "add-export", stderr=subprocess.STDOUT).returncode, 0)
+        (wt / ".agent-handoff/finish-notes.md").write_text("finish notes\n")
+        self.box.hw(wt, *FINISH, "--report", ".agent-handoff/finish-notes.md")
+        out = self.clean(path, "--yes")
+        self.assertEqual(out.returncode, 0, out.stdout)
+        archived = path / ARCHIVE / wt.name / ".agent-handoff/finish-notes.md"
+        self.assertTrue(archived.is_file(), out.stdout)
+        self.assertEqual(read(archived), "finish notes\n")
 
     def test_cleanup_open_manual_finish_refused(self):
         """a coding-review-flow loop whose manual finish is open without a record is not cleaned up

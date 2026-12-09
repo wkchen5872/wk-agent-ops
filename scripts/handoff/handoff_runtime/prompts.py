@@ -19,31 +19,32 @@ STAGE_PROMPTS = {
     "implement": "/openspec-apply-change {change}。這是第 {round} 輪；若有審查報告，先讀 {report}。測試通過後用 "
                  "/git-commit-writer 提交，傳入 subject（第一輪 subject=feat({change}): <摘要>，修正輪 "
                  "subject=fix({change}): address <review-id>），不要 push。最後執行 {handoff_write} --change {change} "
-                 "--role implement --status done --head HEAD；無法完成時改用 --status blocked 並以 --note 說明。"
-                 "若必須改動 design.md 已核准的決策才能完成，不要自行修改設計，改用 --status blocked 並以 --note "
+                 "--role implement --status done --head HEAD --note \"<這一輪做了什麼>\"；無法完成時改用 --status blocked "
+                 "並以 --note 說明。若必須改動 design.md 已核准的決策才能完成，不要自行修改設計，改用 --status blocked 並以 --note "
                  "說明需要使用者決定的事項。{author}",
     "review": "/change-impl-review {change}：這是交接迴圈第 {round} 輪的實作審查，受審版本為 commit {head}。報告存到 "
               ".agent-handoff/{change}/reviews/；若有上一輪報告，先讀 {report}。結束時依 agent-handoff Skill 以 "
-              "{handoff_write} --change {change} --role review 記錄結果（--report 指向該報告）。實作者由 handoff hook "
+              "{handoff_write} --change {change} --role review 記錄結果：結論 pass 用 --status done，changes-required 用 --status failure，blocked 用 --status blocked；--report 指向該報告，--note 用一句話說明結論。實作者由 handoff hook "
               "通知，你不要自己傳訊。{author}",
     "finish": "/openspec-commit {change}。封存時若有待同步的 delta spec，直接同步主規格後封存，不需詢問。未完成的 task "
               "若都列在最新一份通過的審查報告的「尚待最後驗收」，照常封存並讓它們保持未勾選，在交件單的 note 註明，"
               "不需詢問；有其他未完成的 task 時停下來回報。完成或中斷時依 agent-handoff Skill 以 {handoff_write} "
-              "--change {change} --role finish 記錄結果。{author}",
+              "--change {change} --role finish 記錄結果（--status done 或 blocked，--note 用一句話說明結果）。{author}",
     "design_review": "/change-design-review {change}：這是交接迴圈第 {round} 輪的設計審查，受審版本為 commit {head}。"
                      "報告存到 .agent-handoff/{change}/reviews/；若有上一輪報告，先讀 {report}。結束時依 agent-handoff "
-                     "Skill 以 {handoff_write} --change {change} --role review 記錄結果（--report 指向該報告）。"
+                     "Skill 以 {handoff_write} --change {change} --role review 記錄結果：結論 pass 用 --status done，changes-required 用 --status failure，blocked 用 --status blocked；--report 指向該報告，--note 用一句話說明結論。"
                      "作者由 handoff hook 通知，你不要自己傳訊。{author}",
     # A task loop's stages (add-handoff-task-loop D5): the task is in task.md, and no OpenSpec skill is called.
     "task_implement": "這是交接迴圈 {change} 第 {round} 輪的實作；此迴圈不屬於任何 OpenSpec change。任務寫在 "
                       ".agent-handoff/{change}/task.md；若有審查報告，先讀 {report}。完成後用 /git-commit-writer "
                       "提交，不要 push，也不要切換分支。最後執行 {handoff_write} --change {change} --role implement "
-                      "--status done --head HEAD；無法完成時改用 --status blocked 並以 --note 說明。{author}",
+                      "--status done --head HEAD --note \"<這一輪做了什麼>\"；無法完成時改用 --status blocked 並以 --note 說明。"
+                      "{author}",
     "task_review": "這是交接迴圈 {change} 第 {round} 輪的審查；此迴圈不屬於任何 OpenSpec change。依 "
                    ".agent-handoff/{change}/task.md 的任務審查 commit {head}：受審的是 .agent-handoff/{change}/loop.yaml "
                    "的 base 之後到 {head} 的 commit。報告存到 .agent-handoff/{change}/reviews/；若有上一輪報告，先讀 "
-                   "{report}。結束時依 agent-handoff Skill 以 {handoff_write} --change {change} --role review 記錄結果"
-                   "（--verdict pass 或 changes-required，--report 指向該報告）。實作者由 handoff hook 通知，你不要自己傳訊。"
+                   "{report}。結束時依 agent-handoff Skill 以 {handoff_write} --change {change} --role review "
+                   "記錄結果：結論 pass 用 --status done，changes-required 用 --status failure，blocked 用 --status blocked；--report 指向該報告，--note 用一句話說明結論。實作者由 handoff hook 通知，你不要自己傳訊。"
                    "{author}",
 }
 

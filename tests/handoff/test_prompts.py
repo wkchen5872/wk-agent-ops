@@ -35,8 +35,9 @@ class RenderTest(unittest.TestCase):
              (review, "add-export", "abc1234", "3", ".agent-handoff/add-export/reviews/r02.md", "pi", "claude-opus-4-7"),
              "$change-impl-review add-export：這是交接迴圈第 3 輪的實作審查，受審版本為 commit abc1234。報告存到 "
              ".agent-handoff/add-export/reviews/；若有上一輪報告，先讀 .agent-handoff/add-export/reviews/r02.md。結束時依 "
-             "agent-handoff Skill 以 " + W + " --change add-export --role review 記錄結果（--report 指向該報告）。實作者由 "
-             "handoff hook 通知，你不要自己傳訊。這個角色啟動時的工具是 Pi、範本 model 是 claude-opus-4-7" + AUTHOR),
+             "agent-handoff Skill 以 " + W + " --change add-export --role review 記錄結果：結論 pass 用 "
+             "--status done，changes-required 用 --status failure，blocked 用 --status blocked；--report 指向該報告，"
+             "--note 用一句話說明結論。實作者由 handoff hook 通知，你不要自己傳訊。這個角色啟動時的工具是 Pi、範本 model 是 claude-opus-4-7" + AUTHOR),
         ):
             with self.subTest(name):
                 self.assertEqual(prompts.render(*args), want)

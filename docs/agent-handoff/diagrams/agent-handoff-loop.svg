@@ -44,7 +44,7 @@
 <path d="M 250 410 V 430" fill="none" stroke="#647a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
 <rect x="60" y="440" width="380" height="96" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
 <text x="78" y="474" font-size="22" fill="#19344c" font-weight="650" text-anchor="start">② 本機 commit、寫交件單</text>
-<text x="78" y="508" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">執行 handoff-write：status、head</text>
+<text x="78" y="508" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">執行 handoff-write：status、head、note</text>
 <rect x="60" y="590" width="380" height="84" rx="14" fill="#fffaf0" stroke="#d2a14a" stroke-width="2" stroke-dasharray="8 5"/>
 <text x="78" y="624" font-size="20" fill="#19344c" font-weight="650" text-anchor="start">選做：push 與 Draft PR</text>
 <text x="78" y="654" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">repo-pr create；要遠端協作時才做</text>
@@ -71,13 +71,13 @@
 <path d="M 1150 918 V 936" fill="none" stroke="#647a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
 <rect x="960" y="944" width="380" height="96" rx="14" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
 <text x="978" y="978" font-size="22" fill="#19344c" font-weight="650" text-anchor="start">⑤ 寫交件單</text>
-<text x="978" y="1012" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">handoff-write：verdict、report、head</text>
+<text x="978" y="1012" font-size="16" fill="#42556d" font-weight="400" text-anchor="start">handoff-write：status、report、note</text>
 <path d="M 960 992 H 890" fill="none" stroke="#647a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
 <text x="925" y="982" font-size="14" fill="#4a4f66" font-weight="600" text-anchor="middle">停下</text>
 <rect x="520" y="860" width="360" height="176" rx="14" fill="#ffffff" stroke="#9a9db3" stroke-width="2"/>
 <text x="538" y="894" font-size="20" fill="#19344c" font-weight="650" text-anchor="start">審查者停下 → hook</text>
-<text x="538" y="926" font-size="17" fill="#1f7a4d" font-weight="600" text-anchor="start">pass → 通知你（auto：開收尾）</text>
-<text x="538" y="953" font-size="17" fill="#b42318" font-weight="600" text-anchor="start">changes-required → 通知實作者</text>
+<text x="538" y="926" font-size="17" fill="#1f7a4d" font-weight="600" text-anchor="start">done（pass）→ 通知你（auto：開收尾）</text>
+<text x="538" y="953" font-size="17" fill="#b42318" font-weight="600" text-anchor="start">failure → 通知實作者</text>
 <text x="538" y="980" font-size="17" fill="#42556d" font-weight="400" text-anchor="start">blocked 或超過輪數上限 → 通知你</text>
 <text x="538" y="1007" font-size="15" fill="#5f7186" font-weight="400" text-anchor="start">停下與完成也回報 starter（有的話）</text>
 <path d="M 520 948 H 22 V 358 H 50" fill="none" stroke="#b42318" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#arrow-red)"/>
@@ -85,7 +85,7 @@
 <text x="250" y="953.6" font-size="16" fill="#b42318" font-weight="700" text-anchor="middle">hook 通知實作者：只轉交報告路徑</text>
 <path d="M 700 1036 V 1092" fill="none" stroke="#1f7a4d" stroke-width="3.5" stroke-linejoin="round" marker-end="url(#arrow-green)"/>
 <rect x="660.0" y="1048.0" width="80" height="32" rx="16.0" fill="#ffffff" stroke="#1f7a4d" stroke-width="1.5"/>
-<text x="700" y="1069.6" font-size="16" fill="#1f7a4d" font-weight="700" text-anchor="middle">pass</text>
+<text x="700" y="1069.6" font-size="16" fill="#1f7a4d" font-weight="700" text-anchor="middle">done</text>
 <rect x="40" y="1100" width="1320" height="296" rx="18" fill="#eef6f0"/>
 <text x="62" y="1136" font-size="21" fill="#19344c" font-weight="700" text-anchor="start">收尾 · 你執行 handoff-finish（auto-flow 時由 hook）開 Session：$openspec-commit {change}</text>
 <text x="62" y="1164" font-size="17" fill="#42556d" font-weight="400" text-anchor="start">先確認 pass 對應 A 目前乾淨的 HEAD；預設在 A 進行，new 時 A 分離在同一 commit、新 worktree 接手分支</text>

@@ -469,7 +469,7 @@ class WorkflowStartCases(unittest.TestCase):
         self.box.commit_in(wt, "impl")
         self.box.hw(wt, "--role", "implement", "--status", "done", "--head", "HEAD").check_returncode()
         self.box.route_in(wt)
-        self.box.hw(wt, "--role", "review", "--status", "done", "--verdict", "pass", "--head", "HEAD",
+        self.box.hw(wt, "--role", "review", "--status", "done", "--head", "HEAD",
                     "--report", "r.md").check_returncode()
         self.box.route_in(wt)
         notice = json.loads(self.box.last_notice_line())

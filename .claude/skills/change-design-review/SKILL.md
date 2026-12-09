@@ -108,7 +108,8 @@ delivery procedures.
 - Read [PR publication](references/pr-publication.md) when the request names a PR outside a loop.
 - Read [file and session delivery](references/delivery.md) for a requested report path, Work Item, or separate session.
   In a handoff loop, use the instruction's report path and write a handoff record only as instructed
-  after saving the report. If saving fails, return the report in the reply and
+  after saving the report: `--report` names it, `--note` gives one sentence, and the verdict is the
+  `--status` (`pass` is `done`, `changes-required` is `failure`, `blocked` is `blocked`). If saving fails, return the report in the reply and
   end without a handoff record.
 
 State each delivery result separately from the technical verdict. On failure

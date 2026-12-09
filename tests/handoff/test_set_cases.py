@@ -10,7 +10,7 @@ from handoff_runtime import kvfile
 
 HANDOFF = ".agent-handoff/add-export"
 IMPLEMENT = ("--role", "implement", "--status", "done", "--head", "HEAD")
-CHANGES = ("--role", "review", "--status", "done", "--head", "HEAD", "--verdict", "changes-required", "--report", "r.md")
+CHANGES = ("--role", "review", "--status", "failure", "--head", "HEAD", "--report", "r.md")
 
 
 class SetCases(unittest.TestCase):
