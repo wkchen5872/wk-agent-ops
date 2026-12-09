@@ -360,33 +360,6 @@ In an implementation loop, `handoff-set <change-id> <review|finish> <override>` 
 - **WHEN** `handoff-set fix-readme review --worktree new` runs on a task loop
 - **THEN** it exits non-zero and `loop.yaml` is unchanged
 
-### Requirement: An override that changes the tool also changes its skill call and session name
-A stage's prompt SHALL start with the skill call syntax of the tool that runs it — `/<skill>` for Claude Code, `$<skill>` for Codex, `/skill:<skill>` for Pi, `/<skill>` for Antigravity — when it starts with a skill call: a built-in stage prompt follows the role's tool, and an override from `handoff-start` or `handoff-set` that sets a different tool switches the call. A session name that starts with the old tool's name SHALL start with the new tool's name.
-
-#### Scenario: Codex review overridden with Pi at start
-- **WHEN** the reviewer template is `codex` with name `codex - review - {change}`, the review stage sets no prompt, and `handoff-start add-export --review pi:openai-codex/gpt-6.2-sol:high:subscription` runs
-- **THEN** `loop.yaml` holds a review prompt starting `/skill:change-impl-review {change}` and name `pi - review - {change}`
-
-#### Scenario: Codex review overridden with Antigravity at start
-- **WHEN** the reviewer template is `codex` with name `codex - review - {change}`, the review stage sets no prompt, the review host is `herdr-app`, and `handoff-start add-export --review agy:gemini-4-neon-high:high` runs
-- **THEN** `loop.yaml` holds a review prompt starting `/change-impl-review {change}` and name `agy - review - {change}`
-
-#### Scenario: Same tool keeps its prompt
-- **WHEN** an override keeps the template's tool and changes only the model
-- **THEN** the prompt and session name are unchanged
-
-#### Scenario: Built-in prompt follows the role's tool
-- **WHEN** the reviewer template is `codex` and the review stage sets no prompt
-- **THEN** `loop.yaml` holds a review prompt starting `$change-impl-review {change}`
-
-### Requirement: The example implement template commits through git-commit-writer
-The built-in implement stage prompt SHALL commit each round through the `git-commit-writer` skill instead of running `git commit` directly, passing the round's subject as the skill's `subject` input: `feat(<change>): <summary>` for the first round and `fix(<change>): address <review-id>` for a repair round.
-
-#### Scenario: Claude implementer finishes a repair round
-- **WHEN** an implementer opened from the example `claude` template with the built-in implement prompt finishes round 2 after review `codex-add-export-r01`
-- **THEN** its commit is made through `git-commit-writer` with subject `fix(add-export): address codex-add-export-r01`
-- **AND** the commit has `Co-Authored-By: Claude Code <noreply@anthropic.com>` and an `AI-Assisted-By` trailer, not a model name in `Co-Authored-By`
-
 ### Requirement: Existing role templates are not overwritten
 The installer SHALL keep creating `.agent-handoff/roles.yaml` from the example only when that file does not exist, and the handoff documentation SHALL tell users with an existing file how to update it: rename the role sections or point a project `workflows.yaml` at them, delete each `prompt`, and move custom prompt text to the stage's `prompt`.
 
@@ -505,7 +478,7 @@ A loop whose `loop.yaml` holds a `finish.delivery` key, or a finish template who
 - **THEN** the role opens in a worktree on `fix/typo`, and the same command without `--role` treats `typo` as a change id
 
 ### Requirement: A role template must not set prompt
-A role template in `roles.yaml` that sets `prompt` SHALL be refused before any session opens, with a message that names the role and says to move standing duties to `instructions` and a round's task to the stage's `prompt` in `workflows.yaml`; for `design_review`, whose task is built in and cannot be replaced, it names only `instructions`. The two spellings SHALL NOT both be accepted.
+A role template in `roles.yaml` that sets `prompt` SHALL be refused before any session opens, with a message that names the role and says to move standing duties to `instructions` and a round's task to the stage's `prompt` in `workflows.yaml`. This applies to every role, `design_review` included. The two spellings SHALL NOT both be accepted.
 
 #### Scenario: Old roles file
 - **WHEN** the `reviewer` template sets `prompt: "$change-impl-review {change}…"`
@@ -513,7 +486,7 @@ A role template in `roles.yaml` that sets `prompt` SHALL be refused before any s
 
 #### Scenario: Design review template sets prompt
 - **WHEN** the `design_review` template sets `prompt`
-- **THEN** `handoff-start --workflow design-review-flow` exits non-zero naming `design_review.prompt`, says the design review task is built in and that standing text goes to `instructions`, and opens nothing
+- **THEN** `handoff-start --workflow design-review-flow` exits non-zero naming `design_review.prompt`, `instructions`, and `workflows.yaml`, and opens nothing
 
 #### Scenario: Doctor gives the same verdict
 - **WHEN** `handoff-doctor` checks that roles file
@@ -659,3 +632,41 @@ On a design loop, `handoff-set <branch> implement --max-round <n>` SHALL behave 
 #### Scenario: Design loop stopped at its limit
 - **WHEN** the third review of a design loop with implement limit 3 returned `changes-required`, the limit notice was sent, and `handoff-set add-export implement --max-round 5` runs
 - **THEN** `loop.yaml` holds limit 5 and the author receives the repair request for that review once
+
+### Requirement: An override that changes the tool also changes the session name
+When an override from `handoff-start` or `handoff-set` sets a different tool, a session name that starts with the old tool's name SHALL start with the new tool's name. The role's prompt SHALL NOT be changed: a prompt and instructions are sent as written, so text that must work across tools names a skill in words rather than in one tool's call syntax.
+
+#### Scenario: Codex review overridden with Pi at start
+- **WHEN** the reviewer template is `codex` with name `codex - review - {change}` and `handoff-start add-export --review pi:openai-codex/gpt-6.2-sol:high:subscription` runs
+- **THEN** `loop.yaml` holds the name `pi - review - {change}` and the same review prompt as without the override
+
+#### Scenario: Same tool keeps its name
+- **WHEN** an override keeps the template's tool and changes only the model
+- **THEN** the prompt and session name are unchanged
+
+#### Scenario: Prompt written for one tool
+- **WHEN** a stage's prompt starts with `$change-impl-review {change}` and the review role is overridden with Claude Code
+- **THEN** the recorded prompt still starts with `$change-impl-review {change}`
+
+### Requirement: The example engineer role commits through git-commit-writer
+The example `engineer` role's `instructions` SHALL say to commit each round through the `git-commit-writer` skill instead of running `git commit` directly, passing the round's subject as the skill's `subject` input: `feat(<change>): <summary>` for the first round and `fix(<change>): address <review-id>` for a repair round, and not to push.
+
+#### Scenario: Claude implementer finishes a repair round
+- **WHEN** an implementer opened from the example `engineer` role and the example `coding-review-flow` finishes round 2 after review `codex-add-export-r01`
+- **THEN** its commit is made through `git-commit-writer` with subject `fix(add-export): address codex-add-export-r01`
+- **AND** the commit has `Co-Authored-By: Claude Code <noreply@anthropic.com>` and an `AI-Assisted-By` trailer, not a model name in `Co-Authored-By`
+
+### Requirement: A finish retry sends the finish stage's message
+When `handoff-finish` retries a blocked finish ("A blocked finish can be retried"), the finish session SHALL be given the finish stage's message, as `agent-handoff-workflows` composes it, with `{record}` the absolute path of that blocked record, whether the existing session is messaged or a new one is opened. The retry SHALL add no task text of its own and name no skill. Its conditions, and sending at most once per blocked record, are unchanged.
+
+#### Scenario: Retry with the finish session still open
+- **WHEN** the finish stage's prompt is `Finish {change}, see {record}`, the `closer` role has instructions `Use my-finish.`, the newest record is the blocked `05-finish.yaml`, and its session exists
+- **THEN** that session is messaged `Finish add-export, see <absolute path of 05-finish.yaml>`, then `Use my-finish.`, then the record line with `--role finish`, and the message names no `openspec-commit`
+
+#### Scenario: Retry after the finish session is gone
+- **WHEN** the same retry runs and the finish session no longer exists
+- **THEN** the new finish session's first message is that same text
+
+#### Scenario: Retry run twice
+- **WHEN** `handoff-finish` runs again for the same blocked record
+- **THEN** nothing is sent again

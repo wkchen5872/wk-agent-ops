@@ -8,7 +8,7 @@ reviewer, so that review rounds, repairs, and stops for the user follow handoff 
 ## Requirements
 
 ### Requirement: Design review templates come from roles.yaml
-The design reviewer SHALL be opened from the section of `.agent-handoff/roles.yaml` that the workflow's review stage names: `design_review` in the built-in `design-review-flow`. `--review <override>` SHALL override it for one design loop. A `design_review` template whose `worktree` is not `shared` SHALL be refused, because the design reviewer works in the author's checkout.
+The design reviewer SHALL be opened from the section of `.agent-handoff/roles.yaml` that the workflow's review stage names: `design_review` in the example `design-review-flow`. `--review <override>` SHALL override it for one design loop. A `design_review` template whose `worktree` is not `shared` SHALL be refused, because the design reviewer works in the author's checkout.
 
 #### Scenario: Missing design review template
 - **WHEN** `handoff-start <id> --workflow design-review-flow` runs and `roles.yaml` has no `design_review` section
@@ -16,18 +16,11 @@ The design reviewer SHALL be opened from the section of `.agent-handoff/roles.ya
 
 #### Scenario: Reviewer override for one loop
 - **WHEN** `handoff-start <id> --workflow design-review-flow --review claude:opus:high` runs
-- **THEN** the loop's recorded review template uses Claude Code with `opus` and `high`, the prompt's skill call follows the new tool, and `roles.yaml` is unchanged
+- **THEN** the loop's recorded review template uses Claude Code with `opus` and `high`, its prompt is the one the stage and role give, and `roles.yaml` is unchanged
 
 #### Scenario: Separate review worktree refused
 - **WHEN** the `design_review` template sets `worktree: new`
 - **THEN** design start refuses, writes no file, and opens no session
-
-### Requirement: The example roles file has a design review template
-The example roles file SHALL include a `design_review` template. The design reviewer's prompt SHALL be built in: it calls `change-design-review` in the reviewer tool's syntax and passes the change, round, commit, report directory, previous report, handoff writer, and author line, followed by the template's `instructions` when it has any.
-
-#### Scenario: New repository gets the template
-- **WHEN** the project installer creates `roles.yaml` from the example
-- **THEN** `handoff-doctor` checks a `design_review` role, and the reviewer opened by `handoff-start <id> --workflow design-review-flow` is given a prompt that starts with the `change-design-review` call
 
 ### Requirement: Design start adopts the current session as author
 `handoff-start <change-id> --workflow <name>`, when the workflow's implement role is `starter`, SHALL start a design loop and record the session running the command as the author (the loop's implementer): a Herdr app terminal first, then a herdr pane, then a Xirp session. It SHALL take the author's tool from what that host reports for the session itself. It MUST NOT create a worktree or open an author session.
@@ -126,20 +119,6 @@ In a loop with `phase: design`, the hook SHALL apply the same record checks, blo
 - **WHEN** with `max_round: 3` the records are implement r1, review r1 `changes-required`, implement r2, review r2 `changes-required`, implement r3 `blocked`, and after the user decides the author writes implement r4 `done`
 - **THEN** the reviewer is asked for a third review naming round 4, and a `changes-required` result of it stops for the user
 
-### Requirement: Design review requests name the design review
-A message asking the reviewer of a design loop to review a round SHALL ask for a design review with `change-design-review` and SHALL name the change, round, commit, report directory, handoff writer, and from the second review on the previous report's absolute path.
-
-#### Scenario: Resume after the user decides
-- **WHEN** after a `blocked` record the author commits revised artifacts and writes an `implement`/`done` record within the round limit
-- **THEN** the reviewer is asked for a design review of the new commit with that record's round and the previous report's path
-
-### Requirement: Design repair requests give the author the handoff commands
-After a design review returns `changes-required`, the message to the author SHALL name the change, round, reviewed commit, and report's absolute path. It SHALL tell the author to revise the planning artifacts and commit them without pushing, and SHALL give the full handoff writer commands for an `implement`/`done` record and for a `blocked` record with a note. It MUST NOT restate the findings.
-
-#### Scenario: Changes required
-- **WHEN** the design reviewer's round 1 record is `changes-required`
-- **THEN** the author session receives the report path and both handoff commands, and no implementation is requested
-
 ### Requirement: A design pass stops for the user
 On a `review`/`done`/`pass` record in a design loop, the hook SHALL notify the user that the design review passed for the reviewed commit and that implementation needs the user's instruction, and MUST NOT open any session or message the reviewer. The notice SHALL give the commands that fit the loop: `handoff-cleanup <change-id> --yes`, then `handoff-start <change-id> --worktree here` from the author's checkout, which still holds `feature/<change-id>`.
 
@@ -216,3 +195,25 @@ A design loop SHALL record the author as the loop's starter. When the workflow s
 #### Scenario: Workflow tells only the user
 - **WHEN** a project workflow whose implement stage has `role: starter` sets no `end` and its review passes
 - **THEN** only the user is notified
+
+### Requirement: The example files give the design reviewer its task
+The example roles file SHALL include a `design_review` template whose `instructions` say to review the design with the `change-design-review` skill and where to save the report. The example `design-review-flow` SHALL set a review `prompt` that names the change, round, commit, previous report, and handed-over record. The runtime SHALL hold no design review task.
+
+#### Scenario: New repository gets the template
+- **WHEN** the project installer creates `roles.yaml` and `workflows.yaml` from the examples
+- **THEN** `handoff-doctor` checks a `design_review` role, and the reviewer opened by `handoff-start <id> --workflow design-review-flow` is given the example review prompt for round 1 followed by the template's instructions
+
+### Requirement: Design loop messages come from the workflow's stages
+In a design loop the reviewer SHALL be given the review stage's message for every round, and after a review records `failure` the author SHALL be sent the implement stage's message: that stage's `prompt` with the round's placeholders filled, followed by the record line with the writer command for an `implement` record. The author's message SHALL hold no role instructions and no launch information.
+
+#### Scenario: Changes required
+- **WHEN** the design reviewer's round 1 record is `failure` and the implement stage's prompt is `Revise {change} per {report}`
+- **THEN** the author session receives that text with the report's absolute path, then the writer command with `--change <id> --role implement`
+
+#### Scenario: Resume after the user decides
+- **WHEN** after a `blocked` record the author commits revised artifacts and writes an `implement`/`done` record within the round limit
+- **THEN** the reviewer receives the review stage's message for that record's round, with the new commit and the previous report's path
+
+#### Scenario: Author can write the record from the message
+- **WHEN** the author runs the writer command its message gives, adding `--status done --head HEAD --note "<text>"`, in a checkout whose path contains a space
+- **THEN** the next `implement` record is written

@@ -47,47 +47,6 @@ The `--prompt` text SHALL be written unchanged to `.agent-handoff/<loop-name>/ta
 - **WHEN** the loop starts with a `--prompt` text of two lines that contains double quotes
 - **THEN** `task.md` holds exactly that text
 
-### Requirement: A task loop takes a workflow that ends at the review
-A task loop SHALL use the workflow `--workflow` names, else the default. The command SHALL refuse a workflow whose review stage has `next: finish` or `worktree: new`, or whose implement role is `starter`, naming the reason. `loop.yaml` SHALL record the implement and review stages only, also when the workflow defines a finish stage.
-
-#### Scenario: Built-in default
-- **WHEN** the loop starts without `--workflow` and the built-in workflows are in use
-- **THEN** it is recorded as `coding-review-flow` with no finish stage
-
-#### Scenario: Workflow that finishes automatically
-- **WHEN** `handoff-start --name fix-readme --prompt "tidy" --workflow coding-auto-flow` runs
-- **THEN** it exits non-zero saying a task loop has no finish stage and the review must lead to `end`, and writes and opens nothing
-
-#### Scenario: Design review workflow
-- **WHEN** `handoff-start --name fix-readme --prompt "tidy" --workflow design-review-flow` runs
-- **THEN** it exits non-zero saying a task loop cannot use a workflow whose implement role is `starter`, and writes and opens nothing
-
-### Requirement: A task loop has its own built-in prompts
-In a task loop, an implement or review stage that sets no `prompt` SHALL be given a built-in prompt that names the round, the task file, the report to read, and the writer command for its record, and that calls no OpenSpec skill. The implement prompt SHALL say to commit and not to push or switch branches. The review prompt SHALL name the reviewed commit, the loop's `base`, and where to save the report.
-
-#### Scenario: Implementer prompt
-- **WHEN** a task loop `fix-readme` starts from a built-in workflow
-- **THEN** the implementer's first message names `.agent-handoff/fix-readme/task.md` and the writer command with `--change fix-readme --role implement`, and contains no `openspec-apply-change` call
-
-#### Scenario: Reviewer prompt
-- **WHEN** the first implement record of that loop is handed over
-- **THEN** the reviewer's first message names the task file, the recorded head, and `.agent-handoff/fix-readme/reviews/`, and contains no `change-impl-review` call
-
-#### Scenario: Stage prompt of the workflow
-- **WHEN** the workflow's implement stage sets `prompt: "Do {change}, round {round}"`
-- **THEN** the implementer's first message starts with `Do fix-readme, round 1`
-
-### Requirement: Later messages of a task loop name the task
-The messages routing sends to a role that is already open in a task loop, the repair request to the implementer and the next round to the reviewer, SHALL name the task file and the report or commit, and MUST NOT name an OpenSpec skill.
-
-#### Scenario: Repair request
-- **WHEN** a review of a task loop records `changes-required`
-- **THEN** the implementer is sent the report's path, the task file, and the writer command, with no `openspec-apply-change` call
-
-#### Scenario: Second review round
-- **WHEN** the implementer's second record is handed to the open reviewer
-- **THEN** the message names the new head and the task file, with no `change-impl-review` call
-
 ### Requirement: Task loop rounds are checked like any round
 Routing in a task loop SHALL apply the same checks, round limit, and reports as in a loop for a change: a record is handed over only when the checkout is clean and its `HEAD` is the recorded head, and a passing review completes the loop.
 
@@ -155,3 +114,37 @@ With `--yes`, cleanup of a task loop SHALL copy its records, the reports they re
 #### Scenario: Task loop has not passed
 - **WHEN** the newest record of a task loop is `review`/`done`/`changes-required` and `handoff-cleanup fix-readme --yes` runs without `--abandon`
 - **THEN** cleanup refuses, names the newest record, and changes nothing
+
+### Requirement: A task loop uses the task workflow
+A task loop SHALL use the workflow `--workflow` names, else the file's `task_default`. Without either, the command SHALL refuse, naming `task_default` and `--workflow`. It SHALL refuse a workflow whose review stage has `next: finish` or `worktree: new`, or whose implement role is `starter`, naming the reason. `loop.yaml` SHALL record the implement and review stages only, also when the workflow defines a finish stage.
+
+#### Scenario: Task default
+- **WHEN** `handoff-start --name fix-readme --prompt "tidy"` runs with the example workflows file
+- **THEN** the loop is recorded as `task-review-flow` with no finish stage
+
+#### Scenario: No task default
+- **WHEN** `workflows.yaml` sets no `task_default` and `handoff-start --name fix-readme --prompt "tidy"` runs without `--workflow`
+- **THEN** it exits non-zero naming `task_default` and `--workflow`, and writes and opens nothing
+
+#### Scenario: Workflow that finishes automatically
+- **WHEN** `handoff-start --name fix-readme --prompt "tidy" --workflow coding-auto-flow` runs
+- **THEN** it exits non-zero saying a task loop has no finish stage and the review must lead to `end`, and writes and opens nothing
+
+#### Scenario: Design review workflow
+- **WHEN** `handoff-start --name fix-readme --prompt "tidy" --workflow design-review-flow` runs
+- **THEN** it exits non-zero saying a task loop cannot use a workflow whose implement role is `starter`, and writes and opens nothing
+
+### Requirement: A task loop's messages are its workflow's stage messages
+A task loop SHALL hand every round over with the stage's message, as any loop does; the runtime SHALL hold no task loop text. In a task loop `{change}` SHALL be the loop name, so a prompt can name the task file as `.agent-handoff/{change}/task.md`. The example `task-review-flow` prompts SHALL name the task file, and the example `task_engineer` and `task_reviewer` instructions SHALL name no OpenSpec skill.
+
+#### Scenario: Implementer message
+- **WHEN** a task loop `fix-readme` starts from the example files
+- **THEN** the implementer's first message names `.agent-handoff/fix-readme/task.md` and the writer command with `--change fix-readme --role implement`
+
+#### Scenario: Stage prompt of the workflow
+- **WHEN** the task workflow's implement stage sets `prompt: "Do {change}, round {round}"`
+- **THEN** the implementer's first message starts with `Do fix-readme, round 1`
+
+#### Scenario: Second review round
+- **WHEN** the implementer's second record is handed to the open reviewer
+- **THEN** the message is the review stage's message for round 2 with the new head

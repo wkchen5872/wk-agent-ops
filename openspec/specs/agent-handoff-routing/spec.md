@@ -29,38 +29,6 @@ A Stop hook SHALL run when a Claude Code, Codex, or Antigravity agent stops, and
 - **WHEN** an Antigravity role stops with `fullyIdle: true`, a new handoff record it wrote exists in the worktree named by the hook input's `cwd`, and the stop is identified as that role's session as defined by `agent-handoff-antigravity`
 - **THEN** the record is routed exactly once, as for Claude Code and Codex
 
-### Requirement: Messages point to evidence instead of restating it
-Messages that hand work to a role SHALL name the change, round, commit to act on, and the absolute path of the report when one exists, and MUST NOT restate the report. A reviewer's request SHALL also give the report directory, the handoff writer, and from round 2 on the previous review report as "The previous report is the newest one a review recorded" chooses it.
-
-#### Scenario: Repair request carries only references
-- **WHEN** the hook asks the implementer to fix a `review`/`failure` record
-- **THEN** the message names the change, round, reviewed `head`, and report path, and contains no summary of the findings
-
-#### Scenario: Second round to an open reviewer
-- **WHEN** the hook asks the open reviewer to review round 2 and round 1's review recorded a report
-- **THEN** the message names the change, round 2, the handed-over commit, the report directory, the handoff writer, and the absolute path of the round 1 report
-- **AND** it names the same report directory as round 1
-
-#### Scenario: Reviewer session supplied at start
-- **WHEN** the loop was started with an existing reviewer session and round 1 is routed to it by message
-- **THEN** that message names the change, round 1, the handed-over commit, the report directory and the handoff writer, without relying on any earlier prompt
-
-#### Scenario: Reviewer replaced with another tool
-- **WHEN** the review role was replaced, round 2's review recorded a report, and the new reviewer is opened for round 3
-- **THEN** its prompt comes from the review template with the round and commit filled in, and names the absolute path of the round 2 report even when that report lies in another worktree
-
-#### Scenario: Previous round recorded no report
-- **WHEN** round 1's review recorded a report, round 2's review recorded none, and a reviewer is asked for round 3
-- **THEN** the request names the absolute path of the round 1 report
-
-#### Scenario: No review ever recorded a report
-- **WHEN** no review record of the loop has a report and a reviewer is asked for the next round
-- **THEN** the request names no previous report and still gives the change, round, commit, report directory and handoff writer
-
-#### Scenario: Previous report is missing
-- **WHEN** a replaced reviewer is opened for round 3 and the report file the newest review with a report recorded no longer exists
-- **THEN** the prompt says that the previous report is unavailable, so the reviewer reviews the round as a first round and says so in its report
-
 ### Requirement: The round limit stops automatic repair
 Before handing a record to the `implement` or `review` stage, the hook SHALL compare that stage's `max_round` recorded in the loop with the round the stage would run: the record's round plus one for `implement`, the record's round for `review`. When that round exceeds `max_round`, the hook SHALL notify the user instead of handing over. A review stage without `max_round` has no limit of its own. The finish stage has no round limit.
 
@@ -456,3 +424,61 @@ When a message or prompt names the previous round's report, it SHALL name the re
 #### Scenario: No review recorded a report
 - **WHEN** the only review record of a loop has no `report` and the reviewer is asked for the next round
 - **THEN** the request names no previous report
+
+### Requirement: Every handoff sends the stage's message
+A message that hands a round to a role, or to the starter of a design loop, SHALL be the message of the stage that receives it, as `agent-handoff-workflows` composes it from the loop's recorded settings, with the placeholders filled for that round. Routing SHALL add no other task text, MUST NOT restate a report, and SHALL send the same kind of message whether it opens a session or messages an open one.
+
+#### Scenario: Repair request
+- **WHEN** the hook hands a `review`/`failure` record of round 1 back to the open implementer, and the implement stage's prompt is `Fix {change} round {round}: {report}, record {record}`
+- **THEN** the implementer receives that text with round 2, the report's absolute path, and the review record's absolute path, followed by its instructions and the record line, and no summary of the findings
+
+#### Scenario: Second round to an open reviewer
+- **WHEN** the hook asks the open reviewer to review round 2, round 1's review recorded a report, and the review stage's prompt is `Review {change} round {round} at {head}, previous {report}`
+- **THEN** the message names round 2, the handed-over commit, and the absolute path of the round 1 report
+
+#### Scenario: Reviewer session supplied at start
+- **WHEN** the loop was started with an existing reviewer session and round 1 is routed to it by message
+- **THEN** the message is the review stage's message for round 1, without relying on any earlier prompt
+
+#### Scenario: Replaced implementer
+- **WHEN** the implement role was replaced after round 1's review recorded `failure`, and the new implementer is opened
+- **THEN** its first message is the implement stage's message with round 2, the reviewed commit, and that review's report and record, and nothing else
+
+#### Scenario: Replacement keeps the tool and model
+- **WHEN** the replacement uses the same tool and model as the implementer it replaces
+- **THEN** its first message is the same text the open implementer would have been sent
+
+#### Scenario: Replacement changes the tool
+- **WHEN** the Claude Code implementer is replaced with `codex:gpt-6.2-sol:high` after round 1's review recorded `failure`, and the implement stage's prompt holds `{author}`
+- **THEN** the new implementer's message has the same prompt text, round 2, reviewed commit, report, and record as the open one would have been sent, and both `{author}` and the record line state Codex and `gpt-6.2-sol`
+
+#### Scenario: Previous round recorded no report
+- **WHEN** round 1's review recorded a report, round 2's review recorded none, and a reviewer is asked for round 3
+- **THEN** `{report}` is the absolute path of the round 1 report
+
+#### Scenario: No review ever recorded a report
+- **WHEN** no review record of the loop has a report and a reviewer is asked for the next round
+- **THEN** `{report}` is replaced with nothing
+
+#### Scenario: Previous report is missing
+- **WHEN** a reviewer is asked for round 3 and the report file the newest review with a report recorded no longer exists
+- **THEN** `{report}` says that the previous report is unavailable, naming its path
+
+### Requirement: A stage without a recorded prompt is not handed a round
+When the loop's recorded settings hold no prompt for the stage that should receive a round, the hook SHALL send no task to that stage. The record SHALL stop for the user with one attention notice that names the stage and says the loop was started before stages recorded their prompts. Like any stop, it is reported to the starter when the stage that wrote the record sets `blocked: starter`; that report states the stop and is not a repair task.
+
+#### Scenario: Design loop started before this change, review tells the starter
+- **WHEN** a design loop whose `loop.yaml` holds no prompt for the implement stage and sets `blocked: starter` on its review stage records a `review`/`failure`
+- **THEN** the user is notified once naming the implement stage, the author, who is the starter, receives one report of the stop that holds no writer command, and the record is marked processed
+
+#### Scenario: Design loop started before this change, review tells the user
+- **WHEN** the same loop sets `blocked: user` on its review stage
+- **THEN** the user is notified once and the author receives no message
+
+#### Scenario: Record routed again
+- **WHEN** the hook runs again after either of those records was processed
+- **THEN** no notice and no message is sent
+
+#### Scenario: Loop with recorded role prompts
+- **WHEN** a loop started before this change holds a prompt for its implement, review, and finish roles and a `review`/`failure` is routed
+- **THEN** the implementer receives that recorded prompt followed by the record line
