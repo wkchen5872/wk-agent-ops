@@ -36,10 +36,10 @@ sources:
 `herdr-app` 透過桌面 App 底層的 `herdr-core`（`hc`）運作，與終端機版 `herdr` 為獨立 runtime，兩者 Session 不互通，但可在同一迴圈混用。
 
 - **前置條件**：App 視窗必須開啟，且 `herdr-app` 與 `hc` 指令可用（`hc server status` 與 `herdr-app status` 正常）。App 關閉時所有啟動、替換與清理指令皆會拒絕執行。
-- **版面配置與啟動**：每個 worktree 的第一個 `herdr-app` 角色會以 `herdr-app do space.new` 建立 Space（命名為 `<change-id>`、`<change-id> review` 或 `<change-id> finish`），後續同 worktree 角色以 `tab.new --space` 加入。登入 Shell 執行 `--argv`，宿主以 `--task` 帶入首則提示，Antigravity 用 `-i` 接收。接著以 `hc get` 確認啟動，最多等候 `HANDOFF_CREATE_WAIT` 秒。未確認的提示會存為 `<role>-unconfirmed.txt`。
+- **版面配置與啟動**：每個 worktree 的第一個 `herdr-app` 角色會以 `herdr-app do space.new` 建立 Space（起始 worktree 命名為 `<change-id>`，其他 worktree 命名為 `<change-id> <階段>`），後續同 worktree 角色以 `tab.new --space` 加入。登入 Shell 執行 `--argv`，宿主以 `--task` 帶入首則提示，Antigravity 用 `-i` 接收。接著以 `hc get` 確認啟動，最多等候 `HANDOFF_CREATE_WAIT` 秒。未確認的提示會存為 `<role>-unconfirmed.txt`。
 - **傳訊與對話框**：傳訊前 `hc get` 須確認終端機存活、前景程式為該角色工具，且狀態為 `idle`、`done` 或 `working`（Claude Code 與 Codex 工作中收到的輸入會排到該輪結束後處理）；`hc send` 須回傳 `started: true` 才算送達。若狀態為 `blocked`（等待授權／提問），會通知你至對應 Space／Tab 處理，之後在該 worktree 執行 `python3 ~/.config/wk-workflow/handoff/handoff-route --foreground` 重試。
 - **清理（Cleanup）**：若 Space 內所有 Tab 與終端機皆屬於本迴圈，清理時會關閉整個 Space（`space.close --confirmed true`）；否則僅關閉迴圈建立的 Tab（`tab.close`）並以 `hc rm` 移除終端機。透過 `--session` 重用的終端機絕不會被關閉。
-- **替換角色（`handoff-set --replace`）**：只關閉該角色自己的 Tab（`tab.close`），再以 `hc rm` 移除它的終端機；不關閉 Space，也不動其他角色的 Tab。Space 的最後一個 Tab 關閉時，App 會一併關閉該 Space，之後新角色另開新的 Space。下列情況拒絕且不關閉任何東西、`loop.yaml` 不變：Session 不是迴圈開的（`--reviewer-session` 重用）、App 未開啟、herdr-core 無法回報終端機在跑什麼、終端機前景已換成其他 agent 工具、Tab 內還有迴圈沒開的終端機。Tab 已關但終端機未移除時指令停下並說明 Tab 已關閉，再執行同一個指令即可完成。
+- **替換角色（`handoff-set --replace`）**：只關閉該角色自己的 Tab（`tab.close`），再以 `hc rm` 移除它的終端機；不關閉 Space，也不動其他角色的 Tab。Space 的最後一個 Tab 關閉時，App 會一併關閉該 Space，之後新角色另開新的 Space。下列情況拒絕且不關閉任何東西、`loop.yaml` 不變：Session 不是迴圈開的（`--session <階段>=<session>` 重用）、App 未開啟、herdr-core 無法回報終端機在跑什麼、終端機前景已換成其他 agent 工具、Tab 內還有迴圈沒開的終端機。Tab 已關但終端機未移除時指令停下並說明 Tab 已關閉，再執行同一個指令即可完成。
 - **目前限制**：未確認送出的提示字樣仍會顯示 `herdr did not confirm the prompt to pane …`（將於後續版本調整）。
 
 ---

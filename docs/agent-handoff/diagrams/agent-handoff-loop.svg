@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1690" viewBox="0 0 1400 1690" role="img" aria-labelledby="title desc">
 <title id="title">實作、Review、收尾：交接流程</title>
-<desc id="desc">三個直欄：左邊是實作者，在 worktree A 的 feature branch 上用 openspec-apply-change 實作，完成後本機 commit 並執行 handoff-write 寫交件單（status、head、note）；中間是 Agent 停下時自動執行的 Stop hook，不輪詢、不用模型、不寫 GitHub，讀交件單，透過接收角色的 host（Xirp、herdr 或 Herdr 桌面 app）通知下一個 Agent；右邊是審查者，預設與實作者共用 worktree A，設為 new 時在另開的 worktree B 停在交件單指定的 commit；先確認 HEAD 等於交件單的 head 且乾淨，再用 change-impl-review 審查，報告存到 .agent-handoff/&lt;change-id&gt;/reviews/，不讀取也不發布到 PR，最後執行 handoff-write（status、note，failure 時必填 report）。結論為 failure（changes-required）時 hook 把報告路徑轉給實作者；done（pass）時 hook 通知使用者迴圈完成，可執行 handoff-finish 收尾（workflow 為 coding-auto-flow 時由 hook 直接開），收尾 Session 執行 openspec-commit：選定 Change 並確認工作區乾淨，同步規格並提交封存，更新文件，有變更時另建 commit。完成或停下都寫交件單，由 hook 通知使用者。GitHub 交付、merge、關 Issue、刪 worktree 各自另行處理。</desc>
+<desc id="desc">三個直欄：左邊是實作者，在 worktree A 的 feature branch 上用 openspec-apply-change 實作，完成後本機 commit 並執行 handoff-write 寫交件單（status、head、note）；中間是 Agent 停下時自動執行的 Stop hook，不輪詢、不用模型、不寫 GitHub，讀交件單，透過接收角色的 host（Xirp、herdr 或 Herdr 桌面 app）通知下一個 Agent；右邊是審查者，預設與實作者共用 worktree A，設為 new 時分支移到另開的 worktree B，HEAD 等於交件單指定的 commit；先確認 HEAD 等於交件單的 head 且乾淨，再用 change-impl-review 審查，報告存到 .agent-handoff/&lt;change-id&gt;/reviews/，不讀取也不發布到 PR，最後執行 handoff-write（status、note，failure 時必填 report）。結論為 failure（changes-required）時 hook 把報告路徑轉給實作者；done（pass）時 coding-review-flow 結束，可執行 handoff-finish 單獨開啟 closer；coding-auto-flow 則交給 finish 階段，收尾 Session 執行 openspec-commit：選定 Change 並確認工作區乾淨，同步規格並提交封存，更新文件，有變更時另建 commit。迴圈內的 finish 階段完成或停下都寫交件單，由 hook 通知使用者；單獨開啟的 closer 不寫交件單。GitHub 交付、merge、關 Issue、刪 worktree 各自另行處理。</desc>
 <defs>
 <marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0 0 L14 7 L0 14 Z" fill="#647a94"/></marker>
 <marker id="arrow-red" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0 0 L14 7 L0 14 Z" fill="#b42318"/></marker>
@@ -12,7 +12,7 @@
 <text x="40" y="70" font-size="34" fill="#19344c" font-weight="700" text-anchor="start">實作、Review、收尾：交接流程</text>
 <text x="40" y="108" font-size="19" fill="#42556d" font-weight="400" text-anchor="start">同一台機器的 worktree 共用 Git 資料庫，交接只需要本機 commit，不必 push</text>
 <rect x="1202" y="40" width="158" height="42" rx="21" fill="#fde8d7"/>
-<text x="1281" y="68" font-size="19" fill="#9a3412" font-weight="600" text-anchor="middle">已實作 · 已演練</text>
+<text x="1281" y="68" font-size="19" fill="#9a3412" font-weight="600" text-anchor="middle">已實作 · 待驗收</text>
 <rect x="40" y="138" width="34" height="22" rx="5" fill="#ffffff" stroke="#b4c6d8" stroke-width="2"/>
 <text x="84" y="156" font-size="17" fill="#42556d" font-weight="400" text-anchor="start">必做</text>
 <rect x="150" y="138" width="34" height="22" rx="5" fill="#fffaf0" stroke="#d2a14a" stroke-width="2" stroke-dasharray="6 4"/>
