@@ -1,6 +1,7 @@
 """handoff-doctor: check that this machine can run an agent handoff loop, before any session opens."""
 from __future__ import annotations
 
+import dataclasses
 import os
 import sys
 import tempfile
@@ -35,14 +36,16 @@ handoff-start, handoff-set and handoff-finish run the same checks and refuse on 
 
 
 def _workflow_roles_check(kv: kvfile.KV, wf: workflows.Workflow, source: str) -> None:
-    """What handoff-start --workflow <wf> refuses from the two files alone (D2 step 3): the roles its stages name, their
-    fields and values without deciding a host, a design loop's worktrees, and two Pi roles in one worktree."""
+    """What handoff-start --workflow <wf> refuses from the two files alone (D2 step 3): the roles its stages name, as
+    stage_roles composes them (the stage's name and worktree over the role's) without deciding a host, a design loop's
+    worktrees, and two Pi roles in one worktree (start stage first, as handoff-start checks them)."""
     workflows.check_roles(wf, source, kv)
     stages = workflows.opened_stages(wf)
     staged = []
     for s in stages:
         sec, st = wf.stages[s].role, wf.stages[s]
         t = RoleTemplate.from_kv(kv, sec)
+        t = dataclasses.replace(t, name=st.name or t.name, worktree=st.worktree or t.worktree)
         h = HARNESSES.get(t.harness)
         missing = [k for k in ("harness", "model", "effort", "name") + (h.fields if h else ()) if not getattr(t, k)]
         if missing:
@@ -57,9 +60,10 @@ def _workflow_roles_check(kv: kvfile.KV, wf: workflows.Workflow, source: str) ->
                                % sec)
         if t.worktree not in ("", "shared", "new"):
             raise HandoffError("%s worktree must be shared or new, got '%s'" % (sec, t.worktree))
-        staged.append('%s:\n  harness: "%s"\n  worktree: "%s"' % (s, t.harness, st.worktree or t.worktree))
+        staged.append('%s:\n  harness: "%s"\n  worktree: "%s"' % (s, t.harness, t.worktree))
     if not wf.design:
-        why = shared_worktree_error(kvfile.KV("\n".join(staged) + "\n"), stages)
+        order = [wf.start] + [s for s in stages if s != wf.start]
+        why = shared_worktree_error(kvfile.KV("\n".join(staged) + "\n"), order)
         if why:
             raise HandoffError("workflow '%s': %s" % (wf.name, why))
 
@@ -73,16 +77,20 @@ def _check_config(main_wt: str) -> int:
     try:
         wfs = workflows.load(main_wt)
     except HandoffError as e:
-        fails.append(str(e))
+        # Every fail line starts with the file to change (the installer lists the files from it).
+        path = workflows.path_of(main_wt)
+        fails.append(str(e) if str(e).startswith(path + ": ") else "%s: %s" % (path, e))
     warns: List[str] = []
     try:
         if not os.path.isfile(roles):
             raise HandoffError("role templates not found (run the wk-agent-ops installer, or copy roles.example.yaml "
                                "there)")
-        try:
-            kv = kvfile.load(roles)
+        try:  # kvfile.load reads an unreadable file as empty
+            with open(roles, encoding="utf-8", errors="surrogateescape"):
+                pass
         except OSError as e:
             raise HandoffError("cannot read: %s" % e.strerror)
+        kv = kvfile.load(roles)
         warns = unused_settings(kv)
         moved_settings_check(kv)
         for sec in kv.keys():
@@ -202,4 +210,8 @@ def main(args: List[str]) -> int:
         raise HandoffError("the loop of '%s' was started by an earlier runtime (its loop.yaml has no start); clean it up "
                            "with handoff-cleanup %s --abandon and start it again" % (change, change))
     stages = [s for s in loop.stages if not (loop.phase == "design" and s == loop.start)]
+    main_wt = git.main_worktree()
+    if main_wt is not None and os.path.isfile(main_wt + "/.agent-handoff/roles.yaml"):
+        for m in unused_settings(kvfile.load(main_wt + "/.agent-handoff/roles.yaml")):
+            print(check_line("warn", "config", m))
     return checks.preflight(worktree.loop_yaml(d), [template_sec(s) for s in stages])

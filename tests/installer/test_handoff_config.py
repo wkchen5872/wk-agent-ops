@@ -88,7 +88,62 @@ class HandoffConfig(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(target, ".agent-handoff")))
         self.assertFalse(os.path.exists(os.path.join(home, "doctor.args")), out)
 
+    def test_example_symlink_keeps_its_target(self):
+        """r01/F-01: an example path that is a symlink to roles.yaml becomes the example; roles.yaml keeps its bytes"""
+        target = self.box.new_target()
+        self.own_files(target)
+        handoff = os.path.join(target, ".agent-handoff")
+        os.symlink("roles.yaml", os.path.join(handoff, "roles.example.yaml"))
+        rc, out = self.run_install(target, self.home())
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(read(os.path.join(handoff, "roles.yaml")), "# mine: roles.yaml\n")
+        self.assertFalse(os.path.islink(os.path.join(handoff, "roles.example.yaml")))
+        self.assertEqual(read(os.path.join(handoff, "roles.example.yaml")), read(os.path.join(SKILL, "roles.example.yaml")))
+
+    def test_example_path_is_a_directory(self):
+        """r01/F-01: an example path that cannot hold the file fails the installation, naming the path"""
+        target = self.box.new_target()
+        self.own_files(target)
+        os.makedirs(os.path.join(target, ".agent-handoff/workflows.example.yaml"))
+        rc, out = self.run_install(target, self.home())
+        self.assertEqual(rc, 1, out)
+        self.assertIn(".agent-handoff/workflows.example.yaml", out)
+        self.assertFalse(os.path.exists(os.path.join(target, ".agent-handoff/workflows.example.yaml/workflows.example.yaml")))
+        for name in OWN:
+            self.assertEqual(read(os.path.join(target, ".agent-handoff", name)), "# mine: %s\n" % name)
+
     # D4: relaying handoff-doctor --config
+
+    def listed(self, out):
+        """The files the installer says to change: the lines naming an example."""
+        return [l.strip() for l in out.splitlines() if "(example: " in l]
+
+    def test_only_roles_listed_for_an_undefined_role(self):
+        """r01/F-06: a roles.yaml problem whose message names workflows.yaml lists only roles.yaml"""
+        target = self.box.new_target()
+        line = ("fail config /x/.agent-handoff/roles.yaml: /x/.agent-handoff/workflows.yaml: workflow 'f' stage "
+                "'implement': role 'engineer' is not defined in roles.yaml")
+        rc, out = self.run_install(target, self.home(), FAKE_DOCTOR_OUT=line, FAKE_DOCTOR_RC="1")
+        self.assertEqual(rc, 2, out)
+        self.assertIn(line, out)
+        listed = self.listed(out)
+        self.assertEqual(len(listed), 1, out)
+        self.assertIn(".agent-handoff/roles.example.yaml", listed[0])
+
+    def test_files_listed_by_owner(self):
+        """r01/F-06: only workflows.yaml, and both files, are listed as their lines start"""
+        wf = "fail config /x/.agent-handoff/workflows.yaml: workflow 'f' stage 'implement': missing prompt"
+        roles = "fail config /x/.agent-handoff/roles.yaml: roles.yaml sets max_rounds"
+        for out_lines, want in (([wf], ["workflows"]), ([wf, roles], ["roles", "workflows"])):
+            with self.subTest(want):
+                target = self.box.new_target()
+                rc, out = self.run_install(target, self.home(), FAKE_DOCTOR_OUT="\n".join(out_lines), FAKE_DOCTOR_RC="1")
+                self.assertEqual(rc, 2, out)
+                listed = self.listed(out)
+                self.assertEqual([n for n in ("roles", "workflows") if any(".agent-handoff/%s.example.yaml" % n in l
+                                                                          for l in listed)], want, out)
+                self.assertEqual(len(listed), len(want), out)
+
 
     def test_fail_exits_2(self):
         """a fail config line: relayed with the file to change and its example, exit 2, everything installed"""
@@ -193,6 +248,18 @@ class RealRuntime(unittest.TestCase):
         self.assertRegex(out, r"(?m)^fail config .*coding-review-flow.*implement")
         self.assertIn(".agent-handoff/workflows.example.yaml", out)
         self.assertEqual(read(path), head + tail)
+
+    def test_undefined_role(self):
+        """r01/F-06: the shipped workflows.yaml with engineer renamed in roles.yaml lists only roles.yaml, exit 2"""
+        target = self.box.new_target()
+        os.makedirs(os.path.join(target, ".agent-handoff"))
+        with open(os.path.join(target, ".agent-handoff/roles.yaml"), "w", encoding="utf-8") as f:
+            f.write(read(os.path.join(SKILL, "roles.example.yaml")).replace("\nengineer:\n", "\nbuilder:\n", 1))
+        rc, out = self.run_install(target)
+        self.assertEqual(rc, 2, out)
+        listed = [l for l in out.splitlines() if "(example: " in l]
+        self.assertEqual(len(listed), 1, out)
+        self.assertIn(".agent-handoff/roles.example.yaml", listed[0])
 
     def test_top_level_host(self):
         """a top-level host: the output says it is no longer used, roles.yaml unchanged, exit 0"""

@@ -217,13 +217,13 @@ def moved_settings_check(kv: KV) -> None:
                            "delete it from roles.yaml (to change the limit, copy workflows.example.yaml to "
                            ".agent-handoff/workflows.yaml and set max_round there)")
     for sec in kv.keys():
-        if kv.value(sec) or sec == "design_review":
+        if kv.value(sec):
             continue
         if kv.get(sec + ".trigger") is not None:
             raise HandoffError("roles.yaml sets %s.trigger, which moved to the workflow; delete it from roles.yaml (for an "
                                "automatic finish use --workflow coding-auto-flow, or set default: coding-auto-flow in "
                                ".agent-handoff/workflows.yaml)" % sec)
-        if kv.get(sec + ".worktree") is not None:
+        if sec != "design_review" and kv.get(sec + ".worktree") is not None:
             raise HandoffError("roles.yaml sets %s.worktree, which moved to the stages of workflows.yaml; delete it from "
                                "roles.yaml (for a separate worktree, copy workflows.example.yaml to "
                                ".agent-handoff/workflows.yaml and set worktree: new on that stage)" % sec)

@@ -103,6 +103,10 @@ class HostOrderCases(unittest.TestCase):
         self.started(self.start(path, env=XIRP))
         self.assertEqual(self.hosts(path), ["xirp"] * 2)
         self.assertEqual(self.box.happ_do("tab.new") + self.box.happ_do("space.new"), "")
+        # r01/F-05: the doctor of the running loop also reports it, without failing on it
+        doctor = self.box.doctor_in(path, CHANGE, env=XIRP, stderr=subprocess.STDOUT)
+        self.assertTrue(grep(doctor.stdout, "^warn config .*top-level host"), doctor.stdout)
+        self.assertFalse(grep(doctor.stdout, "^fail .*top-level host"), doctor.stdout)
 
     # 2.1 --host
 

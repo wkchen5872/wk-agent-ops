@@ -1,5 +1,6 @@
 """handoff-doctor --config (handoff-config-examples-and-notices D2, D3): roles.yaml and workflows.yaml checked from their
 content alone, one fail config line per file, warn config for a setting no longer used."""
+import os
 import re
 import subprocess
 import unittest
@@ -111,6 +112,74 @@ class DoctorConfigCases(unittest.TestCase):
                   count=-1)
         code, lines, out = self.config(path)
         self.assertEqual((code, lines), (0, ["ok config"]), out)
+
+    def test_stage_name_over_role_name(self):
+        """r01/F-02: a role without name passes when every stage naming it sets name; with neither it fails"""
+        path = self.project("cfg-stage-name")
+        self.edit(path, ROLES, '  name: "claude - impl - {change}"\n', "")
+        self.edit(path, WORKFLOWS, "    role: engineer\n", "    role: engineer\n    name: compile\n", count=-1)
+        code, lines, out = self.config(path)
+        self.assertEqual((code, lines), (0, ["ok config"]), out)
+        self.edit(path, WORKFLOWS, "    name: compile\n", "", count=1)
+        code, lines, out = self.config(path)
+        self.assertEqual(code, 1, out)
+        self.assertRegex(lines[0], r"^fail config .*engineer.*name")
+
+    def test_pi_stages_in_any_order(self):
+        """r01/F-02: the Pi check follows start, not the order the stages are written in"""
+        path = self.pi_project("cfg-pi-order")
+        flow = ("default: f\n\nf:\n  start: implement\n  review:\n    role: reviewer\n    failure: implement\n"
+                "    next: end\n%s    prompt: \"review\"\n  implement:\n    role: engineer\n    next: review\n"
+                "    max_round: 3\n    prompt: \"implement\"\n")
+        (path / WORKFLOWS).write_text(flow % "    worktree: new\n", encoding="utf-8")
+        code, lines, out = self.config(path)
+        self.assertEqual((code, lines), (0, ["ok config"]), out)
+        (path / WORKFLOWS).write_text(flow % "", encoding="utf-8")
+        code, lines, out = self.config(path)
+        self.assertEqual(code, 1, out)
+        self.assertRegex(lines[0], r"^fail config .*'f'.*Pi")
+
+    def test_design_review_trigger(self):
+        """r01/F-03: design_review.trigger fails like any role's trigger; its worktree: shared still passes"""
+        path = self.project("cfg-design-trigger")
+        self.edit(path, ROLES, "design_review:\n  worktree: shared\n", "design_review:\n  worktree: shared\n  trigger: ask\n")
+        code, lines, out = self.config(path)
+        self.assertEqual(code, 1, out)
+        self.assertEqual(len(lines), 1, out)
+        self.assertRegex(lines[0], r"^fail config .*design_review\.trigger")
+
+    @unittest.skipIf(os.geteuid() == 0, "root reads any file")
+    def test_unreadable_roles(self):
+        """r01/F-04: an unreadable roles.yaml fails naming the file and the reason, not an undefined role"""
+        path = self.project("cfg-unreadable")
+        (path / ROLES).chmod(0)
+        self.addCleanup((path / ROLES).chmod, 0o644)
+        code, lines, out = self.config(path)
+        self.assertEqual(code, 1, out)
+        self.assertEqual(len(lines), 1, out)
+        self.assertRegex(lines[0], r"^fail config .*roles\.yaml: cannot read")
+        self.assertNotIn("not defined", lines[0])
+
+    def test_empty_roles(self):
+        """r01/F-04: a readable empty roles.yaml reports the role a workflow names"""
+        path = self.project("cfg-empty")
+        (path / ROLES).write_text("", encoding="utf-8")
+        code, lines, out = self.config(path)
+        self.assertEqual(code, 1, out)
+        self.assertRegex(lines[0], r"^fail config .*not defined")
+
+    def test_fail_lines_start_with_their_file(self):
+        """r01/F-06: each fail line starts with the path of the file to change, so the installer can tell them apart"""
+        path = self.project("cfg-owner")
+        self.edit(path, ROLES, "engineer:\n", "builder:\n")
+        code, lines, out = self.config(path)
+        self.assertEqual(code, 1, out)
+        self.assertEqual(len(lines), 1, out)
+        self.assertTrue(lines[0].startswith("fail config %s/.agent-handoff/roles.yaml: " % os.path.realpath(path)), out)
+        (path / WORKFLOWS).unlink()
+        code, lines, out = self.config(path)
+        self.assertTrue(lines[0].startswith("fail config %s/.agent-handoff/workflows.yaml: " % os.path.realpath(path)),
+                        out)
 
     def test_design_review_worktree(self):
         """design_review.worktree: shared (the example) passes, new fails naming design_review"""

@@ -713,8 +713,18 @@ fi
 if [[ "${WK_AGENT_OPS_SKIP_HANDOFF_ROLE_SEED:-}" != 1 ]]; then
   for ho_example in roles.example.yaml workflows.example.yaml afk-orchestrator.example.md; do
     [[ -f "$COMMON/skills/agent-handoff/$ho_example" ]] || continue
+    ho_dst="$HO_MAIN/.agent-handoff/$ho_example"
     mkdir -p "$HO_MAIN/.agent-handoff"
-    cp "$COMMON/skills/agent-handoff/$ho_example" "$HO_MAIN/.agent-handoff/$ho_example"
+    # A symlink is replaced, never written through (it may point at the project's own file); anything else that is not
+    # a regular file cannot take the example.
+    if [[ -e "$ho_dst" && ! -L "$ho_dst" && ! -f "$ho_dst" ]]; then
+      echo "❌ Cannot write the handoff example: $ho_dst exists and is not a regular file; move it away and rerun." >&2
+      exit 1
+    fi
+    if ! { rm -f "$ho_dst" && cp "$COMMON/skills/agent-handoff/$ho_example" "$ho_dst"; }; then
+      echo "❌ Cannot write the handoff example: $ho_dst" >&2
+      exit 1
+    fi
     echo ">f+++++++ .agent-handoff/$ho_example (this release's example; replaced on every install)"
   done
 fi
@@ -920,8 +930,14 @@ from handoff_runtime.cli import main; sys.exit(main(["doctor", "--config"]))' "$
     printf '%s\n' "$HO_FAILS"
     [[ -z "$HO_WARNS" ]] || printf '%s\n' "$HO_WARNS"
     echo "   Change these files (this release's examples are beside them), then rerun the installer:"
+    # Each fail line starts with the file to change ("fail config <path>: <message>"); the message may name other files.
+    HO_OWNERS=""
+    while IFS= read -r ho_line; do
+      ho_rest="${ho_line#fail config }"
+      HO_OWNERS="$HO_OWNERS ${ho_rest%%.yaml: *}"
+    done <<<"$HO_FAILS"
     for ho_file in roles workflows; do
-      if grep -q "/\.agent-handoff/$ho_file\.yaml" <<<"$HO_FAILS"; then
+      if [[ " $HO_OWNERS" == *"/.agent-handoff/$ho_file"* ]]; then
         echo "     $HO_MAIN/.agent-handoff/$ho_file.yaml  (example: .agent-handoff/$ho_file.example.yaml)"
       fi
     done

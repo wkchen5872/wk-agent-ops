@@ -201,7 +201,7 @@ auto-deployment:
 
 ### 範例檔與設定檔檢查
 
-專案安裝程式每次執行都把這一版的 `roles.example.yaml`、`workflows.example.yaml`、`afk-orchestrator.example.md` 覆寫到主 worktree 的 `.agent-handoff/`，放在你自己的 `roles.yaml`、`workflows.yaml`、`afk-orchestrator.md` 旁邊；你自己的三個檔案只在不存在時建立，之後不動。範例檔不進 Git，runtime 也不讀它們，升級後可直接對照。
+專案安裝程式每次執行都把這一版的 `roles.example.yaml`、`workflows.example.yaml`、`afk-orchestrator.example.md` 覆寫到主 worktree 的 `.agent-handoff/`，放在你自己的 `roles.yaml`、`workflows.yaml`、`afk-orchestrator.md` 旁邊；你自己的三個檔案只在不存在時建立，之後不動。範例檔不進 Git，runtime 也不讀它們，升級後可直接對照。範例檔的路徑若是符號連結，安裝程式會換成一般檔案，不會寫進連結指向的檔案；若是目錄等其他東西，安裝程式指出該路徑並以結束碼 1 結束。
 
 裝完所有東西後，安裝程式執行 runtime 的 `handoff-doctor --config` 並轉述結果：
 
