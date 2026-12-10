@@ -214,7 +214,7 @@ auto-deployment:
 
 結束碼 1 仍代表安裝本身失敗。串接安裝程式的腳本可以把 2 視為「已安裝，但 handoff 設定需要注意」。驗收用的 drill worktree（`WK_AGENT_OPS_SKIP_HANDOFF_ROLE_SEED=1`）不寫範例檔、不檢查。
 
-`handoff-doctor --config` 只看 `roles.yaml` 與 `workflows.yaml` 的內容，不檢查宿主、工具指令與通知：`workflows.yaml` 要能被讀取；`roles.yaml` 不能有已移走的設定（`max_rounds`、角色的 `trigger`、`prompt`，`design_review` 以外的 `worktree`）；每個 workflow 的階段指到的角色要已定義、欄位齊全且值合法，`design_review.worktree` 只能是 `shared`，同一個 worktree 不能有兩個 Pi 角色。沒被任何 workflow 指到的角色缺欄位不報（`handoff-start --role` 開啟它時才檢查）。一般的 `handoff-doctor` 也會印出同樣的 `warn config`。
+`handoff-doctor --config` 只看 `roles.yaml` 與 `workflows.yaml` 的內容，不檢查宿主、工具指令與通知：`workflows.yaml` 要能被讀取；`roles.yaml` 不能有已移走的設定（`max_rounds`、角色的 `trigger`、`prompt`，`design_review` 以外的 `worktree`）；每個 workflow 的階段指到的角色要已定義、欄位齊全且值合法，`design_review.worktree` 只能是 `shared`，同一個 worktree 不能有兩個 Pi 角色（設計 workflow 的階段都在作者的 checkout，所以最多一個 Pi 階段；`handoff-start` 也在開啟任何 Session 前拒絕）。沒被任何 workflow 指到的角色缺欄位不報（`handoff-start --role` 開啟它時才檢查）。一般的 `handoff-doctor` 也會印出同樣的 `warn config`。
 
 目前已不使用的設定：`roles.yaml` 最上層的 `host`。它被忽略，角色依 `--host`、workflow 的 `host`、角色的 `host`、執行 `handoff-start` 的 Session 所在的宿主決定宿主，可能與原本寫的不同。
 

@@ -11,7 +11,7 @@ from typing import Dict, List
 from agent_runtime import git, proc
 
 from .. import HandoffError, checks, kvfile, worktree
-from ..harness import HARNESSES
+from ..harness import HARNESSES, design_pi_error
 from ..hosts import HOSTS, current, herdr
 from ..kvfile import KV
 from ..model import Loop, RoleTemplate, session_sec, template_sec
@@ -86,6 +86,9 @@ def _checks(change: str, wt: str, roles: KV, has_roles: bool, rsecs: List[str]) 
         if roles.value(rsec + ".worktree") not in ("", "shared"):
             raise HandoffError("%s.worktree must be shared: every stage of a design loop works in the author's checkout"
                                % rsec)
+    why = design_pi_error(roles, rsecs)
+    if why:
+        raise HandoffError(why)
 
 
 def _write_loop(change: str, wt: str, roles: KV, a: Author, sessions: Dict[str, str], natives: Dict[str, str],

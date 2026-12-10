@@ -10,7 +10,7 @@ from typing import List
 from agent_runtime import git
 
 from .. import HandoffError, change_from_arg, checks, is_id, kvfile, workflows, worktree
-from ..harness import HARNESSES, check_template, shared_worktree_error
+from ..harness import HARNESSES, check_template, design_pi_error, shared_worktree_error
 from ..model import (HOST_NAMES, Loop, RoleTemplate, check_line, moved_settings_check, no_host_error, role_prompt_check,
                      template_sec, unused_settings)
 
@@ -61,11 +61,13 @@ def _workflow_roles_check(kv: kvfile.KV, wf: workflows.Workflow, source: str) ->
         if t.worktree not in ("", "shared", "new"):
             raise HandoffError("%s worktree must be shared or new, got '%s'" % (sec, t.worktree))
         staged.append('%s:\n  harness: "%s"\n  worktree: "%s"' % (s, t.harness, t.worktree))
-    if not wf.design:
-        order = [wf.start] + [s for s in stages if s != wf.start]
-        why = shared_worktree_error(kvfile.KV("\n".join(staged) + "\n"), order)
-        if why:
-            raise HandoffError("workflow '%s': %s" % (wf.name, why))
+    staged_kv = kvfile.KV("\n".join(staged) + "\n")
+    if wf.design:
+        why = design_pi_error(staged_kv, stages)
+    else:
+        why = shared_worktree_error(staged_kv, [wf.start] + [s for s in stages if s != wf.start])
+    if why:
+        raise HandoffError("workflow '%s': %s" % (wf.name, why))
 
 
 def _check_config(main_wt: str) -> int:
@@ -85,12 +87,11 @@ def _check_config(main_wt: str) -> int:
         if not os.path.isfile(roles):
             raise HandoffError("role templates not found (run the wk-agent-ops installer, or copy roles.example.yaml "
                                "there)")
-        try:  # kvfile.load reads an unreadable file as empty
-            with open(roles, encoding="utf-8", errors="surrogateescape"):
-                pass
+        try:  # read once here: kvfile.load reads an unreadable file as empty
+            with open(roles, encoding="utf-8", errors="surrogateescape") as f:
+                kv = kvfile.KV(f.read(), roles)
         except OSError as e:
             raise HandoffError("cannot read: %s" % e.strerror)
-        kv = kvfile.load(roles)
         warns = unused_settings(kv)
         moved_settings_check(kv)
         for sec in kv.keys():

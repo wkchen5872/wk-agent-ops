@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import unittest
 
-from handoffcases import FAKES, LINK_FAULT, WRITE_ARG, Sandbox, grep, read
+from handoffcases import FAKES, LINK_FAULT, WRITE_ARG, Sandbox, design_with_verify, grep, read
 from handoff_runtime import kvfile, workflows
 
 CHANGE = "add-export"
@@ -226,6 +226,12 @@ class DesignStartCases(DesignBase):
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.nothing_written(self.refusal, result.stdout)
         self.assert_patterns(result.stdout, "--design.*removed", "--workflow design-review-flow")
+
+    def test_design_06c(self):
+        """r02/F-01: a design workflow with two Pi stages in the author's checkout is refused before anything opens"""
+        directory = self.project("design-two-pi", "d2pi")
+        design_with_verify(directory)
+        self.refuses(directory, "Pi roles .*design_review.*verifier.*author's checkout.*harness")
 
     def test_design_07(self):
         """a starter workflow with --worktree here is refused by name"""

@@ -333,6 +333,16 @@ def shared_worktree_error(kv: KV, secs: List[str]) -> Optional[str]:
             "later Pi stage (in .agent-handoff/workflows.yaml, or with handoff-set --worktree new)" % " and ".join(shared))
 
 
+def design_pi_error(kv: KV, secs: List[str]) -> Optional[str]:
+    """Every stage of a design loop works in the author's checkout, which holds one Pi role: secs are the opened stages'
+    sections in kv."""
+    pis = [role_of(sec) for sec in secs if kv.value(sec + ".harness") == "pi"]
+    if len(pis) < 2:
+        return None
+    return ("Pi roles %s would share the author's checkout; every stage of a design loop works there and a worktree holds "
+            "one Pi role, so use another harness for all but one of them" % " and ".join(pis))
+
+
 def loop_secs(kv: KV) -> List[str]:
     """The template sections of loop.yaml's stages, start stage first (shared_worktree_error's order)."""
     start = kv.value("start")

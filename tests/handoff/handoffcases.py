@@ -84,6 +84,30 @@ def role_hosts(text, host):
     return re.sub(r"(?m)^[^\s#][^:\n]*:[ \t]*\n", lambda m: f"{m.group()}  host: {host}\n", text)
 
 
+PI_FIELDS = "  harness: pi\n  provider: openai-codex\n  billing: subscription\n  model: gpt-6.2-sol\n  effort: high\n"
+
+
+def design_with_verify(directory, *, pi_verifier=True):
+    """design-review-flow with a third stage verify (role verifier) after review, design_review on Pi, and verifier on
+    Pi (pi_verifier) or Codex: both later stages work in the author's checkout."""
+    directory = Path(directory)
+    roles = directory / ".agent-handoff/roles.yaml"
+    text = re.sub(r"(?m)^(design_review:\n(?:  host: .*\n)?(?:  worktree: .*\n)?)(  (?:harness|model|effort): .*\n)+",
+                  lambda m: m.group(1) + PI_FIELDS, read(roles), count=1)
+    verifier = PI_FIELDS if pi_verifier else "  harness: codex\n  model: gpt-6.2-sol\n  effort: high\n"
+    roles.write_text(text + "verifier:\n  host: herdr-app\n%s  name: verify\n" % verifier, encoding="utf-8")
+    flows = directory / ".agent-handoff/workflows.yaml"
+    text = read(flows)
+    start = text.index("\ndesign-review-flow:\n")
+    end = text.find("\n\n", start + 1)
+    block = text[start:end if end != -1 else len(text)]
+    new = block.replace("    role: design_review\n    failure: implement\n    blocked: starter\n    next: end\n",
+                        "    role: design_review\n    failure: implement\n    blocked: starter\n    next: verify\n")
+    assert new != block
+    new += '\n  verify:\n    role: verifier\n    failure: implement\n    blocked: starter\n    next: end\n    prompt: "verify"'
+    flows.write_text(text.replace(block, new, 1), encoding="utf-8")
+
+
 def jq_c(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 

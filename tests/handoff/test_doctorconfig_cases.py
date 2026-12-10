@@ -6,7 +6,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from handoffcases import Sandbox, read
+from handoffcases import Sandbox, design_with_verify, read
 
 ROLES = Path(".agent-handoff/roles.yaml")
 WORKFLOWS = Path(".agent-handoff/workflows.yaml")
@@ -138,6 +138,46 @@ class DoctorConfigCases(unittest.TestCase):
         code, lines, out = self.config(path)
         self.assertEqual(code, 1, out)
         self.assertRegex(lines[0], r"^fail config .*'f'.*Pi")
+
+    def test_design_two_pi(self):
+        """r02/F-01: two Pi stages of a design workflow share the author's checkout: fail naming the workflow;
+        one Pi stage passes"""
+        path = self.project("cfg-design-pi")
+        design_with_verify(path, pi_verifier=False)
+        code, lines, out = self.config(path)
+        self.assertEqual((code, lines), (0, ["ok config"]), out)
+        path = self.project("cfg-design-two-pi")
+        design_with_verify(path)
+        code, lines, out = self.config(path)
+        self.assertEqual(code, 1, out)
+        self.assertEqual(len(lines), 1, out)
+        self.assertRegex(lines[0], r"^fail config .*design-review-flow.*Pi roles review and verify.*harness")
+
+    def test_roles_read_error(self):
+        """r01/F-04: a read error after roles.yaml opens fails with the reason, not an undefined role"""
+        import builtins
+        import contextlib
+        import errno
+        import io
+        from unittest import mock
+        from handoff_runtime.commands import doctor
+        path = self.project("cfg-read-error")
+        roles = str(path / ROLES)
+        real_open = builtins.open
+
+        class Broken(io.StringIO):
+            def read(self, *args):
+                raise OSError(errno.EIO, "Input/output error")
+
+        def fake_open(file, *args, **kwargs):
+            return Broken() if str(file) == roles else real_open(file, *args, **kwargs)
+
+        out = io.StringIO()
+        with mock.patch("builtins.open", fake_open), contextlib.redirect_stdout(out):
+            code = doctor._check_config(str(path))
+        self.assertEqual(code, 1, out.getvalue())
+        self.assertRegex(out.getvalue(), r"(?m)^fail config .*roles\.yaml: cannot read: Input/output error$")
+        self.assertNotIn("not defined", out.getvalue())
 
     def test_design_review_trigger(self):
         """r01/F-03: design_review.trigger fails like any role's trigger; its worktree: shared still passes"""
