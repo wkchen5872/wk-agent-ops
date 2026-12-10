@@ -200,11 +200,15 @@ When none of the `--host` option, the workflow's `host`, the role's `host`, and 
 - **THEN** every role in `loop.yaml` records `host: xirp`
 
 ### Requirement: roles.yaml has no top-level host
-`roles.yaml` SHALL NOT accept a top-level `host`. A file that has one SHALL be refused before any session opens, with a message naming the `--host` option, the workflow's `host`, and the role's `host`.
+The runtime SHALL ignore a top-level `host` in `roles.yaml`: `handoff-start`, for a loop and for a single role with `--role`, opens roles on the host the other rules choose, as if the line were absent. `handoff-doctor` SHALL report it as a setting that is no longer used, naming the `--host` option, the workflow's `host`, and the role's `host`.
 
 #### Scenario: Top-level host
-- **WHEN** `roles.yaml` has a top-level `host: herdr-app` and `handoff-start add-export` runs
-- **THEN** it exits non-zero, names the top-level `host`, and opens nothing
+- **WHEN** `roles.yaml` has a top-level `host: herdr-app` and `handoff-start add-export` runs in a Xirp session with no other host setting
+- **THEN** the roles open on Xirp and the command does not refuse the file
+
+#### Scenario: Top-level host and a single role
+- **WHEN** the same file is used and `handoff-start --role reviewer --prompt "check"` runs in a Xirp session
+- **THEN** the reviewer opens on Xirp and the command does not refuse the file
 
 ### Requirement: A replaced role keeps its stage's host
 `handoff-set` SHALL give a replaced role the host its stage already has in `loop.yaml`. It SHALL NOT take a host from the session it runs in or from `roles.yaml`.

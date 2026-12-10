@@ -222,7 +222,7 @@ The `agent-handoff` skill SHALL ship `workflows.example.yaml` with `default: cod
 - **THEN** `handoff-start` and `handoff-doctor` refuse the file naming `coding-review-flow` and `finish`, until that stage is deleted
 
 ### Requirement: The installer creates workflows.yaml when it is missing
-The project installer SHALL copy the skill's `workflows.example.yaml` to `.agent-handoff/workflows.yaml` in the main worktree when that path does not exist, under the same conditions as it creates `roles.yaml`, and SHALL report the created file. It SHALL NOT change an existing file.
+The project installer SHALL copy the skill's `workflows.example.yaml` to `.agent-handoff/workflows.yaml` in the main worktree when that path does not exist, under the same conditions as it creates `roles.yaml`, and SHALL report the created file. It SHALL NOT change an existing file. What an existing file must change is reported by the installed runtime's `handoff-doctor --config`, which the installer relays.
 
 #### Scenario: New repository
 - **WHEN** the project installer runs in a repository without `.agent-handoff/workflows.yaml`
@@ -233,8 +233,12 @@ The project installer SHALL copy the skill's `workflows.example.yaml` to `.agent
 - **THEN** the file's content is unchanged
 
 #### Scenario: Existing file has a stage without a prompt
-- **WHEN** the project installer runs in a repository whose `workflows.yaml` has more stages that set `role` than stages that set `prompt`
-- **THEN** it prints a warning that names the file and `handoff-doctor`, changes nothing in the file, and finishes the installation
+- **WHEN** the project installer runs with a runtime that supports `handoff-doctor --config`, in a repository whose `workflows.yaml` has a stage without a `prompt`
+- **THEN** it relays the `fail config` line naming the workflow and the stage, changes nothing in the file, finishes the installation, and exits with status 2
+
+#### Scenario: Stage without a prompt and an earlier runtime
+- **WHEN** the same repository is installed with a runtime that does not support `handoff-doctor --config`
+- **THEN** the installer prints its runtime upgrade notice, says the configuration files were not checked, and exits zero
 
 ### Requirement: Every stage sets its prompt
 Every stage of a workflow SHALL set a non-empty `prompt`, including a start stage held by the starter and the other stages of a design workflow. A workflow with a stage that sets none SHALL be refused before any session opens, naming the workflow and the stage and pointing to the example file. The runtime SHALL NOT supply a task text for a stage.

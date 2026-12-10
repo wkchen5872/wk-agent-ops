@@ -309,44 +309,6 @@ When the target repository's `.agent-handoff/roles.yaml` names `github-pr` or `g
 - **WHEN** `roles.yaml` names only `repo-pr` and `repo-issue`, or does not exist
 - **THEN** install.sh prints no such warning
 
-### Requirement: Role prompts that name the earlier review skill are reported
-When the project's `.agent-handoff/roles.yaml` names `change-review` as a skill call in any shipped syntax (`$`, `/` or `/skill:`), install.sh SHALL report that the review role must call `change-impl-review` and SHALL NOT edit the file. A name that only contains the earlier name as part of a new one SHALL NOT be reported.
-
-#### Scenario: Role prompt still calls the earlier skill
-- **WHEN** `roles.yaml` holds a review prompt beginning `$change-review {change}`
-- **THEN** install.sh prints a warning naming `change-impl-review` and leaves `roles.yaml` unchanged
-
-#### Scenario: Pi role prompt still calls the earlier skill
-- **WHEN** `roles.yaml` holds a review prompt beginning `/skill:change-review {change}`
-- **THEN** install.sh prints the same warning and leaves `roles.yaml` unchanged
-
-#### Scenario: Earlier name only in a comment
-- **WHEN** `roles.yaml` holds the example review prompt and a comment line that mentions `/skill:change-review`
-- **THEN** install.sh prints no such warning
-
-#### Scenario: Role prompt already uses the new name
-- **WHEN** `roles.yaml` holds the example review prompt beginning `$change-impl-review {change}` and no call to the earlier name
-- **THEN** install.sh prints no such warning
-
-#### Scenario: No role file
-- **WHEN** the project has no `.agent-handoff/roles.yaml`
-- **THEN** install.sh prints no such warning and creates the example file with the new names
-
-### Requirement: Review prompts that lack what a loop round needs are reported
-When a review prompt in `.agent-handoff/roles.yaml` calls `change-impl-review` but lacks the report directory `.agent-handoff/{change}/reviews/`, `{report}` or `{handoff_write}`, install.sh SHALL report the missing parts and point to the example review prompt to copy, and SHALL NOT edit the file.
-
-#### Scenario: Earlier prompt renamed only
-- **WHEN** `roles.yaml` holds the earlier shipped Codex or Pi review prompt with only `change-review` replaced by `change-impl-review`
-- **THEN** install.sh reports that the prompt lacks the report directory and `{report}`, points to the example prompt, and leaves `roles.yaml` unchanged
-
-#### Scenario: Example prompt copied
-- **WHEN** `roles.yaml` holds the review prompt copied from the example
-- **THEN** install.sh prints no such warning
-
-#### Scenario: Another role mentions the new name
-- **WHEN** the review prompt is copied from the example and the implement prompt mentions `$change-impl-review` in its text
-- **THEN** install.sh prints no warning about missing parts, because only the review role's prompt is checked
-
 ### Requirement: Retired repo-handoff guidance is removed safely
 On upgrade, the installer SHALL remove the retired repo-handoff guidance at its original paths as a retired entry, whether or not a copy was modified. It SHALL preserve and report symlinked copies, including symlinked ancestors. Rule copies in different provider directories SHALL be assessed independently.
 
@@ -437,3 +399,48 @@ On every install, install.sh SHALL remove each retired entry that exists in the 
 #### Scenario: Earlier writer copies of the handoff skill
 - **WHEN** a project holds `.agents/skills/agent-handoff/scripts/handoff-write` with local edits and `.claude/skills/agent-handoff/scripts/kv.sh` as shipped
 - **THEN** install.sh removes both, reports each with the runtime's `handoff-write` as the replacement, and leaves `SKILL.md`, `roles.example.yaml`, `workflows.example.yaml` and an installed `handoff-author` in place
+
+### Requirement: Handoff example files are refreshed beside the project's own
+The installer SHALL write `roles.example.yaml`, `workflows.example.yaml`, and `afk-orchestrator.example.md` into `.agent-handoff/` of the target repository's main worktree on every run, replacing earlier copies. It MUST NOT modify `roles.yaml`, `workflows.yaml`, or `afk-orchestrator.md` when they exist. When `WK_AGENT_OPS_SKIP_HANDOFF_ROLE_SEED=1`, it SHALL write none of these files.
+
+#### Scenario: Examples replace earlier copies
+- **WHEN** `.agent-handoff/roles.example.yaml` exists with other content and the installer runs
+- **THEN** the file equals the shipped example
+
+#### Scenario: Project files stay as edited
+- **WHEN** `roles.yaml`, `workflows.yaml`, and `afk-orchestrator.md` exist with user edits and the installer runs
+- **THEN** the three files are unchanged and the three example files are present beside them
+
+#### Scenario: Seeding switched off
+- **WHEN** the installer runs with `WK_AGENT_OPS_SKIP_HANDOFF_ROLE_SEED=1` for a worktree whose main worktree has no `.agent-handoff/` directory
+- **THEN** the main worktree still has no `.agent-handoff/` directory
+
+### Requirement: The installer reports the runtime's check of the handoff configuration
+After installing, the installer SHALL run the installed runtime's `handoff-doctor --config` in the main worktree and print its `fail` and `warn` lines. With a `fail config` line it SHALL name the example files and exit with status 2, after everything else is installed; status 1 stays the status of a failed installation. With only `warn` lines or none it SHALL keep its exit status.
+
+#### Scenario: Configuration that must change
+- **WHEN** `roles.yaml` sets `max_rounds` and the installer runs with a current runtime
+- **THEN** the skills and example files are installed, the output names `max_rounds` and `.agent-handoff/roles.example.yaml`, and the installer exits with status 2
+
+#### Scenario: Setting no longer used
+- **WHEN** `roles.yaml` has a top-level `host` and is otherwise valid, and the installer runs
+- **THEN** the output says the top-level `host` is no longer used, `roles.yaml` is unchanged, and the installer exits zero
+
+#### Scenario: Valid configuration
+- **WHEN** the configuration files are unedited copies of the examples and the installer runs
+- **THEN** it prints no `fail` or `warn` line about them and exits zero
+
+### Requirement: The installer says when the configuration was not checked
+When the installed runtime does not support `--config`, or `WK_AGENT_OPS_SKIP_HANDOFF_ROLE_SEED=1`, the installer SHALL NOT run the check and SHALL keep its exit status. When the check ends non-zero without a `fail config` line, it SHALL print the check's output unchanged, say the configuration was not checked, and exit with status 2.
+
+#### Scenario: Runtime without the check
+- **WHEN** the installed runtime does not support `handoff-doctor --config` and `roles.yaml` sets `max_rounds`
+- **THEN** the installer prints its runtime upgrade notice, says the configuration files were not checked, does not name `max_rounds`, and exits zero
+
+#### Scenario: Check that could not run
+- **WHEN** the installed runtime supports `--config` but the check ends non-zero and prints no `fail config` line
+- **THEN** the installer prints what the check printed, says the configuration was not checked, and exits with status 2
+
+#### Scenario: Drill worktree
+- **WHEN** the installer runs with `WK_AGENT_OPS_SKIP_HANDOFF_ROLE_SEED=1` and the main worktree has no `roles.yaml` or `workflows.yaml`
+- **THEN** it does not run the check and exits zero
