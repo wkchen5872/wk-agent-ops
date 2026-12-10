@@ -52,7 +52,7 @@ bash scripts/skills/install.sh --target /path/to/repo # 2. 每個專案執行一
    - 安裝 Pi trigger（`~/.pi/agent/extensions/wk-handoff.ts`）；已開啟的 Pi 請執行 `/reload`，並於主 worktree 執行一次 `/trust`。
    - 若缺少 `~/.codex/handoff-net.config.toml`，會自動建立（供需要連網的 Codex 收尾角色使用）。
 2. **專案 Skill** (`scripts/skills/install.sh`)：
-   - 安裝 `agent-handoff` skill（只含規則與範本，不含腳本）、將 `/.agent-handoff/` 加入 `.gitignore`，並在主 worktree 缺少 `.agent-handoff/roles.yaml`、`.agent-handoff/workflows.yaml` 或 `.agent-handoff/afk-orchestrator.md` 時從範例建立（不覆寫既有設定）。沒有 `workflows.yaml` 時不能啟動迴圈；既有的 `workflows.yaml` 有階段沒寫 `prompt`，或已安裝的 Runtime 仍內建 workflow 時，安裝程式會警告。
+   - 安裝 `agent-handoff` skill（只含規則與範本，不含腳本）、將 `/.agent-handoff/` 加入 `.gitignore`，並在主 worktree 缺少 `.agent-handoff/roles.yaml`、`.agent-handoff/workflows.yaml` 或 `.agent-handoff/afk-orchestrator.md` 時從範例建立（不覆寫既有設定），每次也把三個範例檔（`*.example.*`）覆寫到它們旁邊。沒有 `workflows.yaml` 時不能啟動迴圈。裝完後執行 Runtime 的 `handoff-doctor --config` 並轉述：設定需要修改時以結束碼 2 結束；已安裝的 Runtime 過舊時只警告並說明設定檔未檢查（見[範例檔與設定檔檢查](configure.md#範例檔與設定檔檢查)）。
 
 > [!NOTE]
 > 升級前請先完成或以 `handoff-cleanup` 結束進行中的迴圈，再依序重跑 `scripts/handoff/install.sh` 與 `scripts/skills/install.sh`。
@@ -281,7 +281,7 @@ handoff-start --name fix-readme --prompt "整理 README" [--workflow <名稱>] [
 3. 角色自己的 `host`（`.agent-handoff/roles.yaml` 的角色區段）。
 4. 執行 `handoff-start` 的 Session 所在的宿主。
 
-都沒有時（一般終端機）`handoff-start` 停下、不開任何 Session，並提示加上 `--host`。`roles.yaml` 不接受頂層 `host`，有的話會被拒絕，請刪掉那一行，改用上面三種設定之一。執行 `handoff-start` 的 Session 仍是 starter，不受 `--host` 或 workflow 的 `host` 影響。順序圖見[宿主決定順序圖（SVG）](diagrams/agent-handoff-host-decision.svg)。
+都沒有時（一般終端機）`handoff-start` 停下、不開任何 Session，並提示加上 `--host`。`roles.yaml` 的頂層 `host` 已不使用：有的話會被忽略，`handoff-doctor` 印出 `warn config` 提醒刪掉那一行，要指定宿主請改用上面三種設定之一。執行 `handoff-start` 的 Session 仍是 starter，不受 `--host` 或 workflow 的 `host` 影響。順序圖見[宿主決定順序圖（SVG）](diagrams/agent-handoff-host-decision.svg)。
 
 | 宿主 | 設定值 | 說明 |
 |---|---|---|

@@ -23,9 +23,9 @@
 #   2. the workflow's host                 (workflows.yaml)
 #   3. the role's own host: line           (below, under the role)
 #   4. the host of the session running handoff-start
-# With none of them (a plain terminal) handoff-start stops and asks for --host. This file takes no top-level
-# host: (refused). herdr_session names the herdr session used when a loop starts outside herdr (inside a herdr
-# pane, that pane's session is used); default: herdr's default session.
+# With none of them (a plain terminal) handoff-start stops and asks for --host. A top-level host: in this file
+# is no longer used (ignored; handoff-doctor warns). herdr_session names the herdr session used when a loop
+# starts outside herdr (inside a herdr pane, that pane's session is used); default: herdr's default session.
 # herdr_session: work
 
 engineer:

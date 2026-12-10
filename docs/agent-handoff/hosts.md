@@ -18,7 +18,7 @@ sources:
 
 ## 1. Session Hosts 行為細節
 
-交接迴圈支援三種宿主：`xirp`、`herdr`（終端機 TUI）與 `herdr-app`（Herdr 桌面 App）。`handoff-start` 依序取 `--host`、workflow 的 `host`、角色的 `host`、執行指令的 Session 所在的宿主，決定各角色的宿主並記錄於 `loop.yaml`；之後的派送與 `handoff-set` 都只讀 `loop.yaml`（`handoff-finish` 單獨開啟 `closer`，依 `roles.yaml` 決定宿主），不看當下執行指令的 Session。同一條迴圈可混用不同宿主（例如實作者用 `xirp`、審查者的角色設 `host: herdr`）。都沒有宿主時（一般終端機，且沒有任何設定）`handoff-start` 停下並提示 `--host`，不會預設任何宿主；`roles.yaml` 的頂層 `host` 已移除，有的話會被拒絕。若決定的宿主指令不存在或服務未啟動，指令會直接停止，不會自動降級至其他宿主。完整順序見 [Session hosts](README.md#session-hosts工作階段宿主)。
+交接迴圈支援三種宿主：`xirp`、`herdr`（終端機 TUI）與 `herdr-app`（Herdr 桌面 App）。`handoff-start` 依序取 `--host`、workflow 的 `host`、角色的 `host`、執行指令的 Session 所在的宿主，決定各角色的宿主並記錄於 `loop.yaml`；之後的派送與 `handoff-set` 都只讀 `loop.yaml`（`handoff-finish` 單獨開啟 `closer`，依 `roles.yaml` 決定宿主），不看當下執行指令的 Session。同一條迴圈可混用不同宿主（例如實作者用 `xirp`、審查者的角色設 `host: herdr`）。都沒有宿主時（一般終端機，且沒有任何設定）`handoff-start` 停下並提示 `--host`，不會預設任何宿主；`roles.yaml` 的頂層 `host` 已不使用，有的話會被忽略（`handoff-doctor` 提醒刪除）。若決定的宿主指令不存在或服務未啟動，指令會直接停止，不會自動降級至其他宿主。完整順序見 [Session hosts](README.md#session-hosts工作階段宿主)。
 
 ### `herdr`（終端機 TUI）
 

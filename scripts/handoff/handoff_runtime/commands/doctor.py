@@ -9,11 +9,14 @@ from typing import List
 from agent_runtime import git
 
 from .. import HandoffError, change_from_arg, checks, is_id, kvfile, workflows, worktree
-from ..model import HOST_NAMES, Loop, check_line, moved_settings_check, no_host_error, template_sec
+from ..harness import HARNESSES, check_template, shared_worktree_error
+from ..model import (HOST_NAMES, Loop, RoleTemplate, check_line, moved_settings_check, no_host_error, role_prompt_check,
+                     template_sec, unused_settings)
 
 HELP = """Check that this machine can run an agent handoff loop, before any session opens.
 Usage: handoff-doctor [branch]
        handoff-doctor --host <host>
+       handoff-doctor --config
   branch:       feature/<change-id>, or the change id alone; no other branch prefix
   no change id: check <main worktree>/.agent-handoff/workflows.yaml (a missing file fails), the roles.yaml
                 sections the default workflow's stages name, and design_review when a design workflow of the
@@ -22,15 +25,85 @@ Usage: handoff-doctor [branch]
                 without a change id: check every role on that host, as handoff-start --host would use it
   change id:    check the role recorded for every stage of that loop (a design loop: every stage but the start
                 stage, which the author holds)
+  --config      check only <main worktree>/.agent-handoff/workflows.yaml and roles.yaml, as handoff-start reads
+                them, without hosts, harness commands or notifications: one "fail config" line per file (its first
+                problem), a "warn config" line per setting no longer used, else "ok config"; exits 1 on a fail
 Prints one line per check: <ok|warn|fail> <base|host|harness|role|notify> <message>.
 Exits non-zero when any check fails. Changes no file and touches no session.
 handoff-start, handoff-set and handoff-finish run the same checks and refuse on a failure.
 """
 
 
+def _workflow_roles_check(kv: kvfile.KV, wf: workflows.Workflow, source: str) -> None:
+    """What handoff-start --workflow <wf> refuses from the two files alone (D2 step 3): the roles its stages name, their
+    fields and values without deciding a host, a design loop's worktrees, and two Pi roles in one worktree."""
+    workflows.check_roles(wf, source, kv)
+    stages = workflows.opened_stages(wf)
+    staged = []
+    for s in stages:
+        sec, st = wf.stages[s].role, wf.stages[s]
+        t = RoleTemplate.from_kv(kv, sec)
+        h = HARNESSES.get(t.harness)
+        missing = [k for k in ("harness", "model", "effort", "name") + (h.fields if h else ()) if not getattr(t, k)]
+        if missing:
+            raise HandoffError("%s template is missing: %s" % (sec, " ".join(missing)))
+        if h is None:
+            raise HandoffError("%s template harness must be one of %s, got '%s'" % (sec, ", ".join(HARNESSES), t.harness))
+        if t.host and t.host not in HOST_NAMES:
+            raise HandoffError("%s host must be one of %s, got '%s'" % (sec, ", ".join(HOST_NAMES), t.host))
+        check_template(t, sec)
+        if wf.design and t.worktree not in ("", "shared"):
+            raise HandoffError("%s.worktree must be shared: every stage of a design loop works in the author's checkout"
+                               % sec)
+        if t.worktree not in ("", "shared", "new"):
+            raise HandoffError("%s worktree must be shared or new, got '%s'" % (sec, t.worktree))
+        staged.append('%s:\n  harness: "%s"\n  worktree: "%s"' % (s, t.harness, st.worktree or t.worktree))
+    if not wf.design:
+        why = shared_worktree_error(kvfile.KV("\n".join(staged) + "\n"), stages)
+        if why:
+            raise HandoffError("workflow '%s': %s" % (wf.name, why))
+
+
+def _check_config(main_wt: str) -> int:
+    """handoff-doctor --config (handoff-config-examples-and-notices D2): the first problem of each file, then the
+    settings no longer used."""
+    roles = main_wt + "/.agent-handoff/roles.yaml"
+    fails: List[str] = []
+    wfs = None
+    try:
+        wfs = workflows.load(main_wt)
+    except HandoffError as e:
+        fails.append(str(e))
+    warns: List[str] = []
+    try:
+        if not os.path.isfile(roles):
+            raise HandoffError("role templates not found (run the wk-agent-ops installer, or copy roles.example.yaml "
+                               "there)")
+        try:
+            kv = kvfile.load(roles)
+        except OSError as e:
+            raise HandoffError("cannot read: %s" % e.strerror)
+        warns = unused_settings(kv)
+        moved_settings_check(kv)
+        for sec in kv.keys():
+            if not kv.value(sec):
+                role_prompt_check(kv, sec)
+        if wfs is not None:
+            for wf in wfs.flows.values():
+                _workflow_roles_check(kv, wf, wfs.source)
+    except HandoffError as e:
+        fails.append("%s: %s" % (roles, e))
+    lines = [check_line("fail", "config", m) for m in fails] + [check_line("warn", "config", m) for m in warns]
+    print("\n".join(lines or [check_line("ok", "config", "")]).rstrip())
+    return 1 if fails else 0
+
+
 def _check_repo(main_wt: str, host: str = "") -> int:
     roles = main_wt + "/.agent-handoff/roles.yaml"
     has = os.path.isfile(roles)
+    if has:
+        for m in unused_settings(kvfile.load(roles)):
+            print(check_line("warn", "config", m))
     try:
         if has:
             moved_settings_check(kvfile.load(roles))
@@ -91,6 +164,16 @@ def main(args: List[str]) -> int:
     if args and args[0] in ("-h", "--help"):
         sys.stdout.write(HELP)
         return 0
+    config = "--config" in args
+    if config:
+        args = [a for a in args if a != "--config"]
+        if "--host" in args or [a for a in args if a]:
+            raise HandoffError("--config is not taken with %s: it checks only roles.yaml and workflows.yaml of the main "
+                               "worktree" % ("--host" if "--host" in args else "a change id"))
+        main_wt = git.main_worktree()
+        if main_wt is None:
+            raise HandoffError("not inside a Git repository")
+        return _check_config(main_wt)
     host = None
     if "--host" in args:
         i = args.index("--host")
@@ -99,7 +182,7 @@ def main(args: List[str]) -> int:
         if host not in HOST_NAMES:
             raise HandoffError("--host must be one of %s, got '%s'" % (", ".join(HOST_NAMES), host))
     if len(args) > 1:
-        raise HandoffError("usage: handoff-doctor [branch] | handoff-doctor --host <host>")
+        raise HandoffError("usage: handoff-doctor [branch] | handoff-doctor --host <host> | handoff-doctor --config")
     if not args or not args[0]:
         main_wt = git.main_worktree()
         if main_wt is None:

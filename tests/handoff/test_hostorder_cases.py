@@ -95,16 +95,14 @@ class HostOrderCases(unittest.TestCase):
 
     # 1.2 the top-level host
 
-    def test_top_level_host_refused(self):
-        """a top-level host in roles.yaml is refused by handoff-start and handoff-doctor"""
+    def test_top_level_host_ignored(self):
+        """a top-level host in roles.yaml is ignored: the roles open on the session's host"""
         path = self.project("top-host")
         roles = path / ROLES
         roles.write_text("host: herdr-app\n" + read(roles), encoding="utf-8")
-        result = self.start(path, env=XIRP)
-        self.refused(path, result, "--host", "workflow")
-        doctor = self.box.doctor_in(path, env=XIRP, stderr=subprocess.STDOUT)
-        self.assertNotEqual(doctor.returncode, 0, doctor.stdout)
-        self.assertTrue(grep(doctor.stdout, "^fail .*host"), doctor.stdout)
+        self.started(self.start(path, env=XIRP))
+        self.assertEqual(self.hosts(path), ["xirp"] * 2)
+        self.assertEqual(self.box.happ_do("tab.new") + self.box.happ_do("space.new"), "")
 
     # 2.1 --host
 

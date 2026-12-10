@@ -216,12 +216,14 @@ class RoleStartCases(unittest.TestCase):
         """a role with no host outside any host session is refused naming --host"""
         self.refused(self.start("--role", "plain"), "--host")
 
-    def test_role_top_level_host_refused(self):
-        """a top-level host in roles.yaml is refused"""
+    def test_role_top_level_host_ignored(self):
+        """a top-level host in roles.yaml is ignored: the role opens on the session's host"""
         roles = self.repo / ".agent-handoff" / "roles.yaml"
-        roles.write_text("host: herdr-app\n" + ROLES, encoding="utf-8")
-        self.refused(self.start("--role", "plain", env={"HC_TERMINAL_ID": "tS"}), "top-level host")
-
+        roles.write_text("host: xirp\n" + ROLES, encoding="utf-8")
+        code, out = self.start("--role", "plain", env={"HERDR_ENV": "1", "HERDR_PANE_ID": "p1"})
+        self.assertEqual(code, 0, out)
+        self.assertTrue(self.box.calls("herdr"), out)
+        self.assertEqual(self.box.calls("xirp"), [], out)
 
 if __name__ == "__main__":
     unittest.main()

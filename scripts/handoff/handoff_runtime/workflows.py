@@ -15,7 +15,7 @@ from typing import Dict, List, Optional, Tuple
 from . import HandoffError
 from .kvfile import KV
 from .hosts import current
-from .model import HOST_NAMES, RoleTemplate, Stage, no_host_error, role_prompt_check
+from .model import HOST_NAMES, UNUSED_SETTINGS, RoleTemplate, Stage, no_host_error, role_prompt_check
 from .prompts import compose
 
 EXAMPLE = ".agents/skills/agent-handoff/workflows.example.yaml"
@@ -355,7 +355,8 @@ def stage_roles(roles: KV, wf: Workflow, path: str, host: str = "") -> None:
     host (the --host option), else the workflow's, else the role's own, else the session's; NoHostError when none
     gives one."""
     forced = forced_host(host, wf)
-    lines = ['%s: "%s"' % (k, roles.value(k)) for k in roles.keys() if roles.value(k)]
+    unused = {key for key, _since, _message in UNUSED_SETTINGS}
+    lines = ['%s: "%s"' % (k, roles.value(k)) for k in roles.keys() if roles.value(k) and k not in unused]
     stages = opened_stages(wf)
     for s in stages:
         role_prompt_check(roles, wf.stages[s].role)

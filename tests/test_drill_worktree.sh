@@ -227,11 +227,29 @@ check_retry_early_create() {
   printf 'ok remove retries parent cleanup after checkout failed before registration\n'
 }
 
+check_failed_install() {
+  # An installation that exits 1 (here rsync fails) is rolled back: no worktree, no temporary branch, main checkout alone.
+  mkdir -p "$tmp/failing-rsync"
+  printf '#!/bin/sh\nexit 1\n' > "$tmp/failing-rsync/rsync"
+  chmod +x "$tmp/failing-rsync/rsync"
+  local worktrees
+  worktrees="$(git -C "$HANDOFF_DRILL_DIR" worktree list --porcelain | grep -c '^worktree ')"
+  reject 'could not install skills into the worktree' env PATH="$tmp/failing-rsync:$PATH" "$helper" create
+  [[ -z "$(find "$TMPDIR" -maxdepth 1 -name 'handoff-drill.*' -print)" ]] || fail 'failed installation left a temporary directory'
+  [[ -z "$(git -C "$HANDOFF_DRILL_DIR" for-each-ref --format='%(refname)' 'refs/heads/handoff-drill.*')" ]] \
+    || fail 'failed installation left a temporary branch'
+  [[ "$(git -C "$HANDOFF_DRILL_DIR" worktree list --porcelain | grep -c '^worktree ')" == "$worktrees" ]] \
+    || fail 'failed installation left a registered worktree'
+  check_main_checkout
+  printf 'ok create removes the worktree when the installation exits 1\n'
+}
+
 case "${1:-all}" in
   environment) check_environment ;;
   create) setup_repo; check_create ;;
   remove) setup_repo; check_create; check_remove ;;
   failure) setup_repo; check_failed_create ;;
+  failed-install) setup_repo; check_failed_install ;;
   readme) setup_repo; check_readme ;;
   retry-remove) setup_repo; check_retry_remove ;;
   retry-create) setup_repo; check_retry_failed_create ;;
@@ -248,7 +266,8 @@ case "${1:-all}" in
     check_failed_create
     check_retry_failed_create
     git -C "$HANDOFF_DRILL_DIR" config --unset core.hooksPath
+    check_failed_install
     check_readme
     ;;
-  *) fail 'expected environment, create, remove, failure, readme, retry-remove, retry-create, retry-parent, retry-early-create, or all' ;;
+  *) fail 'expected environment, create, remove, failure, failed-install, readme, retry-remove, retry-create, retry-parent, retry-early-create, or all' ;;
 esac

@@ -193,18 +193,25 @@ def no_host_error(role: str) -> str:
             % (role, "|".join(HOST_NAMES)))
 
 
-def top_host_check(kv: KV) -> None:
-    """Reject a top-level host in roles.yaml (handoff-host-from-session D2)."""
-    if kv.get("host") is not None:
-        raise HandoffError("roles.yaml sets a top-level host, which was removed; delete it. A loop opens its roles on the "
-                           "host of the session running handoff-start; to choose another, use handoff-start --host <host>, "
-                           "the workflow's host in .agent-handoff/workflows.yaml, or a role's own host in roles.yaml")
+# The roles.yaml settings the runtime no longer uses and ignores (handoff-config-examples-and-notices D3): the top-level
+# key, the release that started ignoring it, and why it can be deleted. A row stays for one release; the next release
+# takes it out and refuses the key instead (docs/conventions.md).
+UNUSED_SETTINGS = (
+    ("host", "0.24.0",
+     "roles.yaml sets a top-level host, which is no longer used; delete it. A loop opens its roles on the host of the "
+     "session running handoff-start; to choose another, use handoff-start --host <host>, the workflow's host in "
+     ".agent-handoff/workflows.yaml, or a role's own host in roles.yaml"),
+)
+
+
+def unused_settings(kv: KV) -> List[str]:
+    """The messages for the settings of roles.yaml in UNUSED_SETTINGS, in table order."""
+    return [message for key, _since, message in UNUSED_SETTINGS if kv.get(key) is not None]
 
 
 def moved_settings_check(kv: KV) -> None:
     """Reject the roles.yaml settings that moved to workflows.yaml (design D8): a top-level max_rounds, and a role's
-    trigger or worktree (design_review keeps its worktree rule); and the removed top-level host."""
-    top_host_check(kv)
+    trigger or worktree (design_review keeps its worktree rule)."""
     if kv.get("max_rounds") is not None:
         raise HandoffError("roles.yaml sets max_rounds, which moved to max_round of a stage in workflows.yaml; "
                            "delete it from roles.yaml (to change the limit, copy workflows.example.yaml to "

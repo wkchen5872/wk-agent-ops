@@ -66,6 +66,7 @@ bash /path/to/wk-agent-ops/scripts/skills/install.sh python node
 ```
 
 - 會將套件安裝至 `.claude/`、`.agents/`、`.codex/agents/`、`docs/` 與 `work-items/AGENTS.md`；搭配語言 Profile 時會一併設定 Git hooks 與變異測試（Mutation Testing）工具。
+- 交接迴圈的設定檔：每次安裝都把這一版的 `roles.example.yaml`、`workflows.example.yaml`、`afk-orchestrator.example.md` 覆寫到主 worktree 的 `.agent-handoff/`，你自己的 `roles.yaml`、`workflows.yaml`、`afk-orchestrator.md` 只在不存在時建立。裝完後轉述 `handoff-doctor --config` 的結果：設定需要修改時以結束碼 2 結束（已安裝；1 代表安裝失敗），見[範例檔與設定檔檢查](docs/agent-handoff/configure.md#範例檔與設定檔檢查)。
 - 詳細說明：[Template Profiles 說明](docs/skills/template-profiles.md) · [變異測試指引](docs/mutation-testing.md)
 
 ---

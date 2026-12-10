@@ -1,6 +1,6 @@
-"""The project installer creates .agent-handoff/workflows.yaml from the example when it is missing, and warns about a
-workflows file with stages that set no prompt and about a runtime that still defines built-in workflows
-(move-handoff-task-text-to-config D10)."""
+"""The project installer creates .agent-handoff/workflows.yaml from the example when it is missing and warns about a
+runtime that still defines built-in workflows (move-handoff-task-text-to-config D10); what an existing file must change
+is reported by handoff-doctor --config (tests/installer/test_handoff_config.py)."""
 import os
 import unittest
 
@@ -66,22 +66,23 @@ class WorkflowsSeed(unittest.TestCase):
         self.assertEqual(rc, 0, out)
         self.assertFalse(os.path.exists(os.path.join(target, ".agent-handoff/workflows.yaml")))
 
-    def test_stage_without_prompt_warns(self):
-        """more role lines than prompt lines: a warning naming the file and handoff-doctor; the file is unchanged"""
+    def test_stage_without_prompt_earlier_runtime(self):
+        """a stage without a prompt and a runtime without handoff-doctor --config: an upgrade notice, the files not
+        checked, the file unchanged, exit 0"""
+        runtime = os.path.join(self.home, ".config/wk-workflow/handoff")
+        os.makedirs(os.path.join(runtime, "handoff_runtime/commands"))
+        for name in ("handoff-route", "handoff-write"):
+            open(os.path.join(runtime, name), "w").close()
+        with open(os.path.join(runtime, "handoff_runtime/commands/write.py"), "w") as f:
+            f.write('OPTIONS = ("change", "role", "status", "head", "report", "note")\n')
+        with open(os.path.join(runtime, "handoff_runtime/commands/doctor.py"), "w") as f:
+            f.write('HELP = "handoff-doctor [branch]"\n')
         target = self.target_with(OLD_FLOW)
         rc, out = install(target, env=self.env())
         self.assertEqual(rc, 0, out)
         self.assertEqual(read(os.path.join(target, ".agent-handoff/workflows.yaml")), OLD_FLOW)
-        warning = [line for line in out.splitlines() if "workflows.yaml" in line and "⚠️" in line]
-        self.assertTrue(warning, out)
-        self.assertIn("handoff-doctor", out)
-
-    def test_complete_file_quiet(self):
-        """the example's copy, or a file whose stages all set prompt, gives no such warning"""
-        target = self.box.new_target()
-        rc, out = install(target, env=self.env())
-        self.assertEqual(rc, 0, out)
-        self.assertFalse([line for line in out.splitlines() if "workflows.yaml" in line and "⚠️" in line], out)
+        self.assertIn("scripts/handoff/install.sh", out)
+        self.assertIn("設定檔未檢查", out)
 
 
 class RuntimeBuiltin(unittest.TestCase):

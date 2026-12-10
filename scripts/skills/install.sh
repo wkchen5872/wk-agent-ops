@@ -709,6 +709,15 @@ if [[ "${WK_AGENT_OPS_SKIP_HANDOFF_ROLE_SEED:-}" != 1 \
   cp "$COMMON/skills/agent-handoff/afk-orchestrator.example.md" "$HO_MAIN/.agent-handoff/afk-orchestrator.md"
   echo ">f+++++++ .agent-handoff/afk-orchestrator.md (AFK orchestrator rules; edit freely, not tracked)"
 fi
+# This release's examples beside the project's own files, replaced on every run; the runtime reads only the fixed names.
+if [[ "${WK_AGENT_OPS_SKIP_HANDOFF_ROLE_SEED:-}" != 1 ]]; then
+  for ho_example in roles.example.yaml workflows.example.yaml afk-orchestrator.example.md; do
+    [[ -f "$COMMON/skills/agent-handoff/$ho_example" ]] || continue
+    mkdir -p "$HO_MAIN/.agent-handoff"
+    cp "$COMMON/skills/agent-handoff/$ho_example" "$HO_MAIN/.agent-handoff/$ho_example"
+    echo ">f+++++++ .agent-handoff/$ho_example (this release's example; replaced on every install)"
+  done
+fi
 
 # --- Activation entry reachability ---
 # A tool that reads only AGENTS.md discovers project instructions from the project
@@ -813,6 +822,7 @@ fi
 # skills. Neither state below blocks the install; installed handoff-author copies are kept.
 HANDOFF_RUNTIME_LIB="${HOME:-}/.config/wk-workflow/handoff/lib/handoff.sh"
 HANDOFF_RUNTIME_ROUTE="${HOME:-}/.config/wk-workflow/handoff/handoff-route"
+HANDOFF_RUNTIME_DOCTOR="${HANDOFF_RUNTIME_ROUTE%/*}/handoff_runtime/commands/doctor.py"
 if [[ -n "${HOME:-}" && -f "$HANDOFF_RUNTIME_LIB" ]] && grep -q 'handoff-author' "$HANDOFF_RUNTIME_LIB" 2>/dev/null; then
   echo ""
   echo "⚠️  The installed handoff runtime predates these skills: its role prompts still ask for handoff-author."
@@ -838,16 +848,10 @@ elif [[ -n "${HOME:-}" ]] && grep -q '^BUILTIN = ' "${HANDOFF_RUNTIME_ROUTE%/*}/
   echo "⚠️  The installed handoff runtime predates stage prompts: its handoff_runtime/workflows.py still defines built-in workflows,"
   echo "   and it refuses the task_default of the example workflows.yaml."
   echo "   Do not start a handoff loop until it is upgraded: bash $SOURCE_REPO/scripts/handoff/install.sh"
-fi
-# Every stage of a workflow sets its prompt; a rough count of role and prompt lines only reminds, handoff-doctor decides.
-HO_WORKFLOWS="$HO_MAIN/.agent-handoff/workflows.yaml"
-if [[ -f "$HO_WORKFLOWS" ]]; then
-  ho_counts="$(awk '/^[[:space:]]*#/ { next } /^[[:space:]]+role:/ { r++ } /^[[:space:]]+prompt:/ { p++ } END { print r + 0, p + 0 }' "$HO_WORKFLOWS" 2>/dev/null || true)"
-  if [[ -n "$ho_counts" ]] && (( ${ho_counts% *} > ${ho_counts#* } )); then
-    echo ""
-    echo "⚠️  .agent-handoff/workflows.yaml has stages without a prompt: every stage now sets the prompt of its round."
-    echo "   The installer does not edit this file; add them as docs/agent-handoff/configure.md shows, then run handoff-doctor."
-  fi
+elif [[ -n "${HOME:-}" && -f "$HANDOFF_RUNTIME_ROUTE" ]] && ! grep -q -- '--config' "$HANDOFF_RUNTIME_DOCTOR" 2>/dev/null; then
+  echo ""
+  echo "⚠️  The installed handoff runtime predates handoff-doctor --config, which checks .agent-handoff/roles.yaml and workflows.yaml."
+  echo "   Do not start a handoff loop until it is upgraded: bash $SOURCE_REPO/scripts/handoff/install.sh"
 fi
 # The project's own role prompts are never edited here; earlier entry names are only reported.
 if [[ -f "$HO_MAIN/.agent-handoff/roles.yaml" ]] && grep -qE 'github-(pr|issue)' "$HO_MAIN/.agent-handoff/roles.yaml" 2>/dev/null; then
@@ -855,45 +859,6 @@ if [[ -f "$HO_MAIN/.agent-handoff/roles.yaml" ]] && grep -qE 'github-(pr|issue)'
   echo "⚠️  .agent-handoff/roles.yaml names an earlier entry: github-pr is now repo-pr and github-issue is now repo-issue."
   echo "   The installer does not edit this file; update its prompts yourself."
 fi
-# Role prompts are the only text that matters: comment lines and other keys are ignored.
-# ho_prompt_lines <file>: every role's prompt line. ho_role_prompt <file> <role>: that role's prompt line.
-ho_prompt_lines() { awk '/^[[:space:]]*#/ { next } /^[[:space:]]+prompt:/' "$1" 2>/dev/null; }
-ho_role_prompt() {
-  awk -v r="$2" '/^[[:space:]]*#/ { next } /^[^[:space:]]/ { insec = ($0 ~ "^" r ":") } insec && /^[[:space:]]+prompt:/ { print; exit }' "$1" 2>/dev/null
-}
-HO_ROLES="$HO_MAIN/.agent-handoff/roles.yaml"
-# Warnings only: read a regular file once, and otherwise or on any failure print one line and go on (a named pipe
-# is never opened). Matching the captured text needs no pipe.
-HO_PROMPTS=""; ho_rp=""
-if [[ -e "$HO_ROLES" ]] && ! { [[ -f "$HO_ROLES" ]] && HO_PROMPTS="$(ho_prompt_lines "$HO_ROLES")" && ho_rp="$(ho_role_prompt "$HO_ROLES" review)"; }; then
-  HO_PROMPTS=""; ho_rp=""
-  echo "⚠️  無法檢查 .agent-handoff/roles.yaml；安裝照常繼續。"
-fi
-# A skill call to the earlier review skill ($change-review, /change-review, /skill:change-review); the new
-# names do not contain the string change-review.
-if [[ -n "$HO_PROMPTS" ]] && grep -qE '(\$|/|/skill:)change-review([^[:alnum:]_-]|$)' <<<"$HO_PROMPTS"; then
-  echo ""
-  echo "⚠️  .agent-handoff/roles.yaml calls change-review, which is now split: the review role must call change-impl-review."
-  echo "   The installer does not edit this file; update its review prompt yourself before starting a loop."
-fi
-# The review role's prompt that already calls change-impl-review must also give the loop round what it needs: the
-# report directory, the previous report ({report}) and the handoff writer. Renaming an earlier prompt is not enough.
-if [[ -n "$ho_rp" ]]; then
-  HO_RP_MISSING=0
-  if grep -qE '(\$|/|/skill:)change-impl-review([^[:alnum:]_-]|$)' <<<"$ho_rp"; then
-    for ho_need in '.agent-handoff/{change}/reviews/' '{report}' '{handoff_write}'; do
-      [[ "$ho_rp" == *"$ho_need"* ]] || HO_RP_MISSING=1
-    done
-  fi
-  if [[ "$HO_RP_MISSING" == 1 ]]; then
-    echo ""
-    echo "⚠️  .agent-handoff/roles.yaml has a change-impl-review review prompt that lacks the report directory"
-    echo "   .agent-handoff/{change}/reviews/, the previous report {report} or the writer {handoff_write}."
-    echo "   Roles no longer set prompt: delete it, and move any custom task text to the review stage's prompt in"
-    echo "   .agent-handoff/workflows.yaml. Steps: docs/agent-handoff/configure.md. This file is not edited."
-  fi
-fi
-
 warn_loops_in() {
   local wt="$1" loop_file
   for loop_file in "$wt"/.agent-handoff/*/loop.yaml; do
@@ -930,6 +895,52 @@ if git -C "$TARGET" rev-parse --git-dir >/dev/null 2>&1; then
   [[ -n "$WT_LIST" ]] && rm -f "$WT_LIST"
 fi
 
+# ── Handoff configuration check (handoff-config-examples-and-notices D4) ───
+# The installed runtime decides what roles.yaml and workflows.yaml must change; the installer relays it. Status 2: installed,
+# but the handoff configuration needs attention (1 stays a failed installation). A drill worktree is not checked.
+HO_STATUS=0
+HO_RUNTIME_DIR="${HANDOFF_RUNTIME_ROUTE%/*}"
+if [[ "${WK_AGENT_OPS_SKIP_HANDOFF_ROLE_SEED:-}" == 1 ]]; then
+  :
+elif [[ -n "${HOME:-}" ]] && grep -q -- '--config' "$HANDOFF_RUNTIME_DOCTOR" 2>/dev/null; then
+  HO_RC=0
+  HO_OUT="$(cd "$HO_MAIN" && python3 -I -B -c 'import sys; r = sys.argv[1]; sys.path[:0] = [r, r.rsplit("/", 1)[0] + "/agent"]
+from handoff_runtime.cli import main; sys.exit(main(["doctor", "--config"]))' "$HO_RUNTIME_DIR" 2>&1)" || HO_RC=$?
+  HO_FAILS="$(grep -E '^fail config' <<<"$HO_OUT" || true)"
+  HO_WARNS="$(grep -E '^warn config' <<<"$HO_OUT" || true)"
+  if [[ "$HO_RC" == 0 ]]; then
+    if [[ -n "$HO_WARNS" ]]; then
+      echo ""
+      echo "ℹ️  handoff-doctor --config: settings that are no longer used and can be deleted (the files are not edited):"
+      printf '%s\n' "$HO_WARNS"
+    fi
+  elif [[ -n "$HO_FAILS" ]]; then
+    echo ""
+    echo "❌ handoff-doctor --config: .agent-handoff configuration must change before a handoff loop can start:"
+    printf '%s\n' "$HO_FAILS"
+    [[ -z "$HO_WARNS" ]] || printf '%s\n' "$HO_WARNS"
+    echo "   Change these files (this release's examples are beside them), then rerun the installer:"
+    for ho_file in roles workflows; do
+      if grep -q "/\.agent-handoff/$ho_file\.yaml" <<<"$HO_FAILS"; then
+        echo "     $HO_MAIN/.agent-handoff/$ho_file.yaml  (example: .agent-handoff/$ho_file.example.yaml)"
+      fi
+    done
+    echo "   The skills, rules and example files are installed."
+    HO_STATUS=2
+  else
+    echo ""
+    echo "❌ handoff-doctor --config could not run; 設定檔未檢查 (the configuration files were not checked). Its output:"
+    printf '%s\n' "$HO_OUT"
+    echo "   Run handoff-doctor --config in $HO_MAIN yourself."
+    HO_STATUS=2
+  fi
+else
+  echo ""
+  echo "ℹ️  設定檔未檢查: .agent-handoff/roles.yaml and workflows.yaml are checked by handoff-doctor --config of the runtime"
+  echo "   (bash $SOURCE_REPO/scripts/handoff/install.sh)."
+fi
+
 echo ""
 echo "✅ Done. Installed profiles: ${PROFILES_DISPLAY}"
 echo "   Target: $TARGET"
+exit "$HO_STATUS"

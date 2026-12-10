@@ -94,6 +94,10 @@ fi
 rsync -a --ignore-existing "$COMMON/docs/" "$TARGET/docs/"
 ```
 
+**Exit status of the project installer** — `1` means the installation failed. `2` means everything was installed
+but the handoff configuration needs attention (`handoff-doctor --config` printed a `fail config` line, or could not
+run). Both at once is `1`. The installer relays the runtime's check; it does not compare the user's files itself.
+
 **Empty array guard** (required when using `set -u`):
 ```bash
 # ❌ Fails with set -u when array is empty
@@ -210,6 +214,14 @@ These rules apply to `scripts/agent/agent_runtime/`, `scripts/handoff/handoff_ru
 - **Use the package's error type.** Notify handles `NotifyError` at the `setup.py` CLI boundary. Handoff's `cli.main`
   prints `HandoffError` as `handoff-<cmd>: <message>` on stderr and exits with status 1. Preserve the exact text of
   messages ported from Bash. `agent-start` prints `AgentError` as `agent-start: <message>` on stderr and exits with status 1.
+
+### Removing a configuration setting
+
+- A setting the loop still works without: when it stops being used, add a row to `model.UNUSED_SETTINGS` with the
+  release that added it. The runtime ignores it and `handoff-doctor` prints a `warn config` line. In the next release,
+  remove the row and refuse the setting.
+- A setting whose value must move elsewhere (for example `max_rounds` to a stage's `max_round`): refuse it right
+  away, naming the new place. Ignoring it would change the loop's behaviour without telling the user.
 
 ### Running checks
 

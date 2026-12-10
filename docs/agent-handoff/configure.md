@@ -83,7 +83,7 @@ handoff-start --role afk_orchestrator --prompt "add-export、fix-login"
 
 它依 `.agent-handoff/afk-orchestrator.md` 工作：依相依性排定順序（無關的 Change 可同時進行），每個 Change 啟動一個 `coding-auto-flow` 迴圈，收尾完成後合併進 main、執行 `handoff-cleanup` 並刪除分支。運作中的判斷（信任對話框、提高輪數上限、實作或審查角色用量上限時換 model、實作範圍、合併衝突與合併後的檢查失敗）由它決定並記進 Work Item；資安、技術框架選擇、路線分歧與設計大方向、收尾角色的用量上限，以及丟棄還沒合併的工作，則停下該 Change 等你回來。不 push。
 
-`afk-orchestrator.md` 由專案安裝程式從 Skill 的 `afk-orchestrator.example.md` 複製到主 worktree，缺少時才建立，不覆寫，可依專案調整規則。**既有的 `roles.yaml` 不會被覆寫**，請從 `roles.example.yaml` 手動複製 `afk_orchestrator` 區段。
+`afk-orchestrator.md` 由專案安裝程式從 Skill 的 `afk-orchestrator.example.md` 複製到主 worktree，缺少時才建立，不覆寫，可依專案調整規則。**既有的 `roles.yaml` 不會被覆寫**，請從旁邊的 `.agent-handoff/roles.example.yaml` 手動複製 `afk_orchestrator` 區段。
 
 > [!TIP]
 > 務必明確填寫 `model` 與 `effort`，否則工具啟動時會退回本機最後一次 `/model` 儲存的預設值。
@@ -92,7 +92,7 @@ handoff-start --role afk_orchestrator --prompt "add-export、fix-login"
 
 | 欄位 | 說明 |
 |---|---|
-| `<role>.host` | 這個角色的 Session 宿主：`xirp`、`herdr` 或 `herdr-app`。不設時開在執行 `handoff-start` 的 Session 所在的宿主；`handoff-start --host` 與 workflow 的 `host` 優先於它。頂層 `host` 已移除，有的話會被拒絕。順序見 [Session hosts](README.md#session-hosts工作階段宿主)。 |
+| `<role>.host` | 這個角色的 Session 宿主：`xirp`、`herdr` 或 `herdr-app`。不設時開在執行 `handoff-start` 的 Session 所在的宿主；`handoff-start --host` 與 workflow 的 `host` 優先於它。頂層 `host` 已不使用：有的話會被忽略，`handoff-doctor` 印出 `warn config` 提醒刪除。順序見 [Session hosts](README.md#session-hosts工作階段宿主)。 |
 | `herdr_session` | 在 herdr 外部啟動迴圈時，指定要使用的 herdr session 名稱（預設使用 herdr 預設 session）。 |
 | `<role>.profile` | **僅 Codex**：指定 Codex 設定檔 profile（例如需要連網的收尾角色可設 `handoff-net`）。 |
 | `<role>.provider` | **僅 Pi（必填）**：擁有該模型的 Pi provider，例如 `openai-codex`。 |
@@ -199,6 +199,25 @@ auto-deployment:
 
 ## 4. 舊版 `roles.yaml` 升級說明
 
+### 範例檔與設定檔檢查
+
+專案安裝程式每次執行都把這一版的 `roles.example.yaml`、`workflows.example.yaml`、`afk-orchestrator.example.md` 覆寫到主 worktree 的 `.agent-handoff/`，放在你自己的 `roles.yaml`、`workflows.yaml`、`afk-orchestrator.md` 旁邊；你自己的三個檔案只在不存在時建立，之後不動。範例檔不進 Git，runtime 也不讀它們，升級後可直接對照。
+
+裝完所有東西後，安裝程式執行 runtime 的 `handoff-doctor --config` 並轉述結果：
+
+| 結果 | 意思 | 安裝程式的結束碼 |
+|---|---|---|
+| `fail config <訊息>` | 不改就不能啟動迴圈；每個檔案只列第一個問題，改好後重跑看下一個 | 2（Skill、規則與範例檔已更新） |
+| `warn config <訊息>` | 已不使用的設定，可以刪除；不影響迴圈 | 不變 |
+| 檢查本身無法執行 | 原樣印出它的輸出，請自行執行 `handoff-doctor --config` | 2 |
+| runtime 不支援 `--config` | 提醒升級 runtime，並說明設定檔未檢查 | 不變 |
+
+結束碼 1 仍代表安裝本身失敗。串接安裝程式的腳本可以把 2 視為「已安裝，但 handoff 設定需要注意」。驗收用的 drill worktree（`WK_AGENT_OPS_SKIP_HANDOFF_ROLE_SEED=1`）不寫範例檔、不檢查。
+
+`handoff-doctor --config` 只看 `roles.yaml` 與 `workflows.yaml` 的內容，不檢查宿主、工具指令與通知：`workflows.yaml` 要能被讀取；`roles.yaml` 不能有已移走的設定（`max_rounds`、角色的 `trigger`、`prompt`，`design_review` 以外的 `worktree`）；每個 workflow 的階段指到的角色要已定義、欄位齊全且值合法，`design_review.worktree` 只能是 `shared`，同一個 worktree 不能有兩個 Pi 角色。沒被任何 workflow 指到的角色缺欄位不報（`handoff-start --role` 開啟它時才檢查）。一般的 `handoff-doctor` 也會印出同樣的 `warn config`。
+
+目前已不使用的設定：`roles.yaml` 最上層的 `host`。它被忽略，角色依 `--host`、workflow 的 `host`、角色的 `host`、執行 `handoff-start` 的 Session 所在的宿主決定宿主，可能與原本寫的不同。
+
 ### 階段的 `prompt`、角色的 `instructions` 與 `task_default`
 
 runtime 不再內建 workflow 與任務文字：`workflows.yaml` 不存在時不能啟動迴圈，每個階段都要寫 `prompt`，用哪個 Skill 寫在角色的 `instructions`。runtime 與專案 Skill 要一起升級；升級前啟動的迴圈先走完或以 `handoff-cleanup` 清理。
@@ -213,10 +232,10 @@ runtime 不再內建 workflow 與任務文字：`workflows.yaml` 不存在時不
    ```
 
 2. 升級 runtime：`bash <wk-agent-ops>/scripts/handoff/install.sh`。
-3. 在每個使用迴圈的 repo 重跑專案安裝程式 `bash <wk-agent-ops>/scripts/skills/install.sh`。沒有 `workflows.yaml` 的 repo 會得到範例的複本，不需再改。已有的檔案不會被修改；有階段沒寫 `prompt` 時安裝程式會警告。
+3. 在每個使用迴圈的 repo 重跑專案安裝程式 `bash <wk-agent-ops>/scripts/skills/install.sh`。沒有 `workflows.yaml` 的 repo 會得到範例的複本，不需再改。已有的檔案不會被修改；有階段沒寫 `prompt` 時安裝程式轉述 `handoff-doctor --config` 的 `fail config` 並以結束碼 2 結束。
 4. 已有 `workflows.yaml` 的 repo：為每個階段加上 `prompt`，內容可從 `.agents/skills/agent-handoff/workflows.example.yaml` 對應的階段複製；設計審查 workflow 的實作與審查階段都要加。需要任務迴圈時加上頂層的 `task_default: task-review-flow`，並複製 `task-review-flow`。
 5. 已有 `roles.yaml` 的 repo：把 `roles.example.yaml` 中各角色的 `instructions`（`engineer`、`reviewer`、`closer`、`design_review`）併入對應角色，並複製 `task_engineer`、`task_reviewer` 兩個區段。安裝程式無法判斷你的 `instructions` 是否寫了要用的 Skill，這一步要自己對照。
-6. 執行 `handoff-doctor` 確認沒有 `fail`。
+6. 執行 `handoff-doctor --config`（只檢查這兩個檔案）與 `handoff-doctor` 確認沒有 `fail`。
 
 回復：把 runtime 與專案 Skill 一起裝回前一版（在前一版的 wk-agent-ops checkout 執行兩個安裝程式），再把步驟 1 的備份放回：
 
@@ -245,8 +264,6 @@ if [ -f ~/handoff-backup/workflows.yaml ]; then cp ~/handoff-backup/workflows.ya
 5. 執行 `handoff-doctor` 確認檢查全數通過。
 
 要退回時，重新安裝前一版 runtime，並還原 `roles.yaml` 的這三個設定。
-
-`scripts/skills/install.sh` 只會在缺少 `roles.yaml` 時建立範本，絕不覆寫你的既有設定，因此舊專案升級時須手動對照更新：
 
 ### 拆分 prompt 與角色改名（`engineer`、`reviewer`、`closer`）
 

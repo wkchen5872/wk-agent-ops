@@ -22,7 +22,7 @@ from ..hosts import HOSTS, current, herdr
 from ..hosts.delivery import Status
 from ..kvfile import KV
 from ..model import (HOST_NAMES, RoleTemplate, moved_settings_check, no_host_error, role_prompt_check, session_sec,
-                     template_sec, top_host_check)
+                     template_sec)
 from ..notify import notify
 from ..prompts import apply_override, message, render
 from . import design
@@ -376,7 +376,6 @@ def start_role(branch: str, role: str, prompt: str, host: str = "") -> int:
         raise HandoffError("role templates not found: %s (run the wk-agent-ops installer, or copy roles.example.yaml "
                            "there)" % path)
     kv = kvfile.load(path)
-    top_host_check(kv)
     if not kv.section(role):
         raise HandoffError("role '%s' is not defined in %s; defined roles: %s"
                            % (role, path, ", ".join(k for k in kv.keys() if kv.section(k)) or "(none)"))
