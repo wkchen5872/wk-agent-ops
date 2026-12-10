@@ -131,7 +131,7 @@ bash scripts/handoff/install.sh
 
 以下指令的 `<branch>` 可寫完整 branch 名稱 `feature/add-export`，或省略前綴寫 `add-export`；去掉 `feature/` 後就是 change 名稱。其他前綴（例如 `fix/`、`session/`）會被拒絕。
 
-### 1. `handoff-doctor [branch] | --host <host>` — 環境預檢
+### 1. `handoff-doctor [branch] | --host <host> | --config` — 預檢
 
 檢查本機工具、宿主、Stop hook、角色範本（`roles.yaml` 或指定迴圈的 `loop.yaml`）與通知設定是否就緒，不開啟 Session 也不修改檔案：
 
@@ -139,7 +139,10 @@ bash scripts/handoff/install.sh
 handoff-doctor            # 檢查預設 workflow 每個階段的角色（有 design_review 時一併檢查），宿主依 handoff-start 的順序決定
 handoff-doctor --host xirp # 以指定宿主檢查，同 handoff-start --host
 handoff-doctor add-export # 檢查執行中迴圈每個階段記錄的設定與宿主（設計迴圈不檢查作者；不接受 --host）
+handoff-doctor --config   # 只檢查主 worktree 的 roles.yaml 與 workflows.yaml；不接受 branch 或 --host
 ```
+
+`--config` 不檢查宿主、工具與通知；有 `fail config` 時結束碼為 1，只有 `warn` 或沒有問題時為 0。檢查範圍與修正方式見[範例檔與設定檔檢查](configure.md#範例檔與設定檔檢查)。
 
 若 `handoff-doctor` 回報 `warn notify`，迴圈仍可派送給下一個 Agent。需要 Telegram 提醒時，請依[通知安裝與升級說明](architecture.md#3-telegram-通知整合)確認 Python hook，再重跑 `handoff-doctor`。
 
