@@ -103,6 +103,30 @@ class StopPayloadTest(unittest.TestCase):
         self.deliver.assert_called_once()
         self.assertEqual(self.read(".routed"), "01-implement.yaml\n")
 
+    def test_stop_with_a_background_agent_waits_for_the_next_stop(self):
+        """a Claude Code stop routes only once no subagent or workflow is still running"""
+        task = {"id": "t", "status": "running", "description": "d"}
+        for kinds in (("subagent",), ("workflow",), ("shell", "subagent")):
+            self.stop({"background_tasks": [dict(task, type=kind) for kind in kinds]})
+        self.assert_unprocessed()
+        self.stop({"background_tasks": []})
+        self.stop({"background_tasks": []})
+        self.deliver.assert_called_once()
+        self.assertEqual(self.read(".routed"), "01-implement.yaml\n")
+
+    def test_background_shell_does_not_hold_the_record(self):
+        """a dev server may run for the whole session"""
+        self.stop({"background_tasks": [{"id": "t", "type": "shell", "status": "running"}]})
+        self.deliver.assert_called_once()
+
+    def test_unreadable_background_tasks_do_not_hold_the_record(self):
+        for tasks in (None, "subagent", ["subagent"], {"type": "subagent"}):
+            with self.subTest(tasks=tasks):
+                self.deliver.reset_mock()
+                self.stop({"background_tasks": tasks})
+                self.deliver.assert_called_once()
+                os.remove(os.path.join(self.directory, ".routed"))
+
     def test_only_the_author_routes_the_first_stop(self):
         """an idle peer in the same worktree cannot route the Antigravity author's record"""
         for host, author, peer in (

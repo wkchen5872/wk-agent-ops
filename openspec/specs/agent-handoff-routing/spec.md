@@ -29,6 +29,17 @@ A Stop hook SHALL run when a Claude Code, Codex, or Antigravity agent stops, and
 - **WHEN** an Antigravity role stops with `fullyIdle: true`, a new handoff record it wrote exists in the worktree named by the hook input's `cwd`, and the stop is identified as that role's session as defined by `agent-handoff-antigravity`
 - **THEN** the record is routed exactly once, as for Claude Code and Codex
 
+### Requirement: A Claude Code stop waits for background agents
+A Claude Code stop whose `background_tasks` holds a `subagent` or `workflow` task SHALL do nothing and SHALL leave the record for a later stop, because the end of that task starts another turn. Other task types, and a missing or malformed list, SHALL NOT hold the record back.
+
+#### Scenario: Claude Code stops while a background agent runs
+- **WHEN** a Claude Code agent records a handoff and stops with a `subagent` or `workflow` entry in `background_tasks`
+- **THEN** the hook sends nothing, opens nothing, and leaves the record unprocessed; the next stop without such an entry routes it exactly once
+
+#### Scenario: Claude Code stops while only a background shell runs
+- **WHEN** a Claude Code agent records a handoff and stops with only `shell` or `monitor` entries in `background_tasks`
+- **THEN** the hook routes the record
+
 ### Requirement: Handoffs require a clean worktree at the recorded head
 Before routing, the hook SHALL check that the `HEAD` of the worktree holding the record equals the record's `head` and, unless the record is `blocked`, that this worktree has no uncommitted changes to tracked or untracked non-ignored files. If a check fails, it SHALL notify the user and MUST NOT hand the record over. A `blocked` record of any stage is exempt from the clean check, since it stops for the user anyway.
 

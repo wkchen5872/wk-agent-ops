@@ -421,6 +421,18 @@ def run(cwd: str, manual: bool, stop: Stop) -> None:
             route_dir(d, root, manual, stop)
 
 
+def _still_working(payload: object) -> bool:
+    """The stop is a pause, and another one follows: Antigravity is not fully idle, or Claude Code still runs a
+    background subagent or workflow, whose end wakes it. A shell or monitor may run for the whole session."""
+    if not isinstance(payload, dict):
+        return False
+    if "fullyIdle" in payload and payload["fullyIdle"] is not True:
+        return True
+    tasks = payload.get("background_tasks")
+    return isinstance(tasks, list) and any(
+        isinstance(t, dict) and t.get("type") in ("subagent", "workflow") for t in tasks)
+
+
 def main(args: List[str]) -> int:
     """handoff-route [--foreground]: read the Stop payload on stdin; fall back to project env for cwd.
 
@@ -431,7 +443,7 @@ def main(args: List[str]) -> int:
         return 0
     payload = sys.stdin.buffer.read().decode("utf-8", "surrogateescape")
     values, _ = json_values(payload)
-    if any(isinstance(v, dict) and "fullyIdle" in v and v["fullyIdle"] is not True for v in values):
+    if any(_still_working(v) for v in values):
         return 0
     cwd = raw_field(payload, "cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
     run(cwd, False,
