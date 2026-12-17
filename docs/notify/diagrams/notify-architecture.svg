@@ -50,9 +50,9 @@
 <!-- Agent Handoff -->
 <rect x="860" y="170" width="265" height="135" rx="8" fill="#f0fdf4" stroke="#86efac" stroke-width="1.2"/>
 <text x="875" y="195" font-size="15" fill="#166534" font-weight="700">Agent Handoff (交接迴圈)</text>
-<text x="875" y="218" font-size="13" fill="#15803d">• 實作交件 <tspan font-family="monospace">kind=implement</tspan></text>
-<text x="875" y="238" font-size="13" fill="#15803d">• 審查結果 <tspan font-family="monospace">kind=review</tspan></text>
-<text x="875" y="258" font-size="13" fill="#15803d">• 收尾完成 <tspan font-family="monospace">kind=finish</tspan></text>
+<text x="875" y="218" font-size="13" fill="#15803d">• 交給下一階段 <tspan font-family="monospace">kind=next</tspan></text>
+<text x="875" y="238" font-size="13" fill="#15803d">• 退回 <tspan font-family="monospace">kind=failure</tspan></text>
+<text x="875" y="258" font-size="13" fill="#15803d">• 迴圈完成 <tspan font-family="monospace">kind=end</tspan></text>
 <text x="875" y="278" font-size="13" fill="#15803d">• 需要你處理 <tspan font-family="monospace">kind=attention</tspan></text>
 <text x="875" y="295" font-size="12" fill="#b42318">attention 略過分類開關</text>
 
@@ -107,7 +107,7 @@
 <rect x="1020" y="450" width="175" height="72" rx="6" fill="#eff6ff" stroke="#3b82f6" stroke-width="1"/>
 <text x="1030" y="472" font-size="13" fill="#1e40af" font-weight="700">交件單通知</text>
 <text x="1030" y="492" font-size="11" fill="#1d4ed8">NOTIFY_HANDOFF_*</text>
-<text x="1030" y="510" font-size="11" fill="#475569">實作/審查/收尾分開關</text>
+<text x="1030" y="510" font-size="11" fill="#475569">下一階段/退回/完成分開關</text>
 
 <!-- Authorization (需延遲) -->
 <rect x="1205" y="450" width="165" height="72" rx="6" fill="#fef2f2" stroke="#b42318" stroke-width="1.8"/>
