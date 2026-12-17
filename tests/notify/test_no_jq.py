@@ -103,7 +103,7 @@ class NoJqTests(unittest.TestCase):
 
     def assert_registered(self, snapshot):
         expected = (
-            ("Claude Code", ("stop", "notification")),
+            ("Claude Code", ("stop", "claude-stop-failure", "notification")),
             ("Codex", ("codex-stop", "codex-permission", "codex-question", "codex-async-question")),
             ("Gemini CLI", ()),
             ("Antigravity CLI", ("antigravity-stop",)),

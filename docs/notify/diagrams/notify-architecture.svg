@@ -23,7 +23,7 @@
 <!-- Claude Code -->
 <rect x="55" y="170" width="250" height="135" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.2"/>
 <text x="70" y="195" font-size="15" fill="#0f172a" font-weight="700">Claude Code</text>
-<text x="70" y="218" font-size="13" fill="#334155">• <tspan font-family="monospace" font-weight="600">Stop</tspan> → 完成通知</text>
+<text x="70" y="218" font-size="13" fill="#334155">• <tspan font-family="monospace" font-weight="600">Stop</tspan> 完成 / <tspan font-family="monospace" font-weight="600">StopFailure</tspan> 異常</text>
 <text x="70" y="238" font-size="13" fill="#334155">• <tspan font-family="monospace" font-weight="600">Notification</tspan>:</text>
 <text x="85" y="256" font-size="12" fill="#64748b">permission_prompt (授權·延遲)</text>
 <text x="85" y="274" font-size="12" fill="#0369a1">AskUserQuestion / idle (提問·立即)</text>

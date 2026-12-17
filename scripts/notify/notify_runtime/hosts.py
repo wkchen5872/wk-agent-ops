@@ -43,7 +43,8 @@ class Host:
 _OLD_STOP = Event("AfterAgent", "AfterAgent", legacy_argument="stop")
 _CLAUDE = Host(
     "Claude Code", ".claude/settings.json", "Claude Code", events=(
-        Event("Stop", "stop"), Event("Notification", "notification"), _OLD_STOP,
+        Event("Stop", "stop"), Event("StopFailure", "claude-stop-failure"),
+        Event("Notification", "notification"), _OLD_STOP,
     ), nested=True,
 )
 _GEMINI = Host(

@@ -38,7 +38,7 @@ files that contain only third-party hooks.
 
 #### Scenario: 首次註冊 Claude Code hook
 - **WHEN** registration runs and the owned Claude hooks are absent
-- **THEN** one `Stop` and one `Notification` command are added without changing unrelated settings
+- **THEN** one `Stop`, one `StopFailure`, and one `Notification` command are added without changing unrelated settings
 
 #### Scenario: 重複註冊 Claude Code hook
 - **WHEN** registration runs twice for the same deployed hook
@@ -504,6 +504,32 @@ The hook SHALL classify a Claude Code Notification by its `notification_type`: `
 #### Scenario: Informational notification
 - **WHEN** a Notification with `notification_type=auth_success` arrives
 - **THEN** no waiting or authorization message is sent
+
+### Requirement: Claude Code completion waits for background agents
+The hook SHALL NOT send a completion message for a Claude Code Stop whose `background_tasks` holds a `subagent` or `workflow` task, because its end starts another turn and another Stop. Other task types, and a missing or malformed list, SHALL NOT hold the message back. The Stop SHALL still clear the session's authorization wait.
+
+#### Scenario: Background agent still running
+- **WHEN** a Stop arrives with a `subagent` entry in `background_tasks`
+- **THEN** no message is sent
+
+#### Scenario: Background agents finished
+- **WHEN** a later Stop of the same session arrives with an empty `background_tasks`
+- **THEN** the completion message is sent
+
+#### Scenario: Only a background shell runs
+- **WHEN** a Stop arrives whose `background_tasks` holds only `shell` entries
+- **THEN** the completion message is sent
+
+### Requirement: Claude Code API errors are reported as failures
+Setup SHALL register the Claude Code `StopFailure` event, and the hook SHALL send it as a Task Stopped message under the failure category. The message SHALL show a fixed label for the payload's `error` type, `API error` for a type the hook does not know, and SHALL NOT contain the error details or the last assistant message. The event SHALL clear the session's authorization wait.
+
+#### Scenario: Rate limit ends the turn
+- **WHEN** a StopFailure arrives with `error=rate_limit` and the failure category is enabled
+- **THEN** a Task Stopped message with the label `rate limit reached` is sent without the raw error text
+
+#### Scenario: Failure category disabled
+- **WHEN** a StopFailure arrives and `NOTIFY_FAILURE=false`
+- **THEN** no message is sent
 
 ### Requirement: Claude Code questions are not authorization waits
 Claude Code also raises `AskUserQuestion` through a `permission_prompt` Notification. When the pending tool call in the session record is `AskUserQuestion`, the hook SHALL send the waiting-for-response question message at once under the user-input category, without the authorization delay or authorization wording.

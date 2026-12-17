@@ -188,6 +188,14 @@ class ClaudeCodeTests(HookFixture):
         self.prompt()
         self.assertEqual(2, len(self.until(2, time.time() - self.start + 6)))
 
+    def test_api_error_clears_the_wait(self):
+        self.request("toolu_A")
+        self.prompt()
+        self.assertNotEqual("", self.marker())
+        self.hook("claude-stop-failure", "Claude Code", {"hook_event_name": "StopFailure", "session_id": SESSION,
+                                                         "error": "server_error", "cwd": "/tmp/claude-project"})
+        self.assertEqual("", self.marker(), "an API error ends the turn, so nothing waits")
+
     def test_notified_answered_then_a_new_request_has_its_own_delay(self):
         self.request("toolu_A")
         self.prompt()

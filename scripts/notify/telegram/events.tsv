@@ -5,6 +5,18 @@
 stop	completion	completion
 sessionend	completion	completion
 codex-stop	completion	completion
+# Claude Code StopFailure, by its error type; labels never carry raw error text.
+claude-stop-failure:rate_limit	failure	stopped	rate limit reached
+claude-stop-failure:authentication_failed	failure	stopped	authentication failed
+claude-stop-failure:oauth_org_not_allowed	failure	stopped	organization not allowed
+claude-stop-failure:account_on_hold	failure	stopped	account on hold
+claude-stop-failure:billing_error	failure	stopped	billing error
+claude-stop-failure:invalid_request	failure	stopped	invalid request
+claude-stop-failure:model_not_found	failure	stopped	model not found
+claude-stop-failure:server_error	failure	stopped	server error
+claude-stop-failure:max_output_tokens	failure	stopped	max output tokens reached
+claude-stop-failure:cloud_credential_error	failure	stopped	cloud credential error
+claude-stop-failure:*	failure	stopped	API error
 notification	user_input	action-required
 notification:idle_prompt	user_input	action-required
 notification:agent_needs_input	user_input	action-required

@@ -14,7 +14,7 @@ generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:36:00+08:00 }
 
 | Provider | OpenSpec 分支相容 | Telegram 完成通知 | Telegram 注意通知 | Handoff 迴圈派送 | 設定範圍 |
 |---|---|---|---|---|---|
-| [Claude Code](/docs/hooks/claude-hooks.md) | `PostToolUse` | `Stop` | `Notification` | `Stop` | user-level |
+| [Claude Code](/docs/hooks/claude-hooks.md) | `PostToolUse` | `Stop` | `Notification`；API 錯誤 `StopFailure` | `Stop` | user-level |
 | [Codex](/docs/hooks/codex-hooks.md) | `PostToolUse` | `Stop` | `PermissionRequest`；同步問題 `PreToolUse`；非同步問題 `PostToolUse` | `Stop` | user-level（另需 trust + enable） |
 | [Antigravity](/docs/hooks/antigravity-hooks.md) | 無；使用 Agent guard | named `Stop` | `statusLine` observer | 無 | user-level |
 | [Pi](/docs/hooks/pi-hooks.md) | 無 | 全域 Extension `agent_settled` | `ui_prompt_start`（等待回應；無授權） | 全域 Extension `agent_settled`（另以 `project_trust` 信任交接 worktree） | user-level（已開啟 Session 需 `/reload`） |

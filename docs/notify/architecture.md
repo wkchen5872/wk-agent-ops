@@ -5,6 +5,9 @@ description: Python Hook 的部署結構、事件資料流，以及各宿主的�
 tags: [notifications, hooks, architecture, codex, antigravity, pi, telegram]
 generated: { by: Codex/GPT-6, at: "2026-12-03T22:52:26+08:00" }
 sources:
+  - id: claude-hooks
+    resource: https://code.claude.com/docs/en/hooks
+    title: Claude Code Hooks
   - id: codex-hooks
     resource: https://developers.openai.com/codex/hooks
     title: OpenAI Codex Hooks
@@ -96,7 +99,7 @@ python3 ~/.config/ai-notify/hooks/telegram-notify.py <event-type> [tool-name]
 
 | 宿主 | 傳入 `$1`（事件鍵） | 傳入 `$2`（工具名稱） | 觸發來源 |
 |---|---|---|---|
-| **Claude Code** | `stop` / `notification` | `"Claude Code"` | `~/.claude/settings.json` |
+| **Claude Code** | `stop` / `claude-stop-failure` / `notification` | `"Claude Code"` | `~/.claude/settings.json` |
 | **Codex** | `codex-stop` / `codex-permission` / `codex-question` / `codex-async-question` | `"Codex"` | `~/.codex/hooks.json` 的 `Stop` / `PermissionRequest` / `PreToolUse` / `PostToolUse`[^codex-hooks] |
 | **Antigravity CLI** | `antigravity-stop` / `antigravity-statusline` | `"Antigravity CLI"` | `~/.gemini/config/hooks.json` 與 `statusLine`[^antigravity-hooks][^antigravity-statusline] |
 | **Pi** | `pi-stop` / `pi-question` | `"Pi"` | 全域 Extension `ai-notify.ts` |
@@ -108,6 +111,8 @@ python3 ~/.config/ai-notify/hooks/telegram-notify.py <event-type> [tool-name]
 ## 3. 各工具整合細節
 
 ### Claude Code
+- **背景 agent 執行中不報完成**：`Stop` 的 `background_tasks` 含 `subagent` 或 `workflow` 時不發送。它們結束會喚醒 Claude Code，再觸發一次 `Stop`。`shell` 與 `monitor` 可能整個 Session 都在執行（例如 dev server），所以不會擋下通知。[^claude-hooks][^notify-hook]
+- **API 錯誤停止**：這一輪因 API 錯誤結束時，宿主觸發 `StopFailure` 而不是 `Stop`。Hook 依 `error` 類型發送異常停止通知，只帶 `events.tsv` 的固定標籤，不帶錯誤原文；未列出的類型顯示 `API error`。[^claude-hooks]
 - **`AskUserQuestion` 複合型態**：Claude Code 提出結構化問題時，`notification_type` 仍標註為 `permission_prompt`。Hook 會向後解析 `transcript_path` 尾端未取得 `tool_result` 的 `tool_use`；若工具為 `AskUserQuestion`，會改轉譯為 `notification:question`（等待回應）並**立即通知**，不進入 30 秒延遲。
 - **靜默過濾**：未在 `events.tsv` 列出具體規則的通知子類型（例如 `auth_*`、`quota_auto_resume_*`）套用 `notification:*` 的 `none` 分類。
 
@@ -137,7 +142,7 @@ python3 ~/.config/ai-notify/hooks/telegram-notify.py <event-type> [tool-name]
 
 | 宿主 | 觸發起點 | 等待識別與解除條件 |
 |---|---|---|
-| **Claude Code** | `Notification`（`permission_prompt`） | 比對等待標記及 Session 紀錄。取得 `tool_result` 或收到 `Stop` 時靜默，紀錄不可讀時發送狀態未確認通知。[^auth-wait] |
+| **Claude Code** | `Notification`（`permission_prompt`） | 比對等待標記及 Session 紀錄。取得 `tool_result` 或收到 `Stop`／`StopFailure` 時靜默，紀錄不可讀時發送狀態未確認通知。[^auth-wait] |
 | **Antigravity** | `statusLine` 回報 `tool_confirmation_pending=true` | 等待標記持續到期即通知。收到 `Stop` 或狀態列更新顯示等待解除時清除標記。[^notify-hook][^auth-wait] |
 | **Codex** | `PermissionRequest` 啟動 `codex-wait.py` | Daemon 的 `waitingOnApproval` 持續達門檻即通知。若改查 Session 紀錄，依該筆呼叫的結果判斷是否發送狀態未確認通知。[^codex-checker] |
 
@@ -146,6 +151,7 @@ python3 ~/.config/ai-notify/hooks/telegram-notify.py <event-type> [tool-name]
 
 ---
 
+[^claude-hooks]: [Claude Code Hooks](https://code.claude.com/docs/en/hooks)
 [^codex-hooks]: [OpenAI Codex Hooks](https://developers.openai.com/codex/hooks)
 [^antigravity-hooks]: [Google Antigravity Hooks](https://antigravity.google/docs/hooks)
 [^antigravity-statusline]: [Google Antigravity Status Line](https://antigravity.google/docs/cli/statusline)

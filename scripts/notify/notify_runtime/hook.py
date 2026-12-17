@@ -37,6 +37,9 @@ HANDOFF_ATTENTION_TEXT = """🔴 **需要你處理** · {agent}{title_suffix}
 
 {detail}
 ➡️ {next}"""
+# background_tasks types whose end wakes Claude Code for another turn, and so another Stop. A shell or
+# monitor may run for the whole session, so it does not hold the completion notice back.
+WAKING_TASKS = ("subagent", "workflow")
 UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 _LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
 
@@ -307,7 +310,7 @@ class Hook:
     def clear_authorization_waits(self, wait: AuthWait) -> None:
         """Authorization waits: resolution evidence and turn ends clear the marker. This runs
         before any switch or delivery guard, so a disabled Telegram still clears."""
-        if self.event_type == "stop":
+        if self.event_type in ("stop", "claude-stop-failure"):
             authwait.clear(wait.marker("claude"), self.entry)
         elif self.event_type == "antigravity-stop":
             authwait.clear(wait.marker("antigravity"), self.entry)
@@ -319,6 +322,11 @@ class Hook:
     def classify(self) -> tuple[str, PendingCall]:
         """The events.tsv row this event selects, and the tool call a Claude Code permission prompt waits on."""
         event_key = self.event_type
+        if self.event_type == "stop" and self.background_agent_running():
+            raise Finish
+        # Claude Code StopFailure: only the error type selects the row, never its text.
+        if self.event_type == "claude-stop-failure":
+            event_key = "claude-stop-failure:" + keep(self.field("error"), "a-z_")
         # Handoff loop events: the kind selects the table row.
         if self.event_type == "handoff":
             event_key = "handoff:" + keep(self.field("kind"), "a-z")
@@ -355,6 +363,11 @@ class Hook:
         if event.category in CATEGORY_KEYS:
             return self.enabled(CATEGORY_KEYS[event.category])
         return event.category == "attention" or self.level != "attention_required"
+
+    def background_agent_running(self) -> bool:
+        tasks = self.payload.get("background_tasks") if isinstance(self.payload, dict) else None
+        return isinstance(tasks, list) and any(
+            isinstance(task, dict) and task.get("type") in WAKING_TASKS for task in tasks)
 
     def async_accepted(self) -> bool:
         response = self.payload.get("tool_response") if isinstance(self.payload, dict) else None

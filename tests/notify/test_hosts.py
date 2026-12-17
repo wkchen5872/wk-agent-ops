@@ -192,6 +192,7 @@ class UpgradeTest(HostsFixture):
         hosts.register_hook(self.hook)
         commands = self.commands(".claude/settings.json") + self.commands(".codex/hooks.json")
         self.assertIn(self.new("stop", "Claude Code"), commands)
+        self.assertIn(self.new("claude-stop-failure", "Claude Code"), commands)
         self.assertIn(self.new("codex-permission", "Codex"), commands)
         self.assertTrue(all(command.startswith("python3 ") for command in commands))
         statusline = json.loads((self.home / ".gemini/antigravity-cli/settings.json").read_text())["statusLine"]

@@ -51,7 +51,7 @@ python3 scripts/notify/telegram/setup.py install
 | 事件表 | `~/.config/ai-notify/hooks/events.tsv` |
 | 內建／自訂範本 | `~/.config/ai-notify/hooks/templates/`（更新時覆寫）、`~/.config/ai-notify/templates/<name>.md`（使用者覆寫，永不動） |
 | Codex 檢查器與隔離環境 | `~/.config/ai-notify/hooks/codex-wait.py`、`~/.config/ai-notify/runtime/codex-wait/` |
-| Claude Code Hooks | `~/.claude/settings.json` → `hooks.Stop`、`hooks.Notification` |
+| Claude Code Hooks | `~/.claude/settings.json` → `hooks.Stop`、`hooks.StopFailure`、`hooks.Notification` |
 | Codex Hooks | `~/.codex/hooks.json` → `Stop`、`PermissionRequest`、問題 `PreToolUse` / `PostToolUse` |
 | Antigravity Hooks | `~/.gemini/config/hooks.json` → `telegram-notify.Stop`；`~/.gemini/antigravity-cli/settings.json` → `statusLine` |
 | Pi Extension | `${PI_CODING_AGENT_DIR:-~/.pi/agent}/extensions/ai-notify.ts`（見 [Pi Hooks](/docs/hooks/pi-hooks.md)） |
@@ -97,7 +97,7 @@ python3 scripts/notify/telegram/setup.py update types
 | `NOTIFY_COMPLETION` | 工作結束 | 任務完成；缺省沿用 `NOTIFY_LEVEL`（`all` 為開啟、`attention_required` 為關閉） |
 | `NOTIFY_AUTHORIZATION` | 授權要求 | 等你核准工具或越界存取；套用 **30 秒延遲確認**，預設開啟 |
 | `NOTIFY_USER_INPUT` | 等待回應 | 偵測到等待回應即通知；Codex 同步問題由按需檢查器偵測，預設開啟 |
-| `NOTIFY_FAILURE` | 異常停止 | 工具異常中斷或錯誤；預設開啟 |
+| `NOTIFY_FAILURE` | 異常停止 | 工具異常中斷或錯誤，包含 Claude Code 因 API 錯誤停下；預設開啟 |
 
 ### 交接迴圈（Agent Handoff）進度開關
 
@@ -210,7 +210,8 @@ python3 scripts/notify/telegram/setup.py uninstall
   1. 執行 `python3 scripts/notify/telegram/setup.py update status` 確認工具註冊狀態。
   2. 檢查 `~/.config/ai-notify/config` 中 `TELEGRAM_ENABLED=true`，並用 `setup.py update types` 確認分類開關。
   3. 在 `config` 加入 `NOTIFY_DELIVERY_LOG=true`，再觸發一次事件。預設紀錄位於 `~/.config/ai-notify/state/deliveries.log`，保留最近 500 行，記錄時間、事件、範本、`ok` 與 `message_id`。沒有新行時，檢查事件是否走到派送及紀錄是否可寫。若有 `ok=false`，檢查 Telegram 憑證與連線，可用 `setup.py update token` 重新驗證 Bot Token。
-- **Claude Code 沒觸發**：檢查 `~/.claude/settings.json` 是否包含 `Stop` 與 `Notification` hook；缺少時重跑 `python3 scripts/notify/telegram/setup.py install`。
+- **Claude Code 沒觸發**：檢查 `~/.claude/settings.json` 是否包含 `Stop`、`StopFailure` 與 `Notification` hook；缺少時重跑 `python3 scripts/notify/telegram/setup.py install`。
+- **Claude Code 停下卻沒有完成通知**：背景 subagent 或 workflow 還在執行時不發送，等它們結束、Claude Code 完成下一輪後才通知。只剩背景指令或 monitor 時照常通知。
 - **升級後所有工具都沒通知**：宿主以 `PATH` 中的 `python3` 執行 hook。從圖形介面啟動的應用程式可能使用較精簡的 `PATH`；請讓 `python3`（3.9 以上）出現在該 `PATH` 中，再執行 `setup.py update fix-hooks`。
 - **Codex 已顯示 `registered` 但沒通知**：開啟新 Codex Session，進 `/hooks` 確認四個通知項目皆為 `Trust: Trusted` 且 `[x] Hook 1` 已勾選。
 - **Antigravity 完成有通知，但授權等待沒通知**：執行 `setup.py update fix-hooks` 後看 `status`。若顯示 `Antigravity approval: unavailable (statusLine conflict)`，代表 `~/.gemini/antigravity-cli/settings.json` 已有其他自訂 `statusLine.command`，安裝程式不會覆寫既有設定，請自行決定保留哪一個。

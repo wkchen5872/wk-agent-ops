@@ -3,6 +3,7 @@ the former Bash suite."""
 
 from __future__ import annotations
 
+import json
 import os
 import unittest
 
@@ -80,6 +81,54 @@ for number, kind in enumerate(("auth_success", "agent_completed", "quota_auto_re
               f"CLAUDE-TYPE-03: informational {kind} is not sent")
     def _(self, kind=kind):
         self.assertEqual("", self.notify(kind))
+
+
+def claude_stop(*types: str) -> str:
+    tasks = [{"id": f"t{number}", "type": kind, "status": "running", "description": "d"}
+             for number, kind in enumerate(types)]
+    return json.dumps({"hook_event_name": "Stop", "session_id": "s", "cwd": "/tmp/p", "background_tasks": tasks})
+
+
+class ClaudeStopTests(ShellCase):
+    """Payload shapes as Claude Code 2.1.351 sends them."""
+
+    def stop(self, *types):
+        return self.hook("stop", "Claude Code", stdin=claude_stop(*types))
+
+    def test_no_completion_while_a_background_agent_runs(self):
+        for types in (("subagent",), ("workflow",), ("shell", "subagent")):
+            with self.subTest(types=types):
+                self.assertEqual("", self.stop(*types))
+
+    def test_completion_when_no_background_agent_runs(self):
+        # A shell may be a dev server that never ends, so it does not hold the notice back.
+        for types in ((), ("shell",), ("monitor",)):
+            with self.subTest(types=types):
+                self.assertGrep(self.stop(*types), "Task Complete")
+
+    def test_malformed_background_tasks_still_send_completion(self):
+        for tasks in (None, "subagent", ["subagent"], {"type": "subagent"}):
+            with self.subTest(tasks=tasks):
+                payload = json.dumps({"hook_event_name": "Stop", "background_tasks": tasks})
+                self.assertGrep(self.hook("stop", "Claude Code", stdin=payload), "Task Complete")
+
+    def failure(self, error, env=None):
+        return self.hook("claude-stop-failure", "Claude Code", env=env, stdin=json.dumps({
+            "hook_event_name": "StopFailure", "session_id": "s", "cwd": "/tmp/p", "error": error,
+            "error_details": "PRIVATE-ERROR-TEXT", "last_assistant_message": "PRIVATE-ERROR-TEXT"}))
+
+    def test_api_error_is_task_stopped_with_a_fixed_label(self):
+        for error, label in (("rate_limit", "rate limit reached"), ("model_not_found", "model not found"),
+                             ("something_new", "API error"), (None, "API error")):
+            with self.subTest(error=error):
+                output = self.failure(error)
+                self.assertGrep(output, "Task Stopped")
+                self.assertGrep(output, f"Execution ended: {label} #StopFailure")
+                self.assertNotGrep(output, "PRIVATE-ERROR-TEXT")
+
+    def test_api_error_follows_the_failure_switch(self):
+        self.assertEqual("", self.failure("rate_limit", {"NOTIFY_FAILURE": "false"}))
+        self.assertGrep(self.failure("rate_limit", {"NOTIFY_LEVEL": "attention_required"}), "Task Stopped")
 
 
 def agy_stop(reason: str, idle: str = "true") -> str:
