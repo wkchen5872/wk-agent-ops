@@ -24,7 +24,7 @@ generated: { by: Antigravity/Gemini 4 Hydrogen, at: 2026-12-02T14:36:00+08:00 }
 | Telegram 注意通知 | `Notification` | 無 | `python3 ~/.config/ai-notify/hooks/telegram-notify.py` |
 
 - **OpenSpec hook** 是 fail-soft 相容層；正式 branch-first 規範仍是 Agent 在建立或繼續 change 前執行 `opsx-branch <change-id>`。
-- **Handoff hook** 在交接輪次結束時讀取 `.agent-handoff/` 並派送下一棒。
+- **Handoff hook** 在交接輪次結束時讀取 `.agent-handoff/` 並派送下一棒；背景 subagent 或 workflow 仍在執行時，等它們結束後的下一次 `Stop` 才派送。
 - **Telegram hook** 為背景通知（`async: true`、`timeout: 15`），絕不回傳批准或阻擋決策；授權延遲（預設 30 秒）、`AskUserQuestion` 即時轉譯與 `transcript_path` Model 顯示規則詳見 [通知系統架構與整合原理](/docs/notify/architecture.md)。
 
 ## 安裝與檢查

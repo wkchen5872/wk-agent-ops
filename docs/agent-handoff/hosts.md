@@ -81,7 +81,7 @@ Herdr app 迴圈以 terminal ID 辨識交件者。迴圈進行中，請維持角
 ## 3. 常見問題排錯（Troubleshooting）
 
 - **Agent 停下後沒有任何反應**：
-  - Session 是在安裝 hook 之前開啟的；或 Codex 尚未在 `/hooks` 信任 `Agent 交接派送`；或 Agent 沒有寫出交件單；或下一棒角色的宿主未在本機安裝。
+  - Session 是在安裝 hook 之前開啟的；或 Codex 尚未在 `/hooks` 信任 `Agent 交接派送`；或 Agent 沒有寫出交件單；或 Claude Code 的背景 subagent、workflow 仍在執行（結束後會自動派送）；或下一棒角色的宿主未在本機安裝。
   - 請檢查 `.agent-handoff/<change-id>/routing.log`、交件單目錄，並執行 `handoff-doctor <change-id>`。
 - **`herdr` 角色卡住不動**：
   - 可能停在資料夾信任或權限對話框。請找到該 pane 並回答對話框，再依[卡住的步驟](#herdr終端機-tui)重試。
