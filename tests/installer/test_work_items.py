@@ -285,7 +285,7 @@ def _(t):
     run_install(T)
     src = read(p(TEMPLATE, ".claude/rules/work-items.md"))
     t.assertEqual(src, read(p(T, ".claude/rules/work-items.md")))
-    t.assertEqual(src, read(p(T, ".agents/rules/work-items.md")))
+    t.assertEqual("---\ntrigger: always_on\n---\n\n" + src, read(p(T, ".agents/rules/work-items.md")))
 
 
 # ── 3.2 Managed protocol points at the convention ────────────────────────────

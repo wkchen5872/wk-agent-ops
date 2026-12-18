@@ -1,3 +1,7 @@
+---
+trigger: always_on
+---
+
 # TDD Policy Entrypoint
 
 這是 Provider 原生載入入口；完整且唯一的共用規範位於

@@ -1,3 +1,7 @@
+---
+trigger: always_on
+---
+
 # Hook 腳本多工具相容性規範
 
 > **適用範圍：** 只在撰寫 Hook 腳本（`.claude/settings.json` 的 PreToolUse/PostToolUse 等）或 AI CLI 整合腳本時適用。一般業務功能無需遵循此規範。
