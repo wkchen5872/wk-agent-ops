@@ -469,6 +469,15 @@ WRITER_RULE = p(TEMPLATE, ".claude/rules/doc-writer.md")
 WRITER_INSTALLED = [(WRITER_SKILL, ".claude/skills/doc-writer/SKILL.md"), (WRITER_SKILL, ".agents/skills/doc-writer/SKILL.md"),
                     (WRITER_CLAUDE, ".claude/agents/doc-writer-agent.md"), (WRITER_CODEX, ".codex/agents/doc-writer-agent.toml"),
                     (WRITER_RULE, ".claude/rules/doc-writer.md"), (WRITER_RULE, ".agents/rules/doc-writer.md")]
+AGY_HEADER = b"---\ntrigger: always_on\n---\n\n"
+
+
+def installed_as(src, rel, T):
+    """Installed copy equals its source; an Antigravity rule is the source behind the always_on trigger header."""
+    want = read(src)
+    if rel.startswith(".agents/rules/") and want is not None:
+        want = AGY_HEADER + want
+    return want is not None and want == read(p(T, rel))
 
 
 def frontmatter(path):
@@ -513,8 +522,8 @@ def _(t):
 
 
 for _src, _rel in WRITER_INSTALLED:
-    case("doc-writer copies %s exactly" % _rel)(
-        lambda t, src=_src, rel=_rel: t.assertTrue(cmp(src, p(writer_target(), rel)), rel))
+    case("doc-writer installs %s from its source" % _rel)(
+        lambda t, src=_src, rel=_rel: t.assertTrue(installed_as(src, rel, writer_target()), rel))
 
 
 @case("doc-writer skill requests native medium effort only on explicit invocation")
@@ -558,7 +567,7 @@ def _(t):
     T = writer_target()
     t.assertEqual(0, install(T, log=root("writer-second.log"))[0])
     for src, rel in WRITER_INSTALLED:
-        t.assertTrue(cmp(src, p(T, rel)), rel)
+        t.assertTrue(installed_as(src, rel, T), rel)
     for agent in ["doc-updater-agent", "git-commit-writer-agent"]:
         t.assertTrue(cmp(p(TEMPLATE, ".claude/agents", agent + ".md"), p(T, ".claude/agents", agent + ".md")))
         t.assertTrue(cmp(p(TEMPLATE, ".codex/agents", agent + ".toml"), p(T, ".codex/agents", agent + ".toml")))

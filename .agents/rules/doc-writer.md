@@ -1,3 +1,7 @@
+---
+trigger: always_on
+---
+
 # 文件撰寫委派入口
 
 這是 Provider 原生載入入口，不是規範本身。

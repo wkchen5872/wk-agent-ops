@@ -27,6 +27,11 @@ Writer 的執行規則在已安裝的 `doc-writer` Skill 的 Part B。Claude Cod
 Read、Glob、Grep、Edit、Write；Codex 與 Antigravity 無法逐項限制工具時，靠角色指示
 禁止 commit、push、對外發布、再派工與改權限，並由主 Agent 回讀實際差異。
 
+Antigravity 只載入帶 `trigger` frontmatter 的 `.agents/rules/*.md`。installer 鏡像規則時會在
+`.agents/rules/doc-writer.md` 開頭加上 `trigger: always_on`，本文與 Claude Code 的來源相同；手動複製
+的規則沒有這段 frontmatter 就不會生效。Antigravity 的自然語言路由、子代理派工、tier 選擇與接續尚未實機
+驗證，目前只確認安裝產物；Codex 的實機路由也尚未驗證。
+
 ## 2. 什麼會交給 Writer
 
 | 你的要求 | 由誰處理 |
