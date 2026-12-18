@@ -1,3 +1,7 @@
+---
+trigger: always_on
+---
+
 # Work Item 協作紀錄入口
 
 這是 Provider 原生載入入口，不是規範本身。

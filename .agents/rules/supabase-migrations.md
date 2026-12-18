@@ -1,3 +1,7 @@
+---
+trigger: always_on
+---
+
 # Supabase Migration 規範
 
 ## 背景

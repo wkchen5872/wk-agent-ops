@@ -66,6 +66,12 @@ def cmp(a, b):
     return x is not None and x == y
 
 
+def cmp_antigravity_rule(src, dst):
+    """dst matches src with Antigravity's trigger: always_on YAML frontmatter prepended."""
+    data = read(src)
+    return data is not None and same_bytes(b"---\ntrigger: always_on\n---\n\n" + data, dst)
+
+
 def same_bytes(data, path):
     """<producer> | cmp -s - <path>"""
     return data is not None and data == read(path)
@@ -809,7 +815,8 @@ for _k, _pass in enumerate(["first", "second"]):
         for _rule in RULES:
             @case("%s linked install delivers %s/rules/%s" % (_pass, _provider, _rule))
             def _(t, provider=_provider, rule=_rule):
-                t.assertTrue(cmp(p(COMMON, ".claude/rules", rule), p(S.tg, provider, "rules", rule)))
+                check = cmp_antigravity_rule if provider == ".agents" else cmp
+                t.assertTrue(check(p(COMMON, ".claude/rules", rule), p(S.tg, provider, "rules", rule)))
 
 
 def log_reports(t, kept, pattern):
@@ -972,7 +979,7 @@ for _layout in ["plain", "linked"]:
                 os.chmod(p(rules, "team"), 0o750)
             ok_install(t, TG, "%s writable install succeeds with %s nested rules" % (pss, layout))
             t.assertEqual("750:750:700", "%s:%s:%s" % (mode(p(rules, "team")), mode(p(TG, ".claude/rules")), mode(rules)))
-            t.assertTrue(cmp(p(TG, ".claude/rules/team/source.md"), p(rules, "team/source.md"))
+            t.assertTrue(cmp_antigravity_rule(p(TG, ".claude/rules/team/source.md"), p(rules, "team/source.md"))
                          and same_bytes(b"private rule\n", p(rules, "team/private.md")))
 
     if _layout == "linked":
@@ -1019,8 +1026,9 @@ for _layout, (_link, _target) in MIRROR_LAYOUTS.items():
             TG = S.tg
             if layout in ("external", "corresponding"):
                 t.assertEqual(0, install(TG))
-                t.assertTrue(cmp(p(TG, ".claude/rules/team/work-items.md"), p(TG, link, "work-items.md"))
-                             and cmp(p(COMMON, ".claude/rules/work-items.md"), p(TG, ".agents/rules/work-items.md")))
+                team_cmp = cmp if layout == "corresponding" else cmp_antigravity_rule
+                t.assertTrue(team_cmp(p(TG, ".claude/rules/team/work-items.md"), p(TG, link, "work-items.md"))
+                             and cmp_antigravity_rule(p(COMMON, ".claude/rules/work-items.md"), p(TG, ".agents/rules/work-items.md")))
             else:
                 t.assertNotEqual(0, install(TG), "%s install rejects %s mirror overlap" % (pss, layout))
                 t.assertTrue([line for line in log_lines(TG, link) if "%s and overlaps source rules tree %s." % (
@@ -1083,7 +1091,7 @@ for _layout in ["case-alias", "trailing-newline", "prefix-external"]:
             TG, link = S.tg, ".agents/rules/team/level2"
             if layout == "prefix-external":
                 t.assertEqual(0, install(TG))
-                t.assertTrue(cmp(p(S.src, "team/level2/sample.md"), p(TG, link, "sample.md")))
+                t.assertTrue(cmp_antigravity_rule(p(S.src, "team/level2/sample.md"), p(TG, link, "sample.md")))
             else:
                 t.assertNotEqual(0, install(TG), "%s install rejects %s mirror overlap" % (pss, layout))
                 t.assertTrue([line for line in log_lines(TG, link) if "%s and overlaps source rules tree %s." % (

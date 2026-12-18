@@ -127,30 +127,112 @@ check_rules_destination() (
   return 1
 )
 
+install_antigravity_rule() {
+  local src_file="$1" dst_file="$2" dst_dir tmp line stripped kind="none" has_trigger=0 line_no=0 attempt=0
+  local orig_lines=() orig_ends_nl=1
+  dst_dir="${dst_file%/*}"
+  while :; do
+    tmp="$dst_dir/.agy-rule.$$.$RANDOM.$attempt"
+    if ( set -o noclobber; : > "$tmp" ) 2>/dev/null; then
+      break
+    fi
+    attempt=$((attempt + 1))
+    (( attempt < 20 )) || return 1
+  done
+  while IFS= read -r line; do
+    orig_lines+=("$line")
+  done < "$src_file"
+  if [[ -n "$line" ]]; then
+    orig_lines+=("$line")
+    orig_ends_nl=0
+  fi
+  if (( ${#orig_lines[@]} > 0 )) && [[ "${orig_lines[0]%$'\r'}" == "---" ]]; then
+    for (( line_no = 1; line_no < ${#orig_lines[@]}; line_no++ )); do
+      stripped="${orig_lines[line_no]%$'\r'}"
+      if [[ "$stripped" == "---" ]]; then
+        if (( has_trigger )); then kind="has_trigger"; else kind="missing_trigger"; fi
+        break
+      fi
+      if [[ "$stripped" =~ ^[[:space:]]*trigger[[:space:]]*: ]]; then
+        has_trigger=1
+      fi
+    done
+  fi
+  {
+    case "$kind" in
+      has_trigger)
+        for (( line_no = 0; line_no < ${#orig_lines[@]}; line_no++ )); do
+          if (( line_no + 1 == ${#orig_lines[@]} && orig_ends_nl == 0 )); then
+            printf '%s' "${orig_lines[line_no]}"
+          else
+            printf '%s\n' "${orig_lines[line_no]}"
+          fi
+        done
+        ;;
+      missing_trigger)
+        printf '%s\n' "${orig_lines[0]}"
+        printf 'trigger: always_on\n'
+        for (( line_no = 1; line_no < ${#orig_lines[@]}; line_no++ )); do
+          if (( line_no + 1 == ${#orig_lines[@]} && orig_ends_nl == 0 )); then
+            printf '%s' "${orig_lines[line_no]}"
+          else
+            printf '%s\n' "${orig_lines[line_no]}"
+          fi
+        done
+        ;;
+      *)
+        printf -- '---\ntrigger: always_on\n---\n\n'
+        for (( line_no = 0; line_no < ${#orig_lines[@]}; line_no++ )); do
+          if (( line_no + 1 == ${#orig_lines[@]} && orig_ends_nl == 0 )); then
+            printf '%s' "${orig_lines[line_no]}"
+          else
+            printf '%s\n' "${orig_lines[line_no]}"
+          fi
+        done
+        ;;
+    esac
+  } > "$tmp" || { rm -f "$tmp"; return 1; }
+  chmod 0644 "$tmp" || { rm -f "$tmp"; return 1; }
+  mv -f "$tmp" "$dst_file" || { rm -f "$tmp"; return 1; }
+}
+
 sync_rules() (
-  local src="$1" dst="$2" entry source_root="${4:-$1}"
-  local entries=()
+  local src="$1" dst="$2" mode="${3:-}" source_root="${4:-$1}" entry sub_mode=""
+  local entries=() md_entries=()
   [[ -d "$src" ]] || return 0
   [[ "$src" -ef "$dst" ]] && return 0
   check_rules_destination "$dst" "$source_root" || return
   mkdir -p "$dst" || return
+  if [[ "$mode" == --antigravity-mirror || "$mode" == --antigravity-sub ]]; then
+    sub_mode="--antigravity-sub"
+  fi
   shopt -s dotglob nullglob
   for entry in "$src"/*; do
-    case "${3:-}:${entry##*/}" in
-      --omit-retired:github-handoff.md|--omit-retired:repo-handoff.md) continue ;;
+    case "$mode:${entry##*/}" in
+      --omit-retired:github-handoff.md|--omit-retired:repo-handoff.md|\
+      --antigravity-mirror:github-handoff.md|--antigravity-mirror:repo-handoff.md) continue ;;
     esac
     if [[ -d "$entry" && ! -L "$entry" ]]; then
-      sync_rules "$entry" "$dst/${entry##*/}" "" "$source_root" || return
+      sync_rules "$entry" "$dst/${entry##*/}" "$sub_mode" "$source_root" || return
+    elif [[ -n "$sub_mode" && ! -L "$entry" && -f "$entry" && "$entry" == *.md ]]; then
+      md_entries+=("$entry")
     else
       entries+=("$entry")
     fi
   done
-  [[ -n "${entries[0]:-}" ]] || return 0
-  # Transfer leaves only. Recursive rsync can relax receiving directory modes.
-  if ! rsync -ltD --itemize-changes -- "${entries[@]}" "$dst/"; then
-    echo "❌ Rules could not be synced into $dst." >&2
-    return 1
+  if [[ -n "${entries[0]:-}" ]]; then
+    # Transfer leaves only. Recursive rsync can relax receiving directory modes.
+    if ! rsync -ltD --itemize-changes -- "${entries[@]}" "$dst/"; then
+      echo "❌ Rules could not be synced into $dst." >&2
+      return 1
+    fi
   fi
+  for entry in "${md_entries[@]+"${md_entries[@]}"}"; do
+    if ! install_antigravity_rule "$entry" "$dst/${entry##*/}"; then
+      echo "❌ Rules could not be synced into $dst." >&2
+      return 1
+    fi
+  done
 )
 
 # path_present <rel>: <rel> exists in the target, also as a symlink that points nowhere.
@@ -473,10 +555,11 @@ for profile in "${PROFILES[@]+"${PROFILES[@]}"}"; do
   fi
 done
 
-# --- Mirror active rules to Antigravity's flat .agents/rules/ ---
-# Claude Code reads .claude/rules/; Antigravity reads flat .agents/rules/*.md.
+# --- Mirror active rules to Antigravity's .agents/rules/ with trigger frontmatter ---
+# Claude Code reads .claude/rules/; Antigravity reads .agents/rules/*.md and requires
+# YAML frontmatter (trigger: always_on) to load them.
 # Retired rules must keep their own contents in each provider until checked below.
-if ! sync_rules "$TARGET/.claude/rules" "$TARGET/.agents/rules" --omit-retired; then
+if ! sync_rules "$TARGET/.claude/rules" "$TARGET/.agents/rules" --antigravity-mirror; then
   echo "❌ Antigravity rules could not be mirrored into .agents/rules." >&2
   exit 1
 fi

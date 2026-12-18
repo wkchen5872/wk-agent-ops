@@ -13,3 +13,5 @@ graphify-out/cache/
 
 # Local agent handoff records and role templates
 /.agent-handoff/
+
+output/

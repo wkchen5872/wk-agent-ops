@@ -45,8 +45,11 @@ class TddEnforcementTests(unittest.TestCase):
         self.assertTrue(same(RULE, os.path.join(self.target, ".claude/rules/tdd-enforcement.md")))
 
     def test_004(self):
-        """Antigravity receives identical thin entrypoint"""
-        self.assertTrue(same(RULE, os.path.join(self.target, ".agents/rules/tdd-enforcement.md")))
+        """Antigravity receives thin entrypoint with trigger: always_on frontmatter"""
+        with open(RULE, "rb") as f:
+            expected = b"---\ntrigger: always_on\n---\n\n" + f.read()
+        with open(os.path.join(self.target, ".agents/rules/tdd-enforcement.md"), "rb") as f:
+            self.assertEqual(expected, f.read())
 
     def test_005(self):
         """installed AGENTS.md keeps portable pointer"""
