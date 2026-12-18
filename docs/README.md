@@ -34,6 +34,7 @@ docs/
 │   ├── openspec-commit.md  ← 本地封存一個 Change，分開提交封存與文件變更
 │   ├── git-commit-writer.md← 依 diff 自動產生 Conventional Commit
 │   ├── doc-updater.md      ← 依明示的 Git 範圍更新受影響文件
+│   ├── doc-writer.md       ← 一般撰稿交給可接續的專案 Writer
 │   ├── bulk-read-routing.md← 廣泛未知檔案搜尋評估
 │   └── template-profiles.md← 範本 Profile 分類與 install.sh 用法
 │
@@ -85,6 +86,7 @@ docs/
 ### 第三步：查閱常用 Skills 工具箱（按需查閱）
 - 要手動提交代碼或查詢署名腳本用法？閱讀 [Git Commit Writer](skills/git-commit-writer.md)。
 - 代碼改動需要更新文件？閱讀 [Doc Updater](skills/doc-updater.md)。
+- 想在高推理對話中直接要求寫文件、不切換模型？閱讀 [Doc Writer](skills/doc-writer.md)。
 - 需要在 GitHub 開立、回覆或從工作佇列認領 Issue？閱讀 [GitHub Issue 操作指南](skills/repo-issue.md)（含 `next` / `claim` / `release` / `triage` / `block`）。
 - 需要發布 Draft PR、回覆 Review 或設定合併自動關票？閱讀 [GitHub PR 操作指南](skills/repo-pr.md)（含 `Closes #N` 資格規則）。
 - 要在本機收尾？閱讀 [OpenSpec Commit 操作指南](skills/openspec-commit.md)。

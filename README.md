@@ -80,6 +80,7 @@ bash /path/to/wk-agent-ops/scripts/skills/install.sh python node
 | `openspec-commit` | 本機六步收尾：選定 Change、檢查工作區乾淨、同步規格封存、提交封存、更新文件並分開提交（僅做本地 commit） | [操作指南](docs/skills/openspec-commit.md) |
 | `git-commit-writer` | 依 staged diff 自動產生 Conventional Commit 與署名 trailer | [使用手冊](docs/skills/git-commit-writer.md) |
 | `doc-updater` | 依指定的 Change、分支或 commit 範圍，自動同步 `docs/`、`README.md` 與 `AGENTS.md` | [使用手冊](docs/skills/doc-updater.md) |
+| `doc-writer` | 一般撰稿與改稿自動交給同一位專案 Writer（Sonnet／`gpt-6.1-terra`、medium），主 Agent 保留判斷與驗收 | [使用手冊](docs/skills/doc-writer.md) |
 | `change-design-review` | 實作前審查 OpenSpec 規劃與設計文件（`pass` / `changes-required` / `blocked`） | [使用手冊](docs/skills/change-design-review.md) |
 | `change-impl-review` | 實作後執行 OpenSpec 驗收、測試與程式碼品質審查 | [使用手冊](docs/skills/change-impl-review.md) |
 

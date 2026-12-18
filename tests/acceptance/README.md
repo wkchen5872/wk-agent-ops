@@ -6,6 +6,7 @@
 
 - [change-design-review](change-design-review.md) 的必修判定、對話首審與未提交快照
 - [change-impl-review](change-impl-review.md) 的對話首審、指定 PR、交接迴圈與複審證據
+- [doc-writer](doc-writer.md) 的自然語言派工、Writer 接續、授權範圍與暫時 effort
 - [git-commit-writer](git-commit-writer.md) 的提交範圍
 - [repo-issue](repo-issue.md) 的 Issue 協作
 - [repo-pr](repo-pr.md) 的 PR 協作

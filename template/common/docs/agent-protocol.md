@@ -17,7 +17,7 @@ generated: { by: codex/GPT-6, at: 2026-11-11T12:07:41+08:00 }
 
 | Field   | Value                                                     |
 | ------- | --------------------------------------------------------- |
-| Version | 2.11.0                                                    |
+| Version | 2.12.0                                                    |
 | Scope   | Operational framework for all AI agent tasks in this repo |
 
 ---
@@ -33,6 +33,8 @@ generated: { by: codex/GPT-6, at: 2026-11-11T12:07:41+08:00 }
   and Work Item diagrams (also read `work-items/AGENTS.md` for their storage
   and handoff rules). Schema-owned artifacts retain their own format.
   (Not needed for code-only tasks.)
+- **When the user asks to draft or revise a document:** §7 decides whether a
+  Writer does it and how to brief, reuse and review one.
 - **When the task needs cross-session temporary collaboration records:**
   `work-items/AGENTS.md` — the Work Item convention, and the single source of its
   rules. (Not needed otherwise; records are local and disposable.)
@@ -190,3 +192,80 @@ Do not describe implementation completion as archival or delivery completion.
   document rather than duplicating policy.
 - Use each provider's OpenSpec integration for the same artifacts and workflow.
   Provider-native planning artifacts do not replace OpenSpec.
+
+## 7. Writing Delegation
+
+Ordinary drafting and substantial revision go to a project Writer, whatever
+the current model or effort. The Writer follows the installed `doc-writer`
+skill, Part B. Natural-language routing does not invoke that skill here, so the
+main agent keeps its own effort for review in this turn and later ones. An
+explicit user invocation of `doc-writer` may lower effort for the rest of that
+turn, review included; the next turn uses the session policy again.
+
+### Route
+
+| Request | Who handles it |
+| --- | --- |
+| User says to write it yourself, or not to delegate | Main agent, with the skill's Part B rules |
+| Typo, one link, a few-word local fix | Main agent, directly |
+| Documentation sync from a committed change, branch or range | `doc-updater` |
+| OpenSpec proposals, specs, designs, tasks | The OpenSpec workflow |
+| Issue, PR, review report, handoff record, commit message | Their own skills |
+| Ordinary questions answered in chat | Main agent; not a writing task |
+| Technical decisions, research judgment, authorization scope | Main agent, before assigning |
+
+A specialized workflow keeps its scope and approvals and is never re-routed to
+a Writer. A Writer never delegates writing again.
+
+### Brief
+
+Start with `You are the Writer for this assignment. Follow the installed
+doc-writer skill, Part B. Do not delegate.` Then give only: goal and reader;
+sources to read (paths or links, not pasted content); the destination files it
+may change, or `reply only`; known decisions and limits; acceptance criteria.
+Do not pre-read every source or draft the document just to delegate.
+
+### Reuse or start
+
+Consider only Writers this conversation started or the host returned to it.
+Never scan other sessions or store a Writer ID in the project.
+
+1. **Reuse** a Writer the host can continue by ID (Claude Code `SendMessage`
+   when available and allowed; Codex `send_input`, after `resume_agent` when
+   needed; Antigravity only through an explicit continuation entry for that
+   subagent) when it is for the same tool, project and worktree with compatible
+   sources and permissions. A display name is not an identity.
+2. **Start a new Writer** in the current worktree, with current sources and no
+   transfer of the old conversation, when the assignment is still authorized,
+   new delegation is allowed, no write is outstanding, and one of these holds:
+   no compatible Writer is known or the host runs one-shot subagents only; the
+   host confirms, before or after sending, that only the old Writer was
+   cancelled, is gone, cannot resume or has another identity, and the work was
+   not delivered; policy disabled only the continuation channel before
+   anything was sent, the previous job is finished and independent new
+   assignments are allowed (do not attempt the disabled action, or resend it
+   through another tool).
+3. **Stop and report**, with no new Writer and no direct writing, when a
+   continuation is denied for a permission or policy reason, the reason is
+   unknown, the work itself is restricted, or the user cancelled it.
+4. **One writer at a time.** If the Writer is still writing, timed out or its
+   delivery is uncertain, wait and read the host result and the target. If that
+   does not settle it, report the block instead of starting a second writer.
+   After a stop with partial output, check the target before continuing.
+5. **Degrade.** Without a named Writer role, brief a same-provider general
+   subagent. Without subagents, follow Part B yourself within the original
+   authorization. Never bypass a permission denial by switching tools, and
+   never edit persistent or session settings to change model or effort.
+
+| Tool | Writer | Model and effort |
+| --- | --- | --- |
+| Claude Code | `doc-writer-agent` | Sonnet, medium |
+| Codex | `doc-writer-agent` | `gpt-6.1-terra`, medium |
+| Antigravity | Native subagent with the brief | Hydrogen-class tier when offered, otherwise flash; medium only if effort is selectable separately. A tier is not a verified medium. |
+
+### Review
+
+Check the actual diff or reply, not the Writer's summary. Verify important
+numbers, sources, limits, references and operating contracts against the
+sources. Fix trivial slips yourself and send substantive rework to the same
+Writer. Report completion only after this review.

@@ -6,6 +6,7 @@ test offline. The check the Bash file printed only on failure after the "replace
 right after that case and reported by the next one (design D2).
 """
 import os
+import re
 import shutil
 import subprocess
 import unittest
@@ -458,6 +459,111 @@ for _i, _agent in enumerate(["repo-pr-agent", "repo-issue-agent"]):
 
     case("installer copies Codex %s" % _agent)(lambda t, agent=_agent: t.assertTrue(
         cmp(p(TEMPLATE, ".codex/agents", agent + ".toml"), p(S["gh_t"], ".codex/agents", agent + ".toml"))))
+
+
+# ── doc-writer: skill, roles and rule pointer (change add-reusable-doc-writer) ─
+WRITER_SKILL = p(TEMPLATE, "skills/doc-writer/SKILL.md")
+WRITER_CLAUDE = p(TEMPLATE, ".claude/agents/doc-writer-agent.md")
+WRITER_CODEX = p(TEMPLATE, ".codex/agents/doc-writer-agent.toml")
+WRITER_RULE = p(TEMPLATE, ".claude/rules/doc-writer.md")
+WRITER_INSTALLED = [(WRITER_SKILL, ".claude/skills/doc-writer/SKILL.md"), (WRITER_SKILL, ".agents/skills/doc-writer/SKILL.md"),
+                    (WRITER_CLAUDE, ".claude/agents/doc-writer-agent.md"), (WRITER_CODEX, ".codex/agents/doc-writer-agent.toml"),
+                    (WRITER_RULE, ".claude/rules/doc-writer.md"), (WRITER_RULE, ".agents/rules/doc-writer.md")]
+
+
+def frontmatter(path):
+    """Top-level `key: value` pairs of a Markdown file's YAML frontmatter."""
+    lines = (cat(path) or "").split("\n")
+    if not lines or lines[0] != "---":
+        return {}
+    out = {}
+    for line in lines[1:]:
+        if line == "---":
+            break
+        if ":" in line and not line.startswith((" ", "\t")):
+            k, v = line.split(":", 1)
+            out[k.strip()] = v.strip()
+    return out
+
+
+def toml_strings(path):
+    """Top-level `key = "value"` pairs of a flat TOML file (Python 3.9 has no tomllib)."""
+    out = {}
+    for line in (cat(path) or "").split("\n"):
+        m = re.match(r'^([A-Za-z_]+)\s*=\s*"(.*)"\s*$', line)
+        if m:
+            out[m.group(1)] = m.group(2)
+    return out
+
+
+def writer_target():
+    if "writer_t" not in S:
+        S["writer_t"] = S["box"].mkdtemp()
+        git_init(S["writer_t"])
+        write(p(S["writer_t"], ".codex/config.toml"), "user-setting = true\n")
+        write(p(S["writer_t"], ".claude/agents/custom-agent.md"), "keep-custom\n")
+        S["writer_rc"] = install(S["writer_t"], log=root("writer-first.log"))[0]
+    return S["writer_t"]
+
+
+@case("doc-writer install succeeds")
+def _(t):
+    writer_target()
+    t.assertEqual(0, S["writer_rc"])
+
+
+for _src, _rel in WRITER_INSTALLED:
+    case("doc-writer copies %s exactly" % _rel)(
+        lambda t, src=_src, rel=_rel: t.assertTrue(cmp(src, p(writer_target(), rel)), rel))
+
+
+@case("doc-writer skill requests native medium effort only on explicit invocation")
+def _(t):
+    fm = frontmatter(WRITER_SKILL)
+    t.assertEqual("doc-writer", fm.get("name"))
+    t.assertEqual("medium", fm.get("effort"))
+    t.assertEqual("true", fm.get("disable-model-invocation"))
+
+
+@case("Claude doc-writer-agent is Sonnet, medium, local document tools only")
+def _(t):
+    fm = frontmatter(WRITER_CLAUDE)
+    t.assertEqual("doc-writer-agent", fm.get("name"))
+    t.assertTrue(fm.get("description"))
+    t.assertEqual("sonnet", fm.get("model"))
+    t.assertEqual("medium", fm.get("effort"))
+    t.assertEqual(["Edit", "Glob", "Grep", "Read", "Write"], sorted(x.strip() for x in fm.get("tools", "").split(",")))
+
+
+@case("Codex doc-writer-agent is gpt-6.1-terra, medium, with developer instructions")
+def _(t):
+    kv = toml_strings(WRITER_CODEX)
+    t.assertEqual("doc-writer-agent", kv.get("name"))
+    t.assertTrue(kv.get("description"))
+    t.assertEqual("gpt-6.1-terra", kv.get("model"))
+    t.assertEqual("medium", kv.get("model_reasoning_effort"))
+    t.assertTrue(has(WRITER_CODEX, "developer_instructions = '''"))
+
+
+@case("doc-writer rule points only at files the install delivers")
+def _(t):
+    refs = re.findall(r"`([^`\s]+\.md)`", cat(WRITER_RULE) or "")
+    t.assertTrue(refs)
+    for ref in refs:
+        t.assertTrue(os.path.isfile(p(writer_target(), ref)), ref)
+
+
+@case("doc-writer reinstall keeps copies, other agents and user settings")
+def _(t):
+    T = writer_target()
+    t.assertEqual(0, install(T, log=root("writer-second.log"))[0])
+    for src, rel in WRITER_INSTALLED:
+        t.assertTrue(cmp(src, p(T, rel)), rel)
+    for agent in ["doc-updater-agent", "git-commit-writer-agent"]:
+        t.assertTrue(cmp(p(TEMPLATE, ".claude/agents", agent + ".md"), p(T, ".claude/agents", agent + ".md")))
+        t.assertTrue(cmp(p(TEMPLATE, ".codex/agents", agent + ".toml"), p(T, ".codex/agents", agent + ".toml")))
+    t.assertEqual("keep-custom", cat(p(T, ".claude/agents/custom-agent.md")))
+    t.assertEqual("user-setting = true", cat(p(T, ".codex/config.toml")))
 
 
 class AgentsDirTests(unittest.TestCase):

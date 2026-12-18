@@ -232,6 +232,28 @@ Skill 按 repo 的文件規範更新指定文件目錄（預設 `docs/`）及根
 /doc-updater --change add-export
 ```
 
+### doc-writer-agent
+
+**位置：** `.claude/agents/doc-writer-agent.md`（Sonnet、medium，tools 僅 Read、Glob、Grep、Edit、Write）
+
+Codex 版本：`.codex/agents/doc-writer-agent.toml`（`gpt-6.1-terra`、medium）
+
+一般撰稿與改稿由主 Agent 依受管 `docs/agent-protocol.md` §7 交給 Writer，並在同一對話
+沿用同一位 Writer；Antigravity 以原生子代理加上 Writer 指示執行。Writer 依已安裝
+`doc-writer` Skill 的 Part B 只改授權目標、簡短回報，不 commit、push、對外發布或再派工。
+使用者指定直寫、局部修改與 `doc-updater`、OpenSpec 等專用流程不轉派。Skill 以
+`disable-model-invocation` 避免主對話自動降檔，明示 `/doc-writer` 時才套用暫時 medium。
+完整操作見 [Doc Writer](docs/skills/doc-writer.md)。
+
+**觸發方式：**
+
+```
+幫我在 docs/guides/deploy.md 寫一份給新進工程師的部署指南
+
+# 或明示呼叫
+/doc-writer
+```
+
 ---
 
 ## Skills
